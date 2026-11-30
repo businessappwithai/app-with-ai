@@ -161,6 +161,18 @@ export const SYS_COLUMN_FORM_FIELDS: FieldMetadata[] = [
     seq_no: 144,
     help: `The column must have a value while this is true. ${LOGIC_SYNTAX}`,
   }),
+  field("computed_kind", "Computed Kind", REF.LIST, {
+    seq_no: 146,
+    options: [
+      { value: "calculated", label: "Calculated" },
+      { value: "rollup", label: "Rollup" },
+    ],
+    help: "Whether this column's value is derived. Calculated: a formula over the record's own fields. Rollup: a function over its child rows. A computed column has no storage and cannot be written.",
+  }),
+  field("computed_expression", "Expression", REF.TEXT, {
+    seq_no: 147,
+    help: "The formula or rollup definition. Must be non-empty when Computed Kind is set.",
+  }),
   field("is_active", "Active", REF.YES_NO, { seq_no: 150 }),
 ];
 
@@ -389,6 +401,15 @@ export const SYS_FIELD_FORM_FIELDS: FieldMetadata[] = [
     options: ENTITY_TYPE_OPTIONS,
     is_read_only: true,
     help: "Who owns this definition — the dictionary or this installation. Recorded; nothing on screen depends on it.",
+  }),
+  field("computed_kind", "Computed Kind", REF.LIST, {
+    seq_no: 177,
+    options: [
+      { value: "calculated", label: "Calculated" },
+      { value: "rollup", label: "Rollup" },
+    ],
+    is_read_only: true,
+    help: "Whether the underlying column's value is derived. Calculated: a formula over the record's own fields. Rollup: a function over its child rows. Set on the column, shown here for reference.",
   }),
   // Active
   field("is_active", "Active", REF.YES_NO, {

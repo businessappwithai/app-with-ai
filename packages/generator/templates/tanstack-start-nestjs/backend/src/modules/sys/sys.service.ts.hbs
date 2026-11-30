@@ -715,6 +715,8 @@ export class SysService {
         'sys_column.column_name',
         'sys_column.name as column_display_name',
         'sys_table.table_name',
+        'sys_column.computed_kind',
+        'sys_column.computed_expression',
       ])
       .where('sys_field.is_active', '=', true);
 
@@ -736,8 +738,13 @@ export class SysService {
   }
 
   async findFieldById(id: string) {
-    const field = await this.db.kysely.selectFrom('sys_field').selectAll()
-      .where('sys_field_id', '=', id).executeTakeFirst();
+    const field = await this.db.kysely
+      .selectFrom('sys_field')
+      .innerJoin('sys_column', 'sys_column.sys_column_id', 'sys_field.sys_column_id')
+      .selectAll('sys_field')
+      .select(['sys_column.computed_kind', 'sys_column.computed_expression'])
+      .where('sys_field_id', '=', id)
+      .executeTakeFirst();
     if (!field) throw new NotFoundException(`Field with ID ${id} not found`);
     return field;
   }
