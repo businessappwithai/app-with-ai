@@ -295,6 +295,30 @@ export class DictionaryGenerator {
       }));
 
       /*
+       * Computed columns (rollup / calculated) appear at the top of the form by
+       * default — before any non-computed field — so the aggregated totals and
+       * derived values are immediately visible when a record is opened. The
+       * `%%section` layout applied below overrides this for any computed field
+       * the author explicitly placed elsewhere.
+       */
+      const computedCount = busAttrs.filter((a) => a.computedKind).length;
+      if (computedCount > 0) {
+        let computedSeq = 10;
+        let otherSeq = (computedCount + 1) * 10;
+        for (let i = 0; i < fieldEntries.length; i++) {
+          const entry = fieldEntries[i];
+          if (!entry) continue;
+          if (busAttrs[i]?.computedKind) {
+            entry.seq_no = computedSeq;
+            computedSeq += 10;
+          } else {
+            entry.seq_no = otherSeq;
+            otherSeq += 10;
+          }
+        }
+      }
+
+      /*
        * `%%section` — the model's own form layout. One group per section on
        * this tab, and each field placed in its row: the order on the form, the
        * column it sits in, whether it shares the row, and whether it spans it.
