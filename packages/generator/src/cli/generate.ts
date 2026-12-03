@@ -487,6 +487,7 @@ program
   // End-to-end tests (bun:test)
   .option("--no-tests", "Skip generation of the bun:test E2E suite in tests/")
   .option("--with-chat", "Include the chat assistant: assistant/, a one-origin gateway, and the reporting platform built for /report")
+  .option("--with-mobile", "Include the phone app: mobile/ (its agent, a compose overlay, a local launcher) and the .env secrets it needs")
   .option(
     "--records-per-entity <count>",
     "Records the bulk-seed E2E suite creates per entity",
@@ -775,6 +776,7 @@ program
         skipCliScaffold: !options.cliScaffold,
         skipTests: options.tests === false,
         chat: options.withChat === true,
+        mobile: options.withMobile === true,
         recordsPerEntity: Number(options.recordsPerEntity) || 1000,
         manifest: {
           input: options.input || {

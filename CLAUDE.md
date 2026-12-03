@@ -1048,6 +1048,45 @@ from the project. One origin at http://localhost:4080 — `/` the application, `
 **The front end's dev server peaks near 14 GB** and is killed on a 16 GB machine; run a production build
 (`cd frontend && bun run build && bun run start`) when anything else is running.
 
+### The mobile app's side of a generated application — `--with-mobile`
+
+`appwithai generate … --with-mobile` (`GenerationSettings.mobile`; off by default, and off leaves the output
+unchanged) gives the application a phone app: MobileAI (`businessappwithai/MobileAI`, private), which signs the
+person in with **this application's own session** (its `AUTH_MODE=appwithai`, ADR-0015 there) and reads the
+application and its reporting platform **as that person** — the Application Dictionary for names, labels and
+lifecycle buttons, and the application's own access guards for what they may see. No MobileAI source lives here;
+`generators/tanstack-start-nestjs/mobile.ts` writes configuration only:
+
+| Written | What it does |
+|---|---|
+| `mobile/agent/` | An agent package derived from the model: `agent.yaml` (name, greeting, suggestions ranked lifecycle-first, the AppWithAI tools, `appwithai:read` and `reporting:read` when there are reports), policy, prompt, and one knowledge page per entity from `renderSkills` |
+| `mobile/docker-compose.mobile.yml` | Builds MobileAI's own `deploy/Dockerfile` (`api`, `web`) from the git context at `MOBILE_REF`, with `mobile/agent` as a build context and `MOBILE_GIT_TOKEN` as the BuildKit secret `GIT_AUTH_TOKEN`; serves on `${MOBILE_PORT:-4090}` |
+| `mobile/run-mobile.ts` | The local launcher (below) |
+| `mobile/android/agent-config.json`, `mobile/README.md` | `LAP_AGENT_CONFIG` for the Android shell; how to build an APK elsewhere |
+| `.env` | The overlay appended to `COMPOSE_FILE` (after chat's), `MOBILE_REF`, an empty `MOBILE_GIT_TOKEN`, `MOBILE_BRIDGE_SECRET`, `CHAT_BRIDGE_SECRET`, `APPWITHAI_TENANT_ID`, `MOBILE_PORT` |
+| `backend/.env` | `http://localhost:4090` in `CORS_ORIGIN` and the same two secrets — filled in place when the template left the line empty |
+
+Things to keep true:
+
+- **Secrets are never replaced** and the two files always agree: an existing value in `.env`, else in
+  `backend/.env`, else a new one. A second run changes nothing.
+- **`MOBILE_REF` is a commit, moved deliberately, with the fixture.** `__tests__/fixtures/mobile-agent/` is the
+  package generated from `crm.eml.mmd`; MobileAI keeps a byte copy in `tests/fixtures/appwithai-generated-agent/`
+  and loads it through its own package loader (`generatedPackage.test.ts`), so a field or tool id one side renames
+  fails the other. Change the generator's output → regenerate the fixture here, copy it there.
+- **The pipeline imports only `node:fs/promises`, `node:path` and Web Crypto** for this, because the browser bundle
+  reaches the pipeline. That also means **`build:fullstack-browser` is stale after any change here**.
+- **The token never gets a value and never reaches a layer or `.git/config`**: compose reads it from the
+  environment as a secret; the launcher passes it as a one-command `http.extraHeader`.
+
+**Run it locally** (see "Run locally" above): the application's backend on :4001, then `bun mobile/run-mobile.ts`
+from the project. It fetches MobileAI at `MOBILE_REF` into `mobile/.checkout` (git-ignored), adds the agent, runs
+MobileAI's own `pnpm install --frozen-lockfile`, `gen:agents` and `build` — **Node 20+ and pnpm, inside that
+checkout only**; this repository's toolchain stays Bun — then starts its agent server and serves the phone app on
+http://localhost:4090, routing `/api/auth/*` to the backend and `/api/v1/*` to the agent server. Verified against
+the hospital model: sign-in, suggestions, live admissions as cards. Not verified here: the Docker build (BuildKit's
+git-context secret), an APK, and the Android shell's cookie sign-in. Held by `__tests__/mobile.test.ts`.
+
 ### Project wizard flow
 
 ```

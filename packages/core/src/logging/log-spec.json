@@ -428,6 +428,13 @@
       "fields": ["project", "stage", "err"]
     },
     {
+      "id": "pipeline.mobile.written",
+      "channel": "pipeline",
+      "level": "info",
+      "message": "The phone app's files were written (--with-mobile)",
+      "fields": ["files"]
+    },
+    {
       "id": "pipeline.artifact.write_failed",
       "channel": "pipeline",
       "level": "warn",

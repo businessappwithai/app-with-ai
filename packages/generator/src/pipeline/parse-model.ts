@@ -77,6 +77,8 @@ export interface GenerationSettings {
   skipTests?: boolean;
   /** Include the chat assistant (assistant/, compose overlay, gateway). Off by default. */
   chat?: boolean;
+  /** Include the phone app (mobile/: its agent, compose overlay, local launcher). Off by default. */
+  mobile?: boolean;
   skipCliScaffold?: boolean;
   recordsPerEntity?: number;
   /**

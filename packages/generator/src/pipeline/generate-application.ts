@@ -20,6 +20,7 @@ import {
 } from "../generators/full-stack.generator";
 import { renderManual } from "../manual";
 import { renderSkills, SKILLS_DIRECTORY } from "../manual/skills";
+import { writeMobile } from "../generators/tanstack-start-nestjs/mobile";
 import { buildReportingPack } from "../reporting/pack";
 import { buildModelLogic, renderModelLogic } from "../rules/model-logic";
 import { buildRuleModel, renderRuleModel } from "../rules/rule-model";
@@ -284,6 +285,17 @@ export async function generateApplication(
     await writeModelSource(options.outputDir, options.sources, log);
     await writeManual(options.outputDir, model, options, log);
     await writeSkills(options.outputDir, model, options, log);
+    // After the generator's own .env files (and chat's): the phone app adds to them.
+    if (options.mobile) {
+      const port = options.port ?? GENERATION_DEFAULTS.port;
+      const { files } = await writeMobile(options.outputDir, model, {
+        projectName: options.projectName,
+        backendPort: port,
+        frontendPort: options.frontendPort ?? port + 1,
+        chat: !!options.chat,
+      });
+      log.event("pipeline.mobile.written", { files });
+    }
     await writeRuleModel(options.outputDir, model, log);
     await writeModelLogic(options.outputDir, options.sources, log);
 

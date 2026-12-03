@@ -1,0 +1,25 @@
+# Read-only (MobileAI ADR-0014 D1): no grant here lets the agent press an action button or
+# change a record. Configuration only (I-12).
+version: "1"
+require_sources_for_business_facts: true
+min_confidence: 0.4
+min_evidence_score: 0.35
+business_fact_intents:
+  - "record_types"
+  - "record_describe"
+  - "record_search"
+  - "record_open"
+  - "report_lookup"
+allowed_tools:
+  - "appwithai.entities.list"
+  - "appwithai.dictionary.describe"
+  - "appwithai.record.search"
+  - "appwithai.record.get"
+  - "appwithai.record.actions"
+  - "reporting.search"
+  - "reporting.report.run"
+  - "reporting.chart.data"
+  - "reporting.dashboard.get"
+grants:
+  - "appwithai:read"
+  - "reporting:read"
