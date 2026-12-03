@@ -111,7 +111,7 @@ async function updateEntity(db, model, triggering, record, step, context) {
     if (from.length === 0) {
       return { step: step.nodeId, skipped: `no drawn edge reaches "${String(value)}"` };
     }
-    const stamp = `${String(value)}_at`;
+    const stamp = `${String(value).toLowerCase()}_at`;
     const stamps = target.attributes.some((attribute) => attribute.columnName === stamp);
     const rows = await db.query(
       `UPDATE ${ident(target.tableName)}

@@ -2223,7 +2223,8 @@ export async function seed(db: Kysely<any>): Promise<void> {
     const entities = (context.entities ?? []).map((entity: any) => {
       const workflow = byEntity.get(entity.name) ?? byEntity.get(entity.className);
       if (!workflow) return entity;
-      const facts = new Set(workflow.states.map((state) => `${state.name}_at`));
+      // Postgres folds a column name to lower case; a state may be written in capitals (AUTHORIZED).
+      const facts = new Set(workflow.states.map((state) => `${state.name.toLowerCase()}_at`));
       return {
         ...entity,
         attributes: (entity.attributes ?? []).map((attribute: any) =>

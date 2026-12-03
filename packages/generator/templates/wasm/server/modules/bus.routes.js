@@ -947,7 +947,7 @@ export function busRoutes(model) {
           updated_at: now,
           version: (current.version ?? 1) + 1,
         };
-        const stamp = `${move.to}_at`;
+        const stamp = `${String(move.to).toLowerCase()}_at`;
         if (entity.attributes.some((attribute) => attribute.columnName === stamp)) values[stamp] = now;
 
         // Refusing rules hold on a move as on a save, judged on the record as it

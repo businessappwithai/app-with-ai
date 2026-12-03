@@ -850,7 +850,7 @@ export class WorkflowService {
     const changes: Record<string, unknown> = { [field]: resolvedValue, updated_at: now };
     if (isMove) {
       changes.doc_status = phaseOf(lifecycle!, resolvedValue);
-      const stamp = `${String(resolvedValue)}_at`;
+      const stamp = `${String(resolvedValue).toLowerCase()}_at`;
       if (await this.hasColumn(db, targetTable, stamp)) changes[stamp] = now;
     }
     let update = db
