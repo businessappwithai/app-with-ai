@@ -1,0 +1,70 @@
+/**
+ * POST /api/chat/delegate — a mobile agent's server asks for a session for a
+ * person it has verified. The decision, and what it does and does not grant,
+ * is `src/common/app-delegate.ts`; this controller only hands it Better Auth
+ * and the database.
+ *
+ * Public to the session guard (the caller has no session yet): the signed,
+ * single-use assertion is the authentication. Without MOBILE_BRIDGE_SECRET the
+ * route answers 404.
+ *
+ * Generated: {{now}}
+ */
+
+import { Body, Controller, HttpCode, Post, Res } from '@nestjs/common';
+import type { FastifyReply } from 'fastify';
+import { Public } from './decorators/public.decorator';
+import { DatabaseService } from '../../database/database.service';
+import { getAuth } from '../../lib/better-auth';
+import { delegate, ReplayGuard, type DelegatePorts } from '../../common/app-delegate';
+
+@Controller('chat')
+export class DelegateController {
+  /** One per process: an assertion lives a minute, and each is accepted once. */
+  private readonly guard = new ReplayGuard();
+
+  constructor(private readonly db: DatabaseService) {}
+
+  @Post('delegate')
+  @Public()
+  @HttpCode(200)
+  async delegate(@Body() body: unknown, @Res({ passthrough: true }) reply: FastifyReply) {
+    const answer = await delegate({ body, ports: this.ports(), guard: this.guard });
+    reply.status(answer.status);
+    return answer.body;
+  }
+
+  private ports(): DelegatePorts {
+    const db = this.db;
+    const context = async () => (await getAuth().$context) as any;
+    return {
+      async findUser(email) {
+        const found = await (await context()).internalAdapter.findUserByEmail(email);
+        if (!found?.user) return null;
+        return { id: String(found.user.id), sysUserId: (found.user.sysUserId as string | undefined) ?? null };
+      },
+      async isActive(user, email) {
+        // The same link the session guard and /api/me/permissions use: the
+        // user's sysUserId, else the sys_user with that e-mail.
+        let query = db.kysely.selectFrom('sys_user').select('is_active');
+        query = user.sysUserId
+          ? query.where('sys_user_id', '=', user.sysUserId)
+          : query.where('email', '=', email);
+        const row = await query.executeTakeFirst();
+        return row?.is_active === true;
+      },
+      async createSession(userId) {
+        const session = await (await context()).internalAdapter.createSession(userId);
+        return session ? { token: session.token, expiresAt: session.expiresAt } : null;
+      },
+      async cookie() {
+        const ctx = await context();
+        return {
+          name: ctx.authCookies.sessionToken.name,
+          attributes: ctx.authCookies.sessionToken.attributes ?? {},
+          secret: ctx.secret,
+        };
+      },
+    };
+  }
+}

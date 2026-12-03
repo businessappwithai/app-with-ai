@@ -9,6 +9,8 @@
  * - RolesGuard: checks user roles for authorization
  * - EntityAccessGuard: enforces the model's %%rbac directives on entity routes
  * - DictionaryWriteGuard: dictionary reads open, dictionary writes admin-only
+ * - DelegateController: POST /api/chat/delegate, a mobile agent's signed sign-in
+ *   (off without MOBILE_BRIDGE_SECRET; see src/common/app-delegate.ts)
  * - CapabilityService: what a user's roles grant, one query and cached — global,
  *   because every controller's guards read it
  *
@@ -22,13 +24,14 @@ import { RolesGuard } from './guards/roles.guard';
 import { EntityAccessGuard } from './guards/entity-access.guard';
 import { DictionaryWriteGuard } from './guards/dictionary-write.guard';
 import { AuthController } from './auth.controller';
+import { DelegateController } from './delegate.controller';
 import { CapabilityService } from './capability.service';
 import { DatabaseModule } from '../../database/database.module';
 
 @Global()
 @Module({
   imports: [DatabaseModule],
-  controllers: [AuthController],
+  controllers: [AuthController, DelegateController],
   providers: [
     Reflector,
     SessionAuthGuard,

@@ -900,6 +900,13 @@ export class NestJsBackendGenerator extends BaseGenerator {
       console.warn("Auth controller template not found");
     }
 
+    // A mobile agent's delegated sign-in (src/common/app-delegate.ts). The
+    // module registers it unconditionally, so it is written unconditionally.
+    await fs.writeFile(
+      path.join(outputDir, "src/modules/auth/delegate.controller.ts"),
+      await this.renderTemplate("src/modules/auth/delegate.controller.ts.hbs", context)
+    );
+
     try {
       const authModuleContent = await this.renderTemplate(
         "src/modules/auth/auth.module.ts.hbs",
@@ -1956,6 +1963,12 @@ export async function executeCustomValidateHooks(
     await fs.copyFile(
       path.join(this.resolvedTemplateDir, "src/common/chat-bridge.ts"),
       path.join(outputDir, "src/common/chat-bridge.ts")
+    );
+    // A mobile agent's delegated sign-in, which DelegateController calls.
+    // Copied by name like the two above: nothing scans src/common/.
+    await fs.copyFile(
+      path.join(this.resolvedTemplateDir, "src/common/app-delegate.ts"),
+      path.join(outputDir, "src/common/app-delegate.ts")
     );
 
     // Field logic — the bus service enforces mandatory and read-only logic on
