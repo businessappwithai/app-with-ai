@@ -45,6 +45,7 @@ tools:
 
 grants:
   - "appwithai:read"
+  - "appwithai:write"
   - "reporting:read"
 
 memory:

@@ -22,4 +22,5 @@ allowed_tools:
   - "reporting.dashboard.get"
 grants:
   - "appwithai:read"
+  - "appwithai:write"
   - "reporting:read"

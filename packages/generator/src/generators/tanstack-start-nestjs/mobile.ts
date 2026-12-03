@@ -114,7 +114,9 @@ export function renderMobileAgent(model: ParsedModel, projectName: string): Reco
   const name = displayName(projectName);
   const reporting = hasReports(model, projectName);
   const tools = [...APPLICATION_TOOLS, ...(reporting ? REPORTING_TOOLS : [])];
-  const grants = ["appwithai:read", ...(reporting ? ["reporting:read"] : [])];
+  // appwithai:write: the person saves an edit from a record's form (MobileAI ADR-0017) — through
+  // the application, as them, judged by its own rules. No tool writes, and the model never does.
+  const grants = ["appwithai:read", "appwithai:write", ...(reporting ? ["reporting:read"] : [])];
 
   // What a person on a phone asks about: transactional records — the ones with a lifecycle (work
   // waits on them), holding the most references (an admission names a patient, a doctor, a bed;

@@ -36,6 +36,14 @@ function walk(dir: string): string[] {
 const SECRET_KEY = /(^|_)(secret|secrets|password|passwd|pwd|credentials?|apikey|privatekey|accesskey|clientsecret|bearer|token|auth|authorization|key)(_|$)/i;
 
 describe("renderMobileAgent", () => {
+  // MobileAI ADR-0017: a person edits a record from its form on the phone, saved through the
+  // application as them. The phone offers Save only when the agent grants appwithai:write.
+  it("grants the person's edits from the phone, in the manifest and the policy", () => {
+    const files = renderMobileAgent(crm(), "crm");
+    expect(files["agent.yaml"]).toMatch(/- "appwithai:write"/);
+    expect(files["policies/policy.yaml"]).toMatch(/- "appwithai:write"/);
+  });
+
   it("names the application, its tools and grants, and suggests questions in the model's own words", () => {
     const files = renderMobileAgent(crm(), "crm");
     const yaml = files["agent.yaml"]!;
