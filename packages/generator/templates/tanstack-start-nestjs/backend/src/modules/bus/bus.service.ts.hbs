@@ -1448,7 +1448,9 @@ export class BusService {
       if (mode === 'create' && BusService.AUTO_MANAGED_COLUMNS.has(column.column_name)) continue;
       const value = data[column.column_name];
 
-      if (mode !== 'patch' && column.is_mandatory && !column.default_value) {
+      // A PATCH need not resend every required column, but one it names may not be emptied.
+      const judged = mode === 'patch' ? column.column_name in data : !column.default_value;
+      if (judged && column.is_mandatory) {
         if (value === undefined || value === null || value === '') {
           errors.push(`Field '${column.name}' (${column.column_name}) is required`);
         }
