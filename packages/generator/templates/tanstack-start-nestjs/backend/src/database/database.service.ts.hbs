@@ -113,6 +113,18 @@ export class DatabaseService {
       }
     }
 
+    // A typed search matches any of the list's text columns (`searchFields`, chosen by
+    // bus.controller from the dictionary). Applied before the count, so the total is of the
+    // matching rows; LIKE wildcards in what the person typed are matched literally.
+    const search = typeof options.search === 'string' ? options.search.trim() : '';
+    const searchFields = options.searchFields ?? [];
+    if (search !== '' && searchFields.length > 0) {
+      const pattern = `%${search.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+      query = query.where((eb: any) =>
+        eb.or(searchFields.map((field) => eb(sql`${sql.ref(field)}::text`, 'ilike', pattern))),
+      );
+    }
+
     const countResult = await (query as any)
       .clearSelect()
       .select((eb: any) => eb.fn.countAll().as('count'))
