@@ -83,8 +83,8 @@ bun run test:together                                # 29-app-and-reports-togeth
 ```
 
 Run the suites **twice** on one database; the second run is the one that finds
-unique constraints. Suites that matter here: `03-crud.<entity>`, `14-validation`,
-`16-api-contract`, `17-display-identifier`, `22-optimistic-locking`,
+unique constraints. Suites that matter here: `03-crud.<entity>`, `12-access-control`,
+`14-validation`, `16-api-contract`, `17-display-identifier`, `22-optimistic-locking`,
 `21-reports` (the application's own Analysis screen), `28`, `29`.
 
 ### What the generated form does, so a script does not mistake it for a bug
@@ -101,7 +101,58 @@ unique constraints. Suites that matter here: `03-crud.<entity>`, `14-validation`
   Two lookups that each say "select the other first" (Portfolio: household / risk profile)
   can never be started — fixed by `breakCascadeCycles`; check any model that shows it.
 
-## Phase 3 — reports on Enterprise Reporting
+## Phase 3 — Admin routes (Edit/Save/Cancel and access controls)
+
+Every admin route in a generated application falls into one of four patterns.
+Verify the right pattern is in place for each before moving on.
+
+### Pattern map
+
+| Route | Expected pattern | Why |
+|---|---|---|
+| `/admin/access-controls` | Custom ADToolbar: view-only until Edit, batch-save on Save, discard on Cancel | Deferred — clicking a checkbox must NOT fire an API call until Save is pressed |
+| `/admin/roles/$roleName` | ADToolbar: Edit/Save/Cancel for role details | Immediate toggle for entity permissions is acceptable here |
+| `/admin/users/$userId` | ADToolbar: Edit/Save/Cancel | — |
+| `/admin/window/$id`, `/admin/table/$id`, `/admin/tab/$id`, `/admin/field/$id`, `/admin/element/$id`, `/admin/reference/$id` | ADDetailShell (auto-provides toolbar) | Shell wraps all dictionary detail pages |
+| `/admin/windows`, `/admin/tables`, `/admin/tabs`, `/admin/fields`, `/admin/elements`, `/admin/references`, `/admin/roles`, `/admin/users` | ADListShell — no inline edit | List views navigate to a detail page for editing |
+| `/admin/categories`, `/admin/system-config` | Per-row inline edit | Key-value and categories: row-level save is correct |
+| `/admin/rules`, `/admin/workflow-definitions`, `/admin/automations` | Workbench editor with its own save | These are purpose-built editors |
+| `/admin/audit`, `/admin/reports` | Read-only | No edit needed |
+
+### Verification steps
+
+1. **Sign in** as `admin@admin.com` / `admin123`. Navigate to `/admin`.
+2. **Access Controls** (`/admin/access-controls?role=<any non-master role>`):
+   - In view mode: checkboxes are `disabled`. No Edit button visible for master roles.
+   - Press **Edit** → checkboxes become enabled, description text changes to "Click a cell…".
+   - Toggle several permissions → no network request fires (check DevTools Network tab).
+   - Press **Save Changes** → batch PATCH/DELETE fired, toast "Access grants saved.", Edit button returns.
+   - Press **Edit** again → toggle permissions → press **Cancel** → permissions revert to server state.
+   - For a master role: Edit button is absent (or disabled), checkboxes are always disabled.
+3. **Role detail** (`/admin/roles/$roleName`):
+   - Edit/Save/Cancel present and working for the name, description and master-role fields.
+4. **Dictionary detail** (open any window via `/admin/windows` → row → detail):
+   - Edit button in toolbar, Save Changes / Cancel appear after clicking Edit.
+   - Editing and saving a field (e.g. Description) persists on reload.
+5. **List pages** (`/admin/windows`, etc.):
+   - No edit mode; rows link to detail pages.
+
+### Quick API check for access-controls
+
+```bash
+# Should require authentication
+curl -s http://localhost:4001/api/sys/access-grants | jq .statusCode
+# → 401
+
+# As admin, should return grants array
+curl -s -b <admin-cookie> http://localhost:4001/api/sys/access-grants?roleId=<uuid> | jq '.data | length'
+```
+
+**Pass when:** every route uses its correct pattern; access-controls in view mode makes zero
+network calls on checkbox interaction; Save in access-controls fires one batch of POST/DELETE
+calls and re-fetches; Cancel leaves no pending changes.
+
+## Phase 4 — reports on Enterprise Reporting
 
 Sign in as the administrator and reach each screen from the sidebar.
 
@@ -196,12 +247,13 @@ One block per model, in the order run:
 ```
 <model>  zip <files> · build <mm:ss> · seeder <exit> · queries/reports/charts/dashboards (widgets)/roles
          app: <n> entities, <n> rows · CRUD: list/create/read/update/conflict/delete pass|fail
+         admin: access-controls Edit/Save/Cancel | dictionary detail toolbar | list pages pass|fail
          reports: report | chart bar/pie/line | dashboard  pass|fail · role check pass|fail
          screenshots: <paths>
 ```
 
 Name each failure by layer — **seeder, pack, data, report SQL, chart, dashboard,
-role access, CRUD, optimistic locking** — and whether it reproduces on a second
+role access, CRUD, optimistic locking, admin toolbar** — and whether it reproduces on a second
 run. Show screenshots of the first model in full; for the rest, one dashboard,
 one report and one chart each is enough.
 

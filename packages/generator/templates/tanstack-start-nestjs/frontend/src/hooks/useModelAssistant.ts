@@ -83,8 +83,13 @@ export function useModelAssistant() {
     }
   }, [])
 
+  // Disabled when a slow local LLM is in use: the BuiltInAgent's ReAct loop
+  // calls the LLM once to decide whether to invoke a tool, then again to
+  // generate the final answer — 2× ~60s = timeout. With no tools registered
+  // the agent answers in a single call. Re-enable when a sub-5s LLM is available.
   useCopilotAction({
     name: 'searchModel',
+    available: 'disabled',
     description:
       "Search this application's data model — its entities and their fields, the business " +
       'rules that run on them, and the multi-step processes that create, update and delete ' +

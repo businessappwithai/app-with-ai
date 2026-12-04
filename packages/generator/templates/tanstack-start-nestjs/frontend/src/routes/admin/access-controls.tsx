@@ -1,8 +1,9 @@
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { WindowHelpButton } from '@/components/admin/window-help-button';
 import { ADBreadcrumb } from '@/components/admin/ad-breadcrumb';
+import { ADToolbar } from '@/components/admin/ad-toolbar';
 import { apiClient } from '@/lib/api-client';
 import { Shield, ArrowLeft, Loader2, AlertCircle, Star, Check, ChevronRight } from 'lucide-react';
 import { errorText } from '@/components/admin/row-actions';
@@ -196,6 +197,10 @@ function RolePermissionsView({ roleName, onBack }: { roleName: string; onBack: (
   const navigate = useNavigate();
   const queryClient = useQueryClient();
 
+  const [isEditing, setIsEditing] = useState(false);
+  // pendingGrants: table_name → Set of granted ops (local copy during editing)
+  const [pendingGrants, setPendingGrants] = useState<Map<string, Set<Op>> | null>(null);
+
   const { data: rolesData, isLoading: rolesLoading } = useQuery<{ data: SysRole[] }>({
     queryKey: ['admin', 'sys-roles'],
     queryFn: () => apiClient.get('/sys/roles'),
@@ -223,6 +228,7 @@ function RolePermissionsView({ roleName, onBack }: { roleName: string; onBack: (
     [tablesData?.data],
   );
 
+  // Server state: table_name → Map<op, grant_id>
   const grantMap = useMemo(() => {
     const map = new Map<string, Map<string, string>>();
     for (const g of grantsData?.data ?? []) {
@@ -238,39 +244,106 @@ function RolePermissionsView({ roleName, onBack }: { roleName: string; onBack: (
       queryKey: ['admin', 'access-grants', role?.sys_role_id],
     });
 
-  const addGrant = useMutation({
-    mutationFn: ({ tableName, action }: { tableName: string; action: string }) =>
-      apiClient.post('/sys/access-grants', {
-        tableName,
-        action,
-        roleName: role!.name,
-        kind: 'op',
-      }),
-    onSuccess: refreshGrants,
-    onError: (err: any) => toast.error(errorText(err, 'Could not grant permission')),
-  });
-
-  const removeGrant = useMutation({
-    mutationFn: (id: string) => apiClient.delete(`/sys/access-grants/${id}`),
-    onSuccess: refreshGrants,
-    onError: (err: any) => toast.error(errorText(err, 'Could not revoke permission')),
-  });
-
-  const togglePerm = (tableName: string, op: Op) => {
-    if (role?.is_master_role) return;
-    const id = grantMap.get(tableName)?.get(op);
-    if (id) {
-      removeGrant.mutate(id);
-    } else {
-      addGrant.mutate({ tableName, action: op });
+  function startEdit() {
+    if (!role) return;
+    // Snapshot server state into local pending map
+    const snapshot = new Map<string, Set<Op>>();
+    for (const [table, ops] of grantMap) {
+      snapshot.set(table, new Set(ops.keys()) as Set<Op>);
     }
+    setPendingGrants(snapshot);
+    setIsEditing(true);
+  }
+
+  function cancelEdit() {
+    setPendingGrants(null);
+    setIsEditing(false);
+  }
+
+  // Local toggle — no API call, only updates pendingGrants
+  const togglePerm = (tableName: string, op: Op) => {
+    if (role?.is_master_role || !isEditing) return;
+    setPendingGrants((prev) => {
+      const next = new Map(prev ?? new Map());
+      const ops = new Set(next.get(tableName) ?? []) as Set<Op>;
+      if (ops.has(op)) {
+        ops.delete(op);
+      } else {
+        ops.add(op);
+      }
+      next.set(tableName, ops);
+      return next;
+    });
   };
 
+  const hasChanges = useMemo(() => {
+    if (!pendingGrants) return false;
+    for (const table of tables) {
+      const original = grantMap.get(table.table_name);
+      const pending = pendingGrants.get(table.table_name) ?? new Set<Op>();
+      for (const op of OPERATIONS) {
+        if ((original?.has(op) ?? false) !== pending.has(op)) return true;
+      }
+    }
+    return false;
+  }, [pendingGrants, grantMap, tables]);
+
+  const saveGrants = useMutation({
+    mutationFn: async () => {
+      if (!role || !pendingGrants) return;
+      const toAdd: { tableName: string; action: string }[] = [];
+      const toRemove: string[] = [];
+      for (const table of tables) {
+        const originalOps = grantMap.get(table.table_name);
+        const pendingOps = pendingGrants.get(table.table_name) ?? new Set<Op>();
+        for (const op of OPERATIONS) {
+          const wasGranted = originalOps?.has(op) ?? false;
+          const isGranted = pendingOps.has(op);
+          if (!wasGranted && isGranted) {
+            toAdd.push({ tableName: table.table_name, action: op });
+          }
+          if (wasGranted && !isGranted) {
+            toRemove.push(originalOps!.get(op)!);
+          }
+        }
+      }
+      await Promise.all([
+        ...toAdd.map((g) =>
+          apiClient.post('/sys/access-grants', { ...g, roleName: role.name, kind: 'op' }),
+        ),
+        ...toRemove.map((id) => apiClient.delete(`/sys/access-grants/${id}`)),
+      ]);
+    },
+    onSuccess: () => {
+      toast.success('Access grants saved.');
+      setPendingGrants(null);
+      setIsEditing(false);
+      refreshGrants();
+    },
+    onError: (err: any) => toast.error(errorText(err, 'Could not save changes')),
+  });
+
   const isLoading = rolesLoading || grantsLoading;
-  const permBusy = addGrant.isPending || removeGrant.isPending;
 
   return (
     <div className="min-h-screen bg-background flex flex-col">
+      <ADToolbar
+        onEdit={startEdit}
+        onCancelEdit={cancelEdit}
+        onSave={() => saveGrants.mutate()}
+        onRefresh={() => {
+          void queryClient.invalidateQueries({ queryKey: ['admin', 'sys-roles'] });
+          void queryClient.invalidateQueries({ queryKey: ['admin', 'access-grants'] });
+        }}
+        isSaving={saveGrants.isPending}
+        hasChanges={hasChanges}
+        canDelete={false}
+        canCreate={false}
+        isEditing={isEditing}
+        isDetailView={true}
+        canEdit={!role?.is_master_role}
+      />
+
       <header className="border-b border-border bg-gradient-to-r from-background to-muted/30">
         <div className="container-swiss pt-2 pb-0">
           <ADBreadcrumb
@@ -332,7 +405,9 @@ function RolePermissionsView({ roleName, onBack }: { roleName: string; onBack: (
               <p className="mt-0.5 text-xs text-muted-foreground">
                 {role.is_master_role
                   ? 'Master roles have full access to every entity — no restrictions apply.'
-                  : 'Click a cell to grant or revoke that operation for this role. An empty cell means no explicit grant.'}
+                  : isEditing
+                    ? 'Click a cell to grant or revoke that operation for this role. An empty cell means no explicit grant.'
+                    : 'Click Edit to modify permissions for this role.'}
               </p>
             </div>
 
@@ -362,7 +437,6 @@ function RolePermissionsView({ roleName, onBack }: { roleName: string; onBack: (
                 </thead>
                 <tbody>
                   {tables.map((table, idx) => {
-                    const tableGrants = grantMap.get(table.table_name);
                     return (
                       <tr
                         key={table.table_name}
@@ -375,12 +449,14 @@ function RolePermissionsView({ roleName, onBack }: { roleName: string; onBack: (
                           </span>
                         </td>
                         {OPERATIONS.map((op) => {
-                          const granted = tableGrants?.has(op) ?? false;
+                          const granted = isEditing
+                            ? (pendingGrants?.get(table.table_name)?.has(op) ?? false)
+                            : (grantMap.get(table.table_name)?.has(op) ?? false);
                           return (
                             <td key={op} className="px-4 py-2.5 text-center">
                               <button
                                 type="button"
-                                disabled={permBusy || role.is_master_role}
+                                disabled={!isEditing || role.is_master_role || saveGrants.isPending}
                                 onClick={() => togglePerm(table.table_name, op)}
                                 aria-label={`${granted ? 'Revoke' : 'Grant'} ${OP_LABEL[op]} on ${table.name}`}
                                 className={[
@@ -388,7 +464,7 @@ function RolePermissionsView({ roleName, onBack }: { roleName: string; onBack: (
                                   granted
                                     ? 'bg-primary border-primary text-primary-foreground hover:bg-primary/80'
                                     : 'border-border text-transparent hover:border-primary/50',
-                                  permBusy || role.is_master_role
+                                  !isEditing || role.is_master_role || saveGrants.isPending
                                     ? 'opacity-50 cursor-not-allowed'
                                     : 'cursor-pointer',
                                 ].join(' ')}
