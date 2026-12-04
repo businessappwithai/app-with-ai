@@ -87,6 +87,11 @@ class MastraAgent {
     return new MastraAgent()
   }
 
+  // CopilotKit calls setMessages() and setState() before run() to hydrate thread state.
+  // We pass messages directly in run(input.messages), so both are no-ops.
+  setMessages(_messages: unknown): void {}
+  setState(_state: unknown): void {}
+
   async getCapabilities() {
     return {
       tools: { supported: false, clientProvided: false },
@@ -95,75 +100,69 @@ class MastraAgent {
     }
   }
 
-  run(input: {
-    messages?: Array<{ role?: string; content?: string; type?: string; text?: string }>
-    threadId?: string
-    runId?: string
-    tools?: unknown[]
-    context?: unknown[]
-    state?: unknown
-  }) {
-    // Lazy-import rxjs Observable — it's always available via @copilotkit/runtime
-    const observable = new (require('rxjs').Observable)((subscriber: {
-      next(event: Record<string, unknown>): void
-      complete(): void
-    }) => {
-      const threadId = input.threadId ?? crypto.randomUUID()
-      const runId = input.runId ?? crypto.randomUUID()
+  // CopilotKit 1.68.1 server runtime calls runAgent(input, { onEvent }) (not run()).
+  // run() was the AGUI Observable client protocol; runAgent is the server-side interface.
+  async runAgent(
+    input: {
+      messages?: Array<{ role?: string; content?: string; type?: string; text?: string }>
+      threadId?: string
+      runId?: string
+      tools?: unknown[]
+      context?: unknown[]
+      state?: unknown
+    },
+    options: { onEvent(args: { event: Record<string, unknown> }): void },
+  ): Promise<void> {
+    const { onEvent } = options
+    const threadId = input.threadId ?? crypto.randomUUID()
+    const runId = input.runId ?? crypto.randomUUID()
 
-      subscriber.next({ type: EV.RUN_STARTED, threadId, runId })
+    onEvent({ event: { type: EV.RUN_STARTED, threadId, runId } })
 
-      ;(async () => {
-        const messageId = crypto.randomUUID()
+    const messageId = crypto.randomUUID()
 
-        // Convert AGUI messages to plain {role, content} pairs Mastra accepts.
-        // AGUI protocol wraps messages as compacted events; they always carry
-        // `role` and `content` (or `text`) once compacted.
-        const coreMessages = (input.messages ?? [])
-          .filter((m) => {
-            if (!m.role) return false
-            const text = m.content ?? m.text ?? ''
-            return text.trim().length > 0
-          })
-          .map((m) => ({
-            role: m.role as 'user' | 'assistant' | 'system',
-            content: (m.content ?? m.text ?? '').trim(),
-          }))
+    // Convert messages to plain {role, content} pairs Mastra accepts.
+    const coreMessages = (input.messages ?? [])
+      .filter((m) => {
+        if (!m.role) return false
+        const text = m.content ?? m.text ?? ''
+        return text.trim().length > 0
+      })
+      .map((m) => ({
+        role: m.role as 'user' | 'assistant' | 'system',
+        content: (m.content ?? m.text ?? '').trim(),
+      }))
 
-        if (coreMessages.length === 0) {
-          subscriber.next({ type: EV.RUN_FINISHED, threadId, runId })
-          subscriber.complete()
-          return
+    if (coreMessages.length === 0) {
+      onEvent({ event: { type: EV.RUN_FINISHED, threadId, runId } })
+      return
+    }
+
+    onEvent({ event: { type: EV.TEXT_MESSAGE_START, messageId, role: 'assistant' } })
+
+    try {
+      const agent = await getMastraAgent()
+      const result = await agent.stream(coreMessages)
+      for await (const chunk of result.textStream) {
+        if (chunk) {
+          onEvent({ event: { type: EV.TEXT_MESSAGE_CONTENT, messageId, delta: chunk } })
         }
-
-        subscriber.next({ type: EV.TEXT_MESSAGE_START, messageId, role: 'assistant' })
-
-        try {
-          const agent = await getMastraAgent()
-          const result = await agent.stream(coreMessages)
-          for await (const chunk of result.textStream) {
-            if (chunk) {
-              subscriber.next({ type: EV.TEXT_MESSAGE_CONTENT, messageId, delta: chunk })
-            }
-          }
-        } catch (err) {
-          console.error('[mastra-agent] stream error:', err)
-          subscriber.next({
-            type: EV.RUN_ERROR,
-            threadId,
-            runId,
-            message: err instanceof Error ? err.message : String(err),
-            code: 'STREAM_ERROR',
-          })
-        } finally {
-          subscriber.next({ type: EV.TEXT_MESSAGE_END, messageId })
-          subscriber.next({ type: EV.RUN_FINISHED, threadId, runId })
-          subscriber.complete()
-        }
-      })()
-    })
-
-    return observable
+      }
+    } catch (err) {
+      console.error('[mastra-agent] stream error:', err)
+      onEvent({
+        event: {
+          type: EV.RUN_ERROR,
+          threadId,
+          runId,
+          message: err instanceof Error ? err.message : String(err),
+          code: 'STREAM_ERROR',
+        },
+      })
+    } finally {
+      onEvent({ event: { type: EV.TEXT_MESSAGE_END, messageId } })
+      onEvent({ event: { type: EV.RUN_FINISHED, threadId, runId } })
+    }
   }
 }
 
