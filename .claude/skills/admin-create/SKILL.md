@@ -107,7 +107,7 @@ rules: [{ _id: "r1", i1: "> 10000", o1: "'prevent'", o2: "'Amount exceeds limit'
 After `bun run seed:admin` (or in a running app) check `sys_rule_definitions`:
 
 ```bash
-psql postgresql://appwithai:password@127.0.0.1:5432/<db> \
+psql "$DATABASE_URL" \
   -c "SELECT rule_name, entity_name, operation FROM sys_rule_definitions WHERE is_active LIMIT 20;"
 ```
 
