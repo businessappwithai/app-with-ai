@@ -1820,6 +1820,13 @@ export async function executeCustomValidateHooks(
         template: "src/migrations/026_computed_columns.ts.hbs",
         required: true,
       },
+      // Three-tier RBAC: Access Control → Entities, Role → Access Controls,
+      // User → Roles. One join from user to distinct entities.
+      {
+        slug: "access_control_tiers",
+        template: "src/migrations/027_access_control_tiers.ts.hbs",
+        required: true,
+      },
     ];
 
     // Drop previously generated scaffold migrations under *any* prefix. This

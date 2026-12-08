@@ -1,11 +1,12 @@
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { WindowHelpButton } from '@/components/admin/window-help-button';
 import { ADBreadcrumb } from '@/components/admin/ad-breadcrumb';
 import { apiClient } from '@/lib/api-client';
 import { UserCog, ArrowLeft, Loader2, AlertCircle, Star, Plus } from 'lucide-react';
 import { RowActions, errorText } from '@/components/admin/row-actions';
+import { useSysRolesWithCounts } from '@/hooks/use-sys-rbac';
 
 export const Route = createFileRoute('/admin/roles/')({
   component: RolesPage,
@@ -17,7 +18,8 @@ interface SysRole {
   description?: string;
   is_master_role: boolean;
   is_active: boolean;
-  user_count?: number;
+  grant_count?: number;
+  member_count?: number;
 }
 
 const EMPTY_ROLE = { name: '', description: '', isMasterRole: false };
@@ -25,12 +27,9 @@ const EMPTY_ROLE = { name: '', description: '', isMasterRole: false };
 function RolesPage() {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
-  const { data, isLoading, error } = useQuery<{ data: SysRole[] }>({
-    queryKey: ['admin', 'sys-roles'],
-    queryFn: () => apiClient.get('/sys/roles'),
-  });
+  const { data, isLoading } = useSysRolesWithCounts();
+  const error = !isLoading && !data ? true : null;
 
-  // Administrators only — the server refuses anyone else with a 403.
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState(EMPTY_ROLE);
   const refresh = () => queryClient.invalidateQueries({ queryKey: ['admin', 'sys-roles'] });
@@ -144,13 +143,13 @@ function RolesPage() {
         )}
         {!isLoading && !error && (
           <div className="swiss-card overflow-x-auto">
-            <table className="w-full min-w-[44rem] text-sm">
+            <table className="w-full min-w-[36rem] text-sm">
               <thead>
                 <tr className="border-b border-border bg-muted/40">
-                  <th className="text-left px-4 py-3 font-medium text-muted-foreground">Name</th>
-                  <th className="text-left px-4 py-3 font-medium text-muted-foreground">Description</th>
+                  <th className="text-left px-4 py-3 font-medium text-muted-foreground">Role Name</th>
                   <th className="text-left px-4 py-3 font-medium text-muted-foreground">Type</th>
-                  <th className="text-left px-4 py-3 font-medium text-muted-foreground">Status</th>
+                  <th className="text-left px-4 py-3 font-medium text-muted-foreground">Access Controls</th>
+                  <th className="text-left px-4 py-3 font-medium text-muted-foreground">Members</th>
                   <th className="px-4 py-3"><span className="sr-only">Actions</span></th>
                 </tr>
               </thead>
@@ -167,7 +166,6 @@ function RolesPage() {
                         {r.name}
                       </Link>
                     </td>
-                    <td className="px-4 py-3 text-muted-foreground">{r.description ?? '—'}</td>
                     <td className="px-4 py-3">
                       {r.is_master_role ? (
                         <span className="inline-block px-2 py-0.5 rounded-full text-xs font-medium bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300">Master</span>
@@ -175,10 +173,11 @@ function RolesPage() {
                         <span className="inline-block px-2 py-0.5 rounded-full text-xs font-medium bg-muted text-muted-foreground">Standard</span>
                       )}
                     </td>
-                    <td className="px-4 py-3">
-                      <span className={`inline-block px-2 py-0.5 rounded-full text-xs font-medium ${r.is_active ? 'bg-green-100 dark:bg-green-900/40 text-green-700 dark:text-green-300' : 'bg-muted text-muted-foreground'}`}>
-                        {r.is_active ? 'Active' : 'Inactive'}
-                      </span>
+                    <td className="px-4 py-3 text-muted-foreground">
+                      {r.is_master_role ? 'All' : (r.grant_count ?? '—')}
+                    </td>
+                    <td className="px-4 py-3 text-muted-foreground">
+                      {r.member_count ?? '—'}
                     </td>
                     <td className="px-4 py-3">
                       <RowActions
@@ -203,4 +202,3 @@ function RolesPage() {
     </div>
   );
 }
-

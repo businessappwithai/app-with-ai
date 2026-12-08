@@ -827,4 +827,109 @@ export class SysController {
   async deleteAccessGrant(@Param('id', ParseUUIDPipe) id: string) {
     return this.sysService.deleteAccessGrant(id);
   }
+
+  // ============================================================================
+  // Access Controls — 3-tier RBAC (administrators only)
+  // ============================================================================
+
+  @Get('access-controls')
+  @Roles('admin')
+  @ApiOperation({ summary: 'List all access control policies with entity counts' })
+  async findAllAccessControls() {
+    return this.sysService.findAllAccessControls();
+  }
+
+  @Get('access-controls/:id')
+  @Roles('admin')
+  @ApiOperation({ summary: 'Get one access control with its entities' })
+  async findAccessControlById(@Param('id', ParseUUIDPipe) id: string) {
+    return this.sysService.findAccessControlById(id);
+  }
+
+  @Post('access-controls')
+  @Roles('admin')
+  @ApiOperation({ summary: 'Create an access control policy (administrators only)' })
+  async createAccessControl(
+    @Body() body: { name: string; description?: string },
+  ) {
+    return this.sysService.createAccessControl(body);
+  }
+
+  @Patch('access-controls/:id')
+  @Roles('admin')
+  @ApiOperation({ summary: 'Update an access control policy (administrators only)' })
+  async updateAccessControl(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() body: { name?: string; description?: string },
+  ) {
+    return this.sysService.updateAccessControl(id, body);
+  }
+
+  @Delete('access-controls/:id')
+  @Roles('admin')
+  @ApiOperation({ summary: 'Delete an access control policy (administrators only)' })
+  async deleteAccessControl(@Param('id', ParseUUIDPipe) id: string) {
+    return this.sysService.deleteAccessControl(id);
+  }
+
+  /** Add an entity to an access control. */
+  @Post('access-controls/:id/entities')
+  @Roles('admin')
+  @ApiOperation({ summary: 'Add an entity to an access control (administrators only)' })
+  async addAccessControlEntity(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() body: { tableName: string },
+  ) {
+    return this.sysService.addAccessControlEntity(id, body.tableName);
+  }
+
+  /** Remove an entity from an access control. */
+  @Delete('access-controls/:id/entities/:entityId')
+  @Roles('admin')
+  @ApiOperation({ summary: 'Remove an entity from an access control (administrators only)' })
+  async removeAccessControlEntity(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('entityId', ParseUUIDPipe) entityId: string,
+  ) {
+    return this.sysService.removeAccessControlEntity(id, entityId);
+  }
+
+  /** Assign an access control to a role. */
+  @Post('roles/:roleId/access-controls')
+  @Roles('admin')
+  @ApiOperation({ summary: 'Assign an access control to a role (administrators only)' })
+  async assignAccessControlToRole(
+    @Param('roleId', ParseUUIDPipe) roleId: string,
+    @Body() body: { accessControlId: string },
+  ) {
+    return this.sysService.assignAccessControlToRole(roleId, body.accessControlId);
+  }
+
+  /** Unassign an access control from a role. */
+  @Delete('roles/:roleId/access-controls/:accessControlId')
+  @Roles('admin')
+  @ApiOperation({ summary: 'Remove an access control from a role (administrators only)' })
+  async unassignAccessControlFromRole(
+    @Param('roleId', ParseUUIDPipe) roleId: string,
+    @Param('accessControlId', ParseUUIDPipe) accessControlId: string,
+  ) {
+    return this.sysService.unassignAccessControlFromRole(roleId, accessControlId);
+  }
+
+  /** Get access controls assigned to a role. */
+  @Get('roles/:roleId/access-controls')
+  @ApiOperation({ summary: 'List access controls assigned to a role' })
+  async findRoleAccessControls(@Param('roleId', ParseUUIDPipe) roleId: string) {
+    return this.sysService.findRoleAccessControls(roleId);
+  }
+
+  /**
+   * The single join query: User → Roles → Access Controls → Entities.
+   * Returns distinct entity table names the user may access.
+   */
+  @Get('users/:userId/accessible-entities')
+  @ApiOperation({ summary: 'Distinct entities a user may access via their roles and access controls' })
+  async findUserAccessibleEntities(@Param('userId', ParseUUIDPipe) userId: string) {
+    return this.sysService.findUserAccessibleEntities(userId);
+  }
 }

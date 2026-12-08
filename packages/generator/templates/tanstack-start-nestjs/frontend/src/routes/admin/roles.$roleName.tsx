@@ -5,10 +5,10 @@ import { WindowHelpButton } from '@/components/admin/window-help-button';
 import { ADToolbar } from '@/components/admin/ad-toolbar';
 import { ADBreadcrumb } from '@/components/admin/ad-breadcrumb';
 import { apiClient } from '@/lib/api-client';
-import { UserCog, ArrowLeft, Loader2, AlertCircle, Star, Check, Users, ChevronRight } from 'lucide-react';
+import { UserCog, ArrowLeft, Loader2, AlertCircle, Star, Users, ChevronRight, X, Plus, Shield } from 'lucide-react';
 import { errorText } from '@/components/admin/row-actions';
 import { toast } from 'sonner';
-import { useSysRoles, useSysAccessGrants } from '@/hooks/use-sys-rbac';
+import { useSysRoles } from '@/hooks/use-sys-rbac';
 
 export const Route = createFileRoute('/admin/roles/$roleName')({
   component: RoleDetailPage,
@@ -22,28 +22,15 @@ interface SysRole {
   is_active: boolean;
 }
 
-interface AccessGrant {
-  sys_access_grant_id: string;
-  kind: string;
-  table_name: string;
-  action: string;
-}
-
-interface TableMetadata {
-  sys_table_id: string;
-  table_name: string;
+interface AccessControlSummary {
+  sys_access_control_id: string;
   name: string;
+  description?: string;
+  is_active: boolean;
+  sys_role_access_control_id: string;
+  entity_count: number;
 }
 
-const OPERATIONS = ['read', 'create', 'update', 'delete'] as const;
-type Op = typeof OPERATIONS[number];
-
-const OP_LABEL: Record<Op, string> = {
-  read: 'Read',
-  create: 'Create',
-  update: 'Update',
-  delete: 'Delete',
-};
 
 function ReadOnlyField({ label, value }: { label: string; value: string }) {
   return (
@@ -69,17 +56,20 @@ function RoleDetailPage() {
       || r.name === roleName,
   );
 
-  const { data: grantsData, isLoading: grantsLoading } = useSysAccessGrants(role?.sys_role_id);
-
-  const { data: tablesData } = useQuery<{ data: TableMetadata[] }>({
-    queryKey: ['admin', 'bus-tables'],
-    queryFn: () => apiClient.get('/sys/tables'),
+  // Access controls assigned to this role (3-tier RBAC)
+  const { data: roleAcData, isLoading: acLoading } = useQuery<{ data: AccessControlSummary[] }>({
+    queryKey: ['admin', 'role-access-controls', role?.sys_role_id],
+    queryFn: () => apiClient.get(`/sys/roles/${role!.sys_role_id}/access-controls`),
+    enabled: !!role?.sys_role_id && !role?.is_master_role,
   });
+  const roleAccessControls = roleAcData?.data ?? [];
 
-  const tables = useMemo(
-    () => (tablesData?.data ?? []).filter((t) => t.table_name.startsWith('bus_')),
-    [tablesData?.data],
-  );
+  // All access controls (for the assign dropdown)
+  const { data: allAcData } = useQuery<{ data: Array<{ sys_access_control_id: string; name: string; entity_count: number }> }>({
+    queryKey: ['admin', 'access-controls'],
+    queryFn: () => apiClient.get('/sys/access-controls'),
+  });
+  const allAccessControls = allAcData?.data ?? [];
 
   const { data: membersData } = useQuery<{ data: Array<{ sys_user_id: string; name: string; email: string; is_active: boolean }> }>({
     queryKey: ['admin', 'role-members', roleName],
@@ -88,16 +78,10 @@ function RoleDetailPage() {
   });
   const members = membersData?.data ?? [];
 
-  // Build lookup: table_name → op → grant id
-  const grantMap = useMemo(() => {
-    const map = new Map<string, Map<string, string>>();
-    for (const g of grantsData?.data ?? []) {
-      if (g.kind !== 'op') continue;
-      if (!map.has(g.table_name)) map.set(g.table_name, new Map());
-      map.get(g.table_name)!.set(g.action, g.sys_access_grant_id);
-    }
-    return map;
-  }, [grantsData?.data]);
+  const assignedAcIds = useMemo(
+    () => new Set(roleAccessControls.map((ac) => ac.sys_access_control_id)),
+    [roleAccessControls],
+  );
 
   // --- Role details view/edit state ---
   const [isEditing, setIsEditing] = useState(false);
@@ -158,40 +142,27 @@ function RoleDetailPage() {
     },
   });
 
-  const refreshGrants = () =>
-    void queryClient.invalidateQueries({ queryKey: ['admin', 'access-grants', role?.sys_role_id] });
+  const refreshAc = () =>
+    void queryClient.invalidateQueries({ queryKey: ['admin', 'role-access-controls', role?.sys_role_id] });
 
-  // --- Permissions: immediate click-to-toggle via POST/DELETE access-grants ---
-  const addGrant = useMutation({
-    mutationFn: ({ tableName, action }: { tableName: string; action: string }) =>
-      apiClient.post('/sys/access-grants', {
-        tableName,
-        action,
-        roleName: role!.name,
-        kind: 'op',
-      }),
-    onSuccess: refreshGrants,
-    onError: (err: any) => toast.error(errorText(err, 'Could not grant permission')),
+  const assignAc = useMutation({
+    mutationFn: (accessControlId: string) =>
+      apiClient.post(`/sys/roles/${role!.sys_role_id}/access-controls`, { accessControlId }),
+    onSuccess: () => { refreshAc(); setNewAc(''); },
+    onError: (err: any) => toast.error(errorText(err, 'Could not assign access control')),
   });
 
-  const removeGrant = useMutation({
-    mutationFn: (id: string) => apiClient.delete(`/sys/access-grants/${id}`),
-    onSuccess: refreshGrants,
-    onError: (err: any) => toast.error(errorText(err, 'Could not revoke permission')),
+  const unassignAc = useMutation({
+    mutationFn: (accessControlId: string) =>
+      apiClient.delete(`/sys/roles/${role!.sys_role_id}/access-controls/${accessControlId}`),
+    onSuccess: refreshAc,
+    onError: (err: any) => toast.error(errorText(err, 'Could not unassign access control')),
   });
 
-  const togglePerm = (tableName: string, op: Op) => {
-    if (role?.is_master_role) return;
-    const id = grantMap.get(tableName)?.get(op);
-    if (id) {
-      removeGrant.mutate(id);
-    } else {
-      addGrant.mutate({ tableName, action: op });
-    }
-  };
+  const [newAc, setNewAc] = useState('');
 
-  const isLoading = rolesLoading || grantsLoading;
-  const permBusy = addGrant.isPending || removeGrant.isPending;
+  const isLoading = rolesLoading || acLoading;
+  const acBusy = assignAc.isPending || unassignAc.isPending;
 
   return (
     <div className="min-h-screen bg-background flex flex-col">
@@ -201,7 +172,7 @@ function RoleDetailPage() {
         onSave={() => saveDetails.mutate()}
         onRefresh={() => {
           void queryClient.invalidateQueries({ queryKey: ['admin', 'sys-roles'] });
-          void queryClient.invalidateQueries({ queryKey: ['admin', 'access-grants'] });
+          void queryClient.invalidateQueries({ queryKey: ['admin', 'role-access-controls'] });
         }}
         isSaving={saveDetails.isPending}
         hasChanges={hasChanges}
@@ -386,89 +357,105 @@ function RoleDetailPage() {
               )}
             </section>
 
-            {/* Entity permissions — always interactive */}
-            <section className="swiss-card overflow-x-auto">
+            {/* Access controls — 3-tier RBAC: access control policies assigned to this role */}
+            <section className="swiss-card">
               <div className="px-4 py-3 border-b border-border flex items-center justify-between">
                 <div>
                   <h2 className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">
-                    Entity permissions
+                    Access controls
                   </h2>
                   <p className="mt-0.5 text-xs text-muted-foreground">
                     {role.is_master_role
                       ? 'Master roles have full access to every entity — no restrictions apply.'
-                      : 'Click a cell to grant or revoke that operation for this role.'}
+                      : `${roleAccessControls.length} access ${roleAccessControls.length === 1 ? 'control' : 'controls'} assigned. Each policy grants access to a set of entities.`}
                   </p>
                 </div>
                 <Link
                   to="/admin/access-controls"
-                  search={{ role: role.name }}
-                  className="inline-flex items-center gap-1 text-xs text-primary hover:underline"
+                  search={{ id: undefined }}
+                  className="inline-flex items-center gap-1 text-xs text-primary hover:underline shrink-0"
                 >
-                  Manage in Access Controls
+                  Manage access controls
                   <ChevronRight className="w-3 h-3" />
                 </Link>
               </div>
 
-              {tables.length === 0 && (
+              {acLoading && (
                 <div className="p-8 text-center text-sm text-muted-foreground">
                   <Loader2 className="w-6 h-6 mx-auto animate-spin text-primary mb-2" />
-                  Loading entities…
+                  Loading…
                 </div>
               )}
 
-              {tables.length > 0 && (
-                <table className="w-full min-w-[32rem] text-sm">
-                  <thead>
-                    <tr className="border-b border-border bg-muted/40">
-                      <th className="text-left px-4 py-3 font-medium text-muted-foreground">Entity</th>
-                      {OPERATIONS.map((op) => (
-                        <th key={op} className="px-4 py-3 font-medium text-muted-foreground capitalize text-center w-24">
-                          {OP_LABEL[op]}
-                        </th>
+              {!acLoading && role.is_master_role && (
+                <div className="p-6 text-sm text-muted-foreground">
+                  Full access to all entities and operations.
+                </div>
+              )}
+
+              {!acLoading && !role.is_master_role && (
+                <>
+                  {roleAccessControls.length === 0 && !isEditing && (
+                    <div className="p-8 text-center text-sm text-muted-foreground">
+                      No access controls assigned to this role. Click Edit to add.
+                    </div>
+                  )}
+
+                  {roleAccessControls.length > 0 && (
+                    <ul className="divide-y divide-border">
+                      {roleAccessControls.map((ac) => (
+                        <li key={ac.sys_access_control_id} className="flex items-center gap-3 px-4 py-2.5">
+                          <Shield className="w-3.5 h-3.5 text-primary shrink-0" />
+                          <div className="flex-1 min-w-0">
+                            <span className="text-sm font-medium">{ac.name}</span>
+                            <span className="ml-2 text-xs text-muted-foreground">
+                              {ac.entity_count} {ac.entity_count === 1 ? 'entity' : 'entities'}
+                            </span>
+                          </div>
+                          {isEditing && (
+                            <button
+                              type="button"
+                              disabled={acBusy}
+                              onClick={() => unassignAc.mutate(ac.sys_access_control_id)}
+                              aria-label={`Remove ${ac.name} from this role`}
+                              className="text-muted-foreground hover:text-destructive disabled:opacity-40"
+                            >
+                              <X className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </li>
                       ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {tables.map((table, idx) => {
-                      const tableGrants = grantMap.get(table.table_name);
-                      return (
-                        <tr
-                          key={table.table_name}
-                          className={`border-b border-border last:border-0 ${idx % 2 === 0 ? 'bg-background' : 'bg-muted/20'}`}
-                        >
-                          <td className="px-4 py-2.5 font-medium">
-                            {table.name}
-                            <span className="ml-2 text-xs text-muted-foreground font-mono">{table.table_name}</span>
-                          </td>
-                          {OPERATIONS.map((op) => {
-                            const granted = tableGrants?.has(op) ?? false;
-                            return (
-                              <td key={op} className="px-4 py-2.5 text-center">
-                                <button
-                                  type="button"
-                                  disabled={permBusy || role.is_master_role}
-                                  onClick={() => togglePerm(table.table_name, op)}
-                                  aria-label={`${granted ? 'Revoke' : 'Grant'} ${OP_LABEL[op]} on ${table.name}`}
-                                  className={[
-                                    'inline-flex items-center justify-center w-7 h-7 rounded-md border transition-colors',
-                                    granted
-                                      ? 'bg-primary border-primary text-primary-foreground hover:bg-primary/80'
-                                      : 'border-border text-transparent hover:border-primary/50',
-                                    permBusy || role.is_master_role
-                                      ? 'opacity-50 cursor-not-allowed'
-                                      : 'cursor-pointer',
-                                  ].join(' ')}
-                                >
-                                  <Check className="w-3.5 h-3.5" />
-                                </button>
-                              </td>
-                            );
-                          })}
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
+                    </ul>
+                  )}
+
+                  {isEditing && (
+                    <div className="flex items-center gap-2 px-4 py-3 border-t border-border bg-muted/20">
+                      <select
+                        value={newAc}
+                        onChange={(e) => setNewAc(e.target.value)}
+                        className="flex-1 rounded-md border border-border bg-background px-2 py-1.5 text-sm"
+                      >
+                        <option value="">Assign access control…</option>
+                        {allAccessControls
+                          .filter((ac) => !assignedAcIds.has(ac.sys_access_control_id))
+                          .map((ac) => (
+                            <option key={ac.sys_access_control_id} value={ac.sys_access_control_id}>
+                              {ac.name} ({ac.entity_count} entities)
+                            </option>
+                          ))}
+                      </select>
+                      <button
+                        type="button"
+                        disabled={!newAc || acBusy}
+                        onClick={() => newAc && assignAc.mutate(newAc)}
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-md bg-primary text-primary-foreground text-xs font-medium hover:bg-primary/90 disabled:opacity-40 disabled:cursor-not-allowed"
+                      >
+                        {assignAc.isPending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Plus className="w-3.5 h-3.5" />}
+                        Assign
+                      </button>
+                    </div>
+                  )}
+                </>
               )}
             </section>
           </>

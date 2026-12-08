@@ -373,7 +373,7 @@ function RolePermissionsPreview({ roleName }: { roleName: string }) {
         </div>
         <Link
           to="/admin/access-controls"
-          search={{ role: roleName }}
+          search={{ id: undefined }}
           className="inline-flex items-center gap-1 text-xs text-primary hover:underline"
         >
           Manage
