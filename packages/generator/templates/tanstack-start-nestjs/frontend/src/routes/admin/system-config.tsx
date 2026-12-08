@@ -1,9 +1,10 @@
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { WindowHelpButton } from '@/components/admin/window-help-button';
 import { ADBreadcrumb } from '@/components/admin/ad-breadcrumb';
+import { ADToolbar } from '@/components/admin/ad-toolbar';
 import { apiClient } from '@/lib/api-client';
-import { Settings, ArrowLeft, Loader2, AlertCircle, Save, Eye, EyeOff, Power, PowerOff, X } from 'lucide-react';
+import { Settings, ArrowLeft, Loader2, AlertCircle, Eye, EyeOff, Power, PowerOff } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { errorText } from '@/components/admin/row-actions';
@@ -43,32 +44,15 @@ function SystemConfigPage() {
     queryFn: () => apiClient.get('/sys/system-config'),
   });
 
-  const updateMutation = useMutation({
-    mutationFn: ({ id, ...body }: { id: string; config_value?: string; is_active?: boolean }) =>
-      apiClient.patch(`/sys/system-config/${id}`, body),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['admin', 'system-config'] });
-      toast.success('Configuration saved.');
-    },
-    onError: (err: any) => toast.error(errorText(err, 'Could not save configuration')),
-  });
-
-  const toggleActiveMutation = useMutation({
-    mutationFn: ({ id, is_active }: { id: string; is_active: boolean }) =>
-      apiClient.patch(`/sys/system-config/${id}`, { is_active }),
-    onSuccess: (_, vars) => {
-      void queryClient.invalidateQueries({ queryKey: ['admin', 'system-config'] });
-      toast.success(vars.is_active ? 'Configuration activated.' : 'Deactivated — falling back to env var.');
-    },
-    onError: (err: any) => toast.error(errorText(err, 'Could not toggle configuration')),
-  });
-
-  // editValues: id → current in-progress value
-  const [editValues, setEditValues] = useState<Record<string, string>>({});
-  // originalValues: id → server value at edit-start (for dirty check and cancel)
-  const [originalValues, setOriginalValues] = useState<Record<string, string>>({});
-  // revealedKeys: sensitive fields where the user wants to see what they're typing
+  // Page-level edit state
+  const [isEditing, setIsEditing] = useState(false);
+  // draftValues: id → edited value (only non-sensitive, or new sensitive value)
+  const [draftValues, setDraftValues] = useState<Record<string, string>>({});
+  // draftActive: id → edited is_active
+  const [draftActive, setDraftActive] = useState<Record<string, boolean>>({});
+  // revealedKeys: sensitive fields where user wants to see input
   const [revealedKeys, setRevealedKeys] = useState<Set<string>>(new Set());
+  const [isSaving, setIsSaving] = useState(false);
 
   const rows = data ?? [];
   const grouped = new Map<string, ConfigRow[]>();
@@ -84,48 +68,63 @@ function SystemConfigPage() {
       (CATEGORY_ORDER.indexOf(b) === -1 ? 99 : CATEGORY_ORDER.indexOf(b)),
   );
 
-  const startEdit = (row: ConfigRow) => {
-    // Sensitive fields start blank — user types a replacement value
-    const initVal = row.is_sensitive ? '' : row.config_value;
-    setEditValues((prev) => ({ ...prev, [row.sys_system_id]: initVal }));
-    setOriginalValues((prev) => ({ ...prev, [row.sys_system_id]: initVal }));
-  };
-
-  const cancelEdit = (row: ConfigRow) => {
-    setEditValues((prev) => {
-      const next = { ...prev };
-      delete next[row.sys_system_id];
-      return next;
-    });
-    setOriginalValues((prev) => {
-      const next = { ...prev };
-      delete next[row.sys_system_id];
-      return next;
-    });
-    setRevealedKeys((prev) => {
-      const next = new Set(prev);
-      next.delete(row.sys_system_id);
-      return next;
-    });
-  };
-
-  const handleSave = (row: ConfigRow) => {
-    const newValue = editValues[row.sys_system_id];
-    if (newValue === undefined) return;
-    if (row.is_sensitive && newValue === '') {
-      toast('No new value entered — existing value unchanged.');
-      cancelEdit(row);
-      return;
+  function startEdit() {
+    const values: Record<string, string> = {};
+    const actives: Record<string, boolean> = {};
+    for (const row of rows) {
+      values[row.sys_system_id] = row.is_sensitive ? '' : row.config_value;
+      actives[row.sys_system_id] = row.is_active;
     }
-    updateMutation.mutate(
-      { id: row.sys_system_id, config_value: newValue },
-      { onSuccess: () => cancelEdit(row) },
-    );
-  };
+    setDraftValues(values);
+    setDraftActive(actives);
+    setRevealedKeys(new Set());
+    setIsEditing(true);
+  }
 
-  const handleToggleActive = (row: ConfigRow) => {
-    toggleActiveMutation.mutate({ id: row.sys_system_id, is_active: !row.is_active });
-  };
+  function cancelEdit() {
+    setDraftValues({});
+    setDraftActive({});
+    setRevealedKeys(new Set());
+    setIsEditing(false);
+  }
+
+  function hasChanges() {
+    if (!isEditing) return false;
+    for (const row of rows) {
+      const dv = draftValues[row.sys_system_id];
+      const da = draftActive[row.sys_system_id];
+      if (!row.is_sensitive && dv !== undefined && dv !== row.config_value) return true;
+      if (row.is_sensitive && dv !== undefined && dv !== '') return true;
+      if (da !== undefined && da !== row.is_active) return true;
+    }
+    return false;
+  }
+
+  async function handleSave() {
+    setIsSaving(true);
+    const patches: Promise<void>[] = [];
+    for (const row of rows) {
+      const dv = draftValues[row.sys_system_id];
+      const da = draftActive[row.sys_system_id];
+      const body: Record<string, unknown> = {};
+      if (!row.is_sensitive && dv !== undefined && dv !== row.config_value) body.config_value = dv;
+      if (row.is_sensitive && dv !== undefined && dv !== '') body.config_value = dv;
+      if (da !== undefined && da !== row.is_active) body.is_active = da;
+      if (Object.keys(body).length > 0) {
+        patches.push(apiClient.patch(`/sys/system-config/${row.sys_system_id}`, body).then(() => {}));
+      }
+    }
+    try {
+      await Promise.all(patches);
+      await queryClient.invalidateQueries({ queryKey: ['admin', 'system-config'] });
+      toast.success('Configuration saved.');
+      cancelEdit();
+    } catch (err: any) {
+      toast.error(errorText(err, 'Could not save configuration'));
+    } finally {
+      setIsSaving(false);
+    }
+  }
 
   const toggleReveal = (id: string) => {
     setRevealedKeys((prev) => {
@@ -161,6 +160,16 @@ function SystemConfigPage() {
             <WindowHelpButton windowName="System Configuration" entityLabel="System Configuration" />
           </div>
         </div>
+        <ADToolbar
+          isDetailView={true}
+          isEditing={isEditing}
+          hasChanges={hasChanges()}
+          isSaving={isSaving}
+          onEdit={startEdit}
+          onCancelEdit={cancelEdit}
+          onSave={() => void handleSave()}
+          onRefresh={() => void queryClient.invalidateQueries({ queryKey: ['admin', 'system-config'] })}
+        />
       </header>
 
       <div className="container-swiss py-8 space-y-6">
@@ -188,23 +197,22 @@ function SystemConfigPage() {
                 </div>
                 <div className="divide-y divide-border">
                   {catRows.map((row) => {
-                    const isEditing = row.sys_system_id in editValues;
-                    const currentValue = isEditing ? editValues[row.sys_system_id]! : row.config_value;
-                    const isDirty =
-                      isEditing && editValues[row.sys_system_id] !== originalValues[row.sys_system_id];
-                    const isRevealed = revealedKeys.has(row.sys_system_id);
                     const isTextArea = row.data_type === 'text';
                     const isBoolean = row.data_type === 'boolean';
                     const isNumber = row.data_type === 'number';
-                    const isBusy = updateMutation.isPending || toggleActiveMutation.isPending;
+                    const isRevealed = revealedKeys.has(row.sys_system_id);
+                    const draftVal = draftValues[row.sys_system_id] ?? '';
+                    const activeVal = isEditing
+                      ? (draftActive[row.sys_system_id] ?? row.is_active)
+                      : row.is_active;
 
                     return (
                       <div
                         key={row.sys_system_id}
-                        className={`px-4 py-4 transition-opacity ${!row.is_active ? 'opacity-60' : ''}`}
+                        className={`px-4 py-4 transition-opacity ${!activeVal ? 'opacity-60' : ''}`}
                       >
                         {/* Row header */}
-                        <div className="flex items-start justify-between gap-4 mb-1">
+                        <div className="flex items-start justify-between gap-4 mb-2">
                           <div className="flex-1 min-w-0">
                             <div className="flex items-center gap-2 flex-wrap">
                               <code className="text-sm font-mono font-medium">{row.config_key}</code>
@@ -213,7 +221,7 @@ function SystemConfigPage() {
                                   sensitive
                                 </span>
                               )}
-                              {!row.is_active && (
+                              {!activeVal && (
                                 <span className="text-xs px-1.5 py-0.5 rounded bg-muted text-muted-foreground">
                                   inactive — using env var
                                 </span>
@@ -224,99 +232,49 @@ function SystemConfigPage() {
                             )}
                           </div>
 
-                          {/* Action buttons */}
-                          <div className="flex items-center gap-1 shrink-0">
-                            {/* Sensitive view-mode: eye icon to enter edit mode */}
-                            {row.is_sensitive && !isEditing && (
-                              <button
-                                type="button"
-                                onClick={() => startEdit(row)}
-                                disabled={isBusy}
-                                className="p-1.5 rounded hover:bg-muted text-muted-foreground"
-                                title="Set new value"
-                              >
-                                <Eye className="w-3.5 h-3.5" />
-                              </button>
-                            )}
-
-                            {/* Active/inactive toggle */}
+                          {/* Active toggle — only in edit mode */}
+                          {isEditing && (
                             <button
                               type="button"
-                              onClick={() => handleToggleActive(row)}
-                              disabled={isBusy}
-                              className={`p-1.5 rounded hover:bg-muted transition-colors ${
-                                row.is_active
+                              onClick={() =>
+                                setDraftActive((prev) => ({ ...prev, [row.sys_system_id]: !activeVal }))
+                              }
+                              className={`p-1.5 rounded hover:bg-muted transition-colors shrink-0 ${
+                                activeVal
                                   ? 'text-green-600 dark:text-green-400'
                                   : 'text-muted-foreground'
                               }`}
-                              title={
-                                row.is_active
-                                  ? 'Deactivate (fall back to env var)'
-                                  : 'Activate (use this database value)'
-                              }
+                              title={activeVal ? 'Deactivate (fall back to env var)' : 'Activate (use this database value)'}
                             >
-                              {row.is_active ? (
-                                <Power className="w-3.5 h-3.5" />
-                              ) : (
-                                <PowerOff className="w-3.5 h-3.5" />
-                              )}
+                              {activeVal ? <Power className="w-3.5 h-3.5" /> : <PowerOff className="w-3.5 h-3.5" />}
                             </button>
-
-                            {/* Save + Cancel when editing */}
-                            {isEditing && (
-                              <>
-                                {isDirty && (
-                                  <button
-                                    type="button"
-                                    onClick={() => handleSave(row)}
-                                    disabled={isBusy}
-                                    className="p-1.5 rounded hover:bg-muted text-primary disabled:opacity-50"
-                                    title="Save changes"
-                                  >
-                                    {updateMutation.isPending ? (
-                                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                                    ) : (
-                                      <Save className="w-3.5 h-3.5" />
-                                    )}
-                                  </button>
-                                )}
-                                <button
-                                  type="button"
-                                  onClick={() => cancelEdit(row)}
-                                  disabled={isBusy}
-                                  className="p-1.5 rounded hover:bg-muted text-muted-foreground"
-                                  title="Cancel editing"
-                                >
-                                  <X className="w-3.5 h-3.5" />
-                                </button>
-                              </>
-                            )}
-                          </div>
+                          )}
                         </div>
 
-                        {/* ── Sensitive fields ── */}
-                        {row.is_sensitive && !isEditing && (
-                          <input
-                            type="password"
-                            value="••••••••••••"
-                            readOnly
-                            className="w-full mt-1 px-3 py-1.5 rounded-md border border-input bg-muted text-sm font-mono text-muted-foreground cursor-not-allowed"
-                          />
+                        {/* ── View mode ── */}
+                        {!isEditing && (
+                          <div className="text-sm font-mono text-foreground">
+                            {row.is_sensitive ? (
+                              <span className="text-muted-foreground">••••••••••••</span>
+                            ) : isBoolean ? (
+                              <span className={row.config_value === 'true' ? 'text-green-600 dark:text-green-400' : 'text-muted-foreground'}>
+                                {row.config_value}
+                              </span>
+                            ) : (
+                              <span className="whitespace-pre-wrap break-all">{row.config_value || <em className="text-muted-foreground not-italic">—</em>}</span>
+                            )}
+                          </div>
                         )}
 
-                        {row.is_sensitive && isEditing && (
-                          <div className="mt-1 space-y-1">
+                        {/* ── Edit mode: sensitive ── */}
+                        {isEditing && row.is_sensitive && (
+                          <div className="space-y-1">
                             <input
-                              autoFocus
                               type={isRevealed ? 'text' : 'password'}
-                              value={currentValue}
+                              value={draftVal}
                               onChange={(e) =>
-                                setEditValues((prev) => ({ ...prev, [row.sys_system_id]: e.target.value }))
+                                setDraftValues((prev) => ({ ...prev, [row.sys_system_id]: e.target.value }))
                               }
-                              onKeyDown={(e) => {
-                                if (e.key === 'Enter') handleSave(row);
-                                if (e.key === 'Escape') cancelEdit(row);
-                              }}
                               placeholder="Type replacement value…"
                               className="w-full px-3 py-1.5 rounded-md border border-primary/50 bg-background text-sm font-mono focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                             />
@@ -333,84 +291,60 @@ function SystemConfigPage() {
                                 )}
                               </button>
                               <span className="text-xs text-muted-foreground">
-                                The existing value is not shown. Type a replacement, or press Escape to cancel.
+                                The existing value is not shown. Leave blank to keep it unchanged.
                               </span>
                             </div>
                           </div>
                         )}
 
-                        {/* ── Non-sensitive: textarea ── */}
-                        {!row.is_sensitive && isTextArea && (
+                        {/* ── Edit mode: textarea ── */}
+                        {isEditing && !row.is_sensitive && isTextArea && (
                           <textarea
-                            value={currentValue}
-                            onFocus={() => !isEditing && startEdit(row)}
+                            value={draftVal}
                             onChange={(e) =>
-                              setEditValues((prev) => ({ ...prev, [row.sys_system_id]: e.target.value }))
+                              setDraftValues((prev) => ({ ...prev, [row.sys_system_id]: e.target.value }))
                             }
-                            onKeyDown={(e) => {
-                              if (e.key === 'Escape') cancelEdit(row);
-                            }}
                             rows={4}
-                            className={`w-full mt-1 px-3 py-2 rounded-md border ${
-                              isEditing ? 'border-primary/50' : 'border-input'
-                            } bg-background text-sm font-mono resize-y min-h-[6rem] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring`}
+                            className="w-full mt-1 px-3 py-2 rounded-md border border-primary/50 bg-background text-sm font-mono resize-y min-h-[6rem] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                           />
                         )}
 
-                        {/* ── Non-sensitive: boolean select ── */}
-                        {!row.is_sensitive && isBoolean && (
+                        {/* ── Edit mode: boolean ── */}
+                        {isEditing && !row.is_sensitive && isBoolean && (
                           <select
-                            value={currentValue}
-                            onFocus={() => !isEditing && startEdit(row)}
-                            onChange={(e) => {
-                              if (!isEditing) startEdit(row);
-                              setEditValues((prev) => ({ ...prev, [row.sys_system_id]: e.target.value }));
-                            }}
-                            className={`mt-1 px-3 py-1.5 rounded-md border ${
-                              isEditing ? 'border-primary/50' : 'border-input'
-                            } bg-background text-sm`}
+                            value={draftVal}
+                            onChange={(e) =>
+                              setDraftValues((prev) => ({ ...prev, [row.sys_system_id]: e.target.value }))
+                            }
+                            className="mt-1 px-3 py-1.5 rounded-md border border-primary/50 bg-background text-sm"
                           >
                             <option value="true">true</option>
                             <option value="false">false</option>
                           </select>
                         )}
 
-                        {/* ── Non-sensitive: number input ── */}
-                        {!row.is_sensitive && isNumber && (
+                        {/* ── Edit mode: number ── */}
+                        {isEditing && !row.is_sensitive && isNumber && (
                           <input
                             type="number"
-                            value={currentValue}
+                            value={draftVal}
                             min={0}
-                            onFocus={() => !isEditing && startEdit(row)}
                             onChange={(e) =>
-                              setEditValues((prev) => ({ ...prev, [row.sys_system_id]: e.target.value }))
+                              setDraftValues((prev) => ({ ...prev, [row.sys_system_id]: e.target.value }))
                             }
-                            onKeyDown={(e) => {
-                              if (e.key === 'Enter') handleSave(row);
-                              if (e.key === 'Escape') cancelEdit(row);
-                            }}
-                            className={`w-full mt-1 px-3 py-1.5 rounded-md border ${
-                              isEditing ? 'border-primary/50' : 'border-input'
-                            } bg-background text-sm font-mono focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring`}
+                            className="w-full mt-1 px-3 py-1.5 rounded-md border border-primary/50 bg-background text-sm font-mono focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                           />
                         )}
 
-                        {/* ── Non-sensitive: string input ── */}
-                        {!row.is_sensitive && !isTextArea && !isBoolean && !isNumber && (
+                        {/* ── Edit mode: text string ── */}
+                        {isEditing && !row.is_sensitive && !isTextArea && !isBoolean && !isNumber && (
                           <input
                             type="text"
-                            value={currentValue}
-                            onFocus={() => !isEditing && startEdit(row)}
+                            value={draftVal}
                             onChange={(e) =>
-                              setEditValues((prev) => ({ ...prev, [row.sys_system_id]: e.target.value }))
+                              setDraftValues((prev) => ({ ...prev, [row.sys_system_id]: e.target.value }))
                             }
-                            onKeyDown={(e) => {
-                              if (e.key === 'Enter') handleSave(row);
-                              if (e.key === 'Escape') cancelEdit(row);
-                            }}
-                            className={`w-full mt-1 px-3 py-1.5 rounded-md border ${
-                              isEditing ? 'border-primary/50' : 'border-input'
-                            } bg-background text-sm font-mono focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring`}
+                            className="w-full mt-1 px-3 py-1.5 rounded-md border border-primary/50 bg-background text-sm font-mono focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                           />
                         )}
                       </div>

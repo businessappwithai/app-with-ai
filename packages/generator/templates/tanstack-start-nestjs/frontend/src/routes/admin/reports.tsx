@@ -4,7 +4,7 @@ import { ArrowRight, FileText, Home, Plus } from "lucide-react";
 import { useMemo } from "react";
 import { Button } from "@/components/ui/button";
 import { apiClient } from "@/lib/api-client";
-import { useDictionaryTabs } from "@/hooks/use-dictionary-windows";
+import { slugifyWindowName, useDictionaryTabs } from "@/hooks/use-dictionary-windows";
 
 export const Route = createFileRoute("/admin/reports")({
   component: ReportsRoute,
@@ -93,7 +93,7 @@ function ReportsListPage() {
                 return (
                   <Link
                     key={table.tabId}
-                    to={`/admin/reports/${table.tableName}` as never}
+                    to={`/admin/reports/${slugifyWindowName(table.label)}` as never}
                     className="group relative rounded-xl border border-border bg-card p-6 hover:border-primary/50 hover:shadow-md transition-all"
                   >
                     <div className="flex items-start justify-between mb-3">

@@ -57,6 +57,22 @@ export interface SysWindow {
   description: string;
 }
 
+export interface SysRole {
+  sys_role_id: string;
+  name: string;
+  description?: string;
+  is_master_role: boolean;
+  is_active: boolean;
+}
+
+export interface SysAccessGrant {
+  sys_access_grant_id: string;
+  sys_role_id: string;
+  kind: string;
+  table_name: string;
+  action: string;
+}
+
 /**
  * A tab binds one window to one table. Walking window → tab → field is how a
  * screen's layout is resolved without asking the server for it.

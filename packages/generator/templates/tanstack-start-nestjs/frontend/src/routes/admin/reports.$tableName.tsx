@@ -75,7 +75,7 @@ function ReportDesignPage() {
               ))}
             </div>
           ) : (
-            <ReportDesigner tableName={tableName} fields={fields} />
+            <ReportDesigner tableName={tableName ?? ''} fields={fields} />
           )}
         </div>
       </div>

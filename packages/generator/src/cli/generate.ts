@@ -778,6 +778,7 @@ program
         chat: options.withChat === true,
         mobile: options.withMobile === true,
         recordsPerEntity: Number(options.recordsPerEntity) || 1000,
+        databaseUrl: options.databaseUrl,
         manifest: {
           input: options.input || {
             sysFile: options.sysFile,

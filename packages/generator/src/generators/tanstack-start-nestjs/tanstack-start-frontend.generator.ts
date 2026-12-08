@@ -78,6 +78,8 @@ export interface TanStackStartFrontendOptions {
   apiBaseUrl: string;
   /** Port the dev/preview server binds to. Defaults to DEFAULT_FRONTEND_PORT. */
   frontendPort?: number;
+  /** Database URL written to frontend .env.local so the AI config can read sys_system. */
+  databaseUrl?: string;
   enableDarkMode: boolean;
   stackOption?: "tanstackjs-nestjs" | "tanstack-start-nestjs";
   /**
@@ -1367,7 +1369,9 @@ export class TanStackStartFrontendGenerator extends BaseGenerator {
     // development, src/routes/api/$.ts once built. One origin means the session
     // cookie is an ordinary same-origin cookie, which is the only arrangement
     // that works over plain HTTP without configuring CORS for each host.
-    const envLocalContent = `VITE_API_URL=
+    const databaseUrl = this.options.databaseUrl ?? "";
+    const envLocalContent = `DATABASE_URL=${databaseUrl}
+VITE_API_URL=
 VITE_BACKEND_URL=${context.config.baseUrl}
 VITE_MASTRA_URL=http://localhost:4111
 # Dictionary sync over ElectricSQL. The client reads VITE_ELECTRIC_SYNC, not

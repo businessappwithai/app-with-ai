@@ -5,9 +5,10 @@ import { WindowHelpButton } from '@/components/admin/window-help-button';
 import { ADToolbar } from '@/components/admin/ad-toolbar';
 import { ADBreadcrumb } from '@/components/admin/ad-breadcrumb';
 import { apiClient } from '@/lib/api-client';
-import { UserCog, ArrowLeft, Loader2, AlertCircle, Star, Check } from 'lucide-react';
+import { UserCog, ArrowLeft, Loader2, AlertCircle, Star, Check, Users, ChevronRight } from 'lucide-react';
 import { errorText } from '@/components/admin/row-actions';
 import { toast } from 'sonner';
+import { useSysRoles, useSysAccessGrants } from '@/hooks/use-sys-rbac';
 
 export const Route = createFileRoute('/admin/roles/$roleName')({
   component: RoleDetailPage,
@@ -60,10 +61,7 @@ function RoleDetailPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
 
-  const { data: rolesData, isLoading: rolesLoading } = useQuery<{ data: SysRole[] }>({
-    queryKey: ['admin', 'sys-roles'],
-    queryFn: () => apiClient.get('/sys/roles'),
-  });
+  const { data: rolesData, isLoading: rolesLoading } = useSysRoles();
 
   const role = rolesData?.data?.find(
     (r) =>
@@ -71,11 +69,7 @@ function RoleDetailPage() {
       || r.name === roleName,
   );
 
-  const { data: grantsData, isLoading: grantsLoading } = useQuery<{ data: AccessGrant[] }>({
-    queryKey: ['admin', 'access-grants', role?.sys_role_id],
-    queryFn: () => apiClient.get(`/sys/access-grants?roleId=${role!.sys_role_id}`),
-    enabled: !!role?.sys_role_id,
-  });
+  const { data: grantsData, isLoading: grantsLoading } = useSysAccessGrants(role?.sys_role_id);
 
   const { data: tablesData } = useQuery<{ data: TableMetadata[] }>({
     queryKey: ['admin', 'bus-tables'],
@@ -86,6 +80,13 @@ function RoleDetailPage() {
     () => (tablesData?.data ?? []).filter((t) => t.table_name.startsWith('bus_')),
     [tablesData?.data],
   );
+
+  const { data: membersData } = useQuery<{ data: Array<{ sys_user_id: string; name: string; email: string; is_active: boolean }> }>({
+    queryKey: ['admin', 'role-members', roleName],
+    queryFn: () => apiClient.get(`/sys/roles/${encodeURIComponent(roleName)}/members`),
+    enabled: !!roleName,
+  });
+  const members = membersData?.data ?? [];
 
   // Build lookup: table_name → op → grant id
   const grantMap = useMemo(() => {
@@ -319,17 +320,93 @@ function RoleDetailPage() {
               )}
             </section>
 
+            {/* Users with this role */}
+            <section className="swiss-card overflow-hidden">
+              <div className="px-4 py-3 border-b border-border flex items-center justify-between">
+                <div>
+                  <h2 className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">
+                    Users with this role
+                  </h2>
+                  <p className="mt-0.5 text-xs text-muted-foreground">
+                    {members.length === 0
+                      ? 'No users currently hold this role.'
+                      : `${members.length} ${members.length === 1 ? 'user holds' : 'users hold'} this role.`}
+                  </p>
+                </div>
+                <Link
+                  to="/admin/users"
+                  className="inline-flex items-center gap-1 text-xs text-primary hover:underline"
+                >
+                  Manage users
+                  <ChevronRight className="w-3 h-3" />
+                </Link>
+              </div>
+              {members.length > 0 && (
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="border-b border-border bg-muted/40">
+                      <th className="text-left px-4 py-2 font-medium text-muted-foreground">Name</th>
+                      <th className="text-left px-4 py-2 font-medium text-muted-foreground">Email</th>
+                      <th className="text-left px-4 py-2 font-medium text-muted-foreground">Status</th>
+                      <th className="px-4 py-2"><span className="sr-only">Actions</span></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {members.map((m, idx) => (
+                      <tr
+                        key={m.sys_user_id}
+                        className={`border-b border-border last:border-0 ${idx % 2 === 0 ? 'bg-background' : 'bg-muted/20'}`}
+                      >
+                        <td className="px-4 py-2 font-medium">
+                          <span className="flex items-center gap-2">
+                            <Users className="w-3.5 h-3.5 text-muted-foreground" />
+                            {m.name}
+                          </span>
+                        </td>
+                        <td className="px-4 py-2 text-muted-foreground">{m.email}</td>
+                        <td className="px-4 py-2">
+                          <span className={`inline-block px-2 py-0.5 rounded-full text-xs font-medium ${m.is_active ? 'bg-green-100 dark:bg-green-900/40 text-green-700 dark:text-green-300' : 'bg-muted text-muted-foreground'}`}>
+                            {m.is_active ? 'Active' : 'Inactive'}
+                          </span>
+                        </td>
+                        <td className="px-4 py-2 text-right">
+                          <Link
+                            to="/admin/users/$userId"
+                            params={{ userId: m.sys_user_id }}
+                            className="inline-flex items-center gap-1 text-xs text-primary hover:underline"
+                          >
+                            View
+                            <ChevronRight className="w-3 h-3" />
+                          </Link>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+            </section>
+
             {/* Entity permissions — always interactive */}
             <section className="swiss-card overflow-x-auto">
-              <div className="px-4 py-3 border-b border-border">
-                <h2 className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">
-                  Entity permissions
-                </h2>
-                <p className="mt-0.5 text-xs text-muted-foreground">
-                  {role.is_master_role
-                    ? 'Master roles have full access to every entity — no restrictions apply.'
-                    : 'Click a cell to grant or revoke that operation for this role.'}
-                </p>
+              <div className="px-4 py-3 border-b border-border flex items-center justify-between">
+                <div>
+                  <h2 className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">
+                    Entity permissions
+                  </h2>
+                  <p className="mt-0.5 text-xs text-muted-foreground">
+                    {role.is_master_role
+                      ? 'Master roles have full access to every entity — no restrictions apply.'
+                      : 'Click a cell to grant or revoke that operation for this role.'}
+                  </p>
+                </div>
+                <Link
+                  to="/admin/access-controls"
+                  search={{ role: role.name }}
+                  className="inline-flex items-center gap-1 text-xs text-primary hover:underline"
+                >
+                  Manage in Access Controls
+                  <ChevronRight className="w-3 h-3" />
+                </Link>
               </div>
 
               {tables.length === 0 && (

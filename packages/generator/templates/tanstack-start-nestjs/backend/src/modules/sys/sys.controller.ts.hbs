@@ -601,6 +601,18 @@ export class SysController {
     return this.sysService.findRolePermissions(roleName);
   }
 
+  @Get('roles/:roleName/members')
+  @ApiOperation({ summary: 'List users who hold a role' })
+  async findRoleMembers(@Param('roleName') roleName: string) {
+    return this.sysService.findRoleMembers(roleName);
+  }
+
+  @Get('roles-with-counts')
+  @ApiOperation({ summary: 'List all roles with grant and member counts' })
+  async findAllSysRolesWithCounts() {
+    return this.sysService.findAllSysRolesWithCounts();
+  }
+
   /** Update entity-level permissions for a role. Administrators only. */
   @Patch('roles/:roleName/permissions')
   @Roles('admin')

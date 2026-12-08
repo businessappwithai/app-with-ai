@@ -45,7 +45,7 @@ import { getLogger } from '../../common/logging/logger.service';
  */
 const ELECTRIC_SYNC_HEADER = 'x-electric-sync';
 
-/** Dictionary tables a client may sync. Nothing else is reachable this way. */
+/** Dictionary and RBAC tables a client may sync. Nothing else is reachable this way. */
 const ALLOWED_SYS_TABLES = new Set([
   'sys_window',
   'sys_table',
@@ -54,13 +54,22 @@ const ALLOWED_SYS_TABLES = new Set([
   'sys_field',
   'sys_reference',
   'sys_ref_list',
+  'sys_role',
+  'sys_access_grant',
 ]);
 
 /**
  * Tables carrying no per-role rows. They are the shared type vocabulary every
  * window needs to render a field, so they sync whole rather than filtered.
+ * sys_role and sys_access_grant are unscoped: all roles and their grants are
+ * visible to any authenticated user (the admin pages already serve them so).
  */
-const UNSCOPED_SYS_TABLES = new Set(['sys_reference', 'sys_ref_list']);
+const UNSCOPED_SYS_TABLES = new Set([
+  'sys_reference',
+  'sys_ref_list',
+  'sys_role',
+  'sys_access_grant',
+]);
 
 /** Electric's own protocol parameters. Anything else the client sends is dropped. */
 const FORWARDED_PARAMS = new Set([

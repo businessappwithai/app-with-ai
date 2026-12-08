@@ -81,6 +81,8 @@ export interface GenerationSettings {
   mobile?: boolean;
   skipCliScaffold?: boolean;
   recordsPerEntity?: number;
+  /** Database URL passed to the frontend .env.local so the AI config can read sys_system. */
+  databaseUrl?: string;
   /**
    * Where the pipeline reports what it did. Injected rather than imported —
    * this same code runs in a browser tab, where the real logger cannot. See

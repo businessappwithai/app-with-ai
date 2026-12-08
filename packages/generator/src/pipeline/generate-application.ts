@@ -96,6 +96,7 @@ export function buildGeneratorOptions(
       frontend: {
         apiBaseUrl: settings.apiBaseUrl ?? `http://localhost:${port}`,
         enableDarkMode: settings.enableDarkMode ?? GENERATION_DEFAULTS.enableDarkMode,
+        databaseUrl: settings.databaseUrl,
       },
     },
     skipFrontend: !!settings.skipFrontend,

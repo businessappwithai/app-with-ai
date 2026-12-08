@@ -1655,6 +1655,79 @@ export class SysService {
     return { data: roles };
   }
 
+  async findAllSysRolesWithCounts() {
+    const roles = await this.db.kysely
+      .selectFrom('sys_role')
+      .select(['sys_role_id', 'name', 'description', 'is_master_role', 'is_active', 'created_at'])
+      .where('is_active', '=', true)
+      .orderBy('name')
+      .execute();
+
+    const [grantCounts, memberCounts] = await Promise.all([
+      (this.db.kysely as any)
+        .selectFrom('sys_access_grant')
+        .select(['role_name', (eb: any) => eb.fn.countAll().as('count')])
+        .where('is_active', '=', true)
+        .where('kind', '=', 'op')
+        .groupBy('role_name')
+        .execute()
+        .catch(() => []),
+      this.db.kysely
+        .selectFrom('sys_user_roles as ur')
+        .innerJoin('sys_role as r', 'r.sys_role_id', 'ur.sys_role_id')
+        .select(['r.name as role_name', (eb: any) => eb.fn.countAll().as('count')])
+        .where('ur.is_active', '=', true)
+        .groupBy('r.name')
+        .execute()
+        .catch(() => []),
+    ]);
+
+    const foldRole = (r: string) => r.trim().toLowerCase().replace(/[\s\-_]+/g, '');
+    const grantMap = new Map<string, number>();
+    for (const row of grantCounts as any[]) {
+      grantMap.set(foldRole(row.role_name), Number(row.count));
+    }
+    const memberMap = new Map<string, number>();
+    for (const row of memberCounts as any[]) {
+      memberMap.set(foldRole(row.role_name), Number(row.count));
+    }
+
+    return {
+      data: roles.map((r: any) => ({
+        ...r,
+        grant_count: grantMap.get(foldRole(r.name)) ?? 0,
+        member_count: memberMap.get(foldRole(r.name)) ?? 0,
+      })),
+    };
+  }
+
+  async findRoleMembers(roleName: string) {
+    const foldRole = (r: string) => r.trim().toLowerCase().replace(/[\s\-_]+/g, '');
+    const folded = foldRole(roleName);
+
+    const rows = await this.db.kysely
+      .selectFrom('sys_user as u')
+      .innerJoin('sys_user_roles as ur', (join) =>
+        join.onRef('ur.sys_user_id', '=', 'u.sys_user_id').on('ur.is_active', '=', true),
+      )
+      .innerJoin('sys_role as r', 'r.sys_role_id', 'ur.sys_role_id')
+      .select(['u.sys_user_id', 'u.name', 'u.email', 'u.is_active', 'r.name as role_name'])
+      .where('u.is_active', '=', true)
+      .orderBy('u.name')
+      .execute();
+
+    return {
+      data: rows
+        .filter((r: any) => foldRole(r.role_name) === folded)
+        .map((r: any) => ({
+          sys_user_id: r.sys_user_id,
+          name: r.name,
+          email: r.email,
+          is_active: r.is_active,
+        })),
+    };
+  }
+
   /**
    * Entity-level CRUD permissions for one role, matched case-insensitively.
    * Returns every table that has at least one rule, with which operations the
