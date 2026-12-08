@@ -24,9 +24,9 @@ let _aiConfig: AiConfig | null = null;
 async function getAiConfig(): Promise<AiConfig> {
   if (_aiConfig) return _aiConfig;
   const fallback: AiConfig = {
-    baseUrl: process.env.AI_BASE_URL || process.env.LOCAL_AI_BASE_URL || 'http://localhost:8000/v1',
+    baseUrl: process.env.AI_BASE_URL || process.env.LOCAL_AI_BASE_URL || '',
     apiKey: process.env.AI_API_KEY || 'local',
-    model: process.env.AI_MODEL || process.env.LOCAL_AI_MODEL || 'mlx-community/Qwen3.8-27B-4bit',
+    model: process.env.AI_MODEL || process.env.LOCAL_AI_MODEL || '',
   };
   try {
     const dbUrl = process.env.DATABASE_URL;
