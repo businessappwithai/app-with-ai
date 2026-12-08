@@ -2473,6 +2473,10 @@ export class SysService {
       .select([
         'ace.sys_access_control_entity_id',
         'ace.table_name',
+        'ace.can_read',
+        'ace.can_create',
+        'ace.can_update',
+        'ace.can_delete',
         'ace.is_active',
         't.name as entity_name',
       ])
@@ -2531,7 +2535,7 @@ export class SysService {
     return { success: true };
   }
 
-  async addAccessControlEntity(accessControlId: string, tableName: string) {
+  async addAccessControlEntity(accessControlId: string, tableName: string, ops?: { canRead?: boolean; canCreate?: boolean; canUpdate?: boolean; canDelete?: boolean }) {
     const { v4: uuidv4 } = await import('uuid');
     await (this.db.kysely as any)
       .insertInto('sys_access_control_entity')
@@ -2539,9 +2543,29 @@ export class SysService {
         sys_access_control_entity_id: uuidv4(),
         sys_access_control_id: accessControlId,
         table_name: tableName,
+        can_read: ops?.canRead ?? true,
+        can_create: ops?.canCreate ?? true,
+        can_update: ops?.canUpdate ?? true,
+        can_delete: ops?.canDelete ?? true,
         is_active: true,
       })
       .onConflict((oc: any) => oc.doNothing())
+      .execute();
+    await this.syncAccessControlGrants(accessControlId);
+    return { success: true };
+  }
+
+  async updateAccessControlEntityOps(accessControlId: string, entityId: string, ops: { canRead?: boolean; canCreate?: boolean; canUpdate?: boolean; canDelete?: boolean }) {
+    const updates: Record<string, any> = { updated_at: new Date() };
+    if (ops.canRead !== undefined) updates.can_read = ops.canRead;
+    if (ops.canCreate !== undefined) updates.can_create = ops.canCreate;
+    if (ops.canUpdate !== undefined) updates.can_update = ops.canUpdate;
+    if (ops.canDelete !== undefined) updates.can_delete = ops.canDelete;
+    await (this.db.kysely as any)
+      .updateTable('sys_access_control_entity')
+      .set(updates)
+      .where('sys_access_control_entity_id', '=', entityId)
+      .where('sys_access_control_id', '=', accessControlId)
       .execute();
     await this.syncAccessControlGrants(accessControlId);
     return { success: true };
@@ -2621,27 +2645,13 @@ export class SysService {
    */
   async findUserAccessibleEntities(userId: string) {
     const rows = await (this.db.kysely as any)
-      .selectFrom('sys_user_roles as ur')
-      .innerJoin('sys_role_access_control as rac', (join: any) =>
-        join.onRef('rac.sys_role_id', '=', 'ur.sys_role_id')
-            .on('rac.is_active', '=', true)
-      )
-      .innerJoin('sys_access_control as ac', (join: any) =>
-        join.onRef('ac.sys_access_control_id', '=', 'rac.sys_access_control_id')
-            .on('ac.is_active', '=', true)
-      )
-      .innerJoin('sys_access_control_entity as ace', (join: any) =>
-        join.onRef('ace.sys_access_control_id', '=', 'ac.sys_access_control_id')
-            .on('ace.is_active', '=', true)
-      )
-      .select('ace.table_name')
-      .distinct()
-      .where('ur.sys_user_id', '=', userId)
-      .where('ur.is_active', '=', true)
-      .orderBy('ace.table_name', 'asc')
+      .selectFrom('sys_user_entity_access')
+      .select(['table_name', 'can_read', 'can_create', 'can_update', 'can_delete'])
+      .where('sys_user_id', '=', userId)
+      .orderBy('table_name', 'asc')
       .execute();
 
-    return { data: rows.map((r: any) => r.table_name) };
+    return { data: rows };
   }
 
   /**
@@ -2659,32 +2669,45 @@ export class SysService {
 
     const entities = await (this.db.kysely as any)
       .selectFrom('sys_access_control_entity')
-      .select('table_name')
+      .select(['table_name', 'can_read', 'can_create', 'can_update', 'can_delete'])
       .where('sys_access_control_id', '=', accessControlId)
       .where('is_active', '=', true)
       .execute();
 
+    const opMap: Record<string, string> = { can_read: 'read', can_create: 'create', can_update: 'update', can_delete: 'delete' };
     const { v4: uuidv4 } = await import('uuid');
     for (const role of roles) {
       for (const entity of entities) {
-        await (this.db.kysely as any)
-          .insertInto('sys_access_grant')
-          .values({
-            sys_access_grant_id: uuidv4(),
-            kind: 'op',
-            table_name: entity.table_name,
-            action: 'read',
-            role_name: role.name,
-            status_field: '',
-            from_state: '',
-            to_state: '',
-            entity_type: 'D',
-            is_active: true,
-            created_by: 'admin',
-            updated_by: 'admin',
-          })
-          .onConflict((oc: any) => oc.doNothing())
-          .execute();
+        for (const [flag, action] of Object.entries(opMap)) {
+          if (entity[flag]) {
+            await (this.db.kysely as any)
+              .insertInto('sys_access_grant')
+              .values({
+                sys_access_grant_id: uuidv4(),
+                kind: 'op',
+                table_name: entity.table_name,
+                action,
+                role_name: role.name,
+                status_field: '',
+                from_state: '',
+                to_state: '',
+                entity_type: 'D',
+                is_active: true,
+                created_by: 'admin',
+                updated_by: 'admin',
+              })
+              .onConflict((oc: any) => oc.doNothing())
+              .execute();
+          } else {
+            await (this.db.kysely as any)
+              .deleteFrom('sys_access_grant')
+              .where('kind', '=', 'op')
+              .where('table_name', '=', entity.table_name)
+              .where('action', '=', action)
+              .where('role_name', '=', role.name)
+              .execute();
+          }
+        }
       }
     }
     await this.db.kysely.executeQuery({ sql: "select pg_notify('access_changed', 'access_control')", parameters: [] } as any).catch(() => {});

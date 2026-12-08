@@ -26,13 +26,19 @@ interface AccessControl {
   created_at?: string;
 }
 
+interface AccessControlEntity {
+  sys_access_control_entity_id: string;
+  table_name: string;
+  can_read: boolean;
+  can_create: boolean;
+  can_update: boolean;
+  can_delete: boolean;
+  is_active: boolean;
+  entity_name?: string;
+}
+
 interface AccessControlDetail extends AccessControl {
-  entities: Array<{
-    sys_access_control_entity_id: string;
-    table_name: string;
-    is_active: boolean;
-    entity_name?: string;
-  }>;
+  entities: AccessControlEntity[];
   roles: Array<{
     sys_role_id: string;
     name: string;
@@ -326,6 +332,13 @@ function AccessControlDetailView({ accessControlId, onBack }: { accessControlId:
     onError: (err: any) => toast.error(errorText(err, 'Could not remove entity')),
   });
 
+  const toggleOp = useMutation({
+    mutationFn: ({ entityId, ops }: { entityId: string; ops: Record<string, boolean> }) =>
+      apiClient.patch(`/sys/access-controls/${accessControlId}/entities/${entityId}`, ops),
+    onSuccess: refresh,
+    onError: (err: any) => toast.error(errorText(err, 'Could not update permissions')),
+  });
+
   const [newEntity, setNewEntity] = useState('');
 
   return (
@@ -427,41 +440,72 @@ function AccessControlDetailView({ accessControlId, onBack }: { accessControlId:
               )}
             </section>
 
-            {/* Entities in this policy */}
+            {/* Entities in this policy — per-operation matrix */}
             <section className="swiss-card">
-              <div className="px-4 py-3 border-b border-border flex items-center justify-between">
-                <div>
-                  <h2 className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">
-                    Entities
-                  </h2>
-                  <p className="mt-0.5 text-xs text-muted-foreground">
-                    {ac.entities.length === 0
-                      ? 'No entities assigned to this policy yet.'
-                      : `${ac.entities.length} ${ac.entities.length === 1 ? 'entity' : 'entities'} in this policy. Any role with this policy can access these entities.`}
-                  </p>
-                </div>
+              <div className="px-4 py-3 border-b border-border">
+                <h2 className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">
+                  Entity Permissions
+                </h2>
+                <p className="mt-0.5 text-xs text-muted-foreground">
+                  {ac.entities.length === 0
+                    ? 'No entities assigned to this policy yet.'
+                    : `${ac.entities.length} ${ac.entities.length === 1 ? 'entity' : 'entities'}. Toggle read, create, update, and delete for each entity.`}
+                </p>
               </div>
 
               {ac.entities.length > 0 && (
-                <ul className="divide-y divide-border">
-                  {ac.entities.map((ent) => (
-                    <li key={ent.sys_access_control_entity_id} className="flex items-center gap-3 px-4 py-2.5">
-                      <span className="text-sm flex-1">
-                        {ent.entity_name ?? ent.table_name}
-                        <span className="ml-2 text-xs text-muted-foreground font-mono">{ent.table_name}</span>
-                      </span>
-                      <button
-                        type="button"
-                        disabled={removeEntity.isPending}
-                        onClick={() => removeEntity.mutate(ent.sys_access_control_entity_id)}
-                        aria-label={`Remove ${ent.entity_name ?? ent.table_name}`}
-                        className="text-muted-foreground hover:text-destructive disabled:opacity-40"
-                      >
-                        <X className="w-3.5 h-3.5" />
-                      </button>
-                    </li>
-                  ))}
-                </ul>
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[36rem] text-sm">
+                    <thead>
+                      <tr className="border-b border-border bg-muted/40">
+                        <th className="text-left px-4 py-2.5 font-medium text-muted-foreground">Entity</th>
+                        <th className="text-center px-3 py-2.5 font-medium text-muted-foreground w-20">Read</th>
+                        <th className="text-center px-3 py-2.5 font-medium text-muted-foreground w-20">Create</th>
+                        <th className="text-center px-3 py-2.5 font-medium text-muted-foreground w-20">Update</th>
+                        <th className="text-center px-3 py-2.5 font-medium text-muted-foreground w-20">Delete</th>
+                        <th className="px-3 py-2.5 w-10"><span className="sr-only">Remove</span></th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {ac.entities.map((ent) => (
+                        <tr key={ent.sys_access_control_entity_id} className="border-b border-border last:border-0 hover:bg-muted/20">
+                          <td className="px-4 py-2.5">
+                            <span className="font-medium">{ent.entity_name ?? ent.table_name}</span>
+                            <span className="ml-2 text-xs text-muted-foreground font-mono">{ent.table_name}</span>
+                          </td>
+                          {(['can_read', 'can_create', 'can_update', 'can_delete'] as const).map((flag) => {
+                            const camelFlag = flag === 'can_read' ? 'canRead' : flag === 'can_create' ? 'canCreate' : flag === 'can_update' ? 'canUpdate' : 'canDelete';
+                            return (
+                              <td key={flag} className="text-center px-3 py-2.5">
+                                <input
+                                  type="checkbox"
+                                  checked={ent[flag]}
+                                  disabled={toggleOp.isPending}
+                                  onChange={(e) => toggleOp.mutate({
+                                    entityId: ent.sys_access_control_entity_id,
+                                    ops: { [camelFlag]: e.target.checked },
+                                  })}
+                                  className="w-4 h-4 rounded border-border text-primary focus:ring-primary/50 cursor-pointer disabled:opacity-40"
+                                />
+                              </td>
+                            );
+                          })}
+                          <td className="px-3 py-2.5 text-center">
+                            <button
+                              type="button"
+                              disabled={removeEntity.isPending}
+                              onClick={() => removeEntity.mutate(ent.sys_access_control_entity_id)}
+                              aria-label={`Remove ${ent.entity_name ?? ent.table_name}`}
+                              className="text-muted-foreground hover:text-destructive disabled:opacity-40"
+                            >
+                              <X className="w-3.5 h-3.5" />
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               )}
 
               <div className="flex items-center gap-2 px-4 py-3 border-t border-border bg-muted/20">

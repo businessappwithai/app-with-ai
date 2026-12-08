@@ -878,9 +878,26 @@ export class SysController {
   @ApiOperation({ summary: 'Add an entity to an access control (administrators only)' })
   async addAccessControlEntity(
     @Param('id', ParseUUIDPipe) id: string,
-    @Body() body: { tableName: string },
+    @Body() body: { tableName: string; canRead?: boolean; canCreate?: boolean; canUpdate?: boolean; canDelete?: boolean },
   ) {
-    return this.sysService.addAccessControlEntity(id, body.tableName);
+    return this.sysService.addAccessControlEntity(id, body.tableName, {
+      canRead: body.canRead,
+      canCreate: body.canCreate,
+      canUpdate: body.canUpdate,
+      canDelete: body.canDelete,
+    });
+  }
+
+  /** Update per-operation flags on an entity within an access control. */
+  @Patch('access-controls/:id/entities/:entityId')
+  @Roles('admin')
+  @ApiOperation({ summary: 'Update entity operation flags (administrators only)' })
+  async updateAccessControlEntityOps(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('entityId', ParseUUIDPipe) entityId: string,
+    @Body() body: { canRead?: boolean; canCreate?: boolean; canUpdate?: boolean; canDelete?: boolean },
+  ) {
+    return this.sysService.updateAccessControlEntityOps(id, entityId, body);
   }
 
   /** Remove an entity from an access control. */

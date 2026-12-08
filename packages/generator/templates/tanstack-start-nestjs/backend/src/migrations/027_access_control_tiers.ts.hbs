@@ -42,12 +42,21 @@ export async function up(db: Kysely<any>): Promise<void> {
       sys_access_control_entity_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
       sys_access_control_id UUID NOT NULL REFERENCES sys_access_control(sys_access_control_id) ON DELETE CASCADE,
       table_name VARCHAR(100) NOT NULL,
+      can_read BOOLEAN NOT NULL DEFAULT true,
+      can_create BOOLEAN NOT NULL DEFAULT true,
+      can_update BOOLEAN NOT NULL DEFAULT true,
+      can_delete BOOLEAN NOT NULL DEFAULT true,
       is_active BOOLEAN NOT NULL DEFAULT true,
       created_at TIMESTAMPTZ DEFAULT NOW(),
       updated_at TIMESTAMPTZ DEFAULT NOW(),
       UNIQUE (sys_access_control_id, table_name)
     )
   `.execute(db);
+
+  // Add columns if upgrading from an older migration that lacks them
+  for (const col of ['can_read', 'can_create', 'can_update', 'can_delete']) {
+    await sql.raw(`ALTER TABLE sys_access_control_entity ADD COLUMN IF NOT EXISTS ${col} BOOLEAN NOT NULL DEFAULT true`).execute(db);
+  }
 
   await sql`
     CREATE INDEX IF NOT EXISTS idx_sys_ace_lookup
@@ -72,12 +81,16 @@ export async function up(db: Kysely<any>): Promise<void> {
     ON sys_role_access_control (sys_role_id) WHERE is_active
   `.execute(db);
 
-  // ── View: one join from user to entities ───────────────────────────────
+  // ── View: one join from user to entities with per-operation flags ─────
   await sql`
     CREATE OR REPLACE VIEW sys_user_entity_access AS
-    SELECT DISTINCT
+    SELECT
       ur.sys_user_id,
-      ace.table_name
+      ace.table_name,
+      bool_or(ace.can_read) AS can_read,
+      bool_or(ace.can_create) AS can_create,
+      bool_or(ace.can_update) AS can_update,
+      bool_or(ace.can_delete) AS can_delete
     FROM sys_user_roles ur
     JOIN sys_role_access_control rac
       ON rac.sys_role_id = ur.sys_role_id AND rac.is_active = true
@@ -86,6 +99,7 @@ export async function up(db: Kysely<any>): Promise<void> {
     JOIN sys_access_control_entity ace
       ON ace.sys_access_control_id = ac.sys_access_control_id AND ace.is_active = true
     WHERE ur.is_active = true
+    GROUP BY ur.sys_user_id, ace.table_name
   `.execute(db);
 
   // ── Migrate existing grants into the new structure ─────────────────────
@@ -128,15 +142,20 @@ export async function up(db: Kysely<any>): Promise<void> {
   await sql`
     CREATE OR REPLACE FUNCTION sys_sync_access_grants() RETURNS void AS $$
     BEGIN
-      -- For each role's access control entities, ensure a 'read' grant exists.
-      -- This keeps the existing guard working while the new 3-tier model is the
-      -- source of truth for the admin UI.
+      -- For each role's access control entities, ensure per-operation grants exist
+      -- based on the can_read/can_create/can_update/can_delete flags.
       INSERT INTO sys_access_grant (kind, table_name, action, role_name, is_active)
-      SELECT DISTINCT 'op', ace.table_name, 'read', r.name, true
+      SELECT DISTINCT 'op', ace.table_name, op.action, r.name, true
       FROM sys_role r
       JOIN sys_role_access_control rac ON rac.sys_role_id = r.sys_role_id AND rac.is_active = true
       JOIN sys_access_control ac ON ac.sys_access_control_id = rac.sys_access_control_id AND ac.is_active = true
       JOIN sys_access_control_entity ace ON ace.sys_access_control_id = ac.sys_access_control_id AND ace.is_active = true
+      CROSS JOIN LATERAL (
+        SELECT 'read' AS action WHERE ace.can_read
+        UNION ALL SELECT 'create' WHERE ace.can_create
+        UNION ALL SELECT 'update' WHERE ace.can_update
+        UNION ALL SELECT 'delete' WHERE ace.can_delete
+      ) op
       WHERE r.is_active = true
       ON CONFLICT (kind, table_name, action, from_state, to_state, role_name) DO NOTHING;
     END;
