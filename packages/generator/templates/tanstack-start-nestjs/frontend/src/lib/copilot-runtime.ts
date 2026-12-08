@@ -7,24 +7,62 @@
  * (CopilotKit's internal AGUISendStateSnapshot / AGUISendStateDelta tools) —
  * those are injected into the BuiltInAgent path only, which we bypass entirely.
  *
- * /no_think suppresses Qwen3 chain-of-thought mode.
  * api: 'chat' forces /v1/chat/completions (local OpenAI-compatible servers).
+ * enable_thinking: false suppresses chain-of-thought on reasoning models (OpenRouter).
  */
 
-const AI_BASE_URL =
-  process.env.AI_BASE_URL || process.env.LOCAL_AI_BASE_URL || 'http://localhost:8000/v1'
-const AI_API_KEY = process.env.AI_API_KEY || 'local'
-const AI_MODEL =
-  process.env.AI_MODEL ||
-  process.env.LOCAL_AI_MODEL ||
-  'mlx-community/Qwen3.8-27B-4bit'
+// AI config is read from sys_system (system config) on first use, with env-var
+// fallbacks. The database has the final say when a row is active and non-empty.
+interface AiConfig {
+  baseUrl: string;
+  apiKey: string;
+  model: string;
+}
+
+let _aiConfig: AiConfig | null = null;
+
+async function getAiConfig(): Promise<AiConfig> {
+  if (_aiConfig) return _aiConfig;
+  const fallback: AiConfig = {
+    baseUrl: process.env.AI_BASE_URL || process.env.LOCAL_AI_BASE_URL || 'http://localhost:8000/v1',
+    apiKey: process.env.AI_API_KEY || 'local',
+    model: process.env.AI_MODEL || process.env.LOCAL_AI_MODEL || 'mlx-community/Qwen3.8-27B-4bit',
+  };
+  try {
+    const dbUrl = process.env.DATABASE_URL;
+    if (!dbUrl) return (_aiConfig = fallback);
+    const { Pool } = await import('pg');
+    const pool = new Pool({ connectionString: dbUrl, max: 1 });
+    try {
+      const { rows } = await pool.query<{ config_key: string; config_value: string }>(
+        `SELECT config_key, config_value FROM sys_system
+         WHERE is_active = true AND config_value != ''
+           AND config_key = ANY($1)`,
+        [['AI_BASE_URL', 'AI_API_KEY', 'AI_MODEL']],
+      );
+      await pool.end();
+      const cfg = new Map(rows.map((r) => [r.config_key, r.config_value]));
+      _aiConfig = {
+        baseUrl: cfg.get('AI_BASE_URL') ?? fallback.baseUrl,
+        apiKey: cfg.get('AI_API_KEY') ?? fallback.apiKey,
+        model: cfg.get('AI_MODEL') ?? fallback.model,
+      };
+      return _aiConfig;
+    } catch {
+      await pool.end().catch(() => {});
+      return (_aiConfig = fallback);
+    }
+  } catch {
+    return (_aiConfig = fallback);
+  }
+}
 
 const ASSISTANT_INSTRUCTIONS =
-  '/no_think\n' +
   'You are a helpful assistant for this application. ' +
   'Answer questions from your own knowledge about the application and its domain. ' +
   'Answer concisely — 2 to 4 sentences unless more detail is requested. ' +
-  'If you genuinely cannot answer, say so honestly in one sentence.'
+  'If you genuinely cannot answer, say so honestly in one sentence. ' +
+  'Do NOT include thinking steps, reasoning chains, or internal deliberation in your response. Output only the final answer.'
 
 export const COPILOT_ENDPOINT = '/api/copilotkit'
 
@@ -41,15 +79,16 @@ let _agentReady: Promise<import('@mastra/core/agent').Agent> | null = null
 function getMastraAgent(): Promise<import('@mastra/core/agent').Agent> {
   if (!_agentReady) {
     _agentReady = (async () => {
+      const config = await getAiConfig()
       const { Agent } = await import('@mastra/core/agent')
       return new Agent({
         id: 'app-assistant',
         name: 'Application Assistant',
         instructions: ASSISTANT_INSTRUCTIONS,
         model: {
-          id: `openai/${AI_MODEL}` as `${string}/${string}`,
-          url: AI_BASE_URL,
-          apiKey: AI_API_KEY,
+          id: `openai/${config.model}` as `${string}/${string}`,
+          url: config.baseUrl,
+          apiKey: config.apiKey,
           api: 'chat' as const,
         },
       })
@@ -122,7 +161,7 @@ class MastraAgent {
     const messageId = crypto.randomUUID()
 
     // Convert messages to plain {role, content} pairs Mastra accepts.
-    const coreMessages = (input.messages ?? [])
+    const rawMessages = (input.messages ?? [])
       .filter((m) => {
         if (!m.role) return false
         const text = m.content ?? m.text ?? ''
@@ -132,6 +171,7 @@ class MastraAgent {
         role: m.role as 'user' | 'assistant' | 'system',
         content: (m.content ?? m.text ?? '').trim(),
       }))
+    const coreMessages = rawMessages
 
     if (coreMessages.length === 0) {
       onEvent({ event: { type: EV.RUN_FINISHED, threadId, runId } })
@@ -140,28 +180,86 @@ class MastraAgent {
 
     onEvent({ event: { type: EV.TEXT_MESSAGE_START, messageId, role: 'assistant' } })
 
+    let hadError = false
+    let hasContent = false
+    let reasoningBuf = ''
     try {
-      const agent = await getMastraAgent()
-      const result = await agent.stream(coreMessages)
-      for await (const chunk of result.textStream) {
-        if (chunk) {
-          onEvent({ event: { type: EV.TEXT_MESSAGE_CONTENT, messageId, delta: chunk } })
+      const config = await getAiConfig()
+      const llmResponse = await fetch(`${config.baseUrl}/chat/completions`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${config.apiKey}`,
+        },
+        body: JSON.stringify({
+          model: config.model,
+          messages: [
+            { role: 'system', content: ASSISTANT_INSTRUCTIONS },
+            ...coreMessages,
+          ],
+          stream: true,
+          max_tokens: 1024,
+          enable_thinking: false,
+        }),
+        signal: AbortSignal.timeout(300_000),
+      })
+      if (!llmResponse.ok) {
+        throw new Error(`LLM API error ${llmResponse.status}: ${await llmResponse.text()}`)
+      }
+      const reader = llmResponse.body!.getReader()
+      const decoder = new TextDecoder()
+      let buf = ''
+      outer: while (true) {
+        const { done, value } = await reader.read()
+        if (done) break
+        buf += decoder.decode(value, { stream: true })
+        const lines = buf.split('\n')
+        buf = lines.pop() ?? ''
+        for (const line of lines) {
+          if (!line.startsWith('data: ')) continue
+          const raw = line.slice(6).trim()
+          if (raw === '[DONE]') break outer
+          try {
+            const chunk = JSON.parse(raw)
+            const delta = chunk.choices?.[0]?.delta ?? {}
+            if (delta.content) {
+              hasContent = true
+              onEvent({ event: { type: EV.TEXT_MESSAGE_CONTENT, messageId, delta: delta.content } })
+            }
+            if (delta.reasoning) {
+              reasoningBuf += delta.reasoning
+            }
+          } catch { /* skip malformed SSE lines */ }
         }
       }
+      if (!hasContent && reasoningBuf) {
+        onEvent({ event: { type: EV.TEXT_MESSAGE_CONTENT, messageId, delta: reasoningBuf } })
+      }
     } catch (err) {
-      console.error('[mastra-agent] stream error:', err)
-      onEvent({
-        event: {
-          type: EV.RUN_ERROR,
-          threadId,
-          runId,
-          message: err instanceof Error ? err.message : String(err),
-          code: 'STREAM_ERROR',
-        },
-      })
+      const isTimeout = err instanceof Error && (err.name === 'TimeoutError' || err.name === 'AbortError')
+      if (isTimeout) {
+        console.warn('[mastra-agent] LLM 5-minute timeout; surfacing accumulated reasoning')
+        const reply = reasoningBuf || 'The model is taking longer than expected. Please try a shorter or simpler question.'
+        onEvent({ event: { type: EV.TEXT_MESSAGE_CONTENT, messageId, delta: reply } })
+      } else {
+        hadError = true
+        console.error('[mastra-agent] stream error:', err)
+        onEvent({
+          event: {
+            type: EV.RUN_ERROR,
+            threadId,
+            runId,
+            message: err instanceof Error ? err.message : String(err),
+            code: 'STREAM_ERROR',
+          },
+        })
+      }
     } finally {
-      onEvent({ event: { type: EV.TEXT_MESSAGE_END, messageId } })
-      onEvent({ event: { type: EV.RUN_FINISHED, threadId, runId } })
+      // After RUN_ERROR, the AGUI state machine is terminal — no further events allowed.
+      if (!hadError) {
+        onEvent({ event: { type: EV.TEXT_MESSAGE_END, messageId } })
+        onEvent({ event: { type: EV.RUN_FINISHED, threadId, runId } })
+      }
     }
   }
 }

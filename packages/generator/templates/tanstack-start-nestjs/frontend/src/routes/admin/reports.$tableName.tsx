@@ -3,21 +3,21 @@ import { FileText, Home } from "lucide-react";
 import { useMemo } from "react";
 import { ReportDesigner } from "@/components/reports/ReportDesigner";
 import { Skeleton } from "@/components/ui/skeleton";
-import { tabForTable, useDictionaryTabs } from "@/hooks/use-dictionary-windows";
+import { tabForSlug, useDictionaryTabs } from "@/hooks/use-dictionary-windows";
 
 export const Route = createFileRoute("/admin/reports/$tableName")({
   component: ReportDesignPage,
 });
 
 function ReportDesignPage() {
-  const { tableName } = Route.useParams();
+  const { tableName: windowSlug } = Route.useParams();
 
-  // The window this record type is shown in, and its fields: the designer
-  // names things the way the screen the record is printed from names them.
-  // The URL carries the storage key the design is filed under; nothing on
-  // this page displays it.
+  // The URL carries the window name as a slug (e.g. "budget", "fee-invoice").
+  // The designer uses the tab's storage key (tableName) for saving designs and
+  // names everything from the Application Dictionary, never from the URL.
   const { data: tabs, isLoading } = useDictionaryTabs();
-  const tab = tabForTable(tabs, tableName);
+  const tab = tabForSlug(tabs, windowSlug);
+  const tableName = tab?.tableName;
   const title = tab?.label ?? "Report Designer";
 
   // Memoised: `ReportDesigner` keys its mount effect on this array, and a fresh
@@ -75,7 +75,7 @@ function ReportDesignPage() {
               ))}
             </div>
           ) : (
-            <ReportDesigner tableName={tableName} fields={fields} />
+            <ReportDesigner tableName={tableName ?? ''} fields={fields} />
           )}
         </div>
       </div>

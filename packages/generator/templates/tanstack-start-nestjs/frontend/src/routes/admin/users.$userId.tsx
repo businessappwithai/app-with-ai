@@ -1,13 +1,14 @@
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { WindowHelpButton } from '@/components/admin/window-help-button';
 import { ADToolbar } from '@/components/admin/ad-toolbar';
 import { ADBreadcrumb } from '@/components/admin/ad-breadcrumb';
 import { apiClient } from '@/lib/api-client';
-import { Users, ArrowLeft, Loader2, AlertCircle, Shield } from 'lucide-react';
+import { Users, ArrowLeft, Loader2, AlertCircle, Shield, Check, ChevronRight } from 'lucide-react';
 import { errorText } from '@/components/admin/row-actions';
 import { toast } from 'sonner';
+import { useSysRoles } from '@/hooks/use-sys-rbac';
 
 export const Route = createFileRoute('/admin/users/$userId')({
   component: UserDetailPage,
@@ -25,7 +26,31 @@ interface SysUser {
 interface SysRoleOption {
   sys_role_id: string;
   name: string;
+  is_master_role?: boolean;
 }
+
+interface AccessGrant {
+  sys_access_grant_id: string;
+  kind: string;
+  table_name: string;
+  action: string;
+}
+
+interface TableMetadata {
+  sys_table_id: string;
+  table_name: string;
+  name: string;
+}
+
+const OPERATIONS = ['read', 'create', 'update', 'delete'] as const;
+type Op = (typeof OPERATIONS)[number];
+
+const OP_LABEL: Record<Op, string> = {
+  read: 'Read',
+  create: 'Create',
+  update: 'Update',
+  delete: 'Delete',
+};
 
 function ReadOnlyField({ label, value }: { label: string; value: React.ReactNode }) {
   return (
@@ -50,11 +75,8 @@ function UserDetailPage() {
 
   const user = usersData?.data?.find((u) => u.sys_user_id === userId);
 
-  const { data: rolesData } = useQuery<{ data: SysRoleOption[] }>({
-    queryKey: ['admin', 'sys-roles'],
-    queryFn: () => apiClient.get('/sys/roles'),
-  });
-  const roles = rolesData?.data ?? [];
+  const { data: rolesData } = useSysRoles();
+  const roles = (rolesData?.data ?? []) as SysRoleOption[];
 
   // --- View/edit state ---
   const [isEditing, setIsEditing] = useState(false);
@@ -186,7 +208,7 @@ function UserDetailPage() {
 
         {!usersLoading && user && (
           <>
-            {/* User details — view/edit */}
+            {/* User details — view/edit, plus role permissions preview */}
             <section className="swiss-card p-6">
               <h2 className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-4">
                 User details
@@ -255,9 +277,14 @@ function UserDetailPage() {
                   <div className="text-sm">
                     <span className="block text-xs font-medium text-muted-foreground uppercase tracking-wide mb-0.5">Role</span>
                     {roleName ? (
-                      <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-xs font-medium bg-primary/10 text-primary">
+                      <Link
+                        to="/admin/roles/$roleName"
+                        params={{ roleName }}
+                        className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-xs font-medium bg-primary/10 text-primary hover:bg-primary/20 transition-colors"
+                      >
                         <Shield className="w-3 h-3" /> {roleName}
-                      </span>
+                        <ChevronRight className="w-3 h-3" />
+                      </Link>
                     ) : (
                       <em className="text-muted-foreground text-sm">No role assigned</em>
                     )}
@@ -271,9 +298,142 @@ function UserDetailPage() {
                 </div>
               )}
             </section>
+
+            {/* Role permissions preview — what this user's role grants */}
+            <RolePermissionsPreview roleName={roleName} />
           </>
         )}
       </div>
     </div>
+  );
+}
+
+function RolePermissionsPreview({ roleName }: { roleName: string }) {
+  const navigate = useNavigate();
+
+  const { data: grantsData, isLoading: grantsLoading } = useQuery<{ data: AccessGrant[] }>({
+    queryKey: ['admin', 'role-grants-preview', roleName],
+    queryFn: async () => {
+      const rolesResp = await apiClient.get<{ data: Array<{ sys_role_id: string; name: string }> }>('/sys/roles');
+      const role = rolesResp.data?.find(
+        (r) => r.name.toLowerCase().replace(/[\s\-_]+/g, '') === roleName.toLowerCase().replace(/[\s\-_]+/g, ''),
+      );
+      if (!role) return { data: [] };
+      return apiClient.get<{ data: AccessGrant[] }>(`/sys/access-grants?roleId=${role.sys_role_id}`);
+    },
+    enabled: !!roleName,
+  });
+
+  const { data: tablesData } = useQuery<{ data: TableMetadata[] }>({
+    queryKey: ['admin', 'bus-tables'],
+    queryFn: () => apiClient.get('/sys/tables'),
+  });
+
+  const tables = useMemo(
+    () => (tablesData?.data ?? []).filter((t) => t.table_name.startsWith('bus_')),
+    [tablesData?.data],
+  );
+
+  const grantMap = useMemo(() => {
+    const map = new Map<string, Set<string>>();
+    for (const g of grantsData?.data ?? []) {
+      if (g.kind !== 'op') continue;
+      if (!map.has(g.table_name)) map.set(g.table_name, new Set());
+      map.get(g.table_name)!.add(g.action);
+    }
+    return map;
+  }, [grantsData?.data]);
+
+  const grantedTables = useMemo(
+    () => tables.filter((t) => grantMap.has(t.table_name)),
+    [tables, grantMap],
+  );
+
+  const summary = useMemo(() => {
+    let totalGrants = 0;
+    for (const ops of grantMap.values()) totalGrants += ops.size;
+    return { entities: grantMap.size, grants: totalGrants };
+  }, [grantMap]);
+
+  if (!roleName) return null;
+
+  return (
+    <section className="swiss-card overflow-hidden">
+      <div className="px-4 py-3 border-b border-border flex items-center justify-between">
+        <div>
+          <h2 className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">
+            Role permissions
+          </h2>
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            What the <strong>{roleName}</strong> role grants access to
+            {summary.entities > 0 && (
+              <> — <strong>{summary.entities}</strong> {summary.entities === 1 ? 'entity' : 'entities'}, <strong>{summary.grants}</strong> {summary.grants === 1 ? 'grant' : 'grants'}</>
+            )}
+          </p>
+        </div>
+        <Link
+          to="/admin/access-controls"
+          search={{ role: roleName }}
+          className="inline-flex items-center gap-1 text-xs text-primary hover:underline"
+        >
+          Manage
+          <ChevronRight className="w-3 h-3" />
+        </Link>
+      </div>
+
+      {grantsLoading && (
+        <div className="p-8 text-center">
+          <Loader2 className="w-6 h-6 mx-auto animate-spin text-primary" />
+        </div>
+      )}
+
+      {!grantsLoading && grantedTables.length === 0 && (
+        <div className="p-6 text-center text-sm text-muted-foreground">
+          {roleName === 'Administrator'
+            ? 'The Administrator role has unrestricted access to every entity.'
+            : 'No explicit entity grants for this role. Entities without restrictions are open to all roles.'}
+        </div>
+      )}
+
+      {!grantsLoading && grantedTables.length > 0 && (
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="border-b border-border bg-muted/40">
+              <th className="text-left px-4 py-2 font-medium text-muted-foreground">Entity</th>
+              {OPERATIONS.map((op) => (
+                <th key={op} className="px-4 py-2 font-medium text-muted-foreground capitalize text-center w-20">
+                  {OP_LABEL[op]}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {grantedTables.map((table, idx) => (
+              <tr
+                key={table.table_name}
+                className={`border-b border-border last:border-0 ${idx % 2 === 0 ? 'bg-background' : 'bg-muted/20'}`}
+              >
+                <td className="px-4 py-2 font-medium">
+                  {table.name}
+                  <span className="ml-2 text-xs text-muted-foreground font-mono">{table.table_name}</span>
+                </td>
+                {OPERATIONS.map((op) => {
+                  const granted = grantMap.get(table.table_name)?.has(op) ?? false;
+                  return (
+                    <td key={op} className="px-4 py-2 text-center">
+                      {granted ? (
+                        <Check className="w-4 h-4 mx-auto text-primary" />
+                      ) : (
+                        <span className="text-muted-foreground/30">—</span>
+                      )}
+                    </td>
+                  );
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </section>
   );
 }

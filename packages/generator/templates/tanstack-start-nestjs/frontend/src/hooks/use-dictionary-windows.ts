@@ -2,6 +2,11 @@
  * The Application Dictionary as the user sees it: windows, their tabs, and
  * the fields on each tab.
  *
+ * When the dictionary has finished syncing, this answers from the local
+ * TanStack DB collections: no request, no loading state, and no waterfall.
+ * Until then — and in a deployment with sync switched off — the same hook
+ * fetches over HTTP, so a screen renders correctly either way.
+ *
  * `sys_table` and `sys_column` are the storage layer, where a value is kept.
  * `sys_window`, `sys_tab` and `sys_field` are the view layer: which screens
  * exist, what they are called, which fields they show, in what order and
@@ -14,7 +19,10 @@
  * the label.
  */
 
+import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { useElectric } from "@/providers/electric-provider";
+import { getSysCollections, useCollectionRows } from "@/lib/sys-collections";
 import { apiClient } from "@/lib/api-client";
 
 interface SysWindowRow {
@@ -62,23 +70,26 @@ export interface DictionaryTab {
   fields: DictionaryField[];
 }
 
-async function loadDictionary(): Promise<DictionaryTab[]> {
-  const [windows, tabs, fields] = await Promise.all([
-    apiClient.get<{ data?: SysWindowRow[] }>("/sys/windows?limit=1000"),
-    apiClient.get<{ data?: SysTabRow[] }>("/sys/tabs?limit=5000"),
-    apiClient.get<{ data?: SysFieldRow[] }>("/sys/fields?limit=100000"),
-  ]);
-  const windowById = new Map((windows.data ?? []).map((w) => [w.sys_window_id, w]));
+/**
+ * The join — windows × tabs × fields → DictionaryTab[]. Used by both the
+ * local and HTTP paths so the two answers are visibly the same shape.
+ */
+function buildDictionaryTabs(
+  windowRows: SysWindowRow[],
+  tabRows: SysTabRow[],
+  fieldRows: SysFieldRow[],
+): DictionaryTab[] {
+  const windowById = new Map(windowRows.map((w) => [w.sys_window_id, w]));
 
   const fieldsByTab = new Map<string, SysFieldRow[]>();
-  for (const field of fields.data ?? []) {
+  for (const field of fieldRows) {
     if (field.is_active === false) continue;
     const list = fieldsByTab.get(field.sys_tab_id) ?? [];
     list.push(field);
     fieldsByTab.set(field.sys_tab_id, list);
   }
 
-  return (tabs.data ?? [])
+  return tabRows
     .filter((tab) => tab.is_active !== false && windowById.has(tab.sys_window_id))
     .map((tab): DictionaryTab | null => {
       const window = windowById.get(tab.sys_window_id);
@@ -99,13 +110,45 @@ async function loadDictionary(): Promise<DictionaryTab[]> {
     .sort((a, b) => a.label.localeCompare(b.label));
 }
 
+async function loadDictionary(): Promise<DictionaryTab[]> {
+  const [windows, tabs, fields] = await Promise.all([
+    apiClient.get<{ data?: SysWindowRow[] }>("/sys/windows?limit=1000"),
+    apiClient.get<{ data?: SysTabRow[] }>("/sys/tabs?limit=5000"),
+    apiClient.get<{ data?: SysFieldRow[] }>("/sys/fields?limit=100000"),
+  ]);
+  return buildDictionaryTabs(
+    windows.data ?? [],
+    tabs.data ?? [],
+    fields.data ?? [],
+  );
+}
+
 /** Every tab of every window, with its fields in window order. */
 export function useDictionaryTabs() {
-  return useQuery({
+  const { isSynced } = useElectric();
+  const collections = getSysCollections();
+  const local = isSynced && !!collections;
+
+  const windows = useCollectionRows<SysWindowRow>(collections?.windows);
+  const tabs = useCollectionRows<SysTabRow>(collections?.tabs);
+  const fields = useCollectionRows<SysFieldRow>(collections?.fields);
+
+  const localData = useMemo(
+    () => (local ? buildDictionaryTabs(windows, tabs, fields) : undefined),
+    [local, windows, tabs, fields],
+  );
+
+  const remote = useQuery({
     queryKey: ["dictionary", "tabs"],
     queryFn: loadDictionary,
     staleTime: 5 * 60 * 1000,
+    enabled: !local,
   });
+
+  if (local) {
+    return { data: localData, isLoading: false };
+  }
+  return { data: remote.data, isLoading: remote.isLoading };
 }
 
 /** The tab a storage key is shown as — its first-level tab when there are several. */
@@ -116,4 +159,22 @@ export function tabForTable(
   if (!tabs || !tableName) return undefined;
   const matches = tabs.filter((tab) => tab.tableName === tableName);
   return matches.find((tab) => tab.level === 0) ?? matches[0];
+}
+
+/** "Fee Invoice" → "fee-invoice", "Budget" → "budget". */
+export function slugifyWindowName(label: string): string {
+  return label
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '');
+}
+
+/** Find the top-level tab whose slugified label matches a URL slug. */
+export function tabForSlug(
+  tabs: DictionaryTab[] | undefined,
+  slug: string | undefined
+): DictionaryTab | undefined {
+  if (!tabs || !slug) return undefined;
+  const topLevel = tabs.filter((tab) => tab.level === 0);
+  return topLevel.find((tab) => slugifyWindowName(tab.label) === slug);
 }

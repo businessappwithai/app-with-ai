@@ -30,6 +30,8 @@ import type {
   SysReference,
   SysTab,
   SysWindow,
+  SysRole,
+  SysAccessGrant,
 } from '@/hooks/use-field-metadata';
 import { getClientLogger } from "./logger";
 
@@ -281,6 +283,8 @@ export interface SysCollections {
   columns: ReturnType<typeof dictionaryCollection<Dict<ColumnMetadata>>>;
   fields: ReturnType<typeof dictionaryCollection<Dict<FieldMetadata>>>;
   references: ReturnType<typeof dictionaryCollection<Dict<SysReference>>>;
+  roles: ReturnType<typeof dictionaryCollection<Dict<SysRole>>>;
+  grants: ReturnType<typeof dictionaryCollection<Dict<SysAccessGrant>>>;
 }
 
 let _collections: SysCollections | null = null;
@@ -306,6 +310,8 @@ export function getSysCollections(): SysCollections | null {
     columns: dictionaryCollection<Dict<ColumnMetadata>>('sys_column', (r) => r.sys_column_id),
     fields: dictionaryCollection<Dict<FieldMetadata>>('sys_field', (r) => r.sys_field_id),
     references: dictionaryCollection<Dict<SysReference>>('sys_reference', (r) => r.sys_reference_id),
+    roles: dictionaryCollection<Dict<SysRole>>('sys_role', (r) => r.sys_role_id),
+    grants: dictionaryCollection<Dict<SysAccessGrant>>('sys_access_grant', (r) => r.sys_access_grant_id),
   };
 
   return _collections;

@@ -1,13 +1,14 @@
-import { createFileRoute, useNavigate } from '@tanstack/react-router';
+import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 import { WindowHelpButton } from '@/components/admin/window-help-button';
 import { ADBreadcrumb } from '@/components/admin/ad-breadcrumb';
 import { ADToolbar } from '@/components/admin/ad-toolbar';
 import { apiClient } from '@/lib/api-client';
-import { Shield, ArrowLeft, Loader2, AlertCircle, Star, Check, ChevronRight } from 'lucide-react';
+import { Shield, ArrowLeft, Loader2, AlertCircle, Star, Check, ChevronRight, Users, KeyRound } from 'lucide-react';
 import { errorText } from '@/components/admin/row-actions';
 import { toast } from 'sonner';
+import { useSysRolesWithCounts, useSysRoles, useSysAccessGrants } from '@/hooks/use-sys-rbac';
 
 export const Route = createFileRoute('/admin/access-controls')({
   validateSearch: (search: Record<string, unknown>) => ({
@@ -22,6 +23,8 @@ interface SysRole {
   description?: string;
   is_master_role: boolean;
   is_active: boolean;
+  grant_count?: number;
+  member_count?: number;
 }
 
 interface AccessGrant {
@@ -68,10 +71,8 @@ function AccessControlsPage() {
 
 function RoleListView({ onSelect }: { onSelect: (name: string) => void }) {
   const navigate = useNavigate();
-  const { data, isLoading, error } = useQuery<{ data: SysRole[] }>({
-    queryKey: ['admin', 'sys-roles'],
-    queryFn: () => apiClient.get('/sys/roles'),
-  });
+  const { data, isLoading } = useSysRolesWithCounts();
+  const error = null;
 
   const roles = data?.data ?? [];
 
@@ -124,7 +125,7 @@ function RoleListView({ onSelect }: { onSelect: (name: string) => void }) {
 
         {!isLoading && !error && (
           <div className="swiss-card overflow-x-auto">
-            <table className="w-full min-w-[36rem] text-sm">
+            <table className="w-full min-w-[48rem] text-sm">
               <thead>
                 <tr className="border-b border-border bg-muted/40">
                   <th className="text-left px-4 py-3 font-medium text-muted-foreground">Role</th>
@@ -132,6 +133,12 @@ function RoleListView({ onSelect }: { onSelect: (name: string) => void }) {
                     Description
                   </th>
                   <th className="text-left px-4 py-3 font-medium text-muted-foreground">Type</th>
+                  <th className="text-center px-4 py-3 font-medium text-muted-foreground">
+                    Grants
+                  </th>
+                  <th className="text-center px-4 py-3 font-medium text-muted-foreground">
+                    Members
+                  </th>
                   <th className="px-4 py-3">
                     <span className="sr-only">Actions</span>
                   </th>
@@ -144,12 +151,16 @@ function RoleListView({ onSelect }: { onSelect: (name: string) => void }) {
                     className="border-b border-border last:border-0 hover:bg-muted/20"
                   >
                     <td className="px-4 py-3 font-medium">
-                      <span className="flex items-center gap-2">
+                      <Link
+                        to="/admin/roles/$roleName"
+                        params={{ roleName: r.name }}
+                        className="inline-flex items-center gap-2 text-primary hover:underline"
+                      >
                         {r.is_master_role && (
                           <Star className="w-3.5 h-3.5 text-amber-500 fill-amber-500" />
                         )}
                         {r.name}
-                      </span>
+                      </Link>
                     </td>
                     <td className="px-4 py-3 text-muted-foreground">{r.description ?? '—'}</td>
                     <td className="px-4 py-3">
@@ -162,6 +173,18 @@ function RoleListView({ onSelect }: { onSelect: (name: string) => void }) {
                           Standard
                         </span>
                       )}
+                    </td>
+                    <td className="px-4 py-3 text-center">
+                      <span className="inline-flex items-center gap-1.5 text-muted-foreground">
+                        <KeyRound className="w-3.5 h-3.5" />
+                        {r.grant_count ?? 0}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3 text-center">
+                      <span className="inline-flex items-center gap-1.5 text-muted-foreground">
+                        <Users className="w-3.5 h-3.5" />
+                        {r.member_count ?? 0}
+                      </span>
                     </td>
                     <td className="px-4 py-3 text-right">
                       <button
@@ -177,7 +200,7 @@ function RoleListView({ onSelect }: { onSelect: (name: string) => void }) {
                 ))}
                 {roles.length === 0 && (
                   <tr>
-                    <td colSpan={4} className="px-4 py-12 text-center text-muted-foreground">
+                    <td colSpan={6} className="px-4 py-12 text-center text-muted-foreground">
                       No roles found
                     </td>
                   </tr>
@@ -201,10 +224,7 @@ function RolePermissionsView({ roleName, onBack }: { roleName: string; onBack: (
   // pendingGrants: table_name → Set of granted ops (local copy during editing)
   const [pendingGrants, setPendingGrants] = useState<Map<string, Set<Op>> | null>(null);
 
-  const { data: rolesData, isLoading: rolesLoading } = useQuery<{ data: SysRole[] }>({
-    queryKey: ['admin', 'sys-roles'],
-    queryFn: () => apiClient.get('/sys/roles'),
-  });
+  const { data: rolesData, isLoading: rolesLoading } = useSysRoles();
 
   const role = rolesData?.data?.find(
     (r) =>
@@ -212,11 +232,7 @@ function RolePermissionsView({ roleName, onBack }: { roleName: string; onBack: (
         roleName.toLowerCase().replace(/[\s\-_]+/g, '') || r.name === roleName,
   );
 
-  const { data: grantsData, isLoading: grantsLoading } = useQuery<{ data: AccessGrant[] }>({
-    queryKey: ['admin', 'access-grants', role?.sys_role_id],
-    queryFn: () => apiClient.get(`/sys/access-grants?roleId=${role!.sys_role_id}`),
-    enabled: !!role?.sys_role_id,
-  });
+  const { data: grantsData, isLoading: grantsLoading } = useSysAccessGrants(role?.sys_role_id);
 
   const { data: tablesData } = useQuery<{ data: TableMetadata[] }>({
     queryKey: ['admin', 'bus-tables'],
@@ -377,6 +393,16 @@ function RolePermissionsView({ roleName, onBack }: { roleName: string; onBack: (
                 roleName
               )}
             </h1>
+            {role && (
+              <Link
+                to="/admin/roles/$roleName"
+                params={{ roleName: role.name }}
+                className="ml-auto inline-flex items-center gap-1 text-xs text-primary hover:underline"
+              >
+                View role details
+                <ChevronRight className="w-3 h-3" />
+              </Link>
+            )}
             <WindowHelpButton windowName="/admin/access-controls" entityLabel="Access Control" />
           </div>
         </div>
