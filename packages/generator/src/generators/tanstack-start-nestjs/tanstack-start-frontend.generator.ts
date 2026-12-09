@@ -1173,9 +1173,9 @@ export class TanStackStartFrontendGenerator extends BaseGenerator {
       }
     }
 
-    // Field layout management - renders as /admin/fields via admin/fields.tsx
-    const fieldsContent = await this.component("src/routes/admin/fields.tsx");
-    await fs.writeFile(path.join(adminDir, "fields.tsx"), fieldsContent);
+    // Field layout management - list page at /admin/fieldlayouts
+    const fieldLayoutsContent = await this.component("src/routes/admin/fieldlayouts.tsx");
+    await fs.writeFile(path.join(adminDir, "fieldlayouts.tsx"), fieldLayoutsContent);
 
     // Tabs list page - renders as /admin/tabs
     try {
@@ -1311,6 +1311,7 @@ export class TanStackStartFrontendGenerator extends BaseGenerator {
       { src: "src/routes/admin/element", dest: "src/routes/admin/element" },
       { src: "src/routes/admin/reference", dest: "src/routes/admin/reference" },
       { src: "src/routes/admin/rules", dest: "src/routes/admin/rules" },
+      { src: "src/routes/admin/fieldlayouts", dest: "src/routes/admin/fieldlayouts" },
       {
         // The screen ReportDesigner exists for. Without it the designer is
         // shipped and unreachable.

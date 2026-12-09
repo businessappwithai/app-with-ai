@@ -1,0 +1,253 @@
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
+import { useState, useMemo } from "react";
+import {
+  ArrowLeft,
+  LayoutGrid,
+  Search,
+  RefreshCw,
+  AppWindow,
+  Layers,
+} from "lucide-react";
+import { ADBreadcrumb, type BreadcrumbLevel } from "@/components/admin/ad-breadcrumb";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
+import { WindowHelpButton } from "@/components/admin/window-help-button";
+import { apiClient, type PaginatedResponse } from "@/lib/api-client";
+
+export const Route = createFileRoute("/admin/fieldlayouts/")({
+  component: FieldLayoutsListPage,
+});
+
+function useBreadcrumbNav() {
+  const navigate = useNavigate();
+  return (to: string) => () => navigate({ to });
+}
+
+interface SysWindow {
+  sys_window_id: string;
+  name: string;
+  description?: string | null;
+  help?: string | null;
+}
+
+interface SysTab {
+  sys_tab_id: string;
+  sys_window_id: string;
+  sys_table_id: string;
+  name: string;
+  tab_level: number;
+  seq_no: number;
+  is_active?: boolean;
+}
+
+interface LayoutEntry {
+  windowId: string;
+  windowName: string;
+  tabId: string;
+  tabName: string;
+  tabLevel: number;
+  seqNo: number;
+  isActive: boolean;
+}
+
+function FieldLayoutsListPage() {
+  const nav = useBreadcrumbNav();
+  const [search, setSearch] = useState("");
+  const [windowFilter, setWindowFilter] = useState("all");
+
+  const { data: windowsRes, isLoading: wLoading, refetch } = useQuery({
+    queryKey: ["fieldlayouts", "windows"],
+    queryFn: () => apiClient.get<PaginatedResponse<SysWindow>>("/sys/windows", { limit: 1000 }),
+  });
+
+  const { data: tabsRes, isLoading: tLoading } = useQuery({
+    queryKey: ["fieldlayouts", "tabs"],
+    queryFn: () => apiClient.get<PaginatedResponse<SysTab>>("/sys/tabs", { limit: 5000 }),
+  });
+
+  const isLoading = wLoading || tLoading;
+
+  const windows: SysWindow[] = (windowsRes as any)?.data ?? [];
+  const tabs: SysTab[] = (tabsRes as any)?.data ?? [];
+
+  const windowMap = useMemo(() => {
+    const m = new Map<string, string>();
+    for (const w of windows) m.set(w.sys_window_id, w.name);
+    return m;
+  }, [windows]);
+
+  const entries: LayoutEntry[] = useMemo(() => {
+    return tabs
+      .map((t) => ({
+        windowId: t.sys_window_id,
+        windowName: windowMap.get(t.sys_window_id) ?? "Unknown",
+        tabId: t.sys_tab_id,
+        tabName: t.name,
+        tabLevel: t.tab_level,
+        seqNo: t.seq_no,
+        isActive: t.is_active !== false,
+      }))
+      .sort((a, b) => a.windowName.localeCompare(b.windowName) || a.seqNo - b.seqNo);
+  }, [tabs, windowMap]);
+
+  const uniqueWindows = useMemo(() => {
+    const seen = new Set<string>();
+    return entries
+      .filter((e) => { if (seen.has(e.windowId)) return false; seen.add(e.windowId); return true; })
+      .map((e) => ({ id: e.windowId, name: e.windowName }));
+  }, [entries]);
+
+  const filtered = useMemo(() => {
+    let list = entries;
+    if (windowFilter !== "all") {
+      list = list.filter((e) => e.windowId === windowFilter);
+    }
+    if (search.trim()) {
+      const q = search.toLowerCase();
+      list = list.filter(
+        (e) =>
+          e.windowName.toLowerCase().includes(q) ||
+          e.tabName.toLowerCase().includes(q)
+      );
+    }
+    return list;
+  }, [entries, windowFilter, search]);
+
+  return (
+    <div className="max-w-[1200px] mx-auto px-6 py-6 space-y-6">
+      {/* Header */}
+      <div>
+        <ADBreadcrumb levels={[
+          { label: "Administration", onClick: nav("/admin") },
+          { label: "Field Layouts" },
+        ]} />
+        <div className="flex items-center justify-between mt-2">
+          <div className="flex items-center gap-3">
+            <Link to="/admin">
+              <Button variant="ghost" size="icon" className="h-8 w-8">
+                <ArrowLeft className="h-4 w-4" />
+              </Button>
+            </Link>
+            <LayoutGrid className="h-5 w-5 text-primary" />
+            <h1 className="text-xl font-semibold">Field Layouts</h1>
+            <WindowHelpButton tableName="sys_field" />
+          </div>
+          <Button variant="outline" size="sm" onClick={() => refetch()}>
+            <RefreshCw className="h-3.5 w-3.5 mr-1.5" />
+            Refresh
+          </Button>
+        </div>
+        <p className="text-sm text-muted-foreground mt-1 ml-11">
+          Select a window and tab to arrange its fields with drag-and-drop.
+        </p>
+      </div>
+
+      {/* Stats */}
+      <div className="grid grid-cols-2 gap-4">
+        <div className="rounded-lg border border-border bg-card p-4">
+          <div className="text-sm text-muted-foreground">Windows</div>
+          <div className="text-2xl font-bold mt-1">{isLoading ? "…" : uniqueWindows.length}</div>
+        </div>
+        <div className="rounded-lg border border-border bg-card p-4">
+          <div className="text-sm text-muted-foreground">Tabs</div>
+          <div className="text-2xl font-bold mt-1">{isLoading ? "…" : entries.length}</div>
+        </div>
+      </div>
+
+      {/* Search and filter */}
+      <div className="flex items-center gap-3">
+        <div className="relative flex-1">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+          <Input
+            placeholder="Search by window or tab name..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="pl-9"
+          />
+        </div>
+        <select
+          value={windowFilter}
+          onChange={(e) => setWindowFilter(e.target.value)}
+          className="h-9 rounded-md border border-input bg-background px-3 text-sm"
+        >
+          <option value="all">All windows</option>
+          {uniqueWindows.map((w) => (
+            <option key={w.id} value={w.id}>{w.name}</option>
+          ))}
+        </select>
+      </div>
+
+      {/* Table */}
+      {isLoading ? (
+        <div className="space-y-3">
+          {Array.from({ length: 8 }).map((_, i) => (
+            <Skeleton key={i} className="h-12 w-full" />
+          ))}
+        </div>
+      ) : filtered.length === 0 ? (
+        <div className="flex flex-col items-center justify-center py-16 text-center">
+          <LayoutGrid className="h-10 w-10 text-muted-foreground/30 mb-3" />
+          <p className="text-muted-foreground">No matching layouts found</p>
+        </div>
+      ) : (
+        <div className="rounded-lg border border-border overflow-hidden">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="bg-muted/50 border-b border-border">
+                <th className="text-left px-4 py-3 font-medium text-muted-foreground">#</th>
+                <th className="text-left px-4 py-3 font-medium text-muted-foreground">Window</th>
+                <th className="text-left px-4 py-3 font-medium text-muted-foreground">Tab</th>
+                <th className="text-left px-4 py-3 font-medium text-muted-foreground">Level</th>
+                <th className="text-left px-4 py-3 font-medium text-muted-foreground">Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {filtered.map((entry, idx) => (
+                <tr
+                  key={`${entry.windowId}-${entry.tabId}`}
+                  className="border-b border-border last:border-0 hover:bg-muted/30 transition-colors"
+                >
+                  <td className="px-4 py-3 text-muted-foreground">{idx + 1}</td>
+                  <td className="px-4 py-3">
+                    <div className="flex items-center gap-2">
+                      <AppWindow className="h-3.5 w-3.5 text-muted-foreground" />
+                      <span className="font-medium">{entry.windowName}</span>
+                    </div>
+                  </td>
+                  <td className="px-4 py-3">
+                    <Link
+                      to={`/admin/fieldlayouts/window/${entry.windowId}/tab/${entry.tabId}`}
+                      className="font-medium text-primary hover:underline flex items-center gap-2"
+                    >
+                      <Layers className="h-3.5 w-3.5" />
+                      {entry.tabName}
+                    </Link>
+                  </td>
+                  <td className="px-4 py-3">
+                    <Badge variant="secondary" className="text-xs">
+                      {entry.tabLevel === 0 ? "Main" : `Level ${entry.tabLevel}`}
+                    </Badge>
+                  </td>
+                  <td className="px-4 py-3">
+                    {entry.isActive ? (
+                      <Badge variant="outline" className="text-xs text-emerald-600 border-emerald-200 bg-emerald-50">
+                        Active
+                      </Badge>
+                    ) : (
+                      <Badge variant="outline" className="text-xs text-gray-500">
+                        Inactive
+                      </Badge>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}

@@ -3,7 +3,7 @@ import {
   AppWindow,
   Database,
   FileText,
-  GitBranch,
+
   Hash,
   History,
   LayoutList,
@@ -63,23 +63,17 @@ export const ADMIN_PAGES: AdminPage[] = [
     to: "/admin/categories",
   },
   {
-    title: "Field Layout Manager",
-    description: "Customize field order, visibility, and grouping with drag-and-drop",
+    title: "Field Layouts",
+    description: "Arrange fields in each window and tab with drag-and-drop",
     icon: LayoutList,
-    to: "/admin/fields",
+    to: "/admin/fieldlayouts",
   },
   {
     title: "Rules & Workflows",
     description:
-      "Write the rules that judge a write, and the lifecycles, processes and status machines around it",
+      "Business rules, workflows and state flows — view, create, edit and delete",
     icon: Settings,
     to: "/admin/automations",
-  },
-  {
-    title: "Workflow Definitions",
-    description: "View the workflows declared in the model — sagas, lifecycles and state machines",
-    icon: GitBranch,
-    to: "/admin/workflow-definitions",
   },
   {
     title: "Workflow Run History",
