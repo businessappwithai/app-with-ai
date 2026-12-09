@@ -1,0 +1,19 @@
+import { createFileRoute, Outlet, useChildMatches } from '@tanstack/react-router';
+import { BusEntityPage } from '@/components/admin/bus-entity-page';
+
+export const Route = createFileRoute('/{{parentEntity.kebab}}/$parentId/{{kebabCase entity.name}}')({
+  component: {{entity.name}}ListPage,
+});
+
+function {{entity.name}}ListPage() {
+  const { parentId } = Route.useParams();
+  const childMatches = useChildMatches();
+  if (childMatches.length > 0) return <Outlet />;
+  return (
+    <BusEntityPage
+      entityName="{{snakeCase entity.name}}"
+      parentEntityName="{{snakeCase parentEntity.name}}"
+      parentId={parentId}
+    />
+  );
+}

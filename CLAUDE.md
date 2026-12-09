@@ -130,6 +130,13 @@ Use `/browse` for all web browsing. Never use `mcp__claude-in-chrome__*` tools.
 
 **MANDATORY**: When asked to build, generate, or run an application from a `.eml.mmd` model, ALWAYS use the full NestJS + TanStack stack on PostgreSQL, run locally (`bun packages/generator/src/cli/generate.ts generate -i <model> -o <dir>`). Never use `bun run wasm generate` or `--standalone` (a browser-only demo on WebAssembly Postgres) unless the user explicitly asks for the browser/WASM build. The real application runs NestJS on port 4001 and TanStack Start on port 4000.
 
+## Templates First, Then Regenerate
+
+**MANDATORY — no exceptions**: For **any** change to a generated application, always
+update the **template** first (`packages/generator/templates/`), then regenerate the
+application. Never fix the generated output directly — it will be overwritten on
+the next generation, and the fix is lost. The template is the source of truth.
+
 ## Regenerate After Design Changes
 
 **MANDATORY — no exceptions**: After **any** change to generator templates (`packages/generator/templates/`) or the generator source (`packages/generator/src/generators/`), immediately regenerate the active generated project:

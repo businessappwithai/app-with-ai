@@ -62,23 +62,40 @@ export interface ParentContext {
 }
 
 /** /admin/window/$id  or  /admin/window/$wId/tab/$tId  etc.
- *  When level.baseRoutePath is set (e.g. bus entities), uses `${baseRoutePath}/${id}` instead. */
+ *  When level.baseRoutePath is set (e.g. bus entities), uses `${baseRoutePath}/${id}` instead.
+ *  Child entities with a parent context nest under the parent's route. */
 export function buildAdminDetailUrl(
   parentCtx: ParentContext[],
   level: ADLevel,
   id: string
 ): string {
-  if (level.baseRoutePath) return `${level.baseRoutePath}/${id}`;
+  if (level.baseRoutePath) {
+    if (parentCtx.length > 0) {
+      const parent = parentCtx[parentCtx.length - 1];
+      if (parent.level.baseRoutePath) {
+        return `${parent.level.baseRoutePath}/${parent.id}${level.baseRoutePath}/${id}`;
+      }
+    }
+    return `${level.baseRoutePath}/${id}`;
+  }
   const parts = parentCtx.flatMap(({ level: l, id: i }) => [l.id, i]);
   parts.push(level.id, id);
   return "/admin/" + parts.join("/");
 }
 
-/** /admin/windows  or  /admin/window/$wId/tabs  etc. */
 /** /admin/windows  or  /admin/window/$wId/tabs  etc.
- *  When level.baseRoutePath is set, returns `${baseRoutePath}` (the list route itself). */
+ *  When level.baseRoutePath is set, returns `${baseRoutePath}` (the list route itself).
+ *  Child entities with a parent context nest under the parent's route. */
 export function buildAdminListUrl(parentCtx: ParentContext[], level: ADLevel): string {
-  if (level.baseRoutePath) return level.baseRoutePath;
+  if (level.baseRoutePath) {
+    if (parentCtx.length > 0) {
+      const parent = parentCtx[parentCtx.length - 1];
+      if (parent.level.baseRoutePath) {
+        return `${parent.level.baseRoutePath}/${parent.id}${level.baseRoutePath}`;
+      }
+    }
+    return level.baseRoutePath;
+  }
   const parts = parentCtx.flatMap(({ level: l, id: i }) => [l.id, i]);
   parts.push(level.id + "s");
   return "/admin/" + parts.join("/");

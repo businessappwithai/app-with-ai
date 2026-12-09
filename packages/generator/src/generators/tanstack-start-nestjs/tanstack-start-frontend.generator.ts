@@ -603,6 +603,14 @@ export class TanStackStartFrontendGenerator extends BaseGenerator {
     } catch (e) {
       console.warn("use-sys-electric template not found, skipping:", (e as Error).message);
     }
+
+    // RBAC hooks (local-first roles + grants)
+    try {
+      const sysRbacContent = await this.component("src/hooks/use-sys-rbac.ts");
+      await fs.writeFile(path.join(outputDir, "src/hooks/use-sys-rbac.ts"), sysRbacContent);
+    } catch (e) {
+      console.warn("use-sys-rbac template not found, skipping:", (e as Error).message);
+    }
   }
 
   private async generateComponents(outputDir: string, _context: any): Promise<void> {
@@ -1033,6 +1041,43 @@ export class TanStackStartFrontendGenerator extends BaseGenerator {
     const entityContext = { ...context, entity: { ...busEntity, displayName } };
     await fs.mkdir(path.join(outputDir, "src/routes"), { recursive: true });
 
+    // Child entities (%%entity Child parent: Parent) get nested routes under
+    // their parent: /parent-kebab/$parentId/child-kebab and ./$id. This makes
+    // the URL reflect the parent-child relationship and gives the breadcrumbs
+    // and the browser's back button the right trail.
+    if (busEntity.parentEntity) {
+      const parentBus = (context.entities as any[]).find(
+        (e: any) => e.originalName === busEntity.parentEntity || e.name === busEntity.parentEntity
+      );
+      if (parentBus) {
+        const parentKebab = kebabCase(parentBus.name);
+        const childKebab = kebabCase(busEntity.name);
+        const parentContext = {
+          ...entityContext,
+          parentEntity: {
+            ...parentBus,
+            kebab: parentKebab,
+            displayName: parentBus.displayName || formatDisplayName(parentBus.name),
+          },
+        };
+
+        const listFilename = `${parentKebab}.$parentId.${childKebab}.tsx`;
+        const listContent = await this.renderTemplate(
+          "src/routes/$entity/child-index.tsx.hbs",
+          parentContext
+        );
+        await fs.writeFile(path.join(outputDir, "src/routes", listFilename), listContent);
+
+        const detailFilename = `${parentKebab}.$parentId.${childKebab}.$id.tsx`;
+        const detailContent = await this.renderTemplate(
+          "src/routes/$entity/child-$id.tsx.hbs",
+          parentContext
+        );
+        await fs.writeFile(path.join(outputDir, "src/routes", detailFilename), detailContent);
+        return;
+      }
+    }
+
     const listPageFilename = `${kebabCase(busEntity.name)}.tsx`;
     const listPageContent = await this.renderTemplate(
       "src/routes/$entity/index.tsx.hbs",
@@ -1074,8 +1119,24 @@ export class TanStackStartFrontendGenerator extends BaseGenerator {
   }
 
   private async generateEntityPages(outputDir: string, context: any): Promise<void> {
+    const routesDir = path.join(outputDir, "src/routes");
     for (const busEntity of context.entities) {
       await this.generateSingleEntityRoutes(busEntity, context, outputDir);
+
+      // Child entities get nested routes; remove any stale flat routes from a
+      // previous generation that wrote them before the nesting existed.
+      if (busEntity.parentEntity) {
+        const parentBus = (context.entities as any[]).find(
+          (e: any) => e.originalName === busEntity.parentEntity || e.name === busEntity.parentEntity
+        );
+        if (parentBus) {
+          const childKebab = kebabCase(busEntity.name);
+          for (const suffix of [".tsx", ".$id.tsx"]) {
+            const stale = path.join(routesDir, `${childKebab}${suffix}`);
+            await fs.rm(stale, { force: true });
+          }
+        }
+      }
     }
   }
 

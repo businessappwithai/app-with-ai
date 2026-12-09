@@ -766,6 +766,7 @@ export function ADDetailShell({
   const parentNames: string[] = parentContext.map((pc, i) => {
     const rec = parentRecordByKey.get(parentKey(pc));
     if (!rec) return parentContext[i].id;
+    if (typeof rec._label === "string" && rec._label) return rec._label;
     const pl = parentContext[i].level;
     if (pl.nameField === "first_name" && rec.last_name) {
       return `${rec.first_name ?? ""} ${rec.last_name ?? ""}`.trim();

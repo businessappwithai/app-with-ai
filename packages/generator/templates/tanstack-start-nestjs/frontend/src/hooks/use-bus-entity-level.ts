@@ -49,7 +49,7 @@ function resolveWindowMeta(
   return {
     label: win?.name ?? table?.name ?? entityName,
     windowId: win?.sys_window_id,
-    windowSlug: win?.name.toLowerCase().replace(/\s+/g, "-") ?? entityName,
+    windowSlug: win?.name.toLowerCase().replace(/\s+/g, "-") ?? entityName.replace(/_/g, "-"),
   };
 }
 
@@ -61,6 +61,12 @@ export interface ChildTabMeta {
   /** The child's own foreign key back to this record. */
   parentField: string;
   seqNo: number;
+}
+
+export interface ParentEntityInfo {
+  entity: string;
+  label: string;
+  linkField: string;
 }
 
 /**
@@ -118,6 +124,45 @@ function resolveChildTabs(
       } satisfies ChildTabMeta;
     })
     .filter((child): child is ChildTabMeta => child !== null);
+}
+
+/**
+ * Detect this entity's parent from the Application Dictionary.
+ *
+ * A child entity (`%%entity Child parent: Parent`) has its tab at `tab_level > 0`
+ * inside the parent's window. The parent's table is on the level-0 tab of the
+ * same window, and `link_column_id` names the child's FK back to the parent.
+ */
+function resolveParentInfo(
+  entityName: string,
+  tables: BusTableMeta[],
+  tabs: SysTab[],
+  columns: ColumnMetadata[]
+): ParentEntityInfo | null {
+  const tableNameCandidates = [`bus_${entityName}`, `bus_${entityName.replace(/-/g, "_")}`];
+  const table = tables.find((t) => tableNameCandidates.includes(t.table_name));
+  if (!table) return null;
+
+  const ownTab = tabs.find(
+    (t) => t.sys_table_id === table.sys_table_id && (t.tab_level ?? 0) > 0
+  );
+  if (!ownTab || !ownTab.link_column_id) return null;
+
+  const parentTab = tabs.find(
+    (t) => t.sys_window_id === ownTab.sys_window_id && (t.tab_level ?? 0) === 0
+  );
+  if (!parentTab) return null;
+
+  const parentTable = tables.find((t) => t.sys_table_id === parentTab.sys_table_id);
+  if (!parentTable) return null;
+
+  const linkColumn = columns.find((c) => c.sys_column_id === ownTab.link_column_id);
+
+  return {
+    entity: parentTable.table_name.replace(/^bus_/, ""),
+    label: parentTable.name || parentTable.table_name,
+    linkField: linkColumn?.column_name ?? `${parentTable.table_name.replace(/^bus_/, "")}_id`,
+  };
 }
 
 /**
@@ -222,46 +267,38 @@ export function useBusEntityLevel(entityName: string) {
   const httpTabs: SysTab[] = (tabsQuery?.data as SysTab[] | undefined) ?? [];
 
   /*
-   * Only the child tables' own columns are needed, and most entities have no
-   * children at all — so this asks for nothing in the common case rather than
-   * pulling the whole sys_column table on every record that is opened. Keyed by
-   * the table ids, so two entities sharing a line-item table share the answer.
-   */
-  /*
-   * Memoised, and not as a micro-optimisation.
+   * Column ids needed for child-tab resolution and parent detection.
    *
-   * These joins used to sit inside a cached `queryFn`, so they ran once per
-   * fetch. Moving the fetches out from under them left the joins in the render
-   * body, where they re-scan up to 1000 dictionary rows on every render of a
-   * hook that is mounted on every business screen — a rebuild of the arrays
-   * below on each keystroke in a filter box. The array identity matters too:
-   * `childTableIds` feeds a query key, and a fresh array each render makes
-   * `.join(",")` recompute for nothing.
+   * Includes the entity's own table (for resolving `link_column_id` on a child
+   * tab that is this entity itself) plus every child table's columns.
    */
-  const childTableIds = useMemo(
-    () =>
-      local
-        ? []
-        : [
-            ...new Set(childTabRows(entityName, httpTables, httpTabs).map((t) => t.sys_table_id)),
-          ].sort(),
+  const relatedTableIds = useMemo(
+    () => {
+      if (local) return [];
+      const tableNameCandidates = [`bus_${entityName}`, `bus_${entityName.replace(/-/g, "_")}`];
+      const ownTable = httpTables.find((t) => tableNameCandidates.includes(t.table_name));
+      const childIds = childTabRows(entityName, httpTables, httpTabs).map((t) => t.sys_table_id);
+      const ids = new Set(childIds);
+      if (ownTable) ids.add(ownTable.sys_table_id);
+      return [...ids].sort();
+    },
     [local, entityName, httpTables, httpTabs]
   );
 
   const childColumnsQuery = useQueries({
     queries: [
       {
-        queryKey: ["sys-columns-for-tables", childTableIds.join(",")],
+        queryKey: ["sys-columns-for-tables", relatedTableIds.join(",")],
         queryFn: async () => {
           const pages = await Promise.all(
-            childTableIds.map((tableId) =>
+            relatedTableIds.map((tableId) =>
               apiClient.get<{ data: ColumnMetadata[] }>("/sys/columns", { tableId, limit: 200 })
             )
           );
           return pages.flatMap((page) => page.data);
         },
         staleTime: 5 * 60 * 1000,
-        enabled: !local && childTableIds.length > 0,
+        enabled: !local && relatedTableIds.length > 0,
       },
     ],
   })[0];
@@ -370,6 +407,14 @@ export function useBusEntityLevel(entityName: string) {
    * whose fields have not arrived yet is left out rather than shown empty; the
    * tab appears when its query settles.
    */
+  const parentInfo: ParentEntityInfo | null = useMemo(
+    () =>
+      local
+        ? resolveParentInfo(entityName, localTables, localTabs, localColumns)
+        : resolveParentInfo(entityName, httpTables, httpTabs, httpChildColumns),
+    [local, entityName, localTables, localTabs, localColumns, httpTables, httpTabs, httpChildColumns]
+  );
+
   const childTabs: ADChildTabConfig[] = childMetas
     .map((child, index): ADChildTabConfig | null => {
       const childForm = (childFieldResults[index * 2]?.data as FieldMetadata[] | undefined) ?? [];
@@ -413,5 +458,5 @@ export function useBusEntityLevel(entityName: string) {
         baseRoutePath: `/${windowSlug}`,
       };
 
-  return { level, isLoading, isUnknownEntity };
+  return { level, isLoading, isUnknownEntity, parentInfo };
 }

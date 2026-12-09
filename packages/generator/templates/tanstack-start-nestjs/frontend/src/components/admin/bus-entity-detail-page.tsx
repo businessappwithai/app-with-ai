@@ -3,11 +3,14 @@ import { FileQuestion } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { buttonVariants } from "@/components/ui/button";
 import { useBusEntityLevel } from "@/hooks/use-bus-entity-level";
+import type { ParentContext } from "./ad-window-configs";
 import { ADDetailShell } from "./ad-detail-shell";
 
 interface BusEntityDetailPageProps {
   entityName: string;
   recordId: string;
+  parentEntityName?: string;
+  parentId?: string;
 }
 
 /**
@@ -17,9 +20,18 @@ interface BusEntityDetailPageProps {
  * Generated route files import this and pass entityName + recordId — if you need
  * a fully custom window for a specific entity, replace the component body in the
  * route file instead of modifying this shared component.
+ *
+ * Child entities pass parentEntityName and parentId from the route params so
+ * the breadcrumb trail and URL structure reflect the parent-child hierarchy.
  */
-export function BusEntityDetailPage({ entityName, recordId }: BusEntityDetailPageProps) {
+export function BusEntityDetailPage({
+  entityName,
+  recordId,
+  parentEntityName,
+  parentId,
+}: BusEntityDetailPageProps) {
   const { level, isLoading, isUnknownEntity } = useBusEntityLevel(entityName);
+  const { level: parentLevel } = useBusEntityLevel(parentEntityName ?? "");
 
   /*
    * `/$entity/$id` catches any two-segment path, so `/bus/bus_flight` reads
@@ -57,5 +69,10 @@ export function BusEntityDetailPage({ entityName, recordId }: BusEntityDetailPag
     );
   }
 
-  return <ADDetailShell level={level} recordId={recordId} parentContext={[]} initialMode="view" />;
+  const parentContext: ParentContext[] = [];
+  if (parentEntityName && parentId && parentLevel) {
+    parentContext.push({ level: parentLevel, id: parentId });
+  }
+
+  return <ADDetailShell level={level} recordId={recordId} parentContext={parentContext} initialMode="view" />;
 }

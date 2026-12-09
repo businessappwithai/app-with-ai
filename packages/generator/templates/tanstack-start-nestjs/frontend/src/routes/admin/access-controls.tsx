@@ -253,6 +253,20 @@ function AccessControlListView({ onSelect }: { onSelect: (id: string) => void })
 
 // ── Detail view ───────────────────────────────────────────────────────────────
 
+interface PendingEntity {
+  table_name: string;
+  entity_name: string;
+  can_read: boolean;
+  can_create: boolean;
+  can_update: boolean;
+  can_delete: boolean;
+}
+
+type EntityChange =
+  | { kind: 'add'; table_name: string }
+  | { kind: 'remove'; entityId: string }
+  | { kind: 'toggle'; entityId: string; ops: Record<string, boolean> };
+
 function AccessControlDetailView({ accessControlId, onBack }: { accessControlId: string; onBack: () => void }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -271,15 +285,31 @@ function AccessControlDetailView({ accessControlId, onBack }: { accessControlId:
     () => (tablesData?.data ?? []).filter((t) => t.table_name.startsWith('bus_')),
     [tablesData?.data],
   );
-  const assignedTableNames = useMemo(
-    () => new Set((ac?.entities ?? []).map((e) => e.table_name)),
-    [ac?.entities],
-  );
 
   const [isEditing, setIsEditing] = useState(false);
   const [editName, setEditName] = useState('');
   const [editDesc, setEditDesc] = useState('');
   const [hasChanges, setHasChanges] = useState(false);
+
+  // Pending entity edits — batched and saved together
+  const [pendingEntities, setPendingEntities] = useState<AccessControlEntity[]>([]);
+  const [pendingAdds, setPendingAdds] = useState<PendingEntity[]>([]);
+  const [pendingRemoves, setPendingRemoves] = useState<Set<string>>(new Set());
+  const [newEntity, setNewEntity] = useState('');
+
+  const displayEntities = useMemo(() => {
+    if (!isEditing) return ac?.entities ?? [];
+    const remaining = pendingEntities.filter(
+      (e) => !pendingRemoves.has(e.sys_access_control_entity_id),
+    );
+    return remaining;
+  }, [isEditing, pendingEntities, pendingRemoves, ac?.entities]);
+
+  const assignedTableNames = useMemo(() => {
+    const set = new Set(displayEntities.map((e) => e.table_name));
+    for (const a of pendingAdds) set.add(a.table_name);
+    return set;
+  }, [displayEntities, pendingAdds]);
 
   const refresh = () => {
     void queryClient.invalidateQueries({ queryKey: ['admin', 'access-control', accessControlId] });
@@ -290,27 +320,120 @@ function AccessControlDetailView({ accessControlId, onBack }: { accessControlId:
     if (!ac) return;
     setEditName(ac.name);
     setEditDesc(ac.description ?? '');
+    setPendingEntities([...ac.entities]);
+    setPendingAdds([]);
+    setPendingRemoves(new Set());
+    setNewEntity('');
     setHasChanges(false);
     setIsEditing(true);
   }
 
   function cancelEdit() {
+    setPendingEntities([]);
+    setPendingAdds([]);
+    setPendingRemoves(new Set());
+    setNewEntity('');
     setHasChanges(false);
     setIsEditing(false);
+  }
+
+  function togglePendingOp(entityId: string, flag: 'can_read' | 'can_create' | 'can_update' | 'can_delete') {
+    setPendingEntities((prev) =>
+      prev.map((e) =>
+        e.sys_access_control_entity_id === entityId ? { ...e, [flag]: !e[flag] } : e,
+      ),
+    );
+    setHasChanges(true);
+  }
+
+  function togglePendingAddOp(tableName: string, flag: 'can_read' | 'can_create' | 'can_update' | 'can_delete') {
+    setPendingAdds((prev) =>
+      prev.map((e) => (e.table_name === tableName ? { ...e, [flag]: !e[flag] } : e)),
+    );
+    setHasChanges(true);
+  }
+
+  function addPendingEntity(tableName: string) {
+    if (!tableName) return;
+    const table = allTables.find((t) => t.table_name === tableName);
+    setPendingAdds((prev) => [
+      ...prev,
+      {
+        table_name: tableName,
+        entity_name: table?.name ?? tableName,
+        can_read: true,
+        can_create: false,
+        can_update: false,
+        can_delete: false,
+      },
+    ]);
+    setNewEntity('');
+    setHasChanges(true);
+  }
+
+  function removePendingEntity(entityId: string) {
+    setPendingRemoves((prev) => new Set([...prev, entityId]));
+    setHasChanges(true);
+  }
+
+  function removePendingAdd(tableName: string) {
+    setPendingAdds((prev) => prev.filter((e) => e.table_name !== tableName));
+    setHasChanges(true);
   }
 
   const saveDetails = useMutation({
     mutationFn: async () => {
       if (!ac) return;
+
+      // 1. Save name/description changes
       const body: Record<string, unknown> = {};
       if (editName.trim() !== ac.name) body.name = editName.trim();
       if (editDesc !== (ac.description ?? '')) body.description = editDesc;
       if (Object.keys(body).length > 0) {
         await apiClient.patch(`/sys/access-controls/${ac.sys_access_control_id}`, body);
       }
+
+      // 2. Remove entities
+      for (const entityId of pendingRemoves) {
+        await apiClient.delete(`/sys/access-controls/${accessControlId}/entities/${entityId}`);
+      }
+
+      // 3. Add new entities
+      for (const add of pendingAdds) {
+        await apiClient.post(`/sys/access-controls/${accessControlId}/entities`, {
+          tableName: add.table_name,
+          canRead: add.can_read,
+          canCreate: add.can_create,
+          canUpdate: add.can_update,
+          canDelete: add.can_delete,
+        });
+      }
+
+      // 4. Update toggled permissions on existing entities
+      for (const ent of pendingEntities) {
+        if (pendingRemoves.has(ent.sys_access_control_entity_id)) continue;
+        const original = ac.entities.find(
+          (e) => e.sys_access_control_entity_id === ent.sys_access_control_entity_id,
+        );
+        if (!original) continue;
+        const ops: Record<string, boolean> = {};
+        if (ent.can_read !== original.can_read) ops.canRead = ent.can_read;
+        if (ent.can_create !== original.can_create) ops.canCreate = ent.can_create;
+        if (ent.can_update !== original.can_update) ops.canUpdate = ent.can_update;
+        if (ent.can_delete !== original.can_delete) ops.canDelete = ent.can_delete;
+        if (Object.keys(ops).length > 0) {
+          await apiClient.patch(
+            `/sys/access-controls/${accessControlId}/entities/${ent.sys_access_control_entity_id}`,
+            ops,
+          );
+        }
+      }
     },
     onSuccess: () => {
-      toast.success('Access control updated.');
+      toast.success('Access control saved.');
+      setPendingEntities([]);
+      setPendingAdds([]);
+      setPendingRemoves(new Set());
       setHasChanges(false);
       setIsEditing(false);
       refresh();
@@ -318,28 +441,8 @@ function AccessControlDetailView({ accessControlId, onBack }: { accessControlId:
     onError: (err: any) => toast.error(errorText(err, 'Could not save')),
   });
 
-  const addEntity = useMutation({
-    mutationFn: (tableName: string) =>
-      apiClient.post(`/sys/access-controls/${accessControlId}/entities`, { tableName }),
-    onSuccess: () => { refresh(); setNewEntity(''); },
-    onError: (err: any) => toast.error(errorText(err, 'Could not add entity')),
-  });
-
-  const removeEntity = useMutation({
-    mutationFn: (entityId: string) =>
-      apiClient.delete(`/sys/access-controls/${accessControlId}/entities/${entityId}`),
-    onSuccess: refresh,
-    onError: (err: any) => toast.error(errorText(err, 'Could not remove entity')),
-  });
-
-  const toggleOp = useMutation({
-    mutationFn: ({ entityId, ops }: { entityId: string; ops: Record<string, boolean> }) =>
-      apiClient.patch(`/sys/access-controls/${accessControlId}/entities/${entityId}`, ops),
-    onSuccess: refresh,
-    onError: (err: any) => toast.error(errorText(err, 'Could not update permissions')),
-  });
-
-  const [newEntity, setNewEntity] = useState('');
+  const CHECK = '✓';
+  const DASH = '—';
 
   return (
     <div className="min-h-screen bg-background flex flex-col">
@@ -447,13 +550,15 @@ function AccessControlDetailView({ accessControlId, onBack }: { accessControlId:
                   Entity Permissions
                 </h2>
                 <p className="mt-0.5 text-xs text-muted-foreground">
-                  {ac.entities.length === 0
+                  {(displayEntities.length + pendingAdds.length) === 0
                     ? 'No entities assigned to this policy yet.'
-                    : `${ac.entities.length} ${ac.entities.length === 1 ? 'entity' : 'entities'}. Toggle read, create, update, and delete for each entity.`}
+                    : isEditing
+                      ? `${displayEntities.length + pendingAdds.length} ${(displayEntities.length + pendingAdds.length) === 1 ? 'entity' : 'entities'}. Toggle permissions and save to apply changes.`
+                      : `${displayEntities.length} ${displayEntities.length === 1 ? 'entity' : 'entities'} in this policy. Click Edit to modify permissions.`}
                 </p>
               </div>
 
-              {ac.entities.length > 0 && (
+              {(displayEntities.length > 0 || pendingAdds.length > 0) && (
                 <div className="overflow-x-auto">
                   <table className="w-full min-w-[36rem] text-sm">
                     <thead>
@@ -463,40 +568,69 @@ function AccessControlDetailView({ accessControlId, onBack }: { accessControlId:
                         <th className="text-center px-3 py-2.5 font-medium text-muted-foreground w-20">Create</th>
                         <th className="text-center px-3 py-2.5 font-medium text-muted-foreground w-20">Update</th>
                         <th className="text-center px-3 py-2.5 font-medium text-muted-foreground w-20">Delete</th>
-                        <th className="px-3 py-2.5 w-10"><span className="sr-only">Remove</span></th>
+                        {isEditing && <th className="px-3 py-2.5 w-10"><span className="sr-only">Remove</span></th>}
                       </tr>
                     </thead>
                     <tbody>
-                      {ac.entities.map((ent) => (
+                      {displayEntities.map((ent) => (
                         <tr key={ent.sys_access_control_entity_id} className="border-b border-border last:border-0 hover:bg-muted/20">
                           <td className="px-4 py-2.5">
                             <span className="font-medium">{ent.entity_name ?? ent.table_name}</span>
                             <span className="ml-2 text-xs text-muted-foreground font-mono">{ent.table_name}</span>
                           </td>
-                          {(['can_read', 'can_create', 'can_update', 'can_delete'] as const).map((flag) => {
-                            const camelFlag = flag === 'can_read' ? 'canRead' : flag === 'can_create' ? 'canCreate' : flag === 'can_update' ? 'canUpdate' : 'canDelete';
-                            return (
-                              <td key={flag} className="text-center px-3 py-2.5">
+                          {(['can_read', 'can_create', 'can_update', 'can_delete'] as const).map((flag) => (
+                            <td key={flag} className="text-center px-3 py-2.5">
+                              {isEditing ? (
                                 <input
                                   type="checkbox"
                                   checked={ent[flag]}
-                                  disabled={toggleOp.isPending}
-                                  onChange={(e) => toggleOp.mutate({
-                                    entityId: ent.sys_access_control_entity_id,
-                                    ops: { [camelFlag]: e.target.checked },
-                                  })}
-                                  className="w-4 h-4 rounded border-border text-primary focus:ring-primary/50 cursor-pointer disabled:opacity-40"
+                                  onChange={() => togglePendingOp(ent.sys_access_control_entity_id, flag)}
+                                  className="w-4 h-4 rounded border-border text-primary focus:ring-primary/50 cursor-pointer"
                                 />
-                              </td>
-                            );
-                          })}
+                              ) : (
+                                <span className={ent[flag] ? 'text-primary font-medium' : 'text-muted-foreground/30'}>
+                                  {ent[flag] ? CHECK : DASH}
+                                </span>
+                              )}
+                            </td>
+                          ))}
+                          {isEditing && (
+                            <td className="px-3 py-2.5 text-center">
+                              <button
+                                type="button"
+                                onClick={() => removePendingEntity(ent.sys_access_control_entity_id)}
+                                aria-label={`Remove ${ent.entity_name ?? ent.table_name}`}
+                                className="text-muted-foreground hover:text-destructive"
+                              >
+                                <X className="w-3.5 h-3.5" />
+                              </button>
+                            </td>
+                          )}
+                        </tr>
+                      ))}
+                      {pendingAdds.map((ent) => (
+                        <tr key={`add-${ent.table_name}`} className="border-b border-border last:border-0 bg-green-50/50 dark:bg-green-900/10">
+                          <td className="px-4 py-2.5">
+                            <span className="font-medium">{ent.entity_name}</span>
+                            <span className="ml-2 text-xs text-muted-foreground font-mono">{ent.table_name}</span>
+                            <span className="ml-2 text-xs text-green-600 dark:text-green-400 font-medium">new</span>
+                          </td>
+                          {(['can_read', 'can_create', 'can_update', 'can_delete'] as const).map((flag) => (
+                            <td key={flag} className="text-center px-3 py-2.5">
+                              <input
+                                type="checkbox"
+                                checked={ent[flag]}
+                                onChange={() => togglePendingAddOp(ent.table_name, flag)}
+                                className="w-4 h-4 rounded border-border text-primary focus:ring-primary/50 cursor-pointer"
+                              />
+                            </td>
+                          ))}
                           <td className="px-3 py-2.5 text-center">
                             <button
                               type="button"
-                              disabled={removeEntity.isPending}
-                              onClick={() => removeEntity.mutate(ent.sys_access_control_entity_id)}
-                              aria-label={`Remove ${ent.entity_name ?? ent.table_name}`}
-                              className="text-muted-foreground hover:text-destructive disabled:opacity-40"
+                              onClick={() => removePendingAdd(ent.table_name)}
+                              aria-label={`Remove ${ent.entity_name}`}
+                              className="text-muted-foreground hover:text-destructive"
                             >
                               <X className="w-3.5 h-3.5" />
                             </button>
@@ -508,29 +642,37 @@ function AccessControlDetailView({ accessControlId, onBack }: { accessControlId:
                 </div>
               )}
 
-              <div className="flex items-center gap-2 px-4 py-3 border-t border-border bg-muted/20">
-                <select
-                  value={newEntity}
-                  onChange={(e) => setNewEntity(e.target.value)}
-                  className="flex-1 rounded-md border border-border bg-background px-2 py-1.5 text-sm"
-                >
-                  <option value="">Add entity…</option>
-                  {allTables
-                    .filter((t) => !assignedTableNames.has(t.table_name))
-                    .map((t) => (
-                      <option key={t.table_name} value={t.table_name}>{t.name} ({t.table_name})</option>
-                    ))}
-                </select>
-                <button
-                  type="button"
-                  disabled={!newEntity || addEntity.isPending}
-                  onClick={() => newEntity && addEntity.mutate(newEntity)}
-                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-md bg-primary text-primary-foreground text-xs font-medium hover:bg-primary/90 disabled:opacity-40 disabled:cursor-not-allowed"
-                >
-                  {addEntity.isPending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Plus className="w-3.5 h-3.5" />}
-                  Add
-                </button>
-              </div>
+              {!isEditing && displayEntities.length === 0 && (
+                <div className="p-8 text-center text-sm text-muted-foreground">
+                  No entities in this policy. Click Edit to add entities.
+                </div>
+              )}
+
+              {isEditing && (
+                <div className="flex items-center gap-2 px-4 py-3 border-t border-border bg-muted/20">
+                  <select
+                    value={newEntity}
+                    onChange={(e) => setNewEntity(e.target.value)}
+                    className="flex-1 rounded-md border border-border bg-background px-2 py-1.5 text-sm"
+                  >
+                    <option value="">Add entity…</option>
+                    {allTables
+                      .filter((t) => !assignedTableNames.has(t.table_name))
+                      .map((t) => (
+                        <option key={t.table_name} value={t.table_name}>{t.name} ({t.table_name})</option>
+                      ))}
+                  </select>
+                  <button
+                    type="button"
+                    disabled={!newEntity}
+                    onClick={() => addPendingEntity(newEntity)}
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-md bg-primary text-primary-foreground text-xs font-medium hover:bg-primary/90 disabled:opacity-40 disabled:cursor-not-allowed"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    Add
+                  </button>
+                </div>
+              )}
             </section>
 
             {/* Roles using this policy */}

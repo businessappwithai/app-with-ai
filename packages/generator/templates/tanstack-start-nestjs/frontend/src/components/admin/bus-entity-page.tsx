@@ -3,10 +3,13 @@ import { FileQuestion } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { buttonVariants } from "@/components/ui/button";
 import { useBusEntityLevel } from "@/hooks/use-bus-entity-level";
+import type { ParentContext } from "./ad-window-configs";
 import { ADListShell } from "./ad-list-shell";
 
 interface BusEntityPageProps {
   entityName: string;
+  parentEntityName?: string;
+  parentId?: string;
 }
 
 /**
@@ -17,8 +20,9 @@ interface BusEntityPageProps {
  * custom window for a specific entity, replace the component body in the route
  * file instead of modifying this shared component.
  */
-export function BusEntityPage({ entityName }: BusEntityPageProps) {
+export function BusEntityPage({ entityName, parentEntityName, parentId }: BusEntityPageProps) {
   const { level, isLoading, isUnknownEntity } = useBusEntityLevel(entityName);
+  const { level: parentLevel } = useBusEntityLevel(parentEntityName ?? "");
 
   /*
    * An address that names no entity.
@@ -61,5 +65,10 @@ export function BusEntityPage({ entityName }: BusEntityPageProps) {
     );
   }
 
-  return <ADListShell level={level} parentContext={[]} />;
+  const parentContext: ParentContext[] = [];
+  if (parentEntityName && parentId && parentLevel) {
+    parentContext.push({ level: parentLevel, id: parentId });
+  }
+
+  return <ADListShell level={level} parentContext={parentContext} />;
 }

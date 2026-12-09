@@ -1,0 +1,18 @@
+import { createFileRoute } from '@tanstack/react-router';
+import { BusEntityDetailPage } from '@/components/admin/bus-entity-detail-page';
+
+export const Route = createFileRoute('/{{parentEntity.kebab}}/$parentId/{{kebabCase entity.name}}/$id')({
+  component: {{entity.name}}DetailPage,
+});
+
+function {{entity.name}}DetailPage() {
+  const { parentId, id } = Route.useParams();
+  return (
+    <BusEntityDetailPage
+      entityName="{{snakeCase entity.name}}"
+      recordId={id}
+      parentEntityName="{{snakeCase parentEntity.name}}"
+      parentId={parentId}
+    />
+  );
+}
