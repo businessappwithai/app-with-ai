@@ -2527,11 +2527,21 @@ export class SysService {
   }
 
   async deleteAccessControl(id: string) {
+    // Revoke all grants this access control created before deleting it.
+    await this.revokeAllAccessControlGrants(id);
+
+    await (this.db.kysely as any)
+      .deleteFrom('sys_access_control_entity')
+      .where('sys_access_control_id', '=', id)
+      .execute();
+    await (this.db.kysely as any)
+      .deleteFrom('sys_role_access_control')
+      .where('sys_access_control_id', '=', id)
+      .execute();
     await (this.db.kysely as any)
       .deleteFrom('sys_access_control')
       .where('sys_access_control_id', '=', id)
       .execute();
-    await this.db.kysely.executeQuery({ sql: "select pg_notify('access_changed', 'access_control')", parameters: [] } as any).catch(() => {});
     return { success: true };
   }
 
@@ -2572,12 +2582,23 @@ export class SysService {
   }
 
   async removeAccessControlEntity(accessControlId: string, entityId: string) {
+    // Read the entity row before deleting so we know which table to revoke.
+    const entity = await (this.db.kysely as any)
+      .selectFrom('sys_access_control_entity')
+      .select(['table_name'])
+      .where('sys_access_control_entity_id', '=', entityId)
+      .where('sys_access_control_id', '=', accessControlId)
+      .executeTakeFirst();
+
     await (this.db.kysely as any)
       .deleteFrom('sys_access_control_entity')
       .where('sys_access_control_entity_id', '=', entityId)
       .where('sys_access_control_id', '=', accessControlId)
       .execute();
-    await this.db.kysely.executeQuery({ sql: "select pg_notify('access_changed', 'access_control')", parameters: [] } as any).catch(() => {});
+
+    if (entity) {
+      await this.revokeAccessControlGrants(accessControlId, entity.table_name);
+    }
     return { success: true };
   }
 
@@ -2598,12 +2619,22 @@ export class SysService {
   }
 
   async unassignAccessControlFromRole(roleId: string, accessControlId: string) {
+    // Read the role before deleting so we can revoke its grants.
+    const role = await (this.db.kysely as any)
+      .selectFrom('sys_role')
+      .select(['name'])
+      .where('sys_role_id', '=', roleId)
+      .executeTakeFirst();
+
     await (this.db.kysely as any)
       .deleteFrom('sys_role_access_control')
       .where('sys_role_id', '=', roleId)
       .where('sys_access_control_id', '=', accessControlId)
       .execute();
-    await this.db.kysely.executeQuery({ sql: "select pg_notify('access_changed', 'access_control')", parameters: [] } as any).catch(() => {});
+
+    if (role) {
+      await this.revokeRoleAccessControlGrants(accessControlId, role.name);
+    }
     return { success: true };
   }
 
@@ -2708,6 +2739,78 @@ export class SysService {
               .execute();
           }
         }
+      }
+    }
+    await this.db.kysely.executeQuery({ sql: "select pg_notify('access_changed', 'access_control')", parameters: [] } as any).catch(() => {});
+  }
+
+  /** Revoke grants for a specific entity removed from an access control. */
+  private async revokeAccessControlGrants(accessControlId: string, tableName: string) {
+    const roles = await (this.db.kysely as any)
+      .selectFrom('sys_role_access_control as rac')
+      .innerJoin('sys_role as r', 'r.sys_role_id', 'rac.sys_role_id')
+      .select(['r.name'])
+      .where('rac.sys_access_control_id', '=', accessControlId)
+      .where('rac.is_active', '=', true)
+      .execute();
+
+    for (const role of roles) {
+      await (this.db.kysely as any)
+        .deleteFrom('sys_access_grant')
+        .where('kind', '=', 'op')
+        .where('table_name', '=', tableName)
+        .where('role_name', '=', role.name)
+        .where('entity_type', '=', 'D')
+        .execute();
+    }
+    await this.db.kysely.executeQuery({ sql: "select pg_notify('access_changed', 'access_control')", parameters: [] } as any).catch(() => {});
+  }
+
+  /** Revoke grants for a role removed from an access control. */
+  private async revokeRoleAccessControlGrants(accessControlId: string, roleName: string) {
+    const entities = await (this.db.kysely as any)
+      .selectFrom('sys_access_control_entity')
+      .select(['table_name'])
+      .where('sys_access_control_id', '=', accessControlId)
+      .where('is_active', '=', true)
+      .execute();
+
+    for (const entity of entities) {
+      await (this.db.kysely as any)
+        .deleteFrom('sys_access_grant')
+        .where('kind', '=', 'op')
+        .where('table_name', '=', entity.table_name)
+        .where('role_name', '=', roleName)
+        .where('entity_type', '=', 'D')
+        .execute();
+    }
+    await this.db.kysely.executeQuery({ sql: "select pg_notify('access_changed', 'access_control')", parameters: [] } as any).catch(() => {});
+  }
+
+  /** Revoke all grants created by an access control (before deleting it). */
+  private async revokeAllAccessControlGrants(accessControlId: string) {
+    const roles = await (this.db.kysely as any)
+      .selectFrom('sys_role_access_control as rac')
+      .innerJoin('sys_role as r', 'r.sys_role_id', 'rac.sys_role_id')
+      .select(['r.name'])
+      .where('rac.sys_access_control_id', '=', accessControlId)
+      .execute();
+
+    const entities = await (this.db.kysely as any)
+      .selectFrom('sys_access_control_entity')
+      .select(['table_name'])
+      .where('sys_access_control_id', '=', accessControlId)
+      .execute();
+
+    for (const role of roles) {
+      for (const entity of entities) {
+        await (this.db.kysely as any)
+          .deleteFrom('sys_access_grant')
+          .where('kind', '=', 'op')
+          .where('table_name', '=', entity.table_name)
+          .where('role_name', '=', role.name)
+          .where('entity_type', '=', 'D')
+          .execute();
       }
     }
     await this.db.kysely.executeQuery({ sql: "select pg_notify('access_changed', 'access_control')", parameters: [] } as any).catch(() => {});

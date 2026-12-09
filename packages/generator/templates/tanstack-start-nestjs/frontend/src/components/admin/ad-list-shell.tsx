@@ -20,6 +20,7 @@ import {
   type ParentContext,
 } from "./ad-window-configs";
 import { helpTableNameFromEndpoint, WindowHelpButton } from "./window-help-button";
+import { useUserAccess } from "@/hooks/use-user-access";
 
 type AnyRecord = Record<string, unknown>;
 
@@ -323,7 +324,9 @@ export function ADListShell({
   // assigned to them or to no one. Offered only where there is a flow to wait in.
   const [waitingForMe, setWaitingForMe] = useState(false);
   useLifecycles();
-  const hasFlow = !!lifecycleOf(helpTableNameFromEndpoint(level.endpoint))?.hasMachine;
+  const listTableName = helpTableNameFromEndpoint(level.endpoint);
+  const hasFlow = !!lifecycleOf(listTableName)?.hasMachine;
+  const userAccess = useUserAccess(listTableName);
   const [createErrors, setCreateErrors] = useState<string[]>([]);
 
   // Fetch each parent record's display name for the breadcrumb.
@@ -434,7 +437,7 @@ export function ADListShell({
         isSaving={createMutation.isPending}
         isDeleting={false}
         hasChanges={isCreating}
-        canCreate={!viewOnly}
+        canCreate={!viewOnly && userAccess.canCreate}
         canDelete={false}
         isDetailView={false}
       />

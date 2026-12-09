@@ -149,7 +149,7 @@ export function ADToolbar({
               </Button>
             </TooltipTrigger>
             <TooltipContent>
-              {canEdit ? "Edit Record" : "Final — this record is locked. Reopen it to change it."}
+              {canEdit ? "Edit Record" : "You do not have permission to edit, or this record is locked."}
             </TooltipContent>
           </Tooltip>
         )}

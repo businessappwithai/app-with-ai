@@ -611,6 +611,14 @@ export class TanStackStartFrontendGenerator extends BaseGenerator {
     } catch (e) {
       console.warn("use-sys-rbac template not found, skipping:", (e as Error).message);
     }
+
+    // Per-entity operation access for the current user
+    try {
+      const userAccessContent = await this.component("src/hooks/use-user-access.ts");
+      await fs.writeFile(path.join(outputDir, "src/hooks/use-user-access.ts"), userAccessContent);
+    } catch (e) {
+      console.warn("use-user-access template not found, skipping:", (e as Error).message);
+    }
   }
 
   private async generateComponents(outputDir: string, _context: any): Promise<void> {

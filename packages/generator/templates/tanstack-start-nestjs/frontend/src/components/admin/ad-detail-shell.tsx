@@ -39,6 +39,7 @@ import { pluralLabel } from "@/lib/plural-label";
 import { useLifecycles } from "@/lib/use-lifecycles";
 import { VersionConflictDialog } from "./version-conflict-dialog";
 import { helpTableNameFromEndpoint, WindowHelpButton } from "./window-help-button";
+import { useUserAccess } from "@/hooks/use-user-access";
 import { format } from "date-fns";
 
 type AnyRecord = Record<string, unknown>;
@@ -118,6 +119,8 @@ function ChildPanel({ childTab, parentRecord, selfLevel, parentContext }: ChildP
   const navigate = useNavigate();
   const childLevel = childTab.level;
   const parentId = parentRecord[selfLevel.idField] as string;
+  const childTableName = helpTableNameFromEndpoint(childLevel.endpoint);
+  const childAccess = useUserAccess(childTableName);
 
   // Context for child-level URLs includes all ancestors + this record
   const childParentCtx: ParentContext[] = [...parentContext, { level: selfLevel, id: parentId }];
@@ -180,23 +183,25 @@ function ChildPanel({ childTab, parentRecord, selfLevel, parentContext }: ChildP
           {totalCount !== 1 ? "s" : ""}
         </span>
         <div className="flex items-center gap-3">
-          <Button
-            size="sm"
-            variant={isCreating ? "ghost" : "outline"}
-            className="h-7 gap-1 text-xs"
-            onClick={() => {
-              setIsCreating((open) => !open);
-              setCreateErrors([]);
-            }}
-          >
-            {isCreating ? (
-              "Cancel"
-            ) : (
-              <>
-                <FilePlus2 className="h-3.5 w-3.5" /> New {childLevel.label}
-              </>
-            )}
-          </Button>
+          {childAccess.canCreate && (
+            <Button
+              size="sm"
+              variant={isCreating ? "ghost" : "outline"}
+              className="h-7 gap-1 text-xs"
+              onClick={() => {
+                setIsCreating((open) => !open);
+                setCreateErrors([]);
+              }}
+            >
+              {isCreating ? (
+                "Cancel"
+              ) : (
+                <>
+                  <FilePlus2 className="h-3.5 w-3.5" /> New {childLevel.label}
+                </>
+              )}
+            </Button>
+          )}
           <Link
             to={buildAdminListUrl(childParentCtx, childLevel) as never}
             className="flex items-center gap-1 text-xs text-primary hover:underline"
@@ -1021,6 +1026,7 @@ export function ADDetailShell({
   // The record's lifecycle (lib/lifecycle.ts): its badge, its action buttons,
   // the Error banner, and the end of a flow locked against editing.
   const tableName = helpTableNameFromEndpoint(level.endpoint);
+  const userAccess = useUserAccess(tableName);
   const lifecycle = lifecycleOf(tableName);
   const lifecycleValue = lifecycle ? currentRecord?.[lifecycle.column] : undefined;
   const locked = !!lifecycle && !!currentRecord && isLocked(lifecycle, lifecycleValue);
@@ -1064,11 +1070,11 @@ export function ADDetailShell({
         isSaving={saveMutation.isPending}
         isDeleting={deleteMutation.isPending}
         hasChanges={hasChanges}
-        canDelete={!!recordId && isEditing && currentRecord?.entity_type !== 'D'}
+        canDelete={!!recordId && isEditing && currentRecord?.entity_type !== 'D' && userAccess.canDelete}
         canCreate={false}
         isEditing={isEditing}
         isDetailView={true}
-        canEdit={!locked && currentRecord?.entity_type !== 'D'}
+        canEdit={!locked && currentRecord?.entity_type !== 'D' && userAccess.canUpdate}
         hasPrintReport={hasReportDesign}
       />
 

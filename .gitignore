@@ -259,3 +259,4 @@ scripts/e2e-rules-workflows/screenshots/
 scripts/e2e-generated-app/.facts/
 scripts/e2e-generated-app/test-results/
 scripts/e2e-generated-app/playwright-report/
+.tokensave
