@@ -1145,6 +1145,45 @@ draws. A `%%rbac` rule
 that does not compile is not a rule that does nothing — it is an access
 restriction its author believes is in place and is not.
 
+### Runtime enforcement — backend and frontend
+
+`%%rbac` directives compile into `sys_access_grant` rows (one per operation per
+entity per role). At runtime they are enforced on **both sides**:
+
+| Layer | What it does |
+|---|---|
+| **Backend** — `EntityAccessGuard` + `CapabilityService` | Every `/bus` route checks `CapabilityService.decide(userId, table, operation)` and returns **403** when the caller lacks the grant. The capability is read through `sys_user_capability`, a single-query view joining users → roles → access control groups → entities → grants |
+| **Frontend** — `useUserAccess(tableName)` hook | Fetches `/api/me/permissions` (cached 60 s), derives `canRead`, `canCreate`, `canUpdate`, `canDelete` per entity. The list shell hides the **New** button when `canCreate` is false; the detail shell disables **Edit** when `canUpdate` is false and hides **Delete** when `canDelete` is false |
+
+The logic is **open unless closed**: an entity with no `sys_access_grant` rows is
+open to any authenticated caller. Only when at least one grant restricts an
+operation on that entity does it become closed — and then only the roles named in
+those grants may perform it. A user holding several roles has the **union** of
+their grants; there is no deny. The master role (`is_admin`) bypasses.
+
+### Admin UI — the 3-tier Access Control model
+
+The generated application's **Admin → Access Controls** screen lets an
+administrator manage permissions at runtime without regenerating:
+
+| Tier | Table | What it holds |
+|---|---|---|
+| **Access Control** | `sys_access_control` | A named group (e.g. "Sales Entities", "Finance Read-Only") |
+| **Entities** | `sys_access_control_entity` | Which `bus_` tables the group covers, and which operations (`read`, `create`, `update`, `delete`) are granted on each |
+| **Roles** | `sys_role_access_control` | Which roles are assigned to the group |
+
+Adding or removing an entity or a role from an Access Control **immediately
+syncs** the corresponding `sys_access_grant` rows — the same table that
+`%%rbac` seeds at generation time. That is, the model declares the baseline and
+the admin UI adjusts it at runtime; both write the same grant table, and
+`CapabilityService` reads it without knowing which path wrote it.
+
+`/api/me/permissions` returns `{ role, isMaster, access: { roles, isMaster,
+grants, restricted } }` where `grants` lists the `op:<table>:<operation>` keys
+the caller holds and `restricted` lists those that exist for anyone — so the
+frontend can tell "this entity is restricted and I am not granted" from "this
+entity is unrestricted".
+
 ## 7. Directive reference
 
 Sixteen directives. **`status` is the field that matters**: *compiled* means a
