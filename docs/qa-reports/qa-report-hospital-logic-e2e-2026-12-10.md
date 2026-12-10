@@ -15,8 +15,10 @@
 | Status flows | 102 (branch, fast-track, rework on 34 tables; 10 with per-role grants) |
 | Tables touched | 65 |
 
-**300 tests, 9,465 assertions, all passing**. The suite was run three times in a row on one database
-(51 s, 104 s, 51 s), and nothing was left behind (`cleanup.ts`: 0 / 0 / 0).
+**301 tests, 9,479 assertions, all passing** on the final regeneration (with every fix below in
+the templates). Two runs in a row on one database took 57 s and 88 s. Nothing was left behind:
+`cleanup.ts` removed 0 flows, 0 workflows and 0 rules. The generated backend (156 files) and frontend
+(396 files) both pass `bun check`.
 
 Against the `qa-lifecycle-workflows` checklist:
 
@@ -45,16 +47,54 @@ Against the `qa-lifecycle-workflows` checklist:
    up as a new flow whose events were not the ones drawn. Fixed in `lifecycle-store.service.ts`:
    reloads now queue one after another.
 
+3. **The generator wrote no `start.sh` / `stop.sh`.** `full-stack.generator.ts` listed both, and
+   neither template existed. They are now `templates/tanstack-start-nestjs/{start,stop}.sh.hbs`.
+   - `start.sh` refuses to start if the app is already running or the ports answer, installs if
+     needed, and migrates. It then starts the backend on :4001 and the frontend on :4000 in their own
+     process groups, waits for `/api/me/health` and the front page, and writes `.app.pids`.
+   - `stop.sh` stops those process groups (TERM, then KILL after 15 s). It reports anything else on
+     the ports but does not kill it.
+   - This run's application was started and stopped with them.
+4. **The generated frontend did not type-check (14 errors).** Fixed in the templates:
+   - **`pg` was not a dependency.** `lib/copilot-runtime.ts` imported it, so the AI settings in
+     System Config were never read. Added `pg` and `@types/pg` to `frontend/package.json.hbs`.
+   - **The State flows screen was deleted, but routes still linked to it.** Restored as
+     `admin/state-flows/index.tsx`; `admin/state-flows/$id.tsx` redirects to the flow's editor.
+   - **Field layouts:** the `WindowHelpButton` was missing its `entityLabel`, a link was untyped, and
+     the page read a column that does not exist.
+5. **Workflow editor bugs, found while fixing 4** (`admin/workflow-definitions/$id/edit.tsx`):
+   - **Active / Inactive did nothing.** The toggle sent `PATCH` with `is_active`, and there is no
+     `PATCH` route, so every toggle answered 404. It now sends `PUT` with `{ isActive }`.
+   - **The record screens kept showing the old buttons after a flow changed.** Saving, toggling or
+     deleting a state flow did not refresh the cached lifecycles. They are now invalidated, here and
+     on the State flows list.
+6. **A flow on a table with no status machine left records stranded.** Such a table runs on
+   `doc_status`, and admins can draw a flow on it. Fixed in `workflow-definitions.service.ts`
+   (`moveTo`, `removeFlow`):
+   - **Switching the flow off, or deleting it, used to leave rows in the flow's states.** They now
+     return to Final, where an accepted save on such a table puts them.
+   - **Switching it on now moves Final rows to the flow's first state**, the state an accepted save
+     reaches. Draft rows stay in Draft.
+7. **The phase overwrote the state on such a flow.** The lifecycle column of such a flow *is*
+   `doc_status`, so writing the phase into `doc_status` after a press put `active` where `OPEN`
+   belonged. Fixed in four templates: `bus.service`, `entity-promotion.service`,
+   `transition.service` and `workflow.service`. They write the phase only when the lifecycle column
+   is not `doc_status`. Both 6 and 7 are held by the new edge test "a flow on a table with no status
+   machine: on, off, on again, removed".
+8. **Rules API mismatches, which earlier rounds had only noted:**
+   - **`listRules` and suite 23 read the wrong shape.** `GET /rules` answers `{ items }`; the
+     generated harness's `listRules` and suite 23 now read it.
+   - **An edited rule's graph was not serialised.** `rules.service` `update()` now runs `serializeJdm`
+     on an edited graph, as `create()` did.
+
 ## Findings not fixed
 
 | # | Finding | Severity | Notes |
 |---|---|---|---|
-| 3 | **The generator writes no `start.sh` / `stop.sh`.** `full-stack.generator.ts:414-415` lists `start.sh.hbs` and `stop.sh.hbs`, and neither template exists. Only `docker-start.sh` is written. CLAUDE.md makes these scripts the mandatory way to run an application | High (process) | The backend was started with `THROTTLE_LIMIT=1000000 bun run src/main.ts` |
-| 4 | The generated frontend does not type-check: 14 errors in 4 files (`lib/copilot-runtime.ts`, `admin/fieldlayouts/index.tsx`, `admin/fieldlayouts/window/$windowId/tab/$tabId.tsx`, `admin/workflow-definitions/new.tsx`) | Medium | The generator reports it as a warning and carries on |
-| 5 | Drawing a flow on a table with no status column rewrites its `draft`/`final` rows to the flow's first state. Deleting the flow does not put them back: the rows stay in `draft` | Medium | Seen on `bus_department` (76 rows, restored by hand). The suite no longer does this |
-| 6 | The model's `escalateEmergency` rule (`transform … field: status value: TRIAGED`) moves an ENCOUNTER's status after the create commits. That is a status change made by neither a button nor a logged transition | Low / design | The suite gives its own encounters a non-emergency priority |
-| 7 | A failing REST step leaves its run marked successful, with the error on the step | By design | Asserted as such (`rest-nonfatal`) |
-| 8 | Unverified, from reading the generated harness: suite 23 and `harness listRules` read `data.rules`, but `GET /rules` answers `{ items }`. Also, `rules.service` `update()` does not `serializeJdm` | Unknown | Not exercised here |
+| 9 | The model's `escalateEmergency` rule (`transform … field: status value: TRIAGED`) moves an ENCOUNTER's status after the create commits. That is a status change made by neither a button nor a logged transition | Low / design | The suite gives its own encounters a non-emergency priority |
+| 10 | A failing REST step leaves its run marked successful, with the error on the step | By design | Asserted as such (`rest-nonfatal`) |
+| 11 | The frontend dev server (vinxi) can be OOM-killed on a 15 GB machine. `start.sh` then reports the failure and stops both servers. A retry started it | Environment | CLAUDE.md already notes the dev server's memory peak |
+| 12 | During generation, `createdb: role "root" does not exist` is printed when the database already exists | Cosmetic | The database is used as given |
 
 ## Toolchain notes
 
@@ -70,8 +110,8 @@ Against the `qa-lifecycle-workflows` checklist:
 
 | Check | Result |
 |---|---|
-| `bun check` (root, 394 files) and `bun check -p tsconfig.language.json` | clean (run directly; `bun run type-check` refuses Bun 1.4.5) |
+| `bun check` (root, 394 files) | clean (run directly; `bun run type-check` refuses Bun 1.4.5) |
 | `cd tests/hospital-logic-e2e && bun check` (28 files, test files included) | clean |
-| `bun --filter @appwithai/web test` | 1730 passed, 9 failed. **The same 9 fail at HEAD without this change**: `declared-templates` (finding 3), `record-lifecycle-templates` (2), `rule-editor-generated-app` (3), `yamltecture` integration (3), plus a load error in `example-models` |
-| `build:wasm-runtime -- --check` | `runtime-assets.generated.ts` out of date, **already at HEAD** (it inlines `templates/wasm/**`, which this change does not touch) |
-| The four bundle `--check`s | not judgeable on Bun 1.4.5 (CI builds on 1.4.6). None of them inlines the two templates changed here |
+| `bun --filter @appwithai/web test` | 1753 passed, 0 failed, 12 skipped. The 9 that failed at HEAD now pass: `declared-templates` (start/stop scripts), `record-lifecycle-templates` and `rule-editor-generated-app` (updated to the current `doc_status` design and the split rule / workflow / state-flow lists), and `yamltecture` / `example-models` (they need `bun run sync:common` first) |
+| `build:wasm-runtime -- --check` | clean. `runtime-assets.generated.ts` was rebuilt (it is a verbatim copy) |
+| The four bundle `--check`s | **not judgeable here.** They must be built on Bun 1.4.6 on linux-x64, and 1.4.6 is not published (Docker Hub rate-limited, no mirror tag). `appwithai-wasm.js` inlines the runtime assets, so it most likely needs rebuilding where CI builds |

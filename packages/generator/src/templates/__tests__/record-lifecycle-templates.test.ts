@@ -173,10 +173,18 @@ describe("a status flow an administrator redraws", () => {
     expect(lifecycle.findMove(lifecycle.lifecycleOf("bus_opportunity"), "on_hold", { event: "resume" })?.to).toBe(
       model.afterDraft,
     );
-    // The model's flow is untouched, and a table with no flow cannot gain one.
+    // The model's flow is untouched. A table the model gave no flow can gain one, on
+    // doc_status — the column every business table has (099c90d) — while the model's
+    // own answer for it stays "no flow". A table the application does not have cannot.
     expect(lifecycle.modelLifecycleOf("bus_opportunity").values).not.toContain("on_hold");
-    lifecycle.applyLifecycleOverrides({ bus_product: compiled.lifecycle });
-    expect(lifecycle.lifecycleOf("bus_product").hasMachine).toBe(false);
+    lifecycle.applyLifecycleOverrides({
+      bus_product: compiled.lifecycle,
+      bus_no_such_table: compiled.lifecycle,
+    });
+    expect(lifecycle.lifecycleOf("bus_product").hasMachine).toBe(true);
+    expect(lifecycle.lifecycleOf("bus_product").column).toBe("doc_status");
+    expect(lifecycle.modelLifecycleOf("bus_product").hasMachine).toBe(false);
+    expect(lifecycle.lifecycleOf("bus_no_such_table")).toBeUndefined();
     expect(lifecycle.lifecycleOf("bus_opportunity").values).not.toContain("on_hold");
   });
 
@@ -187,8 +195,13 @@ describe("a status flow an administrator redraws", () => {
       lifecycle.lifecycleFromDiagram("bus_opportunity", "stateDiagram-v2\n    [*] --> a\n    a --> final\n    final --> [*]")
         .problems.join(" "),
     ).toContain('"final" is the lifecycle\'s own');
-    expect(lifecycle.lifecycleFromDiagram("bus_product", "stateDiagram-v2\n    [*] --> a\n    a --> [*]").lifecycle).toBe(
-      undefined,
-    );
+    // On a table with no flow of its own the diagram runs on doc_status; on a table the
+    // application does not have it is refused.
+    const onDocStatus = lifecycle.lifecycleFromDiagram("bus_product", "stateDiagram-v2\n    [*] --> a\n    a --> [*]");
+    expect(onDocStatus.problems).toEqual([]);
+    expect(onDocStatus.lifecycle.column).toBe("doc_status");
+    expect(
+      lifecycle.lifecycleFromDiagram("bus_no_such_table", "stateDiagram-v2\n    [*] --> a\n    a --> [*]").lifecycle,
+    ).toBe(undefined);
   });
 });

@@ -28,11 +28,11 @@ bun packages/generator/src/cli/generate.ts generate \
 set `HOSPITAL_APP_DIR`. The suite imports that application's own generated test harness
 (`tests/harness/`), so it always builds records that fit the model it was generated from.
 
-**2. Start its backend, with the rate limit raised.** This suite makes thousands of writes a
-minute, and the development default of 1000 would make it wait out every window:
+**2. Start it with its own `start.sh`, with the rate limit raised.** This suite makes thousands
+of writes a minute, and the development default of 1000 would make it wait out every window:
 
 ```bash
-cd ../hospital-app/backend && THROTTLE_LIMIT=1000000 bun run src/main.ts
+cd ../hospital-app && THROTTLE_LIMIT=1000000 ./start.sh   # ./stop.sh to stop it
 ```
 
 **3. Run the suite** from the repository root:
@@ -74,9 +74,9 @@ every rule, workflow and flow created, and what it did to a record.
 | `suites/status-flows-{a..d}.test.ts` | 34 | 102 new flows (branch, fast-track and rework variants over each table's own states). For each: the action buttons are exactly the drawn moves, an undrawn move gets 409, If-Match moves the version and `<state>_at` is stamped. At Final the record is locked (409 `RECORD_FINAL`) and offers only Reopen. Moves can be granted per role (403 `TRANSITION_FORBIDDEN`), and deleting the flow brings the model's back |
 | `suites/edge-rules.test.ts` | 13 | Edge cases: who may write a rule, malformed graphs, quotes in values, a rule on a missing table, the dry run |
 | `suites/edge-workflows.test.ts` | 10 | Edge cases: only an administrator may write a workflow, bad step syntax, bindings to states and events that do not exist, a guard that never matches |
-| `suites/edge-status-flows.test.ts` | 11 | Edge cases: a second flow on a table, a flow that would strand records (409 `LIFECYCLE_STATES_IN_USE`), redraw and switch off, a missing or malformed If-Match (428, 400), a stale one (409 `VERSION_CONFLICT`), two presses of one version at once, writing the status from a form (403) |
+| `suites/edge-status-flows.test.ts` | 12 | Edge cases: a second flow on a table, a flow that would strand records (409 `LIFECYCLE_STATES_IN_USE`), redraw and switch off, a flow drawn on a table with no status machine switched off, on again and removed (its records back in Final), a missing or malformed If-Match (428, 400), a stale one (409 `VERSION_CONFLICT`), two presses of one version at once, writing the status from a form (403) |
 
-300 tests in all.
+301 tests in all.
 
 ## Things worth knowing
 

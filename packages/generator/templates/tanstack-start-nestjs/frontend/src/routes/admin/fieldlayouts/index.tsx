@@ -133,7 +133,7 @@ function FieldLayoutsListPage() {
             </Link>
             <LayoutGrid className="h-5 w-5 text-primary" />
             <h1 className="text-xl font-semibold">Field Layouts</h1>
-            <WindowHelpButton tableName="sys_field" />
+            <WindowHelpButton tableName="sys_field" entityLabel="Field Layouts" />
           </div>
           <Button variant="outline" size="sm" onClick={() => refetch()}>
             <RefreshCw className="h-3.5 w-3.5 mr-1.5" />
@@ -219,7 +219,8 @@ function FieldLayoutsListPage() {
                   </td>
                   <td className="px-4 py-3">
                     <Link
-                      to={`/admin/fieldlayouts/window/${entry.windowId}/tab/${entry.tabId}`}
+                      to="/admin/fieldlayouts/window/$windowId/tab/$tabId"
+                      params={{ windowId: entry.windowId, tabId: entry.tabId }}
                       className="font-medium text-primary hover:underline flex items-center gap-2"
                     >
                       <Layers className="h-3.5 w-3.5" />

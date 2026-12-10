@@ -1,0 +1,93 @@
+#!/usr/bin/env bash
+# Start {{project.name}} locally: migrate, then the API on :{{project.backendPort}} and the
+# web front end on :{{project.frontendPort}}, and wait until both answer.
+#
+#   ./start.sh          start (does nothing if it is already running)
+#   ./stop.sh           stop both servers
+#
+# Logs: .backend.log and .frontend.log beside this file. The process ids are kept
+# in .app.pids, which is what stop.sh reads — it stops only what this script started.
+#
+# The database is the one in backend/.env (DATABASE_URL); the API reads that file
+# itself. Variables set in the calling shell win, e.g. THROTTLE_LIMIT=1000000 for a
+# test run that writes more than the default 1000 requests a minute.
+set -euo pipefail
+
+cd "$(dirname "$0")"
+ROOT="$(pwd)"
+NAME="{{project.name}}"
+BACKEND_PORT={{project.backendPort}}
+FRONTEND_PORT={{project.frontendPort}}
+PIDS="$ROOT/.app.pids"
+BACKEND_WAIT="${BACKEND_WAIT:-180}"
+FRONTEND_WAIT="${FRONTEND_WAIT:-240}"
+
+log() { echo "[$NAME] $*"; }
+fail() { echo "[$NAME] $*" >&2; exit 1; }
+
+command -v bun >/dev/null 2>&1 || fail "bun is not on PATH — install Bun 1.4.6 first."
+command -v curl >/dev/null 2>&1 || fail "curl is not on PATH; it is how this script knows a server is up."
+
+alive() { [ -n "${1:-}" ] && kill -0 "$1" 2>/dev/null; }
+
+if [ -f "$PIDS" ]; then
+  read -r running_backend running_frontend < "$PIDS" || true
+  if alive "${running_backend:-}" || alive "${running_frontend:-}"; then
+    log "already running (pids ${running_backend:-?} ${running_frontend:-?}). Run ./stop.sh first to restart."
+    exit 0
+  fi
+  rm -f "$PIDS"
+fi
+
+port_taken() { curl -s -o /dev/null --max-time 2 "http://127.0.0.1:$1/" ; }
+port_taken "$BACKEND_PORT" && fail "port $BACKEND_PORT is already answering — something else is running there."
+port_taken "$FRONTEND_PORT" && fail "port $FRONTEND_PORT is already answering — something else is running there."
+
+if [ ! -d node_modules ]; then
+  log "installing dependencies (bun install)"
+  bun install
+fi
+
+log "migrating the database and loading the seed data"
+(cd backend && bun run migrate) || fail "migration failed — is DATABASE_URL in backend/.env reachable?"
+
+# Job control gives each server a process group of its own, so stop.sh can stop
+# the server and everything it spawned (vinxi starts children) with one signal.
+set -m
+
+log "starting the API on :$BACKEND_PORT (log: .backend.log)"
+(cd backend && exec bun run start) < /dev/null > "$ROOT/.backend.log" 2>&1 &
+backend_pid=$!
+
+log "starting the web front end on :$FRONTEND_PORT (log: .frontend.log)"
+(cd frontend && exec bun run dev) < /dev/null > "$ROOT/.frontend.log" 2>&1 &
+frontend_pid=$!
+
+set +m
+echo "$backend_pid $frontend_pid" > "$PIDS"
+
+wait_for() {
+  local label=$1 url=$2 pid=$3 seconds=$4 logfile=$5
+  for _ in $(seq 1 "$seconds"); do
+    if ! alive "$pid"; then
+      echo "[$NAME] the $label stopped while starting. Last lines of $logfile:" >&2
+      tail -n 20 "$logfile" >&2
+      "$ROOT/stop.sh" >/dev/null 2>&1 || true
+      exit 1
+    fi
+    if curl -s -o /dev/null --max-time 2 "$url"; then
+      log "$label ready at $url"
+      return 0
+    fi
+    sleep 1
+  done
+  echo "[$NAME] the $label did not answer within ${seconds}s. Last lines of $logfile:" >&2
+  tail -n 20 "$logfile" >&2
+  "$ROOT/stop.sh" >/dev/null 2>&1 || true
+  exit 1
+}
+
+wait_for "API" "http://127.0.0.1:$BACKEND_PORT/api/me/health" "$backend_pid" "$BACKEND_WAIT" .backend.log
+wait_for "front end" "http://127.0.0.1:$FRONTEND_PORT/" "$frontend_pid" "$FRONTEND_WAIT" .frontend.log
+
+log "running — open http://localhost:$FRONTEND_PORT  (stop with ./stop.sh)"

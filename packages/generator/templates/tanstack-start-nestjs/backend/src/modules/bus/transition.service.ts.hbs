@@ -351,8 +351,9 @@ export class TransitionService {
     const stamp = `${String(move.to).toLowerCase()}_at`;
     const columns = new Set(Object.keys(existing));
     const changes: Record<string, unknown> = {
+      // On a flow drawn over doc_status the column is the state: no phase on top.
+      ...(lifecycle.column === 'doc_status' ? {} : { doc_status: phaseOf(lifecycle, move.to) }),
       [lifecycle.column]: move.to,
-      doc_status: phaseOf(lifecycle, move.to),
       doc_status_message: null,
       version: currentVersion + 1,
       updated_at: now,

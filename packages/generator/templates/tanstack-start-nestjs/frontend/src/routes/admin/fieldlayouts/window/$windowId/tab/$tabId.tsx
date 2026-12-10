@@ -177,7 +177,7 @@ function FieldLayoutDetailPage() {
             </Link>
             <LayoutGrid className="h-5 w-5 text-primary" />
             <h1 className="text-xl font-semibold">Field Layout</h1>
-            <WindowHelpButton tableName="sys_field" />
+            <WindowHelpButton tableName="sys_field" entityLabel="Field Layout" />
           </div>
           <div className="flex items-center gap-2">
             {!editing ? (
@@ -314,7 +314,7 @@ function FieldLayoutViewMode({
                 >
                   <GripVertical className="h-3.5 w-3.5 text-muted-foreground/30" />
                   <div className="flex-1 min-w-0">
-                    <span className="font-medium">{field.name || field.display_name}</span>
+                    <span className="font-medium">{field.name}</span>
                     {field.is_mandatory && <span className="text-red-500 ml-0.5">*</span>}
                     <span className="text-xs text-muted-foreground ml-2">{field.column_name}</span>
                   </div>

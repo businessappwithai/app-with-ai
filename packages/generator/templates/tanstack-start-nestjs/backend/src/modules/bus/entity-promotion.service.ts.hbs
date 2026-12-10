@@ -556,8 +556,9 @@ export class EntityPromotionService {
     await db
       .updateTable(tableName as any)
       .set({
+        // On a flow drawn over doc_status the column is the state: no phase on top.
+        ...(lifecycle.column === 'doc_status' ? {} : { doc_status: phaseOf(lifecycle, lifecycle.afterDraft) }),
         [lifecycle.column]: lifecycle.afterDraft,
-        doc_status: phaseOf(lifecycle, lifecycle.afterDraft),
         doc_status_message: null,
       } as any)
       .where('id' as any, '=', entityId)
@@ -578,7 +579,10 @@ export class EntityPromotionService {
     if (row) {
       await db
         .updateTable(tableName as any)
-        .set({ doc_status: phaseOf(lifecycle, row[lifecycle.column]), doc_status_message: null } as any)
+        .set({
+          ...(lifecycle.column === 'doc_status' ? {} : { doc_status: phaseOf(lifecycle, row[lifecycle.column]) }),
+          doc_status_message: null,
+        } as any)
         .where('id' as any, '=', entityId)
         .execute();
     }

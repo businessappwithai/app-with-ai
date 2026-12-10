@@ -849,7 +849,8 @@ export class WorkflowService {
     const now = new Date();
     const changes: Record<string, unknown> = { [field]: resolvedValue, updated_at: now };
     if (isMove) {
-      changes.doc_status = phaseOf(lifecycle!, resolvedValue);
+      // On a flow drawn over doc_status the field is the state: no phase on top.
+      if (lifecycle!.column !== 'doc_status') changes.doc_status = phaseOf(lifecycle!, resolvedValue);
       const stamp = `${String(resolvedValue).toLowerCase()}_at`;
       if (await this.hasColumn(db, targetTable, stamp)) changes[stamp] = now;
     }

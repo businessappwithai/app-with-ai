@@ -337,11 +337,6 @@ export class WorkflowDefinitionsService {
     if (taken) throw new BadRequestException(`${dto.entityName} already has a status flow — edit that one.`);
 
     const created = await this.db.transaction().execute(async (trx) => {
-      const current = lifecycleOf(table);
-      if (current && !current.hasMachine) {
-        const col = sql.ref(current.column);
-        await sql`UPDATE ${sql.table(table)} SET ${col} = ${next.draft} WHERE ${col} IN ('draft', 'final') AND deleted_at IS NULL`.execute(trx);
-      }
       await this.moveTo(trx, table, next);
       const [row] = await trx
         .insertInto("sys_workflow_definitions")
@@ -459,7 +454,7 @@ export class WorkflowDefinitionsService {
     const table = lifecycleTableFor(existing.entity_name);
     const model = modelLifecycleOf(table);
     await this.db.transaction().execute(async (trx) => {
-      if (model?.hasMachine) await this.moveTo(trx, table, model);
+      if (model) await this.moveTo(trx, table, model);
       else await sql`DELETE FROM sys_workflow_transitions WHERE table_name = ${table}`.execute(trx);
       await trx.deleteFrom("sys_workflow_definitions").where("id", "=", existing.id).execute();
     });
@@ -483,7 +478,28 @@ export class WorkflowDefinitionsService {
    */
   private async moveTo(trx: Kysely<any>, table: string, next: Lifecycle) {
     const current = lifecycleOf(table);
-    if (current) {
+    if (current && !current.hasMachine && next.hasMachine) {
+      // A table the model gave no flow, getting one (drawn, or switched back on):
+      // it ran on doc_status, so every record is in Draft, Final or Error. A Final
+      // record was accepted, so it starts the flow where an accepted save would
+      // put it — the first state, with its buttons. A Draft one stays in Draft,
+      // and Error is a value of every flow, so those rows are left as they are.
+      const column = sql.ref(current.column);
+      await sql`
+        UPDATE ${sql.table(table)}
+        SET ${column} = CASE WHEN ${column} = ${current.afterDraft} THEN ${next.afterDraft} ELSE ${next.draft} END
+        WHERE ${column} IS NULL OR ${column} IN (${current.afterDraft}, ${current.draft})`.execute(trx);
+    } else if (current && !next.hasMachine) {
+      // Back to a table the model gave no flow: it runs on doc_status again,
+      // where an accepted save leaves a record Final. A record in one of the
+      // removed flow's states is put there rather than left in a state nothing
+      // reads (or refused, which made a drawn flow impossible to switch off).
+      // Every row, soft-deleted ones too, so a restore finds a value it knows.
+      const column = sql.ref(next.column);
+      await sql`
+        UPDATE ${sql.table(table)} SET ${column} = ${next.afterDraft}
+        WHERE ${column} IS NULL OR ${column} NOT IN (${sql.join(next.values)})`.execute(trx);
+    } else if (current) {
       const dropped = current.values.filter((value) => !next.values.includes(value));
       if (dropped.length > 0) {
         const column = sql.ref(current.column);

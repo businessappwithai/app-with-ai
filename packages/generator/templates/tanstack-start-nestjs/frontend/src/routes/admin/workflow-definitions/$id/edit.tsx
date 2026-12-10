@@ -35,6 +35,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { apiClient } from '@/lib/api-client';
+import { LIFECYCLES_QUERY_KEY } from '@/lib/use-lifecycles';
 
 export const Route = createFileRoute('/admin/workflow-definitions/$id/edit')({
   component: WorkflowDefinitionDetail,
@@ -923,15 +924,29 @@ function WorkflowDefinitionDetail() {
     enabled: !!wf && !isStateFlow,
   });
 
+  // A status flow switched on or off, redrawn or deleted changes which action
+  // buttons every record of its table offers, so the lifecycles the record
+  // forms read are refetched too.
+  const refreshLifecycles = () => {
+    if (isStateFlow) queryClient.invalidateQueries({ queryKey: LIFECYCLES_QUERY_KEY });
+  };
+
+  // The API has no PATCH here and reads `isActive`: PUT is the one update route.
   const toggleMutation = useMutation({
     mutationFn: () =>
-      apiClient.patch(`/workflow-definitions/${id}`, { is_active: !wf?.is_active }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['workflow-definition', id] }),
+      apiClient.put(`/workflow-definitions/${id}`, { isActive: !wf?.is_active }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['workflow-definition', id] });
+      refreshLifecycles();
+    },
   });
 
   const deleteMutation = useMutation({
     mutationFn: () => apiClient.delete(`/workflow-definitions/${id}`),
-    onSuccess: () => navigate({ to: backPath as any }),
+    onSuccess: () => {
+      refreshLifecycles();
+      navigate({ to: backPath as any });
+    },
   });
 
   const { data: grants = [] } = useQuery<TransitionGrant[]>({
@@ -961,6 +976,7 @@ function WorkflowDefinitionDetail() {
       apiClient.put(`/workflow-definitions/${id}`, { ...wf, mermaid: mermaidCode }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['workflow-definition', id] });
+      refreshLifecycles();
       setEditingDiagram(false);
     },
   });

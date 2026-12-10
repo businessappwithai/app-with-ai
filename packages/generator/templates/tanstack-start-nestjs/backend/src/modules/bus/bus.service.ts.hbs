@@ -482,7 +482,10 @@ export class BusService {
     if (lifecycle && dataWithDefaults[lifecycle.column] === undefined) {
       dataWithDefaults[lifecycle.column] = lifecycle.draft;
     }
-    if (lifecycle?.hasMachine) {
+    // A flow an administrator drew on a table the model gave none runs on
+    // doc_status itself: there the column holds the state, and a phase written
+    // over it would put every record outside its own flow.
+    if (lifecycle?.hasMachine && lifecycle.column !== 'doc_status') {
       dataWithDefaults.doc_status = phaseOf(lifecycle, dataWithDefaults[lifecycle.column]);
     }
 

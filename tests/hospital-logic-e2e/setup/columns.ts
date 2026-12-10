@@ -136,6 +136,23 @@ export const CRUD_HOSTS: string[] = [...entities]
   .filter((t) => canHost(t) && (!machineTables.has(t) || PRESS_TABLES.includes(t)));
 
 /**
+ * A table the model gave no status machine, which nothing else in the suite
+ * writes to: `edge-status-flows` draws a flow on it (the table then runs on
+ * doc_status) and removes it again. A line item is avoided, so a record needs
+ * few parents.
+ */
+export const DOC_STATUS_FLOW_TABLE: string = (() => {
+  const free = [...entities]
+    .sort(byName)
+    .map((e) => e.tableName)
+    .filter((t) => !machineTables.has(t) && !CRUD_HOSTS.includes(t) && !t.endsWith("_line"));
+  if (!free[0]) {
+    throw new Error("no table without a status machine is free for the flow edge cases");
+  }
+  return free[0];
+})();
+
+/**
  * Values a new record is given so the model's own rules leave its status alone.
  *
  * The hospital model's `escalateEmergency` transform writes `status: TRIAGED` on an

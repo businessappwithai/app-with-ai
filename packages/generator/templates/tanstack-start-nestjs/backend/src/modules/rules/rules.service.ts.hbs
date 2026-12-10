@@ -312,7 +312,7 @@ export class RulesService {
     };
 
     if (dto.jdmContent) {
-      updateData.jdm_content = dto.jdmContent;
+      updateData.jdm_content = this.serializeJdm(dto.jdmContent);
       updateData.version = rule.version + 1;
     }
 

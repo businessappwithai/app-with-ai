@@ -27,7 +27,13 @@ import {
   remove,
   updateWorkflow,
 } from "../setup/api";
-import { EDGE_FLOW_TABLES, entityOf, machineOf, statesOf } from "../setup/columns";
+import {
+  DOC_STATUS_FLOW_TABLE,
+  EDGE_FLOW_TABLES,
+  entityOf,
+  machineOf,
+  statesOf,
+} from "../setup/columns";
 import { codeOf } from "../setup/rule-runner";
 import { nameFor } from "../setup/run";
 import { clearStaleFlows, expectModelFlow } from "../setup/flow-runner";
@@ -58,6 +64,7 @@ const inTurn = (name: string, body: () => Promise<void>) =>
 describe.serial(`status flows and buttons: edge cases [${flowTable}, ${pressTable}]`, () => {
   beforeAll(async () => {
     await ready();
+    await clearStaleFlows(DOC_STATUS_FLOW_TABLE);
     for (const table of EDGE_FLOW_TABLES) {
       await clearStaleFlows(table);
       await expectModelFlow(table);
@@ -131,6 +138,45 @@ describe.serial(`status flows and buttons: edge cases [${flowTable}, ${pressTabl
     expect(stranding.status, explain(stranding)).toBe(409);
     expect(codeOf(stranding)).toBe("LIFECYCLE_STATES_IN_USE");
     await expectModelFlow(flowTable);
+  });
+
+  inTurn("a flow on a table with no status machine: on, off, on again, removed", async () => {
+    // The table runs on doc_status (draft / final / error). A drawn flow moves its
+    // records into the flow; switching the flow off, or deleting it, has to put
+    // them back where an accepted save on such a table leaves them: Final.
+    const table = DOC_STATUS_FLOW_TABLE;
+    const diagram = lineOf(["OPEN", "DONE"], "ds");
+    const created = await createFlow(table, nameFor("ef-docstatus"), diagram);
+    expect(created.status, explain(created)).toBe(201);
+    const id = String(created.data.id);
+    let removed = false;
+    try {
+      const record = await createRecord(table);
+      expect((await readRecord(table, record.id)).doc_status).toBe("OPEN");
+      expect((await lifecycleOf(table))?.edges.map((e) => e.event)).toEqual(["ds_0"]);
+
+      const off = await updateWorkflow(id, { isActive: false });
+      expect(off.ok, explain(off)).toBe(true);
+      expect(await lifecycleOf(table)).toBeUndefined();
+      expect((await readRecord(table, record.id)).doc_status).toBe("final");
+
+      const on = await updateWorkflow(id, { isActive: true });
+      expect(on.ok, explain(on)).toBe(true);
+      expect((await readRecord(table, record.id)).doc_status).toBe("OPEN");
+      const pressed = await press(table, record.id, { to: "DONE" });
+      expect(pressed.status, explain(pressed)).toBe(200);
+
+      const deleted = await deleteWorkflow(id);
+      removed = deleted.ok;
+      expect(deleted.ok, explain(deleted)).toBe(true);
+      expect(deleted.data.revertedToModel).toBe(false);
+      expect(await lifecycleOf(table)).toBeUndefined();
+      expect((await readRecord(table, record.id)).doc_status).toBe("final");
+      const edited = await patch(table, record.id, {});
+      expect(edited.ok, explain(edited)).toBe(true);
+    } finally {
+      if (!removed) await deleteWorkflow(id);
+    }
   });
 
   inTurn(

@@ -179,8 +179,9 @@ describe("rules & workflows API", () => {
     // This entity's rules only: the unfiltered list is capped at 200 and an
     // installation that has been tested a few times holds more than that, so
     // whether the new rule was on the page depended on the order it came back in.
-    const listed = await harness.client.get<Array<{ id: string; title?: string }> | { rules?: Array<{ id: string; title?: string }> }>(`/rules?entityName=${encodeURIComponent(scratchTable)}&limit=200`);
-    const rows = Array.isArray(listed.data) ? listed.data : (listed.data.rules ?? []);
+    type Row = { id: string; title?: string };
+    const listed = await harness.client.get<Row[] | { items?: Row[] }>(`/rules?entityName=${encodeURIComponent(scratchTable)}&limit=200`);
+    const rows = Array.isArray(listed.data) ? listed.data : (listed.data.items ?? []);
     expect(rows.find((row) => row.id === made.data.id)?.title).toBe("Another way to say it");
     await harness.client.delete(`/rules/${made.data.id}`, { allowFailure: true });
     await harness.client.delete(`/rules/${made.data.id}?permanent=true`, { allowFailure: true });

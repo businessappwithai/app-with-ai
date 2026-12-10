@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+# Stop {{project.name}}: the API and the web front end that ./start.sh started.
+#
+# It stops only the processes named in .app.pids, each with everything it spawned
+# (start.sh runs each server in a process group of its own). Anything else on
+# ports {{project.backendPort}} and {{project.frontendPort}} is reported, never killed.
+set -uo pipefail
+
+cd "$(dirname "$0")"
+NAME="{{project.name}}"
+PIDS=".app.pids"
+
+log() { echo "[$NAME] $*"; }
+alive() { [ -n "${1:-}" ] && kill -0 "$1" 2>/dev/null; }
+
+if [ ! -f "$PIDS" ]; then
+  log "not running (no $PIDS)."
+else
+  read -r backend_pid frontend_pid < "$PIDS" || true
+  for pid in ${backend_pid:-} ${frontend_pid:-}; do
+    # The negative id signals the whole process group; fall back to the process alone.
+    kill -TERM -- "-$pid" 2>/dev/null || kill -TERM "$pid" 2>/dev/null || true
+  done
+  for _ in $(seq 1 15); do
+    alive "${backend_pid:-}" || alive "${frontend_pid:-}" || break
+    sleep 1
+  done
+  for pid in ${backend_pid:-} ${frontend_pid:-}; do
+    if alive "$pid"; then
+      kill -KILL -- "-$pid" 2>/dev/null || kill -KILL "$pid" 2>/dev/null || true
+    fi
+  done
+  rm -f "$PIDS"
+  log "stopped."
+fi
+
+for port in {{project.backendPort}} {{project.frontendPort}}; do
+  if curl -s -o /dev/null --max-time 2 "http://127.0.0.1:$port/"; then
+    log "something not started by ./start.sh is still answering on :$port — left alone."
+  fi
+done

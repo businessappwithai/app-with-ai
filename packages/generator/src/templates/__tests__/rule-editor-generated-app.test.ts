@@ -227,17 +227,24 @@ describe("the generated report designer", () => {
  * `editor-files-identical`; this holds the application's side of the joint.
  */
 describe("the generated app runs the modelling tool's rule and workflow editors", () => {
+  // Admin → Rules & workflows was split into three lists (099c90d): Business Rules,
+  // Workflows and State Flows. The old address sends a reader to the first.
   const page = read("frontend/src/routes/admin/automations.tsx.hbs");
+  const rulesList = read("frontend/src/routes/admin/rules-list.tsx");
+  const workflowsList = read("frontend/src/routes/admin/workflows-list.tsx");
+  const stateFlows = read("frontend/src/routes/admin/state-flows/index.tsx");
+  const definition = read("frontend/src/routes/admin/workflow-definitions/$id/edit.tsx");
   const wrapper = read("frontend/src/components/rules/RuleGraphEditor.tsx");
   const controller = read("backend/src/modules/rules/rules.controller.ts.hbs");
   const service = read("backend/src/modules/rules/rules.service.ts.hbs");
   const engine = read("backend/src/modules/rules/rules-engine.service.ts.hbs");
 
-  it("renders the modelling tool's own workbench, on the application's own API", () => {
-    expect(page).toContain("<LogicWorkbench");
-    expect(page).toContain("@/editors/components/LogicWorkbench");
-    expect(page).toContain("createLogicHost");
-    expect(page).not.toContain("<RulePane");
+  it("lists rules, workflows and state flows apart, each on the application's own API", () => {
+    expect(page).toContain('<Navigate to="/admin/rules-list" />');
+    expect(rulesList).toContain('createFileRoute("/admin/rules-list")');
+    expect(workflowsList).toContain('createFileRoute("/admin/workflows-list")');
+    expect(stateFlows).toContain('createFileRoute("/admin/state-flows/")');
+    expect(stateFlows).toContain('params.set("kind", "state")');
   });
 
   it("loads the editor in the browser only, handing it what this model declares", () => {
@@ -261,7 +268,9 @@ describe("the generated app runs the modelling tool's rule and workflow editors"
     const host = read("frontend/src/lib/logic-host.ts");
     expect(host).toContain('import { MODEL_WORKFLOWS } from "@/lib/model-logic"');
     expect(host).toContain("all.filter((workflow) => !modelKeys.has(workflow.key))");
-    expect(page).toContain("lockedWorkflows={model?.locked}");
+    // The lists and the definition page refuse to change one the model declared.
+    expect(workflowsList).toContain("disabled={isFromModel}");
+    expect(definition).toContain("readOnly={wf.source === 'model'}");
   });
 
   // A status flow is different: the API runs the stored one in place of the model's, so it is
@@ -271,7 +280,11 @@ describe("the generated app runs the modelling tool's rule and workflow editors"
     expect(host).toContain('if (workflow.kind === "state") {');
     expect(host).toContain("read.declaredSnapshots.set(workflow.key");
     expect(host).toContain("if (!id && declaredSnapshots.get(workflow.key) === snapshot) continue;");
-    expect(page).toContain("queryClient.invalidateQueries({ queryKey: LIFECYCLES_QUERY_KEY })");
+    // Saving, switching or deleting a flow changes every record's buttons on that table.
+    expect(definition).toContain("queryClient.invalidateQueries({ queryKey: LIFECYCLES_QUERY_KEY })");
+    expect(stateFlows).toContain("queryClient.invalidateQueries({ queryKey: LIFECYCLES_QUERY_KEY })");
+    // The one update route is PUT, and it reads isActive.
+    expect(definition).toContain("apiClient.put(`/workflow-definitions/${id}`, { isActive: !wf?.is_active })");
   });
 
   // The panel writes a number as ["null", "number"] so a blank field is a valid record; the

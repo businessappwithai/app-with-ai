@@ -249,11 +249,12 @@ export async function listRules(
   if (filters.operation) params.set("operation", filters.operation);
   if (filters.isActive !== undefined) params.set("isActive", String(filters.isActive));
   const query = params.toString();
-  const response = await client.get<RuleRecord[] | { data: RuleRecord[] }>(
+  // GET /rules answers a page: { items, total, limit, offset, hasMore }.
+  const response = await client.get<RuleRecord[] | { items?: RuleRecord[]; data?: RuleRecord[] }>(
     `/rules${query ? `?${query}` : ""}`
   );
   const body = response.data;
-  return Array.isArray(body) ? body : (body?.data ?? []);
+  return Array.isArray(body) ? body : (body?.items ?? body?.data ?? []);
 }
 
 export async function getRule(client: HttpClient, id: string): Promise<RuleRecord> {

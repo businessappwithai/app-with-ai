@@ -58,6 +58,17 @@ function expectAccepted(response: ApiResponse): void {
   expect(response.ok, explain(response)).toBe(true);
 }
 
+/**
+ * The rule let a delete through. Rules run before the write, so a delete the database
+ * then stops because a parallel test has meanwhile picked this record as a parent
+ * (409 REFERENCE_VIOLATION) was still accepted by the rule under test.
+ */
+function expectDeletePassedRule(response: ApiResponse): void {
+  const refusedByReference =
+    response.status === 409 && codeOf(response) === "REFERENCE_VIOLATION";
+  expect(response.ok || refusedByReference, explain(response)).toBe(true);
+}
+
 export async function runRuleScenario(s: RuleScenario): Promise<void> {
   const { marker: column, effect } = columnsOf(s.table);
   const marker = markerFor(s.id);
@@ -104,7 +115,7 @@ export async function runRuleScenario(s: RuleScenario): Promise<void> {
       expectRefused(refused, reason);
       expect((await readRecord(s.table, record.id)).id).toBe(record.id);
       expectAccepted(await patch(s.table, record.id, nearMiss));
-      expectAccepted(await remove(s.table, record.id));
+      expectDeletePassedRule(await remove(s.table, record.id));
       exercised = "delete refused while marked, record still there; accepted once unmarked";
       break;
     }
