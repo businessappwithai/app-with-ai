@@ -70,4 +70,17 @@ export class WorkflowDefinitionsController {
   remove(@Param('id') id: string) {
     return this.service.remove(id);
   }
+
+  @Get(':id/grants')
+  getGrants(@Param('id') id: string) {
+    return this.service.getFlowGrants(id);
+  }
+
+  @Put(':id/grants')
+  setGrants(
+    @Param('id') id: string,
+    @Body() body: { grants: Array<{ from: string; to: string; roles: string[] }> },
+  ) {
+    return this.service.setFlowGrants(id, body.grants);
+  }
 }

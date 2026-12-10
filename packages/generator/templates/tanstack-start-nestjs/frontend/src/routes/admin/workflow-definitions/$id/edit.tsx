@@ -1,19 +1,27 @@
 /**
- * Workflow Definition Detail — Jira-style automation viewer with interleaved rules
+ * Workflow Definition Detail — Jira-style automation viewer with interleaved rules.
+ * When the definition is kind=state, renders a visual state graph with an editable
+ * mermaid editor instead of the BPMN step view.
  */
 
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
+import { useState, useRef, useEffect, useCallback } from 'react';
 import {
   ChevronRight,
   Zap,
   ArrowDown,
+  ArrowRight,
   Play,
+  CheckCircle,
   CheckCircle2,
+  Circle,
   Code2,
+  Edit3,
   PlusCircle,
   RefreshCcw,
   AlertCircle,
+  Save,
   ToggleLeft,
   ToggleRight,
   Trash2,
@@ -21,6 +29,8 @@ import {
   Shield,
   Plus,
   ExternalLink,
+  UserPlus,
+  X,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -40,6 +50,8 @@ interface WfDef {
   trigger_type?: string;
   source?: string;
   is_active: boolean;
+  kind?: string;
+  mermaid_code?: string;
   created_at: string;
   updated_at: string;
 }
@@ -49,6 +61,13 @@ interface BpmnStep {
   name: string;
   nodeType: string;
   props: Record<string, string>;
+}
+
+interface TransitionGrant {
+  from_state: string;
+  to_state: string;
+  role_name: string;
+  action: string;
 }
 
 interface LinkedRule {
@@ -163,6 +182,536 @@ const NODE_META: Record<string, { icon: React.ReactNode; label: string; color: s
     border: 'border-border',
   },
 };
+
+/* ── State Graph helpers ─────────────────────────────────────────── */
+
+interface StateEdge { from: string; to: string; label?: string; }
+
+function parseMermaidStates(mermaid: string): {
+  states: string[]; initial: string | null; terminal: string[]; edges: StateEdge[];
+} {
+  const states = new Set<string>();
+  const edges: StateEdge[] = [];
+  const terminal = new Set<string>();
+  let initial: string | null = null;
+  for (const line of mermaid.split('\n')) {
+    const m = line.trim().match(/^(\[\*\]|[\w]+)\s*-->\s*(\[\*\]|[\w]+)(?:\s*:\s*(.+))?$/);
+    if (!m) continue;
+    const [, from, to, label] = m;
+    if (from === '[*]' && to !== '[*]') { initial = to!; states.add(to!); }
+    else if (to === '[*]' && from !== '[*]') { terminal.add(from!); states.add(from!); }
+    else if (from !== '[*]' && to !== '[*]') { states.add(from!); states.add(to!); edges.push({ from: from!, to: to!, label: label?.trim() }); }
+  }
+  return { states: Array.from(states), initial, terminal: Array.from(terminal), edges };
+}
+
+function StateGraphView({ mermaid, onEdit }: { mermaid: string; onEdit?: () => void }) {
+  const parsed = parseMermaidStates(mermaid);
+  const stateOrder = [...parsed.states];
+
+  const nodeW = 130, nodeH = 36, gapX = 30, gapY = 14;
+  const cols = Math.min(stateOrder.length, 5);
+  const rows = Math.ceil(stateOrder.length / cols);
+  const svgW = cols * (nodeW + gapX) + gapX;
+  const svgH = rows * (nodeH + gapY * 2) + gapY * 2 + 36;
+
+  const pos = (i: number) => {
+    const row = Math.floor(i / cols);
+    const col = i % cols;
+    const x = gapX + col * (nodeW + gapX);
+    const y = gapY * 2 + row * (nodeH + gapY * 2);
+    return { x, y };
+  };
+
+  const statePos: Record<string, { x: number; y: number }> = {};
+  stateOrder.forEach((s, i) => { statePos[s] = pos(i); });
+
+  return (
+    <div className="rounded-lg border border-border bg-card p-4">
+      <div className="flex items-center justify-between mb-2">
+        <h2 className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
+          State Graph
+        </h2>
+        {onEdit && (
+          <Button variant="outline" size="sm" onClick={onEdit} className="gap-1.5">
+            <Edit3 className="h-3.5 w-3.5" /> Edit Diagram
+          </Button>
+        )}
+      </div>
+      <div className="overflow-x-auto">
+        <svg width={svgW} height={svgH} className="mx-auto">
+          <defs>
+            <marker id="arrow" viewBox="0 0 10 7" refX="10" refY="3.5" markerWidth="8" markerHeight="6" orient="auto">
+              <polygon points="0 0, 10 3.5, 0 7" className="fill-muted-foreground/60" />
+            </marker>
+          </defs>
+          {/* Edges */}
+          {parsed.edges.map((edge, i) => {
+            const from = statePos[edge.from];
+            const to = statePos[edge.to];
+            if (!from || !to) return null;
+            const x1 = from.x + nodeW / 2;
+            const y1 = from.y + nodeH;
+            const x2 = to.x + nodeW / 2;
+            const y2 = to.y;
+            const sameRow = Math.abs(from.y - to.y) < 10;
+            if (sameRow) {
+              const fromRight = from.x < to.x;
+              const sx = fromRight ? from.x + nodeW : from.x;
+              const sy = from.y + nodeH / 2;
+              const ex = fromRight ? to.x : to.x + nodeW;
+              const ey = to.y + nodeH / 2;
+              return (
+                <g key={i}>
+                  <line x1={sx} y1={sy} x2={ex} y2={ey} className="stroke-muted-foreground/40" strokeWidth={2} markerEnd="url(#arrow)" />
+                  {edge.label && (
+                    <text x={(sx + ex) / 2} y={sy - 6} textAnchor="middle" className="fill-muted-foreground text-[10px]">{edge.label}</text>
+                  )}
+                </g>
+              );
+            }
+            const midY = (y1 + y2) / 2;
+            return (
+              <g key={i}>
+                <path d={`M ${x1} ${y1} C ${x1} ${midY}, ${x2} ${midY}, ${x2} ${y2}`} fill="none" className="stroke-muted-foreground/40" strokeWidth={2} markerEnd="url(#arrow)" />
+                {edge.label && (
+                  <text x={(x1 + x2) / 2} y={midY - 4} textAnchor="middle" className="fill-muted-foreground text-[10px]">{edge.label}</text>
+                )}
+              </g>
+            );
+          })}
+          {/* Initial arrow */}
+          {parsed.initial && statePos[parsed.initial] && (() => {
+            const p = statePos[parsed.initial!]!;
+            return (
+              <g>
+                <circle cx={p.x + nodeW / 2} cy={p.y - 16} r={6} className="fill-blue-500" />
+                <line x1={p.x + nodeW / 2} y1={p.y - 10} x2={p.x + nodeW / 2} y2={p.y} className="stroke-blue-500" strokeWidth={2} markerEnd="url(#arrow)" />
+              </g>
+            );
+          })()}
+          {/* Terminal arrows */}
+          {parsed.terminal.map((t) => {
+            const p = statePos[t];
+            if (!p) return null;
+            const cx = p.x + nodeW / 2;
+            const cy = p.y + nodeH + 20;
+            return (
+              <g key={`term-${t}`}>
+                <line x1={cx} y1={p.y + nodeH} x2={cx} y2={cy - 8} className="stroke-emerald-500" strokeWidth={2} markerEnd="url(#arrow)" />
+                <circle cx={cx} cy={cy} r={8} className="fill-none stroke-emerald-500" strokeWidth={2} />
+                <circle cx={cx} cy={cy} r={4} className="fill-emerald-500" />
+              </g>
+            );
+          })}
+          {/* State nodes */}
+          {stateOrder.map((state, i) => {
+            const { x, y } = pos(i);
+            const isInit = state === parsed.initial;
+            const isTerm = parsed.terminal.includes(state);
+            const fill = isInit ? 'fill-blue-50 dark:fill-blue-950' : isTerm ? 'fill-emerald-50 dark:fill-emerald-950' : 'fill-card';
+            const stroke = isInit ? 'stroke-blue-400' : isTerm ? 'stroke-emerald-400' : 'stroke-border';
+            return (
+              <g key={state}>
+                <rect x={x} y={y} width={nodeW} height={nodeH} rx={8} className={`${fill} ${stroke}`} strokeWidth={2} />
+                <text x={x + nodeW / 2} y={y + nodeH / 2 + 1} textAnchor="middle" dominantBaseline="middle" className="fill-foreground text-xs font-medium" style={{ fontSize: 11 }}>
+                  {fmt(state)}
+                </text>
+              </g>
+            );
+          })}
+        </svg>
+      </div>
+      <div className="flex gap-4 mt-2 text-xs text-muted-foreground">
+        <span className="flex items-center gap-1"><Circle className="h-2.5 w-2.5 fill-blue-500 text-blue-500" /> Initial</span>
+        <span className="flex items-center gap-1"><CheckCircle className="h-2.5 w-2.5 text-emerald-500" /> Terminal</span>
+        <span className="ml-auto text-muted-foreground/60">{parsed.states.length} states · {parsed.edges.length} transitions</span>
+      </div>
+    </div>
+  );
+}
+
+function buildMermaid(
+  states: string[], initial: string | null, terminal: Set<string>, edges: StateEdge[],
+): string {
+  const lines = ['stateDiagram-v2'];
+  if (initial) lines.push(`  [*] --> ${initial}`);
+  for (const e of edges) {
+    lines.push(e.label ? `  ${e.from} --> ${e.to} : ${e.label}` : `  ${e.from} --> ${e.to}`);
+  }
+  for (const t of terminal) lines.push(`  ${t} --> [*]`);
+  return lines.join('\n');
+}
+
+function toIdentifier(name: string): string {
+  return name.trim().replace(/\s+/g, '_').replace(/[^a-zA-Z0-9_]/g, '').replace(/^_+|_+$/g, '');
+}
+
+function StateFlowEditor({ value, onSave, onCancel, saving }: {
+  value: string; onSave: (code: string) => void; onCancel: () => void; saving: boolean;
+}) {
+  const parsed = parseMermaidStates(value);
+  const [states, setStates] = useState<string[]>(parsed.states.length > 0 ? parsed.states : []);
+  const [initial, setInitial] = useState<string | null>(parsed.initial);
+  const [terminal, setTerminal] = useState<Set<string>>(new Set(parsed.terminal));
+  const [edges, setEdges] = useState<StateEdge[]>(parsed.edges);
+  const [newState, setNewState] = useState('');
+  const [renamingIdx, setRenamingIdx] = useState<number | null>(null);
+  const [renameValue, setRenameValue] = useState('');
+  const [newFrom, setNewFrom] = useState('');
+  const [newTo, setNewTo] = useState('');
+  const [newLabel, setNewLabel] = useState('');
+
+  const mermaid = buildMermaid(states, initial, terminal, edges);
+  const hasStates = states.length > 0;
+
+  const addState = () => {
+    const id = toIdentifier(newState);
+    if (!id || states.includes(id)) return;
+    const next = [...states, id];
+    setStates(next);
+    if (!initial) setInitial(id);
+    setNewState('');
+  };
+
+  const removeState = (s: string) => {
+    setStates((prev) => prev.filter((x) => x !== s));
+    setEdges((prev) => prev.filter((e) => e.from !== s && e.to !== s));
+    if (initial === s) setInitial(null);
+    setTerminal((prev) => { const n = new Set(prev); n.delete(s); return n; });
+  };
+
+  const startRename = (i: number) => {
+    setRenamingIdx(i);
+    setRenameValue(states[i]!);
+  };
+
+  const confirmRename = () => {
+    if (renamingIdx === null) return;
+    const oldName = states[renamingIdx]!;
+    const id = toIdentifier(renameValue);
+    if (!id || (id !== oldName && states.includes(id))) { setRenamingIdx(null); return; }
+    setStates((prev) => prev.map((s, i) => i === renamingIdx ? id : s));
+    setEdges((prev) => prev.map((e) => ({
+      from: e.from === oldName ? id : e.from,
+      to: e.to === oldName ? id : e.to,
+      label: e.label,
+    })));
+    if (initial === oldName) setInitial(id);
+    setTerminal((prev) => {
+      if (!prev.has(oldName)) return prev;
+      const n = new Set(prev); n.delete(oldName); n.add(id); return n;
+    });
+    setRenamingIdx(null);
+  };
+
+  const toggleInitial = (s: string) => setInitial(initial === s ? null : s);
+  const toggleTerminal = (s: string) => setTerminal((prev) => {
+    const n = new Set(prev); if (n.has(s)) n.delete(s); else n.add(s); return n;
+  });
+
+  const addEdge = () => {
+    if (!newFrom || !newTo || newFrom === newTo) return;
+    if (edges.some((e) => e.from === newFrom && e.to === newTo)) return;
+    setEdges((prev) => [...prev, { from: newFrom, to: newTo, label: newLabel.trim() || undefined }]);
+    setNewFrom(''); setNewTo(''); setNewLabel('');
+  };
+
+  const removeEdge = (i: number) => setEdges((prev) => prev.filter((_, j) => j !== i));
+
+  return (
+    <div className="flex-1 min-h-0 flex flex-col rounded-lg border-2 border-primary/30 bg-card p-5">
+      <div className="flex items-center justify-between shrink-0 pb-3">
+        <h2 className="text-sm font-semibold uppercase tracking-widest text-muted-foreground">Edit State Diagram</h2>
+        <div className="flex gap-2">
+          <Button variant="outline" size="sm" onClick={onCancel}><X className="h-3.5 w-3.5 mr-1" /> Cancel</Button>
+          <Button size="sm" onClick={() => onSave(mermaid)} disabled={saving || !hasStates} className="gap-1.5">
+            <Save className="h-3.5 w-3.5" /> Save
+          </Button>
+        </div>
+      </div>
+
+      {/* Live preview — constrained height */}
+      {hasStates && (
+        <div className="shrink-0 max-h-[20vh] overflow-auto border-b border-border pb-3 mb-3">
+          <StateGraphView mermaid={mermaid} />
+        </div>
+      )}
+
+      <div className="flex-1 min-h-0 grid grid-cols-2 gap-5 overflow-auto">
+        {/* States panel */}
+        <div className="space-y-3">
+          <h3 className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">States</h3>
+          <div className="space-y-1.5 overflow-y-auto">
+            {states.map((s, i) => (
+              <div key={s} className="flex items-center gap-1.5 group text-sm">
+                {renamingIdx === i ? (
+                  <input
+                    value={renameValue}
+                    onChange={(e) => setRenameValue(e.target.value)}
+                    onBlur={confirmRename}
+                    onKeyDown={(e) => { if (e.key === 'Enter') confirmRename(); if (e.key === 'Escape') setRenamingIdx(null); }}
+                    className="flex-1 px-2 py-1 text-xs border border-primary rounded bg-background focus:outline-none focus:ring-1 focus:ring-primary/50 font-mono"
+                    autoFocus
+                  />
+                ) : (
+                  <span
+                    className="flex-1 px-2 py-1 text-xs font-mono rounded bg-muted/40 cursor-pointer hover:bg-muted/60 truncate"
+                    onDoubleClick={() => startRename(i)}
+                    title="Double-click to rename"
+                  >
+                    {s}
+                  </span>
+                )}
+                <button
+                  onClick={() => toggleInitial(s)}
+                  className={`p-1 rounded transition-colors ${initial === s ? 'text-blue-600 bg-blue-50 dark:bg-blue-950/40' : 'text-muted-foreground/40 hover:text-blue-500'}`}
+                  title={initial === s ? 'Remove as initial' : 'Set as initial'}
+                >
+                  <Circle className="h-3 w-3" />
+                </button>
+                <button
+                  onClick={() => toggleTerminal(s)}
+                  className={`p-1 rounded transition-colors ${terminal.has(s) ? 'text-emerald-600 bg-emerald-50 dark:bg-emerald-950/40' : 'text-muted-foreground/40 hover:text-emerald-500'}`}
+                  title={terminal.has(s) ? 'Remove as terminal' : 'Set as terminal'}
+                >
+                  <CheckCircle className="h-3 w-3" />
+                </button>
+                <button
+                  onClick={() => removeState(s)}
+                  className="p-1 rounded text-muted-foreground/40 hover:text-red-500 opacity-0 group-hover:opacity-100 transition-opacity"
+                  title="Remove state"
+                >
+                  <Trash2 className="h-3 w-3" />
+                </button>
+              </div>
+            ))}
+          </div>
+          <div className="flex gap-1.5">
+            <input
+              value={newState}
+              onChange={(e) => setNewState(e.target.value)}
+              onKeyDown={(e) => { if (e.key === 'Enter') addState(); }}
+              placeholder="New state name…"
+              className="flex-1 px-2 py-1.5 text-xs border border-border rounded bg-background focus:outline-none focus:ring-1 focus:ring-primary/50"
+            />
+            <Button size="sm" variant="outline" onClick={addState} disabled={!toIdentifier(newState)} className="h-7 px-2">
+              <Plus className="h-3 w-3" />
+            </Button>
+          </div>
+          <div className="flex gap-3 text-[10px] text-muted-foreground">
+            <span className="flex items-center gap-1"><Circle className="h-2.5 w-2.5 text-blue-500" /> Initial</span>
+            <span className="flex items-center gap-1"><CheckCircle className="h-2.5 w-2.5 text-emerald-500" /> Terminal</span>
+          </div>
+        </div>
+
+        {/* Transitions panel */}
+        <div className="space-y-3">
+          <h3 className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">Transitions</h3>
+          <div className="space-y-1.5 overflow-y-auto">
+            {edges.map((e, i) => (
+              <div key={i} className="flex items-center gap-1.5 text-xs group">
+                <span className="font-mono px-1.5 py-0.5 rounded bg-muted/40">{e.from}</span>
+                <ArrowRight className="h-3 w-3 text-muted-foreground shrink-0" />
+                <span className="font-mono px-1.5 py-0.5 rounded bg-muted/40">{e.to}</span>
+                {e.label && <span className="text-muted-foreground/60 truncate max-w-20">: {e.label}</span>}
+                <button
+                  onClick={() => removeEdge(i)}
+                  className="ml-auto p-1 rounded text-muted-foreground/40 hover:text-red-500 opacity-0 group-hover:opacity-100 transition-opacity"
+                >
+                  <Trash2 className="h-3 w-3" />
+                </button>
+              </div>
+            ))}
+            {edges.length === 0 && (
+              <p className="text-xs text-muted-foreground/50 italic py-2">No transitions yet</p>
+            )}
+          </div>
+          {states.length >= 2 && (
+            <div className="space-y-1.5">
+              <div className="flex gap-1.5">
+                <select
+                  value={newFrom}
+                  onChange={(e) => setNewFrom(e.target.value)}
+                  className="flex-1 px-2 py-1.5 text-xs border border-border rounded bg-background focus:outline-none focus:ring-1 focus:ring-primary/50"
+                >
+                  <option value="">From…</option>
+                  {states.map((s) => <option key={s} value={s}>{s}</option>)}
+                </select>
+                <ArrowRight className="h-4 w-4 text-muted-foreground shrink-0 self-center" />
+                <select
+                  value={newTo}
+                  onChange={(e) => setNewTo(e.target.value)}
+                  className="flex-1 px-2 py-1.5 text-xs border border-border rounded bg-background focus:outline-none focus:ring-1 focus:ring-primary/50"
+                >
+                  <option value="">To…</option>
+                  {states.filter((s) => s !== newFrom).map((s) => <option key={s} value={s}>{s}</option>)}
+                </select>
+              </div>
+              <div className="flex gap-1.5">
+                <input
+                  value={newLabel}
+                  onChange={(e) => setNewLabel(e.target.value)}
+                  onKeyDown={(e) => { if (e.key === 'Enter') addEdge(); }}
+                  placeholder="Label (optional)…"
+                  className="flex-1 px-2 py-1.5 text-xs border border-border rounded bg-background focus:outline-none focus:ring-1 focus:ring-primary/50"
+                />
+                <Button size="sm" variant="outline" onClick={addEdge} disabled={!newFrom || !newTo || newFrom === newTo} className="h-7 px-2">
+                  <Plus className="h-3 w-3 mr-1" /> Add
+                </Button>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function StateFlowTransitionsTable({
+  edges,
+  grants,
+  allRoles,
+  onSaveGrants,
+  saving,
+  readOnly,
+}: {
+  edges: StateEdge[];
+  grants: TransitionGrant[];
+  allRoles: Array<{ name: string }>;
+  onSaveGrants: (payload: Array<{ from: string; to: string; roles: string[] }>) => void;
+  saving: boolean;
+  readOnly?: boolean;
+}) {
+  const [editingRow, setEditingRow] = useState<number | null>(null);
+  const [selectedRoles, setSelectedRoles] = useState<string[]>([]);
+
+  if (edges.length === 0) return null;
+
+  const rolesForEdge = (from: string, to: string) =>
+    grants.filter((g) => g.from_state === from && g.to_state === to).map((g) => g.role_name);
+
+  const startEditing = (index: number, from: string, to: string) => {
+    setEditingRow(index);
+    setSelectedRoles(rolesForEdge(from, to));
+  };
+
+  const cancelEditing = () => { setEditingRow(null); setSelectedRoles([]); };
+
+  const saveRoles = (from: string, to: string) => {
+    const existing = edges.map((e) => ({
+      from: e.from,
+      to: e.to,
+      roles: e.from === from && e.to === to ? selectedRoles : rolesForEdge(e.from, e.to),
+    }));
+    onSaveGrants(existing.filter((g) => g.roles.length > 0));
+    setEditingRow(null);
+    setSelectedRoles([]);
+  };
+
+  const toggleRole = (role: string) => {
+    setSelectedRoles((prev) =>
+      prev.includes(role) ? prev.filter((r) => r !== role) : [...prev, role]
+    );
+  };
+
+  return (
+    <div className="rounded-lg border border-border bg-card p-4">
+      <h2 className="text-xs font-semibold uppercase tracking-widest text-muted-foreground mb-3">
+        Transitions & Role Permissions
+      </h2>
+      <div className="border rounded-lg overflow-hidden">
+        <table className="w-full text-sm">
+          <thead className="border-b bg-muted/40">
+            <tr>
+              <th className="text-left px-3 py-2 font-medium text-muted-foreground text-xs">From</th>
+              <th className="px-2 py-2" />
+              <th className="text-left px-3 py-2 font-medium text-muted-foreground text-xs">To</th>
+              <th className="text-left px-3 py-2 font-medium text-muted-foreground text-xs">Event</th>
+              <th className="text-left px-3 py-2 font-medium text-muted-foreground text-xs">Allowed Roles</th>
+              {!readOnly && <th className="px-3 py-2" />}
+            </tr>
+          </thead>
+          <tbody className="divide-y">
+            {edges.map((edge, i) => {
+              const edgeRoles = rolesForEdge(edge.from, edge.to);
+              const isEditing = editingRow === i;
+              return (
+                <tr key={i} className="hover:bg-muted/40">
+                  <td className="px-3 py-1.5 font-medium text-sm">{fmt(edge.from)}</td>
+                  <td className="px-1 py-1.5 text-muted-foreground"><ArrowRight className="h-3.5 w-3.5" /></td>
+                  <td className="px-3 py-1.5 font-medium text-sm">{fmt(edge.to)}</td>
+                  <td className="px-3 py-1.5 text-muted-foreground text-xs">{edge.label ?? '—'}</td>
+                  <td className="px-3 py-1.5">
+                    {isEditing ? (
+                      <div className="space-y-2">
+                        <div className="flex flex-wrap gap-1.5">
+                          {allRoles.map((role) => (
+                            <button
+                              key={role.name}
+                              type="button"
+                              onClick={() => toggleRole(role.name)}
+                              className={`text-xs px-2 py-1 rounded-md border transition-colors ${
+                                selectedRoles.includes(role.name)
+                                  ? 'bg-primary text-primary-foreground border-primary'
+                                  : 'bg-muted/40 text-muted-foreground border-border hover:border-primary/50'
+                              }`}
+                            >
+                              {role.name}
+                            </button>
+                          ))}
+                        </div>
+                        <div className="flex gap-1.5">
+                          <Button size="sm" variant="default" onClick={() => saveRoles(edge.from, edge.to)} disabled={saving} className="h-6 text-xs px-2">
+                            <Save className="h-3 w-3 mr-1" /> Save
+                          </Button>
+                          <Button size="sm" variant="ghost" onClick={cancelEditing} className="h-6 text-xs px-2">
+                            Cancel
+                          </Button>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="flex flex-wrap gap-1">
+                        {edgeRoles.length === 0 ? (
+                          <span className="text-xs text-muted-foreground/60 italic">All roles</span>
+                        ) : (
+                          edgeRoles.map((role) => (
+                            <span key={role} className="inline-flex items-center text-xs px-1.5 py-0.5 rounded bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 border border-blue-200/60 dark:border-blue-800">
+                              <Shield className="h-2.5 w-2.5 mr-0.5" />{role}
+                            </span>
+                          ))
+                        )}
+                      </div>
+                    )}
+                  </td>
+                  {!readOnly && (
+                    <td className="px-3 py-1.5 text-right">
+                      {!isEditing && (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => startEditing(i, edge.from, edge.to)}
+                          className="h-7 w-7 p-0"
+                          title="Set allowed roles"
+                        >
+                          <UserPlus className="h-3.5 w-3.5" />
+                        </Button>
+                      )}
+                    </td>
+                  )}
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      <p className="text-xs text-muted-foreground/60 mt-2">
+        Transitions with no specific roles are open to anyone who can update the entity.
+        Restricted transitions require one of the listed roles.
+      </p>
+    </div>
+  );
+}
 
 /** Connector between items. Shows a "+Rule" insertion button on hover. */
 function StepConnector({ onAddRule }: { onAddRule?: () => void }) {
@@ -338,11 +887,16 @@ function WorkflowDefinitionDetail() {
   const { id } = Route.useParams();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const [editingDiagram, setEditingDiagram] = useState(false);
 
   const { data: wf, isLoading, error } = useQuery<WfDef>({
     queryKey: ['workflow-definition', id],
     queryFn: () => apiClient.get<WfDef>(`/workflow-definitions/${id}`),
   });
+
+  const isStateFlow = wf?.kind === 'state';
+  const backPath = isStateFlow ? '/admin/state-flows' : '/admin/workflow-definitions';
+  const backLabel = isStateFlow ? 'State Flows' : 'Workflows';
 
   const { data: runsData } = useQuery<any>({
     queryKey: ['workflow-runs', id],
@@ -354,7 +908,7 @@ function WorkflowDefinitionDetail() {
             (run: any) => run.workflow_name === wf?.name
           )
         ),
-    enabled: !!wf,
+    enabled: !!wf && !isStateFlow,
   });
 
   const { data: linkedRules = [] } = useQuery<LinkedRule[]>({
@@ -366,7 +920,7 @@ function WorkflowDefinitionDetail() {
         (r: any) => r.operation === wf!.operation || r.operation === 'ALL'
       ) as LinkedRule[];
     },
-    enabled: !!wf,
+    enabled: !!wf && !isStateFlow,
   });
 
   const toggleMutation = useMutation({
@@ -377,7 +931,38 @@ function WorkflowDefinitionDetail() {
 
   const deleteMutation = useMutation({
     mutationFn: () => apiClient.delete(`/workflow-definitions/${id}`),
-    onSuccess: () => navigate({ to: '/admin/workflow-definitions' }),
+    onSuccess: () => navigate({ to: backPath as any }),
+  });
+
+  const { data: grants = [] } = useQuery<TransitionGrant[]>({
+    queryKey: ['flow-grants', id],
+    queryFn: () => apiClient.get<TransitionGrant[]>(`/workflow-definitions/${id}/grants`),
+    enabled: !!wf && isStateFlow,
+  });
+
+  const { data: allRoles = [] } = useQuery<Array<{ name: string }>>({
+    queryKey: ['sys-roles'],
+    queryFn: async () => {
+      const res = await apiClient.get<any>('/sys/roles');
+      const rows: any[] = Array.isArray(res) ? res : res?.data ?? res?.items ?? [];
+      return rows.filter((r: any) => r.is_active !== false).map((r: any) => ({ name: r.name }));
+    },
+    enabled: !!wf && isStateFlow,
+  });
+
+  const saveGrantsMutation = useMutation({
+    mutationFn: (payload: Array<{ from: string; to: string; roles: string[] }>) =>
+      apiClient.put(`/workflow-definitions/${id}/grants`, { grants: payload }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['flow-grants', id] }),
+  });
+
+  const saveMermaidMutation = useMutation({
+    mutationFn: (mermaidCode: string) =>
+      apiClient.put(`/workflow-definitions/${id}`, { ...wf, mermaid: mermaidCode }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['workflow-definition', id] });
+      setEditingDiagram(false);
+    },
   });
 
   if (isLoading) {
@@ -392,9 +977,9 @@ function WorkflowDefinitionDetail() {
     return (
       <div className="max-w-3xl mx-auto p-8 text-center">
         <AlertCircle className="h-10 w-10 text-red-400 mx-auto mb-3" />
-        <p className="text-muted-foreground">Workflow not found.</p>
+        <p className="text-muted-foreground">Definition not found.</p>
         <Link to="/admin/workflow-definitions" className="text-teal-600 dark:text-teal-400 underline text-sm mt-2 inline-block">
-          ← Back to Workflows
+          ← Back
         </Link>
       </div>
     );
@@ -415,14 +1000,14 @@ function WorkflowDefinitionDetail() {
   };
 
   return (
-    <div className="min-h-screen bg-muted/40">
+    <div className="flex flex-col bg-muted/40 -m-6 h-[calc(100%+3rem)] overflow-hidden">
       {/* Header */}
-      <div className="bg-card border-b border-border">
-        <div className="max-w-5xl mx-auto px-8 pt-5 pb-4">
+      <div className="bg-card border-b border-border shrink-0">
+        <div className="px-6 pt-5 pb-4">
           <nav className="flex items-center gap-1 text-sm text-muted-foreground mb-3">
             <Link to="/dashboard" className="hover:underline">Dashboard</Link>
             <ChevronRight className="h-3.5 w-3.5" />
-            <Link to="/admin/workflow-definitions" className="hover:underline">Workflows</Link>
+            <Link to={backPath as any} className="hover:underline">{backLabel}</Link>
             <ChevronRight className="h-3.5 w-3.5" />
             <span className="text-foreground font-medium truncate max-w-xs">{wf.name}</span>
           </nav>
@@ -473,10 +1058,39 @@ function WorkflowDefinitionDetail() {
         </div>
       </div>
 
-      <div className="max-w-5xl mx-auto px-8 py-8 grid grid-cols-3 gap-8">
-        {/* Left: automation flow */}
-        <div className="col-span-2 space-y-0">
+      {/* Full-width editor when editing a state flow diagram */}
+      {isStateFlow && editingDiagram && (
+        <div className="flex-1 min-h-0 px-6 py-3 w-full flex flex-col">
+          <StateFlowEditor
+            value={wf.mermaid_code ?? ''}
+            onSave={(code) => saveMermaidMutation.mutate(code)}
+            onCancel={() => setEditingDiagram(false)}
+            saving={saveMermaidMutation.isPending}
+          />
+        </div>
+      )}
 
+      <div className={`flex-1 min-h-0 overflow-hidden flex px-6 py-4 gap-6 ${isStateFlow && editingDiagram ? 'hidden' : ''}`}>
+        {/* Left: state graph (state flows) or automation flow (workflows) */}
+        <div className="flex-1 overflow-y-auto space-y-0">
+
+          {isStateFlow ? (
+            <div className="space-y-6">
+              <StateGraphView
+                mermaid={wf.mermaid_code ?? ''}
+                onEdit={wf.source !== 'model' ? () => setEditingDiagram(true) : undefined}
+              />
+              <StateFlowTransitionsTable
+                edges={parseMermaidStates(wf.mermaid_code ?? '').edges}
+                grants={grants}
+                allRoles={allRoles}
+                onSaveGrants={(payload) => saveGrantsMutation.mutate(payload)}
+                saving={saveGrantsMutation.isPending}
+                readOnly={wf.source === 'model'}
+              />
+            </div>
+          ) : (
+          <>
           {/* TRIGGER */}
           <div className="border-2 border-foreground bg-foreground text-background rounded-lg p-4">
             <div className="flex items-center gap-2 text-xs uppercase tracking-widest text-muted-foreground/70 mb-2">
@@ -561,10 +1175,12 @@ function WorkflowDefinitionDetail() {
             <CheckCircle2 className="h-5 w-5 text-emerald-600 dark:text-emerald-400 shrink-0" />
             <span className="text-emerald-800 dark:text-emerald-300 font-semibold text-sm">Automation complete</span>
           </div>
+          </>
+          )}
         </div>
 
         {/* Right: metadata + linked rules + recent runs */}
-        <div className="space-y-6">
+        <div className="w-[260px] shrink-0 overflow-y-auto space-y-6">
           {/* Metadata */}
           <div className="bg-card border border-border rounded-lg p-4">
             <h3 className="text-xs font-semibold uppercase tracking-widest text-muted-foreground mb-4">Details</h3>
@@ -573,28 +1189,60 @@ function WorkflowDefinitionDetail() {
                 <dt className="text-xs text-muted-foreground/70 mb-0.5">Entity</dt>
                 <dd className="font-medium text-foreground">{fmt(wf.entity_name)}</dd>
               </div>
-              <div>
-                <dt className="text-xs text-muted-foreground/70 mb-0.5">Trigger operation</dt>
-                <dd>
-                  <span className={`inline px-2 py-0.5 text-xs font-semibold border rounded ${opColor}`}>
-                    {wf.operation}
-                  </span>
-                </dd>
-              </div>
-              <div>
-                <dt className="text-xs text-muted-foreground/70 mb-0.5">Run mode</dt>
-                <dd className="text-foreground/80">
-                  {wf.trigger_type === 'rule' ? 'Rule-gated' : 'Automatic'}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-xs text-muted-foreground/70 mb-0.5">Steps</dt>
-                <dd className="font-medium text-foreground">{steps.length}</dd>
-              </div>
-              <div>
-                <dt className="text-xs text-muted-foreground/70 mb-0.5">Rule gates</dt>
-                <dd className="font-medium text-amber-700 dark:text-amber-300">{linkedRules.length}</dd>
-              </div>
+              {isStateFlow ? (
+                <>
+                  <div>
+                    <dt className="text-xs text-muted-foreground/70 mb-0.5">Kind</dt>
+                    <dd className="font-medium text-foreground">State Machine</dd>
+                  </div>
+                  {(() => {
+                    const p = parseMermaidStates(wf.mermaid_code ?? '');
+                    return (
+                      <>
+                        <div>
+                          <dt className="text-xs text-muted-foreground/70 mb-0.5">States</dt>
+                          <dd className="font-medium text-foreground">{p.states.length}</dd>
+                        </div>
+                        <div>
+                          <dt className="text-xs text-muted-foreground/70 mb-0.5">Transitions</dt>
+                          <dd className="font-medium text-foreground">{p.edges.length}</dd>
+                        </div>
+                      </>
+                    );
+                  })()}
+                </>
+              ) : (
+                <>
+                  <div>
+                    <dt className="text-xs text-muted-foreground/70 mb-0.5">Trigger operation</dt>
+                    <dd>
+                      <span className={`inline px-2 py-0.5 text-xs font-semibold border rounded ${opColor}`}>
+                        {wf.operation}
+                      </span>
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-xs text-muted-foreground/70 mb-0.5">Run mode</dt>
+                    <dd className="text-foreground/80">
+                      {wf.trigger_type === 'rule' ? 'Rule-gated' : 'Automatic'}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-xs text-muted-foreground/70 mb-0.5">Steps</dt>
+                    <dd className="font-medium text-foreground">{steps.length}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-xs text-muted-foreground/70 mb-0.5">Rule gates</dt>
+                    <dd className="font-medium text-amber-700 dark:text-amber-300">{linkedRules.length}</dd>
+                  </div>
+                </>
+              )}
+              {wf.description && (
+                <div>
+                  <dt className="text-xs text-muted-foreground/70 mb-0.5">Description</dt>
+                  <dd className="text-foreground/80">{wf.description}</dd>
+                </div>
+              )}
               <div>
                 <dt className="text-xs text-muted-foreground/70 mb-0.5">Created</dt>
                 <dd className="text-foreground/80">{new Date(wf.created_at).toLocaleDateString()}</dd>
@@ -606,8 +1254,8 @@ function WorkflowDefinitionDetail() {
             </dl>
           </div>
 
-          {/* Quick navigation: linked rules */}
-          {linkedRules.length > 0 && (
+          {/* Quick navigation: linked rules (workflows only) */}
+          {!isStateFlow && linkedRules.length > 0 && (
             <div className="bg-card border border-border rounded-lg p-4">
               <h3 className="text-xs font-semibold uppercase tracking-widest text-muted-foreground mb-3 flex items-center gap-1.5">
                 <Shield className="h-3.5 w-3.5 text-amber-500" />
@@ -639,7 +1287,8 @@ function WorkflowDefinitionDetail() {
             </div>
           )}
 
-          {/* Recent runs */}
+          {/* Recent runs (workflows only) */}
+          {!isStateFlow && (
           <div className="bg-card border border-border rounded-lg p-4">
             <h3 className="text-xs font-semibold uppercase tracking-widest text-muted-foreground mb-3">Recent Runs</h3>
             {recentRuns.length === 0 ? (
@@ -666,6 +1315,7 @@ function WorkflowDefinitionDetail() {
               View all runs →
             </Link>
           </div>
+          )}
         </div>
       </div>
     </div>

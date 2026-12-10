@@ -396,6 +396,65 @@ export class WorkflowDefinitionsService {
     return saved;
   }
 
+  async getFlowGrants(id: string) {
+    const existing = await this.findOne(id);
+    if ((existing as any).kind !== "state") {
+      throw new BadRequestException("Transition grants are only for state flows");
+    }
+    const table = lifecycleTableFor((existing as any).entity_name);
+    const grants = await this.db
+      .selectFrom("sys_access_grant" as any)
+      .selectAll()
+      .where("kind" as any, "=", "move")
+      .where("table_name" as any, "=", table)
+      .where("is_active" as any, "=", true)
+      .execute();
+    return grants;
+  }
+
+  async setFlowGrants(
+    id: string,
+    transitionGrants: Array<{ from: string; to: string; roles: string[] }>,
+    userId?: string,
+  ) {
+    const existing = await this.findOne(id);
+    if ((existing as any).kind !== "state") {
+      throw new BadRequestException("Transition grants are only for state flows");
+    }
+    const table = lifecycleTableFor((existing as any).entity_name);
+
+    await this.db.transaction().execute(async (trx) => {
+      await trx
+        .deleteFrom("sys_access_grant" as any)
+        .where("kind" as any, "=", "move")
+        .where("table_name" as any, "=", table)
+        .execute();
+
+      for (const tg of transitionGrants) {
+        for (const roleName of tg.roles) {
+          const action = `${tg.from}->${tg.to}`;
+          await trx
+            .insertInto("sys_access_grant" as any)
+            .values({
+              kind: "move",
+              table_name: table,
+              action,
+              from_state: tg.from,
+              to_state: tg.to,
+              role_name: roleName,
+              is_active: true,
+              updated_by: userId ?? "admin",
+              updated_at: new Date(),
+            } as any)
+            .execute();
+        }
+      }
+    });
+
+    await sql`NOTIFY access_changed`.execute(this.db);
+    return this.getFlowGrants(id);
+  }
+
   private async removeFlow(existing: Record<string, any>) {
     const table = lifecycleTableFor(existing.entity_name);
     const model = modelLifecycleOf(table);
