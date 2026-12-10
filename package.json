@@ -28,6 +28,8 @@
     "test:e2e:server": "bun --bun playwright test",
     "test:e2e:generated-app": "bun scripts/e2e-generated-app/run.ts",
     "test:e2e:rules-workflows": "bun scripts/e2e-rules-workflows/run.ts",
+    "test:e2e:hospital-logic": "bun tests/hospital-logic-e2e/run.ts",
+    "test:e2e:hospital-logic:cleanup": "bun tests/hospital-logic-e2e/cleanup.ts",
     "test:playwright": "bun --bun playwright test",
     "test:playwright:ui": "bun --bun playwright test --ui",
     "test:playwright:debug": "bun --bun playwright test --debug",

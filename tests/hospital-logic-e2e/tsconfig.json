@@ -1,0 +1,8 @@
+{
+  // The root config leaves out *.test.ts. This one checks the whole suite,
+  // its test files included: `cd tests/hospital-logic-e2e && bun check`.
+  "extends": "../../tsconfig.json",
+  "compilerOptions": { "types": ["bun"] },
+  "include": ["**/*.ts"],
+  "exclude": ["node_modules"]
+}

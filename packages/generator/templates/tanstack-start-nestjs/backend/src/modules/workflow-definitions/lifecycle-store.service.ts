@@ -25,6 +25,14 @@ import { getLogger } from "../../common/logging/logger.service";
 export class LifecycleStore implements OnModuleInit, OnModuleDestroy {
   private listener: { end(): Promise<void> } | null = null;
   private stopped = false;
+  /**
+   * Reloads run one after another, never side by side. Two at once can finish in
+   * the wrong order: a reload a notification started reads the table before a
+   * save commits, the save's own reload reads it after, and if the first applies
+   * last the flow just saved is replaced by the one before it. Found by the
+   * hospital logic E2E suite, where 34 tables' flows change in parallel.
+   */
+  private queue: Promise<void> = Promise.resolve();
 
   constructor(@InjectDatabase() private readonly db: Kysely<any>) {}
 
@@ -48,8 +56,14 @@ export class LifecycleStore implements OnModuleInit, OnModuleDestroy {
     return result;
   }
 
-  /** Read every stored flow and run them. */
-  async reload(): Promise<void> {
+  /** Read every stored flow and run them, after any reload already under way. */
+  reload(): Promise<void> {
+    const next = this.queue.then(() => this.load());
+    this.queue = next.catch(() => undefined);
+    return next;
+  }
+
+  private async load(): Promise<void> {
     let rows: Array<{ entity_name: string; mermaid_code: string | null; lifecycle: unknown }>;
     try {
       rows = (await this.db

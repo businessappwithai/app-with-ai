@@ -24,6 +24,9 @@ coverage/
 # the two specs beside it did not.
 !tests/**/*.e2e.spec.ts
 !tests/**/*.spec.ts
+# The hospital logic E2E suite is bun:test files (`*.test.ts`), which the blanket
+# `*.test.ts` above dropped the same way: run.ts landed and the 300 tests did not.
+!tests/hospital-logic-e2e/**/*.test.ts
 # The rule and workflow editors' own suite lives in scripts/, and its specs were
 # never committed for the same reason: `bun run test:e2e:rules-workflows` found
 # a config and no tests.

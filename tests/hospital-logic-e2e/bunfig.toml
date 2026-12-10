@@ -1,0 +1,7 @@
+# The hospital logic E2E suite's own Bun configuration. It runs from this
+# directory (see run.ts), so the repository root's [test] block — coverage on,
+# with a threshold meant for unit tests — does not apply to it.
+
+[test]
+coverage = false
+timeout = 180000
