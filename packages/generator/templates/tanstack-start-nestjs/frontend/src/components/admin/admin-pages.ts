@@ -3,18 +3,19 @@ import {
   AppWindow,
   Database,
   FileText,
-
+  GitBranch,
   Hash,
   History,
   LayoutList,
   Printer,
-  Settings,
+  Scale,
   Shield,
   ShieldCheck,
   SlidersHorizontal,
   Tags,
   UserCog,
   Users,
+  Zap,
 } from "lucide-react";
 
 export interface AdminPage {
@@ -69,11 +70,22 @@ export const ADMIN_PAGES: AdminPage[] = [
     to: "/admin/fieldlayouts",
   },
   {
-    title: "Rules & Workflows",
-    description:
-      "Business rules, workflows and state flows — view, create, edit and delete",
-    icon: Settings,
-    to: "/admin/automations",
+    title: "Business Rules",
+    description: "Decision tables that validate, transform or trigger workflows on each save",
+    icon: Scale,
+    to: "/admin/rules-list",
+  },
+  {
+    title: "Workflows",
+    description: "Automated processes triggered by record events — create, edit and monitor",
+    icon: Zap,
+    to: "/admin/workflows-list",
+  },
+  {
+    title: "State Flows",
+    description: "Status lifecycles that control how records move through their stages",
+    icon: GitBranch,
+    to: "/admin/state-flows",
   },
   {
     title: "Workflow Run History",

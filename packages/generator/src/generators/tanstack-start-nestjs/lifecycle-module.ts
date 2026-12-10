@@ -106,15 +106,15 @@ export function isLifecycleOverridden(tableName: string): boolean {
 
 /**
  * Replace every administrator lifecycle at once. An entry for a table the model
- * gave no status flow is ignored: the column a lifecycle is stored in is schema,
- * so a flow can be changed here but not created.
+ * gave no status flow uses doc_status — the column every business table already
+ * has — so a flow can be created here as well as changed.
  */
 export function applyLifecycleOverrides(next: Record<string, Lifecycle | null | undefined>): void {
   const kept: Record<string, Lifecycle> = {};
   for (const [tableName, lifecycle] of Object.entries(next ?? {})) {
     const model = LIFECYCLES[tableName];
-    if (!lifecycle || !model?.hasMachine) continue;
-    kept[tableName] = { ...lifecycle, column: model.column, hasMachine: true };
+    if (!lifecycle || !model) continue;
+    kept[tableName] = { ...lifecycle, column: model.hasMachine ? model.column : '${DOC_STATUS_COLUMN}', hasMachine: true };
   }
   overrides = kept;
   overridesVersion += 1;
@@ -161,8 +161,8 @@ export function lifecycleFromDiagram(
   diagram: string,
 ): { lifecycle?: Lifecycle; problems: string[] } {
   const model = LIFECYCLES[tableName];
-  if (!model?.hasMachine) {
-    return { problems: [\`\${tableName} has no status flow in the model, so it has no column to keep one in.\`] };
+  if (!model) {
+    return { problems: [\`\${tableName} is not a known business table.\`] };
   }
   const states: string[] = [];
   const terminal: string[] = [];

@@ -37,12 +37,11 @@ test.describe("the application", () => {
     await expect(page.locator("main, [role=main], body").first()).toBeVisible();
   });
 
-  test("opens the rules and workflows editor", async ({ page }) => {
-    await page.goto(`${appUrl}/admin/automations`);
+  test("opens the business rules list", async ({ page }) => {
+    await page.goto(`${appUrl}/admin/rules-list`);
     await expect(
-      page.getByRole("heading", { name: /^Rules(,| and) workflows/ }).first()
+      page.getByRole("heading", { name: /Business Rules/ }).first()
     ).toBeVisible({ timeout: 240_000 });
-    await expect(page.getByText("Loading the model…")).toHaveCount(0, { timeout: 120_000 });
   });
 
   test("moves a record along a drawn edge with its action button", async ({ page }) => {

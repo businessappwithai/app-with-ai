@@ -82,7 +82,7 @@ function EditRulePage() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["admin", "rules"] });
       toast.success("Rule updated successfully");
-      navigate({ to: "/admin/rules" });
+      navigate({ to: "/admin/rules-list" });
     },
     onError: (error: Error) => {
       toast.error(`Failed to update rule: ${error.message}`);

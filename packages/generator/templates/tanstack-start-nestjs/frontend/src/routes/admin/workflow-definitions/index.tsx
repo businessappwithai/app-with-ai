@@ -82,7 +82,7 @@ function WorkflowDefinitionsList() {
             Everything that runs automatically on your records. Built in the automation builder.
           </p>
         </div>
-        <Button onClick={() => navigate({ to: "/admin/automations" })}>+ New Workflow</Button>
+        <Button onClick={() => navigate({ to: "/admin/workflows-list" })}>+ New Workflow</Button>
       </div>
 
       {/* Stats */}
@@ -123,7 +123,7 @@ function WorkflowDefinitionsList() {
       ) : filtered.length === 0 ? (
         <div className="text-center py-12 text-muted-foreground/70">
           No workflows yet.{" "}
-          <Link to="/admin/automations" className="text-teal-600 dark:text-teal-400 underline">
+          <Link to="/admin/workflows-list" className="text-teal-600 dark:text-teal-400 underline">
             Create one
           </Link>
         </div>

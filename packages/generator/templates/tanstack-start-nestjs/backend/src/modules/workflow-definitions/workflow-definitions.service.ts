@@ -337,6 +337,11 @@ export class WorkflowDefinitionsService {
     if (taken) throw new BadRequestException(`${dto.entityName} already has a status flow — edit that one.`);
 
     const created = await this.db.transaction().execute(async (trx) => {
+      const current = lifecycleOf(table);
+      if (current && !current.hasMachine) {
+        const col = sql.ref(current.column);
+        await sql`UPDATE ${sql.table(table)} SET ${col} = ${next.draft} WHERE ${col} IN ('draft', 'final') AND deleted_at IS NULL`.execute(trx);
+      }
       await this.moveTo(trx, table, next);
       const [row] = await trx
         .insertInto("sys_workflow_definitions")

@@ -1214,6 +1214,26 @@ export class TanStackStartFrontendGenerator extends BaseGenerator {
       console.warn("Admin automations page template not found");
     }
 
+    // Separate list pages for rules, workflows and state flows
+    try {
+      const rulesListContent = await this.component("src/routes/admin/rules-list.tsx");
+      await fs.writeFile(path.join(adminDir, "rules-list.tsx"), rulesListContent);
+    } catch (_e) {
+      console.warn("Admin rules-list page template not found");
+    }
+    try {
+      const workflowsListContent = await this.component("src/routes/admin/workflows-list.tsx");
+      await fs.writeFile(path.join(adminDir, "workflows-list.tsx"), workflowsListContent);
+    } catch (_e) {
+      console.warn("Admin workflows-list page template not found");
+    }
+    try {
+      const stateFlowsContent = await this.component("src/routes/admin/state-flows.tsx");
+      await fs.writeFile(path.join(adminDir, "state-flows.tsx"), stateFlowsContent);
+    } catch (_e) {
+      console.warn("Admin state-flows page template not found");
+    }
+
     // Workflow monitoring - renders as /admin/workflows via admin/workflows.tsx
     try {
       const workflowsContent = await this.component("src/routes/admin/workflows.tsx");

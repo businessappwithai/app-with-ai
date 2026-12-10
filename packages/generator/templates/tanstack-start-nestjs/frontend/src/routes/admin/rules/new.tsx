@@ -49,7 +49,7 @@ function NewRulePage() {
     },
     onSuccess: () => {
       toast.success("Rule created successfully");
-      navigate({ to: "/admin/rules" });
+      navigate({ to: "/admin/rules-list" });
     },
     onError: (error: Error) => {
       toast.error(`Failed to create rule: ${error.message}`);

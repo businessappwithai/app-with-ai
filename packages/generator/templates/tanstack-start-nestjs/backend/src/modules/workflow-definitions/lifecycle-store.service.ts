@@ -42,9 +42,8 @@ export class LifecycleStore implements OnModuleInit, OnModuleDestroy {
   effective(): Record<string, Lifecycle> {
     const result: Record<string, Lifecycle> = {};
     for (const tableName of Object.keys(LIFECYCLES)) {
-      if (!LIFECYCLES[tableName]?.hasMachine) continue;
       const lifecycle = lifecycleOf(tableName);
-      if (lifecycle) result[tableName] = lifecycle;
+      if (lifecycle?.hasMachine) result[tableName] = lifecycle;
     }
     return result;
   }
