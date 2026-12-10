@@ -191,25 +191,19 @@ export class RulesService {
     isActive?: boolean;
     limit?: number;
     offset?: number;
-  }): Promise<Rule[]> {
-    let query = this.db.selectFrom('sys_rule_definitions').selectAll();
-
-    if (filters?.entityName) {
-      query = query.where('entity_name', '=', filters.entityName);
-    }
-
-    if (filters?.operation) {
-      query = query.where('operation', '=', filters.operation.toUpperCase());
-    }
-
-    if (filters?.isActive !== undefined) {
-      query = query.where('is_active', '=', filters.isActive);
-    }
+  }): Promise<{ items: Rule[]; total: number; limit: number; offset: number; hasMore: boolean }> {
+    const applyFilters = <T extends { where: any }>(q: T): T => {
+      let query: any = q;
+      if (filters?.entityName) query = query.where('entity_name', '=', filters.entityName);
+      if (filters?.operation) query = query.where('operation', '=', filters.operation.toUpperCase());
+      if (filters?.isActive !== undefined) query = query.where('is_active', '=', filters.isActive);
+      return query as T;
+    };
 
     const limit = Math.min(Math.max(filters?.limit ?? 200, 1), 200);
     const offset = Math.max(filters?.offset ?? 0, 0);
 
-    const rules = await query
+    const rules = await applyFilters(this.db.selectFrom('sys_rule_definitions').selectAll())
       .orderBy('entity_name', 'asc')
       .orderBy('operation', 'asc')
       .orderBy('rule_name', 'asc')
@@ -217,7 +211,18 @@ export class RulesService {
       .offset(offset)
       .execute();
 
-    return rules.map((rule) => this.mapDbRuleToRule(rule));
+    const counted = await applyFilters(
+      this.db.selectFrom('sys_rule_definitions').select((eb: any) => eb.fn.countAll().as('total'))
+    ).executeTakeFirst();
+    const total = Number((counted as { total?: number | string })?.total ?? rules.length);
+
+    return {
+      items: rules.map((rule) => this.mapDbRuleToRule(rule)),
+      total,
+      limit,
+      offset,
+      hasMore: offset + rules.length < total,
+    };
   }
 
   /**

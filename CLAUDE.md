@@ -40,6 +40,24 @@ the default for every task, and it holds until the user says something else for 
 
 ---
 
+## Generated Application Startup Scripts
+
+**MANDATORY**: Every generated application ships `start.sh` and `stop.sh` at its root.
+**Always use these scripts** to start and stop a generated application — never `bun run dev`,
+`concurrently`, or manual process management.
+
+- **Start:** `cd <generated-dir> && ./start.sh` — runs migrations, starts the backend on
+  port **4001** and the frontend on port **4000**, waits for both to be ready, writes a PID
+  file for clean shutdown.
+- **Stop:** `cd <generated-dir> && ./stop.sh` — kills both servers and cleans up.
+- **Ports are fixed:** frontend **4000**, backend **4001**. These are hardcoded in
+  `app-meta.ts` and in the proxy routes. Do not change them.
+- **Logs:** `.backend.log` and `.frontend.log` in the generated project root.
+- After generating an application and running `bun install`, always use `./start.sh` to
+  bring it up and `./stop.sh` to bring it down.
+
+---
+
 ## Bun 1.4.6, and only Bun 1.4.6
 
 **Every repository in this project uses Bun 1.4.6 and no other version** —

@@ -47,13 +47,16 @@ export class RulesController {
     @Query('entityName') entityName?: string,
     @Query('operation') operation?: string,
     @Query('isActive') isActive?: string,
+    @Query('limit') limit?: string,
+    @Query('offset') offset?: string,
   ) {
-    const filters: Record<string, unknown> = {};
-    if (entityName) filters.entityName = entityName;
-    if (operation) filters.operation = operation;
-    if (isActive !== undefined) filters.isActive = isActive === 'true';
-
-    return await this.rulesService.findAll(filters as any);
+    return await this.rulesService.findAll({
+      entityName,
+      operation,
+      isActive: isActive !== undefined ? isActive === 'true' : undefined,
+      limit: limit ? Number(limit) : undefined,
+      offset: offset ? Number(offset) : undefined,
+    });
   }
 
   // NOTE: static routes must be declared before ':id' or they get shadowed

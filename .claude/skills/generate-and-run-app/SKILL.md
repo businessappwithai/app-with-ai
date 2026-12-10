@@ -22,6 +22,15 @@ The `vendor/pglite` copy is required offline: the page looks for `/vendor/pglite
 
 `bun run wasm generate … ` without `--standalone` writes the ~413-file NestJS + TanStack project (frontend 4000, backend 4001). CI generates `common/language/examples/drug-discovery.eml.mmd` with `--records-per-entity 25`, builds backend and frontend, type-checks the generated `tests/`, and runs them with `node run.ts --no-server` against Postgres with pgvector. `docker compose up --build` uses the split Dockerfiles — see the CLAUDE.md section on its three must-holds (`COPY . .` before install, `run-app.sh` migrates, health checks probe `127.0.0.1`).
 
+**ALWAYS use the startup scripts** to run a generated application locally:
+
+```bash
+cd <generated-dir> && ./start.sh    # starts backend:4001 + frontend:4000, runs migrations
+cd <generated-dir> && ./stop.sh     # stops both servers cleanly
+```
+
+Never use `bun run dev` or start backend/frontend manually. The scripts handle migrations, port assignment, health checks, PID tracking, and clean shutdown.
+
 ## If you touched the generator
 
 Five committed bundles must match their sources byte for byte on Linux with the pinned bun; run all of them before pushing (they fail fast one at a time in CI):

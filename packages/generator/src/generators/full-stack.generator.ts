@@ -411,6 +411,8 @@ reporting/password_list.txt
       // two things no default can supply.
       { template: ".env.example.root.hbs", output: ".env.example" },
       { template: "docker-start.sh.hbs", output: "docker-start.sh", executable: true },
+      { template: "start.sh.hbs", output: "start.sh", executable: true },
+      { template: "stop.sh.hbs", output: "stop.sh", executable: true },
       // The collector the `observability` compose profile mounts. Plain YAML: no placeholders.
       { template: "observability/otel-collector.yaml.hbs", output: "observability/otel-collector.yaml" },
     ];
