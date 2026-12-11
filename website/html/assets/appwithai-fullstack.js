@@ -6154,8 +6154,10 @@ var appwithai_language_default = {
     resolution: [
       "1. A person-role name (see personRoleColumns) resolves to the model's person entity (User if it exists, then Staff, then Employee).",
       "2. Otherwise <entity>_id resolves to bus_<entity>.",
-      "3. A column that resolves to nothing is stored as a plain string: no lookup, no display name, the raw id renders in grids and forms."
+      "3. A name that resolves to no declared entity falls back to a relationship the model draws into the column's entity that no other foreign key on it accounts for (ImagingReport.radiologist_id finds Doctor when the model says Doctor ||--o{ ImagingReport).",
+      "4. A column that resolves to nothing is stored as a plain string: no lookup, no display name, the raw id renders in grids and forms."
     ],
+    oneTargetPerColumnName: "The NestJS generator records the target of a column not named after its parent in one map for the whole application, keyed by the column name alone (COLUMN_TABLE_ALIASES, read by the generated service, the seed and the test harness). The first entity that uses such a name decides its target for every entity: in the hospital model parent_id and manager_id both resolved to Doctor, so Department.parent_id (a self-reference) and Department.manager_id (drawn from Employee) were seeded and labelled with doctors, and nothing refused it because these columns carry no database foreign key. Until the map is keyed per table, give a reference that is not <entity>_id a name no other table uses for a different parent (head_doctor_id on one table, parent_department_id on another, rather than manager_id and parent_id on both).",
     personRoleColumns: {
       description: "Columns naming a person by the role they played rather than by entity. All resolve to the model's person entity (User > Staff > Employee, whichever exists first).",
       suffixes: ["_by", "_by_id"],
@@ -6240,6 +6242,7 @@ var appwithai_language_default = {
         "5. Otherwise the first declared string/text column that is neither the key nor a reference.",
         "6. Otherwise its first reference and its first date column together (`Dennis Lindgren - 2026-08-26`); failing even that, no identifier, and a lookup lists the key."
       ],
+      resolution: "In the NestJS stack a list page resolves its display values by id: for each referenced table it asks GET /api/bus/<table>?filter.id=in:<id>,<id>,... for exactly the ids on the page (at most 500 values per request; more is a 400), and the service reads every referenced table's identifier columns in one query. Before, a grid listed the first 500 rows of each referenced table and a parent beyond them showed no label. The `in:` operator is available on every /bus list: filter.<column>=in:a,b,c.",
       joinEntities: {
         description: "An entity whose identity is the pair of records it joins - CampaignMember, OrderLine, QuoteLineItem - has no name to give it, and step 5 would pick whatever text column came first: member_status, so every campaign member read `invited`. Two or more references and no name of its own is the shape.",
         depth: "One level only. A parent that is itself a join entity labels itself by its key rather than recursing, because a label assembled from four grandparents is not a name anybody reads.",
@@ -6767,7 +6770,8 @@ var appwithai_language_default = {
       stateField: "The state field is the column the machine drives: `status`, else `state`, else `stage`, whichever the bound entity declares first in that order (language/state-field.ts is the one statement of it, read by the checker, the generator and both runtimes). An entity with none drives the managed `workflow_status` column and draws EML500.",
       systemManaged: 'Nobody types a status into a form. The lifecycle column is written by the save pipeline, an action button, or a workflow moving along a drawn edge. The generated API strips a value that equals the stored one (so a whole-record save still works) and refuses one that differs with 403 and `details.code: "STATE_FIELD_SYSTEM_MANAGED"`, for every caller, the master role included — the button is the way to move it. Move rules and sagas written before buttons existed are EML512, and the fixer removes them.',
       display: "Where an entity has a state field it is shown, and it is shown in two places only. On the record's form it is a read-only badge in the top header, beside the record's title - never an input, on create or on edit. In the list grid it is always a column, whatever else the grid shows; it is not grid noise and an administrator's grid-visibility toggle cannot hide it. It is therefore never placed in a %%section row (EML178), and its absence from every row is not a gap (EML170/EML172 do not count it).",
-      readingTheEdges: "GET /api/bus/<entity>/<id>/actions returns the moves the caller may make from the record's state (the buttons), and GET /api/workflows/transitions every stored edge, optionally narrowed by ?table= and ?from=."
+      readingTheEdges: "GET /api/bus/<entity>/<id>/actions returns the moves the caller may make from the record's state (the buttons), and GET /api/workflows/transitions every stored edge, optionally narrowed by ?table= and ?from=.",
+      runtimeFlows: "The model's machine is where a table's flow starts, not where it must stay. An administrator draws a status flow in the running NestJS application (Admin -> State Flows, a states-and-transitions editor with a live diagram) and it becomes that table's flow of record: a kind: state row of sys_workflow_definitions with source 'designer', loaded by LifecycleStore in place of the model's, and followed by the buttons, the transition API, the save pipeline and the guard. The seed never writes such a row, so regenerating keeps it; switching it off or deleting it returns the table to the model's flow. It works on any table, including one the model gave no machine: that table ran on doc_status, so its Final records move to the new flow's first state and Draft and Error records stay where they are; switched off or deleted, every record in one of its states goes back to Final. A flow that drops a state some live record is in is refused with 409 LIFECYCLE_STATES_IN_USE, naming each state and its count. Who may press each transition is set beside the flow (GET and PUT /api/workflow-definitions/<id>/grants, one entry per from -> to edge with its roles): saving them replaces every move grant on that table, the %%rbac moves the model seeded included, and fires access_changed. A grant follows its edge when the flow is redrawn; one on an edge the new flow drops is switched off rather than deleted. Model-declared workflow and process definitions (source 'model') stay read-only in the app; Business Rules, Workflows and State Flows are three separate admin lists, each paginated on the server."
     },
     workflowKinds: {
       hook: {
@@ -7308,7 +7312,9 @@ var appwithai_language_default = {
           "packages/generator/src/rbac/index.ts (compiles both forms)",
           "packages/generator/src/rbac/roles.ts (derives the roles, one seeded account each, and per-entity visibility)",
           "seeded into sys_access_grant (kind op | move | reopen), read through the sys_user_capability view",
-          "enforced by the generated EntityAccessGuard on /bus CRUD",
+          "enforced by the generated EntityAccessGuard and CapabilityService on /bus CRUD (backend, 403)",
+          "enforced by the generated useUserAccess hook (frontend: hides New button, disables Edit button, hides Delete button per entity per operation)",
+          "managed at runtime through the 3-tier Access Control admin UI: Access Controls (named groups) -> Entities -> Roles, with changes synced to sys_access_grant",
           "app-and-report-with-ai-tanstack: common/build/reporting-pack.ts -> one reporting role per declared role, scoped to the tables that role may read"
         ],
         purpose: "Restrict a CRUD operation to named roles. It restricts rather than grants: a target no directive mentions is open to any authenticated caller, so a model declaring no %%rbac generates what it always did. A target with one or more directives requires the union of the roles they name. A master role bypasses. That bypass is over access — who may do a thing — and not over the shape of the model: a state machine's topology is enforced for the master role too, because an edge the diagram never drew is a move that does not exist rather than a permission anyone is missing (see workflowConstructs.stateForm.enforcement). Role names are matched case-insensitively, because seeded roles are title-cased (Manager) and directives are written lower-case (role:manager) - an exact match would make such a rule unsatisfiable, locking out exactly the people it was written to admit. Spelled %%guard until that keyword was needed unambiguously for automation conditions.",
@@ -7432,7 +7438,7 @@ var appwithai_language_default = {
         },
         {
           id: "tanstack-nestjs",
-          emits: "The whole application: a NestJS + Fastify + Kysely backend and a TanStack Start front end, with migrations, seeds, the Application Dictionary and manual.html. Around 356 files.",
+          emits: "The whole application: a NestJS + Fastify + Kysely backend and a TanStack Start front end, with migrations, seeds, the Application Dictionary and manual.html. Around 356 files. Run locally with its own start.sh (migrate and seed, backend on :4001, front end on :4000, print the database it uses) and stop.sh; a variable set in the shell wins over backend/.env.",
           generator: "common/language/cli/src/generate/tanstack.ts, which drives packages/generator/src/generators/orchestrator.ts",
           standalone: true,
           compiles: ["core", "rules", "workflows", "access", "help"],
@@ -7575,7 +7581,7 @@ var appwithai_language_default = {
       "6. Workflow section, state form -> compileWorkflows -> BPMN seeded into sys_workflow_definitions; the trigger-workflow rules resolve it by name and the run puts a new record into the state machine's starting state. The same pass writes every edge the diagram draws into sys_workflow_transitions, which EntityAccessGuard reads to find the entity's state field and refuse any status write a person makes (stateForm.systemManaged), and which GET /api/workflows/transitions exposes so a screen can say where a record can go next. Saga UpdateEntity steps write the state through the executor, never through /bus.",
       "7. Workflow section, saga form -> compileSagaWorkflows -> one bpmn:serviceTask per %%step, ordered by the flowchart edges, seeded into sys_workflow_definitions with source 'model'. A definition declared in the model is owned by the model: the generated Workflow Designer shows it read-only, and regeneration rewrites it. Definitions authored in the app carry source 'designer' and are never touched by regeneration.",
       "8. The whole document -> language/rag.ts -> retrieval chunks (one per entity, rule, workflow and spec section) -> the pgvector model_context index the assistant searches.",
-      "9. %%rbac directives -> compileRbac -> sys_access_grant rows (operations, moves along the state machine, reopen), read per user through the sys_user_capability view and enforced by EntityAccessGuard on the generated /bus routes and by the transition service on every button. Restrictive, not granting: a target no directive names stays open.",
+      "9. %%rbac directives -> compileRbac -> sys_access_grant rows (kind: op for CRUD operations, kind: move for state transitions, kind: reopen), read per user through the sys_user_capability view (one JOIN query across sys_user, sys_role, sys_role_access_control, sys_access_control_entity, and sys_access_grant) and enforced on both sides: the backend's EntityAccessGuard and CapabilityService refuse with 403, and the frontend's useUserAccess hook hides or disables New, Edit and Delete buttons per entity. The admin UI exposes a 3-tier Access Control model: Access Controls (named groups) -> Entities (which bus_ tables the group covers) -> Roles (which roles are assigned to the group), with every change synced to sys_access_grant rows. Restrictive, not granting: a target no directive names stays open.",
       "10. ERD section -> nestjs-backend.generator -> one default AnkaReport layout per entity seeded into sys_report_designs. The layout renders every non-audit, non-PK field as a two-column (label | value) report. Administrators can customise layouts at Admin → Report Designs. Records get a Print button on their detail view if a design exists for their table.",
       "11. %%enum and %%workflow kind: state -> the generated test suite's harness/model.ts, which carries the declared values and edges into the suites as data. This is the one consumer that reads the model rather than the dictionary compiled from it, and the distinction is the point: a suite that asserts a running application against the dictionary the same generator wrote proves only that the application is self-consistent, and passes just as happily when a value or an edge was dropped on the way. Asserting against the model's own word is what makes a dropped %%enum value or a missing state-machine edge fail a test rather than ship. Read by suite 02c (references) and suite 06b (state machines)."
     ],
@@ -7614,7 +7620,7 @@ var appwithai_language_default = {
       help: "%%field <Entity>.<column> help: and %%entity <Name> help: (or description:). Both are compiled: the parser hangs the text on the attribute and the entity, the dictionary generator writes it to sys_column.description and sys_table.description, and the generated application shows it under the field and beside the table. It has a second consumer: packages/generator/src/manual/index.ts renders manual.html from the same parsed model, where this text is the entire 'what it is for' column — a field with no help prints a dash there. Write help on every entity and every column, and write domain knowledge rather than the name again: EML151, EML152 and EML153 report the three ways a model fails to. See applicationDictionary.helpText. Fully compiled.",
       validated: "%%rule and %%trigger, and the %%entity keys other than help:/description:. No compiler reads these yet, but language/checker.ts enforces their syntax and cross-references, so a malformed one fails validation instead of being silently dropped.",
       reserved: "The %%field keys other than enum:, help:, display:, readonly:, mandatory:, rollup: and calculated:. Renderer-safe and documented, with no reader. Writing one is legal and inert.",
-      access: "%%rbac on CRUD operations. Compiled to sys_operation_access and enforced by the generated EntityAccessGuard. A state transition is not a grantable operation: the state field is system-managed."
+      access: "%%rbac on CRUD operations. Compiled to sys_access_grant (kind: op) and enforced by the generated EntityAccessGuard (backend, 403) and useUserAccess hook (frontend, hides/disables buttons). The admin UI provides a 3-tier Access Control model for runtime management: Access Controls group entities, roles are assigned to groups, and changes sync to sys_access_grant. Read per user through the sys_user_capability view, cached by CapabilityService with TTL. A state transition is not a grantable operation: the state field is system-managed."
     },
     validationRules: [
       "Every entity name must match ^[a-zA-Z][a-zA-Z0-9_]*$ and be unique within the document.",
@@ -13925,6 +13931,13 @@ var log_spec_default = {
       fields: ["project", "stage", "err"]
     },
     {
+      id: "pipeline.mobile.written",
+      channel: "pipeline",
+      level: "info",
+      message: "The phone app's files were written (--with-mobile)",
+      fields: ["files"]
+    },
+    {
       id: "pipeline.artifact.write_failed",
       channel: "pipeline",
       level: "warn",
@@ -16271,8 +16284,14 @@ class TemplateLoader {
         return `${(i + 1) * 100} ${pick(["Main St", "Oak Ave", "Elm Dr", "Park Blvd", "Cedar Ln"])}, ${pick(["New York", "Los Angeles", "Chicago", "Houston", "Phoenix"])}`;
       if (n === "city")
         return pick(["New York", "Los Angeles", "Chicago", "Houston", "Phoenix"]);
-      if (n === "phone" || n === "phone_number" || n === "mobile")
-        return `555-${String(1000 + i * 101).padStart(4, "0")}`;
+      if (/(^|_)(phone|mobile|fax|telephone)(_|$)/.test(n) || n.endsWith("contact_number")) {
+        let offset = 0;
+        for (const ch of n)
+          offset = (offset * 31 + ch.charCodeAt(0)) % 9000;
+        return `555-${String(1000 + (offset + i * 101) % 9000).padStart(4, "0")}`;
+      }
+      if (n === "room_number")
+        return `10${i + 1}`;
       if (n === "description" || n === "notes" || n === "bio")
         return `Description ${i + 1}`;
       if (n === "title")
@@ -16280,15 +16299,16 @@ class TemplateLoader {
       if (n === "code" || n === "reference_code")
         return `CODE-${String(i + 1).padStart(3, "0")}`;
       if (n.endsWith("_number") || n.endsWith("_no") || n.endsWith("_id") || n === "reference" || n === "sku" || n === "barcode") {
-        const prefix = entityName ? entityName.substring(0, 3).toUpperCase() : (fieldName ?? "").replace(/_number$|_no$|_id$/, "").substring(0, 3).toUpperCase() || "REF";
-        return `${prefix}-${String(i + 1).padStart(4, "0")}`;
+        const stem = n.replace(/_number$|_no$|_id$/, "");
+        const prefix = entityName ? entityName.substring(0, 3).toUpperCase() : stem.substring(0, 3).toUpperCase() || "REF";
+        const initials = entityName ? n.split("_").filter(Boolean).map((word) => word.charAt(0)).join("").toUpperCase().slice(0, 4) : "";
+        const serial = String(i + 1).padStart(4, "0");
+        return initials ? `${prefix}-${initials}-${serial}` : `${prefix}-${serial}`;
       }
       if (n === "score" || n === "grade_value")
         return String(70 + i * 5);
       if (n === "capacity" || n === "max_students")
         return String(20 + i * 5);
-      if (n === "room_number")
-        return `10${i + 1}`;
       if (n === "year" || n === "academic_year")
         return String(2024 + i);
       if (n === "section")
@@ -16631,15 +16651,15 @@ export function isLifecycleOverridden(tableName: string): boolean {
 
 /**
  * Replace every administrator lifecycle at once. An entry for a table the model
- * gave no status flow is ignored: the column a lifecycle is stored in is schema,
- * so a flow can be changed here but not created.
+ * gave no status flow uses doc_status — the column every business table already
+ * has — so a flow can be created here as well as changed.
  */
 export function applyLifecycleOverrides(next: Record<string, Lifecycle | null | undefined>): void {
   const kept: Record<string, Lifecycle> = {};
   for (const [tableName, lifecycle] of Object.entries(next ?? {})) {
     const model = LIFECYCLES[tableName];
-    if (!lifecycle || !model?.hasMachine) continue;
-    kept[tableName] = { ...lifecycle, column: model.column, hasMachine: true };
+    if (!lifecycle || !model) continue;
+    kept[tableName] = { ...lifecycle, column: model.hasMachine ? model.column : '${DOC_STATUS_COLUMN}', hasMachine: true };
   }
   overrides = kept;
   overridesVersion += 1;
@@ -16686,8 +16706,8 @@ export function lifecycleFromDiagram(
   diagram: string,
 ): { lifecycle?: Lifecycle; problems: string[] } {
   const model = LIFECYCLES[tableName];
-  if (!model?.hasMachine) {
-    return { problems: [\`\${tableName} has no status flow in the model, so it has no column to keep one in.\`] };
+  if (!model) {
+    return { problems: [\`\${tableName} is not a known business table.\`] };
   }
   const states: string[] = [];
   const terminal: string[] = [];
@@ -17334,6 +17354,7 @@ class NestJsBackendGenerator extends BaseGenerator {
     } catch (_e) {
       console.warn("Auth controller template not found");
     }
+    await writeFile(join(outputDir, "src/modules/auth/delegate.controller.ts"), await this.renderTemplate("src/modules/auth/delegate.controller.ts.hbs", context));
     try {
       const authModuleContent = await this.renderTemplate("src/modules/auth/auth.module.ts.hbs", context);
       await writeFile(join(outputDir, "src/modules/auth/auth.module.ts"), authModuleContent);
@@ -17976,6 +17997,11 @@ export async function executeCustomValidateHooks(
         slug: "computed_columns",
         template: "src/migrations/026_computed_columns.ts.hbs",
         required: true
+      },
+      {
+        slug: "access_control_tiers",
+        template: "src/migrations/027_access_control_tiers.ts.hbs",
+        required: true
       }
     ];
     const scaffoldSlugs = new Set(scaffold.map((m) => m.slug));
@@ -18036,6 +18062,7 @@ export async function executeCustomValidateHooks(
     await writeFile(join(outputDir, "src/common/lifecycle.ts"), this.renderLifecycle(context));
     await copyFile(join(this.resolvedTemplateDir, "src/common/ttl-cache.ts"), join(outputDir, "src/common/ttl-cache.ts"));
     await copyFile(join(this.resolvedTemplateDir, "src/common/chat-bridge.ts"), join(outputDir, "src/common/chat-bridge.ts"));
+    await copyFile(join(this.resolvedTemplateDir, "src/common/app-delegate.ts"), join(outputDir, "src/common/app-delegate.ts"));
     await copyFile(join(this.resolvedTemplateDir, "../../common/field-logic.ts"), join(outputDir, "src/common/field-logic.ts"));
     await copyFile(join(this.resolvedTemplateDir, "../../common/field-values.ts"), join(outputDir, "src/common/field-values.ts"));
     await copyFile(join(this.resolvedTemplateDir, "../../common/field-compute.ts"), join(outputDir, "src/common/field-compute.ts"));
@@ -18180,7 +18207,7 @@ export async function seed(db: Kysely<any>): Promise<void> {
       const workflow = byEntity.get(entity.name) ?? byEntity.get(entity.className);
       if (!workflow)
         return entity;
-      const facts = new Set(workflow.states.map((state) => `${state.name}_at`));
+      const facts = new Set(workflow.states.map((state) => `${state.name.toLowerCase()}_at`));
       return {
         ...entity,
         attributes: (entity.attributes ?? []).map((attribute) => facts.has(attribute.columnName ?? attribute.name) && !attribute.required ? { ...attribute, isMoveFact: true } : attribute)
@@ -19056,6 +19083,18 @@ class TanStackStartFrontendGenerator extends BaseGenerator {
     } catch (e) {
       console.warn("use-sys-electric template not found, skipping:", e.message);
     }
+    try {
+      const sysRbacContent = await this.component("src/hooks/use-sys-rbac.ts");
+      await writeFile(join(outputDir, "src/hooks/use-sys-rbac.ts"), sysRbacContent);
+    } catch (e) {
+      console.warn("use-sys-rbac template not found, skipping:", e.message);
+    }
+    try {
+      const userAccessContent = await this.component("src/hooks/use-user-access.ts");
+      await writeFile(join(outputDir, "src/hooks/use-user-access.ts"), userAccessContent);
+    } catch (e) {
+      console.warn("use-user-access template not found, skipping:", e.message);
+    }
   }
   async generateComponents(outputDir, _context) {
     const templateDir = this.resolvedTemplateDir;
@@ -19360,6 +19399,28 @@ class TanStackStartFrontendGenerator extends BaseGenerator {
     const displayName = busEntity.displayName || formatDisplayName(busEntity.name);
     const entityContext = { ...context, entity: { ...busEntity, displayName } };
     await mkdir(join(outputDir, "src/routes"), { recursive: true });
+    if (busEntity.parentEntity) {
+      const parentBus = context.entities.find((e) => e.originalName === busEntity.parentEntity || e.name === busEntity.parentEntity);
+      if (parentBus) {
+        const parentKebab = kebabCase(parentBus.name);
+        const childKebab = kebabCase(busEntity.name);
+        const parentContext = {
+          ...entityContext,
+          parentEntity: {
+            ...parentBus,
+            kebab: parentKebab,
+            displayName: parentBus.displayName || formatDisplayName(parentBus.name)
+          }
+        };
+        const listFilename = `${parentKebab}.$parentId.${childKebab}.tsx`;
+        const listContent = await this.renderTemplate("src/routes/$entity/child-index.tsx.hbs", parentContext);
+        await writeFile(join(outputDir, "src/routes", listFilename), listContent);
+        const detailFilename = `${parentKebab}.$parentId.${childKebab}.$id.tsx`;
+        const detailContent = await this.renderTemplate("src/routes/$entity/child-$id.tsx.hbs", parentContext);
+        await writeFile(join(outputDir, "src/routes", detailFilename), detailContent);
+        return;
+      }
+    }
     const listPageFilename = `${kebabCase(busEntity.name)}.tsx`;
     const listPageContent = await this.renderTemplate("src/routes/$entity/index.tsx.hbs", entityContext);
     await writeFile(join(outputDir, "src/routes", listPageFilename), listPageContent);
@@ -19378,8 +19439,19 @@ class TanStackStartFrontendGenerator extends BaseGenerator {
     console.log(`  ✓ frontend/src/routes/${detailFile}`);
   }
   async generateEntityPages(outputDir, context) {
+    const routesDir = join(outputDir, "src/routes");
     for (const busEntity of context.entities) {
       await this.generateSingleEntityRoutes(busEntity, context, outputDir);
+      if (busEntity.parentEntity) {
+        const parentBus = context.entities.find((e) => e.originalName === busEntity.parentEntity || e.name === busEntity.parentEntity);
+        if (parentBus) {
+          const childKebab = kebabCase(busEntity.name);
+          for (const suffix of [".tsx", ".$id.tsx"]) {
+            const stale = join(routesDir, `${childKebab}${suffix}`);
+            await rm(stale, { force: true });
+          }
+        }
+      }
     }
   }
   async generateAdminPages(outputDir, context) {
@@ -19400,8 +19472,8 @@ class TanStackStartFrontendGenerator extends BaseGenerator {
         console.warn(`Static admin page not found: ${page}`);
       }
     }
-    const fieldsContent = await this.component("src/routes/admin/fields.tsx");
-    await writeFile(join(adminDir, "fields.tsx"), fieldsContent);
+    const fieldLayoutsContent = await this.component("src/routes/admin/fieldlayouts.tsx");
+    await writeFile(join(adminDir, "fieldlayouts.tsx"), fieldLayoutsContent);
     try {
       const tabsContent = await this.component("src/routes/admin/tabs.tsx");
       await writeFile(join(adminDir, "tabs.tsx"), tabsContent);
@@ -19425,6 +19497,28 @@ class TanStackStartFrontendGenerator extends BaseGenerator {
       await writeFile(join(adminDir, "automations.tsx"), automationsContent);
     } catch (_e) {
       console.warn("Admin automations page template not found");
+    }
+    try {
+      const rulesListContent = await this.component("src/routes/admin/rules-list.tsx");
+      await writeFile(join(adminDir, "rules-list.tsx"), rulesListContent);
+    } catch (_e) {
+      console.warn("Admin rules-list page template not found");
+    }
+    try {
+      const workflowsListContent = await this.component("src/routes/admin/workflows-list.tsx");
+      await writeFile(join(adminDir, "workflows-list.tsx"), workflowsListContent);
+    } catch (_e) {
+      console.warn("Admin workflows-list page template not found");
+    }
+    try {
+      const sfDir = join(adminDir, "state-flows");
+      await mkdir(sfDir, { recursive: true });
+      const stateFlowsContent = await this.component("src/routes/admin/state-flows/index.tsx");
+      await writeFile(join(sfDir, "index.tsx"), stateFlowsContent);
+      const sfDetailContent = await this.component("src/routes/admin/state-flows/$id.tsx");
+      await writeFile(join(sfDir, "$id.tsx"), sfDetailContent);
+    } catch (_e) {
+      console.warn("Admin state-flows page templates not found");
     }
     try {
       const workflowsContent = await this.component("src/routes/admin/workflows.tsx");
@@ -19499,6 +19593,7 @@ class TanStackStartFrontendGenerator extends BaseGenerator {
       { src: "src/routes/admin/element", dest: "src/routes/admin/element" },
       { src: "src/routes/admin/reference", dest: "src/routes/admin/reference" },
       { src: "src/routes/admin/rules", dest: "src/routes/admin/rules" },
+      { src: "src/routes/admin/fieldlayouts", dest: "src/routes/admin/fieldlayouts" },
       {
         src: "src/routes/admin/reports.$tableName.tsx",
         dest: "src/routes/admin/reports.$tableName.tsx"
@@ -19571,7 +19666,9 @@ class TanStackStartFrontendGenerator extends BaseGenerator {
     } catch (_e) {
       console.warn("Custom tsconfig template not found, keeping TanStack Start default");
     }
-    const envLocalContent = `VITE_API_URL=
+    const databaseUrl = this.options.databaseUrl ?? "";
+    const envLocalContent = `DATABASE_URL=${databaseUrl}
+VITE_API_URL=
 VITE_BACKEND_URL=${context.config.baseUrl}
 VITE_MASTRA_URL=http://localhost:4111
 # Dictionary sync over ElectricSQL. The client reads VITE_ELECTRIC_SYNC, not
@@ -20226,6 +20323,8 @@ reporting/password_list.txt
       { template: ".dockerignore.hbs", output: ".dockerignore" },
       { template: ".env.example.root.hbs", output: ".env.example" },
       { template: "docker-start.sh.hbs", output: "docker-start.sh", executable: true },
+      { template: "start.sh.hbs", output: "start.sh", executable: true },
+      { template: "stop.sh.hbs", output: "stop.sh", executable: true },
       { template: "observability/otel-collector.yaml.hbs", output: "observability/otel-collector.yaml" }
     ];
     const certsDir = join(outputDir, "docker", "ca-certificates");
@@ -20672,6 +20771,23 @@ class DictionaryGenerator {
           ...busAttrs[idx]?.computedKind === "rollup" ? { is_displayed_grid: false } : {}
         } : {}
       }));
+      const computedCount = busAttrs.filter((a) => a.computedKind).length;
+      if (computedCount > 0) {
+        let computedSeq = 10;
+        let otherSeq = (computedCount + 1) * 10;
+        for (let i = 0;i < fieldEntries.length; i++) {
+          const entry = fieldEntries[i];
+          if (!entry)
+            continue;
+          if (busAttrs[i]?.computedKind) {
+            entry.seq_no = computedSeq;
+            computedSeq += 10;
+          } else {
+            entry.seq_no = otherSeq;
+            otherSeq += 10;
+          }
+        }
+      }
       const layout = formLayoutFor(entity);
       if (layout) {
         const groupIds = new Map;
@@ -22229,6 +22345,648 @@ function renderSkills(model, options) {
 `)}
 `;
   return files;
+}
+
+// packages/generator/src/generators/tanstack-start-nestjs/mobile.ts
+init_memory_fs();
+init_node_path();
+
+// packages/generator/src/generators/tanstack-start-nestjs/mobile-launcher.ts
+var RUN_MOBILE_SOURCE = `#!/usr/bin/env bun
+/**
+ * The phone app, locally, against this application (appwithai --with-mobile).
+ *
+ *   bun mobile/run-mobile.ts            # from the project root, with the backend running
+ *
+ * 1. Fetches MobileAI at MOBILE_REF into mobile/.checkout (git-ignored). The repository is private:
+ *    MOBILE_GIT_TOKEN from .env is sent as a request header, never stored in .git/config.
+ * 2. Adds mobile/agent as this application's agent, then runs MobileAI's own install, agent bundle
+ *    and build (Node 20+ and pnpm, inside the checkout only).
+ * 3. Starts MobileAI's server (AUTH_MODE=appwithai) against the backend, and serves the phone app on
+ *    one origin, routed as MobileAI's deploy/nginx routes it: the application's sign-in, the agent
+ *    server, and the app itself.
+ *
+ * Options (environment or .env): MOBILE_PORT (4090), MOBILE_API_PORT (8787), APP_BACKEND_URL
+ * (http://127.0.0.1:<backend port>), MOBILE_LOCAL_REPORT_URL (the reporting platform, if running).
+ */
+import { spawn, spawnSync } from "node:child_process";
+import { cpSync, existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
+import { join, normalize, resolve } from "node:path";
+
+const PROJECT = resolve(import.meta.dir, "..");
+const CHECKOUT = join(PROJECT, "mobile", ".checkout");
+const REPO = "https://github.com/businessappwithai/MobileAI.git";
+
+function readEnv(file: string): Record<string, string> {
+  if (!existsSync(file)) return {};
+  const out: Record<string, string> = {};
+  for (const line of readFileSync(file, "utf8").split("\\n")) {
+    const m = /^([A-Z0-9_]+)=(.*)$/.exec(line.trim());
+    if (m) out[m[1]!] = m[2]!.trim();
+  }
+  return out;
+}
+
+const env = { ...readEnv(join(PROJECT, ".env")), ...process.env } as Record<string, string | undefined>;
+const backendPort = /^PORT=(\\d+)$/m.exec(existsSync(join(PROJECT, "backend/.env")) ? readFileSync(join(PROJECT, "backend/.env"), "utf8") : "")?.[1] ?? "4001";
+const BACKEND = env.APP_BACKEND_URL || \`http://127.0.0.1:\${backendPort}\`;
+const MOBILE_PORT = Number(env.MOBILE_PORT || 4090);
+const API_PORT = Number(env.MOBILE_API_PORT || 8787);
+const agentYaml = readFileSync(join(PROJECT, "mobile/agent/agent.yaml"), "utf8");
+const CODE = /^  code: "([a-z0-9-]+)"$/m.exec(agentYaml)?.[1];
+const APP_NAME = /^  name: "(.*)"$/m.exec(agentYaml)?.[1] ?? "Application";
+
+function need(name: string): string {
+  const value = env[name];
+  if (!value) {
+    console.error(\`\${name} is not set in .env. Regenerate with --with-mobile, or add it.\`);
+    process.exit(1);
+  }
+  return value;
+}
+
+function run(cmd: string, args: string[], cwd: string, extra: Record<string, string> = {}): void {
+  const r = spawnSync(cmd, args, { cwd, stdio: "inherit", env: { ...process.env, ...extra } });
+  if (r.status !== 0) {
+    console.error(\`\${cmd} \${args.join(" ")} failed (exit \${r.status ?? r.signal}).\`);
+    process.exit(1);
+  }
+}
+
+function tool(cmd: string, minimumMajor?: number): void {
+  const r = spawnSync(cmd, ["--version"], { encoding: "utf8" });
+  if (r.status !== 0) {
+    console.error(\`MobileAI needs \${cmd} (\${cmd === "node" ? "Node 20 or later" : "pnpm"}) — install it and run this again.\`);
+    process.exit(1);
+  }
+  const major = Number(/(\\d+)/.exec(r.stdout)?.[1] ?? 0);
+  if (minimumMajor !== undefined && major < minimumMajor) {
+    console.error(\`MobileAI needs \${cmd} \${minimumMajor}+; this is \${r.stdout.trim()}.\`);
+    process.exit(1);
+  }
+}
+
+if (!CODE) {
+  console.error("mobile/agent/agent.yaml names no agent code. Regenerate with --with-mobile.");
+  process.exit(1);
+}
+const REF = need("MOBILE_REF");
+const TENANT = need("APPWITHAI_TENANT_ID");
+const MOBILE_SECRET = need("MOBILE_BRIDGE_SECRET");
+const CHAT_SECRET = need("CHAT_BRIDGE_SECRET");
+tool("git");
+tool("node", 20);
+tool("pnpm");
+
+// 1. MobileAI at MOBILE_REF. The token goes in a header for this one command only.
+const auth = env.MOBILE_GIT_TOKEN
+  ? ["-c", \`http.https://github.com/.extraHeader=Authorization: Basic \${btoa(\`x-access-token:\${env.MOBILE_GIT_TOKEN}\`)}\`]
+  : [];
+const head = existsSync(join(CHECKOUT, ".git"))
+  ? spawnSync("git", ["rev-parse", "HEAD"], { cwd: CHECKOUT, encoding: "utf8" }).stdout.trim()
+  : "";
+if (head !== REF) {
+  mkdirSync(CHECKOUT, { recursive: true });
+  if (!existsSync(join(CHECKOUT, ".git"))) run("git", ["init", "-q"], CHECKOUT);
+  run("git", [...auth, "fetch", "-q", "--depth", "1", REPO, REF], CHECKOUT);
+  run("git", ["checkout", "-q", "--force", "FETCH_HEAD"], CHECKOUT);
+}
+
+// 2. This application's agent, then MobileAI's own build.
+rmSync(join(CHECKOUT, "agents", CODE), { recursive: true, force: true });
+cpSync(join(PROJECT, "mobile/agent"), join(CHECKOUT, "agents", CODE), { recursive: true });
+run("pnpm", ["install", "--frozen-lockfile"], CHECKOUT, { CI: "1" });
+run("pnpm", ["gen:agents"], CHECKOUT);
+run("pnpm", ["build"], CHECKOUT);
+
+// 3. MobileAI's server, signed in through the application's own session (AUTH_MODE=appwithai).
+const api = spawn("pnpm", ["exec", "tsx", "services/agent-api/src/main.ts"], {
+  cwd: CHECKOUT,
+  stdio: "inherit",
+  env: {
+    ...process.env,
+    PORT: String(API_PORT),
+    AUTH_MODE: "appwithai",
+    APPWITHAI_APP_URL: BACKEND,
+    ...(env.MOBILE_LOCAL_REPORT_URL ? { APPWITHAI_REPORT_URL: env.MOBILE_LOCAL_REPORT_URL } : {}),
+    APPWITHAI_TENANT_ID: TENANT,
+    MOBILE_BRIDGE_SECRET: MOBILE_SECRET,
+    CHAT_BRIDGE_SECRET: CHAT_SECRET,
+    CORS_ALLOWED_ORIGINS: \`http://localhost:\${MOBILE_PORT}\`,
+  },
+});
+const stop = () => { api.kill(); process.exit(0); };
+process.on("SIGINT", stop);
+process.on("SIGTERM", stop);
+api.on("exit", (code) => { console.error(\`the phone app's server stopped (\${code}).\`); process.exit(1); });
+
+// The phone app on one origin, as MobileAI's deploy/nginx routes it.
+const DIST = join(CHECKOUT, "apps/web/dist");
+const AUTH = /^\\/api\\/auth\\/(sign-in\\/email|sign-out|get-session)$/;
+const ENV_JS = \`window.__LAP_ENV__ = Object.assign(window.__LAP_ENV__ || {}, \${JSON.stringify({
+  AUTH_MODE: "appwithai", APPWITHAI_TENANT_ID: TENANT, APP_NAME, ENABLED_AGENTS: CODE, DEFAULT_AGENT: CODE,
+})});\\n\`;
+
+async function proxy(request: Request, upstream: string, url: URL): Promise<Response> {
+  const headers = new Headers(request.headers);
+  headers.delete("content-length");
+  const answer = await fetch(upstream + url.pathname + url.search, {
+    method: request.method,
+    headers,
+    body: request.method === "GET" || request.method === "HEAD" ? undefined : await request.arrayBuffer(),
+    redirect: "manual",
+  });
+  const out = new Headers(answer.headers);
+  out.delete("content-encoding");
+  out.delete("content-length");
+  return new Response(answer.body, { status: answer.status, headers: out });
+}
+
+Bun.serve({
+  port: MOBILE_PORT,
+  async fetch(request) {
+    const url = new URL(request.url);
+    try {
+      if (url.pathname === "/env.js") {
+        return new Response(ENV_JS, { headers: { "content-type": "text/javascript", "cache-control": "no-store" } });
+      }
+      if (AUTH.test(url.pathname)) return await proxy(request, BACKEND, url);
+      if (url.pathname.startsWith("/api/v1/")) return await proxy(request, \`http://127.0.0.1:\${API_PORT}\`, url);
+      if (url.pathname.startsWith("/api/")) return new Response("Not found", { status: 404 });
+      const file = Bun.file(join(DIST, normalize(url.pathname === "/" ? "/index.html" : url.pathname).replace(/^(\\.\\.[/\\\\])+/, "")));
+      return new Response((await file.exists()) ? file : Bun.file(join(DIST, "index.html")), {
+        headers: { "cache-control": "no-store" },
+      });
+    } catch (e) {
+      return new Response(\`The phone app could not reach the server: \${String(e)}\`, { status: 502 });
+    }
+  },
+});
+console.log(\`\${APP_NAME} on a phone: http://localhost:\${MOBILE_PORT}  (application \${BACKEND})\`);
+`;
+
+// packages/generator/src/generators/tanstack-start-nestjs/mobile.ts
+var MOBILE_REPO = "https://github.com/businessappwithai/MobileAI.git";
+var MOBILE_REF = "1c55a346e8718eeab751e876969eb4481703a6c1";
+var MOBILE_PORT = 4090;
+var MOBILE_ORIGIN = `http://localhost:${MOBILE_PORT}`;
+var MOBILE_OVERLAY = "mobile/docker-compose.mobile.yml";
+var APPLICATION_TOOLS = [
+  "appwithai.entities.list",
+  "appwithai.dictionary.describe",
+  "appwithai.record.search",
+  "appwithai.record.get",
+  "appwithai.record.actions"
+];
+var REPORTING_TOOLS = [
+  "reporting.search",
+  "reporting.report.run",
+  "reporting.chart.data",
+  "reporting.dashboard.get"
+];
+function mobileAgentCode(projectName) {
+  const slug = projectName.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+  return slug === "" ? "application" : slug.slice(0, 48).replace(/-+$/, "");
+}
+function displayName(projectName) {
+  const words = projectName.replace(/[_-]+/g, " ").trim();
+  return words === "" ? "Application" : words.replace(/\b[a-z]/g, (c) => c.toUpperCase());
+}
+function phrase(name) {
+  return name.replace(/_/g, " ").replace(/([a-z0-9])([A-Z])/g, "$1 $2").toLowerCase().trim();
+}
+function plural2(words) {
+  if (/(s|x|z|ch|sh)$/.test(words))
+    return `${words}es`;
+  if (/[^aeiou]y$/.test(words))
+    return `${words.slice(0, -1)}ies`;
+  return `${words}s`;
+}
+var q = (value) => JSON.stringify(value);
+function hasReports(model, projectName) {
+  try {
+    return buildReportingPack(model, { projectName, databaseName: projectName }).reports.length > 0;
+  } catch {
+    return false;
+  }
+}
+function renderMobileAgent(model, projectName) {
+  const code = mobileAgentCode(projectName);
+  const name = displayName(projectName);
+  const reporting = hasReports(model, projectName);
+  const tools = [...APPLICATION_TOOLS, ...reporting ? REPORTING_TOOLS : []];
+  const grants = ["appwithai:read", "appwithai:write", ...reporting ? ["reporting:read"] : []];
+  const withMachine = new Set(model.workflows.filter((w) => w.states.length > 0).map((w) => w.entity));
+  const references = (e) => e.attributes.filter((a) => a.isForeignKey || /_id$/.test(a.name)).length;
+  const ranked = model.entities.filter((e) => !e.parentEntity && e.attributes.length > 0).map((e, order) => ({ e, order, machine: withMachine.has(e.name), refs: references(e) })).sort((a, b) => Number(b.machine) - Number(a.machine) || b.refs - a.refs || a.order - b.order).map((r) => r.e);
+  const first = ranked[0] ? phrase(ranked[0].name) : undefined;
+  const second = ranked[1] && withMachine.has(ranked[1].name) ? phrase(ranked[1].name) : first;
+  const suggestions = [
+    "What records can I see?",
+    ...first ? [`Show me ${plural2(first)}`] : [],
+    ...second ? [`Which ${plural2(second)} are waiting for me?`] : [],
+    ...reporting ? ["Which reports can I see?"] : []
+  ];
+  const files = {};
+  files["package.json"] = `${JSON.stringify({ name: `@lap-agents/${code}`, version: "1.0.0", private: true, type: "module" })}
+`;
+  files["agent.yaml"] = [
+    `# Generated by appwithai --with-mobile from the ${name} model. Configuration only: no secret`,
+    "# goes here (MobileAI I-12). The application's address and the bridge secrets are the server's",
+    "# environment (mobile/docker-compose.mobile.yml, mobile/run-mobile.ts).",
+    "package:",
+    `  id: ${q(code)}`,
+    '  version: "1.0.0"',
+    "",
+    "agent:",
+    `  code: ${q(code)}`,
+    `  name: ${q(name)}`,
+    `  description: ${q(`Answers questions about your records in ${name}${reporting ? " and finds its reports" : ""} — read as you, with exactly the access you have there.`)}`,
+    `  greeting: ${q(`${name} here — ask me about your records${reporting ? " or reports" : ""}.`)}`,
+    "  suggestions:",
+    ...suggestions.map((s) => `    - ${q(s)}`),
+    "",
+    "model:",
+    '  name: "qwen3-0.6b"',
+    "  temperature: 0.2",
+    "  max_output_tokens: 256",
+    "",
+    "rag:",
+    '  profile: "business_application"',
+    '  version: "1"',
+    "  retrieve_k: 8",
+    "  select_k: 3",
+    "  min_score: 0.35",
+    "  max_chunk_tokens: 220",
+    '  strategy: "local_first"',
+    "  sources:",
+    '    - "application_guide"',
+    "",
+    "tools:",
+    ...tools.map((t) => `  - ${q(t)}`),
+    "",
+    "grants:",
+    ...grants.map((g) => `  - ${q(g)}`),
+    "",
+    "memory:",
+    "  scopes:",
+    '    - "user"',
+    '    - "conversation"',
+    '    - "task"',
+    "",
+    "channels:",
+    '  - "chat"',
+    '  - "voice"',
+    "",
+    "policies:",
+    '  version: "1"',
+    "  require_sources_for_business_facts: true",
+    "  min_confidence: 0.4",
+    "",
+    "minimum_runtime:",
+    '  version: "1.0.0"',
+    "",
+    "prompts:",
+    '  system: "prompts/system.md"',
+    ""
+  ].join(`
+`);
+  files["policies/policy.yaml"] = [
+    "# Read-only (MobileAI ADR-0014 D1): no grant here lets the agent press an action button or",
+    "# change a record. Configuration only (I-12).",
+    'version: "1"',
+    "require_sources_for_business_facts: true",
+    "min_confidence: 0.4",
+    "min_evidence_score: 0.35",
+    "business_fact_intents:",
+    ...["record_types", "record_describe", "record_search", "record_open", ...reporting ? ["report_lookup"] : []].map((i) => `  - ${q(i)}`),
+    "allowed_tools:",
+    ...tools.map((t) => `  - ${q(t)}`),
+    "grants:",
+    ...grants.map((g) => `  - ${q(g)}`),
+    ""
+  ].join(`
+`);
+  files["prompts/system.md"] = [
+    `You are the ${name} assistant on the phone. You help a person work with ${name}${reporting ? " and its reporting platform" : ""}.`,
+    "",
+    "Everything you can see, you see **as that person**: the application answers with exactly their",
+    "own access. If a record or a report is not there, say so — never suggest it exists and is hidden,",
+    "and never guess what it would contain.",
+    "",
+    "- **What is true now** — records, their fields and status, what is waiting for the person" + (reporting ? ", the rows of a report" : "") + ". These come only from the live tools.",
+    "- **How things work** — what a record type holds, which buttons move a record and who may press",
+    "  them. These come from the retrieved guide, quoted with its section.",
+    "",
+    "Name record types and fields exactly as the application shows them. You can list the actions a",
+    "record offers; you cannot press one. Tell the person to press it in the application.",
+    "",
+    "Style: brief. Give the record's identifier back so the person knows which record you mean.",
+    ""
+  ].join(`
+`);
+  const skills = renderSkills(model, { name: projectName });
+  const documents = [];
+  for (const [file, content] of Object.entries(skills).sort(([a], [b]) => a.localeCompare(b))) {
+    const body = content.replace(/^---\n[\s\S]*?\n---\n+/, "").replace(/`open_record`/g, "`get_record`");
+    const target = `rag/knowledge/${file}`;
+    files[target] = body.endsWith(`
+`) ? body : `${body}
+`;
+    documents.push(target);
+  }
+  files["rag/rag.yaml"] = [
+    'profile: "business_application"',
+    'version: "1"',
+    "sources:",
+    '  - code: "application_guide"',
+    `    name: ${q(`How ${name} works`)}`,
+    '    type: "manual"',
+    "    documents:",
+    ...documents.map((d) => `      - ${q(d)}`),
+    ""
+  ].join(`
+`);
+  return files;
+}
+var envValue2 = (text, name) => new RegExp(`^${name}=(.*)$`, "m").exec(text)?.[1]?.trim() ?? null;
+function backendOrigins(options) {
+  return [
+    `http://localhost:${options.frontendPort}`,
+    `http://frontend:${options.frontendPort}`,
+    ...options.chat ? ["http://localhost:4080"] : [],
+    MOBILE_ORIGIN
+  ];
+}
+function mobileEnv(existing, options, secrets) {
+  let text = existing;
+  const lines = [];
+  const compose = envValue2(text, "COMPOSE_FILE");
+  if (compose === null)
+    lines.push(`COMPOSE_FILE=docker-compose.yml:${MOBILE_OVERLAY}`);
+  else if (!compose.split(":").includes(MOBILE_OVERLAY)) {
+    text = text.replace(/^COMPOSE_FILE=.*$/m, `COMPOSE_FILE=${compose}:${MOBILE_OVERLAY}`);
+  }
+  const add = (name, value, comment) => {
+    if (envValue2(text, name) !== null)
+      return;
+    if (comment)
+      lines.push(`# ${comment}`);
+    lines.push(`${name}=${value}`);
+  };
+  add("MOBILE_REF", MOBILE_REF, "The MobileAI commit the phone app is built from.");
+  add("MOBILE_GIT_TOKEN", "", "MobileAI is a private repository: a read-only GitHub token (contents: read) to fetch it. Never committed.");
+  add("MOBILE_BRIDGE_SECRET", secrets.mobileBridge, "Signs the phone server's requests to the application (delegated sign-in).");
+  add("CHAT_BRIDGE_SECRET", secrets.chatBridge);
+  add("APPWITHAI_TENANT_ID", secrets.tenantId, "This deployment's tenant on the phone server.");
+  add("MOBILE_PORT", String(MOBILE_PORT));
+  add("MOBILE_BACKEND_CORS_ORIGIN", backendOrigins(options).join(","));
+  add("MOBILE_REPORT_URL", options.chat ? "http://report:3000/report" : "http://report:3000");
+  if (lines.length === 0)
+    return text;
+  const header = text.includes("--with-mobile") ? "" : `# Written by the generator for the phone app (--with-mobile). .env is not committed.
+`;
+  return `${text}${text && !text.endsWith(`
+`) ? `
+` : ""}${header}${lines.join(`
+`)}
+`;
+}
+function mobileBackendEnv(existing, secrets) {
+  let text = existing;
+  const cors = envValue2(text, "CORS_ORIGIN");
+  if (cors === null)
+    text += `${text && !text.endsWith(`
+`) ? `
+` : ""}CORS_ORIGIN=${MOBILE_ORIGIN}
+`;
+  else if (!cors.split(",").map((o) => o.trim()).includes(MOBILE_ORIGIN)) {
+    text = text.replace(/^CORS_ORIGIN=.*$/m, `CORS_ORIGIN=${cors ? `${cors},` : ""}${MOBILE_ORIGIN}`);
+  }
+  for (const [name, value] of [
+    ["MOBILE_BRIDGE_SECRET", secrets.mobileBridge],
+    ["CHAT_BRIDGE_SECRET", secrets.chatBridge]
+  ]) {
+    const held = envValue2(text, name);
+    if (held === "")
+      text = text.replace(new RegExp(`^${name}=.*$`, "m"), `${name}=${value}`);
+    else if (held === null)
+      text += `${text.endsWith(`
+`) ? "" : `
+`}${name}=${value}
+`;
+  }
+  return text;
+}
+function renderMobileCompose(options, projectName) {
+  const code = mobileAgentCode(projectName);
+  const build = (target) => [
+    "    build:",
+    "      # MobileAI's own recipe, at the pinned commit; this project only supplies its agent.",
+    `      context: ${MOBILE_REPO}#\${MOBILE_REF:-${MOBILE_REF}}`,
+    "      dockerfile: deploy/Dockerfile",
+    `      target: ${target}`,
+    "      additional_contexts:",
+    "        agent: ./mobile/agent",
+    "      args:",
+    `        AGENT_CODE: ${code}`,
+    "      # The repository is private: BuildKit fetches it with this secret, which never reaches a layer.",
+    "      secrets:",
+    "        - GIT_AUTH_TOKEN"
+  ];
+  return [
+    `# The phone app for ${displayName(projectName)} (appwithai --with-mobile).`,
+    "#",
+    "#   docker compose up --build        (.env's COMPOSE_FILE adds this file)",
+    "#",
+    `# Then open http://localhost:\${MOBILE_PORT:-${MOBILE_PORT}} on a phone, or add it to the home screen,`,
+    "# and sign in with your application e-mail and password. Set MOBILE_GIT_TOKEN in .env first.",
+    "",
+    "services:",
+    "  mobile-api:",
+    ...build("api"),
+    "    restart: unless-stopped",
+    "    environment:",
+    "      NODE_ENV: production",
+    '      PORT: "8787"',
+    "      AUTH_MODE: appwithai",
+    `      APPWITHAI_APP_URL: http://backend:${options.backendPort}`,
+    "      APPWITHAI_REPORT_URL: ${MOBILE_REPORT_URL:-http://report:3000}",
+    `      APPWITHAI_PUBLIC_ORIGIN: \${PUBLIC_APP_ORIGIN:-http://localhost:${options.frontendPort}}`,
+    '      APPWITHAI_TENANT_ID: "${APPWITHAI_TENANT_ID:?APPWITHAI_TENANT_ID is required (the generator writes one into .env)}"',
+    '      MOBILE_BRIDGE_SECRET: "${MOBILE_BRIDGE_SECRET:?MOBILE_BRIDGE_SECRET is required (the generator writes one into .env)}"',
+    '      CHAT_BRIDGE_SECRET: "${CHAT_BRIDGE_SECRET:?CHAT_BRIDGE_SECRET is required (the generator writes one into .env)}"',
+    `      CORS_ALLOWED_ORIGINS: \${MOBILE_ORIGIN:-${MOBILE_ORIGIN}}`,
+    "    expose:",
+    '      - "8787"',
+    "    depends_on:",
+    "      backend:",
+    "        condition: service_healthy",
+    "",
+    "  mobile:",
+    ...build("web"),
+    "    restart: unless-stopped",
+    "    ports:",
+    `      - "\${MOBILE_PORT:-${MOBILE_PORT}}:8080"`,
+    "    environment:",
+    `      APP_BACKEND_URL: http://backend:${options.backendPort}`,
+    "      MOBILE_API_URL: http://mobile-api:8787",
+    "      AUTH_MODE: appwithai",
+    "      APPWITHAI_TENANT_ID: ${APPWITHAI_TENANT_ID}",
+    `      APP_NAME: ${q(displayName(projectName))}`,
+    `      ENABLED_AGENTS: ${code}`,
+    `      DEFAULT_AGENT: ${code}`,
+    "    depends_on:",
+    "      - mobile-api",
+    "",
+    "  # The application checks the phone server's delegated sign-in with MOBILE_BRIDGE_SECRET and",
+    "  # trusts the phone's origin for its own sign-in; the reporting platform checks CHAT_BRIDGE_SECRET.",
+    "  backend:",
+    "    environment:",
+    "      MOBILE_BRIDGE_SECRET: ${MOBILE_BRIDGE_SECRET:-}",
+    "      CHAT_BRIDGE_SECRET: ${CHAT_BRIDGE_SECRET:-}",
+    `      CORS_ORIGIN: \${MOBILE_BACKEND_CORS_ORIGIN:-${backendOrigins(options).join(",")}}`,
+    "",
+    "  report:",
+    "    environment:",
+    "      CHAT_BRIDGE_SECRET: ${CHAT_BRIDGE_SECRET:-}",
+    "",
+    "secrets:",
+    "  GIT_AUTH_TOKEN:",
+    "    environment: MOBILE_GIT_TOKEN",
+    ""
+  ].join(`
+`);
+}
+function renderAndroidConfig(projectName, tenantId) {
+  const code = mobileAgentCode(projectName);
+  return `${JSON.stringify({
+    AGENT_API_URL: "https://mobile.example.com",
+    AUTH_MODE: "appwithai",
+    APPWITHAI_TENANT_ID: tenantId,
+    APP_NAME: displayName(projectName),
+    ENABLED_AGENTS: code,
+    DEFAULT_AGENT: code,
+    LLM_RUNTIME: "heuristic",
+    EMBEDDING_MODEL: "hashing-384-v1",
+    EMBEDDING_DIM: "384",
+    LOG_LEVEL: "warn"
+  }, null, 2)}
+`;
+}
+function renderMobileReadme(options, projectName) {
+  const name = displayName(projectName);
+  return `# ${name} on a phone
+
+This application came with a phone app (\`appwithai generate --with-mobile\`). It is MobileAI's
+device app with an agent made from this model (\`agent/\`): ask it about your records and reports in
+plain words, and it answers with cards drawn from the application's own Application Dictionary.
+
+**It sees what you see.** You sign in on the phone with your ${name} e-mail and password. The phone's
+server reads the application${options.chat ? "" : " and its reporting platform"} *as you*, so every
+record, field and report it shows is one the application's access controls already let you see. It
+lists the buttons you may press on a record but never presses one: changes are made in the application.
+
+## Run it locally
+
+With the application running on :${options.backendPort} (and Node 20+ and pnpm installed):
+
+\`\`\`bash
+bun mobile/run-mobile.ts
+\`\`\`
+
+It fetches MobileAI at \`MOBILE_REF\` into \`mobile/.checkout\` (git-ignored), adds this agent, builds
+it, and serves the phone app on ${MOBILE_ORIGIN}. Restart the backend once after generating so it
+reads the secrets the generator wrote into \`backend/.env\`.
+
+## Run it with Docker
+
+\`\`\`bash
+docker compose up --build
+\`\`\`
+
+\`.env\`'s \`COMPOSE_FILE\` already adds \`mobile/docker-compose.mobile.yml\`: the \`mobile\` service
+on port \`MOBILE_PORT\` (${MOBILE_PORT}) and its server, \`mobile-api\`.
+
+## The token
+
+MobileAI is a private repository. Put a read-only GitHub token (fine-grained, *Contents: read* on
+businessappwithai/MobileAI) in \`.env\` as \`MOBILE_GIT_TOKEN\`. It is used only to fetch the code — as a
+BuildKit secret under compose, as a request header by the launcher — and is never written into an
+image, a layer or \`mobile/.checkout/.git/config\`.
+
+## Android
+
+\`android/agent-config.json\` is the shell's \`LAP_AGENT_CONFIG\`. Replace \`AGENT_API_URL\` with the
+address the phone app is served on, then build the APK from a MobileAI checkout where the Android SDK
+is installed (\`apps/android/README.md\`). The APK has not been built or tried on a device from here.
+
+## What is in .env
+
+| Name | What it is |
+|---|---|
+| \`MOBILE_REF\` | The MobileAI commit to build. Move it deliberately |
+| \`MOBILE_GIT_TOKEN\` | Read-only token for the private repository (empty until you set it) |
+| \`MOBILE_BRIDGE_SECRET\` | Signs the phone server's delegated requests to the application; the backend holds the same |
+| \`CHAT_BRIDGE_SECRET\` | The same for the reporting platform (and the chat assistant, when it is on) |
+| \`APPWITHAI_TENANT_ID\` | This deployment's tenant on the phone server |
+| \`MOBILE_BACKEND_CORS_ORIGIN\` | The origins the application trusts for a sign-in, the phone's included |
+`;
+}
+async function exists3(target) {
+  try {
+    await access(target);
+    return true;
+  } catch {
+    return false;
+  }
+}
+async function writeMobile(outputDir, model, options) {
+  const root = join(outputDir, "mobile");
+  const agentDir = join(root, "agent");
+  await rm(agentDir, { recursive: true, force: true });
+  const envPath = join(outputDir, ".env");
+  const current = await exists3(envPath) ? await readFile(envPath, "utf8") : "";
+  const backendEnv = join(outputDir, "backend", ".env");
+  const backendText = await exists3(backendEnv) ? await readFile(backendEnv, "utf8") : null;
+  const either = (name) => envValue2(current, name) || (backendText === null ? "" : envValue2(backendText, name) ?? "");
+  const secrets = {
+    mobileBridge: either("MOBILE_BRIDGE_SECRET") || newSecret(),
+    chatBridge: either("CHAT_BRIDGE_SECRET") || newSecret(),
+    tenantId: envValue2(current, "APPWITHAI_TENANT_ID") || globalThis.crypto.randomUUID()
+  };
+  const next = mobileEnv(current, options, secrets);
+  if (next !== current)
+    await writeFile(envPath, next);
+  if (backendText !== null) {
+    const updated = mobileBackendEnv(backendText, secrets);
+    if (updated !== backendText)
+      await writeFile(backendEnv, updated);
+  }
+  const files = {};
+  for (const [file, content] of Object.entries(renderMobileAgent(model, options.projectName))) {
+    files[`agent/${file}`] = content;
+  }
+  files["docker-compose.mobile.yml"] = renderMobileCompose(options, options.projectName);
+  files["run-mobile.ts"] = RUN_MOBILE_SOURCE;
+  files["android/agent-config.json"] = renderAndroidConfig(options.projectName, secrets.tenantId);
+  files["README.md"] = renderMobileReadme(options, options.projectName);
+  for (const [file, content] of Object.entries(files)) {
+    const target = join(root, file);
+    await mkdir(dirname(target), { recursive: true });
+    await writeFile(target, content);
+  }
+  const gitignore = join(outputDir, ".gitignore");
+  const ignored = await exists3(gitignore) ? await readFile(gitignore, "utf8") : "";
+  if (!/^mobile\/\.checkout\/?$/m.test(ignored)) {
+    await writeFile(gitignore, `${ignored}${ignored && !ignored.endsWith(`
+`) ? `
+` : ""}
+# The MobileAI checkout run-mobile.ts builds (--with-mobile).
+mobile/.checkout/
+`);
+  }
+  return { files: Object.keys(files).length };
 }
 
 // packages/generator/src/rules/model-logic.ts
@@ -24082,7 +24840,8 @@ function buildGeneratorOptions(model, settings) {
       },
       frontend: {
         apiBaseUrl: settings.apiBaseUrl ?? `http://localhost:${port}`,
-        enableDarkMode: settings.enableDarkMode ?? GENERATION_DEFAULTS.enableDarkMode
+        enableDarkMode: settings.enableDarkMode ?? GENERATION_DEFAULTS.enableDarkMode,
+        databaseUrl: settings.databaseUrl
       }
     },
     skipFrontend: !!settings.skipFrontend,
@@ -24183,6 +24942,16 @@ async function generateApplication(options) {
     await writeModelSource(options.outputDir, options.sources, log);
     await writeManual(options.outputDir, model, options, log);
     await writeSkills(options.outputDir, model, options, log);
+    if (options.mobile) {
+      const port = options.port ?? GENERATION_DEFAULTS.port;
+      const { files } = await writeMobile(options.outputDir, model, {
+        projectName: options.projectName,
+        backendPort: port,
+        frontendPort: options.frontendPort ?? port + 1,
+        chat: !!options.chat
+      });
+      log.event("pipeline.mobile.written", { files });
+    }
     await writeRuleModel(options.outputDir, model, log);
     await writeModelLogic(options.outputDir, options.sources, log);
     if (options.writeManifestFile !== false) {

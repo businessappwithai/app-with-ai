@@ -257,8 +257,10 @@
     "resolution": [
       "1. A person-role name (see personRoleColumns) resolves to the model's person entity (User if it exists, then Staff, then Employee).",
       "2. Otherwise <entity>_id resolves to bus_<entity>.",
-      "3. A column that resolves to nothing is stored as a plain string: no lookup, no display name, the raw id renders in grids and forms."
+      "3. A name that resolves to no declared entity falls back to a relationship the model draws into the column's entity that no other foreign key on it accounts for (ImagingReport.radiologist_id finds Doctor when the model says Doctor ||--o{ ImagingReport).",
+      "4. A column that resolves to nothing is stored as a plain string: no lookup, no display name, the raw id renders in grids and forms."
     ],
+    "oneTargetPerColumnName": "The NestJS generator records the target of a column not named after its parent in one map for the whole application, keyed by the column name alone (COLUMN_TABLE_ALIASES, read by the generated service, the seed and the test harness). The first entity that uses such a name decides its target for every entity: in the hospital model parent_id and manager_id both resolved to Doctor, so Department.parent_id (a self-reference) and Department.manager_id (drawn from Employee) were seeded and labelled with doctors, and nothing refused it because these columns carry no database foreign key. Until the map is keyed per table, give a reference that is not <entity>_id a name no other table uses for a different parent (head_doctor_id on one table, parent_department_id on another, rather than manager_id and parent_id on both).",
     "personRoleColumns": {
       "description": "Columns naming a person by the role they played rather than by entity. All resolve to the model's person entity (User > Staff > Employee, whichever exists first).",
       "suffixes": ["_by", "_by_id"],
@@ -343,6 +345,7 @@
         "5. Otherwise the first declared string/text column that is neither the key nor a reference.",
         "6. Otherwise its first reference and its first date column together (`Dennis Lindgren - 2026-08-26`); failing even that, no identifier, and a lookup lists the key."
       ],
+      "resolution": "In the NestJS stack a list page resolves its display values by id: for each referenced table it asks GET /api/bus/<table>?filter.id=in:<id>,<id>,... for exactly the ids on the page (at most 500 values per request; more is a 400), and the service reads every referenced table's identifier columns in one query. Before, a grid listed the first 500 rows of each referenced table and a parent beyond them showed no label. The `in:` operator is available on every /bus list: filter.<column>=in:a,b,c.",
       "joinEntities": {
         "description": "An entity whose identity is the pair of records it joins - CampaignMember, OrderLine, QuoteLineItem - has no name to give it, and step 5 would pick whatever text column came first: member_status, so every campaign member read `invited`. Two or more references and no name of its own is the shape.",
         "depth": "One level only. A parent that is itself a join entity labels itself by its key rather than recursing, because a label assembled from four grandparents is not a name anybody reads.",
@@ -870,7 +873,8 @@
       "stateField": "The state field is the column the machine drives: `status`, else `state`, else `stage`, whichever the bound entity declares first in that order (language/state-field.ts is the one statement of it, read by the checker, the generator and both runtimes). An entity with none drives the managed `workflow_status` column and draws EML500.",
       "systemManaged": "Nobody types a status into a form. The lifecycle column is written by the save pipeline, an action button, or a workflow moving along a drawn edge. The generated API strips a value that equals the stored one (so a whole-record save still works) and refuses one that differs with 403 and `details.code: \"STATE_FIELD_SYSTEM_MANAGED\"`, for every caller, the master role included \u2014 the button is the way to move it. Move rules and sagas written before buttons existed are EML512, and the fixer removes them.",
       "display": "Where an entity has a state field it is shown, and it is shown in two places only. On the record's form it is a read-only badge in the top header, beside the record's title - never an input, on create or on edit. In the list grid it is always a column, whatever else the grid shows; it is not grid noise and an administrator's grid-visibility toggle cannot hide it. It is therefore never placed in a %%section row (EML178), and its absence from every row is not a gap (EML170/EML172 do not count it).",
-      "readingTheEdges": "GET /api/bus/<entity>/<id>/actions returns the moves the caller may make from the record's state (the buttons), and GET /api/workflows/transitions every stored edge, optionally narrowed by ?table= and ?from=."
+      "readingTheEdges": "GET /api/bus/<entity>/<id>/actions returns the moves the caller may make from the record's state (the buttons), and GET /api/workflows/transitions every stored edge, optionally narrowed by ?table= and ?from=.",
+      "runtimeFlows": "The model's machine is where a table's flow starts, not where it must stay. An administrator draws a status flow in the running NestJS application (Admin -> State Flows, a states-and-transitions editor with a live diagram) and it becomes that table's flow of record: a kind: state row of sys_workflow_definitions with source 'designer', loaded by LifecycleStore in place of the model's, and followed by the buttons, the transition API, the save pipeline and the guard. The seed never writes such a row, so regenerating keeps it; switching it off or deleting it returns the table to the model's flow. It works on any table, including one the model gave no machine: that table ran on doc_status, so its Final records move to the new flow's first state and Draft and Error records stay where they are; switched off or deleted, every record in one of its states goes back to Final. A flow that drops a state some live record is in is refused with 409 LIFECYCLE_STATES_IN_USE, naming each state and its count. Who may press each transition is set beside the flow (GET and PUT /api/workflow-definitions/<id>/grants, one entry per from -> to edge with its roles): saving them replaces every move grant on that table, the %%rbac moves the model seeded included, and fires access_changed. A grant follows its edge when the flow is redrawn; one on an edge the new flow drops is switched off rather than deleted. Model-declared workflow and process definitions (source 'model') stay read-only in the app; Business Rules, Workflows and State Flows are three separate admin lists, each paginated on the server."
     },
     "workflowKinds": {
       "hook": {
@@ -1527,7 +1531,7 @@
         },
         {
           "id": "tanstack-nestjs",
-          "emits": "The whole application: a NestJS + Fastify + Kysely backend and a TanStack Start front end, with migrations, seeds, the Application Dictionary and manual.html. Around 356 files.",
+          "emits": "The whole application: a NestJS + Fastify + Kysely backend and a TanStack Start front end, with migrations, seeds, the Application Dictionary and manual.html. Around 356 files. Run locally with its own start.sh (migrate and seed, backend on :4001, front end on :4000, print the database it uses) and stop.sh; a variable set in the shell wins over backend/.env.",
           "generator": "common/language/cli/src/generate/tanstack.ts, which drives packages/generator/src/generators/orchestrator.ts",
           "standalone": true,
           "compiles": ["core", "rules", "workflows", "access", "help"],

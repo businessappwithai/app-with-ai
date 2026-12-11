@@ -278,6 +278,16 @@ whose snake_case name it carries. `customer_id` finds `Customer`;
   whose name matches no entity *and* whose entity declares no spare parent.
   Relying on the fallback is still worse than naming the column well — it is
   unambiguous only while the entity has exactly one unclaimed parent.
+- **A column name that is not `<entity>_id` points at one entity across the
+  whole application.** The generated application records where such a column
+  points in one map keyed by the column name alone, and the first entity that
+  uses the name decides it for every other. In the hospital model `parent_id` and
+  `manager_id` resolved to `Doctor`, so a department's parent department and its
+  manager (drawn from `Employee`) were seeded and shown as doctors. Nothing refused
+  it, because those columns carry no database foreign key. So when two tables
+  would use the same name for different parents, give each its own name:
+  `parent_department_id` on `Department`, `head_doctor_id` where a doctor is
+  meant.
 - **Which entity that is, is read off your model.** `User` if you declared one,
   otherwise `Staff`, otherwise `Employee` — the first of the three that exists.
   So `pi_id` in a research model with a `User` entity resolves to `User`, and
@@ -860,6 +870,31 @@ waiting for the caller.
 The word after the colon is the **transition event**. It names the move in the
 diagram, the viewers, the generated manual and `%%rbac`. The button is named
 after the status it moves to ("Closed won"), labelled or not.
+
+**The model's machine is where a flow starts, not where it has to stay.** In the
+generated NestJS application an administrator can draw a status flow under
+**Admin → State Flows** (states, transitions and a live diagram). It becomes
+the table's flow, in place of the model's: the buttons, the transition API and
+the save pipeline all follow it. Regenerating keeps it. Switching it off or
+deleting it brings the model's flow back.
+
+- **It works on an entity the model gave no flow.** That entity ran on
+  `doc_status`, so its Final records move to the new flow's first status, and
+  Draft and Error records stay where they are. Switched off again, every record
+  in one of its statuses goes back to Final.
+- **A flow cannot strand a record.** Dropping a status that a live record is in
+  is refused with `409` `LIFECYCLE_STATES_IN_USE`, naming each status and how
+  many records sit in it.
+- **Who may press each transition is set beside the flow**, one list of roles
+  per `from → to` edge (`GET`/`PUT /api/workflow-definitions/<id>/grants`).
+  Saving it replaces every move grant on that table, including the
+  `%%rbac … on <Entity>.<event>` moves the model seeded. A grant follows its
+  edge when the flow is redrawn, and one on an edge that is dropped is switched
+  off, not deleted.
+
+So write the flow the business runs in the model, with its `%%rbac` moves: that
+is the flow every fresh installation gets, and the one a reader of the model
+sees. A flow drawn in the application belongs to that installation only.
 
 ### 5.3 `kind: saga` — a multi-step process
 

@@ -360,8 +360,10 @@ var appwithai_language_default = {
     resolution: [
       "1. A person-role name (see personRoleColumns) resolves to the model's person entity (User if it exists, then Staff, then Employee).",
       "2. Otherwise <entity>_id resolves to bus_<entity>.",
-      "3. A column that resolves to nothing is stored as a plain string: no lookup, no display name, the raw id renders in grids and forms."
+      "3. A name that resolves to no declared entity falls back to a relationship the model draws into the column's entity that no other foreign key on it accounts for (ImagingReport.radiologist_id finds Doctor when the model says Doctor ||--o{ ImagingReport).",
+      "4. A column that resolves to nothing is stored as a plain string: no lookup, no display name, the raw id renders in grids and forms."
     ],
+    oneTargetPerColumnName: "The NestJS generator records the target of a column not named after its parent in one map for the whole application, keyed by the column name alone (COLUMN_TABLE_ALIASES, read by the generated service, the seed and the test harness). The first entity that uses such a name decides its target for every entity: in the hospital model parent_id and manager_id both resolved to Doctor, so Department.parent_id (a self-reference) and Department.manager_id (drawn from Employee) were seeded and labelled with doctors, and nothing refused it because these columns carry no database foreign key. Until the map is keyed per table, give a reference that is not <entity>_id a name no other table uses for a different parent (head_doctor_id on one table, parent_department_id on another, rather than manager_id and parent_id on both).",
     personRoleColumns: {
       description: "Columns naming a person by the role they played rather than by entity. All resolve to the model's person entity (User > Staff > Employee, whichever exists first).",
       suffixes: ["_by", "_by_id"],
@@ -446,6 +448,7 @@ var appwithai_language_default = {
         "5. Otherwise the first declared string/text column that is neither the key nor a reference.",
         "6. Otherwise its first reference and its first date column together (`Dennis Lindgren - 2026-08-26`); failing even that, no identifier, and a lookup lists the key."
       ],
+      resolution: "In the NestJS stack a list page resolves its display values by id: for each referenced table it asks GET /api/bus/<table>?filter.id=in:<id>,<id>,... for exactly the ids on the page (at most 500 values per request; more is a 400), and the service reads every referenced table's identifier columns in one query. Before, a grid listed the first 500 rows of each referenced table and a parent beyond them showed no label. The `in:` operator is available on every /bus list: filter.<column>=in:a,b,c.",
       joinEntities: {
         description: "An entity whose identity is the pair of records it joins - CampaignMember, OrderLine, QuoteLineItem - has no name to give it, and step 5 would pick whatever text column came first: member_status, so every campaign member read `invited`. Two or more references and no name of its own is the shape.",
         depth: "One level only. A parent that is itself a join entity labels itself by its key rather than recursing, because a label assembled from four grandparents is not a name anybody reads.",
@@ -973,7 +976,8 @@ var appwithai_language_default = {
       stateField: "The state field is the column the machine drives: `status`, else `state`, else `stage`, whichever the bound entity declares first in that order (language/state-field.ts is the one statement of it, read by the checker, the generator and both runtimes). An entity with none drives the managed `workflow_status` column and draws EML500.",
       systemManaged: 'Nobody types a status into a form. The lifecycle column is written by the save pipeline, an action button, or a workflow moving along a drawn edge. The generated API strips a value that equals the stored one (so a whole-record save still works) and refuses one that differs with 403 and `details.code: "STATE_FIELD_SYSTEM_MANAGED"`, for every caller, the master role included — the button is the way to move it. Move rules and sagas written before buttons existed are EML512, and the fixer removes them.',
       display: "Where an entity has a state field it is shown, and it is shown in two places only. On the record's form it is a read-only badge in the top header, beside the record's title - never an input, on create or on edit. In the list grid it is always a column, whatever else the grid shows; it is not grid noise and an administrator's grid-visibility toggle cannot hide it. It is therefore never placed in a %%section row (EML178), and its absence from every row is not a gap (EML170/EML172 do not count it).",
-      readingTheEdges: "GET /api/bus/<entity>/<id>/actions returns the moves the caller may make from the record's state (the buttons), and GET /api/workflows/transitions every stored edge, optionally narrowed by ?table= and ?from=."
+      readingTheEdges: "GET /api/bus/<entity>/<id>/actions returns the moves the caller may make from the record's state (the buttons), and GET /api/workflows/transitions every stored edge, optionally narrowed by ?table= and ?from=.",
+      runtimeFlows: "The model's machine is where a table's flow starts, not where it must stay. An administrator draws a status flow in the running NestJS application (Admin -> State Flows, a states-and-transitions editor with a live diagram) and it becomes that table's flow of record: a kind: state row of sys_workflow_definitions with source 'designer', loaded by LifecycleStore in place of the model's, and followed by the buttons, the transition API, the save pipeline and the guard. The seed never writes such a row, so regenerating keeps it; switching it off or deleting it returns the table to the model's flow. It works on any table, including one the model gave no machine: that table ran on doc_status, so its Final records move to the new flow's first state and Draft and Error records stay where they are; switched off or deleted, every record in one of its states goes back to Final. A flow that drops a state some live record is in is refused with 409 LIFECYCLE_STATES_IN_USE, naming each state and its count. Who may press each transition is set beside the flow (GET and PUT /api/workflow-definitions/<id>/grants, one entry per from -> to edge with its roles): saving them replaces every move grant on that table, the %%rbac moves the model seeded included, and fires access_changed. A grant follows its edge when the flow is redrawn; one on an edge the new flow drops is switched off rather than deleted. Model-declared workflow and process definitions (source 'model') stay read-only in the app; Business Rules, Workflows and State Flows are three separate admin lists, each paginated on the server."
     },
     workflowKinds: {
       hook: {
@@ -1514,7 +1518,9 @@ var appwithai_language_default = {
           "packages/generator/src/rbac/index.ts (compiles both forms)",
           "packages/generator/src/rbac/roles.ts (derives the roles, one seeded account each, and per-entity visibility)",
           "seeded into sys_access_grant (kind op | move | reopen), read through the sys_user_capability view",
-          "enforced by the generated EntityAccessGuard on /bus CRUD",
+          "enforced by the generated EntityAccessGuard and CapabilityService on /bus CRUD (backend, 403)",
+          "enforced by the generated useUserAccess hook (frontend: hides New button, disables Edit button, hides Delete button per entity per operation)",
+          "managed at runtime through the 3-tier Access Control admin UI: Access Controls (named groups) -> Entities -> Roles, with changes synced to sys_access_grant",
           "app-and-report-with-ai-tanstack: common/build/reporting-pack.ts -> one reporting role per declared role, scoped to the tables that role may read"
         ],
         purpose: "Restrict a CRUD operation to named roles. It restricts rather than grants: a target no directive mentions is open to any authenticated caller, so a model declaring no %%rbac generates what it always did. A target with one or more directives requires the union of the roles they name. A master role bypasses. That bypass is over access — who may do a thing — and not over the shape of the model: a state machine's topology is enforced for the master role too, because an edge the diagram never drew is a move that does not exist rather than a permission anyone is missing (see workflowConstructs.stateForm.enforcement). Role names are matched case-insensitively, because seeded roles are title-cased (Manager) and directives are written lower-case (role:manager) - an exact match would make such a rule unsatisfiable, locking out exactly the people it was written to admit. Spelled %%guard until that keyword was needed unambiguously for automation conditions.",
@@ -1638,7 +1644,7 @@ var appwithai_language_default = {
         },
         {
           id: "tanstack-nestjs",
-          emits: "The whole application: a NestJS + Fastify + Kysely backend and a TanStack Start front end, with migrations, seeds, the Application Dictionary and manual.html. Around 356 files.",
+          emits: "The whole application: a NestJS + Fastify + Kysely backend and a TanStack Start front end, with migrations, seeds, the Application Dictionary and manual.html. Around 356 files. Run locally with its own start.sh (migrate and seed, backend on :4001, front end on :4000, print the database it uses) and stop.sh; a variable set in the shell wins over backend/.env.",
           generator: "common/language/cli/src/generate/tanstack.ts, which drives packages/generator/src/generators/orchestrator.ts",
           standalone: true,
           compiles: ["core", "rules", "workflows", "access", "help"],
@@ -1781,7 +1787,7 @@ var appwithai_language_default = {
       "6. Workflow section, state form -> compileWorkflows -> BPMN seeded into sys_workflow_definitions; the trigger-workflow rules resolve it by name and the run puts a new record into the state machine's starting state. The same pass writes every edge the diagram draws into sys_workflow_transitions, which EntityAccessGuard reads to find the entity's state field and refuse any status write a person makes (stateForm.systemManaged), and which GET /api/workflows/transitions exposes so a screen can say where a record can go next. Saga UpdateEntity steps write the state through the executor, never through /bus.",
       "7. Workflow section, saga form -> compileSagaWorkflows -> one bpmn:serviceTask per %%step, ordered by the flowchart edges, seeded into sys_workflow_definitions with source 'model'. A definition declared in the model is owned by the model: the generated Workflow Designer shows it read-only, and regeneration rewrites it. Definitions authored in the app carry source 'designer' and are never touched by regeneration.",
       "8. The whole document -> language/rag.ts -> retrieval chunks (one per entity, rule, workflow and spec section) -> the pgvector model_context index the assistant searches.",
-      "9. %%rbac directives -> compileRbac -> sys_access_grant rows (operations, moves along the state machine, reopen), read per user through the sys_user_capability view and enforced by EntityAccessGuard on the generated /bus routes and by the transition service on every button. Restrictive, not granting: a target no directive names stays open.",
+      "9. %%rbac directives -> compileRbac -> sys_access_grant rows (kind: op for CRUD operations, kind: move for state transitions, kind: reopen), read per user through the sys_user_capability view (one JOIN query across sys_user, sys_role, sys_role_access_control, sys_access_control_entity, and sys_access_grant) and enforced on both sides: the backend's EntityAccessGuard and CapabilityService refuse with 403, and the frontend's useUserAccess hook hides or disables New, Edit and Delete buttons per entity. The admin UI exposes a 3-tier Access Control model: Access Controls (named groups) -> Entities (which bus_ tables the group covers) -> Roles (which roles are assigned to the group), with every change synced to sys_access_grant rows. Restrictive, not granting: a target no directive names stays open.",
       "10. ERD section -> nestjs-backend.generator -> one default AnkaReport layout per entity seeded into sys_report_designs. The layout renders every non-audit, non-PK field as a two-column (label | value) report. Administrators can customise layouts at Admin → Report Designs. Records get a Print button on their detail view if a design exists for their table.",
       "11. %%enum and %%workflow kind: state -> the generated test suite's harness/model.ts, which carries the declared values and edges into the suites as data. This is the one consumer that reads the model rather than the dictionary compiled from it, and the distinction is the point: a suite that asserts a running application against the dictionary the same generator wrote proves only that the application is self-consistent, and passes just as happily when a value or an edge was dropped on the way. Asserting against the model's own word is what makes a dropped %%enum value or a missing state-machine edge fail a test rather than ship. Read by suite 02c (references) and suite 06b (state machines)."
     ],
@@ -1820,7 +1826,7 @@ var appwithai_language_default = {
       help: "%%field <Entity>.<column> help: and %%entity <Name> help: (or description:). Both are compiled: the parser hangs the text on the attribute and the entity, the dictionary generator writes it to sys_column.description and sys_table.description, and the generated application shows it under the field and beside the table. It has a second consumer: packages/generator/src/manual/index.ts renders manual.html from the same parsed model, where this text is the entire 'what it is for' column — a field with no help prints a dash there. Write help on every entity and every column, and write domain knowledge rather than the name again: EML151, EML152 and EML153 report the three ways a model fails to. See applicationDictionary.helpText. Fully compiled.",
       validated: "%%rule and %%trigger, and the %%entity keys other than help:/description:. No compiler reads these yet, but language/checker.ts enforces their syntax and cross-references, so a malformed one fails validation instead of being silently dropped.",
       reserved: "The %%field keys other than enum:, help:, display:, readonly:, mandatory:, rollup: and calculated:. Renderer-safe and documented, with no reader. Writing one is legal and inert.",
-      access: "%%rbac on CRUD operations. Compiled to sys_operation_access and enforced by the generated EntityAccessGuard. A state transition is not a grantable operation: the state field is system-managed."
+      access: "%%rbac on CRUD operations. Compiled to sys_access_grant (kind: op) and enforced by the generated EntityAccessGuard (backend, 403) and useUserAccess hook (frontend, hides/disables buttons). The admin UI provides a 3-tier Access Control model for runtime management: Access Controls group entities, roles are assigned to groups, and changes sync to sys_access_grant. Read per user through the sys_user_capability view, cached by CapabilityService with TTL. A state transition is not a grantable operation: the state field is system-managed."
     },
     validationRules: [
       "Every entity name must match ^[a-zA-Z][a-zA-Z0-9_]*$ and be unique within the document.",
@@ -17402,7 +17408,7 @@ export async function evaluateRules(rules, record, options = {}) {
   return { violations, mutations, notifications, traces };
 }
 `,
-  "server/lib/sagas.js": "/**\n * The background workflows — a saga's steps, run after the write that started\n * them.\n *\n * A `kind: saga` workflow is a list of steps (`%%step`) compiled into\n * `model.sagas` and seeded into `sys_workflow_definitions`. A rule starts one\n * with a `trigger-workflow` action naming it; a saga declared `trigger:\n * automatic` runs on every write its `operation` names. Until this file, the\n * browser application stored the sagas and never ran one: the rule matched,\n * its row went into `_notifications`, and the step that should have moved an\n * invoice to `paid` did nothing.\n *\n * This is also the only writer of a state field. A person's request may not\n * change one (`bus.routes.js` refuses it); a saga's UpdateEntity step writes it\n * here, directly, the way the NestJS executor writes through Kysely without\n * passing its own access guard. Row targeting follows that executor exactly:\n *\n *   no entity                the triggering record\n *   entity + targetSource    the row whose id is that context value (a column of\n *                            the triggering record, or what an earlier step\n *                            published)\n *   entity + targetField     the rows whose targetField equals the triggering\n *                            record's id — children pointing back at it\n *\n * Steps it does not run here (Decision, REST, Agent, Formula beyond a copy) are\n * recorded as skipped in the run's detail rather than failing it.\n */\n\nimport { ident } from \"./db.js\";\nimport { evaluateRules } from \"./rules.js\";\nimport { stateFieldFor } from \"./workflows.js\";\nimport { lifecycleOf } from \"./lifecycle.js\";\n\n/**\n * How many state moves one write may set off. A saga that writes a state runs\n * the entity's rules again (below), and a model whose rules move a record back\n * and forth would otherwise never stop.\n */\nconst MAX_STATE_WRITE_DEPTH = 8;\n\n/** Find a saga definition by name: the table first, the model as a fallback. */\nasync function sagaNamed(db, model, name) {\n  try {\n    const row = await db.one(\n      \"SELECT definition FROM sys_workflow_definitions WHERE name = $1 AND kind = 'saga' AND is_active = true\",\n      [name]\n    );\n    if (row?.definition) {\n      return typeof row.definition === \"string\" ? JSON.parse(row.definition) : row.definition;\n    }\n  } catch {\n    /* fall through to the model */\n  }\n  return (model.sagas || []).find((saga) => saga.name === name) ?? null;\n}\n\nfunction entityNamed(model, name) {\n  const wanted = String(name ?? \"\").trim().toLowerCase().replace(/^bus_/, \"\");\n  return (\n    model.entities.find(\n      (entity) =>\n        entity.name.toLowerCase() === wanted ||\n        entity.tableName === `bus_${wanted}` ||\n        entity.tableName === wanted\n    ) ?? null\n  );\n}\n\n/** A literal step value as the column will hold it. */\nfunction literal(raw) {\n  const value = String(raw ?? \"\").trim();\n  if (value === \"true\") return true;\n  if (value === \"false\") return false;\n  if (value === \"null\") return null;\n  return value;\n}\n\nasync function updateEntity(db, model, triggering, record, step, context) {\n  const props = step.props || {};\n  const target = props.entity ? entityNamed(model, props.entity) : triggering;\n  const field = String(props.field ?? \"\").trim();\n  if (!target || !field) return { step: step.nodeId, skipped: \"no entity or field\" };\n\n  const value =\n    props.source && context[props.source.trim()] !== undefined\n      ? context[props.source.trim()]\n      : literal(props.value);\n\n  const targetSource = props.targetSource?.trim();\n  const targetField = props.targetField?.trim() || \"id\";\n  let column = \"id\";\n  let match;\n  if (targetSource) {\n    match = context[targetSource];\n  } else if (target === triggering) {\n    match = record.id;\n  } else if (targetField !== \"id\") {\n    column = targetField;\n    match = record.id;\n  }\n  if (match === undefined || match === null) {\n    return { step: step.nodeId, skipped: \"no row to update\" };\n  }\n\n  // A saga writing a record's status makes a move like anyone else: only along\n  // an edge the diagram drew, from where the record is (lib/lifecycle.js), and\n  // it stamps `<state>_at` as a button press does. Roles are not asked.\n  const lifecycle = lifecycleOf(model, target.tableName);\n  if (lifecycle?.hasMachine && lifecycle.column === field) {\n    const from = lifecycle.edges.filter((edge) => edge.to === String(value)).map((edge) => edge.from);\n    if (from.length === 0) {\n      return { step: step.nodeId, skipped: `no drawn edge reaches \"${String(value)}\"` };\n    }\n    const stamp = `${String(value)}_at`;\n    const stamps = target.attributes.some((attribute) => attribute.columnName === stamp);\n    const rows = await db.query(\n      `UPDATE ${ident(target.tableName)}\n          SET ${ident(field)} = $1, updated_at = NOW(), version = COALESCE(version, 0) + 1\n              ${stamps ? `, ${ident(stamp)} = NOW()` : \"\"}\n        WHERE ${ident(column)} = $2 AND deleted_at IS NULL AND ${ident(field)} = ANY($3)\n        RETURNING id`,\n      [value, match, from]\n    );\n    return { step: step.nodeId, entity: target.name, field, value, rows: rows.length, ids: rows.map((row) => row.id) };\n  }\n\n  const rows = await db.query(\n    `UPDATE ${ident(target.tableName)}\n        SET ${ident(field)} = $1, updated_at = NOW(), version = COALESCE(version, 0) + 1\n      WHERE ${ident(column)} = $2 AND deleted_at IS NULL\n      RETURNING id`,\n    [value, match]\n  );\n  return {\n    step: step.nodeId,\n    entity: target.name,\n    field,\n    value,\n    rows: rows.length,\n    ids: rows.map((row) => row.id),\n  };\n}\n\nasync function createEntity(db, model, step, context) {\n  const props = step.props || {};\n  const target = entityNamed(model, props.entity);\n  if (!target) return { step: step.nodeId, skipped: \"unknown entity\" };\n  let fields = {};\n  try {\n    fields = props.fields ? JSON.parse(props.fields) : {};\n  } catch {\n    return { step: step.nodeId, skipped: \"fields is not JSON\" };\n  }\n  const values = {};\n  for (const [column, source] of Object.entries(fields)) {\n    values[column] =\n      typeof source === \"string\" && context[source] !== undefined ? context[source] : source;\n  }\n  // A record a workflow creates starts in its machine's initial state, as one\n  // a person creates does, unless the step names the state itself.\n  const state = await stateFieldFor(db, model, target);\n  if (state?.initial && (values[state.field] === undefined || values[state.field] === null)) {\n    values[state.field] = state.initial;\n  }\n  const created = await db.insert(target.tableName, values);\n  if (props.as) context[props.as.trim()] = created?.id;\n  return { step: step.nodeId, entity: target.name, created: created?.id ?? null };\n}\n\nasync function deleteEntity(db, model, triggering, record, step, context) {\n  const props = step.props || {};\n  const target = props.entity ? entityNamed(model, props.entity) : triggering;\n  if (!target) return { step: step.nodeId, skipped: \"unknown entity\" };\n  const targetSource = props.targetSource?.trim();\n  const targetField = props.targetField?.trim() || \"id\";\n  const column = targetSource ? \"id\" : target === triggering ? \"id\" : targetField;\n  const match = targetSource ? context[targetSource] : record.id;\n  if (match === undefined || match === null) return { step: step.nodeId, skipped: \"no row\" };\n  const rows = await db.query(\n    `UPDATE ${ident(target.tableName)} SET deleted_at = NOW()\n      WHERE ${ident(column)} = $1 AND deleted_at IS NULL RETURNING id`,\n    [match]\n  );\n  return { step: step.nodeId, entity: target.name, deleted: rows.length };\n}\n\n/**\n * A saga that failed while its caller owns the transaction. The caller rolls\n * back — the run row dies with it — so it carries the workflow and the reason to\n * put the failure back afterwards (`recordFailedSaga`) and to tell the person.\n */\nexport class SagaFailure extends Error {\n  constructor(workflow, reason, steps, operation) {\n    super(`Workflow \"${workflow}\" failed: ${reason}`);\n    this.name = \"SagaFailure\";\n    this.workflow = workflow;\n    this.reason = reason;\n    this.steps = steps;\n    this.operation = operation;\n  }\n}\n\n/**\n * Put a failed run back after the transaction that held it rolled back, on the\n * caller's own connection. Never throws: Run History is a record of the failure,\n * not part of it.\n */\nexport async function recordFailedSaga(db, entity, record, failure, user) {\n  try {\n    await db.insert(\"sys_workflow_runs\", {\n      workflow_name: failure.workflow,\n      entity_name: entity.name,\n      record_id: record.id,\n      trigger: \"saga\",\n      status: \"failed\",\n      detail: JSON.stringify({ operation: failure.operation ?? null, steps: failure.steps ?? [], error: failure.reason }),\n      created_by: user?.id ?? null,\n    });\n  } catch {\n    /* the move is already refused; a missing history row must not hide that */\n  }\n}\n\n/** Run one saga against the record that started it. */\nexport async function runSaga(db, model, entity, record, saga, user, options = {}) {\n  const context = { ...record };\n  const results = [];\n  let status = \"completed\";\n  for (const step of saga.steps || []) {\n    try {\n      if (step.type === \"UpdateEntity\") {\n        results.push(await updateEntity(db, model, entity, record, step, context));\n      } else if (step.type === \"CreateEntity\") {\n        results.push(await createEntity(db, model, step, context));\n      } else if (step.type === \"DeleteEntity\") {\n        results.push(await deleteEntity(db, model, entity, record, step, context));\n      } else {\n        results.push({ step: step.nodeId, skipped: `${step.type} is not run in the browser` });\n      }\n    } catch (error) {\n      results.push({ step: step.nodeId, error: error.message });\n      status = \"failed\";\n      // The caller owns a transaction: let it roll back rather than record a\n      // half-applied run that the rollback would take with it anyway.\n      if (options.throwOnError) {\n        throw new SagaFailure(saga.name, error.message, results, options.operation);\n      }\n      break;\n    }\n  }\n\n  await db.insert(\"sys_workflow_runs\", {\n    workflow_name: saga.name,\n    entity_name: entity.name,\n    record_id: record.id,\n    trigger: \"saga\",\n    status,\n    detail: JSON.stringify({ steps: results }),\n    created_by: user?.id ?? null,\n  });\n  return { saga: saga.name, status, steps: results };\n}\n\n/**\n * Every saga a write starts: those its rules named with `trigger-workflow`,\n * and those declared `trigger: automatic` for this operation. Run after the\n * write, against the record as stored — as the NestJS stack does.\n *\n * A saga that writes an entity's state field is itself a write that rules may\n * be keyed on (`status == \"paid\" and …`), and a person's request is no longer\n * how a state changes, so nothing else would evaluate them. After such a step\n * the moved rows are re-read and their UPDATE rules run again; only the sagas\n * those rules start are run, as `followStateWrites` does in the NestJS rules\n * service, to a depth of MAX_STATE_WRITE_DEPTH.\n *\n * `options` is for a button press, which is a write the person's request does\n * not make but a move does:\n *\n *   bound          the operations a move runs workflows under, in order —\n *                  `TRANSITION:<EVENT>` and `ENTER:<STATE>`. A saga declared\n *                  `status: <state>` is stored as `ENTER:<STATE>`, so a plain\n *                  save (UPDATE) never selects it.\n *   skipAutomatic  the form was saved a moment ago by the same press, and the\n *                  record's update sagas ran with that save.\n *   throwOnError   the caller owns a transaction: a failing saga throws\n *                  (SagaFailure) so it rolls back, instead of being recorded.\n */\nexport async function runTriggeredSagas(\n  db, model, entity, record, operation, notifications, user, depth = 0, options = {}\n) {\n  const names = new Map();\n  const add = (name, boundTo) => {\n    if (!names.has(name)) names.set(name, boundTo);\n  };\n  const automatic = () => {\n    if (depth !== 0 || options.skipAutomatic) return;\n    for (const saga of model.sagas || []) {\n      if (saga.entity !== entity.name || saga.trigger !== \"automatic\") continue;\n      if (saga.operation === \"ALL\" || saga.operation === operation) add(saga.name);\n    }\n  };\n  const bound = () => {\n    if (depth !== 0) return;\n    for (const wanted of options.bound || []) {\n      for (const saga of model.sagas || []) {\n        if (saga.entity !== entity.name || saga.trigger !== \"automatic\") continue;\n        if (String(saga.operation).toUpperCase() === wanted) add(saga.name, wanted);\n      }\n    }\n  };\n  const notified = () => {\n    for (const item of notifications || []) {\n      const action = String(item.action || \"\").toLowerCase();\n      const name = item.workflowName || item.workflow;\n      if (action.startsWith(\"trigger\") && name) add(String(name));\n    }\n  };\n  // A move runs the record's update sagas, then those bound to it, then the ones\n  // its rules start — the order the NestJS stack keeps. A write keeps its own.\n  if (options.bound) {\n    automatic();\n    bound();\n    notified();\n  } else {\n    notified();\n    automatic();\n  }\n\n  const runs = [];\n  for (const [name, boundTo] of names) {\n    const saga = await sagaNamed(db, model, name);\n    if (!saga) continue;\n    const run = await runSaga(db, model, entity, record, saga, user, {\n      throwOnError: options.throwOnError,\n      operation: boundTo ?? operation,\n    });\n    runs.push(run);\n    runs.push(...(await followStateWrites(db, model, run, user, depth, options)));\n  }\n  return runs;\n}\n\nasync function followStateWrites(db, model, run, user, depth, options = {}) {\n  if (depth >= MAX_STATE_WRITE_DEPTH) return [];\n  const runs = [];\n  for (const result of run.steps) {\n    if (!result.ids?.length) continue;\n    const target = entityNamed(model, result.entity);\n    if (!target) continue;\n    const state = await stateFieldFor(db, model, target);\n    if (!state || state.field !== result.field) continue;\n    const rules = await db.query(\n      `SELECT name, jdm_content FROM sys_rule_definitions\n        WHERE entity_name = $1 AND operation IN ('UPDATE', 'ALL') AND is_active = true\n        ORDER BY priority ASC`,\n      [target.name]\n    );\n    for (const id of result.ids) {\n      const row = await db.one(\n        `SELECT * FROM ${ident(target.tableName)} WHERE id = $1 AND deleted_at IS NULL`,\n        [id]\n      );\n      if (!row) continue;\n      const outcome = await evaluateRules(rules, row, {\n        columns: target.attributes.map((attribute) => attribute.columnName),\n      });\n      runs.push(\n        ...(await runTriggeredSagas(\n          db, model, target, row, \"UPDATE\", outcome.notifications, user, depth + 1,\n          { throwOnError: options.throwOnError }\n        ))\n      );\n    }\n  }\n  return runs;\n}\n",
+  "server/lib/sagas.js": "/**\n * The background workflows — a saga's steps, run after the write that started\n * them.\n *\n * A `kind: saga` workflow is a list of steps (`%%step`) compiled into\n * `model.sagas` and seeded into `sys_workflow_definitions`. A rule starts one\n * with a `trigger-workflow` action naming it; a saga declared `trigger:\n * automatic` runs on every write its `operation` names. Until this file, the\n * browser application stored the sagas and never ran one: the rule matched,\n * its row went into `_notifications`, and the step that should have moved an\n * invoice to `paid` did nothing.\n *\n * This is also the only writer of a state field. A person's request may not\n * change one (`bus.routes.js` refuses it); a saga's UpdateEntity step writes it\n * here, directly, the way the NestJS executor writes through Kysely without\n * passing its own access guard. Row targeting follows that executor exactly:\n *\n *   no entity                the triggering record\n *   entity + targetSource    the row whose id is that context value (a column of\n *                            the triggering record, or what an earlier step\n *                            published)\n *   entity + targetField     the rows whose targetField equals the triggering\n *                            record's id — children pointing back at it\n *\n * Steps it does not run here (Decision, REST, Agent, Formula beyond a copy) are\n * recorded as skipped in the run's detail rather than failing it.\n */\n\nimport { ident } from \"./db.js\";\nimport { evaluateRules } from \"./rules.js\";\nimport { stateFieldFor } from \"./workflows.js\";\nimport { lifecycleOf } from \"./lifecycle.js\";\n\n/**\n * How many state moves one write may set off. A saga that writes a state runs\n * the entity's rules again (below), and a model whose rules move a record back\n * and forth would otherwise never stop.\n */\nconst MAX_STATE_WRITE_DEPTH = 8;\n\n/** Find a saga definition by name: the table first, the model as a fallback. */\nasync function sagaNamed(db, model, name) {\n  try {\n    const row = await db.one(\n      \"SELECT definition FROM sys_workflow_definitions WHERE name = $1 AND kind = 'saga' AND is_active = true\",\n      [name]\n    );\n    if (row?.definition) {\n      return typeof row.definition === \"string\" ? JSON.parse(row.definition) : row.definition;\n    }\n  } catch {\n    /* fall through to the model */\n  }\n  return (model.sagas || []).find((saga) => saga.name === name) ?? null;\n}\n\nfunction entityNamed(model, name) {\n  const wanted = String(name ?? \"\").trim().toLowerCase().replace(/^bus_/, \"\");\n  return (\n    model.entities.find(\n      (entity) =>\n        entity.name.toLowerCase() === wanted ||\n        entity.tableName === `bus_${wanted}` ||\n        entity.tableName === wanted\n    ) ?? null\n  );\n}\n\n/** A literal step value as the column will hold it. */\nfunction literal(raw) {\n  const value = String(raw ?? \"\").trim();\n  if (value === \"true\") return true;\n  if (value === \"false\") return false;\n  if (value === \"null\") return null;\n  return value;\n}\n\nasync function updateEntity(db, model, triggering, record, step, context) {\n  const props = step.props || {};\n  const target = props.entity ? entityNamed(model, props.entity) : triggering;\n  const field = String(props.field ?? \"\").trim();\n  if (!target || !field) return { step: step.nodeId, skipped: \"no entity or field\" };\n\n  const value =\n    props.source && context[props.source.trim()] !== undefined\n      ? context[props.source.trim()]\n      : literal(props.value);\n\n  const targetSource = props.targetSource?.trim();\n  const targetField = props.targetField?.trim() || \"id\";\n  let column = \"id\";\n  let match;\n  if (targetSource) {\n    match = context[targetSource];\n  } else if (target === triggering) {\n    match = record.id;\n  } else if (targetField !== \"id\") {\n    column = targetField;\n    match = record.id;\n  }\n  if (match === undefined || match === null) {\n    return { step: step.nodeId, skipped: \"no row to update\" };\n  }\n\n  // A saga writing a record's status makes a move like anyone else: only along\n  // an edge the diagram drew, from where the record is (lib/lifecycle.js), and\n  // it stamps `<state>_at` as a button press does. Roles are not asked.\n  const lifecycle = lifecycleOf(model, target.tableName);\n  if (lifecycle?.hasMachine && lifecycle.column === field) {\n    const from = lifecycle.edges.filter((edge) => edge.to === String(value)).map((edge) => edge.from);\n    if (from.length === 0) {\n      return { step: step.nodeId, skipped: `no drawn edge reaches \"${String(value)}\"` };\n    }\n    const stamp = `${String(value).toLowerCase()}_at`;\n    const stamps = target.attributes.some((attribute) => attribute.columnName === stamp);\n    const rows = await db.query(\n      `UPDATE ${ident(target.tableName)}\n          SET ${ident(field)} = $1, updated_at = NOW(), version = COALESCE(version, 0) + 1\n              ${stamps ? `, ${ident(stamp)} = NOW()` : \"\"}\n        WHERE ${ident(column)} = $2 AND deleted_at IS NULL AND ${ident(field)} = ANY($3)\n        RETURNING id`,\n      [value, match, from]\n    );\n    return { step: step.nodeId, entity: target.name, field, value, rows: rows.length, ids: rows.map((row) => row.id) };\n  }\n\n  const rows = await db.query(\n    `UPDATE ${ident(target.tableName)}\n        SET ${ident(field)} = $1, updated_at = NOW(), version = COALESCE(version, 0) + 1\n      WHERE ${ident(column)} = $2 AND deleted_at IS NULL\n      RETURNING id`,\n    [value, match]\n  );\n  return {\n    step: step.nodeId,\n    entity: target.name,\n    field,\n    value,\n    rows: rows.length,\n    ids: rows.map((row) => row.id),\n  };\n}\n\nasync function createEntity(db, model, step, context) {\n  const props = step.props || {};\n  const target = entityNamed(model, props.entity);\n  if (!target) return { step: step.nodeId, skipped: \"unknown entity\" };\n  let fields = {};\n  try {\n    fields = props.fields ? JSON.parse(props.fields) : {};\n  } catch {\n    return { step: step.nodeId, skipped: \"fields is not JSON\" };\n  }\n  const values = {};\n  for (const [column, source] of Object.entries(fields)) {\n    values[column] =\n      typeof source === \"string\" && context[source] !== undefined ? context[source] : source;\n  }\n  // A record a workflow creates starts in its machine's initial state, as one\n  // a person creates does, unless the step names the state itself.\n  const state = await stateFieldFor(db, model, target);\n  if (state?.initial && (values[state.field] === undefined || values[state.field] === null)) {\n    values[state.field] = state.initial;\n  }\n  const created = await db.insert(target.tableName, values);\n  if (props.as) context[props.as.trim()] = created?.id;\n  return { step: step.nodeId, entity: target.name, created: created?.id ?? null };\n}\n\nasync function deleteEntity(db, model, triggering, record, step, context) {\n  const props = step.props || {};\n  const target = props.entity ? entityNamed(model, props.entity) : triggering;\n  if (!target) return { step: step.nodeId, skipped: \"unknown entity\" };\n  const targetSource = props.targetSource?.trim();\n  const targetField = props.targetField?.trim() || \"id\";\n  const column = targetSource ? \"id\" : target === triggering ? \"id\" : targetField;\n  const match = targetSource ? context[targetSource] : record.id;\n  if (match === undefined || match === null) return { step: step.nodeId, skipped: \"no row\" };\n  const rows = await db.query(\n    `UPDATE ${ident(target.tableName)} SET deleted_at = NOW()\n      WHERE ${ident(column)} = $1 AND deleted_at IS NULL RETURNING id`,\n    [match]\n  );\n  return { step: step.nodeId, entity: target.name, deleted: rows.length };\n}\n\n/**\n * A saga that failed while its caller owns the transaction. The caller rolls\n * back — the run row dies with it — so it carries the workflow and the reason to\n * put the failure back afterwards (`recordFailedSaga`) and to tell the person.\n */\nexport class SagaFailure extends Error {\n  constructor(workflow, reason, steps, operation) {\n    super(`Workflow \"${workflow}\" failed: ${reason}`);\n    this.name = \"SagaFailure\";\n    this.workflow = workflow;\n    this.reason = reason;\n    this.steps = steps;\n    this.operation = operation;\n  }\n}\n\n/**\n * Put a failed run back after the transaction that held it rolled back, on the\n * caller's own connection. Never throws: Run History is a record of the failure,\n * not part of it.\n */\nexport async function recordFailedSaga(db, entity, record, failure, user) {\n  try {\n    await db.insert(\"sys_workflow_runs\", {\n      workflow_name: failure.workflow,\n      entity_name: entity.name,\n      record_id: record.id,\n      trigger: \"saga\",\n      status: \"failed\",\n      detail: JSON.stringify({ operation: failure.operation ?? null, steps: failure.steps ?? [], error: failure.reason }),\n      created_by: user?.id ?? null,\n    });\n  } catch {\n    /* the move is already refused; a missing history row must not hide that */\n  }\n}\n\n/** Run one saga against the record that started it. */\nexport async function runSaga(db, model, entity, record, saga, user, options = {}) {\n  const context = { ...record };\n  const results = [];\n  let status = \"completed\";\n  for (const step of saga.steps || []) {\n    try {\n      if (step.type === \"UpdateEntity\") {\n        results.push(await updateEntity(db, model, entity, record, step, context));\n      } else if (step.type === \"CreateEntity\") {\n        results.push(await createEntity(db, model, step, context));\n      } else if (step.type === \"DeleteEntity\") {\n        results.push(await deleteEntity(db, model, entity, record, step, context));\n      } else {\n        results.push({ step: step.nodeId, skipped: `${step.type} is not run in the browser` });\n      }\n    } catch (error) {\n      results.push({ step: step.nodeId, error: error.message });\n      status = \"failed\";\n      // The caller owns a transaction: let it roll back rather than record a\n      // half-applied run that the rollback would take with it anyway.\n      if (options.throwOnError) {\n        throw new SagaFailure(saga.name, error.message, results, options.operation);\n      }\n      break;\n    }\n  }\n\n  await db.insert(\"sys_workflow_runs\", {\n    workflow_name: saga.name,\n    entity_name: entity.name,\n    record_id: record.id,\n    trigger: \"saga\",\n    status,\n    detail: JSON.stringify({ steps: results }),\n    created_by: user?.id ?? null,\n  });\n  return { saga: saga.name, status, steps: results };\n}\n\n/**\n * Every saga a write starts: those its rules named with `trigger-workflow`,\n * and those declared `trigger: automatic` for this operation. Run after the\n * write, against the record as stored — as the NestJS stack does.\n *\n * A saga that writes an entity's state field is itself a write that rules may\n * be keyed on (`status == \"paid\" and …`), and a person's request is no longer\n * how a state changes, so nothing else would evaluate them. After such a step\n * the moved rows are re-read and their UPDATE rules run again; only the sagas\n * those rules start are run, as `followStateWrites` does in the NestJS rules\n * service, to a depth of MAX_STATE_WRITE_DEPTH.\n *\n * `options` is for a button press, which is a write the person's request does\n * not make but a move does:\n *\n *   bound          the operations a move runs workflows under, in order —\n *                  `TRANSITION:<EVENT>` and `ENTER:<STATE>`. A saga declared\n *                  `status: <state>` is stored as `ENTER:<STATE>`, so a plain\n *                  save (UPDATE) never selects it.\n *   skipAutomatic  the form was saved a moment ago by the same press, and the\n *                  record's update sagas ran with that save.\n *   throwOnError   the caller owns a transaction: a failing saga throws\n *                  (SagaFailure) so it rolls back, instead of being recorded.\n */\nexport async function runTriggeredSagas(\n  db, model, entity, record, operation, notifications, user, depth = 0, options = {}\n) {\n  const names = new Map();\n  const add = (name, boundTo) => {\n    if (!names.has(name)) names.set(name, boundTo);\n  };\n  const automatic = () => {\n    if (depth !== 0 || options.skipAutomatic) return;\n    for (const saga of model.sagas || []) {\n      if (saga.entity !== entity.name || saga.trigger !== \"automatic\") continue;\n      if (saga.operation === \"ALL\" || saga.operation === operation) add(saga.name);\n    }\n  };\n  const bound = () => {\n    if (depth !== 0) return;\n    for (const wanted of options.bound || []) {\n      for (const saga of model.sagas || []) {\n        if (saga.entity !== entity.name || saga.trigger !== \"automatic\") continue;\n        if (String(saga.operation).toUpperCase() === wanted) add(saga.name, wanted);\n      }\n    }\n  };\n  const notified = () => {\n    for (const item of notifications || []) {\n      const action = String(item.action || \"\").toLowerCase();\n      const name = item.workflowName || item.workflow;\n      if (action.startsWith(\"trigger\") && name) add(String(name));\n    }\n  };\n  // A move runs the record's update sagas, then those bound to it, then the ones\n  // its rules start — the order the NestJS stack keeps. A write keeps its own.\n  if (options.bound) {\n    automatic();\n    bound();\n    notified();\n  } else {\n    notified();\n    automatic();\n  }\n\n  const runs = [];\n  for (const [name, boundTo] of names) {\n    const saga = await sagaNamed(db, model, name);\n    if (!saga) continue;\n    const run = await runSaga(db, model, entity, record, saga, user, {\n      throwOnError: options.throwOnError,\n      operation: boundTo ?? operation,\n    });\n    runs.push(run);\n    runs.push(...(await followStateWrites(db, model, run, user, depth, options)));\n  }\n  return runs;\n}\n\nasync function followStateWrites(db, model, run, user, depth, options = {}) {\n  if (depth >= MAX_STATE_WRITE_DEPTH) return [];\n  const runs = [];\n  for (const result of run.steps) {\n    if (!result.ids?.length) continue;\n    const target = entityNamed(model, result.entity);\n    if (!target) continue;\n    const state = await stateFieldFor(db, model, target);\n    if (!state || state.field !== result.field) continue;\n    const rules = await db.query(\n      `SELECT name, jdm_content FROM sys_rule_definitions\n        WHERE entity_name = $1 AND operation IN ('UPDATE', 'ALL') AND is_active = true\n        ORDER BY priority ASC`,\n      [target.name]\n    );\n    for (const id of result.ids) {\n      const row = await db.one(\n        `SELECT * FROM ${ident(target.tableName)} WHERE id = $1 AND deleted_at IS NULL`,\n        [id]\n      );\n      if (!row) continue;\n      const outcome = await evaluateRules(rules, row, {\n        columns: target.attributes.map((attribute) => attribute.columnName),\n      });\n      runs.push(\n        ...(await runTriggeredSagas(\n          db, model, target, row, \"UPDATE\", outcome.notifications, user, depth + 1,\n          { throwOnError: options.throwOnError }\n        ))\n      );\n    }\n  }\n  return runs;\n}\n",
   "server/lib/workflows.js": `/**
  * Where a workflow is read from — the table, not the model.
  *
@@ -19595,7 +19601,7 @@ export function busRoutes(model) {
           updated_at: now,
           version: (current.version ?? 1) + 1,
         };
-        const stamp = \`\${move.to}_at\`;
+        const stamp = \`\${String(move.to).toLowerCase()}_at\`;
         if (entity.attributes.some((attribute) => attribute.columnName === stamp)) values[stamp] = now;
 
         // Refusing rules hold on a move as on a save, judged on the record as it
@@ -30326,7 +30332,7 @@ function reportActions(panel, report, { user, entities, reload }) {
 }
 `
 });
-var RUNTIME_BYTES = 705434;
+var RUNTIME_BYTES = 705470;
 
 // packages/core/src/types/bus-entity.types.ts
 function attributeTypeToReferenceId(type) {
@@ -30919,6 +30925,23 @@ class DictionaryGenerator {
           ...busAttrs[idx]?.computedKind === "rollup" ? { is_displayed_grid: false } : {}
         } : {}
       }));
+      const computedCount = busAttrs.filter((a) => a.computedKind).length;
+      if (computedCount > 0) {
+        let computedSeq = 10;
+        let otherSeq = (computedCount + 1) * 10;
+        for (let i = 0;i < fieldEntries.length; i++) {
+          const entry = fieldEntries[i];
+          if (!entry)
+            continue;
+          if (busAttrs[i]?.computedKind) {
+            entry.seq_no = computedSeq;
+            computedSeq += 10;
+          } else {
+            entry.seq_no = otherSeq;
+            otherSeq += 10;
+          }
+        }
+      }
       const layout = formLayoutFor(entity);
       if (layout) {
         const groupIds = new Map;
@@ -31040,6 +31063,221 @@ function tableNameFor(entity) {
 }
 
 // packages/generator/src/generators/tanstack-start-nestjs/lifecycle-module.ts
+var LIFECYCLE_MODULE_TAIL = `
+};
+
+/**
+ * The lifecycles an administrator changed in Rules and workflows, by table. A
+ * table with no entry here runs the model's lifecycle above. The backend fills it
+ * from sys_workflow_definitions (kind = 'state'); the front end from
+ * GET /api/lifecycles.
+ */
+let overrides: Record<string, Lifecycle> = {};
+let overridesVersion = 0;
+const overrideListeners = new Set<() => void>();
+
+/** A table's lifecycle: the administrator's, else the model's. Every business table has one. */
+export function lifecycleOf(tableName: string): Lifecycle | undefined {
+  return overrides[tableName] ?? LIFECYCLES[tableName];
+}
+
+/** The lifecycle the model declared, whatever an administrator has changed since. */
+export function modelLifecycleOf(tableName: string): Lifecycle | undefined {
+  return LIFECYCLES[tableName];
+}
+
+/** True when the table runs a lifecycle an administrator changed. */
+export function isLifecycleOverridden(tableName: string): boolean {
+  return !!overrides[tableName];
+}
+
+/**
+ * Replace every administrator lifecycle at once. An entry for a table the model
+ * gave no status flow uses doc_status — the column every business table already
+ * has — so a flow can be created here as well as changed.
+ */
+export function applyLifecycleOverrides(next: Record<string, Lifecycle | null | undefined>): void {
+  const kept: Record<string, Lifecycle> = {};
+  for (const [tableName, lifecycle] of Object.entries(next ?? {})) {
+    const model = LIFECYCLES[tableName];
+    if (!lifecycle || !model) continue;
+    kept[tableName] = { ...lifecycle, column: model.hasMachine ? model.column : '${DOC_STATUS_COLUMN}', hasMachine: true };
+  }
+  overrides = kept;
+  overridesVersion += 1;
+  for (const listener of overrideListeners) listener();
+}
+
+/** Called after every applyLifecycleOverrides; returns the unsubscribe. */
+export function subscribeLifecycles(listener: () => void): () => void {
+  overrideListeners.add(listener);
+  return () => {
+    overrideListeners.delete(listener);
+  };
+}
+
+/** Bumped by every applyLifecycleOverrides. */
+export function lifecycleOverridesVersion(): number {
+  return overridesVersion;
+}
+
+/** An edge's event in one token: \`close won\`, \`Close-Won\` and \`close_won\` are one event. */
+export function normalizeLifecycleEvent(event: string): string {
+  return event.trim().toLowerCase().replace(/[\\s-]+/g, '_');
+}
+
+/** What a button says: the status it moves to. The event stays the move's name, not its label. */
+export function lifecycleMoveLabel(_event: string | undefined, to: string): string {
+  const words = to.replace(/[_-]+/g, ' ').replace(/\\s+/g, ' ').trim();
+  // An id written in capitals (\`QUALIFICATION\`) reads as a word, not a shout.
+  const text = words === words.toUpperCase() ? words.toLowerCase() : words;
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+const DIAGRAM_EDGE = /^(\\[\\*\\]|[A-Za-z_]\\w*)\\s*-->\\s*(\\[\\*\\]|[A-Za-z_]\\w*)\\s*(?::\\s*(.+))?$/;
+
+/**
+ * A table's lifecycle read from a \`stateDiagram-v2\` the way the generator reads
+ * the model's (\`[*] --> first\`, \`a --> b : event\`, \`end --> [*]\`; \`%%\` lines
+ * ignored), on the model's column. Returns the problems instead when the diagram
+ * cannot be a lifecycle: no first state, no end state, a reserved state name, or a
+ * table the model gave no flow.
+ */
+export function lifecycleFromDiagram(
+  tableName: string,
+  diagram: string,
+): { lifecycle?: Lifecycle; problems: string[] } {
+  const model = LIFECYCLES[tableName];
+  if (!model) {
+    return { problems: [\`\${tableName} is not a known business table.\`] };
+  }
+  const states: string[] = [];
+  const terminal: string[] = [];
+  const edges: LifecycleEdge[] = [];
+  let initial: string | undefined;
+  const see = (name: string) => {
+    if (name !== '[*]' && !states.includes(name)) states.push(name);
+  };
+  for (const raw of String(diagram ?? '').split('\\n')) {
+    const line = raw.trim();
+    if (!line || line.startsWith('%%') || /^stateDiagram(-v2)?$/.test(line)) continue;
+    const match = line.match(DIAGRAM_EDGE);
+    if (!match) continue;
+    const [, from, to, label] = match as unknown as [string, string, string, string | undefined];
+    see(from);
+    see(to);
+    if (from === '[*]' && to === '[*]') continue;
+    if (from === '[*]') {
+      initial ??= to;
+      continue;
+    }
+    if (to === '[*]') {
+      if (!terminal.includes(from)) terminal.push(from);
+      continue;
+    }
+    const event = label ? normalizeLifecycleEvent(label) : '';
+    if (edges.some((edge) => edge.from === from && edge.to === to && edge.event === event)) continue;
+    edges.push({ from, to, event, label: lifecycleMoveLabel(label, to) });
+  }
+  const problems: string[] = [];
+  if (!initial) problems.push('The flow needs a first state: draw [*] --> <state>.');
+  if (terminal.length === 0) problems.push('The flow needs at least one end state: draw <state> --> [*].');
+  for (const reserved of [LIFECYCLE_FINAL, LIFECYCLE_ERROR]) {
+    if (states.includes(reserved)) {
+      problems.push(\`"\${reserved}" is the lifecycle's own; name the state something else.\`);
+    }
+  }
+  if (problems.length > 0) return { problems };
+  const draft = states.find((state) => state.toLowerCase() === LIFECYCLE_DRAFT) ?? LIFECYCLE_DRAFT;
+  const values = [draft, ...states.filter((state) => state !== draft)];
+  if (!values.includes(LIFECYCLE_ERROR)) values.push(LIFECYCLE_ERROR);
+  return {
+    lifecycle: {
+      column: model.column,
+      hasMachine: true,
+      draft,
+      afterDraft: initial!,
+      terminal,
+      edges,
+      values,
+    },
+    problems: [],
+  };
+}
+
+/** Where a value sits: Draft, part-way along the flow, Final, or Error. */
+export function phaseOf(lifecycle: Lifecycle, value: unknown): LifecyclePhase {
+  const text = value == null ? '' : String(value);
+  if (text === LIFECYCLE_ERROR) return 'error';
+  if (lifecycle.terminal.includes(text)) return 'final';
+  if (text === '' || text === lifecycle.draft) return 'draft';
+  return lifecycle.hasMachine ? 'active' : 'draft';
+}
+
+/** True when a record in this state is Final. */
+export function isFinal(lifecycle: Lifecycle, value: unknown): boolean {
+  return phaseOf(lifecycle, value) === 'final';
+}
+
+/**
+ * True when a record in this state is locked: an end state of a flow. A record
+ * with no flow is Final after every accepted save and stays editable — saving it
+ * again is how it changes.
+ */
+export function isLocked(lifecycle: Lifecycle, value: unknown): boolean {
+  return lifecycle.hasMachine && isFinal(lifecycle, value);
+}
+
+/**
+ * Where a save goes, decided by where the record is. Draft and Error re-run the
+ * save pipeline from Draft; part-way along the flow a save is an edit in place;
+ * Final refuses it.
+ */
+export function saveMode(lifecycle: Lifecycle, value: unknown): 'pipeline' | 'in-place' | 'locked' {
+  if (isLocked(lifecycle, value)) return 'locked';
+  if (phaseOf(lifecycle, value) === 'active') return 'in-place';
+  return 'pipeline';
+}
+
+export interface LifecycleMove extends LifecycleEdge {
+  kind: 'move' | 'reopen';
+}
+
+/**
+ * Every move out of a value: the drawn edges, and Reopen from a locked end state
+ * back to Draft unless the diagram draws its own way out of that state.
+ */
+export function movesFrom(lifecycle: Lifecycle, value: unknown): LifecycleMove[] {
+  const from = value == null ? '' : String(value);
+  const moves: LifecycleMove[] = lifecycle.edges
+    .filter((edge) => edge.from === from)
+    .map((edge) => ({ ...edge, kind: 'move' as const }));
+  if (isLocked(lifecycle, from) && !moves.some((move) => move.to === lifecycle.draft)) {
+    moves.push({ from, to: lifecycle.draft, event: REOPEN_EVENT, label: 'Reopen', kind: 'reopen' });
+  }
+  return moves;
+}
+
+/** The move a request names, by its event or by the state it goes to. */
+export function findMove(
+  lifecycle: Lifecycle,
+  value: unknown,
+  wanted: { event?: string; to?: string },
+): LifecycleMove | undefined {
+  const event = wanted.event ? wanted.event.trim().toLowerCase().replace(/[\\s-]+/g, '_') : '';
+  const moves = movesFrom(lifecycle, value);
+  if (event && wanted.to) return moves.find((move) => move.event === event && move.to === wanted.to);
+  if (event) {
+    const named = moves.filter((move) => move.event === event);
+    return named.length === 1 ? named[0] : undefined;
+  }
+  if (wanted.to) {
+    const reaching = moves.filter((move) => move.to === wanted.to);
+    return reaching.length === 1 ? reaching[0] : undefined;
+  }
+  return undefined;
+}
+`;
 function lifecycleTable(entities, workflows) {
   const machineOf = (name) => name ? workflows.find((workflow) => workflow.entity === name) : undefined;
   const table = {};
