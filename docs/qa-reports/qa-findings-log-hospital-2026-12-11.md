@@ -281,3 +281,29 @@ At the user's request ("never use wasm, only local and then docker compose, unle
 | `generate-and-run-app` | Rewritten as three sections in order: **1. Local** (the default: generator CLI, `pgvector`, `start.sh`/`stop.sh`), **2. docker compose** (`up --build`, `--profile test run --rm e2e`, `e2e-ui`), **3. WASM, only when the user asks**. The description says the same |
 | `qa-lifecycle-workflows` | "Before you start" generated with `bun run wasm generate`; it now generates locally on PostgreSQL and starts with `THROTTLE_LIMIT=1000000 ./start.sh`. Phase 6 was the WASM stack; it is now docker compose, with WASM as an optional sub-step only on request. The report template says so |
 | `qa-app-with-ai` | A "Where it runs" note: local first, then compose, never WASM unless named |
+
+---
+
+## Test results
+
+| What | Result |
+|---|---|
+| Root `bun check` / `bun check -p tsconfig.language.json` | ✓ 395 files / ✓ 27 files |
+| Unit tests (`bun --filter @appwithai/web test`), before the changes | 1,753 passed, 12 skipped, 0 failed (178 files) |
+| New and related unit tests after the changes (`seed-distinct-codes`, `setup-env`, `seed-enum-values`, `model-table-names`, `chat-bridge`) | 28 / 28 |
+| Generated backend and frontend `bun check` after regeneration | ✓ both |
+| Generated suites, run 1 (app before the fixes) | 14,178 / 14,178 |
+| Generated suites, run 2A (regenerated app) | 14,178 / 14,178 |
+| Generated suites, run 2B (same database, second pass) | 14,178 / 14,178. Suites 01–17 in one run; it was stopped by the 30-minute background limit inside 18, and 18–29 were run again with `--only` (864 / 864) |
+| Hospital logic suite (`bun run test:e2e:hospital-logic`), twice on one database | 301 / 301 both times (106 rules, 116 workflows, 102 status flows, 65 tables) |
+| `build:wasm-runtime -- --check` | ✓ up to date |
+| `build:fullstack-browser --check` | **Not judgeable here** (T1: this machine runs Bun 1.4.5). The generator source and templates changed, so this bundle is probably stale. Rebuild it where CI builds: `docker run --rm -v "$PWD":/w -w /w oven/bun:1.4.6 sh -c 'bun install --frozen-lockfile && bun run build:fullstack-browser'` |
+| Full unit suite after the changes | Not re-run in this pass |
+| docker compose | Not run in this pass (local first, by the skills' order) |
+
+**Reproduce the SQL profile:** set `log_statement='all'` and
+`log_line_prefix='%m [%p] %u@%d %a '`, then reload PostgreSQL. Start a second backend from the
+generated `backend/` with `PORT=4011 PGAPPNAME=sqlprofile THROTTLE_LIMIT=1000000 bun run start`, then run
+`bun scripts/qa/sql-profile-requests.ts --base http://localhost:4011 --log /var/log/postgresql/postgresql-16-main.log --requests <file>`
+(one request per line; `SCALE /api/bus/<e> 5 29` for the N+1 check). Afterwards run
+`ALTER SYSTEM RESET log_statement` and reload.
