@@ -14,7 +14,7 @@
  * (`website/assets/vendor/stack-templates.json`), and nothing wrote it: it fell
  * a template behind (no `delegate.controller.ts.hbs`), the pipeline in the tab
  * stopped part-way, and "assembling the real stack in a tab" timed out in CI.
- * This script writes both, and `--check` holds both.
+ * This script writes both; `--check` holds the committed one.
  *
  *   bun run build:stack-templates
  *   bun run build:stack-templates --check    # fail if the copy is stale
@@ -59,12 +59,21 @@ for (const subdirectory of INCLUDE) {
   }
 }
 
-const json = `${JSON.stringify(files, null, 0)}\n`;
+// Sorted, because readdir's order is the filesystem's: unsorted, the same
+// templates gave different bytes on CI than on the machine that committed them.
+const sorted = Object.fromEntries(
+  Object.keys(files)
+    .sort()
+    .map((key) => [key, files[key]])
+);
+const json = `${JSON.stringify(sorted, null, 0)}\n`;
 const bytes = Buffer.byteLength(json);
 
 if (process.argv.includes("--check")) {
+  // Only the committed copy: the one beside the guide is gitignored, so a fresh
+  // clone has none, and the page that needs it is built by this same command.
   let stale = false;
-  for (const target of TARGETS) {
+  for (const target of TARGETS.slice(1)) {
     const existing = await readFile(target, "utf-8").catch(() => "");
     if (existing !== json) {
       console.error(`${relative(ROOT, target)} is out of date.`);
