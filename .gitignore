@@ -263,3 +263,6 @@ scripts/e2e-generated-app/.facts/
 scripts/e2e-generated-app/test-results/
 scripts/e2e-generated-app/playwright-report/
 .tokensave
+
+# The WebAssembly Postgres data directory a unit-test run leaves in packages/web.
+packages/web/pgdata/

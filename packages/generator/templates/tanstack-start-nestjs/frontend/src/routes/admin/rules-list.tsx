@@ -98,6 +98,17 @@ function RulesListPage() {
     placeholderData: keepPreviousData,
   });
 
+  // The Active card is the server's count, not this page's: counting the 25 rows on
+  // screen read "Active 25" beside "Total 91" when all 91 were active.
+  const { data: activePage } = useQuery<PaginatedRules>({
+    queryKey: ["admin", "rules", "active-count", entityFilter],
+    queryFn: () => {
+      const params = new URLSearchParams({ isActive: "true", limit: "1", offset: "0" });
+      if (entityFilter) params.set("entityName", entityFilter);
+      return apiClient.get<PaginatedRules>(`/rules?${params.toString()}`);
+    },
+  });
+
   const totalItems = rulesPage?.total ?? 0;
   const totalPages = Math.max(1, Math.ceil(totalItems / PAGE_SIZE));
   const items = rulesPage?.items ?? [];
@@ -191,7 +202,7 @@ function RulesListPage() {
           <div className="rounded-lg border border-border bg-card p-4">
             <p className="text-xs text-muted-foreground mb-1">Active</p>
             <p className="text-2xl font-bold text-emerald-600 dark:text-emerald-400">
-              {items.filter((i) => i.isActive).length}
+              {activePage?.total ?? items.filter((i) => i.isActive).length}
             </p>
           </div>
           <div className="rounded-lg border border-border bg-card p-4">

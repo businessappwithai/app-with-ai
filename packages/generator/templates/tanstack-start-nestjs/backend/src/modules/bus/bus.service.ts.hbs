@@ -1070,9 +1070,8 @@ export class BusService {
       columns.map((col: any) => resolveRef(col)).filter(Boolean) as string[]
     )];
     const refLabelFieldsMap: Record<string, string[]> = {};
-    await Promise.all(refTableNames.map(async (t) => {
-      refLabelFieldsMap[t] = await this.resolveRefLabelFields(t);
-    }));
+    const refLabelFields = await this.refLabelFieldsFor(refTableNames);
+    for (const t of refTableNames) refLabelFieldsMap[t] = refLabelFields.get(t) ?? [];
 
     // Fetch enum options (sys_ref_list) for all columns that reference a list.
     // FK references (18/19) and built-in scalar types (10-30) have no ref-list
@@ -1204,42 +1203,40 @@ export class BusService {
     if (refTableNames.length > 0 && ownFkColumnNames.size > 0) {
       const cascadeMap: Record<string, { ref_filter_param: string; ref_filter_source: string }> = {};
 
-      await Promise.all(refTableNames.map(async (refTable) => {
-        try {
-          const refSysTable = await this.kysely
-            .selectFrom('sys_table')
-            .select('sys_table_id')
-            .where('table_name', '=', refTable)
-            .executeTakeFirst();
-          if (!refSysTable) return;
+      // Every referenced table's own reference columns, in one query. This was two
+      // lookups per referenced table (its sys_table row, then its columns): 14 for an
+      // admission's seven references, paid again whenever the metadata cache expired.
+      let refFkRows: Array<{ table_name: string; column_name: string }> = [];
+      try {
+        refFkRows = await this.kysely
+          .selectFrom('sys_column')
+          .innerJoin('sys_table', 'sys_table.sys_table_id', 'sys_column.sys_table_id')
+          .select(['sys_table.table_name as table_name', 'sys_column.column_name as column_name'])
+          .where('sys_table.table_name', 'in', refTableNames)
+          .where('sys_column.sys_reference_id', 'in', [18, 19])
+          .where('sys_column.is_active', '=', true)
+          .execute() as Array<{ table_name: string; column_name: string }>;
+      } catch {
+        // The dictionary could not be read: no cascading lookups, as before.
+      }
 
-          const refFkCols = await this.kysely
-            .selectFrom('sys_column')
-            .select('column_name')
-            .where('sys_table_id', '=', refSysTable.sys_table_id)
-            .where('sys_reference_id', 'in', [18, 19])
-            .where('is_active', '=', true)
-            .execute();
-
-          for (const refFkCol of refFkCols) {
-            const fkColName = refFkCol.column_name as string;
-            if (ownFkColumnNames.has(fkColName)) {
-              const childCol = columns.find((c: any) => {
-                const t = resolveRef(c);
-                return t === refTable;
-              });
-              if (childCol && childCol.column_name !== fkColName) {
-                cascadeMap[childCol.column_name] = {
-                  ref_filter_param: `filter.${fkColName}`,
-                  ref_filter_source: fkColName,
-                };
-              }
+      for (const refTable of refTableNames) {
+        for (const refFkCol of refFkRows.filter((row) => row.table_name === refTable)) {
+          const fkColName = refFkCol.column_name;
+          if (ownFkColumnNames.has(fkColName)) {
+            const childCol = columns.find((c: any) => {
+              const t = resolveRef(c);
+              return t === refTable;
+            });
+            if (childCol && childCol.column_name !== fkColName) {
+              cascadeMap[childCol.column_name] = {
+                ref_filter_param: `filter.${fkColName}`,
+                ref_filter_source: fkColName,
+              };
             }
           }
-        } catch {
-          // Referenced table not in dictionary — skip
         }
-      }));
+      }
 
       // Two lookups that each name the other as their parent would both wait forever.
       const startable = breakCascadeCycles(
@@ -1592,12 +1589,17 @@ export class BusService {
     const registered = await this.registeredTableNames();
 
     const resolved = new Map<string, Map<string, string>>();
+    // Every parent's identifier columns in one query, not one lookup per reference.
+    const parents = fields
+      .map((field) => this.resolveRefTableName(field, 18))
+      .filter((parent): parent is string => !!parent && registered.has(parent));
+    const parentFieldsByTable = hops < 1 ? new Map<string, string[]>() : await this.refLabelFieldsFor(parents);
     for (const field of fields) {
       const parent = this.resolveRefTableName(field, 18);
       if (!parent || !registered.has(parent) || hops < 1) continue;
       const ids = [...new Set(rows.map((row) => row[field]).filter((v) => v != null && v !== ''))];
       if (!ids.length) continue;
-      const parentFields = await this.resolveRefLabelFields(parent);
+      const parentFields = parentFieldsByTable.get(parent) ?? [];
       if (!parentFields.length) continue;
       const found = await (this.kysely as any)
         .selectFrom(parent)
@@ -1652,30 +1654,44 @@ export class BusService {
   }
 
   private async resolveRefLabelFields(refTableName: string): Promise<string[]> {
-    const cachedFields = this.identifierFieldsCache.get(refTableName);
-    if (cachedFields) {
-      return cachedFields;
+    return (await this.refLabelFieldsFor([refTableName])).get(refTableName) ?? [];
+  }
+
+  /**
+   * The identifier columns of each table named, in seq_no order: cached ones from the
+   * cache, the rest in one query joining sys_column to sys_table. It was two queries
+   * per table (the table's id, then its columns), once per reference column of the
+   * entity being read. Returns its answer rather than leaving it in the cache, so it
+   * still works with CACHE_TTL_IDENTIFIER_FIELDS_MS=0. A table the dictionary does not
+   * have reads as no columns, as before.
+   */
+  private async refLabelFieldsFor(tableNames: string[]): Promise<Map<string, string[]>> {
+    const result = new Map<string, string[]>();
+    const missing: string[] = [];
+    for (const name of new Set(tableNames)) {
+      const cached = this.identifierFieldsCache.get(name);
+      if (cached) result.set(name, cached);
+      else missing.push(name);
     }
+    if (!missing.length) return result;
     try {
-      const sysTable = await this.kysely
-        .selectFrom('sys_table')
-        .select('sys_table_id')
-        .where('table_name', '=', refTableName)
-        .executeTakeFirst();
-      if (!sysTable) return [];
-      const cols = await this.kysely
+      const rows = (await this.kysely
         .selectFrom('sys_column')
-        .select(['column_name', 'seq_no'])
-        .where('sys_table_id', '=', sysTable.sys_table_id)
-        .where('is_identifier', '=', true)
-        .orderBy('seq_no', 'asc')
-        .execute();
-      const fields = cols.map((c: any) => c.column_name);
-      this.identifierFieldsCache.set(refTableName, fields);
-      return fields;
+        .innerJoin('sys_table', 'sys_table.sys_table_id', 'sys_column.sys_table_id')
+        .select(['sys_table.table_name as table_name', 'sys_column.column_name as column_name'])
+        .where('sys_table.table_name', 'in', missing)
+        .where('sys_column.is_identifier', '=', true)
+        .orderBy('sys_column.seq_no', 'asc')
+        .execute()) as Array<{ table_name: string; column_name: string }>;
+      for (const name of missing) {
+        const fields = rows.filter((row) => row.table_name === name).map((row) => row.column_name);
+        this.identifierFieldsCache.set(name, fields);
+        result.set(name, fields);
+      }
     } catch {
-      return [];
+      for (const name of missing) result.set(name, []);
     }
+    return result;
   }
 
   private resolveRefTableName(columnName: string, sysReferenceId: number): string | undefined {

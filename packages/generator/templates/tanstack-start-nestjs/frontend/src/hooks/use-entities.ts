@@ -247,7 +247,9 @@ export function useFormFields(entity: string, options?: { enabled?: boolean }) {
       return apiClient.get<FieldMetadata[]>(`/bus/${entity}/fields/form`);
     },
     staleTime: 30 * 60 * 1000,
-    enabled: options?.enabled ?? true,
+    // No request until the entity is known: an empty name asked for /bus//fields/form,
+    // which the API answers 400 and the console reports as an error.
+    enabled: (options?.enabled ?? true) && !!entity,
   });
 }
 
@@ -258,7 +260,9 @@ export function useGridFields(entity: string, options?: { enabled?: boolean }) {
       return apiClient.get<FieldMetadata[]>(`/bus/${entity}/fields/grid`);
     },
     staleTime: 30 * 60 * 1000,
-    enabled: options?.enabled ?? true,
+    // No request until the entity is known: an empty name asked for /bus//fields/grid,
+    // which the API answers 400 and the console reports as an error.
+    enabled: (options?.enabled ?? true) && !!entity,
   });
 }
 

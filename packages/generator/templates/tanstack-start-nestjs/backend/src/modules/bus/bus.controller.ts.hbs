@@ -156,7 +156,7 @@ export class BusController {
   /**
    * Parse filter parameters from query string
    * Supports format: filter.fieldName=operator:value
-   * Operators: contains, equals, startsWith, endsWith, gt, gte, lt, lte
+   * Operators: contains, equals, startsWith, endsWith, gt, gte, lt, lte, in (comma-separated)
    */
   private parseFilters(rawFilters: Record<string, any>): Record<string, any> {
     const parsed: Record<string, any> = {};
@@ -201,6 +201,21 @@ export class BusController {
             case 'lte':
               parsed[fieldName] = { operator: '<=', value: searchValue };
               break;
+            case 'in': {
+              // `filter.id=in:a,b,c`: the records a page refers to, by id, in one
+              // request. The grid labels its reference columns this way instead of
+              // downloading the first 500 rows of every referenced table, which
+              // missed any record past the 500th.
+              const values = searchValue
+                .split(',')
+                .map((part) => part.trim())
+                .filter(Boolean);
+              if (values.length > 500) {
+                throw new BadRequestException(`filter.${fieldName}=in: takes at most 500 values`);
+              }
+              parsed[fieldName] = { operator: 'in', value: values };
+              break;
+            }
             default:
               // Unknown operator, treat the whole thing as an exact match.
               parsed[fieldName] = { operator: '=', value };

@@ -23,8 +23,10 @@ function loadEnvFiles(): void {
   let dir = __dirname;
   for (let depth = 0; depth < 5; depth++) {
     if (nodeFs.existsSync(nodePath.join(dir, '.env'))) {
+      // The process environment wins, then .env.local, then .env: dotenv never
+      // replaces a variable that is already set, so the local file is read first.
+      loadEnv({ path: nodePath.join(dir, '.env.local') });
       loadEnv({ path: nodePath.join(dir, '.env') });
-      loadEnv({ path: nodePath.join(dir, '.env.local'), override: true });
       return;
     }
     const parent = nodePath.dirname(dir);

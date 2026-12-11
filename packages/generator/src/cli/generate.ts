@@ -27,6 +27,7 @@ import { cliLogger } from "../pipeline/logger-port";
 import { compileRbac } from "../rbac";
 import { compileDashboards, compileReports } from "../reports";
 import { compileRules } from "../rules";
+import { createDbTarget, readEnvFile } from "./setup-env";
 import { runTypeChecks } from "../utils/type-check.js";
 import { compileSagaWorkflows, compileWorkflows } from "../workflows";
 
@@ -163,9 +164,15 @@ async function runSetup(opts: {
     .replace(/[^a-z0-9_]/gi, "")
     .toLowerCase();
 
-  const run = (cmd: string, args: string[], cwd: string, label: string) => {
+  const run = (
+    cmd: string,
+    args: string[],
+    cwd: string,
+    label: string,
+    env: NodeJS.ProcessEnv = process.env
+  ) => {
     log(`   ${label}…`, quiet);
-    const res = spawnSync(cmd, args, { cwd, stdio: quiet ? "pipe" : "inherit", shell: false });
+    const res = spawnSync(cmd, args, { cwd, stdio: quiet ? "pipe" : "inherit", shell: false, env });
     if (res.status !== 0) {
       const stderr = res.stderr?.toString().trim();
       throw new Error(`${label} failed${stderr ? `: ${stderr}` : ""}`);
@@ -235,16 +242,33 @@ async function runSetup(opts: {
     log(`   ✓ LOG_PRETTY=false set in backend/.env`, quiet);
   }
 
+  // The application's own settings, for the steps below that run its scripts. The
+  // generated backend lets the process environment win over backend/.env, as a
+  // twelve-factor service should, and this process carries whatever the caller's
+  // shell or this repository's .env holds — the modelling tool's DATABASE_URL among
+  // them. Passed through, that would migrate and seed the tool's database. So the
+  // application's .env is laid over the inherited environment for these children.
+  const appEnv: NodeJS.ProcessEnv = { ...process.env, ...(await readEnvFile(envPath)) };
+  const appDatabaseUrl = appEnv.DATABASE_URL;
+
   // 4. Create PostgreSQL database if needed
   if (dbType === "postgresql") {
-    log(`\n🗄️  Creating database "${dbName}"…`, quiet);
-    const createDb = spawnSync("createdb", [dbName], { stdio: "pipe" });
+    // The database, server and account the application will use, from its
+    // DATABASE_URL. `createdb <project name>` connected over the local socket as
+    // the shell's user ("role root does not exist") and named a database the
+    // application never uses (hospital_management_system for a URL ending /hospital).
+    const target = createDbTarget(appDatabaseUrl, dbName);
+    log(`\n🗄️  Creating database "${target.name}"…`, quiet);
+    const createDb = spawnSync("createdb", [...target.args, target.name], {
+      stdio: "pipe",
+      env: { ...process.env, ...target.env },
+    });
     if (createDb.status === 0) {
-      log(`   ✓ Database "${dbName}" created`, quiet);
+      log(`   ✓ Database "${target.name}" created`, quiet);
     } else {
       const msg = createDb.stderr?.toString() ?? "";
       if (msg.includes("already exists")) {
-        log(`   ✓ Database "${dbName}" already exists`, quiet);
+        log(`   ✓ Database "${target.name}" already exists`, quiet);
       } else {
         // Non-fatal — user may be using DATABASE_URL or remote DB
         console.warn(
@@ -256,11 +280,11 @@ async function runSetup(opts: {
 
   // 4. Run migrations
   log("\n🔄 Running migrations…", quiet);
-  run(pm, ["run", "migrate"], backendDir, "migrate");
+  run(pm, ["run", "migrate"], backendDir, "migrate", appEnv);
 
   // 5. Run seeds
   log("\n🌱 Running seeds…", quiet);
-  run(pm, ["run", "seed"], backendDir, "seed");
+  run(pm, ["run", "seed"], backendDir, "seed", appEnv);
 
   // 6. Install frontend deps separately if it has its own package.json
   try {

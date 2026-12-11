@@ -9,8 +9,9 @@
 # in .app.pids, which is what stop.sh reads — it stops only what this script started.
 #
 # The database is the one in backend/.env (DATABASE_URL); the API reads that file
-# itself. Variables set in the calling shell win, e.g. THROTTLE_LIMIT=1000000 for a
-# test run that writes more than the default 1000 requests a minute.
+# itself. Variables set in the calling shell win over the file, e.g. THROTTLE_LIMIT=1000000
+# for a test run that writes more than the default 1000 requests a minute. A shell
+# DATABASE_URL that differs from the file's is reported before anything is migrated.
 set -euo pipefail
 
 cd "$(dirname "$0")"
@@ -47,6 +48,18 @@ if [ ! -d node_modules ]; then
   log "installing dependencies (bun install)"
   bun install
 fi
+
+# Which database this run uses, said out loud. The API, the migrations and the seed
+# all let a variable set in the calling shell win over backend/.env, so a
+# DATABASE_URL left exported for another project would be used here. Say so before
+# migrating into it. The password is never printed.
+file_db="$(sed -n -E 's/^DATABASE_URL=["]?([^"]*)["]?$/\1/p' backend/.env 2>/dev/null | tail -n 1 || true)"
+target_db="${DATABASE_URL:-$file_db}"
+redact() { printf '%s' "$1" | sed -E 's#(://[^:/@]*):[^@]*@#\1:***@#'; }
+if [ -n "${DATABASE_URL:-}" ] && [ -n "$file_db" ] && [ "$DATABASE_URL" != "$file_db" ]; then
+  log "warning: DATABASE_URL from your shell ($(redact "$DATABASE_URL")) is not the one in backend/.env ($(redact "$file_db")); using the shell's. Unset it to use backend/.env."
+fi
+[ -n "$target_db" ] && log "database: $(redact "$target_db")"
 
 log "migrating the database and loading the seed data"
 (cd backend && bun run migrate) || fail "migration failed — is DATABASE_URL in backend/.env reachable?"

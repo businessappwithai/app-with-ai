@@ -21,9 +21,15 @@ import { config } from 'dotenv';
 
 import { getLogger } from './common/logging/logger.service';
 
-// Load .env from backend root (parent of src/) regardless of cwd
-config({ path: path.join(__dirname, '..', '.env'), override: true });
-config({ path: path.join(__dirname, '..', '.env.local'), override: true });
+// Process environment first, then .env.local, then .env, as main.ts reads them.
+// `override: true` here made the file win over the shell: once this module was
+// imported, PORT, DATABASE_URL, LOG_LEVEL, CORS_ORIGIN and every CACHE_TTL_* set
+// by the caller (start.sh, a test runner, compose) were replaced by the file's
+// value, so `CACHE_TTL_LIFECYCLE_MS=0 ./start.sh` did nothing, and a second API
+// started with PORT=4011 still bound 4001. dotenv never replaces a variable that
+// is already set, so loading .env.local before .env gives it the precedence it had.
+config({ path: path.join(__dirname, '..', '.env.local') });
+config({ path: path.join(__dirname, '..', '.env') });
 
 // A script's console output is its report to the person running it, and stays.
 // What it also does is name each outcome as a log event, so a migration that
