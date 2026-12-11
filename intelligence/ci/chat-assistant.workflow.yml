@@ -6,7 +6,7 @@ on:
   pull_request:
     paths: ["intelligence/**"]
 env:
-  BUN_VERSION: "1.4.6"
+  BUN_VERSION: "1.4.5"
 jobs:
   assistant:
     runs-on: ubuntu-latest

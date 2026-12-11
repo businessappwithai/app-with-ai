@@ -1,6 +1,6 @@
 # The assistant: the chat front door to the generated application and the
 # reporting platform. Built for its URL prefix; see vite.config.ts.
-FROM oven/bun:1.4.6 AS build
+FROM oven/bun:1.4.5 AS build
 WORKDIR /srv
 COPY package.json bun.lock ./
 RUN bun install --frozen-lockfile --ignore-scripts
@@ -9,7 +9,7 @@ ARG CHAT_BASE_PATH=/chat
 ENV CHAT_BASE_PATH=${CHAT_BASE_PATH}
 RUN bun run build
 
-FROM oven/bun:1.4.6
+FROM oven/bun:1.4.5
 WORKDIR /srv
 ENV NODE_ENV=production \
     PORT=4200 \

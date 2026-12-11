@@ -62,7 +62,7 @@ bun run build:wasm-runtime -- --check && bun run build:fullstack-browser --check
  && bun run build:wasm-browser -- --check && bun run build:language-tools --check && bun run build:viewers --check
 ```
 
-If `--check` says the runtime differs from CI's, rebuild in `oven/bun:1.4.6`, not locally. A formatting-only edit also stales them. Editing `templates/wasm/**` needs `bun run build:wasm-runtime` — that is a source rebuild, not a reason to run the WASM stack.
+If `--check` says the runtime differs from CI's, rebuild in `oven/bun:1.4.5`, not locally. A formatting-only edit also stales them. Editing `templates/wasm/**` needs `bun run build:wasm-runtime` — that is a source rebuild, not a reason to run the WASM stack.
 
 ## What a rule becomes in the app
 

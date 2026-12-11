@@ -24,7 +24,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 
 import { join } from "node:path";
 
 const here = import.meta.dir;
-const PINNED_BUN = "1.4.6";
+const PINNED_BUN = "1.4.5";
 
 const args = process.argv.slice(2);
 const option = (flag: string, fallback: string) => {

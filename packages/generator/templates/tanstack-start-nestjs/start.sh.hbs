@@ -26,7 +26,7 @@ FRONTEND_WAIT="${FRONTEND_WAIT:-240}"
 log() { echo "[$NAME] $*"; }
 fail() { echo "[$NAME] $*" >&2; exit 1; }
 
-command -v bun >/dev/null 2>&1 || fail "bun is not on PATH — install Bun 1.4.6 first."
+command -v bun >/dev/null 2>&1 || fail "bun is not on PATH — install Bun 1.4.5 first."
 command -v curl >/dev/null 2>&1 || fail "curl is not on PATH; it is how this script knows a server is up."
 
 alive() { [ -n "${1:-}" ] && kill -0 "$1" 2>/dev/null; }

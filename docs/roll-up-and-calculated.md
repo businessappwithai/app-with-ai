@@ -350,7 +350,7 @@ In `bus.service.ts.hbs`:
 4. **NestJS front end:** shared module, rollup hook, form, grid, invalidation.
 5. **Browser stack**, then `build:wasm-runtime`.
 6. **Manual and skills, tests, fixture.**
-7. **Rebuild the five committed bundles** with Bun 1.4.6 on linux-x64 (in docker if `--check`
+7. **Rebuild the five committed bundles** with Bun 1.4.5 on linux-x64 (in docker if `--check`
    reports a different runtime). The checker is inlined in all five. Then run `sync:common`.
 8. **Regenerate the active project**
    `packages/web/generated/proj_1793092671630_17aoi4dli`, as CLAUDE.md requires.
