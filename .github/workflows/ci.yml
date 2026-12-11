@@ -129,6 +129,13 @@ jobs:
       - name: The viewer bundle is current
         run: bun run build:viewers --check
 
+      # The published site serves a committed copy of the stack templates to
+      # run-real-stack.html. A copy one template behind stops the pipeline in
+      # the tab part-way, which the browser-stack job reports only as a
+      # three-minute timeout. Plain JSON of text files: the same bytes anywhere.
+      - name: The site's stack templates are current
+        run: bun run build:stack-templates --check
+
       # website/llmtext/ is what a language model reads instead of this repository. Its
       # claims about the checker are prose, so they rot in the one direction
       # nobody notices: a renamed diagnostic, a repair that stopped being

@@ -9,9 +9,12 @@
  * sometimes boots a WebContainer should not carry that in its JavaScript.
  *
  * So they are written as one JSON file the page fetches, on the same origin, the
- * way `vendor:pglite` puts PostgreSQL there. Gitignored for the same reason: it
- * is a copy of files already in this repository, and checking in a second copy
- * is how the two of them start to differ.
+ * way `vendor:pglite` puts PostgreSQL there. The copy beside the guide is
+ * gitignored. The published site serves a second, committed one
+ * (`website/assets/vendor/stack-templates.json`), and nothing wrote it: it fell
+ * a template behind (no `delegate.controller.ts.hbs`), the pipeline in the tab
+ * stopped part-way, and "assembling the real stack in a tab" timed out in CI.
+ * This script writes both, and `--check` holds both.
  *
  *   bun run build:stack-templates
  *   bun run build:stack-templates --check    # fail if the copy is stale
@@ -22,7 +25,10 @@ import { join, relative, resolve } from "node:path";
 
 const ROOT = resolve(import.meta.dir, "..");
 const TEMPLATES = join(ROOT, "packages/generator/templates");
-const TARGET = join(ROOT, "website/html/assets/stack-templates.json");
+const TARGETS = [
+  join(ROOT, "website/html/assets/stack-templates.json"),
+  join(ROOT, "website/assets/vendor/stack-templates.json"),
+];
 
 /** What a generated application needs. `wasm/` is inlined elsewhere. */
 const INCLUDE = ["tanstack-start-nestjs", "common", "wasm-overlay"];
@@ -57,16 +63,26 @@ const json = `${JSON.stringify(files, null, 0)}\n`;
 const bytes = Buffer.byteLength(json);
 
 if (process.argv.includes("--check")) {
-  const existing = await readFile(TARGET, "utf-8").catch(() => "");
-  if (existing !== json) {
-    console.error(`${relative(ROOT, TARGET)} is out of date.\nRun: bun run build:stack-templates`);
+  let stale = false;
+  for (const target of TARGETS) {
+    const existing = await readFile(target, "utf-8").catch(() => "");
+    if (existing !== json) {
+      console.error(`${relative(ROOT, target)} is out of date.`);
+      stale = true;
+    } else {
+      console.log(`\u2713 ${relative(ROOT, target)} is up to date`);
+    }
+  }
+  if (stale) {
+    console.error("Run: bun run build:stack-templates");
     process.exit(1);
   }
-  console.log(`\u2713 ${relative(ROOT, TARGET)} is up to date`);
 } else {
-  await writeFile(TARGET, json, "utf-8");
-  console.log(
-    `\u2713 wrote ${Object.keys(files).length} templates (${(bytes / 1048576).toFixed(1)}MB) ` +
-      `to ${relative(ROOT, TARGET)}${skipped ? `, skipping ${skipped} binary files` : ""}`
-  );
+  for (const target of TARGETS) {
+    await writeFile(target, json, "utf-8");
+    console.log(
+      `\u2713 wrote ${Object.keys(files).length} templates (${(bytes / 1048576).toFixed(1)}MB) ` +
+        `to ${relative(ROOT, target)}${skipped ? `, skipping ${skipped} binary files` : ""}`
+    );
+  }
 }

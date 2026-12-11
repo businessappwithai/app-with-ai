@@ -197,7 +197,7 @@ The active generated project is `packages/web/generated/proj_1793092671630_17aoi
 | `bun run build:viewers` | Rebuild `website/viewers/eml-model.js` (the model viewers' reader) |
 | `bun run test:llmtext` | Hold `website/llmtext/llms.txt` to what the checker, the fixer and the dictionary actually do, its examples to 0 errors and 0 warnings, and `website/llmtext/` to holding the controller and its named chunks and nothing else |
 | `bun run vendor:pglite` | Put PGlite beside `html/` (the wasm E2E job needs it) |
-| `bun run build:stack-templates` | Put the stack templates beside `run-real-stack.html` |
+| `bun run build:stack-templates` | Put the stack templates beside `run-real-stack.html`, and refresh the site's committed copy (`website/assets/vendor/stack-templates.json`); `--check` holds both |
 
 **Run a single test:**
 ```bash
