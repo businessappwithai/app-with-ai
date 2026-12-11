@@ -8,7 +8,7 @@
  * Auto-generated component
  */
 
-import { useQueries } from "@tanstack/react-query";
+import { keepPreviousData, useQueries } from "@tanstack/react-query";
 import {
   type ColumnDef,
   type ColumnFiltersState,
@@ -376,27 +376,56 @@ export function DynamicTable({
   // each referenced table once: passing the same queryKey twice to useQueries
   // makes React Query drop the duplicate and warn, leaving a result slot that
   // does not line up with the field it was meant for.
+  //
+  // Only the records this page refers to are asked for, by id (`filter.id=in:…`).
+  // Reading the first 500 rows of every referenced table instead cost a full list
+  // per reference column on every page, and a row whose parent was not among the
+  // first 500 showed no label at all. An endpoint that is not a /bus list keeps the
+  // old request, since it may not take the filter.
   const lookupSources = useMemo(() => {
     const byTable = new Map<
       string,
-      { field: (typeof lookupFieldDefs)[number]; endpoint: string }
+      { field: (typeof lookupFieldDefs)[number]; endpoint: string; ids: Set<string> }
     >();
-    for (const { field } of lookupQueries) {
+    for (const { field, uniqueIds } of lookupQueries) {
       const refTable = lookupKey(field);
-      if (byTable.has(refTable)) continue;
+      const existing = byTable.get(refTable);
+      if (existing) {
+        for (const id of uniqueIds) existing.ids.add(id);
+        continue;
+      }
       const entity = (field.ref_table_name ?? "").replace(/^bus_/, "");
-      byTable.set(refTable, { field, endpoint: field.ref_endpoint ?? `/bus/${entity}` });
+      byTable.set(refTable, {
+        field,
+        endpoint: field.ref_endpoint ?? `/bus/${entity}`,
+        ids: new Set(uniqueIds),
+      });
     }
-    return Array.from(byTable.entries()).map(([refTable, v]) => ({ refTable, ...v }));
+    return Array.from(byTable.entries()).map(([refTable, v]) => ({
+      refTable,
+      field: v.field,
+      endpoint: v.endpoint,
+      ids: Array.from(v.ids).sort(),
+    }));
   }, [lookupQueries]);
 
   const lookupResults = useQueries({
-    queries: lookupSources.map(({ refTable, endpoint }) => ({
-      queryKey: ["lookup", refTable, endpoint],
-      queryFn: () =>
-        apiClient.get<PaginatedResponse<Record<string, unknown>>>(endpoint, { limit: 500 }),
-      staleTime: 60_000,
-    })),
+    queries: lookupSources.map(({ refTable, endpoint, field, ids }) => {
+      const byId = endpoint.startsWith("/bus/") && ids.length > 0 && ids.length <= 500;
+      const idField = field.ref_id_field ?? "id";
+      return {
+        queryKey: ["lookup", refTable, endpoint, byId ? ids.join(",") : "all"],
+        queryFn: () =>
+          apiClient.get<PaginatedResponse<Record<string, unknown>>>(
+            endpoint,
+            byId
+              ? { [`filter.${idField}`]: `in:${ids.join(",")}`, limit: ids.length }
+              : { limit: 500 }
+          ),
+        staleTime: 60_000,
+        placeholderData: keepPreviousData,
+      };
+    }),
   });
 
   // Build a lookup map: { refTableName: { id: displayName } }

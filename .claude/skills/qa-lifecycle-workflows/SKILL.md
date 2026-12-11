@@ -14,18 +14,23 @@ This skill is the runbook.
 
 ## Before you start
 
-You need a generated application running. If one is not already up:
+You need a generated application running, **locally, on Bun and PostgreSQL**: the real NestJS +
+TanStack stack. Never the WASM/browser stack (`bun run wasm …`, `--standalone`) unless the user
+names it for this task. The order is **local first, then docker compose**, and WASM only on request.
 
 ```bash
-bun run wasm generate -i <model.eml.mmd> -o /tmp/test-app --force
-cd /tmp/test-app
-bun install
-bun run dev
-# frontend on :4000, backend on :4001
-# Sign in: admin@admin.com / (password the seed printed)
+bun packages/generator/src/cli/generate.ts generate \
+  -i <model.eml.mmd> -o ../<app> --force \
+  --database-url postgresql://<user>:<pass>@127.0.0.1:5432/<db> --records-per-entity 25
+cd ../<app> && THROTTLE_LIMIT=1000000 ./start.sh   # backend :4001, frontend :4000
+# Sign in: admin@admin.com / admin123.  ./stop.sh to stop it.
 ```
 
-Or use the `generate-and-run-app` skill to do this for you.
+The database needs `pgvector`. Or use the `generate-and-run-app` skill to do this for you.
+
+Once it passes locally, the same project under docker compose is the second pass:
+`docker compose up --build -d`, then `docker compose --profile test run --rm e2e` (see
+`qa-app-with-ai` for the reporting side).
 
 For the modelling tool's editor tests, just `bun run dev` from the repo root
 (http://localhost:3000).
@@ -175,16 +180,23 @@ For each workflow with `ENTER:<STATE>`:
 2. As an ungranted role → button absent or 403 `TRANSITION_FORBIDDEN`
 3. Reopen → only administrator (unless grant says otherwise)
 
-## Phase 6: WASM Browser Stack
+## Phase 6: docker compose
+
+Run the same generated project under docker compose after the local phases pass:
 
 ```bash
-bun run vendor:pglite
-bun run build:stack-templates
-bun run test:wasm
+cd ../<app>
+docker compose up --build -d
+docker compose --profile test run --rm e2e     # 05, 06, 06b, 06c, 15 … against the containers
+docker compose run --rm e2e-ui                 # record action buttons, rules & workflows editor
+docker compose down -v
 ```
 
-Chapter 09 in `tests/e2e/wasm/browser.e2e.spec.ts` covers workflow state
-machines and access control in the browser stack.
+### WASM browser stack — only when the user asks for it
+
+Skip it unless the user names the WASM or browser build for this task. Then:
+`bun run vendor:pglite && bun run build:stack-templates && bun run test:wasm` (chapter 09 of
+`tests/e2e/wasm/browser.e2e.spec.ts` covers state machines and access control there).
 
 ## Reporting
 
@@ -195,7 +207,8 @@ After running all phases, summarise:
 - **Editor E2E (generated):** specs 12, 15 — pass/fail
 - **Generated app suites:** 05, 06, 06b, 06c, 15 — pass/fail (both runs)
 - **Manual walkthrough:** each entity's lifecycle: pass/fail with notes
-- **WASM:** chapter 09 — pass/fail
+- **docker compose:** e2e and e2e-ui — pass/fail (or not run, and why)
+- **WASM:** only if the user asked for it — chapter 09 pass/fail
 
 If any phase fails, report the specific assertion, the suite, and whether the
 failure is in rules, workflows, lifecycle, RBAC, or the two-transaction pattern.

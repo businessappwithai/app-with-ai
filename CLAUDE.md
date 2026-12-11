@@ -526,6 +526,24 @@ guard checked access against a table nothing declares. Both templates now carry
 `MODEL_TABLES` and prefer an exact match before singularizing. Held by
 `templates/__tests__/model-table-names.test.ts`.
 
+### Three things in the generated app that look harmless to undo
+
+- **`optimizeDeps` lives under `routers.client.vite`, never top-level `vite`** (`frontend/app.config.ts.hbs`).
+  TanStack Start 1.97 merges top-level `vite` into all four vinxi routers, so the browser dependency
+  optimiser ran four times in one esbuild process and was OOM-killed at 13 GB; under the client
+  router it peaks at 3.3 GB.
+- **The process environment wins over `.env`.** Backend entry points load `.env.local` then `.env`
+  with no `override` (dotenv never overwrites a set variable). With `override: true` in
+  `better-auth.ts`, `PORT=4011 bun run start` bound 4001 and every `CACHE_TTL_*`/`LOG_LEVEL` set in a
+  shell was ignored. The generator's own `runSetup` therefore passes `backend/.env` over its
+  inherited environment explicitly (`cli/setup-env.ts`).
+- **A grid resolves labels by id, not by `limit=500`.** `GET /bus/:e?filter.id=in:a,b,c` (at most
+  500 values) is what `dynamic-table.tsx` sends per referenced table; the old full-list read gave
+  no label to a parent past its table's first 500 rows. `bus.service` reads identifier columns for
+  all referenced tables in one join (`refLabelFieldsFor`) — per-table lookups were an N+1 on every
+  cold metadata cache. `scripts/qa/sql-profile-requests.ts` measures statements per request
+  (`docs/qa-reports/qa-findings-log-hospital-2026-12-11.md`).
+
 ### The generated suites vary what a model's constraints make unique, and repair what its rules reconcile
 
 Three things the shipping model needed of `tests/harness/`, each of which failed whole suites

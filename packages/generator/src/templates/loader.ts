@@ -945,8 +945,18 @@ export class TemplateLoader {
         if (n === "address" || n === "street_address")
           return `${(i + 1) * 100} ${pick(["Main St", "Oak Ave", "Elm Dr", "Park Blvd", "Cedar Ln"])}, ${pick(["New York", "Los Angeles", "Chicago", "Houston", "Phoenix"])}`;
         if (n === "city") return pick(["New York", "Los Angeles", "Chicago", "Houston", "Phoenix"]);
-        if (n === "phone" || n === "phone_number" || n === "mobile")
-          return `555-${String(1000 + i * 101).padStart(4, "0")}`;
+        // A phone-like column is a phone number, however the model spells it. A
+        // patient's contact_number and emergency_contact_number fell through to the
+        // `_number` code below and both read "PAT-0001", as did the record number.
+        // The offset comes from the column's name, so two phone columns on one row
+        // differ from each other.
+        if (/(^|_)(phone|mobile|fax|telephone)(_|$)/.test(n) || n.endsWith("contact_number")) {
+          let offset = 0;
+          for (const ch of n) offset = (offset * 31 + ch.charCodeAt(0)) % 9000;
+          return `555-${String(1000 + ((offset + i * 101) % 9000)).padStart(4, "0")}`;
+        }
+        // Above the `_number` codes, or it is never reached.
+        if (n === "room_number") return `10${i + 1}`;
         if (n === "description" || n === "notes" || n === "bio") return `Description ${i + 1}`;
         if (n === "title") return `Title ${i + 1}`;
         if (n === "code" || n === "reference_code") return `CODE-${String(i + 1).padStart(3, "0")}`;
@@ -959,17 +969,27 @@ export class TemplateLoader {
           n === "sku" ||
           n === "barcode"
         ) {
+          const stem = n.replace(/_number$|_no$|_id$/, "");
           const prefix = entityName
             ? entityName.substring(0, 3).toUpperCase()
-            : (fieldName ?? "")
-                .replace(/_number$|_no$|_id$/, "")
-                .substring(0, 3)
-                .toUpperCase() || "REF";
-          return `${prefix}-${String(i + 1).padStart(4, "0")}`;
+            : stem.substring(0, 3).toUpperCase() || "REF";
+          // The column's initials keep codes on one row apart: a patient's
+          // medical_record_number, abha_number and policy_number were all
+          // "PAT-0001". Now they read PAT-MRN-0001, PAT-AN-0001 and PAT-PN-0001.
+          const initials = entityName
+            ? n
+                .split("_")
+                .filter(Boolean)
+                .map((word) => word.charAt(0))
+                .join("")
+                .toUpperCase()
+                .slice(0, 4)
+            : "";
+          const serial = String(i + 1).padStart(4, "0");
+          return initials ? `${prefix}-${initials}-${serial}` : `${prefix}-${serial}`;
         }
         if (n === "score" || n === "grade_value") return String(70 + i * 5);
         if (n === "capacity" || n === "max_students") return String(20 + i * 5);
-        if (n === "room_number") return `10${i + 1}`;
         if (n === "year" || n === "academic_year") return String(2024 + i);
         if (n === "section") return String.fromCharCode(65 + i); // A, B, C, D
         // Fields outside the vocabulary above all fell back to the identical

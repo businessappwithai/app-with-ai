@@ -309,11 +309,15 @@ export function useBusEntityLevel(entityName: string) {
         queryKey: ["bus-form-fields", entityName],
         queryFn: () => apiClient.get<FieldMetadata[]>(`/bus/${entityName}/fields/form`),
         staleTime: 5 * 60 * 1000,
+        // Not before the window has resolved its entity (see use-entities.ts).
+        enabled: !!entityName,
       },
       {
         queryKey: ["bus-grid-fields", entityName],
         queryFn: () => apiClient.get<FieldMetadata[]>(`/bus/${entityName}/fields/grid`),
         staleTime: 5 * 60 * 1000,
+        // Not before the window has resolved its entity (see use-entities.ts).
+        enabled: !!entityName,
       },
     ],
   });
@@ -393,7 +397,8 @@ export function useBusEntityLevel(entityName: string) {
   }, [tablesKnown, entityName]);
 
   const windowLoading = local ? false : windowsQuery.isLoading || tablesQuery.isLoading;
-  const isLoading = formQuery.isLoading || gridQuery.isLoading || windowLoading;
+  // An entity not resolved yet is still loading: its field queries wait for it.
+  const isLoading = !entityName || formQuery.isLoading || gridQuery.isLoading || windowLoading;
 
   const formFields: FieldMetadata[] = (formQuery.data as FieldMetadata[]) ?? [];
   const gridFields: FieldMetadata[] = (gridQuery.data as FieldMetadata[]) ?? [];

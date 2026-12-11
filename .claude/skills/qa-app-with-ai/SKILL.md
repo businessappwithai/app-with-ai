@@ -10,6 +10,11 @@ buttons. This skill holds the other half of a generated project: **CRUD on the
 application** and **reports on the reporting platform**, and that the two read
 the same data. Run both skills for a full pass.
 
+**Where it runs, in this order:** locally first (the NestJS + TanStack stack on Bun and a local
+PostgreSQL, started with the project's `./start.sh`; see `generate-and-run-app`), then under
+docker compose as described below. Never the WASM/browser stack (`bun run wasm …`,
+`--standalone`, the in-tab reporting preview) unless the user names it for this task.
+
 ## What is under test
 
 | | Application | Enterprise Reporting |
