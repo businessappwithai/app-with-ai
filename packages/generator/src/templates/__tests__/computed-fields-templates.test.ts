@@ -57,6 +57,11 @@ describe("the API serves the definition and never stores the value", () => {
     const sys = read(`${BACKEND}/modules/sys/sys.service.ts.hbs`);
     expect(sys).toContain("computedExpressionError(kind, expression)");
     expect(sys).toContain("computeOrder(next)");
+    // A rollup is judged as the checker judges it (EML180-EML185), against the
+    // dictionary: before, only the child table and column had to exist, and a
+    // sum of a text column or a count of an unrelated table was saved.
+    expect(sys).toContain("errors.push(...(await this.rollupErrors(tableId, expression)))");
+    expect(sys).toContain("rollupProblems(expression, parentName, child");
     expect(sys).toContain("A stored column cannot become a computed one");
     expect(sys).toContain("A computed column cannot become a stored one");
     // A computed column has no table column: no ALTER TABLE for one.

@@ -6338,9 +6338,9 @@ var appwithai_language_default = {
           "days(@due_on@, @opened_on@)"
         ]
       },
-      oneReading: "language/field-compute.ts parses and evaluates both. The checker validates with it; the generated NestJS application carries a byte-identical copy (templates/common/field-compute.ts) - the front end computes with it, the API only parses an administrator's edit and strips values from a write - and the browser stack its JavaScript twin (templates/wasm/server/lib/field-compute.js), held to the same cases by a parity test.",
+      oneReading: "language/field-compute.ts parses and evaluates both, and judges a rollup against its child (rollupProblems, EML180-EML185). The checker validates with it; the generated NestJS application carries a byte-identical copy (templates/common/field-compute.ts) - the front end computes with it, the API judges an administrator's edit with it and strips values from a write - and the browser stack its JavaScript twin (templates/wasm/server/lib/field-compute.js), held to the same cases by a parity test.",
       noStorage: "No table column, no seed value, no default. The API drops a computed value from every write and refuses to filter or sort by one (400, details.code COMPUTED_FIELD_NOT_QUERYABLE). The field is read-only on every form; a rollup is on the form only, never in a list, which does not load child rows. Reports, rules, workflows and the chat assistant read records through the database or the API and cannot see the value.",
-      administration: "The definition lives in the dictionary, so an administrator changes it in the Column window without regenerating; the API refuses an expression that does not parse, names a column or a child table the dictionary lacks, or closes a circle. A stored column cannot be turned into a computed one, nor back; a new computed column is created as one, with no DDL.",
+      administration: "The definition lives in the dictionary, so an administrator changes it in the Column window without regenerating. The API refuses what the checker refuses: a formula that does not parse, reads a column the table lacks or closes a circle (EML190-EML192), and a rollup with any of EML180-EML185 - a child not linked to the table, an aggregate the child column cannot take, an ambiguous or wrong via, a where reading a column the child lacks, a rollup of a rollup - judged by rollupProblems in language/field-compute.ts, the function the checker calls, against the dictionary. A stored column cannot be turned into a computed one, nor back; a new computed column is created as one, with no DDL.",
       checkerCodes: {
         EML180: "error - a rollup that does not parse.",
         EML181: "error - the rollup's child is not declared, or has no foreign key to the entity.",
@@ -23610,6 +23610,91 @@ function formulaResultKind(node) {
 function isComputed(field) {
   return !!field && (field.computed_kind === "rollup" || field.computed_kind === "calculated");
 }
+function snakeCase2(name) {
+  return name.replace(/([a-z0-9])([A-Z])/g, "$1_$2").replace(/([A-Z]+)([A-Z][a-z])/g, "$1_$2").toLowerCase();
+}
+function rollupProblems(source, parent, child, childName) {
+  const parsed = parseRollup(source);
+  if (!parsed.ok) {
+    return [
+      {
+        code: "EML180",
+        message: `does not parse — ${parsed.error}`,
+        hint: "Write sum(Child.column), avg(…), min(…), max(…) or count(Child); add `via link_column` inside the brackets when the child has two keys to this entity, and `where @column@=value` after them."
+      }
+    ];
+  }
+  const rollup = parsed.rollup;
+  const name = childName ?? rollup.child;
+  const snake = snakeCase2(parent).replace(/^bus_/, "");
+  const links = child ? child.columns.filter((c) => c.reference && (c.name === `${snake}_id` || c.name.startsWith(`${snake}_`))) : [];
+  if (!child || !links.length && !rollup.via && !child.lineItem) {
+    return [
+      {
+        code: "EML181",
+        message: child ? `rolls up ${name}, which has no foreign key to ${parent}.` : `rolls up "${name}", which is not declared.`,
+        hint: `A rollup reads the child rows of the open ${parent}: name an entity with a \`${snake}_id FK\` column.`
+      }
+    ];
+  }
+  const problems = [];
+  if (rollup.via) {
+    const via = child.columns.find((c) => c.name === rollup.via);
+    if (!via || !via.reference) {
+      problems.push({
+        code: "EML183",
+        message: `links on ${name}.${rollup.via}, which is not a foreign key of ${name}.`,
+        hint: `Name one of ${name}'s FK columns to ${parent}${links.length ? `: ${links.map((l) => l.name).join(", ")}` : ""}.`
+      });
+    }
+  } else if (links.length > 1 && !child.lineItem) {
+    problems.push({
+      code: "EML183",
+      message: `cannot tell which of ${name}'s keys links it to ${parent}: ${links.map((l) => l.name).join(", ")}.`,
+      hint: `Name it inside the brackets: ${rollup.fn}(${name}${rollup.column ? `.${rollup.column}` : ""} via ${links[0]?.name}).`
+    });
+  }
+  const names = new Set(child.columns.map((c) => c.name));
+  if (rollup.column) {
+    const column = child.columns.find((c) => c.name === rollup.column);
+    if (!column) {
+      problems.push({
+        code: "EML182",
+        message: `aggregates ${name}.${rollup.column}, which ${name} does not declare.`,
+        hint: `Columns of ${name}: ${[...names].join(", ")}.`
+      });
+    } else if ((rollup.fn === "sum" || rollup.fn === "avg") && column.kind !== "number") {
+      problems.push({
+        code: "EML182",
+        message: `takes ${rollup.fn}() of ${name}.${rollup.column}, which is ${column.rawType ? `${column.rawType}, ` : ""}not a number.`,
+        hint: "sum and avg add numbers. count() counts any column; min and max also order dates."
+      });
+    } else if ((rollup.fn === "min" || rollup.fn === "max") && column.kind === "other") {
+      problems.push({
+        code: "EML182",
+        message: `takes ${rollup.fn}() of ${name}.${rollup.column}${column.rawType ? `, which is ${column.rawType}` : ""}: min and max order numbers and dates.`
+      });
+    } else if (column.computed === "rollup") {
+      problems.push({
+        code: "EML185",
+        message: `rolls up ${name}.${rollup.column}, which is itself a rollup.`,
+        hint: "A rollup reads the child rows the screen already lists; their own rollups are not loaded with them. A calculated child column is fine."
+      });
+    }
+  }
+  if (rollup.where) {
+    const logic = parseLogic(rollup.where);
+    const unknown = logic.ok ? logic.logic.variables.filter((v) => !names.has(v)) : [];
+    if (!logic.ok || unknown.length) {
+      problems.push({
+        code: "EML184",
+        message: `where: ${logic.ok ? `reads @${unknown[0]}@, which ${name} does not declare` : `does not parse — ${logic.error}`}.`,
+        hint: `The condition is field logic read against each ${name} row: @column@=value, joined by & and |.`
+      });
+    }
+  }
+  return problems;
+}
 function computeOrder(fields) {
   const computed = fields.filter(isComputed);
   const byName = new Map(computed.map((f) => [f.column_name, f]));
@@ -26465,73 +26550,27 @@ class CheckEngine {
       const where = `%%field ${d.entity}.${d.column} ${d.kind}:`;
       if (d.kind === "rollup") {
         const parsed = parseRollup(d.expression);
-        if (!parsed.ok) {
-          this.error("EML180", `${where} does not parse — ${parsed.error}`, {
+        const named = parsed.ok ? entityByName.get(parsed.rollup.child) : undefined;
+        const problems = rollupProblems(d.expression, d.entity, named ? {
+          lineItem: parsed.ok && parentOf.get(parsed.rollup.child) === d.entity,
+          columns: named.attributes.map((a) => ({
+            name: a.name,
+            kind: numeric(a) ? "number" : dated(a) ? "date" : "other",
+            reference: !!a.isForeignKey,
+            computed: computed.get(`${named.name}.${a.name}`)?.kind ?? null,
+            rawType: a.rawType
+          }))
+        } : null);
+        for (const problem of problems) {
+          this.error(problem.code, `${where} ${problem.message}`, {
             line: d.lineNo,
-            hint: "Write sum(Child.column), avg(…), min(…), max(…) or count(Child); add `via link_column` inside the brackets when the child has two keys to this entity, and `where @column@=value` after them.",
-            context: d.expression
+            ...problem.hint ? { hint: problem.hint } : {},
+            ...problem.code === "EML180" ? { context: d.expression } : {}
           });
-          continue;
         }
+        if (!parsed.ok || problems.some((p) => p.code === "EML181"))
+          continue;
         const rollup = parsed.rollup;
-        const child = entityByName.get(rollup.child);
-        const snake = d.entity.replace(/([a-z0-9])([A-Z])/g, "$1_$2").replace(/([A-Z]+)([A-Z][a-z])/g, "$1_$2").toLowerCase();
-        const links = child ? child.attributes.filter((a) => a.isForeignKey && (a.name === `${snake}_id` || a.name.startsWith(`${snake}_`))) : [];
-        if (!child || !links.length && !rollup.via && parentOf.get(rollup.child) !== d.entity) {
-          this.error("EML181", child ? `${where} rolls up ${rollup.child}, which has no foreign key to ${d.entity}.` : `${where} rolls up "${rollup.child}", which is not declared.`, {
-            line: d.lineNo,
-            hint: `A rollup reads the child rows of the open ${d.entity}: name an entity with a \`${this.entityToFkName(d.entity)} FK\` column.`
-          });
-          continue;
-        }
-        if (rollup.via) {
-          const via = child.attributes.find((a) => a.name === rollup.via);
-          if (!via || !via.isForeignKey) {
-            this.error("EML183", `${where} links on ${rollup.child}.${rollup.via}, which is not a foreign key of ${rollup.child}.`, {
-              line: d.lineNo,
-              hint: `Name one of ${rollup.child}'s FK columns to ${d.entity}${links.length ? `: ${links.map((l) => l.name).join(", ")}` : ""}.`
-            });
-          }
-        } else if (links.length > 1 && parentOf.get(rollup.child) !== d.entity) {
-          this.error("EML183", `${where} cannot tell which of ${rollup.child}'s keys links it to ${d.entity}: ${links.map((l) => l.name).join(", ")}.`, {
-            line: d.lineNo,
-            hint: `Name it inside the brackets: ${rollup.fn}(${rollup.child}${rollup.column ? `.${rollup.column}` : ""} via ${links[0]?.name}).`
-          });
-        }
-        const childColumns = new Set(child.attributes.map((a) => a.name));
-        if (rollup.column) {
-          const source = child.attributes.find((a) => a.name === rollup.column);
-          if (!source) {
-            this.error("EML182", `${where} aggregates ${rollup.child}.${rollup.column}, which ${rollup.child} does not declare.`, {
-              line: d.lineNo,
-              hint: `Columns of ${rollup.child}: ${[...childColumns].join(", ")}.`
-            });
-          } else if ((rollup.fn === "sum" || rollup.fn === "avg") && !numeric(source)) {
-            this.error("EML182", `${where} takes ${rollup.fn}() of ${rollup.child}.${rollup.column}, which is ${source.rawType}, not a number.`, {
-              line: d.lineNo,
-              hint: "sum and avg add numbers. count() counts any column; min and max also order dates."
-            });
-          } else if ((rollup.fn === "min" || rollup.fn === "max") && !numeric(source) && !dated(source)) {
-            this.error("EML182", `${where} takes ${rollup.fn}() of ${rollup.child}.${rollup.column}, which is ${source.rawType}: min and max order numbers and dates.`, {
-              line: d.lineNo
-            });
-          } else if (computed.get(`${rollup.child}.${rollup.column}`)?.kind === "rollup") {
-            this.error("EML185", `${where} rolls up ${rollup.child}.${rollup.column}, which is itself a rollup.`, {
-              line: d.lineNo,
-              hint: "A rollup reads the child rows the screen already lists; their own rollups are not loaded with them. A calculated child column is fine."
-            });
-          }
-        }
-        if (rollup.where) {
-          const logic = parseLogic(rollup.where);
-          const unknown = logic.ok ? logic.logic.variables.filter((v) => !childColumns.has(v)) : [];
-          if (!logic.ok || unknown.length) {
-            this.error("EML184", `${where} where: ${logic.ok ? `reads @${unknown[0]}@, which ${rollup.child} does not declare` : `does not parse — ${logic.error}`}.`, {
-              line: d.lineNo,
-              hint: `The condition is field logic read against each ${rollup.child} row: @column@=value, joined by & and |.`
-            });
-          }
-        }
         const result = rollup.fn === "count" || rollup.fn === "sum" || rollup.fn === "avg" ? "number" : "any";
         if (result === "number" && !numeric(attr) || result === "any" && !numeric(attr) && !dated(attr)) {
           this.warn("EML186", `${where} answers a ${result === "number" ? "number" : "number or date"}, but ${d.entity}.${d.column} is ${attr.rawType}.`, {

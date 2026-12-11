@@ -431,6 +431,91 @@ export function computedExpressionError(kind, expression) {
   }
   return `"${kind}" is not a computed kind: use rollup or calculated.`;
 }
+function snakeCase(name) {
+  return name.replace(/([a-z0-9])([A-Z])/g, "$1_$2").replace(/([A-Z]+)([A-Z][a-z])/g, "$1_$2").toLowerCase();
+}
+export function rollupProblems(source, parent, child, childName) {
+  const parsed = parseRollup(source);
+  if (!parsed.ok) {
+    return [
+      {
+        code: "EML180",
+        message: `does not parse — ${parsed.error}`,
+        hint: "Write sum(Child.column), avg(…), min(…), max(…) or count(Child); add `via link_column` inside the brackets when the child has two keys to this entity, and `where @column@=value` after them."
+      }
+    ];
+  }
+  const rollup = parsed.rollup;
+  const name = childName ?? rollup.child;
+  const snake = snakeCase(parent).replace(/^bus_/, "");
+  const links = child ? child.columns.filter((c) => c.reference && (c.name === `${snake}_id` || c.name.startsWith(`${snake}_`))) : [];
+  if (!child || !links.length && !rollup.via && !child.lineItem) {
+    return [
+      {
+        code: "EML181",
+        message: child ? `rolls up ${name}, which has no foreign key to ${parent}.` : `rolls up "${name}", which is not declared.`,
+        hint: `A rollup reads the child rows of the open ${parent}: name an entity with a \`${snake}_id FK\` column.`
+      }
+    ];
+  }
+  const problems = [];
+  if (rollup.via) {
+    const via = child.columns.find((c) => c.name === rollup.via);
+    if (!via || !via.reference) {
+      problems.push({
+        code: "EML183",
+        message: `links on ${name}.${rollup.via}, which is not a foreign key of ${name}.`,
+        hint: `Name one of ${name}'s FK columns to ${parent}${links.length ? `: ${links.map((l) => l.name).join(", ")}` : ""}.`
+      });
+    }
+  } else if (links.length > 1 && !child.lineItem) {
+    problems.push({
+      code: "EML183",
+      message: `cannot tell which of ${name}'s keys links it to ${parent}: ${links.map((l) => l.name).join(", ")}.`,
+      hint: `Name it inside the brackets: ${rollup.fn}(${name}${rollup.column ? `.${rollup.column}` : ""} via ${links[0]?.name}).`
+    });
+  }
+  const names = new Set(child.columns.map((c) => c.name));
+  if (rollup.column) {
+    const column = child.columns.find((c) => c.name === rollup.column);
+    if (!column) {
+      problems.push({
+        code: "EML182",
+        message: `aggregates ${name}.${rollup.column}, which ${name} does not declare.`,
+        hint: `Columns of ${name}: ${[...names].join(", ")}.`
+      });
+    } else if ((rollup.fn === "sum" || rollup.fn === "avg") && column.kind !== "number") {
+      problems.push({
+        code: "EML182",
+        message: `takes ${rollup.fn}() of ${name}.${rollup.column}, which is ${column.rawType ? `${column.rawType}, ` : ""}not a number.`,
+        hint: "sum and avg add numbers. count() counts any column; min and max also order dates."
+      });
+    } else if ((rollup.fn === "min" || rollup.fn === "max") && column.kind === "other") {
+      problems.push({
+        code: "EML182",
+        message: `takes ${rollup.fn}() of ${name}.${rollup.column}${column.rawType ? `, which is ${column.rawType}` : ""}: min and max order numbers and dates.`
+      });
+    } else if (column.computed === "rollup") {
+      problems.push({
+        code: "EML185",
+        message: `rolls up ${name}.${rollup.column}, which is itself a rollup.`,
+        hint: "A rollup reads the child rows the screen already lists; their own rollups are not loaded with them. A calculated child column is fine."
+      });
+    }
+  }
+  if (rollup.where) {
+    const logic = parseLogic(rollup.where);
+    const unknown = logic.ok ? logic.logic.variables.filter((v) => !names.has(v)) : [];
+    if (!logic.ok || unknown.length) {
+      problems.push({
+        code: "EML184",
+        message: `where: ${logic.ok ? `reads @${unknown[0]}@, which ${name} does not declare` : `does not parse — ${logic.error}`}.`,
+        hint: `The condition is field logic read against each ${name} row: @column@=value, joined by & and |.`
+      });
+    }
+  }
+  return problems;
+}
 export function computeOrder(fields) {
   const computed = fields.filter(isComputed);
   const byName = new Map(computed.map((f) => [f.column_name, f]));

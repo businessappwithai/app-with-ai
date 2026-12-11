@@ -56,7 +56,12 @@ const readChunk = (name: string): string =>
   readFileSync(join(ROOT, "website", "llmtext", name), "utf-8");
 const ALL = CHUNKS.map(readChunk).join("\n");
 const DOCUMENTS = ["llms.txt (all chunks)"] as const;
-const checkerSource = readFileSync(join(ROOT, "common/language/checker.ts"), "utf-8");
+// The checker's diagnostics, including the ones it emits through a module it shares
+// with the generated application: rollupProblems (EML180-EML185) lives in
+// field-compute.ts so the Column window refuses what the checker refuses.
+const checkerSource = ["common/language/checker.ts", "common/language/field-compute.ts"]
+  .map((file) => readFileSync(join(ROOT, file), "utf-8"))
+  .join("\n");
 
 let failed = 0;
 const held = (condition: boolean, label: string): void => {

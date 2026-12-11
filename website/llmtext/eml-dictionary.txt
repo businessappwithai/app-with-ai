@@ -478,6 +478,15 @@ in a list. A computed column cannot be the key, a foreign key, required, unique,
 the state field, the identifier, in an `%%index`, or carry `enum:`, `default:`,
 `mandatory:` or `readonly:`.
 
+**Changed after generation, held to the same rules.** The definition lives in the
+dictionary, so an administrator edits it in the running application's Column
+window without regenerating. That window refuses what the checker refuses: a
+formula that does not parse, reads a `@column@` the table lacks or closes a circle
+(`EML190`–`EML192`), and a rollup with any of `EML180`–`EML185` — judged by the
+same function the checker uses, against the dictionary. A stored column cannot
+become a computed one, nor back. So a rollup that sums a text column or counts an
+unrelated table is refused when it is saved, rather than drawing a wrong number.
+
 | Code | Severity | What it means |
 |---|---|---|
 | `EML180` | error | the rollup does not parse |

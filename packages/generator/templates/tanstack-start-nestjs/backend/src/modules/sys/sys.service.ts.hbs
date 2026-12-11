@@ -22,7 +22,17 @@ import {
   computeOrder,
   formulaVariables,
   parseRollup,
+  rollupProblems,
+  type RollupChild,
 } from '../../common/field-compute';
+
+/**
+ * sys_reference ids an aggregate reads as a number (Integer, Amount), a date
+ * (Date, DateTime), and a reference to a record (Table, Table Direct).
+ */
+const NUMBER_REFERENCES = new Set([11, 12]);
+const DATE_REFERENCES = new Set([15, 16]);
+const REFERENCE_REFERENCES = new Set([18, 19]);
 import { createCache } from '../../common/ttl-cache';
 
 /**
@@ -767,6 +777,68 @@ export class SysService {
    * second would point a form at a table column that does not exist. A new
    * computed column is created as one instead, with no DDL at all.
    */
+  /** What `rollupProblems` finds wrong with a rollup on this table, as validation errors. */
+  private async rollupErrors(tableId: string, expression: string): Promise<string[]> {
+    const parsed = parseRollup(expression);
+    const parent = await this.db.kysely
+      .selectFrom('sys_table')
+      .select('table_name')
+      .where('sys_table_id', '=', tableId)
+      .executeTakeFirst();
+    const parentName = String(parent?.table_name ?? '').replace(/^bus_/, '');
+    const childTable = parsed.ok
+      ? await this.db.kysely
+          .selectFrom('sys_table')
+          .select('sys_table_id')
+          .where(
+            'table_name',
+            '=',
+            this.busService.getTableName(
+              parsed.rollup.child
+                .replace(/([a-z0-9])([A-Z])/g, '$1_$2')
+                .replace(/([A-Z]+)([A-Z][a-z])/g, '$1_$2')
+                .toLowerCase(),
+            ),
+          )
+          .executeTakeFirst()
+      : undefined;
+    const columns = childTable
+      ? ((await this.db.kysely
+          .selectFrom('sys_column')
+          .select(['column_name', 'sys_reference_id', 'is_parent', 'computed_kind'])
+          .where('sys_table_id', '=', childTable.sys_table_id)
+          .where('is_active', '=', true)
+          .execute()) as Array<{
+          column_name: string;
+          sys_reference_id: number;
+          is_parent: boolean | null;
+          computed_kind: string | null;
+        }>)
+      : [];
+    const named = (name: string) =>
+      name === `${parentName}_id` || name.startsWith(`${parentName}_`);
+    const child: RollupChild | null = childTable
+      ? {
+          // A line item's parent link is the dictionary's `is_parent` column.
+          lineItem: columns.some((c) => c.is_parent === true && named(c.column_name)),
+          columns: columns.map((c) => ({
+            name: c.column_name,
+            kind: NUMBER_REFERENCES.has(c.sys_reference_id)
+              ? 'number'
+              : DATE_REFERENCES.has(c.sys_reference_id)
+                ? 'date'
+                : 'other',
+            reference: REFERENCE_REFERENCES.has(c.sys_reference_id) || c.is_parent === true,
+            computed: c.computed_kind,
+          })),
+        }
+      : null;
+    const childName = parsed.ok ? parsed.rollup.child : undefined;
+    return rollupProblems(expression, parentName, child, childName).map(
+      (problem) => `computed_expression: ${expression} ${problem.message} (${problem.code})`,
+    );
+  }
+
   private async normalizeComputed(
     tableId: string,
     columnName: string,
@@ -809,30 +881,11 @@ export class SysService {
       const { cycle } = computeOrder(next);
       if (cycle) errors.push(`computed_expression: computed fields read each other in a circle: ${cycle.join(' → ')}.`);
     } else {
-      const parsed = parseRollup(expression);
-      const child = parsed.ok
-        ? parsed.rollup.child
-            .replace(/([a-z0-9])([A-Z])/g, '$1_$2')
-            .replace(/([A-Z]+)([A-Z][a-z])/g, '$1_$2')
-            .toLowerCase()
-        : '';
-      const childTable = child
-        ? await this.db.kysely
-            .selectFrom('sys_table')
-            .select('sys_table_id')
-            .where('table_name', '=', this.busService.getTableName(child))
-            .executeTakeFirst()
-        : undefined;
-      if (!childTable) errors.push(`computed_expression: no table is called ${parsed.ok ? parsed.rollup.child : '…'}.`);
-      else if (parsed.ok && parsed.rollup.column) {
-        const has = await this.db.kysely
-          .selectFrom('sys_column')
-          .select('column_name')
-          .where('sys_table_id', '=', childTable.sys_table_id)
-          .where('column_name', '=', parsed.rollup.column)
-          .executeTakeFirst();
-        if (!has) errors.push(`computed_expression: ${parsed.rollup.child} has no column ${parsed.rollup.column}.`);
-      }
+      // The checker's own judgement (EML180-EML185), asked of the dictionary: a
+      // child linked to this table, an aggregate its column can take, a where
+      // that reads the child's columns, no rollup of a rollup. Saving less than
+      // that drew a number read from the wrong rows, or none, and said nothing.
+      errors.push(...(await this.rollupErrors(tableId, expression)));
     }
     if (errors.length) throw new BadRequestException({ message: 'Validation failed', errors });
     return { computed_kind: kind, computed_expression: expression };

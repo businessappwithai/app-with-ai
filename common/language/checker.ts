@@ -30,7 +30,13 @@ import { parseEml } from "./cli/src/parser";
 import { caps } from "./cli/src/util";
 import { loadLanguageDefinition, stepNodeTypes } from "./index";
 import { parseLogic } from "./field-logic";
-import { computeOrder, formulaResultKind, parseFormula, parseRollup } from "./field-compute";
+import {
+  computeOrder,
+  formulaResultKind,
+  parseFormula,
+  parseRollup,
+  rollupProblems,
+} from "./field-compute";
 import { parseSectionDirectives, sectionsByEntity, UNPLACED_SECTION } from "./sections";
 import { findRetiredMoves } from "./move-facts";
 import {
@@ -1123,87 +1129,34 @@ class CheckEngine {
       const where = `%%field ${d.entity}.${d.column} ${d.kind}:`;
 
       if (d.kind === "rollup") {
+        // EML180-EML185: one judgement, shared with the generated API's Column window.
         const parsed = parseRollup(d.expression);
-        if (!parsed.ok) {
-          this.error("EML180", `${where} does not parse — ${parsed.error}`, {
+        const named = parsed.ok ? entityByName.get(parsed.rollup.child) : undefined;
+        const problems = rollupProblems(
+          d.expression,
+          d.entity,
+          named
+            ? {
+                lineItem: parsed.ok && parentOf.get(parsed.rollup.child) === d.entity,
+                columns: named.attributes.map((a) => ({
+                  name: a.name,
+                  kind: numeric(a) ? "number" : dated(a) ? "date" : "other",
+                  reference: !!a.isForeignKey,
+                  computed: computed.get(`${named.name}.${a.name}`)?.kind ?? null,
+                  rawType: a.rawType,
+                })),
+              }
+            : null
+        );
+        for (const problem of problems) {
+          this.error(problem.code, `${where} ${problem.message}`, {
             line: d.lineNo,
-            hint: "Write sum(Child.column), avg(…), min(…), max(…) or count(Child); add `via link_column` inside the brackets when the child has two keys to this entity, and `where @column@=value` after them.",
-            context: d.expression,
+            ...(problem.hint ? { hint: problem.hint } : {}),
+            ...(problem.code === "EML180" ? { context: d.expression } : {}),
           });
-          continue;
         }
+        if (!parsed.ok || problems.some((p) => p.code === "EML181")) continue;
         const rollup = parsed.rollup;
-        const child = entityByName.get(rollup.child);
-        const snake = d.entity
-          .replace(/([a-z0-9])([A-Z])/g, "$1_$2")
-          .replace(/([A-Z]+)([A-Z][a-z])/g, "$1_$2")
-          .toLowerCase();
-        const links = child
-          ? child.attributes.filter(
-              (a) => a.isForeignKey && (a.name === `${snake}_id` || a.name.startsWith(`${snake}_`))
-            )
-          : [];
-        if (!child || (!links.length && !rollup.via && parentOf.get(rollup.child) !== d.entity)) {
-          this.error(
-            "EML181",
-            child
-              ? `${where} rolls up ${rollup.child}, which has no foreign key to ${d.entity}.`
-              : `${where} rolls up "${rollup.child}", which is not declared.`,
-            {
-              line: d.lineNo,
-              hint: `A rollup reads the child rows of the open ${d.entity}: name an entity with a \`${this.entityToFkName(d.entity)} FK\` column.`,
-            }
-          );
-          continue;
-        }
-        if (rollup.via) {
-          const via = child.attributes.find((a) => a.name === rollup.via);
-          if (!via || !via.isForeignKey) {
-            this.error("EML183", `${where} links on ${rollup.child}.${rollup.via}, which is not a foreign key of ${rollup.child}.`, {
-              line: d.lineNo,
-              hint: `Name one of ${rollup.child}'s FK columns to ${d.entity}${links.length ? `: ${links.map((l) => l.name).join(", ")}` : ""}.`,
-            });
-          }
-        } else if (links.length > 1 && parentOf.get(rollup.child) !== d.entity) {
-          this.error("EML183", `${where} cannot tell which of ${rollup.child}'s keys links it to ${d.entity}: ${links.map((l) => l.name).join(", ")}.`, {
-            line: d.lineNo,
-            hint: `Name it inside the brackets: ${rollup.fn}(${rollup.child}${rollup.column ? `.${rollup.column}` : ""} via ${links[0]?.name}).`,
-          });
-        }
-        const childColumns = new Set(child.attributes.map((a) => a.name));
-        if (rollup.column) {
-          const source = child.attributes.find((a) => a.name === rollup.column);
-          if (!source) {
-            this.error("EML182", `${where} aggregates ${rollup.child}.${rollup.column}, which ${rollup.child} does not declare.`, {
-              line: d.lineNo,
-              hint: `Columns of ${rollup.child}: ${[...childColumns].join(", ")}.`,
-            });
-          } else if ((rollup.fn === "sum" || rollup.fn === "avg") && !numeric(source)) {
-            this.error("EML182", `${where} takes ${rollup.fn}() of ${rollup.child}.${rollup.column}, which is ${source.rawType}, not a number.`, {
-              line: d.lineNo,
-              hint: "sum and avg add numbers. count() counts any column; min and max also order dates.",
-            });
-          } else if ((rollup.fn === "min" || rollup.fn === "max") && !numeric(source) && !dated(source)) {
-            this.error("EML182", `${where} takes ${rollup.fn}() of ${rollup.child}.${rollup.column}, which is ${source.rawType}: min and max order numbers and dates.`, {
-              line: d.lineNo,
-            });
-          } else if (computed.get(`${rollup.child}.${rollup.column}`)?.kind === "rollup") {
-            this.error("EML185", `${where} rolls up ${rollup.child}.${rollup.column}, which is itself a rollup.`, {
-              line: d.lineNo,
-              hint: "A rollup reads the child rows the screen already lists; their own rollups are not loaded with them. A calculated child column is fine.",
-            });
-          }
-        }
-        if (rollup.where) {
-          const logic = parseLogic(rollup.where);
-          const unknown = logic.ok ? logic.logic.variables.filter((v) => !childColumns.has(v)) : [];
-          if (!logic.ok || unknown.length) {
-            this.error("EML184", `${where} where: ${logic.ok ? `reads @${unknown[0]}@, which ${rollup.child} does not declare` : `does not parse — ${logic.error}`}.`, {
-              line: d.lineNo,
-              hint: `The condition is field logic read against each ${rollup.child} row: @column@=value, joined by & and |.`,
-            });
-          }
-        }
         const result = rollup.fn === "count" || rollup.fn === "sum" || rollup.fn === "avg" ? "number" : "any";
         if ((result === "number" && !numeric(attr)) || (result === "any" && !numeric(attr) && !dated(attr))) {
           this.warn("EML186", `${where} answers a ${result === "number" ? "number" : "number or date"}, but ${d.entity}.${d.column} is ${attr.rawType}.`, {

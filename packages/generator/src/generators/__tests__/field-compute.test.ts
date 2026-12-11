@@ -195,6 +195,77 @@ describe("common/language/field-compute.ts", () => {
   });
 });
 
+/**
+ * The judgement of a rollup against its child — EML180-EML185. The checker asks
+ * it of the model and the generated API's Column window of the dictionary, so an
+ * administrator cannot save a rollup the checker would refuse: each of these drew
+ * a plausible wrong number (or none) and said nothing before.
+ */
+const LINE: canonical.RollupChild = {
+  lineItem: true,
+  columns: [
+    { name: "invoice_id", kind: "other", reference: true },
+    { name: "quantity", kind: "number", reference: false },
+    { name: "description", kind: "other", reference: false },
+    { name: "posted_on", kind: "date", reference: false },
+    { name: "total", kind: "number", reference: false, computed: "calculated" },
+    { name: "sub_count", kind: "number", reference: false, computed: "rollup" },
+  ],
+};
+const UNLINKED: canonical.RollupChild = {
+  lineItem: false,
+  columns: [{ name: "name", kind: "other", reference: false }],
+};
+const TWO_KEYS: canonical.RollupChild = {
+  lineItem: false,
+  columns: [
+    { name: "invoice_id", kind: "other", reference: true },
+    { name: "invoice_original_id", kind: "other", reference: true },
+    { name: "amount", kind: "number", reference: false },
+  ],
+};
+
+/** [rollup, child, the codes it is refused with] */
+const JUDGED: Array<[string, canonical.RollupChild | null, string[]]> = [
+  ["sum(Line.quantity)", LINE, []],
+  ["count(Line)", LINE, []],
+  ["sum(Line.total)", LINE, []],
+  ["max(Line.posted_on)", LINE, []],
+  ["count(Line.description) where @quantity@>0", LINE, []],
+  ["sum(Line.quantity", LINE, ["EML180"]],
+  ["sum(Nowhere.quantity)", null, ["EML181"]],
+  ["count(Patient)", UNLINKED, ["EML181"]],
+  ["sum(Line.nope)", LINE, ["EML182"]],
+  ["sum(Line.description)", LINE, ["EML182"]],
+  ["avg(Line.description)", LINE, ["EML182"]],
+  ["min(Line.description)", LINE, ["EML182"]],
+  ["sum(Line.quantity via quantity)", LINE, ["EML183"]],
+  ["sum(Refund.amount)", TWO_KEYS, ["EML183"]],
+  ["sum(Refund.amount via invoice_original_id)", TWO_KEYS, []],
+  ["count(Line) where @nope@>0", LINE, ["EML184"]],
+  // A where that does not parse is refused by parseRollup itself.
+  ["count(Line) where @quantity@>0 &", LINE, ["EML180"]],
+  ["sum(Line.sub_count)", LINE, ["EML185"]],
+];
+
+describe("rollupProblems: one judgement for the checker and the Column window", () => {
+  it.each(JUDGED)("%s → %j", (source, child, expected) => {
+    expect(canonical.rollupProblems(source, "Invoice", child).map((p) => p.code)).toEqual(expected);
+  });
+
+  it.each(JUDGED)("browser twin agrees: %s", (source, child) => {
+    expect(twin.rollupProblems(source, "Invoice", child)).toEqual(
+      canonical.rollupProblems(source, "Invoice", child)
+    );
+  });
+
+  it("names the child and the parent, so the refusal says what to fix", () => {
+    expect(canonical.rollupProblems("count(PATIENT)", "invoice", UNLINKED)[0]?.message).toBe(
+      "rolls up PATIENT, which has no foreign key to invoice."
+    );
+  });
+});
+
 describe("the copies the generated applications carry", () => {
   it("NestJS: templates/common/field-compute.ts is common/language/field-compute.ts, byte for byte", () => {
     expect(readFileSync(join(ROOT, "packages/generator/templates/common/field-compute.ts"), "utf8"))
