@@ -174,10 +174,18 @@ So **every entity that something references has a name column or an
 The primary key is never part of a display value; a reference in one is resolved
 one level deep only.
 
+A list resolves its display values for the rows on the page and no others: one
+request per referenced entity, asking for exactly those ids. So a parent shows
+its name however many rows its table holds.
+
 **References also decide the sample data.** A generated application is seeded so
 it can be opened and used, parents first, and a Table Direct column is seeded with
 the id of a row that exists — while a reference downgraded to String is seeded
-with words, so the first thing you see is a lookup that resolves to nothing.
+with words, so the first thing you see is a lookup that resolves to nothing. A
+code column gets a value that says which column it is (`PAT-MRN-0001` for a
+patient's `medical_record_number`, `PAT-PN-0001` for its `policy_number`), and a
+phone column (`phone`, `mobile`, `fax`, `*_contact_number`) a phone number, so
+name such columns for what they hold.
 
 #### 3.7.4 Closed vocabularies — List references
 
