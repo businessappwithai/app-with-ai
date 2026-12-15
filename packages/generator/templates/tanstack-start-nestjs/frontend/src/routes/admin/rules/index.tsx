@@ -75,8 +75,8 @@ function AdminRulesPage() {
       if (operationFilter) params.append("operation", operationFilter);
       if (activeFilter !== "") params.append("isActive", activeFilter);
 
-      const response = await apiClient.get<Rule[]>(`/rules?${params.toString()}`);
-      return response;
+      const response = await apiClient.get<{ items: Rule[] }>(`/rules?${params.toString()}`);
+      return response.items;
     },
   });
 
