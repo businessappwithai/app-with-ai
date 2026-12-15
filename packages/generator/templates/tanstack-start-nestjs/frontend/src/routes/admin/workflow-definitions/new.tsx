@@ -54,6 +54,8 @@ const OPERATIONS = [
   { value: "ALL", label: "Any Operation" },
 ];
 
+const STATUS_TRIGGER_PREFIX = "ENTER:";
+
 const EMPTY_MERMAID = `flowchart TD
   Start([Start]) --> End([End])`;
 
@@ -492,8 +494,13 @@ function NewWorkflowPage() {
     queryFn: () => apiClient.get<{ id: string; name: string; mermaid_code?: string } | null>(
       `/workflow-definitions/by-entity/${encodeURIComponent(entityName)}/state`,
     ),
-    enabled: isState && !!entityName,
+    enabled: !!entityName,
   });
+
+  const entityStates = existingFlow && typeof existingFlow === "object" && "mermaid_code" in existingFlow && existingFlow.mermaid_code
+    ? parseMermaidStates(existingFlow.mermaid_code)
+    : null;
+  const hasEntityStates = !isState && entityStates !== null && entityStates.states.length > 0;
 
   const createMutation = useMutation({
     mutationFn: async (data: {
@@ -748,7 +755,11 @@ function NewWorkflowPage() {
                         <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                           Entity *
                         </Label>
-                        <Select value={entityName} onValueChange={(v) => { setEntityName(v); setMigrationConflict(null); }}>
+                        <Select value={entityName} onValueChange={(v) => {
+                          setEntityName(v);
+                          setMigrationConflict(null);
+                          if (operation.startsWith(STATUS_TRIGGER_PREFIX)) setOperation("UPDATE");
+                        }}>
                           <SelectTrigger className="mt-1 border-2 border-border rounded-none">
                             <SelectValue placeholder="Select entity..." />
                           </SelectTrigger>
@@ -804,7 +815,17 @@ function NewWorkflowPage() {
                         <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                           Trigger Operation
                         </Label>
-                        <Select value={operation} onValueChange={setOperation}>
+                        <Select
+                          value={operation.startsWith(STATUS_TRIGGER_PREFIX) ? "__status__" : operation}
+                          onValueChange={(v) => {
+                            if (v === "__status__") {
+                              const first = entityStates?.states[0];
+                              setOperation(first ? `${STATUS_TRIGGER_PREFIX}${first}` : "UPDATE");
+                            } else {
+                              setOperation(v);
+                            }
+                          }}
+                        >
                           <SelectTrigger className="mt-1 border-2 border-border rounded-none">
                             <SelectValue />
                           </SelectTrigger>
@@ -812,10 +833,54 @@ function NewWorkflowPage() {
                             {OPERATIONS.map((op) => (
                               <SelectItem key={op.value} value={op.value}>{op.label}</SelectItem>
                             ))}
+                            {hasEntityStates && (
+                              <SelectItem value="__status__">When Status Becomes…</SelectItem>
+                            )}
                           </SelectContent>
                         </Select>
                       </div>
-                      <div />
+                      {operation.startsWith(STATUS_TRIGGER_PREFIX) && hasEntityStates && (
+                        <div>
+                          <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                            Target State
+                          </Label>
+                          <Select
+                            value={operation.replace(STATUS_TRIGGER_PREFIX, "")}
+                            onValueChange={(v) => setOperation(`${STATUS_TRIGGER_PREFIX}${v}`)}
+                          >
+                            <SelectTrigger className="mt-1 border-2 border-border rounded-none">
+                              <SelectValue placeholder="Select state…" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {entityStates!.states.map((s) => (
+                                <SelectItem key={s} value={s}>{fmt(s)}</SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </div>
+                      )}
+                      {!operation.startsWith(STATUS_TRIGGER_PREFIX) && <div />}
+                    </div>
+                  )}
+
+                  {/* State flow preview — shown when entity has states and creating a workflow */}
+                  {hasEntityStates && (
+                    <div className="rounded-lg border border-blue-200 dark:border-blue-800 bg-blue-50/30 dark:bg-blue-950/20 p-4">
+                      <div className="flex items-center gap-2 mb-3">
+                        <CheckCircle className="h-4 w-4 text-blue-500" />
+                        <span className="text-xs font-semibold uppercase tracking-wider text-blue-700 dark:text-blue-300">
+                          Entity State Flow
+                        </span>
+                        <span className="text-xs text-muted-foreground ml-auto">
+                          {entityStates!.states.length} states · {entityStates!.edges.length} transitions
+                        </span>
+                      </div>
+                      <StateGraphView mermaid={existingFlow!.mermaid_code!} />
+                      {operation.startsWith(STATUS_TRIGGER_PREFIX) && (
+                        <p className="text-xs text-muted-foreground mt-2">
+                          This workflow will run when a record enters the <strong className="text-foreground">{fmt(operation.replace(STATUS_TRIGGER_PREFIX, ""))}</strong> state.
+                        </p>
+                      )}
                     </div>
                   )}
 
