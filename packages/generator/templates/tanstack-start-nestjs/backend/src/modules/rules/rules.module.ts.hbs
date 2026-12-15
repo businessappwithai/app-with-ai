@@ -8,13 +8,14 @@
 
 import { Module, forwardRef } from '@nestjs/common';
 import { DatabaseModule } from '../../database/database.module';
+import { ModelSyncModule } from '../model-sync/model-sync.module';
 import { RulesController } from './rules.controller';
 import { RulesService } from './rules.service';
 import { RulesEngine } from './rules-engine.service';
 import { WorkflowModule } from '../workflow/workflow.module';
 
 @Module({
-  imports: [DatabaseModule, forwardRef(() => WorkflowModule)],
+  imports: [DatabaseModule, ModelSyncModule, forwardRef(() => WorkflowModule)],
   controllers: [RulesController],
   providers: [RulesService, RulesEngine],
   exports: [RulesService, RulesEngine],

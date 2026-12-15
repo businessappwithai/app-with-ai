@@ -41,7 +41,6 @@ import TypeScriptWorker from "./monaco-workers/ts.worker?worker";
 declare global {
   interface Window {
     monaco?: typeof monaco;
-    MonacoEnvironment?: { getWorker: (moduleId: string, label: string) => Worker };
   }
 }
 
@@ -54,14 +53,15 @@ if (typeof window !== "undefined" && !window.monaco) {
   languages.typescript ??= typescriptApi;
   languages.json ??= jsonApi;
 
-  window.MonacoEnvironment = {
-    getWorker(_moduleId, label) {
+  (window as any).MonacoEnvironment = {
+    getWorker(_moduleId: string, label: string) {
       if (label === "json") return new JsonWorker();
       if (label === "typescript" || label === "javascript") return new TypeScriptWorker();
       return new EditorWorker();
     },
   };
   window.monaco = monaco;
+  // @ts-expect-error — loader's typings expect its own Monaco namespace, not ours.
   loader.config({ monaco });
 }
 

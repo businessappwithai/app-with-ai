@@ -22,6 +22,7 @@ import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { RulesService } from './rules.service';
+import { ModelSyncService } from '../model-sync/model-sync.service';
 import { ZodValidationPipe } from '@/common/pipes/zod-validation.pipe';
 import {
   CreateRuleSchema,
@@ -38,7 +39,10 @@ import {
 @Controller('rules')
 export class RulesController {
 
-  constructor(private readonly rulesService: RulesService) {}
+  constructor(
+    private readonly rulesService: RulesService,
+    private readonly modelSync: ModelSyncService,
+  ) {}
 
   @Get()
   @ApiOperation({ summary: 'List all business rules' })
@@ -97,7 +101,7 @@ export class RulesController {
     },
     @CurrentUser() user: { id: string },
   ) {
-    return await this.rulesService.create(
+    const result = await this.rulesService.create(
       {
         entityName: dto.entityName,
         ruleName: dto.ruleName,
@@ -107,6 +111,8 @@ export class RulesController {
       },
       user.id,
     );
+    this.modelSync.sync().catch(() => {});
+    return result;
   }
 
   @Put(':id')
@@ -124,7 +130,9 @@ export class RulesController {
     },
     @CurrentUser() user: { id: string },
   ) {
-    return await this.rulesService.update(id, dto, user.id);
+    const result = await this.rulesService.update(id, dto, user.id);
+    this.modelSync.sync().catch(() => {});
+    return result;
   }
 
   @Delete(':id')
@@ -137,10 +145,11 @@ export class RulesController {
   async delete(@Param('id') id: string, @Query('permanent') permanent?: string) {
     if (permanent === 'true') {
       await this.rulesService.purge(id);
-      return { message: 'Rule deleted permanently' };
+    } else {
+      await this.rulesService.delete(id);
     }
-    await this.rulesService.delete(id);
-    return { message: 'Rule deactivated successfully' };
+    this.modelSync.sync().catch(() => {});
+    return { message: permanent === 'true' ? 'Rule deleted permanently' : 'Rule deactivated successfully' };
   }
 
   @Get(':id/history')

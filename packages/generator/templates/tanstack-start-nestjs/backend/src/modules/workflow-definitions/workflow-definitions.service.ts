@@ -59,6 +59,13 @@ export type WorkflowDefinitionDto = {
    * Defaults to automatic, which is what an unmarked definition has always done.
    */
   triggerType?: "automatic" | "rule";
+  /**
+   * When a flow edit drops states that still have records, the caller maps each
+   * dropped state to one the new flow keeps. Without this, the save is refused
+   * with 409 LIFECYCLE_STATES_IN_USE; with it, the records are migrated in the
+   * same transaction as the flow change.
+   */
+  stateMappings?: Array<{ from: string; to: string }>;
 };
 
 const OPERATION = /^(CREATE|UPDATE|DELETE|ALL|ENTER:[A-Z0-9_]+|TRANSITION:[A-Z0-9_]+)$/;
@@ -174,6 +181,16 @@ export class WorkflowDefinitionsService {
       .executeTakeFirst();
     if (!def) throw new NotFoundException(`Workflow definition ${id} not found`);
     return def;
+  }
+
+  async findStateFlowForEntity(entityName: string) {
+    const table = lifecycleTableFor(entityName);
+    return this.db
+      .selectFrom("sys_workflow_definitions")
+      .select(["id", "name", "entity_name", "kind", "is_active", "mermaid_code"] as any)
+      .where("kind", "=", "state")
+      .where("entity_name", "in", [table, entityName])
+      .executeTakeFirst() ?? null;
   }
 
   async findActiveForEntity(entityName: string, operation: string) {
@@ -337,7 +354,7 @@ export class WorkflowDefinitionsService {
     if (taken) throw new BadRequestException(`${dto.entityName} already has a status flow — edit that one.`);
 
     const created = await this.db.transaction().execute(async (trx) => {
-      await this.moveTo(trx, table, next);
+      await this.moveTo(trx, table, next, dto.stateMappings);
       const [row] = await trx
         .insertInto("sys_workflow_definitions")
         .values({
@@ -366,10 +383,9 @@ export class WorkflowDefinitionsService {
     const table = lifecycleTableFor(existing.entity_name);
     const mermaid = dto.mermaid ?? existing.mermaid_code ?? "";
     const active = dto.isActive ?? existing.is_active !== false;
-    // Switched off, the table runs the model's flow again.
     const next = active ? this.compileFlow(table, mermaid) : modelLifecycleOf(table);
     const saved = await this.db.transaction().execute(async (trx) => {
-      if (next) await this.moveTo(trx, table, next);
+      if (next) await this.moveTo(trx, table, next, dto.stateMappings);
       const [row] = await trx
         .updateTable("sys_workflow_definitions")
         .set({
@@ -476,25 +492,20 @@ export class WorkflowDefinitionsService {
    *     who may update (the change fires `access_changed`)
    *   - `sys_workflow_transitions`, the edges GET /workflows/transitions lists
    */
-  private async moveTo(trx: Kysely<any>, table: string, next: Lifecycle) {
+  private async moveTo(
+    trx: Kysely<any>,
+    table: string,
+    next: Lifecycle,
+    stateMappings?: Array<{ from: string; to: string }>,
+  ) {
     const current = lifecycleOf(table);
     if (current && !current.hasMachine && next.hasMachine) {
-      // A table the model gave no flow, getting one (drawn, or switched back on):
-      // it ran on doc_status, so every record is in Draft, Final or Error. A Final
-      // record was accepted, so it starts the flow where an accepted save would
-      // put it — the first state, with its buttons. A Draft one stays in Draft,
-      // and Error is a value of every flow, so those rows are left as they are.
       const column = sql.ref(current.column);
       await sql`
         UPDATE ${sql.table(table)}
         SET ${column} = CASE WHEN ${column} = ${current.afterDraft} THEN ${next.afterDraft} ELSE ${next.draft} END
         WHERE ${column} IS NULL OR ${column} IN (${current.afterDraft}, ${current.draft})`.execute(trx);
     } else if (current && !next.hasMachine) {
-      // Back to a table the model gave no flow: it runs on doc_status again,
-      // where an accepted save leaves a record Final. A record in one of the
-      // removed flow's states is put there rather than left in a state nothing
-      // reads (or refused, which made a drawn flow impossible to switch off).
-      // Every row, soft-deleted ones too, so a restore finds a value it knows.
       const column = sql.ref(next.column);
       await sql`
         UPDATE ${sql.table(table)} SET ${column} = ${next.afterDraft}
@@ -509,18 +520,35 @@ export class WorkflowDefinitionsService {
           GROUP BY ${column}`.execute(trx);
         const inUse = rows.filter((row) => row.n > 0);
         if (inUse.length > 0) {
-          const listed = inUse.map((row) => `"${row.state}" (${row.n})`).join(", ");
-          throw new ConflictException({
-            message:
-              `Records are still in ${listed}, which this flow no longer has. ` +
-              "Move them to a state the flow keeps, then save it again.",
-            error: "Conflict",
-            details: {
-              code: "LIFECYCLE_STATES_IN_USE",
-              table,
-              states: inUse.map((row) => ({ state: row.state, records: row.n })),
-            },
-          });
+          const mappingMap = new Map((stateMappings ?? []).map((m) => [m.from, m.to]));
+          const unmapped = inUse.filter((row) => !mappingMap.has(row.state));
+          if (unmapped.length > 0 || !stateMappings) {
+            const listed = inUse.map((row) => `"${row.state}" (${row.n})`).join(", ");
+            throw new ConflictException({
+              message:
+                `Records are still in ${listed}, which this flow no longer has. ` +
+                "Move them to a state the flow keeps, then save it again.",
+              error: "Conflict",
+              details: {
+                code: "LIFECYCLE_STATES_IN_USE",
+                table,
+                states: inUse.map((row) => ({ state: row.state, records: row.n })),
+                newStates: next.values,
+              },
+            });
+          }
+          const badTargets = [...mappingMap.values()].filter((to) => !next.values.includes(to));
+          if (badTargets.length > 0) {
+            throw new BadRequestException(
+              `Mapping targets ${badTargets.map((s) => `"${s}"`).join(", ")} are not in the new flow.`,
+            );
+          }
+          for (const row of inUse) {
+            const target = mappingMap.get(row.state)!;
+            await sql`
+              UPDATE ${sql.table(table)} SET ${column} = ${target}
+              WHERE ${column} = ${row.state} AND deleted_at IS NULL`.execute(trx);
+          }
         }
       }
     }

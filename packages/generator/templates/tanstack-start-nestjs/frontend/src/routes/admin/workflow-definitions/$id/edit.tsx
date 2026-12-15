@@ -18,6 +18,7 @@ import {
   Circle,
   Code2,
   Edit3,
+  Loader2,
   PlusCircle,
   RefreshCcw,
   AlertCircle,
@@ -32,8 +33,16 @@ import {
   UserPlus,
   X,
 } from 'lucide-react';
+import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { apiClient } from '@/lib/api-client';
 import { LIFECYCLES_QUERY_KEY } from '@/lib/use-lifecycles';
 
@@ -889,6 +898,14 @@ function WorkflowDefinitionDetail() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [editingDiagram, setEditingDiagram] = useState(false);
+  const [migrationConflict, setMigrationConflict] = useState<{
+    code: string;
+    table: string;
+    states: Array<{ state: string; records: number }>;
+    newStates: string[];
+  } | null>(null);
+  const [stateMappings, setStateMappings] = useState<Array<{ from: string; to: string }>>([]);
+  const [pendingMermaid, setPendingMermaid] = useState<string | null>(null);
 
   const { data: wf, isLoading, error } = useQuery<WfDef>({
     queryKey: ['workflow-definition', id],
@@ -972,12 +989,26 @@ function WorkflowDefinitionDetail() {
   });
 
   const saveMermaidMutation = useMutation({
-    mutationFn: (mermaidCode: string) =>
-      apiClient.put(`/workflow-definitions/${id}`, { ...wf, mermaid: mermaidCode }),
+    mutationFn: (payload: { mermaid: string; stateMappings?: Array<{ from: string; to: string }> }) =>
+      apiClient.put(`/workflow-definitions/${id}`, { ...wf, mermaid: payload.mermaid, stateMappings: payload.stateMappings }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['workflow-definition', id] });
       refreshLifecycles();
       setEditingDiagram(false);
+      setMigrationConflict(null);
+      setPendingMermaid(null);
+      toast.success('State flow saved');
+    },
+    onError: (error: any) => {
+      const details = error?.details;
+      if (details?.code === 'LIFECYCLE_STATES_IN_USE' && details.newStates) {
+        setMigrationConflict(details);
+        setStateMappings(
+          details.states.map((s: any) => ({ from: s.state, to: details.newStates[0] ?? '' })),
+        );
+        return;
+      }
+      toast.error(`Failed to save: ${error.message}`);
     },
   });
 
@@ -1079,10 +1110,90 @@ function WorkflowDefinitionDetail() {
         <div className="flex-1 min-h-0 px-6 py-3 w-full flex flex-col">
           <StateFlowEditor
             value={wf.mermaid_code ?? ''}
-            onSave={(code) => saveMermaidMutation.mutate(code)}
+            onSave={(code) => { setPendingMermaid(code); saveMermaidMutation.mutate({ mermaid: code }); }}
             onCancel={() => setEditingDiagram(false)}
             saving={saveMermaidMutation.isPending}
           />
+        </div>
+      )}
+
+      {/* State migration dialog — shown when saving a flow that removes states with records */}
+      {migrationConflict && (
+        <div className="mx-6 mt-3 border-2 border-amber-500 dark:border-amber-600 bg-amber-50/50 dark:bg-amber-950/20">
+          <div className="bg-amber-100/60 dark:bg-amber-900/30 px-6 py-3 border-b-2 border-amber-500 dark:border-amber-600">
+            <h2 className="text-sm font-semibold uppercase tracking-wider flex items-center gap-2">
+              <AlertCircle className="h-4 w-4 text-amber-600 dark:text-amber-400" />
+              State Migration Required
+            </h2>
+          </div>
+          <div className="p-6">
+            <p className="text-sm text-muted-foreground mb-4">
+              Records still exist in states this flow no longer includes.
+              Map each old state to a state in the new flow, then confirm to migrate those records.
+            </p>
+            <div className="space-y-3">
+              {migrationConflict.states.map((stateInfo) => (
+                <div key={stateInfo.state} className="flex items-center gap-3">
+                  <div className="flex-1">
+                    <span className="text-sm font-medium">{stateInfo.state}</span>
+                    <span className="text-xs text-muted-foreground ml-2">
+                      ({stateInfo.records} record{stateInfo.records !== 1 ? 's' : ''})
+                    </span>
+                  </div>
+                  <ArrowRight className="h-4 w-4 text-muted-foreground shrink-0" />
+                  <div className="flex-1">
+                    <Select
+                      value={stateMappings.find((m) => m.from === stateInfo.state)?.to ?? ''}
+                      onValueChange={(v) =>
+                        setStateMappings((prev) =>
+                          prev.map((m) => (m.from === stateInfo.state ? { ...m, to: v } : m)),
+                        )
+                      }
+                    >
+                      <SelectTrigger className="border-2 border-border rounded-none">
+                        <SelectValue placeholder="Map to…" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {migrationConflict.newStates.map((s) => (
+                          <SelectItem key={s} value={s}>{s}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+              ))}
+            </div>
+            <div className="flex gap-3 mt-6">
+              <Button
+                onClick={() => {
+                  const unmapped = stateMappings.filter((m) => !m.to);
+                  if (unmapped.length > 0) {
+                    toast.error('All states must be mapped to a target state.');
+                    return;
+                  }
+                  if (pendingMermaid) {
+                    saveMermaidMutation.mutate({ mermaid: pendingMermaid, stateMappings });
+                  }
+                }}
+                disabled={saveMermaidMutation.isPending}
+                className="bg-amber-600 hover:bg-amber-700 text-white rounded-none"
+              >
+                {saveMermaidMutation.isPending ? (
+                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                ) : (
+                  <Save className="h-4 w-4 mr-2" />
+                )}
+                Migrate & Save
+              </Button>
+              <Button
+                variant="outline"
+                onClick={() => { setMigrationConflict(null); setPendingMermaid(null); }}
+                className="rounded-none"
+              >
+                Cancel
+              </Button>
+            </div>
+          </div>
         </div>
       )}
 

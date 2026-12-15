@@ -269,6 +269,9 @@ export class NestJsBackendGenerator extends BaseGenerator {
     // Generate workflow-definitions module (static files)
     await this.generateWorkflowDefinitionsModule(outputDir);
 
+    // Generate model-sync module (static files)
+    await this.generateModelSyncModule(outputDir);
+
     // Generate the model-context module — retrieval over the app's own model
     await this.generateModelContextModule(outputDir, context);
 
@@ -354,6 +357,7 @@ export class NestJsBackendGenerator extends BaseGenerator {
       "src/modules/logging",
       "src/modules/workflow",
       "src/modules/workflow-definitions",
+      "src/modules/model-sync",
       "src/trigger",
       "src/migrations",
       "seeds",
@@ -2988,6 +2992,29 @@ export async function seed(db: Kysely<any>): Promise<void> {
         await fs.writeFile(path.join(moduleDir, file), content);
       } catch (error) {
         console.warn(`Model-context file not generated: ${file} — ${(error as Error).message}`);
+      }
+    }
+  }
+
+  /**
+   * Copy static model-sync module files from templates (no Handlebars variables).
+   */
+  private async generateModelSyncModule(outputDir: string): Promise<void> {
+    const templateDir = path.join(
+      resolveTemplateDir("tanstack-start-nestjs/backend"),
+      "src/modules/model-sync"
+    );
+    const outDir = path.join(outputDir, "src/modules/model-sync");
+
+    const files = ["model-sync.module.ts", "model-sync.service.ts"];
+
+    for (const file of files) {
+      try {
+        await fs.copyFile(path.join(templateDir, file), path.join(outDir, file));
+      } catch (e) {
+        console.warn(
+          `Model-sync file not found, skipping: ${file} — ${(e as Error).message}`
+        );
       }
     }
   }

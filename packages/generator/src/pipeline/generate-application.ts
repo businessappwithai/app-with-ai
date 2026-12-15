@@ -464,6 +464,10 @@ export async function writeModelSource(
   try {
     await fs.mkdir(path.join(outputDir, "model"), { recursive: true });
     await fs.writeFile(path.join(outputDir, "model", "model.eml.mmd"), document, "utf-8");
+    // definition/ is the live copy the backend's ModelSyncService writes back
+    // to when admin changes are made through the UI.
+    await fs.mkdir(path.join(outputDir, "definition"), { recursive: true });
+    await fs.writeFile(path.join(outputDir, "definition", "model.eml.mmd"), document, "utf-8");
   } catch (err) {
     // Non-fatal, exactly like the manifest: the application runs without it.
     // Worth a line, though — this is the only copy of the model that ships with

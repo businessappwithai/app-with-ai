@@ -16,6 +16,7 @@ import { RolesGuard } from "../auth/guards/roles.guard";
 import { Roles } from "../auth/decorators/roles.decorator";
 import { WorkflowDefinitionsService } from "./workflow-definitions.service";
 import type { WorkflowDefinitionDto } from "./workflow-definitions.service";
+import { ModelSyncService } from "../model-sync/model-sync.service";
 
 /**
  * Workflow definitions decide what runs on every write, so they are guarded the
@@ -31,7 +32,10 @@ import type { WorkflowDefinitionDto } from "./workflow-definitions.service";
 @UseGuards(SessionAuthGuard, RolesGuard)
 @Controller("workflow-definitions")
 export class WorkflowDefinitionsController {
-  constructor(private readonly service: WorkflowDefinitionsService) {}
+  constructor(
+    private readonly service: WorkflowDefinitionsService,
+    private readonly modelSync: ModelSyncService,
+  ) {}
 
   /**
    * A page of definitions. Defaults to 200, which is also the ceiling — a list
@@ -56,6 +60,11 @@ export class WorkflowDefinitionsController {
     });
   }
 
+  @Get('by-entity/:entityName/state')
+  findStateFlowForEntity(@Param('entityName') entityName: string) {
+    return this.service.findStateFlowForEntity(entityName);
+  }
+
   @Get(':id')
   findOne(@Param('id') id: string) {
     return this.service.findOne(id);
@@ -63,21 +72,27 @@ export class WorkflowDefinitionsController {
 
   @Post()
   @Roles('admin')
-  create(@Body() dto: WorkflowDefinitionDto) {
-    return this.service.create(dto);
+  async create(@Body() dto: WorkflowDefinitionDto) {
+    const result = await this.service.create(dto);
+    this.modelSync.sync().catch(() => {});
+    return result;
   }
 
   @Put(":id")
   @Roles('admin')
-  update(@Param('id') id: string, @Body() dto: Partial<WorkflowDefinitionDto>) {
-    return this.service.update(id, dto);
+  async update(@Param('id') id: string, @Body() dto: Partial<WorkflowDefinitionDto>) {
+    const result = await this.service.update(id, dto);
+    this.modelSync.sync().catch(() => {});
+    return result;
   }
 
   @Delete(':id')
   @Roles('admin')
   @HttpCode(HttpStatus.OK)
-  remove(@Param('id') id: string) {
-    return this.service.remove(id);
+  async remove(@Param('id') id: string) {
+    const result = await this.service.remove(id);
+    this.modelSync.sync().catch(() => {});
+    return result;
   }
 
   @Get(':id/grants')
