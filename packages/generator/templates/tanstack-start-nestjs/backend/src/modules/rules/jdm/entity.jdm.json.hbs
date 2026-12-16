@@ -50,7 +50,7 @@
             "o9": "''"
           },
           {{/if}}
-          {{#if (and (eq type "decimal") (not (isSignedColumn columnName)))}}
+          {{#if (and (eq type "decimal") (not (isSignedColumn columnName)) (not (lt fieldProperties.min 0)))}}
           {
             "_id": "{{../tableName}}-{{columnName}}-non-negative",
             "i{{@index}}": "{{columnName}} < 0",

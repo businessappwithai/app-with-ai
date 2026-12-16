@@ -6358,6 +6358,27 @@ var appwithai_language_default = {
         EML197: "error - a %%rule on the entity or a %%report reading its table names the computed column, which the server never sees."
       }
     },
+    fieldProperties: {
+      description: "The `%%field` keys that set one Application Dictionary property of a column (sys_column) or of the field that places it on the entity's screen (sys_field). language/field-properties.ts is the one reading: the checker, the fixer and the generator all call it. Every key lands in a column the generated application reads; a property the runtime ignores is not offered. One key per line. A key declared twice for one column: the later wins (EML604, auto-fixed by deleting the earlier).",
+      keys: {
+        default: "sys_column.default_value. A literal, Y/N for a boolean, or a context variable such as @#Date@. Filled by the form on create and by the API's create. Must be a value the column accepts: one of its bound enum's values, a number within min/max for a number (EML602).",
+        min: "sys_column.value_min. A number (EML145). The API refuses a smaller value with 400; the form's number input carries it. Only on int/decimal columns (EML607).",
+        max: "sys_column.value_max. As min:. min above max is EML601.",
+        length: "sys_column.field_length. A whole number above zero; the API refuses longer text. Only on text (EML607).",
+        updatable: "sys_column.is_updateable. false: written on create, refused on every later change.",
+        obscure: "sys_field.obscure_type. 904 (digits but the last 4), 944 (digits but the first and last 4), A04 (everything but the last 4), A44 (everything but the first and last 4). Masked in view mode and in the list, never while typing. Words such as last4 are rewritten to the code (EML603). Only on text (EML607).",
+        encrypted: "sys_field.is_encrypted. true: a password input, masked in view and in the list.",
+        lines: "sys_field.num_lines. A text field drawn that many lines tall.",
+        width: "sys_field.display_length. The input's and the list column's width, in characters.",
+        grid: "sys_field.is_displayed_grid. shown or hidden: whether the column is a column of the entity's list.",
+        sort: "sys_field.sort_no. A whole number other than zero: the list's default order, smallest magnitude first, negative descending. Below a window's order: (see %%window), above the seeded updated_at DESC.",
+        heading: "sys_field.is_heading. true: drawn as a heading with no input.",
+        labelless: "sys_field.is_field_only. true: the input has no visible label (still read out).",
+        active: "sys_field.is_active. false: on no form and in no list; the column keeps its data."
+      },
+      checkerCodes: "EML600 a value the key cannot take (error); EML601 min above max; EML602 a default the column refuses; EML603 a mask written as words (auto-fixed); EML604 a key declared twice (auto-fixed); EML605 a screen property on the primary key; EML606 unique: (auto-fixed to %%index); EML607 a property on a column of the wrong type.",
+      layers: "Column properties hold wherever the column is shown; field properties belong to the one screen the entity's tab draws. The field's own Default Value wins over the column's in the runtime; the language writes default: to the column, so every screen agrees."
+    },
     optimisticLocking: {
       description: "Every generated stack refuses a save made against a record version someone else has already moved past, instead of letting the second save silently overwrite the first. It rides on the managed `version` column, so a model declares nothing to get it.",
       contract: {
@@ -7196,7 +7217,7 @@ var appwithai_language_default = {
         form: "%%entity <Name> <key>: <value>",
         status: "compiled",
         consumedBy: [
-          "packages/generator/src/parsers/mermaid.parser.ts (help:/description:, icon:, identifier: and parent: are compiled; prefix:, softDelete:, label: and audited: are validated only)",
+          "packages/generator/src/parsers/mermaid.parser.ts (help:/description:, icon:, identifier:, parent: and label: are compiled; prefix:, softDelete: and audited: are validated only)",
           "language/checker.ts (EML160, EML161, EML162, and EML163-EML165 for identifier:)"
         ],
         purpose: "Attach entity-level metadata not expressible in the ERD block: the sentence that explains the entity to whoever opens its screen, the icon that represents it, the columns its records are called by (identifier: - its display value, compiled to sys_column.is_identifier; see applicationDictionary.displayValue), the parent it is a line item of, plus table prefix (bus/sys), soft delete, label, audited.",
@@ -7205,6 +7226,7 @@ var appwithai_language_default = {
           "%%entity Patient icon: stethoscope",
           "%%entity InventoryTransaction identifier: sample_id, performed_by",
           "%%entity Order audited: true",
+          "%%entity ICU_ADMISSION label: ICU admission",
           "%%entity Account prefix: bus",
           "%%entity Session softDelete: false"
         ],
@@ -7215,9 +7237,10 @@ var appwithai_language_default = {
         form: "%%field <Entity>.<attr> <key>: <value>",
         status: "compiled",
         consumedBy: [
-          "packages/generator/src/parsers/mermaid.parser.ts (the `enum:`, `help:`, `display:`, `readonly:`, `mandatory:`, `rollup:` and `calculated:` keys; the other keys are reserved)"
+          "packages/generator/src/parsers/mermaid.parser.ts (the `enum:`, `help:`, `display:`, `readonly:`, `mandatory:`, `rollup:` and `calculated:` keys, and every field property through language/field-properties.ts; `ui:` and `format:` are reserved)",
+          "language/checker.ts (EML140-EML145, EML156-EML159, EML180-EML197, EML600-EML607)"
         ],
-        purpose: "Extended field metadata: enum reference, help text, Compiere field logic (display:, readonly:, mandatory: - see applicationDictionary.fieldLogic) and computed fields (rollup:, calculated: - see applicationDictionary.computedFields), all compiled; ui control, default value, min/max and format are reserved.",
+        purpose: "Extended field metadata: enum reference, help text, Compiere field logic (display:, readonly:, mandatory: - see applicationDictionary.fieldLogic), computed fields (rollup:, calculated: - see applicationDictionary.computedFields) and the field properties (default:, min:, max:, length:, updatable:, obscure:, encrypted:, lines:, width:, grid:, sort:, heading:, labelless:, active: - see applicationDictionary.fieldProperties), all compiled. One key per line; the value runs to the end of the line. ui: and format: are reserved. unique: is not a field property: it is rewritten as the %%index it means (EML606).",
         examples: [
           "%%field Order.status enum: OrderStatus",
           "%%field Contact.account_id help: The company this person works for. Leave empty for a personal contact.",
@@ -7227,16 +7250,24 @@ var appwithai_language_default = {
           "%%field Order.subtotal rollup: sum(OrderLine.line_amount)",
           "%%field OrderLine.line_amount calculated: round(@quantity@ * @unit_price@, 2)",
           "%%field Product.price min: 0",
-          "%%field User.email unique: true"
+          "%%field Product.price max: 100000",
+          "%%field Admission.admitted_on default: @#Date@",
+          "%%field Patient.national_id obscure: A04",
+          "%%field Admission.notes lines: 4",
+          "%%field Admission.admitted_on sort: -1",
+          "%%field Patient.internal_ref grid: hidden"
         ]
       },
       {
         keyword: "%%enum",
-        form: "%%enum <Name>: <value1>, <value2>, ...",
+        form: "%%enum <Name>: <value1>[=<Label>], <value2>[=<Label>], ...",
         status: "compiled",
         consumedBy: ["packages/generator/src/parsers/mermaid.parser.ts"],
-        purpose: "Declare a named enumeration reusable by fields and by state workflows.",
-        examples: ["%%enum OrderStatus: draft, submitted, approved, shipped, cancelled"]
+        purpose: "Declare a named enumeration reusable by fields and by state workflows. A value may carry the words a person sees after `=`: the stored value is what every rule, workflow and report compares, and the label is what the dropdown, the list and the sys_ref_list row show (compiled to sys_ref_list.name; without one the value is title-cased). Two values shown alike is EML640. language/dictionary-directives.ts (parseEnumValues) is the one reading.",
+        examples: [
+          "%%enum OrderStatus: draft, submitted, approved, shipped, cancelled",
+          "%%enum DuplicateReview: CLEAR=Clear, POSSIBLE_DUPLICATE=Possible duplicate, MERGED=Merged into another record"
+        ]
       },
       {
         keyword: "%%category",
@@ -7268,6 +7299,64 @@ var appwithai_language_default = {
         ]
       },
       {
+        keyword: "%%tab",
+        form: "%%tab <Entity> order: <column> [ASC|DESC]   |   %%tab <Entity> where: <column>=<operator>:<value>[, ...]   |   %%tab <Entity> readOnly: true|false   |   %%tab <Entity> insert: true|false",
+        status: "compiled",
+        consumedBy: [
+          "language/dictionary-directives.ts (the one reading)",
+          "packages/generator/src/parsers/mermaid.parser.ts -> entity.tab",
+          "templates/common/seeds/sys-dictionary.ts.hbs -> sys_tab.order_by_clause, where_clause, is_read_only, is_insert_record",
+          "bus.service.ts.hbs (applyWindowListDefaults filters and orders every list; assertTabAllows refuses writes, 403)",
+          "language/checker.ts (EML620-EML625)"
+        ],
+        purpose: "The entity's tab: which of its rows a list shows, in what order, and whether it may be written through. order: and where: use the grammar an administrator types in the Tab window (window-list-defaults.ts) - never SQL - and the runtime drops any term it cannot resolve. readOnly: true refuses every create, update and delete through the API with 403; insert: false refuses a create. Workflows and seeds write directly and are not judged. One key per line; the later wins.",
+        examples: [
+          "%%tab ADMISSION order: admitted_at DESC",
+          "%%tab ADMISSION where: status=notEquals:CANCELLED",
+          "%%tab AUDIT_EVENT readOnly: true",
+          "%%tab PAYMENT insert: false"
+        ],
+        notes: {
+          operators: "equals, notEquals, contains, startsWith, endsWith, gt, gte, lt, lte, isNull, isNotNull (EML622).",
+          oneOrderTerm: "A list is ordered by one column: a second term is dropped (EML623).",
+          lockedParents: "A locked tab on an entity other entities reference is EML625: their records could never get a new parent through the application.",
+          generatedSuites: "The generated test harness leaves a locked entity out of the entities it writes and gives it a suite asserting the 403 instead."
+        }
+      },
+      {
+        keyword: "%%role",
+        form: "%%role <role> help: <sentence>   |   %%role <role> master: true|false",
+        status: "compiled",
+        consumedBy: [
+          "language/dictionary-directives.ts (the one reading)",
+          "packages/generator/src/rbac/roles.ts (deriveAccess, through CompiledRbac.roleSettings) -> every stack, the manual, the skills and the reporting pack",
+          "templates/common/seeds/users-and-roles.ts.hbs -> sys_role.description, user_level, is_master_role",
+          "language/checker.ts (EML641-EML643)"
+        ],
+        purpose: "Describe a role %%rbac created. help: is the sentence the Roles window, the sign-in card and the manual show in place of 'Declared by %%rbac as …'. master: true seeds it as a master role, which bypasses every %%rbac restriction as the administrator does (EML643, info). %%role creates nothing: a role no %%rbac line names is EML641.",
+        examples: [
+          "%%role billing_clerk help: Raises invoices and records payments at the front desk.",
+          "%%role chief_medical_officer master: true"
+        ]
+      },
+      {
+        keyword: "%%config",
+        form: "%%config <SETTING>: <value>",
+        status: "compiled",
+        consumedBy: [
+          "language/dictionary-directives.ts (CONFIG_KEYS, the allowlist)",
+          "packages/generator/src/pipeline/parse-model.ts -> ParsedModel.config",
+          "templates/common/seeds/system-config.ts.hbs -> sys_system.config_value",
+          "backend common/chat-bridge.ts (CHAT_ENABLED, CHAT_ONLY_MODE), modules/audit/audit.service.ts (AUDIT_READS)",
+          "language/checker.ts (EML660-EML662)"
+        ],
+        purpose: "The application's own settings, over the seeded defaults: CHAT_ENABLED, CHAT_ONLY_MODE and AUDIT_READS (true/false) - the sys_system settings the running application reads while it runs, so an administrator changes them on Admin -> System Config without a restart. Settings read from the process environment at start (the rate limit, the log level) are not offered: a row for them would change nothing. Written to sys_system on a fresh database only, so an administrator's later change survives a re-seed. A secret - any setting whose name says key, token, password, secret, credential or private - is refused (EML661, auto-fixed by deleting the line), because a model is committed, shared and published.",
+        examples: [
+          "%%config CHAT_ENABLED: false",
+          "%%config AUDIT_READS: true"
+        ]
+      },
+      {
         keyword: "%%index",
         form: "%%index <Entity>(<attr>[, <attr>...]) [unique]",
         status: "compiled",
@@ -7280,9 +7369,12 @@ var appwithai_language_default = {
       {
         keyword: "%%rule",
         form: "%%rule <name> on <Entity> event: <lifecycle> priority: <n>",
-        status: "validated",
-        consumedBy: ["language/checker.ts (rule/workflow cross-reference)"],
-        purpose: "Bind a business-rule decision flow (a rules section) to an entity and lifecycle event.",
+        status: "compiled",
+        consumedBy: [
+          "packages/generator/src/rules/index.ts (compileRules -> sys_rule_definitions: entity, operation from event:, priority)",
+          "language/checker.ts (rule/workflow cross-reference)"
+        ],
+        purpose: "The header of a rules section: the rule's name, its entity, and the write it runs on (event: beforeCreate/afterCreate -> CREATE, beforeUpdate/afterUpdate -> UPDATE, beforeDelete/afterDelete -> DELETE, anything else -> ALL). Compiled into one sys_rule_definitions row. What the rule decides comes from the section's %%action lines (a decision table) or its %%jdm-graph line (a whole GoRules graph); the labels of a drawn flowchart are text and decide nothing. priority is stored and shown; the runtime evaluates every matching rule and orders none by it.",
         examples: ["%%rule pricing on Order event: beforeCreate priority: 10"]
       },
       {
@@ -7336,23 +7428,41 @@ var appwithai_language_default = {
       {
         keyword: "%%trigger",
         form: "%%trigger <source> -> <handler> on <Entity>",
-        status: "validated",
-        consumedBy: ["language/checker.ts (EML230-EML233)"],
-        purpose: "Declare an event/schedule source that starts a workflow (webhook, cron, message).",
+        status: "compiled",
+        consumedBy: [
+          "packages/generator/src/triggers/index.ts (compileTriggers)",
+          "backend modules/triggers (TriggersService: the scheduler; TriggersController: POST /api/hooks/:name)",
+          "language/cron.ts (the one reading of a schedule; copied into the backend as src/common/cron.ts)",
+          "language/checker.ts (EML230-EML233, EML680-EML682)"
+        ],
+        purpose: "A source outside the record's own writes that runs a handler. cron:<5 fields> runs on that schedule (local time, each firing run once however many backends run, recorded in sys_trigger_runs). webhook:<name> runs when POST /api/hooks/<name> arrives signed with X-Hook-Signature: sha256=<HMAC-SHA256 of the raw body> under WEBHOOK_SECRET_<NAME> or WEBHOOK_SECRET; with no secret the webhook accepts nothing. The handler is generated once in backend/src/modules/triggers/handlers/<Entity>.ts as a stub that starts the workflow named like the handler, so naming a %%workflow runs it with no code written. message:<topic> is validated only: nothing subscribes to a broker (EML682).",
         examples: [
           "%%trigger cron:0 0 * * * -> expireQuotes on Quote",
           "%%trigger webhook:payment -> markPaid on Order"
         ]
       },
       {
+        keyword: "%%jdm-graph",
+        form: "%%jdm-graph <json>",
+        status: "compiled",
+        consumedBy: [
+          "packages/generator/src/rules/index.ts (parseJdmGraphDirective, validateJdmGraph, normalizeGraphActions)",
+          "packages/editors (the graph editor writes it; model-sync writes an edited rule back)"
+        ],
+        purpose: "A whole GoRules decision graph on one line, inside a %%rule section, under a placeholder Start --> End flowchart: input, decision-table, expression, function and switch nodes, and the edges between them. It is what the rule decides. A function node runs only its source; one naming import, require, fetch, eval, process or globalThis is refused. The rule's final output row acts through action: prevent (or validation-error) refuses the write, trigger-workflow with workflowName starts a process, transform with transformData changes values. A workflowName in the graph counts as naming a trigger: rule saga (EML286).",
+        examples: [
+          '%%jdm-graph {"nodes":[{"id":"in","type":"inputNode","name":"Request"},{"id":"out","type":"outputNode","name":"Response"}],"edges":[{"id":"e1","sourceId":"in","targetId":"out"}]}'
+        ]
+      },
+      {
         keyword: "%%workflow",
-        form: "%%workflow <name> entity: <Entity> kind: <hook|state|saga>   |   %%workflow name: <name>",
+        form: "%%workflow <name> entity: <Entity> kind: <hook|state|saga> [trigger: automatic operation: UPDATE status: <state>]   |   %%workflow name: <name>",
         status: "compiled",
         consumedBy: [
           "packages/generator/src/workflows/index.ts (saga + state forms)",
           "packages/web/src/lib/automation/model.ts (automation form)"
         ],
-        purpose: "Name and classify a workflow section. The positional form binds the entity itself. The `name:` form is what the automation builder writes (SHIPPED): it carries only the name and takes its entity binding from the accompanying %%hook line.",
+        purpose: "Name and classify a workflow section. A saga started by an update may carry status: <state> - it then runs when an action button moves a record into that state (stored as the operation ENTER:<STATE>; EML243-EML245). The positional form binds the entity itself. The `name:` form is what the automation builder writes (SHIPPED): it carries only the name and takes its entity binding from the accompanying %%hook line.",
         examples: [
           "%%workflow OrderFulfillment entity: Order kind: state",
           "%%workflow name: Escalate critical deviations"
@@ -7619,7 +7729,7 @@ var appwithai_language_default = {
       workflows: "%%hook directives in both forms (all 13 hook types), stateDiagram-v2 state machines, and %%workflow kind: saga with its %%step and %%loop directives. All three forms are compiled and seeded; the automation dialect is the same saga machinery authored through the builder.",
       help: "%%field <Entity>.<column> help: and %%entity <Name> help: (or description:). Both are compiled: the parser hangs the text on the attribute and the entity, the dictionary generator writes it to sys_column.description and sys_table.description, and the generated application shows it under the field and beside the table. It has a second consumer: packages/generator/src/manual/index.ts renders manual.html from the same parsed model, where this text is the entire 'what it is for' column — a field with no help prints a dash there. Write help on every entity and every column, and write domain knowledge rather than the name again: EML151, EML152 and EML153 report the three ways a model fails to. See applicationDictionary.helpText. Fully compiled.",
       validated: "%%rule and %%trigger, and the %%entity keys other than help:/description:. No compiler reads these yet, but language/checker.ts enforces their syntax and cross-references, so a malformed one fails validation instead of being silently dropped.",
-      reserved: "The %%field keys other than enum:, help:, display:, readonly:, mandatory:, rollup: and calculated:. Renderer-safe and documented, with no reader. Writing one is legal and inert.",
+      reserved: "The %%field keys ui: and format:. Renderer-safe and documented, with no reader. Writing one is legal and inert.",
       access: "%%rbac on CRUD operations. Compiled to sys_access_grant (kind: op) and enforced by the generated EntityAccessGuard (backend, 403) and useUserAccess hook (frontend, hides/disables buttons). The admin UI provides a 3-tier Access Control model for runtime management: Access Controls group entities, roles are assigned to groups, and changes sync to sys_access_grant. Read per user through the sys_user_capability view, cached by CapabilityService with TTL. A state transition is not a grantable operation: the state field is system-managed."
     },
     validationRules: [
@@ -7653,7 +7763,8 @@ var appwithai_language_default = {
       "EML200-EML299": "Hooks, guards, triggers, workflows and rules as declared by directives.",
       "EML300-EML399": "Business-rule flowcharts.",
       "EML400-EML449": "Workflow sections: hook, state and saga.",
-      "EML500-EML599": "Cross-section consistency."
+      "EML500-EML599": "Cross-section consistency.",
+      "EML600-EML699": "The rest of the Application Dictionary and the application's own settings: field properties (EML600-EML607), %%tab and %%window (EML620-EML639), enum labels, %%role and %%access-control (EML640-EML659), %%config (EML660-EML679), and the compiled %%trigger (EML680-EML699)."
     },
     autoFixable: {
       EML001: "Missing %%meta name - inserts one derived from the first entity.",
@@ -7668,7 +7779,12 @@ var appwithai_language_default = {
       EML287: "Rule condition names a camelCase identifier - rewrites it as the snake_case column.",
       EML421: "State workflow has no initial transition - inserts `[*] --> <firstState>`.",
       EML422: "State workflow has no terminal state - appends `<lastState> --> [*]`.",
-      EML512: "A move rule or saga an action button replaces - removes the section and rewrites the stock help on its <state>_at columns."
+      EML512: "A move rule or saga an action button replaces - removes the section and rewrites the stock help on its <state>_at columns.",
+      EML603: "obscure: written as words or in the wrong case - rewrites it as the mask's code.",
+      EML604: "A field property declared twice for one column - deletes the earlier line, which the later already overrode.",
+      EML606: "%%field <E>.<c> unique: - rewrites it as %%index <E>(<c>) unique.",
+      EML661: "A secret in %%config - deletes the line; the value belongs in the deployment's environment.",
+      EML662: "A setting declared twice in %%config - deletes the earlier line, which the later already overrode."
     },
     note: "language/checker.ts AUTO_FIXABLE_CODES and the fixer's dispatch table must list the same codes; a code in one and not the other is either a fix that never runs or a promise the fixer cannot keep."
   }
@@ -12881,7 +12997,7 @@ function entityToBusEntity(entity, declared) {
     ...entity,
     tableName,
     originalName: entity.name,
-    displayName: formatDisplayName(entity.name),
+    displayName: entity.label ?? formatDisplayName(entity.name),
     windowOwner: entity.parentEntity ?? entity.name,
     indexes: mergeIndexes(entity),
     attributes: withIdentifiers(userAttributes.map((attr, index) => attributeToBusAttribute(attr, index, entity.primaryKey, declared)), entity.primaryKey, entity.name, entity.identifierColumns)
@@ -13500,6 +13616,172 @@ function hooksByEntity(hooks) {
     list.sort((a, b) => a.order - b.order);
   return grouped;
 }
+
+// common/language/cron.ts
+var MONTH_NAMES = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+var DAY_NAMES = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
+var FIELDS = [
+  { name: "minute", min: 0, max: 59 },
+  { name: "hour", min: 0, max: 23 },
+  { name: "day of month", min: 1, max: 31 },
+  { name: "month", min: 1, max: 12, names: MONTH_NAMES, nameBase: 1 },
+  { name: "day of week", min: 0, max: 7, names: DAY_NAMES, nameBase: 0 }
+];
+function readNumber(text, spec) {
+  const lower = text.toLowerCase();
+  if (spec.names) {
+    const index = spec.names.indexOf(lower);
+    if (index >= 0)
+      return index + (spec.nameBase ?? 0);
+  }
+  if (!/^\d+$/.test(text))
+    return `"${text}" is not a number in the ${spec.name} field`;
+  const value = Number(text);
+  if (value < spec.min || value > spec.max) {
+    return `${value} is outside the ${spec.name} field (${spec.min}-${spec.max})`;
+  }
+  return value;
+}
+function readField(text, spec) {
+  const values = new Set;
+  for (const part of text.split(",")) {
+    if (!part)
+      return `an empty item in the ${spec.name} field`;
+    const [range, stepText, extra] = part.split("/");
+    if (extra !== undefined)
+      return `"${part}" has two steps in the ${spec.name} field`;
+    let step = 1;
+    if (stepText !== undefined) {
+      if (!/^\d+$/.test(stepText) || Number(stepText) < 1) {
+        return `"${stepText}" is not a step in the ${spec.name} field`;
+      }
+      step = Number(stepText);
+    }
+    let from;
+    let to;
+    if (range === "*") {
+      from = spec.min;
+      to = spec.max;
+    } else {
+      const bounds = (range ?? "").split("-");
+      if (bounds.length > 2)
+        return `"${range}" is not a range in the ${spec.name} field`;
+      const start = readNumber(bounds[0] ?? "", spec);
+      if (typeof start === "string")
+        return start;
+      from = start;
+      if (bounds.length === 2) {
+        const end = readNumber(bounds[1] ?? "", spec);
+        if (typeof end === "string")
+          return end;
+        if (end < start)
+          return `"${range}" runs backwards in the ${spec.name} field`;
+        to = end;
+      } else {
+        to = stepText !== undefined ? spec.max : start;
+      }
+    }
+    for (let value = from;value <= to; value += step)
+      values.add(value);
+  }
+  return values;
+}
+function parseCron(expression) {
+  const parts = (expression ?? "").trim().split(/\s+/).filter(Boolean);
+  if (parts.length !== 5) {
+    return {
+      ok: false,
+      error: `a schedule has five fields (minute hour day-of-month month day-of-week), not ${parts.length}`
+    };
+  }
+  const sets = [];
+  for (let i = 0;i < 5; i++) {
+    const read = readField(parts[i], FIELDS[i]);
+    if (typeof read === "string")
+      return { ok: false, error: read };
+    sets.push(read);
+  }
+  const daysOfWeek = new Set;
+  for (const day of sets[4])
+    daysOfWeek.add(day === 7 ? 0 : day);
+  return {
+    ok: true,
+    schedule: {
+      minutes: sets[0],
+      hours: sets[1],
+      daysOfMonth: sets[2],
+      months: sets[3],
+      daysOfWeek,
+      domRestricted: parts[2] !== "*",
+      dowRestricted: parts[4] !== "*"
+    }
+  };
+}
+
+// packages/generator/src/triggers/index.ts
+var DIRECTIVE_LINE2 = /^\s*%%+trigger\b/;
+var DIRECTIVE2 = /^\s*%%+trigger\s+(.+?)\s*->\s*([A-Za-z_]\w*)\s+on\s+([A-Za-z_]\w*)\s*$/;
+var WEBHOOK_NAME = /^[a-z][a-z0-9-]*$/;
+function compileTriggers(source, knownEntities = [], onWarn = () => {}) {
+  const known = new Set(knownEntities);
+  const out = [];
+  const keys = new Set;
+  for (const raw of (source ?? "").split(`
+`)) {
+    if (!DIRECTIVE_LINE2.test(raw))
+      continue;
+    const match = raw.match(DIRECTIVE2);
+    if (!match) {
+      onWarn(`Skipping malformed trigger directive: ${raw.trim()}`);
+      continue;
+    }
+    const [, sourceText, handler, entity] = match;
+    if (known.size && !known.has(entity)) {
+      onWarn(`Trigger "${handler}" targets unknown entity "${entity}" — skipped.`);
+      continue;
+    }
+    const colon = sourceText.indexOf(":");
+    const kind = colon > 0 ? sourceText.slice(0, colon).trim() : "";
+    const spec = colon > 0 ? sourceText.slice(colon + 1).trim() : "";
+    if (kind === "message")
+      continue;
+    if (kind === "cron") {
+      const parsed = parseCron(spec);
+      if (!parsed.ok) {
+        onWarn(`Trigger "${handler}" has a schedule that does not read (${parsed.error}) — skipped.`);
+        continue;
+      }
+    } else if (kind === "webhook") {
+      if (!WEBHOOK_NAME.test(spec)) {
+        onWarn(`Trigger "${handler}": webhook name "${spec}" is not a URL segment — skipped.`);
+        continue;
+      }
+    } else {
+      onWarn(`Trigger "${handler}" has an unknown source "${sourceText}" — skipped.`);
+      continue;
+    }
+    const key = `${kind}:${spec}`;
+    const unique = kind === "webhook" ? key : `${key}:${entity}:${handler}`;
+    if (keys.has(unique)) {
+      onWarn(`Trigger ${key} is declared twice — keeping the first.`);
+      continue;
+    }
+    keys.add(unique);
+    out.push({ kind, spec, handler, entity, key: unique });
+  }
+  return out;
+}
+function triggersByEntity(triggers) {
+  const grouped = new Map;
+  for (const trigger of triggers) {
+    const list = grouped.get(trigger.entity);
+    if (list)
+      list.push(trigger);
+    else
+      grouped.set(trigger.entity, [trigger]);
+  }
+  return grouped;
+}
 // packages/core/src/logging/log-spec.json
 var log_spec_default = {
   $schema: "./log-spec.schema.json",
@@ -13568,153 +13850,560 @@ var log_spec_default = {
     rationale: "Redaction is declared once, here, rather than remembered at each call site. A credential reaches stdout exactly once before it is in a log aggregator forever, so the default is to censor by key name anywhere in the object rather than to trust every caller to strip it."
   },
   errorCategories: [
-    { name: "validation", statuses: [400, 422], level: "warn", expose: "message", description: "The request was understood but its data is not acceptable: a bad payload, an unparseable value, a field-logic violation." },
-    { name: "authentication", statuses: [401], level: "warn", expose: "generic", description: "The caller is not signed in, or the session has ended." },
-    { name: "authorization", statuses: [403], level: "warn", expose: "code", description: "The caller is signed in and is not allowed to do this: a role, an entity grant, a move no grant names." },
-    { name: "not_found", statuses: [404], level: "info", expose: "message", description: "The record, report or route named does not exist, or is not visible to the caller." },
-    { name: "conflict", statuses: [409, 428], level: "info", expose: "message", description: "The request is fine but the record is not in a state that accepts it: a stale version, a Final record, a unique key already taken." },
-    { name: "business_rule", statuses: [422], level: "info", expose: "message", description: "A business rule of the model refused the write. Expected behaviour, worded by the model's author." },
-    { name: "workflow", statuses: [409, 422], level: "warn", expose: "message", description: "A drawn edge is missing, or a process bound to a move failed. Names the workflow and the phase." },
-    { name: "rate_limit", statuses: [429], level: "warn", expose: "message", description: "The caller is over a throttle. Carries when to retry." },
-    { name: "integration", statuses: [502, 503, 504], level: "error", expose: "generic", description: "Something this application depends on failed: a model server, a mail relay, a job queue, an external data source." },
-    { name: "database", statuses: [500, 503], level: "error", expose: "generic", description: "The application's own database failed in a way no constraint explains: a pool exhausted, a connection dropped." },
-    { name: "configuration", statuses: [500], level: "error", expose: "generic", description: "The deployment is wrong: a required setting is missing or malformed. Fatal at boot, an error at run time." },
-    { name: "internal", statuses: [500], level: "error", expose: "generic", description: "Anything unexpected. The caller gets a reference, never the cause." }
+    {
+      name: "validation",
+      statuses: [
+        400,
+        422
+      ],
+      level: "warn",
+      expose: "message",
+      description: "The request was understood but its data is not acceptable: a bad payload, an unparseable value, a field-logic violation."
+    },
+    {
+      name: "authentication",
+      statuses: [
+        401
+      ],
+      level: "warn",
+      expose: "generic",
+      description: "The caller is not signed in, or the session has ended."
+    },
+    {
+      name: "authorization",
+      statuses: [
+        403
+      ],
+      level: "warn",
+      expose: "code",
+      description: "The caller is signed in and is not allowed to do this: a role, an entity grant, a move no grant names."
+    },
+    {
+      name: "not_found",
+      statuses: [
+        404
+      ],
+      level: "info",
+      expose: "message",
+      description: "The record, report or route named does not exist, or is not visible to the caller."
+    },
+    {
+      name: "conflict",
+      statuses: [
+        409,
+        428
+      ],
+      level: "info",
+      expose: "message",
+      description: "The request is fine but the record is not in a state that accepts it: a stale version, a Final record, a unique key already taken."
+    },
+    {
+      name: "business_rule",
+      statuses: [
+        422
+      ],
+      level: "info",
+      expose: "message",
+      description: "A business rule of the model refused the write. Expected behaviour, worded by the model's author."
+    },
+    {
+      name: "workflow",
+      statuses: [
+        409,
+        422
+      ],
+      level: "warn",
+      expose: "message",
+      description: "A drawn edge is missing, or a process bound to a move failed. Names the workflow and the phase."
+    },
+    {
+      name: "rate_limit",
+      statuses: [
+        429
+      ],
+      level: "warn",
+      expose: "message",
+      description: "The caller is over a throttle. Carries when to retry."
+    },
+    {
+      name: "integration",
+      statuses: [
+        502,
+        503,
+        504
+      ],
+      level: "error",
+      expose: "generic",
+      description: "Something this application depends on failed: a model server, a mail relay, a job queue, an external data source."
+    },
+    {
+      name: "database",
+      statuses: [
+        500,
+        503
+      ],
+      level: "error",
+      expose: "generic",
+      description: "The application's own database failed in a way no constraint explains: a pool exhausted, a connection dropped."
+    },
+    {
+      name: "configuration",
+      statuses: [
+        500
+      ],
+      level: "error",
+      expose: "generic",
+      description: "The deployment is wrong: a required setting is missing or malformed. Fatal at boot, an error at run time."
+    },
+    {
+      name: "internal",
+      statuses: [
+        500
+      ],
+      level: "error",
+      expose: "generic",
+      description: "Anything unexpected. The caller gets a reference, never the cause."
+    }
   ],
   errors: [
-    { code: "VALIDATION_FAILED", category: "validation", status: 400, message: "The request data is not valid.", surfaces: ["generated"] },
-    { code: "FIELD_LOGIC_VIOLATION", category: "validation", status: 400, message: "A field is required, hidden or read-only under the record's current values.", surfaces: ["generated"] },
-    { code: "COMPUTED_FIELD_NOT_QUERYABLE", category: "validation", status: 400, message: "A computed field is drawn on the screen and never stored, so a list cannot be filtered or sorted by it.", surfaces: ["generated"] },
-    { code: "UNAUTHENTICATED", category: "authentication", status: 401, message: "Sign in to continue.", surfaces: ["generated"] },
-    { code: "FORBIDDEN", category: "authorization", status: 403, message: "You do not have permission to do this.", surfaces: ["generated"] },
-    { code: "ENTITY_ACCESS_DENIED", category: "authorization", status: 403, message: "You do not have access to this kind of record.", surfaces: ["generated"] },
-    { code: "TRANSITION_FORBIDDEN", category: "authorization", status: 403, message: "You may not make this move.", surfaces: ["generated"] },
-    { code: "CHAT_ONLY", category: "authorization", status: 403, message: "This application is used through the assistant.", surfaces: ["generated"] },
-    { code: "STATE_FIELD_SYSTEM_MANAGED", category: "authorization", status: 403, message: "The status moves only by its action buttons.", surfaces: ["generated"] },
-    { code: "NOT_FOUND", category: "not_found", status: 404, message: "Not found.", surfaces: ["generated"] },
-    { code: "ENTITY_NOT_FOUND", category: "not_found", status: 404, message: "This kind of record does not exist.", surfaces: ["generated"] },
-    { code: "CONFLICT", category: "conflict", status: 409, message: "The request conflicts with the current state.", surfaces: ["generated"] },
-    { code: "UNIQUE_VIOLATION", category: "conflict", status: 409, message: "A record with the same value already exists.", surfaces: ["generated"] },
-    { code: "REFERENCE_VIOLATION", category: "conflict", status: 409, message: "The record is still referenced by another record.", surfaces: ["generated"] },
-    { code: "VERSION_CONFLICT", category: "conflict", status: 409, message: "Someone else saved this record first.", surfaces: ["generated"] },
-    { code: "RECORD_FINAL", category: "conflict", status: 409, message: "This record is Final and can no longer be changed.", surfaces: ["generated"] },
-    { code: "LIFECYCLE_STATES_IN_USE", category: "conflict", status: 409, message: "Records are still in a status that this change would remove.", surfaces: ["generated"] },
-    { code: "PRECONDITION_REQUIRED", category: "conflict", status: 428, message: "This request needs the version it was based on.", surfaces: ["generated"] },
-    { code: "RULE_REFUSED", category: "business_rule", status: 422, message: "A business rule refused this change.", surfaces: ["generated"] },
-    { code: "INVALID_TRANSITION", category: "workflow", status: 409, message: "This move is not drawn from the record's current status.", surfaces: ["generated"] },
-    { code: "WORKFLOW_FAILED", category: "workflow", status: 422, message: "A process bound to this move failed.", surfaces: ["generated"] },
-    { code: "RATE_LIMITED", category: "rate_limit", status: 429, message: "Too many requests. Try again shortly.", surfaces: ["generated"] },
-    { code: "INTEGRATION_FAILED", category: "integration", status: 502, message: "A service this application depends on failed.", surfaces: ["generated"] },
-    { code: "SERVICE_UNAVAILABLE", category: "integration", status: 503, message: "A service this application depends on is unavailable.", surfaces: ["generated"] },
-    { code: "INTEGRATION_TIMEOUT", category: "integration", status: 504, message: "A service this application depends on did not answer in time.", surfaces: ["generated"] },
-    { code: "SESSION_UNAVAILABLE", category: "database", status: 503, message: "Your sign-in could not be checked. Try again.", surfaces: ["generated"] },
-    { code: "DATABASE_UNAVAILABLE", category: "database", status: 503, message: "The database is unavailable. Try again shortly.", surfaces: ["generated"] },
-    { code: "DATABASE_ERROR", category: "database", status: 500, message: "Something went wrong. Quote the reference if you ask for help.", surfaces: ["generated"] },
-    { code: "CONFIGURATION_ERROR", category: "configuration", status: 500, message: "Something went wrong. Quote the reference if you ask for help.", surfaces: ["generated"] },
-    { code: "INTERNAL_ERROR", category: "internal", status: 500, message: "Something went wrong. Quote the reference if you ask for help.", surfaces: ["generated"] }
+    {
+      code: "VALIDATION_FAILED",
+      category: "validation",
+      status: 400,
+      message: "The request data is not valid.",
+      surfaces: [
+        "generated"
+      ]
+    },
+    {
+      code: "FIELD_LOGIC_VIOLATION",
+      category: "validation",
+      status: 400,
+      message: "A field is required, hidden or read-only under the record's current values.",
+      surfaces: [
+        "generated"
+      ]
+    },
+    {
+      code: "COMPUTED_FIELD_NOT_QUERYABLE",
+      category: "validation",
+      status: 400,
+      message: "A computed field is drawn on the screen and never stored, so a list cannot be filtered or sorted by it.",
+      surfaces: [
+        "generated"
+      ]
+    },
+    {
+      code: "UNAUTHENTICATED",
+      category: "authentication",
+      status: 401,
+      message: "Sign in to continue.",
+      surfaces: [
+        "generated"
+      ]
+    },
+    {
+      code: "FORBIDDEN",
+      category: "authorization",
+      status: 403,
+      message: "You do not have permission to do this.",
+      surfaces: [
+        "generated"
+      ]
+    },
+    {
+      code: "ENTITY_ACCESS_DENIED",
+      category: "authorization",
+      status: 403,
+      message: "You do not have access to this kind of record.",
+      surfaces: [
+        "generated"
+      ]
+    },
+    {
+      code: "TRANSITION_FORBIDDEN",
+      category: "authorization",
+      status: 403,
+      message: "You may not make this move.",
+      surfaces: [
+        "generated"
+      ]
+    },
+    {
+      code: "WEBHOOK_SIGNATURE_INVALID",
+      category: "authentication",
+      status: 401,
+      message: "The webhook's signature does not match.",
+      surfaces: [
+        "generated"
+      ]
+    },
+    {
+      code: "WEBHOOK_NOT_FOUND",
+      category: "not_found",
+      status: 404,
+      message: "No webhook by that name.",
+      surfaces: [
+        "generated"
+      ]
+    },
+    {
+      code: "WEBHOOK_NOT_CONFIGURED",
+      category: "integration",
+      status: 503,
+      message: "This webhook has no secret configured, so it accepts nothing.",
+      surfaces: [
+        "generated"
+      ]
+    },
+    {
+      code: "CHAT_ONLY",
+      category: "authorization",
+      status: 403,
+      message: "This application is used through the assistant.",
+      surfaces: [
+        "generated"
+      ]
+    },
+    {
+      code: "STATE_FIELD_SYSTEM_MANAGED",
+      category: "authorization",
+      status: 403,
+      message: "The status moves only by its action buttons.",
+      surfaces: [
+        "generated"
+      ]
+    },
+    {
+      code: "NOT_FOUND",
+      category: "not_found",
+      status: 404,
+      message: "Not found.",
+      surfaces: [
+        "generated"
+      ]
+    },
+    {
+      code: "ENTITY_NOT_FOUND",
+      category: "not_found",
+      status: 404,
+      message: "This kind of record does not exist.",
+      surfaces: [
+        "generated"
+      ]
+    },
+    {
+      code: "CONFLICT",
+      category: "conflict",
+      status: 409,
+      message: "The request conflicts with the current state.",
+      surfaces: [
+        "generated"
+      ]
+    },
+    {
+      code: "UNIQUE_VIOLATION",
+      category: "conflict",
+      status: 409,
+      message: "A record with the same value already exists.",
+      surfaces: [
+        "generated"
+      ]
+    },
+    {
+      code: "REFERENCE_VIOLATION",
+      category: "conflict",
+      status: 409,
+      message: "The record is still referenced by another record.",
+      surfaces: [
+        "generated"
+      ]
+    },
+    {
+      code: "VERSION_CONFLICT",
+      category: "conflict",
+      status: 409,
+      message: "Someone else saved this record first.",
+      surfaces: [
+        "generated"
+      ]
+    },
+    {
+      code: "RECORD_FINAL",
+      category: "conflict",
+      status: 409,
+      message: "This record is Final and can no longer be changed.",
+      surfaces: [
+        "generated"
+      ]
+    },
+    {
+      code: "LIFECYCLE_STATES_IN_USE",
+      category: "conflict",
+      status: 409,
+      message: "Records are still in a status that this change would remove.",
+      surfaces: [
+        "generated"
+      ]
+    },
+    {
+      code: "PRECONDITION_REQUIRED",
+      category: "conflict",
+      status: 428,
+      message: "This request needs the version it was based on.",
+      surfaces: [
+        "generated"
+      ]
+    },
+    {
+      code: "RULE_REFUSED",
+      category: "business_rule",
+      status: 422,
+      message: "A business rule refused this change.",
+      surfaces: [
+        "generated"
+      ]
+    },
+    {
+      code: "INVALID_TRANSITION",
+      category: "workflow",
+      status: 409,
+      message: "This move is not drawn from the record's current status.",
+      surfaces: [
+        "generated"
+      ]
+    },
+    {
+      code: "WORKFLOW_FAILED",
+      category: "workflow",
+      status: 422,
+      message: "A process bound to this move failed.",
+      surfaces: [
+        "generated"
+      ]
+    },
+    {
+      code: "RATE_LIMITED",
+      category: "rate_limit",
+      status: 429,
+      message: "Too many requests. Try again shortly.",
+      surfaces: [
+        "generated"
+      ]
+    },
+    {
+      code: "INTEGRATION_FAILED",
+      category: "integration",
+      status: 502,
+      message: "A service this application depends on failed.",
+      surfaces: [
+        "generated"
+      ]
+    },
+    {
+      code: "SERVICE_UNAVAILABLE",
+      category: "integration",
+      status: 503,
+      message: "A service this application depends on is unavailable.",
+      surfaces: [
+        "generated"
+      ]
+    },
+    {
+      code: "INTEGRATION_TIMEOUT",
+      category: "integration",
+      status: 504,
+      message: "A service this application depends on did not answer in time.",
+      surfaces: [
+        "generated"
+      ]
+    },
+    {
+      code: "SESSION_UNAVAILABLE",
+      category: "database",
+      status: 503,
+      message: "Your sign-in could not be checked. Try again.",
+      surfaces: [
+        "generated"
+      ]
+    },
+    {
+      code: "DATABASE_UNAVAILABLE",
+      category: "database",
+      status: 503,
+      message: "The database is unavailable. Try again shortly.",
+      surfaces: [
+        "generated"
+      ]
+    },
+    {
+      code: "DATABASE_ERROR",
+      category: "database",
+      status: 500,
+      message: "Something went wrong. Quote the reference if you ask for help.",
+      surfaces: [
+        "generated"
+      ]
+    },
+    {
+      code: "CONFIGURATION_ERROR",
+      category: "configuration",
+      status: 500,
+      message: "Something went wrong. Quote the reference if you ask for help.",
+      surfaces: [
+        "generated"
+      ]
+    },
+    {
+      code: "INTERNAL_ERROR",
+      category: "internal",
+      status: 500,
+      message: "Something went wrong. Quote the reference if you ask for help.",
+      surfaces: [
+        "generated"
+      ]
+    }
   ],
   channels: [
     {
       name: "http",
       description: "Inbound HTTP request lifecycle — one completion line per request, plus failures.",
       level: "info",
-      surfaces: ["generator", "generated"]
+      surfaces: [
+        "generator",
+        "generated"
+      ]
     },
     {
       name: "auth",
       description: "Authentication and authorization outcomes: sign-in, sign-out, denial, rate limiting.",
       level: "info",
-      surfaces: ["generator", "generated"]
+      surfaces: [
+        "generator",
+        "generated"
+      ]
     },
     {
       name: "db",
       description: "Database connection lifecycle, migrations and query failures. Individual successful queries are trace.",
       level: "info",
-      surfaces: ["generator", "generated"]
+      surfaces: [
+        "generator",
+        "generated"
+      ]
     },
     {
       name: "pipeline",
       description: "The code-generation pipeline: parse, compile, emit, verify.",
       level: "info",
-      surfaces: ["generator"]
+      surfaces: [
+        "generator"
+      ]
     },
     {
       name: "ai",
       description: "Model calls, embeddings and retrieval. Prompts and completions are never logged at info.",
       level: "debug",
-      surfaces: ["generator"]
+      surfaces: [
+        "generator"
+      ]
     },
     {
       name: "rules",
       description: "Business-rule evaluation and the actions a matched rule performed.",
       level: "debug",
-      surfaces: ["generated"]
+      surfaces: [
+        "generated"
+      ]
     },
     {
       name: "workflow",
       description: "State-machine transitions and saga execution, including refusals.",
       level: "debug",
-      surfaces: ["generated"]
+      surfaces: [
+        "generated"
+      ]
     },
     {
       name: "hooks",
       description: "Entity lifecycle hook execution.",
       level: "debug",
-      surfaces: ["generated"]
+      surfaces: [
+        "generated"
+      ]
     },
     {
       name: "entity",
       description: "Business-entity reads and writes in a generated application.",
       level: "debug",
-      surfaces: ["generated"]
+      surfaces: [
+        "generated"
+      ]
     },
     {
       name: "cache",
       description: "The generated application's in-process caches: the expiry each one runs with, and settings that could not be read.",
       level: "info",
-      surfaces: ["generated"]
+      surfaces: [
+        "generated"
+      ]
     },
     {
       name: "app",
       description: "Process lifecycle: startup, readiness, configuration, shutdown.",
       level: "info",
-      surfaces: ["generator", "generated"]
+      surfaces: [
+        "generator",
+        "generated"
+      ]
     },
     {
       name: "audit",
       description: "Audit trail and record history: the PostgreSQL log and, when enabled, immudb proofs.",
       level: "info",
-      surfaces: ["generated"]
+      surfaces: [
+        "generated"
+      ]
     },
     {
       name: "jobs",
       description: "Background tasks handed to the job runner.",
       level: "info",
-      surfaces: ["generated"]
+      surfaces: [
+        "generated"
+      ]
     },
     {
       name: "notifications",
       description: "Notifications and the dictionary reads behind them.",
       level: "warn",
-      surfaces: ["generated"]
+      surfaces: [
+        "generated"
+      ]
     },
     {
       name: "modelcontext",
       description: "The model-context assistant's index of this application's model.",
       level: "info",
-      surfaces: ["generated"]
+      surfaces: [
+        "generated"
+      ]
     },
     {
       name: "client",
       description: "What the browser tells the server about itself: render errors, unhandled rejections, failed queries. Reported, never stored.",
       level: "info",
-      surfaces: ["generated"]
+      surfaces: [
+        "generated"
+      ]
     },
     {
       name: "logging",
       description: "The logging system itself: level changes made through the administrator endpoint.",
       level: "warn",
-      surfaces: ["generated"]
+      surfaces: [
+        "generated"
+      ]
     }
   ],
   events: [
@@ -13723,751 +14412,1273 @@ var log_spec_default = {
       channel: "app",
       level: "info",
       message: "Application starting",
-      fields: ["name", "version", "env", "nodeVersion"]
+      fields: [
+        "name",
+        "version",
+        "env",
+        "nodeVersion"
+      ]
     },
     {
       id: "app.started",
       channel: "app",
       level: "info",
       message: "Application listening",
-      fields: ["url", "port", "env"]
+      fields: [
+        "url",
+        "port",
+        "env"
+      ]
     },
     {
       id: "app.config.missing",
       channel: "app",
       level: "warn",
       message: "Optional configuration is absent; the feature it enables is off",
-      fields: ["key", "feature"]
+      fields: [
+        "key",
+        "feature"
+      ]
     },
     {
       id: "app.config.invalid",
       channel: "app",
       level: "error",
       message: "Configuration is present but unusable",
-      fields: ["key", "reason"]
+      fields: [
+        "key",
+        "reason"
+      ]
     },
     {
       id: "app.shutdown",
       channel: "app",
       level: "info",
       message: "Application shutting down",
-      fields: ["signal", "uptimeMs"]
+      fields: [
+        "signal",
+        "uptimeMs"
+      ]
     },
     {
       id: "app.unhandled_rejection",
       channel: "app",
       level: "error",
       message: "Unhandled promise rejection",
-      fields: ["err"],
-      surfaces: ["generated"]
+      fields: [
+        "err"
+      ],
+      surfaces: [
+        "generated"
+      ]
     },
     {
       id: "app.uncaught",
       channel: "app",
       level: "fatal",
       message: "Unhandled error reached the top of the process",
-      fields: ["err"]
+      fields: [
+        "err"
+      ]
     },
     {
       id: "http.request.completed",
       channel: "http",
       level: "info",
       message: "Request completed",
-      fields: ["method", "path", "status", "durationMs", "requestId"]
+      fields: [
+        "method",
+        "path",
+        "status",
+        "durationMs",
+        "requestId"
+      ]
     },
     {
       id: "http.request.client_error",
       channel: "http",
       level: "warn",
       message: "Request rejected",
-      fields: ["method", "path", "status", "durationMs", "requestId", "reason", "errorCategory", "errorCode"]
+      fields: [
+        "method",
+        "path",
+        "status",
+        "durationMs",
+        "requestId",
+        "reason",
+        "errorCategory",
+        "errorCode"
+      ]
     },
     {
       id: "http.request.refused",
       channel: "http",
       level: "info",
       message: "Request refused",
-      fields: ["method", "path", "status", "durationMs", "requestId", "reason", "errorCategory", "errorCode"],
-      surfaces: ["generated"]
+      fields: [
+        "method",
+        "path",
+        "status",
+        "durationMs",
+        "requestId",
+        "reason",
+        "errorCategory",
+        "errorCode"
+      ],
+      surfaces: [
+        "generated"
+      ]
     },
     {
       id: "http.request.failed",
       channel: "http",
       level: "error",
       message: "Request failed",
-      fields: ["method", "path", "status", "durationMs", "requestId", "err", "errorCategory", "errorCode"]
+      fields: [
+        "method",
+        "path",
+        "status",
+        "durationMs",
+        "requestId",
+        "err",
+        "errorCategory",
+        "errorCode"
+      ]
     },
     {
       id: "http.request.slow",
       channel: "http",
       level: "warn",
       message: "Request exceeded its latency budget",
-      fields: ["method", "path", "durationMs", "budgetMs", "requestId"]
+      fields: [
+        "method",
+        "path",
+        "durationMs",
+        "budgetMs",
+        "requestId"
+      ]
     },
     {
       id: "auth.signin.succeeded",
       channel: "auth",
       level: "info",
       message: "Sign-in succeeded",
-      fields: ["email", "userId", "ip"]
+      fields: [
+        "email",
+        "userId",
+        "ip"
+      ]
     },
     {
       id: "auth.signin.failed",
       channel: "auth",
       level: "warn",
       message: "Sign-in failed",
-      fields: ["email", "ip", "reason"]
+      fields: [
+        "email",
+        "ip",
+        "reason"
+      ]
     },
     {
       id: "auth.signout",
       channel: "auth",
       level: "info",
       message: "Sign-out",
-      fields: ["userId"]
+      fields: [
+        "userId"
+      ]
     },
     {
       id: "auth.signout.failed",
       channel: "auth",
       level: "error",
       message: "Sign-out could not reach the session store; the token may still be valid",
-      fields: ["userId", "err"]
+      fields: [
+        "userId",
+        "err"
+      ]
     },
     {
       id: "auth.access.denied",
       channel: "auth",
       level: "warn",
       message: "Access denied",
-      fields: ["userId", "resource", "operation", "requiredRoles"]
+      fields: [
+        "userId",
+        "resource",
+        "operation",
+        "requiredRoles"
+      ]
     },
     {
       id: "auth.ratelimit.exceeded",
       channel: "auth",
       level: "warn",
       message: "Rate limit exceeded",
-      fields: ["bucket", "ip", "limit", "windowMs"]
+      fields: [
+        "bucket",
+        "ip",
+        "limit",
+        "windowMs"
+      ]
     },
     {
       id: "db.connected",
       channel: "db",
       level: "info",
       message: "Database connection established",
-      fields: ["host", "database", "poolMax"]
+      fields: [
+        "host",
+        "database",
+        "poolMax"
+      ]
     },
     {
       id: "db.connection.failed",
       channel: "db",
       level: "error",
       message: "Database connection failed",
-      fields: ["host", "database", "err"]
+      fields: [
+        "host",
+        "database",
+        "err"
+      ]
     },
     {
       id: "db.query.failed",
       channel: "db",
       level: "error",
       message: "Query failed",
-      fields: ["operation", "table", "err"]
+      fields: [
+        "operation",
+        "table",
+        "err"
+      ]
     },
     {
       id: "db.query.slow",
       channel: "db",
       level: "warn",
       message: "Query exceeded its latency budget",
-      fields: ["operation", "table", "durationMs", "budgetMs"]
+      fields: [
+        "operation",
+        "table",
+        "durationMs",
+        "budgetMs"
+      ]
     },
     {
       id: "db.migration.applied",
       channel: "db",
       level: "info",
       message: "Migration applied",
-      fields: ["name", "durationMs"]
+      fields: [
+        "name",
+        "durationMs"
+      ]
     },
     {
       id: "db.migration.failed",
       channel: "db",
       level: "error",
       message: "Migration failed",
-      fields: ["name", "err"]
+      fields: [
+        "name",
+        "err"
+      ]
     },
     {
       id: "pipeline.generation.started",
       channel: "pipeline",
       level: "info",
       message: "Generation started",
-      fields: ["project", "stack", "input", "output"]
+      fields: [
+        "project",
+        "stack",
+        "input",
+        "output"
+      ]
     },
     {
       id: "pipeline.model.parsed",
       channel: "pipeline",
       level: "info",
       message: "Model parsed",
-      fields: ["entities", "rules", "workflows", "sagas", "hooks", "enums"]
+      fields: [
+        "entities",
+        "rules",
+        "workflows",
+        "sagas",
+        "hooks",
+        "enums"
+      ]
     },
     {
       id: "pipeline.model.warning",
       channel: "pipeline",
       level: "warn",
       message: "The model parsed, but something in it will not do what its author expects",
-      fields: ["code", "detail", "line"]
+      fields: [
+        "code",
+        "detail",
+        "line"
+      ]
     },
     {
       id: "pipeline.files.written",
       channel: "pipeline",
       level: "info",
       message: "Files written",
-      fields: ["count", "output", "durationMs"]
+      fields: [
+        "count",
+        "output",
+        "durationMs"
+      ]
     },
     {
       id: "pipeline.generation.completed",
       channel: "pipeline",
       level: "info",
       message: "Generation completed",
-      fields: ["project", "files", "durationMs"]
+      fields: [
+        "project",
+        "files",
+        "durationMs"
+      ]
     },
     {
       id: "pipeline.generation.failed",
       channel: "pipeline",
       level: "error",
       message: "Generation failed",
-      fields: ["project", "stage", "err"]
+      fields: [
+        "project",
+        "stage",
+        "err"
+      ]
     },
     {
       id: "pipeline.mobile.written",
       channel: "pipeline",
       level: "info",
       message: "The phone app's files were written (--with-mobile)",
-      fields: ["files"]
+      fields: [
+        "files"
+      ]
     },
     {
       id: "pipeline.artifact.write_failed",
       channel: "pipeline",
       level: "warn",
       message: "A non-essential generated artifact could not be written",
-      fields: ["artifact", "err"]
+      fields: [
+        "artifact",
+        "err"
+      ]
     },
     {
       id: "ai.request.started",
       channel: "ai",
       level: "debug",
       message: "Model request started",
-      fields: ["model", "operation"]
+      fields: [
+        "model",
+        "operation"
+      ]
     },
     {
       id: "ai.request.completed",
       channel: "ai",
       level: "info",
       message: "Model request completed",
-      fields: ["model", "operation", "durationMs", "promptTokens", "completionTokens"]
+      fields: [
+        "model",
+        "operation",
+        "durationMs",
+        "promptTokens",
+        "completionTokens"
+      ]
     },
     {
       id: "ai.request.failed",
       channel: "ai",
       level: "error",
       message: "Model request failed",
-      fields: ["model", "operation", "durationMs", "err"]
+      fields: [
+        "model",
+        "operation",
+        "durationMs",
+        "err"
+      ]
     },
     {
       id: "ai.retrieval.completed",
       channel: "ai",
       level: "debug",
       message: "Retrieval completed",
-      fields: ["index", "projectId", "matches", "durationMs"]
+      fields: [
+        "index",
+        "projectId",
+        "matches",
+        "durationMs"
+      ]
     },
     {
       id: "rules.evaluated",
       channel: "rules",
       level: "debug",
       message: "Rule set evaluated",
-      fields: ["entity", "event", "matched", "durationMs"]
+      fields: [
+        "entity",
+        "event",
+        "matched",
+        "durationMs"
+      ]
     },
     {
       id: "rules.action.performed",
       channel: "rules",
       level: "info",
       message: "Rule action performed",
-      fields: ["entity", "rule", "action", "detail"]
+      fields: [
+        "entity",
+        "rule",
+        "action",
+        "detail"
+      ]
     },
     {
       id: "rules.write.prevented",
       channel: "rules",
       level: "warn",
       message: "A rule refused the write",
-      fields: ["entity", "rule", "reason"]
+      fields: [
+        "entity",
+        "rule",
+        "reason"
+      ]
     },
     {
       id: "rules.evaluation.failed",
       channel: "rules",
       level: "error",
       message: "Rule evaluation failed",
-      fields: ["entity", "rule", "err"]
+      fields: [
+        "entity",
+        "rule",
+        "err"
+      ]
     },
     {
       id: "cache.configured",
       channel: "cache",
       level: "info",
       message: "Cache configured",
-      fields: ["cache", "ttlMs", "source"]
+      fields: [
+        "cache",
+        "ttlMs",
+        "source"
+      ]
     },
     {
       id: "cache.config.invalid",
       channel: "cache",
       level: "warn",
       message: "Cache expiry setting is not a number of milliseconds; using the default",
-      fields: ["cache", "variable", "defaultMs"]
+      fields: [
+        "cache",
+        "variable",
+        "defaultMs"
+      ]
     },
     {
       id: "workflow.transition.applied",
       channel: "workflow",
       level: "info",
       message: "State transition applied",
-      fields: ["entity", "recordId", "from", "to", "userId"]
+      fields: [
+        "entity",
+        "recordId",
+        "from",
+        "to",
+        "userId"
+      ]
     },
     {
       id: "workflow.transition.refused",
       channel: "workflow",
       level: "warn",
       message: "State transition refused",
-      fields: ["entity", "recordId", "from", "to", "reason"]
+      fields: [
+        "entity",
+        "recordId",
+        "from",
+        "to",
+        "reason"
+      ]
     },
     {
       id: "workflow.step.completed",
       channel: "workflow",
       level: "debug",
       message: "Workflow step completed",
-      fields: ["workflow", "step", "type", "durationMs", "detail"]
+      fields: [
+        "workflow",
+        "step",
+        "type",
+        "durationMs",
+        "detail"
+      ]
     },
     {
       id: "workflow.step.failed",
       channel: "workflow",
       level: "error",
       message: "Workflow step failed",
-      fields: ["workflow", "step", "type", "err"]
+      fields: [
+        "workflow",
+        "step",
+        "type",
+        "err"
+      ]
     },
     {
       id: "workflow.loop.exhausted",
       channel: "workflow",
       level: "warn",
       message: "A loop hit its declared maximum without its condition going false",
-      fields: ["workflow", "loop", "max"]
+      fields: [
+        "workflow",
+        "loop",
+        "max"
+      ]
     },
     {
       id: "hooks.executed",
       channel: "hooks",
       level: "debug",
       message: "Lifecycle hook executed",
-      fields: ["entity", "event", "handler", "durationMs"]
+      fields: [
+        "entity",
+        "event",
+        "handler",
+        "durationMs"
+      ]
     },
     {
       id: "hooks.failed",
       channel: "hooks",
       level: "error",
       message: "Lifecycle hook failed",
-      fields: ["entity", "event", "handler", "err"]
+      fields: [
+        "entity",
+        "event",
+        "handler",
+        "err"
+      ]
     },
     {
       id: "entity.created",
       channel: "entity",
       level: "info",
       message: "Record created",
-      fields: ["entity", "recordId", "userId"]
+      fields: [
+        "entity",
+        "recordId",
+        "userId"
+      ]
     },
     {
       id: "entity.updated",
       channel: "entity",
       level: "info",
       message: "Record updated",
-      fields: ["entity", "recordId", "userId", "changedFields"]
+      fields: [
+        "entity",
+        "recordId",
+        "userId",
+        "changedFields"
+      ]
     },
     {
       id: "entity.deleted",
       channel: "entity",
       level: "info",
       message: "Record deleted",
-      fields: ["entity", "recordId", "userId"]
+      fields: [
+        "entity",
+        "recordId",
+        "userId"
+      ]
     },
     {
       id: "entity.validation.failed",
       channel: "entity",
       level: "warn",
       message: "Record failed validation",
-      fields: ["entity", "mode", "count"]
+      fields: [
+        "entity",
+        "mode",
+        "count"
+      ]
     },
     {
       id: "http.proxy.failed",
       channel: "http",
       level: "error",
       message: "Proxy request failed",
-      fields: ["target", "err"],
-      surfaces: ["generated"]
+      fields: [
+        "target",
+        "err"
+      ],
+      surfaces: [
+        "generated"
+      ]
     },
     {
       id: "workflow.step.skipped",
       channel: "workflow",
       level: "warn",
       message: "Workflow step skipped",
-      fields: ["workflow", "step", "type", "reason"]
+      fields: [
+        "workflow",
+        "step",
+        "type",
+        "reason"
+      ]
+    },
+    {
+      id: "workflow.schedule.started",
+      channel: "workflow",
+      level: "info",
+      message: "Trigger scheduler started",
+      fields: [
+        "schedules",
+        "webhooks"
+      ]
+    },
+    {
+      id: "workflow.schedule.fired",
+      channel: "workflow",
+      level: "info",
+      message: "Trigger ran",
+      fields: [
+        "trigger",
+        "handler",
+        "entity",
+        "durationMs"
+      ]
+    },
+    {
+      id: "workflow.schedule.failed",
+      channel: "workflow",
+      level: "error",
+      message: "Trigger handler failed",
+      fields: [
+        "trigger",
+        "handler",
+        "entity",
+        "err"
+      ]
     },
     {
       id: "workflow.run.completed",
       channel: "workflow",
       level: "info",
       message: "Workflow completed",
-      fields: ["workflow", "entity", "recordId", "mutations", "trigger"]
+      fields: [
+        "workflow",
+        "entity",
+        "recordId",
+        "mutations",
+        "trigger"
+      ]
     },
     {
       id: "workflow.run.failed",
       channel: "workflow",
       level: "error",
       message: "Workflow failed",
-      fields: ["workflow", "entity", "recordId", "trigger", "err"]
+      fields: [
+        "workflow",
+        "entity",
+        "recordId",
+        "trigger",
+        "err"
+      ]
     },
     {
       id: "workflow.definition.unavailable",
       channel: "workflow",
       level: "warn",
       message: "Workflow definition could not be loaded",
-      fields: ["workflow", "entity", "err"]
+      fields: [
+        "workflow",
+        "entity",
+        "err"
+      ]
     },
     {
       id: "workflow.run.unrecorded",
       channel: "workflow",
       level: "warn",
       message: "Workflow run could not be recorded",
-      fields: ["workflow", "err"]
+      fields: [
+        "workflow",
+        "err"
+      ]
     },
     {
       id: "workflow.trigger.ignored",
       channel: "workflow",
       level: "debug",
       message: "Workflow trigger ignored",
-      fields: ["workflow", "entity", "recordId", "reason"]
+      fields: [
+        "workflow",
+        "entity",
+        "recordId",
+        "reason"
+      ]
     },
     {
       id: "workflow.lifecycle.unavailable",
       channel: "workflow",
       level: "warn",
       message: "Stored status flows could not be read",
-      fields: ["reason"]
+      fields: [
+        "reason"
+      ]
     },
     {
       id: "workflow.lifecycle.ignored",
       channel: "workflow",
       level: "warn",
       message: "Stored status flow ignored",
-      fields: ["entity", "reason"]
+      fields: [
+        "entity",
+        "reason"
+      ]
     },
     {
       id: "rules.definition.changed",
       channel: "rules",
       level: "info",
       message: "Rule changed",
-      fields: ["rule", "entity", "operation", "change", "version"]
+      fields: [
+        "rule",
+        "entity",
+        "operation",
+        "change",
+        "version"
+      ]
     },
     {
       id: "rules.migration.completed",
       channel: "rules",
       level: "info",
       message: "Rule migrated",
-      fields: ["rule", "file", "outcome"]
+      fields: [
+        "rule",
+        "file",
+        "outcome"
+      ]
     },
     {
       id: "rules.migration.failed",
       channel: "rules",
       level: "error",
       message: "Rule migration failed",
-      fields: ["file", "err"]
+      fields: [
+        "file",
+        "err"
+      ]
     },
     {
       id: "rules.action.skipped",
       channel: "rules",
       level: "warn",
       message: "Rule action skipped",
-      fields: ["entity", "rule", "action", "reason"]
+      fields: [
+        "entity",
+        "rule",
+        "action",
+        "reason"
+      ]
     },
     {
       id: "rules.action.failed",
       channel: "rules",
       level: "error",
       message: "Rule action failed",
-      fields: ["entity", "rule", "action", "err"]
+      fields: [
+        "entity",
+        "rule",
+        "action",
+        "err"
+      ]
     },
     {
       id: "rules.definition.missing",
       channel: "rules",
       level: "warn",
       message: "Rule definition file missing",
-      fields: ["entity", "path"]
+      fields: [
+        "entity",
+        "path"
+      ]
     },
     {
       id: "rules.engine.skipped",
       channel: "rules",
       level: "debug",
       message: "Rule evaluation skipped",
-      fields: ["entity", "reason"]
+      fields: [
+        "entity",
+        "reason"
+      ]
     },
     {
       id: "rules.warning.raised",
       channel: "rules",
       level: "warn",
       message: "Rule raised a warning",
-      fields: ["entity", "event", "warning"]
+      fields: [
+        "entity",
+        "event",
+        "warning"
+      ]
     },
     {
       id: "entity.window.clause_dropped",
       channel: "entity",
       level: "warn",
       message: "Window clause dropped",
-      fields: ["entity", "clause", "reason"]
+      fields: [
+        "entity",
+        "clause",
+        "reason"
+      ]
     },
     {
       id: "entity.reread.failed",
       channel: "entity",
       level: "warn",
       message: "Record could not be re-read",
-      fields: ["entity", "recordId", "err"]
+      fields: [
+        "entity",
+        "recordId",
+        "err"
+      ]
     },
     {
       id: "entity.labels.unresolved",
       channel: "entity",
       level: "warn",
       message: "Reference labels could not be resolved",
-      fields: ["entity", "err"]
+      fields: [
+        "entity",
+        "err"
+      ]
     },
     {
       id: "entity.dictionary.provisioned",
       channel: "entity",
       level: "info",
       message: "Dictionary provisioned for entity",
-      fields: ["entity", "created"]
+      fields: [
+        "entity",
+        "created"
+      ]
     },
     {
       id: "entity.promotion.completed",
       channel: "entity",
       level: "debug",
       message: "Record promotion completed",
-      fields: ["entity", "recordId", "operation", "outcome", "steps"]
+      fields: [
+        "entity",
+        "recordId",
+        "operation",
+        "outcome",
+        "steps"
+      ]
     },
     {
       id: "entity.promotion.failed",
       channel: "entity",
       level: "error",
       message: "Record promotion failed",
-      fields: ["entity", "recordId", "step", "err"]
+      fields: [
+        "entity",
+        "recordId",
+        "step",
+        "err"
+      ]
     },
     {
       id: "entity.promotion.refused",
       channel: "entity",
       level: "warn",
       message: "Record promotion refused",
-      fields: ["entity", "recordId", "reason"]
+      fields: [
+        "entity",
+        "recordId",
+        "reason"
+      ]
     },
     {
       id: "entity.promotion.queued",
       channel: "entity",
       level: "info",
       message: "Record promotion queued",
-      fields: ["entity", "recordId", "operation", "runId"]
+      fields: [
+        "entity",
+        "recordId",
+        "operation",
+        "runId"
+      ]
     },
     {
       id: "entity.promotion.dispatch_failed",
       channel: "entity",
       level: "error",
       message: "Record promotion could not be queued",
-      fields: ["entity", "recordId", "err"]
+      fields: [
+        "entity",
+        "recordId",
+        "err"
+      ]
     },
     {
       id: "entity.transition.unlogged",
       channel: "entity",
       level: "warn",
       message: "Move could not be logged",
-      fields: ["entity", "recordId", "err"]
+      fields: [
+        "entity",
+        "recordId",
+        "err"
+      ]
     },
     {
       id: "audit.ready",
       channel: "audit",
       level: "info",
       message: "Audit store ready",
-      fields: ["store"]
+      fields: [
+        "store"
+      ]
     },
     {
       id: "audit.write.failed",
       channel: "audit",
       level: "error",
       message: "Audit write failed",
-      fields: ["store", "err"]
+      fields: [
+        "store",
+        "err"
+      ]
     },
     {
       id: "audit.immudb.connected",
       channel: "audit",
       level: "info",
       message: "immudb connected",
-      fields: ["host", "port", "database"]
+      fields: [
+        "host",
+        "port",
+        "database"
+      ]
     },
     {
       id: "audit.immudb.unavailable",
       channel: "audit",
       level: "warn",
       message: "immudb unavailable",
-      fields: ["host", "port", "reason"]
+      fields: [
+        "host",
+        "port",
+        "reason"
+      ]
     },
     {
       id: "audit.immudb.failed",
       channel: "audit",
       level: "error",
       message: "immudb operation failed",
-      fields: ["operation", "err"]
+      fields: [
+        "operation",
+        "err"
+      ]
     },
     {
       id: "audit.history.degraded",
       channel: "audit",
       level: "warn",
       message: "Record history degraded",
-      fields: ["reason"]
+      fields: [
+        "reason"
+      ]
     },
     {
       id: "jobs.task.triggered",
       channel: "jobs",
       level: "info",
       message: "Background task triggered",
-      fields: ["task", "handleId", "target"]
+      fields: [
+        "task",
+        "handleId",
+        "target"
+      ]
     },
     {
       id: "notifications.send.failed",
       channel: "notifications",
       level: "warn",
       message: "Notification step failed",
-      fields: ["step", "err"]
+      fields: [
+        "step",
+        "err"
+      ]
     },
     {
       id: "modelcontext.ready",
       channel: "modelcontext",
       level: "info",
       message: "Model context ready",
-      fields: ["chunks"]
+      fields: [
+        "chunks"
+      ]
     },
     {
       id: "modelcontext.unavailable",
       channel: "modelcontext",
       level: "warn",
       message: "Model context unavailable",
-      fields: ["reason"]
+      fields: [
+        "reason"
+      ]
     },
     {
       id: "auth.session.unavailable",
       channel: "auth",
       level: "error",
       message: "Session could not be checked",
-      fields: ["step", "err"],
-      surfaces: ["generated"]
+      fields: [
+        "step",
+        "err"
+      ],
+      surfaces: [
+        "generated"
+      ]
     },
     {
       id: "auth.guard.unavailable",
       channel: "auth",
       level: "error",
       message: "Access guard could not decide",
-      fields: ["step", "reason"],
-      surfaces: ["generated"]
+      fields: [
+        "step",
+        "reason"
+      ],
+      surfaces: [
+        "generated"
+      ]
     },
     {
       id: "auth.capability.unsynced",
       channel: "auth",
       level: "warn",
       message: "Not listening for access changes",
-      fields: ["err"],
-      surfaces: ["generated"]
+      fields: [
+        "err"
+      ],
+      surfaces: [
+        "generated"
+      ]
     },
     {
       id: "app.admin.bootstrap",
       channel: "app",
       level: "info",
       message: "Administrator account ensured",
-      fields: ["email", "step"],
-      surfaces: ["generated"]
+      fields: [
+        "email",
+        "step"
+      ],
+      surfaces: [
+        "generated"
+      ]
     },
     {
       id: "app.admin.password_generated",
       channel: "app",
       level: "warn",
       message: "Administrator password generated",
-      fields: ["email"],
-      surfaces: ["generated"]
+      fields: [
+        "email"
+      ],
+      surfaces: [
+        "generated"
+      ]
     },
     {
       id: "app.admin.failed",
       channel: "app",
       level: "warn",
       message: "Administrator account could not be ensured",
-      fields: ["err"],
-      surfaces: ["generated"]
+      fields: [
+        "err"
+      ],
+      surfaces: [
+        "generated"
+      ]
+    },
+    {
+      id: "app.model_sync.completed",
+      channel: "app",
+      level: "info",
+      message: "Model synced: {rules} rules, {workflows} workflows",
+      fields: [
+        "rules",
+        "workflows"
+      ],
+      surfaces: [
+        "generated"
+      ]
+    },
+    {
+      id: "app.model_sync.failed",
+      channel: "app",
+      level: "warn",
+      message: "Model sync failed (non-fatal): {reason}",
+      fields: [
+        "reason"
+      ],
+      surfaces: [
+        "generated"
+      ]
     },
     {
       id: "app.admin.password_ignored",
       channel: "app",
       level: "warn",
       message: "ADMIN_PASSWORD ignored",
-      fields: ["reason"],
-      surfaces: ["generated"]
+      fields: [
+        "reason"
+      ],
+      surfaces: [
+        "generated"
+      ]
     },
     {
       id: "db.seed.completed",
       channel: "db",
       level: "info",
       message: "Seed completed",
-      fields: ["name", "durationMs"],
-      surfaces: ["generated"]
+      fields: [
+        "name",
+        "durationMs"
+      ],
+      surfaces: [
+        "generated"
+      ]
     },
     {
       id: "db.seed.failed",
       channel: "db",
       level: "error",
       message: "Seed failed",
-      fields: ["name", "err"],
-      surfaces: ["generated"]
+      fields: [
+        "name",
+        "err"
+      ],
+      surfaces: [
+        "generated"
+      ]
     },
     {
       id: "auth.email.not_sent",
       channel: "auth",
       level: "warn",
       message: "Email delivery is not configured; the email was not sent",
-      fields: ["kind", "userId"],
-      surfaces: ["generated"]
+      fields: [
+        "kind",
+        "userId"
+      ],
+      surfaces: [
+        "generated"
+      ]
     },
     {
       id: "client.error.reported",
       channel: "client",
       level: "warn",
       message: "Browser reported an error",
-      fields: ["source", "message", "url", "component", "code", "ref", "stack", "userId"]
+      fields: [
+        "source",
+        "message",
+        "url",
+        "component",
+        "code",
+        "ref",
+        "stack",
+        "userId"
+      ]
     },
     {
       id: "client.report.received",
       channel: "client",
       level: "info",
       message: "Browser reported a message",
-      fields: ["level", "source", "message", "url", "component", "userId"]
+      fields: [
+        "level",
+        "source",
+        "message",
+        "url",
+        "component",
+        "userId"
+      ]
     },
     {
       id: "logging.level.changed",
       channel: "logging",
       level: "warn",
       message: "Log level changed",
-      fields: ["channel", "from", "to", "by"],
-      surfaces: ["generated"]
+      fields: [
+        "channel",
+        "from",
+        "to",
+        "by"
+      ],
+      surfaces: [
+        "generated"
+      ]
     },
     {
       id: "logging.overrides.unavailable",
       channel: "logging",
       level: "warn",
       message: "Stored log levels could not be read or written",
-      fields: ["err"],
-      surfaces: ["generated"]
+      fields: [
+        "err"
+      ],
+      surfaces: [
+        "generated"
+      ]
     },
     {
       id: "telemetry.start_failed",
       channel: "app",
       level: "warn",
       message: "Tracing could not be started; requests run untraced",
-      fields: ["err"],
-      surfaces: ["generated"]
+      fields: [
+        "err"
+      ],
+      surfaces: [
+        "generated"
+      ]
     }
   ]
 };
@@ -14591,7 +15802,7 @@ var OPERATION_ALIASES = {
   remove: "delete",
   destroy: "delete"
 };
-var DIRECTIVE2 = /^%%rbac\s+(\S+)\s+on\s+([A-Za-z_]\w*)\.([A-Za-z_*][\w-]*(?:->[A-Za-z_]\w*)?)\s*$/;
+var DIRECTIVE3 = /^%%rbac\s+(\S+)\s+on\s+([A-Za-z_]\w*)\.([A-Za-z_*][\w-]*(?:->[A-Za-z_]\w*)?)\s*$/;
 function parseRoleExpression(expression) {
   const roles = [];
   for (const part of expression.split("|")) {
@@ -14640,7 +15851,7 @@ function compileRbac(source, knownEntities = [], stateMachines = [], onWarn = ()
     const line = rawLine.trim();
     if (!line.startsWith("%%rbac"))
       continue;
-    const match = line.match(DIRECTIVE2);
+    const match = line.match(DIRECTIVE3);
     if (!match) {
       onWarn(`Skipping malformed %%rbac directive: ${line}`);
       continue;
@@ -14758,12 +15969,14 @@ function deriveAccess(compiled, options) {
     if (taken.has(name.toLowerCase()))
       continue;
     taken.add(name.toLowerCase());
+    const settings = compiled.roleSettings?.[key];
     roles.push({
       name,
       declaredAs: spelling,
-      description: `Declared by %%rbac as ${spelling}`,
+      description: settings?.help ?? `Declared by %%rbac as ${spelling}`,
       isAdmin: false,
-      userLevel: "U"
+      ...settings?.master ? { isMaster: true } : {},
+      userLevel: settings?.master ? "S" : "U"
     });
   }
   const adminEmail = options.adminEmail?.trim() || "admin@admin.com";
@@ -16387,10 +17600,17 @@ function buildFkConstraints(busEntities, relationships) {
   return constraints;
 }
 
+// packages/generator/src/naming/tables.ts
+var snake = (value) => value.replace(/([a-z0-9])([A-Z])/g, "$1_$2").replace(/([A-Z]+)([A-Z][a-z])/g, "$1_$2").replace(/[\s-]+/g, "_").toLowerCase();
+function tableNameFor(entity) {
+  const base = snake(entity.tableName || entity.name);
+  return base.startsWith("bus_") || base.startsWith("sys_") ? base : `bus_${base}`;
+}
+
 // common/language/sections.ts
 var KEYS = new Set(["entity", "name", "help", "rows", "collapsed"]);
 var REQUIRED = ["entity", "name", "rows"];
-var DIRECTIVE3 = /^\s*%%section\b\s*(.*)$/i;
+var DIRECTIVE4 = /^\s*%%section\b\s*(.*)$/i;
 function parseKeys(body) {
   const keys = new Map;
   let last;
@@ -16418,7 +17638,7 @@ function parseSectionDirectives(source) {
 `).split(`
 `);
   lines.forEach((text, index) => {
-    const match = text.match(DIRECTIVE3);
+    const match = text.match(DIRECTIVE4);
     if (!match)
       return;
     const keys = parseKeys(match[1] ?? "");
@@ -17003,10 +18223,12 @@ class NestJsBackendGenerator extends BaseGenerator {
     await this.generateElectricModule(outputDir, context);
     await this.generateBusEntities(outputDir, context);
     await this.generateAuditModule(outputDir);
+    await this.generateTriggersModule(outputDir, entities);
     await this.generateNotificationsModule(outputDir);
     await this.generateClientLogsModule(outputDir);
     await this.generateLoggingModule(outputDir, context);
     await this.generateWorkflowDefinitionsModule(outputDir);
+    await this.generateModelSyncModule(outputDir);
     await this.generateModelContextModule(outputDir, context);
     await this.generateMigrations(outputDir, context);
     await this.updateConfigFiles(outputDir, context);
@@ -17059,6 +18281,8 @@ class NestJsBackendGenerator extends BaseGenerator {
       "src/modules/logging",
       "src/modules/workflow",
       "src/modules/workflow-definitions",
+      "src/modules/model-sync",
+      "src/modules/triggers/handlers",
       "src/trigger",
       "src/migrations",
       "seeds",
@@ -17159,6 +18383,7 @@ class NestJsBackendGenerator extends BaseGenerator {
       })),
       rbacRoles: rbacRoleNames(rbac),
       hasRbac: hasRbacRules(rbac),
+      modelConfig: this.options.modelConfig ?? {},
       access,
       now: new Date().toISOString()
     };
@@ -18002,6 +19227,11 @@ export async function executeCustomValidateHooks(
         slug: "access_control_tiers",
         template: "src/migrations/027_access_control_tiers.ts.hbs",
         required: true
+      },
+      {
+        slug: "trigger_runs",
+        template: "src/migrations/028_trigger_runs.ts.hbs",
+        required: true
       }
     ];
     const scaffoldSlugs = new Set(scaffold.map((m) => m.slug));
@@ -18064,6 +19294,8 @@ export async function executeCustomValidateHooks(
     await copyFile(join(this.resolvedTemplateDir, "src/common/chat-bridge.ts"), join(outputDir, "src/common/chat-bridge.ts"));
     await copyFile(join(this.resolvedTemplateDir, "src/common/app-delegate.ts"), join(outputDir, "src/common/app-delegate.ts"));
     await copyFile(join(this.resolvedTemplateDir, "../../common/field-logic.ts"), join(outputDir, "src/common/field-logic.ts"));
+    await copyFile(join(this.resolvedTemplateDir, "src/common/field-properties.ts"), join(outputDir, "src/common/field-properties.ts"));
+    await copyFile(join(this.resolvedTemplateDir, "../../common/cron.ts"), join(outputDir, "src/common/cron.ts"));
     await copyFile(join(this.resolvedTemplateDir, "../../common/field-values.ts"), join(outputDir, "src/common/field-values.ts"));
     await copyFile(join(this.resolvedTemplateDir, "../../common/field-compute.ts"), join(outputDir, "src/common/field-compute.ts"));
     await copyFile(join(this.resolvedTemplateDir, "../../common/cascade-lookups.ts"), join(outputDir, "src/common/cascade-lookups.ts"));
@@ -18644,6 +19876,98 @@ export async function seed(db: Kysely<any>): Promise<void> {
       }
     }
   }
+  async generateTriggersModule(outputDir, entities) {
+    const templateDir = join(resolveTemplateDir("tanstack-start-nestjs/backend"), "src/modules/triggers");
+    const moduleDir = join(outputDir, "src/modules/triggers");
+    const handlersDir = join(moduleDir, "handlers");
+    await mkdir(handlersDir, { recursive: true });
+    for (const file of [
+      "trigger.types.ts",
+      "triggers.controller.ts",
+      "triggers.module.ts",
+      "triggers.service.ts"
+    ]) {
+      await copyFile(join(templateDir, file), join(moduleDir, file));
+    }
+    const triggers = this.options.compiledTriggers ?? [];
+    const grouped = triggersByEntity(triggers);
+    for (const [entity, list] of grouped) {
+      const file = join(handlersDir, `${entity}.ts`);
+      let existing = null;
+      try {
+        existing = await readFile(file, "utf-8");
+      } catch {}
+      const handlers = [...new Map(list.map((t) => [t.handler, t])).values()];
+      if (existing === null) {
+        const header = `/**
+ * Trigger handlers for ${entity}.
+ *
+` + ` * Declared by the model's \`%%trigger\` directives and wired up in ./index.ts.
+` + ` * Each stub starts the workflow named like the handler; replace the body to
+` + ` * do anything else. Generated once and then left alone.
+ */
+
+` + `import type { TriggerContext } from "../trigger.types";
+
+`;
+        await writeFile(file, header + handlers.map((t) => this.renderTriggerHandler(t)).join(`
+`));
+        continue;
+      }
+      const missing = handlers.filter((t) => !new RegExp(`\\b(function|const)\\s+${t.handler}\\b`).test(existing));
+      if (!missing.length)
+        continue;
+      await writeFile(file, `${existing.trimEnd()}
+
+/* --- Added by a later generation run --- */
+
+` + missing.map((t) => this.renderTriggerHandler(t)).join(`
+`));
+    }
+    await writeFile(join(handlersDir, "index.ts"), this.renderTriggerRegistry(triggers, entities));
+  }
+  renderTriggerHandler(trigger) {
+    const when = trigger.kind === "cron" ? `Runs on the schedule \`${trigger.spec.replace(/\*\//g, "*\\/")}\`.` : `Runs when a signed POST /api/hooks/${trigger.spec} arrives; \`context.payload\` is its body.`;
+    return `/**
+ * ${trigger.handler} on ${trigger.entity}. ${when}
+ */
+` + `export async function ${trigger.handler}(context: TriggerContext): Promise<unknown> {
+` + `  return context.startWorkflow();
+}
+`;
+  }
+  renderTriggerRegistry(triggers, entities) {
+    const modules = [...new Set(triggers.map((t) => t.entity))].sort();
+    const imports = modules.map((entity) => {
+      const names = [...new Set(triggers.filter((t) => t.entity === entity).map((t) => t.handler))];
+      return `import { ${names.join(", ")} } from "./${entity}";`;
+    }).join(`
+`);
+    const rows = triggers.map((t) => {
+      const entity = entities.find((e) => e.name === t.entity);
+      const table = tableNameFor(entity ?? { name: t.entity });
+      return `  { kind: ${JSON.stringify(t.kind)}, spec: ${JSON.stringify(t.spec)}, ` + `handler: ${JSON.stringify(t.handler)}, entity: ${JSON.stringify(t.entity)}, ` + `table: ${JSON.stringify(table)}, key: ${JSON.stringify(t.key)} },`;
+    });
+    const handlers = triggers.map((t) => `  ${JSON.stringify(t.key)}: ${t.handler},`);
+    return `/**
+ * The model's \`%%trigger\` directives, and the handler each one runs.
+` + ` * Pure wiring, rewritten on every generation; the handlers are in this folder.
+ */
+
+` + `import type { ModelTrigger, TriggerHandler } from "../trigger.types";
+` + (imports ? `${imports}
+` : "") + `
+export const MODEL_TRIGGERS: ModelTrigger[] = [
+${rows.join(`
+`)}${rows.length ? `
+` : ""}];
+
+` + `export const TRIGGER_HANDLERS: Record<string, TriggerHandler> = {
+${handlers.join(`
+`)}${handlers.length ? `
+` : ""}};
+`;
+  }
   async generateSingleEntity(entity, relationships, outputDir, _allEntities, opts) {
     const busEntity = entityToBusEntity(entity, declaredEntityNames(_allEntities));
     const toSnake = (name) => name.replace(/([a-z0-9])([A-Z])/g, "$1_$2").replace(/([A-Z]+)([A-Z][a-z])/g, "$1_$2").toLowerCase();
@@ -18690,6 +20014,23 @@ export async function seed(db: Kysely<any>): Promise<void> {
         await writeFile(join(moduleDir, file), content);
       } catch (error) {
         console.warn(`Model-context file not generated: ${file} — ${error.message}`);
+      }
+    }
+  }
+  async generateModelSyncModule(outputDir) {
+    const templateDir = join(resolveTemplateDir("tanstack-start-nestjs/backend"), "src/modules/model-sync");
+    const outDir = join(outputDir, "src/modules/model-sync");
+    const files = [
+      "model-sync.module.ts",
+      "model-sync.service.ts",
+      "model-sync.interceptor.ts",
+      "dictionary-block.ts"
+    ];
+    for (const file of files) {
+      try {
+        await copyFile(join(templateDir, file), join(outDir, file));
+      } catch (e) {
+        console.warn(`Model-sync file not found, skipping: ${file} — ${e.message}`);
       }
     }
   }
@@ -19807,7 +21148,7 @@ class BunE2ETestGenerator extends BaseGenerator {
     await promises.mkdir(node_path_default.join(testsDir, "harness"), { recursive: true });
     await promises.mkdir(node_path_default.join(testsDir, "suites"), { recursive: true });
     const declared = declaredEntityNames(entities);
-    const busEntities = entities.map((entity) => entityToBusEntity(entity, declared));
+    const busEntities = entities.map((entity) => withDeclaredBounds(entityToBusEntity(entity, declared), entity));
     const context = this.buildContext(busEntities, relationships);
     await this.writeRootFiles(testsDir, context);
     await this.writeHarness(testsDir, context);
@@ -19842,13 +21183,13 @@ class BunE2ETestGenerator extends BaseGenerator {
         }
       }
     }
-    if (ceilings.size === 0)
-      return entities;
     return entities.map((entity) => ({
       ...entity,
       attributes: (entity.attributes ?? []).map((attribute) => {
         const column = attribute.columnName ?? attribute.name;
-        const ceiling = ceilings.get(`${entity.tableName}.${column}`);
+        const ruled = ceilings.get(`${entity.tableName}.${column}`);
+        const declared = attribute.maxValue;
+        const ceiling = ruled === undefined ? declared : declared === undefined ? ruled : Math.min(ruled, declared);
         return ceiling === undefined ? attribute : { ...attribute, maxValue: ceiling };
       })
     }));
@@ -20121,12 +21462,43 @@ class BunE2ETestGenerator extends BaseGenerator {
     for (const entity of entities) {
       const slug = entity.tableName.replace(/^bus_/, "").replace(/[^a-z0-9]+/gi, "-");
       const entityContext = { ...context, entity };
+      const tab = entity.tab;
+      if (tab?.readOnly || tab?.insert === false) {
+        const locked = await this.renderTemplate("suites/locked-entity.test.ts.hbs", entityContext);
+        await promises.writeFile(node_path_default.join(testsDir, "suites", `03-crud.${slug}.test.ts`), locked);
+        continue;
+      }
       const crud = await this.renderTemplate("suites/crud-entity.test.ts.hbs", entityContext);
       await promises.writeFile(node_path_default.join(testsDir, "suites", `03-crud.${slug}.test.ts`), crud);
       const rules = await this.renderTemplate("suites/rules-entity.test.ts.hbs", entityContext);
       await promises.writeFile(node_path_default.join(testsDir, "suites", `05-rules.${slug}.test.ts`), rules);
     }
   }
+}
+function withDeclaredBounds(busEntity, entity) {
+  const bounds = new Map;
+  for (const attribute of entity.attributes ?? []) {
+    const props = attribute.fieldProperties;
+    if (!props)
+      continue;
+    const min = typeof props.min === "number" ? props.min : undefined;
+    const max = typeof props.max === "number" ? props.max : undefined;
+    if (min === undefined && max === undefined)
+      continue;
+    bounds.set(attribute.name, {
+      ...min === undefined ? {} : { minValue: min },
+      ...max === undefined ? {} : { maxValue: max }
+    });
+  }
+  if (bounds.size === 0)
+    return busEntity;
+  return {
+    ...busEntity,
+    attributes: (busEntity.attributes ?? []).map((attribute) => {
+      const found = bounds.get(attribute.name);
+      return found ? { ...attribute, ...found } : attribute;
+    })
+  };
 }
 
 // packages/generator/src/generators/full-stack.generator.ts
@@ -20171,10 +21543,12 @@ class FullStackGenerator {
       modelEnums: this.options.modelEnums,
       compiledRules: this.options.compiledRules,
       compiledHooks: this.options.compiledHooks,
+      compiledTriggers: this.options.compiledTriggers,
       compiledWorkflows: this.options.compiledWorkflows,
       compiledSagas: this.options.compiledSagas,
       compiledRbac: this.options.compiledRbac,
       compiledReports: this.options.compiledReports,
+      modelConfig: this.options.modelConfig,
       ...aiConfig,
       ...this.options.tanstackStartNestjs?.backend
     };
@@ -20637,6 +22011,252 @@ MIT
   }
 }
 
+// common/language/field-properties.ts
+var FIELD_PROPERTIES = [
+  {
+    key: "default",
+    layer: "column",
+    target: "sys_column.default_value",
+    kind: "text",
+    effect: "Filled in by the form on create and by the API when a create leaves the column out: a literal, Y/N, or @#Date@ for today."
+  },
+  {
+    key: "min",
+    layer: "column",
+    target: "sys_column.value_min",
+    kind: "number",
+    effect: "The smallest value the API accepts (400 below it); the form's input carries it as min."
+  },
+  {
+    key: "max",
+    layer: "column",
+    target: "sys_column.value_max",
+    kind: "number",
+    effect: "The largest value the API accepts (400 above it); the form's input carries it as max."
+  },
+  {
+    key: "length",
+    layer: "column",
+    target: "sys_column.field_length",
+    kind: "positiveInteger",
+    effect: "The longest text the API accepts (400 beyond it); the input stops typing there."
+  },
+  {
+    key: "updatable",
+    layer: "column",
+    target: "sys_column.is_updateable",
+    kind: "boolean",
+    effect: "false: the value is written on create and refused on every later change (the input is read-only once saved)."
+  },
+  {
+    key: "obscure",
+    layer: "field",
+    target: "sys_field.obscure_type",
+    kind: "obscure",
+    effect: "Masks the value in view mode and in the list, never while typing: 904, 944, A04 or A44, as iDempiere masks."
+  },
+  {
+    key: "encrypted",
+    layer: "field",
+    target: "sys_field.is_encrypted",
+    kind: "boolean",
+    effect: "true: a password input, masked in view and in the list."
+  },
+  {
+    key: "lines",
+    layer: "field",
+    target: "sys_field.num_lines",
+    kind: "positiveInteger",
+    effect: "A text field drawn that many lines tall."
+  },
+  {
+    key: "width",
+    layer: "field",
+    target: "sys_field.display_length",
+    kind: "positiveInteger",
+    effect: "The input's width, and the list column's, in characters."
+  },
+  {
+    key: "grid",
+    layer: "field",
+    target: "sys_field.is_displayed_grid",
+    kind: "grid",
+    effect: "shown or hidden: whether the column is a column of the entity's list."
+  },
+  {
+    key: "sort",
+    layer: "field",
+    target: "sys_field.sort_no",
+    kind: "nonZeroInteger",
+    effect: "The list's default order: the smallest magnitude sorts first, a negative number sorts descending."
+  },
+  {
+    key: "heading",
+    layer: "field",
+    target: "sys_field.is_heading",
+    kind: "boolean",
+    effect: "true: the field is drawn as a heading with no input."
+  },
+  {
+    key: "labelless",
+    layer: "field",
+    target: "sys_field.is_field_only",
+    kind: "boolean",
+    effect: "true: the input is drawn with no visible label (it is still read out)."
+  },
+  {
+    key: "active",
+    layer: "field",
+    target: "sys_field.is_active",
+    kind: "boolean",
+    effect: "false: the field is on no form and in no list; the column keeps its data."
+  }
+];
+var BY_KEY = new Map(FIELD_PROPERTIES.map((spec) => [spec.key, spec]));
+var FIELD_PROPERTY_KEYS = new Set(BY_KEY.keys());
+function fieldPropertySpec(key) {
+  return BY_KEY.get(key);
+}
+var OBSCURE_TYPES = ["904", "944", "A04", "A44"];
+var OBSCURE_ALIASES = {
+  "digits-last4": "904",
+  "digits-last-4": "904",
+  "digits-first-last4": "944",
+  "digits-first-last-4": "944",
+  last4: "A04",
+  "last-4": "A04",
+  "all-last4": "A04",
+  "all-last-4": "A04",
+  "first-last4": "A44",
+  "first-last-4": "A44",
+  "all-first-last4": "A44",
+  "all-first-last-4": "A44"
+};
+function normalizeObscure(raw) {
+  const text = raw.trim();
+  const upper = text.toUpperCase();
+  if (OBSCURE_TYPES.includes(upper))
+    return upper;
+  return OBSCURE_ALIASES[text.toLowerCase()];
+}
+var TRUE_WORDS = new Set(["true", "yes", "y"]);
+var FALSE_WORDS = new Set(["false", "no", "n"]);
+function readFieldProperty(key, raw) {
+  const spec = BY_KEY.get(key);
+  if (!spec)
+    return { ok: false, reason: `"${key}" is not a field property` };
+  const text = raw.trim();
+  if (text === "")
+    return { ok: false, reason: `${key}: needs a value` };
+  switch (spec.kind) {
+    case "boolean": {
+      const lower = text.toLowerCase();
+      if (TRUE_WORDS.has(lower))
+        return { ok: true, value: true };
+      if (FALSE_WORDS.has(lower))
+        return { ok: true, value: false };
+      return { ok: false, reason: `${key}: takes true or false, not "${text}"` };
+    }
+    case "positiveInteger": {
+      const n = Number(text);
+      if (Number.isInteger(n) && n > 0)
+        return { ok: true, value: n };
+      return { ok: false, reason: `${key}: takes a whole number above zero, not "${text}"` };
+    }
+    case "nonZeroInteger": {
+      const n = Number(text);
+      if (Number.isInteger(n) && n !== 0)
+        return { ok: true, value: n };
+      return {
+        ok: false,
+        reason: `${key}: takes a whole number other than zero (negative sorts descending), not "${text}"`
+      };
+    }
+    case "number": {
+      const n = Number(text);
+      if (Number.isFinite(n))
+        return { ok: true, value: n };
+      return { ok: false, reason: `${key}: takes a number, not "${text}"` };
+    }
+    case "obscure": {
+      const code = OBSCURE_TYPES.includes(text) ? text : undefined;
+      if (code)
+        return { ok: true, value: code };
+      return {
+        ok: false,
+        reason: `${key}: takes one of ${OBSCURE_TYPES.join(", ")}, not "${text}"`
+      };
+    }
+    case "grid": {
+      const lower = text.toLowerCase();
+      if (lower === "shown" || lower === "hidden")
+        return { ok: true, value: lower === "shown" };
+      return { ok: false, reason: `${key}: takes shown or hidden, not "${text}"` };
+    }
+    default:
+      return { ok: true, value: text };
+  }
+}
+var FIELD_LINE = /^\s*%%field\s+([A-Za-z_]\w*)\.([A-Za-z_]\w*)\s+([A-Za-z_]\w*)\s*:\s*(.*)$/;
+function parseFieldPropertyLine(line) {
+  const match = line.match(FIELD_LINE);
+  if (!match?.[1] || !match[2] || !match[3] || !BY_KEY.has(match[3]))
+    return null;
+  return { entity: match[1], column: match[2], key: match[3], raw: (match[4] ?? "").trim() };
+}
+function collectFieldProperties(source) {
+  const out = new Map;
+  for (const line of source.split(`
+`)) {
+    const parsed = parseFieldPropertyLine(line);
+    if (!parsed)
+      continue;
+    const reading = readFieldProperty(parsed.key, parsed.raw);
+    if (!reading.ok)
+      continue;
+    const id = `${parsed.entity}.${parsed.column}`;
+    const props = out.get(id) ?? {};
+    props[parsed.key] = reading.value;
+    out.set(id, props);
+  }
+  return out;
+}
+function dictionaryValues(props) {
+  const column = {};
+  const field = {};
+  if (!props)
+    return { column, field };
+  if (props.default !== undefined)
+    column.default_value = String(props.default);
+  if (props.min !== undefined)
+    column.value_min = String(props.min);
+  if (props.max !== undefined)
+    column.value_max = String(props.max);
+  if (props.length !== undefined)
+    column.field_length = Number(props.length);
+  if (props.updatable === false)
+    column.is_updateable = false;
+  if (props.obscure !== undefined)
+    field.obscure_type = String(props.obscure);
+  if (props.encrypted !== undefined)
+    field.is_encrypted = props.encrypted === true;
+  if (props.lines !== undefined)
+    field.num_lines = Number(props.lines);
+  if (props.width !== undefined)
+    field.display_length = Number(props.width);
+  if (props.grid !== undefined)
+    field.is_displayed_grid = props.grid === true;
+  if (props.sort !== undefined)
+    field.sort_no = Number(props.sort);
+  if (props.heading !== undefined)
+    field.is_heading = props.heading === true;
+  if (props.labelless !== undefined)
+    field.is_field_only = props.labelless === true;
+  if (props.active !== undefined)
+    field.is_active = props.active === true;
+  return { column, field };
+}
+
 // packages/generator/src/generators/dictionary.generator.ts
 class DictionaryGenerator {
   config;
@@ -20710,6 +22330,7 @@ class DictionaryGenerator {
           is_active: true,
           created_by: this.config.createdBy,
           updated_by: this.config.createdBy,
+          ...dictionaryValues(entity.attributes[_index]?.fieldProperties).column,
           _tempId: colId,
           _tableRef: tableId
         };
@@ -20769,7 +22390,8 @@ class DictionaryGenerator {
         ...busAttrs[idx]?.computedKind ? {
           is_read_only: true,
           ...busAttrs[idx]?.computedKind === "rollup" ? { is_displayed_grid: false } : {}
-        } : {}
+        } : {},
+        ...dictionaryValues(entity.attributes[idx]?.fieldProperties).field
       }));
       const computedCount = busAttrs.filter((a) => a.computedKind).length;
       if (computedCount > 0) {
@@ -20899,13 +22521,6 @@ class DictionaryGenerator {
       { id: ReferenceType.PHONE, name: "Phone", description: "Phone number" }
     ];
   }
-}
-
-// packages/generator/src/naming/tables.ts
-var snake = (value) => value.replace(/([a-z0-9])([A-Z])/g, "$1_$2").replace(/([A-Z]+)([A-Z][a-z])/g, "$1_$2").replace(/[\s-]+/g, "_").toLowerCase();
-function tableNameFor(entity) {
-  const base = snake(entity.tableName || entity.name);
-  return base.startsWith("bus_") || base.startsWith("sys_") ? base : `bus_${base}`;
 }
 
 // packages/generator/src/reporting/pack.ts
@@ -23729,6 +25344,214 @@ function computeOrder(fields) {
   return { order, cycle };
 }
 
+// common/language/dictionary-directives.ts
+var TAB_KEYS = ["order", "where", "readOnly", "insert"];
+var TAB_LINE = /^\s*%%tab\s+([A-Za-z_]\w*)\s+([A-Za-z_]\w*)\s*:\s*(.*)$/;
+function parseTabLine(line) {
+  const match = line.match(TAB_LINE);
+  if (!match?.[1] || !match[2])
+    return null;
+  return { entity: match[1], key: match[2], raw: (match[3] ?? "").trim() };
+}
+var WHERE_OPERATORS = [
+  "equals",
+  "notEquals",
+  "contains",
+  "startsWith",
+  "endsWith",
+  "gt",
+  "gte",
+  "lt",
+  "lte",
+  "isNull",
+  "isNotNull"
+];
+var OPERATOR_SET = new Set(WHERE_OPERATORS.map((op) => op.toLowerCase()));
+function splitClauses(source) {
+  const out = [];
+  let current = "";
+  let quote = null;
+  for (const char of source) {
+    if (quote) {
+      if (char === quote)
+        quote = null;
+      current += char;
+      continue;
+    }
+    if (char === '"' || char === "'") {
+      quote = char;
+      current += char;
+      continue;
+    }
+    if (char === ",") {
+      out.push(current);
+      current = "";
+      continue;
+    }
+    current += char;
+  }
+  out.push(current);
+  return out.map((clause) => clause.trim()).filter((clause) => clause.length > 0);
+}
+function orderClauseProblems(clause, columns) {
+  const problems = [];
+  const terms = splitClauses(clause);
+  if (terms.length === 0)
+    problems.push("order: names no column");
+  for (const term of terms) {
+    const match = /^([A-Za-z_][A-Za-z0-9_]*)(?:\s+(ASC|DESC))?$/i.exec(term);
+    if (!match?.[1]) {
+      problems.push(`"${term}" is not a column and an optional ASC or DESC`);
+    } else if (!columns.has(match[1])) {
+      problems.push(`no column "${match[1]}"`);
+    }
+  }
+  if (terms.length > 1) {
+    problems.push("only the first term orders the list; the rest are dropped");
+  }
+  return problems;
+}
+function whereClauseProblems(clause, columns) {
+  const problems = [];
+  const terms = splitClauses(clause);
+  if (terms.length === 0)
+    problems.push("where: names no condition");
+  for (const term of terms) {
+    const eq = term.indexOf("=");
+    if (eq <= 0) {
+      problems.push(`"${term}" is not column=operator:value`);
+      continue;
+    }
+    const column = term.slice(0, eq).trim();
+    if (!columns.has(column)) {
+      problems.push(`no column "${column}"`);
+      continue;
+    }
+    const rest = term.slice(eq + 1).trim();
+    const colon = rest.indexOf(":");
+    const operator = (colon >= 0 ? rest.slice(0, colon) : rest).trim();
+    if (!OPERATOR_SET.has(operator.toLowerCase())) {
+      problems.push(`"${operator}" is not one of ${WHERE_OPERATORS.join(", ")}`);
+      continue;
+    }
+    const nullary = /^is(not)?null$/i.test(operator);
+    const value = colon >= 0 ? rest.slice(colon + 1).trim() : "";
+    if (!nullary && value === "")
+      problems.push(`"${term}" has no value`);
+  }
+  return problems;
+}
+function readTabValue(key, raw) {
+  if (key === "order" || key === "where") {
+    return raw ? { ok: true, value: raw } : { ok: false, reason: `${key}: needs a clause` };
+  }
+  if (key === "readOnly" || key === "insert") {
+    const bool = readBoolean(raw);
+    return bool === undefined ? { ok: false, reason: `${key}: takes true or false, not "${raw}"` } : { ok: true, value: bool };
+  }
+  return { ok: false, reason: `"${key}" is not a %%tab key (${TAB_KEYS.join(", ")})` };
+}
+var ROLE_KEYS = ["help", "master"];
+var ROLE_LINE = /^\s*%%role\s+([A-Za-z][A-Za-z0-9_]*)\s+([A-Za-z_]\w*)\s*:\s*(.*)$/;
+function parseRoleLine(line) {
+  const match = line.match(ROLE_LINE);
+  if (!match?.[1] || !match[2])
+    return null;
+  return { role: match[1], key: match[2], raw: (match[3] ?? "").trim() };
+}
+var CONFIG_KEYS = {
+  CHAT_ENABLED: {
+    kind: "boolean",
+    effect: "Whether people may use the chat assistant deployed beside the application."
+  },
+  CHAT_ONLY_MODE: {
+    kind: "boolean",
+    effect: "Whether non-administrators may work only through the chat assistant."
+  },
+  AUDIT_READS: {
+    kind: "boolean",
+    effect: "Whether reads are written to the audit trail, as well as every write."
+  }
+};
+var SECRET_WORDS = /(SECRET|PASSWORD|TOKEN|API_KEY|_KEY$|^KEY$|CREDENTIAL|PRIVATE)/;
+function isSecretConfigKey(key) {
+  return SECRET_WORDS.test(key.toUpperCase());
+}
+var CONFIG_LINE = /^\s*%%config\s+([A-Za-z_][A-Za-z0-9_]*)\s*:\s*(.*)$/;
+function parseConfigLine(line) {
+  const match = line.match(CONFIG_LINE);
+  if (!match?.[1])
+    return null;
+  return { key: match[1], raw: (match[2] ?? "").trim() };
+}
+function readConfigValue(key, raw) {
+  const spec = CONFIG_KEYS[key];
+  if (!spec) {
+    return {
+      ok: false,
+      reason: `"${key}" is not a setting a model may state (${Object.keys(CONFIG_KEYS).join(", ")})`
+    };
+  }
+  const bool = readBoolean(raw);
+  return bool === undefined ? { ok: false, reason: `${key} takes true or false, not "${raw}"` } : { ok: true, value: String(bool) };
+}
+function parseEnumValues(raw) {
+  return raw.split(",").map((part) => part.trim()).filter(Boolean).map((part) => {
+    const eq = part.indexOf("=");
+    if (eq <= 0)
+      return { value: part };
+    const value = part.slice(0, eq).trim();
+    const label = part.slice(eq + 1).trim();
+    return label ? { value, label } : { value };
+  });
+}
+function readApplicationDirectives(source) {
+  const tabs = new Map;
+  const roles = new Map;
+  const config = {};
+  for (const line of source.split(`
+`)) {
+    const tab = parseTabLine(line);
+    if (tab) {
+      const reading = readTabValue(tab.key, tab.raw);
+      if (reading.ok) {
+        const settings = tabs.get(tab.entity) ?? {};
+        settings[tab.key] = reading.value;
+        tabs.set(tab.entity, settings);
+      }
+      continue;
+    }
+    const role = parseRoleLine(line);
+    if (role) {
+      const settings = roles.get(role.role.toLowerCase()) ?? {};
+      if (role.key === "help" && role.raw)
+        settings.help = role.raw;
+      if (role.key === "master") {
+        const bool = readBoolean(role.raw);
+        if (bool !== undefined)
+          settings.master = bool;
+      }
+      roles.set(role.role.toLowerCase(), settings);
+      continue;
+    }
+    const setting = parseConfigLine(line);
+    if (setting && !isSecretConfigKey(setting.key)) {
+      const reading = readConfigValue(setting.key, setting.raw);
+      if (reading.ok)
+        config[setting.key] = reading.value;
+    }
+  }
+  return { tabs, roles, config };
+}
+function readBoolean(raw) {
+  const lower = raw.trim().toLowerCase();
+  if (lower === "true" || lower === "yes" || lower === "y")
+    return true;
+  if (lower === "false" || lower === "no" || lower === "n")
+    return false;
+  return;
+}
+
 // packages/generator/src/parsers/mermaid.parser.ts
 var TYPE_MAP = getTypeMap();
 var SEMANTIC_TYPES = new Set(["email", "url", "phone", "password", "color"]);
@@ -23771,6 +25594,7 @@ class MermaidParser {
     let inEntityBlock = false;
     const declaredIndexes = [];
     const declaredEnums = new Map;
+    const enumLabels = new Map;
     const enumBindings = [];
     const fieldHelpText = [];
     const fieldComputed = [];
@@ -23792,6 +25616,7 @@ class MermaidParser {
         const declaredEnum = this.parseEnumDirective(trimmed);
         if (declaredEnum && !declaredEnums.has(declaredEnum.name)) {
           declaredEnums.set(declaredEnum.name, declaredEnum.values);
+          enumLabels.set(declaredEnum.name, declaredEnum.labels);
         }
         const binding = this.parseFieldEnumDirective(trimmed);
         if (binding)
@@ -23863,7 +25688,12 @@ class MermaidParser {
     this.attachIdentifiers(entities, entityIdentifiers);
     this.attachParents(entities, entityParents);
     this.attachComputed(entities, fieldComputed);
-    const enums = this.attachEnums(entities, declaredEnums, enumBindings);
+    this.attachFieldProperties(entities, normalizedContent);
+    this.attachLabelsAndTabs(entities, normalizedContent);
+    const enums = this.attachEnums(entities, declaredEnums, enumBindings).map((declared) => {
+      const labels = enumLabels.get(declared.name);
+      return labels && Object.keys(labels).length > 0 ? { ...declared, labels } : declared;
+    });
     return { entities, relationships, enums };
   }
   attachHelp(entities, fieldHelp, entityHelp) {
@@ -23956,8 +25786,10 @@ class MermaidParser {
     const match = line.match(/^%%enum\s+([A-Za-z_]\w*)\s*:\s*(.+)$/);
     if (!match?.[1] || !match[2])
       return null;
-    const values = match[2].split(",").map((value) => value.trim()).filter(Boolean);
-    return values.length > 0 ? { name: match[1], values } : null;
+    const parsed = parseEnumValues(match[2]);
+    const values = parsed.map((value) => value.value);
+    const labels = Object.fromEntries(parsed.filter((value) => value.label).map((value) => [value.value, value.label]));
+    return values.length > 0 ? { name: match[1], values, labels } : null;
   }
   parseFieldEnumDirective(line) {
     const match = line.match(/^%%field\s+([A-Za-z_]\w*)\.([A-Za-z_]\w*)\s+enum\s*:\s*([A-Za-z_]\w*)\s*$/);
@@ -24032,6 +25864,41 @@ class MermaidParser {
       attribute.required = false;
       attribute.unique = false;
       delete attribute.default;
+    }
+  }
+  attachFieldProperties(entities, source) {
+    for (const [id, props] of collectFieldProperties(source)) {
+      const [name, column] = id.split(".");
+      const entity = entities.find((candidate) => candidate.name === name);
+      const attribute = entity?.attributes.find((candidate) => candidate.name === column);
+      if (!entity || !attribute)
+        continue;
+      const kept = { ...props };
+      if (attribute.name === entity.primaryKey) {
+        for (const key of ["obscure", "encrypted", "lines", "width", "grid", "sort", "heading", "labelless", "active"]) {
+          delete kept[key];
+        }
+      }
+      const entries = Object.entries(kept).filter((entry) => entry[1] !== undefined);
+      if (entries.length > 0)
+        attribute.fieldProperties = Object.fromEntries(entries);
+    }
+  }
+  attachLabelsAndTabs(entities, source) {
+    for (const line of source.split(`
+`)) {
+      const match = line.match(/^\s*%%entity\s+([A-Za-z_]\w*)\s+label\s*:\s*(.+)$/);
+      const label = match?.[2]?.trim();
+      if (!match?.[1] || !label)
+        continue;
+      const entity = entities.find((candidate) => candidate.name === match[1]);
+      if (entity)
+        entity.label = label;
+    }
+    for (const [name, tab] of readApplicationDirectives(source).tabs) {
+      const entity = entities.find((candidate) => candidate.name === name);
+      if (entity)
+        entity.tab = { ...entity.tab, ...tab };
     }
   }
   attachFieldLogic(entities, logic) {
@@ -24882,11 +26749,15 @@ function parseModel(sources) {
   const warn = (message) => console.warn(`  ⚠️  ${message}`);
   const rules = compileRules(extractRuleSections(joined), warn);
   const hooks = compileHooks(joined, entities.map((entity) => entity.name), warn);
+  const triggers = compileTriggers(joined, entities.map((entity) => entity.name), warn);
   const workflows = compileWorkflows(joined, entities.map((entity) => entity.name), warn);
   const sagas = compileSagaWorkflows(joined, entities.map((entity) => entity.name), warn);
   const rbac = compileRbac(joined, entities.map((entity) => entity.name), workflows, warn);
   const reports = compileReports(joined, entities.map((entity) => entity.name), warn);
   const dashboards = compileDashboards(joined, reports.map((report) => report.name), warn);
+  const application = readApplicationDirectives(joined);
+  if (application.roles.size > 0)
+    rbac.roleSettings = Object.fromEntries(application.roles);
   return {
     entities,
     relationships,
@@ -24894,11 +26765,13 @@ function parseModel(sources) {
     enums,
     rules,
     hooks,
+    triggers,
     workflows,
     sagas,
     rbac,
     reports,
-    dashboards
+    dashboards,
+    config: application.config
   };
 }
 
@@ -24939,10 +26812,12 @@ function buildGeneratorOptions(model, settings) {
     modelEnums: model.enums,
     compiledRules: model.rules,
     compiledHooks: model.hooks,
+    compiledTriggers: model.triggers,
     compiledWorkflows: model.workflows,
     compiledSagas: model.sagas,
     compiledRbac: model.rbac,
     compiledReports: model.reports,
+    modelConfig: model.config,
     reportingPack: buildReportingPack(model, {
       projectName: settings.projectName,
       projectDescription: settings.projectDescription,
@@ -25114,6 +26989,8 @@ async function writeModelSource(outputDir, sources, log = NO_LOG) {
   try {
     await mkdir(join(outputDir, "model"), { recursive: true });
     await writeFile(join(outputDir, "model", "model.eml.mmd"), document, "utf-8");
+    await mkdir(join(outputDir, "definition"), { recursive: true });
+    await writeFile(join(outputDir, "definition", "model.eml.mmd"), document, "utf-8");
   } catch (err) {
     log.event("pipeline.artifact.write_failed", { artifact: "model/model.eml.mmd", err });
   }
@@ -25394,9 +27271,12 @@ function parseDirective(line, n, model) {
       const m = rest.match(/^(\w+)\s*:\s*(.+)$/);
       if (m) {
         const [name, rawValues] = caps(m, 2);
-        const values = rawValues.split(",").map((v) => v.trim()).filter(Boolean);
-        if (!model.enums.some((e) => e.name === name))
-          model.enums.push({ name, values });
+        const parsed = parseEnumValues(rawValues);
+        const values = parsed.map((v) => v.value);
+        const labels = Object.fromEntries(parsed.filter((v) => v.label).map((v) => [v.value, v.label]));
+        if (!model.enums.some((e) => e.name === name)) {
+          model.enums.push(Object.keys(labels).length ? { name, values, labels } : { name, values });
+        }
       }
       return;
     }
@@ -26090,7 +27970,9 @@ class CheckEngine {
     "readonly",
     "mandatory",
     "rollup",
-    "calculated"
+    "calculated",
+    ...FIELD_PROPERTY_KEYS,
+    "unique"
   ]);
   validMetaKeys = new Set(["name", "kind", "version", "entity", "stack", "description"]);
   validWorkflowKinds = new Set(["hook", "state", "saga"]);
@@ -26145,6 +28027,10 @@ class CheckEngine {
     this.checkWorkflowDirectives();
     this.checkStepDirectives();
     this.checkActionDirectives();
+    this.checkTabDirectives();
+    this.checkEnumLabels();
+    this.checkRoleDirectives();
+    this.checkConfigDirectives();
     this.checkReportDirectives();
     this.checkDashboardDirectives();
     this.checkReportingCoverage();
@@ -26740,6 +28626,7 @@ class CheckEngine {
     }
     this.checkFieldLogicTargets(entityAttrMap);
     this.checkComputedFields();
+    this.checkFieldProperties();
     const boundFields = new Set(this.src.findAll(/^\s*%%field\s+\w+\.\w+\s+enum\s*:/).map(({ text }) => {
       const m = text.trim().match(/^%%field\s+(\w+)\.(\w+)/);
       return m ? `${m[1]}.${m[2]}` : "";
@@ -26759,6 +28646,127 @@ class CheckEngine {
         });
       }
     }
+  }
+  checkFieldProperties() {
+    const NUMERIC = new Set(["integer", "decimal"]);
+    const TEXTUAL = new Set(["string", "text"]);
+    const enumValues = new Map(this.model.enums.map((e) => [e.name, e.values]));
+    const enumOf = new Map;
+    for (const { text } of this.src.findAll(/^\s*%%field\s+\w+\.\w+\s+enum\s*:/)) {
+      const m = text.trim().match(/^%%field\s+(\w+)\.(\w+)\s+enum\s*:\s*(\w+)/);
+      if (m?.[1] && m[2] && m[3])
+        enumOf.set(`${m[1]}.${m[2]}`, m[3]);
+    }
+    const attrOf = (entity, column) => this.model.entities.find((e) => e.name === entity)?.attributes.find((a) => a.name === column);
+    const declared = new Map;
+    const values = new Map;
+    for (const { lineNo, text } of this.src.findAll(/^\s*%%field\b/)) {
+      const uniqueMatch = text.trim().match(/^%%field\s+(\w+)\.(\w+)\s+unique\s*:\s*(\S+)/);
+      if (uniqueMatch?.[1] && uniqueMatch[2]) {
+        this.warn("EML606", `%%field ${uniqueMatch[1]}.${uniqueMatch[2]} unique: is not read; a unique column is a unique index.`, {
+          line: lineNo,
+          hint: `Write  %%index ${uniqueMatch[1]}(${uniqueMatch[2]}) unique  instead (auto-fixed).`
+        });
+        continue;
+      }
+      const parsed = parseFieldPropertyLine(text);
+      if (!parsed)
+        continue;
+      const { entity, column, key, raw } = parsed;
+      const attr = attrOf(entity, column);
+      if (!attr)
+        continue;
+      const id = `${entity}.${column}.${key}`;
+      const earlier = declared.get(id);
+      if (earlier) {
+        this.warn("EML604", `%%field ${entity}.${column} ${key}: is declared twice; the later one (line ${lineNo}) wins.`, {
+          line: earlier.lineNo,
+          hint: "Delete the earlier line (auto-fixed)."
+        });
+      }
+      declared.set(id, { lineNo, raw });
+      if (key === "min" || key === "max") {
+        const n = Number(raw);
+        if (Number.isFinite(n))
+          this.remember(values, entity, column, key, n, lineNo);
+        if (!NUMERIC.has(String(attr.type))) {
+          this.warn("EML607", `%%field ${entity}.${column} ${key}: applies to a number, and ${column} is ${attr.rawType}.`, { line: lineNo, hint: `Remove the line, or declare ${column} as int or decimal.` });
+        }
+        continue;
+      }
+      const reading = readFieldProperty(key, raw);
+      if (!reading.ok) {
+        const code = key === "obscure" ? normalizeObscure(raw) : undefined;
+        if (code) {
+          this.warn("EML603", `%%field ${entity}.${column} obscure: "${raw}" is written ${code}.`, {
+            line: lineNo,
+            hint: `Write  obscure: ${code}  (auto-fixed).`
+          });
+        } else {
+          this.error("EML600", `%%field ${entity}.${column}: ${reading.reason}.`, {
+            line: lineNo,
+            hint: fieldPropertySpec(key)?.effect
+          });
+        }
+        continue;
+      }
+      this.remember(values, entity, column, key, reading.value, lineNo);
+      if (attr.isPrimaryKey && fieldPropertySpec(key)?.layer === "field") {
+        this.warn("EML605", `%%field ${entity}.${column} ${key}: sets a field the key never has.`, {
+          line: lineNo,
+          hint: "The primary key is on no form and in no list. Remove the line."
+        });
+      }
+      if ((key === "obscure" || key === "encrypted" || key === "lines" || key === "length") && !TEXTUAL.has(String(attr.type))) {
+        this.warn("EML607", `%%field ${entity}.${column} ${key}: applies to text, and ${column} is ${attr.rawType}.`, { line: lineNo, hint: `Remove the line, or declare ${column} as string or text.` });
+      }
+    }
+    for (const [col, props] of values) {
+      const [entity = "", column = ""] = col.split(".");
+      const attr = attrOf(entity, column);
+      const min = props.get("min");
+      const max = props.get("max");
+      if (min && max && Number(min.value) > Number(max.value)) {
+        this.warn("EML601", `%%field ${col}: min ${min.value} is above max ${max.value}.`, {
+          line: max.lineNo,
+          hint: "No value would be accepted. Swap them, or correct one."
+        });
+      }
+      const def = props.get("default");
+      if (!def || !attr)
+        continue;
+      const text = String(def.value);
+      if (text.startsWith("@"))
+        continue;
+      const bound = enumOf.get(col);
+      const allowed = bound ? enumValues.get(bound) : undefined;
+      let fault;
+      if (allowed && !allowed.includes(text)) {
+        fault = `is not one of ${bound}'s values (${allowed.join(", ")})`;
+      } else if (NUMERIC.has(String(attr.type))) {
+        const n = Number(text);
+        if (!Number.isFinite(n))
+          fault = `is not a number, and ${column} is ${attr.rawType}`;
+        else if (min && n < Number(min.value))
+          fault = `is below min ${min.value}`;
+        else if (max && n > Number(max.value))
+          fault = `is above max ${max.value}`;
+      } else if (String(attr.type) === "boolean" && !/^(Y|N|true|false)$/i.test(text)) {
+        fault = "is not Y or N";
+      }
+      if (fault) {
+        this.warn("EML602", `%%field ${col} default: "${text}" ${fault}.`, {
+          line: def.lineNo,
+          hint: "A default the column refuses fails every create that relies on it."
+        });
+      }
+    }
+  }
+  remember(values, entity, column, key, value, lineNo) {
+    const id = `${entity}.${column}`;
+    const props = values.get(id) ?? new Map;
+    props.set(key, { value, lineNo });
+    values.set(id, props);
   }
   checkIndexDirectives() {
     const entityNames = new Set(this.model.entities.map((e) => e.name));
@@ -27422,6 +29430,182 @@ class CheckEngine {
       });
     }
   }
+  checkTabDirectives() {
+    const columnsOf = new Map(this.model.entities.map((e) => [
+      e.name,
+      new Set([
+        ...e.attributes.map((a) => a.name),
+        "created_at",
+        "updated_at",
+        "created_by",
+        "updated_by",
+        "doc_status"
+      ])
+    ]));
+    for (const { lineNo, text } of this.src.findAll(/^\s*%%tab\b/)) {
+      const parsed = parseTabLine(text);
+      if (!parsed) {
+        this.error("EML621", `Invalid %%tab syntax: "${text.trim()}"`, {
+          line: lineNo,
+          hint: "Syntax: %%tab <Entity> <order|where|readOnly|insert>: <value>"
+        });
+        continue;
+      }
+      const columns = columnsOf.get(parsed.entity);
+      if (!columns) {
+        this.error("EML620", `%%tab names undeclared entity "${parsed.entity}".`, {
+          line: lineNo,
+          hint: `Declare "${parsed.entity}" in the erDiagram, or check the spelling.`
+        });
+        continue;
+      }
+      const reading = readTabValue(parsed.key, parsed.raw);
+      if (!reading.ok) {
+        this.error("EML621", `%%tab ${parsed.entity}: ${reading.reason}.`, { line: lineNo });
+        continue;
+      }
+      if (parsed.key === "order" || parsed.key === "where") {
+        const problems = parsed.key === "order" ? orderClauseProblems(parsed.raw, columns) : whereClauseProblems(parsed.raw, columns);
+        const onlyFirst = problems.filter((p) => p.startsWith("only the first term"));
+        const faults = problems.filter((p) => !p.startsWith("only the first term"));
+        if (faults.length > 0) {
+          this.error("EML622", `%%tab ${parsed.entity} ${parsed.key}: ${faults.join("; ")}.`, {
+            line: lineNo,
+            hint: parsed.key === "order" ? "order: is `column [ASC|DESC]`, naming a column of the entity." : "where: is `column=operator:value`, comma-separated; operators: equals, notEquals, contains, startsWith, endsWith, gt, gte, lt, lte, isNull, isNotNull."
+          });
+        } else if (onlyFirst.length > 0 && splitClauses(parsed.raw).length > 1) {
+          this.warn("EML623", `%%tab ${parsed.entity} order: only its first term orders the list.`, {
+            line: lineNo,
+            hint: "A list is ordered by one column; keep the one that matters."
+          });
+        }
+      }
+    }
+    const locked = new Map;
+    for (const { lineNo, text } of this.src.findAll(/^\s*%%tab\b/)) {
+      const parsed = parseTabLine(text);
+      if (!parsed)
+        continue;
+      const v = parsed.raw.toLowerCase();
+      const locks = parsed.key === "readOnly" && /^(true|yes|y)$/.test(v) || parsed.key === "insert" && /^(false|no|n)$/.test(v);
+      if (locks)
+        locked.set(parsed.entity, lineNo);
+    }
+    for (const [name, lineNo] of locked) {
+      const children = this.model.relationships.filter((r) => r.source === name && r.target !== name).map((r) => r.target);
+      if (children.length > 0) {
+        this.warn("EML625", `%%tab ${name} is locked, and ${[...new Set(children)].join(", ")} reference it.`, {
+          line: lineNo,
+          hint: `No ${name} can be created through the application, so a record that must point at one can only use those already seeded or imported. Lock a tab only on an entity nothing else needs a new one of.`
+        });
+      }
+    }
+    for (const { lineNo, text } of this.src.findAll(/^\s*%%entity\s+\w+\s+label\s*:/)) {
+      const label = text.replace(/^\s*%%entity\s+\w+\s+label\s*:/, "").trim();
+      if (!label || /['"<>&`\\]/.test(label)) {
+        this.warn("EML624", `%%entity label: "${label}" is empty or holds a quote, an angle bracket, an ampersand or a backslash.`, {
+          line: lineNo,
+          hint: "A label is the words on a window and a tab; write them plainly."
+        });
+      }
+    }
+  }
+  checkEnumLabels() {
+    for (const { lineNo, text } of this.src.findAll(/^\s*%%enum\s+\w+\s*:/)) {
+      const raw = text.replace(/^\s*%%enum\s+\w+\s*:/, "");
+      if (!raw.includes("="))
+        continue;
+      const values = parseEnumValues(raw);
+      const seen = new Map;
+      for (const v of values) {
+        const label = (v.label ?? v.value).toLowerCase();
+        const other = seen.get(label);
+        if (other !== undefined && other !== v.value) {
+          this.warn("EML640", `%%enum values "${other}" and "${v.value}" are both shown as "${v.label ?? v.value}".`, {
+            line: lineNo,
+            hint: "Two values a person cannot tell apart in the dropdown are one choice too many. Give each its own label."
+          });
+        }
+        seen.set(label, v.value);
+      }
+    }
+  }
+  checkRoleDirectives() {
+    const declared = new Set;
+    for (const { text } of this.src.findAll(/^\s*%%rbac\b/)) {
+      const m = text.trim().match(/^%%rbac\s+(\S+)/);
+      for (const part of (m?.[1] ?? "").split("|")) {
+        const name = part.replace(/^role:/, "").trim().toLowerCase();
+        if (name)
+          declared.add(name);
+      }
+    }
+    for (const { lineNo, text } of this.src.findAll(/^\s*%%role\b/)) {
+      const parsed = parseRoleLine(text);
+      if (!parsed || !ROLE_KEYS.includes(parsed.key)) {
+        this.error("EML642", `Invalid %%role line: "${text.trim()}"`, {
+          line: lineNo,
+          hint: "Syntax: %%role <role> help: <sentence>   |   %%role <role> master: true|false"
+        });
+        continue;
+      }
+      if (parsed.key === "help" && !parsed.raw) {
+        this.error("EML642", `%%role ${parsed.role} help: needs a sentence.`, { line: lineNo });
+        continue;
+      }
+      if (parsed.key === "master" && !/^(true|false|yes|no|y|n)$/i.test(parsed.raw)) {
+        this.error("EML642", `%%role ${parsed.role} master: takes true or false, not "${parsed.raw}".`, {
+          line: lineNo
+        });
+        continue;
+      }
+      if (!declared.has(parsed.role.toLowerCase())) {
+        this.warn("EML641", `%%role ${parsed.role} describes a role no %%rbac line names.`, {
+          line: lineNo,
+          hint: "Roles are created by %%rbac; %%role only describes them. Name the role on an %%rbac line, or check the spelling."
+        });
+      }
+      if (parsed.key === "master" && /^(true|yes|y)$/i.test(parsed.raw)) {
+        this.info("EML643", `%%role ${parsed.role} master: true — every account holding it bypasses every %%rbac restriction.`, {
+          line: lineNo,
+          hint: "That is the administrator's power. Keep it for a role that genuinely needs it."
+        });
+      }
+    }
+  }
+  checkConfigDirectives() {
+    const seen = new Map;
+    for (const { lineNo, text } of this.src.findAll(/^\s*%%config\b/)) {
+      const parsed = parseConfigLine(text);
+      if (!parsed) {
+        this.error("EML660", `Invalid %%config syntax: "${text.trim()}"`, {
+          line: lineNo,
+          hint: "Syntax: %%config <SETTING>: <value>"
+        });
+        continue;
+      }
+      if (isSecretConfigKey(parsed.key)) {
+        this.error("EML661", `%%config ${parsed.key} names a secret; a model is committed, shared and published.`, {
+          line: lineNo,
+          hint: "Set it in the deployment's environment or in Admin → System Config. The line is removed (auto-fixed)."
+        });
+        continue;
+      }
+      const reading = readConfigValue(parsed.key, parsed.raw);
+      if (!reading.ok) {
+        this.error("EML660", `%%config: ${reading.reason}.`, { line: lineNo });
+        continue;
+      }
+      const earlier = seen.get(parsed.key);
+      if (earlier !== undefined) {
+        this.warn("EML662", `%%config ${parsed.key} is set twice; the later one (line ${lineNo}) wins.`, {
+          line: earlier,
+          hint: "Delete the earlier line (auto-fixed)."
+        });
+      }
+      seen.set(parsed.key, lineNo);
+    }
+  }
   checkReportDirectives() {
     const entityNames = new Set(this.model.entities.map((e) => e.name));
     const seen = new Map;
@@ -27630,8 +29814,9 @@ class CheckEngine {
   }
   checkTriggers() {
     const entityNames = new Set(this.model.entities.map((e) => e.name));
+    const webhookNames = new Set;
     for (const trigger of this.model.triggers) {
-      const triggerLine = this.src.findLine(new RegExp(`%%trigger.+on\\s+${trigger.entity}`));
+      const triggerLine = this.src.findLine(new RegExp(`^\\s*%%trigger.+->\\s*${trigger.handler}\\s+on\\s+${trigger.entity}\\b`)) ?? this.src.findLine(new RegExp(`%%trigger.+on\\s+${trigger.entity}`));
       if (!this.validTriggerSources.test(trigger.source)) {
         this.error("EML230", `%%trigger source "${trigger.source}" is not a valid format.`, {
           line: triggerLine,
@@ -27640,13 +29825,42 @@ class CheckEngine {
       }
       if (trigger.source.startsWith("cron:")) {
         const expr = trigger.source.slice(5).trim();
-        const parts = expr.split(/\s+/);
-        if (parts.length < 5 || parts.length > 6) {
-          this.warn("EML231", `%%trigger cron expression "${expr}" has ${parts.length} field(s); expected 5 or 6.`, {
+        const parts = expr.split(/\s+/).filter(Boolean);
+        if (parts.length !== 5) {
+          this.warn("EML231", `%%trigger cron expression "${expr}" has ${parts.length} field(s); the scheduler reads 5.`, {
             line: triggerLine,
-            hint: "Standard cron: minute hour day-of-month month day-of-week  (e.g. 0 9 * * *)"
+            hint: "Standard cron: minute hour day-of-month month day-of-week  (e.g. 0 9 * * *). " + "A sixth (seconds) field is not run: the scheduler wakes once a minute."
+          });
+        } else {
+          const parsed = parseCron(expr);
+          if (!parsed.ok) {
+            this.error("EML680", `%%trigger cron expression "${expr}" does not read: ${parsed.error}.`, {
+              line: triggerLine,
+              hint: "Each field is *, a number, a range a-b, a step */n or a-b/n, or a comma list " + "of those. Minute 0-59, hour 0-23, day 1-31, month 1-12 or jan-dec, " + "weekday 0-7 or sun-sat."
+            });
+          }
+        }
+      }
+      if (trigger.source.startsWith("webhook:")) {
+        const name = trigger.source.slice(8).trim();
+        if (!/^[a-z][a-z0-9-]*$/.test(name)) {
+          this.error("EML681", `%%trigger webhook name "${name}" cannot be a URL segment.`, {
+            line: triggerLine,
+            hint: "Write it in lower case: letters, digits and hyphens (webhook:payment-received)."
+          });
+        } else if (webhookNames.has(name)) {
+          this.error("EML681", `%%trigger webhook "${name}" is declared twice; it is one address, POST /api/hooks/${name}.`, {
+            line: triggerLine,
+            hint: `Keep one line for webhook:${name}, or give the second its own name.`
           });
         }
+        webhookNames.add(name);
+      }
+      if (trigger.source.startsWith("message:")) {
+        this.info("EML682", `%%trigger ${trigger.source} -> ${trigger.handler} is not run: the generated application subscribes to no message broker.`, {
+          line: triggerLine,
+          hint: "cron: and webhook: triggers are compiled. A message: trigger documents the intent; " + "deliver the message to a webhook: trigger to run it."
+        });
       }
       if (!entityNames.has(trigger.entity)) {
         this.warn("EML232", `%%trigger references undeclared entity "${trigger.entity}".`, {
@@ -28612,6 +30826,11 @@ function checkSource(source) {
   return new CheckEngine(parseEml(source), source).run();
 }
 var AUTO_FIXABLE_CODES = new Set([
+  "EML603",
+  "EML604",
+  "EML606",
+  "EML661",
+  "EML662",
   "EML117",
   "EML421",
   "EML422",
@@ -28680,10 +30899,95 @@ function applyFix(lines, issue) {
       return fixPlacedStateField(lines, issue, base);
     case "EML512":
       return fixRetiredMove(lines, issue, base);
+    case "EML603":
+      return fixObscureSpelling(lines, issue, base);
+    case "EML604":
+      return fixDuplicateFieldProperty(lines, issue, base);
+    case "EML606":
+      return fixUniqueField(lines, issue, base);
+    case "EML661":
+      return deleteDirectiveLine(lines, issue, base, "config", "Removed the secret; set it in the environment instead.");
+    case "EML662":
+      return deleteDirectiveLine(lines, issue, base, "config", "Deleted the earlier setting; the later one already won.");
     default:
       base.description = `No auto-fix strategy for ${issue.code}.`;
       return base;
   }
+}
+function fieldLineAt(lines, issue, base) {
+  const index = issue.line ? issue.line - 1 : -1;
+  if (index < 0 || index >= lines.length || !/^\s*%%field\b/.test(lines[index] ?? "")) {
+    base.description = `${issue.code}: line ${issue.line ?? "?"} is not a %%field directive.`;
+    return -1;
+  }
+  return index;
+}
+function deleteDirectiveLine(lines, issue, base, keyword, description) {
+  const index = issue.line ? issue.line - 1 : -1;
+  if (index < 0 || index >= lines.length || !new RegExp(`^\\s*%%${keyword}\\b`).test(lines[index] ?? "")) {
+    base.description = `${issue.code}: line ${issue.line ?? "?"} is not a %%${keyword} directive.`;
+    return base;
+  }
+  const before = lines[index] ?? "";
+  lines.splice(index, 1);
+  base.applied = true;
+  base.description = description;
+  base.changes.push({ lineNo: index + 1, before, after: "", action: "delete" });
+  return base;
+}
+function fixObscureSpelling(lines, issue, base) {
+  const index = fieldLineAt(lines, issue, base);
+  if (index < 0)
+    return base;
+  const before = lines[index] ?? "";
+  const match = before.match(/^(\s*%%field\s+\w+\.\w+\s+obscure\s*:\s*)(.+?)\s*$/);
+  const code = match?.[2] ? normalizeObscure(match[2]) : undefined;
+  if (!match?.[1] || !code) {
+    base.description = "EML603: the mask is not one this fixer recognises.";
+    return base;
+  }
+  const after = `${match[1]}${code}`;
+  lines[index] = after;
+  base.applied = true;
+  base.description = `obscure: written as its code, ${code}.`;
+  base.changes.push({ lineNo: index + 1, before, after, action: "replace" });
+  return base;
+}
+function fixDuplicateFieldProperty(lines, issue, base) {
+  const index = fieldLineAt(lines, issue, base);
+  if (index < 0)
+    return base;
+  const before = lines[index] ?? "";
+  lines.splice(index, 1);
+  base.applied = true;
+  base.description = "Deleted the earlier declaration; the later one already won.";
+  base.changes.push({ lineNo: index + 1, before, after: "", action: "delete" });
+  return base;
+}
+function fixUniqueField(lines, issue, base) {
+  const index = fieldLineAt(lines, issue, base);
+  if (index < 0)
+    return base;
+  const before = lines[index] ?? "";
+  const match = before.match(/^(\s*)%%field\s+(\w+)\.(\w+)\s+unique\s*:\s*(\S+)/);
+  if (!match?.[2] || !match[3]) {
+    base.description = "EML606: could not read the line.";
+    return base;
+  }
+  const wanted = /^(true|yes|y)$/i.test(match[4] ?? "");
+  const indexLine = `${match[1] ?? ""}%%index ${match[2]}(${match[3]}) unique`;
+  const exists = lines.some((line) => line.trim() === indexLine.trim());
+  if (wanted && !exists) {
+    lines[index] = indexLine;
+    base.changes.push({ lineNo: index + 1, before, after: indexLine, action: "replace" });
+    base.description = `Rewritten as ${indexLine.trim()}.`;
+  } else {
+    lines.splice(index, 1);
+    base.changes.push({ lineNo: index + 1, before, after: "", action: "delete" });
+    base.description = wanted ? "The unique index is already declared; deleted the line." : "unique: false says nothing; deleted the line.";
+  }
+  base.applied = true;
+  return base;
 }
 function rowsSpan(text) {
   if (!/^\s*%%section\b/i.test(text))

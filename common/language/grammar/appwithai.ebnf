@@ -22,6 +22,7 @@ blank           = { WS } ;
 comment         = "%%" , { CHAR - reservedStart } , { CHAR } ;
 directive       = metaDir | hookDir | stepDir | loopDir | actionDir
                 | entityDir | fieldDir | enumDir | categoryDir | sectionDir | indexDir
+                | tabDir | roleDir | configDir | jdmGraphDir
                 | ruleDir | guardDir | rbacDir | triggerDir | workflowDir ;
 
 metaDir         = "%%meta" , WS , key , ":" , WS , value ;
@@ -37,8 +38,21 @@ fieldRef        = "field:" , WS , ident ;
 entityDir       = "%%entity" , WS , ident , WS , key , ":" , WS , value ;
 fieldDir        = "%%field" , WS , ident , "." , ident , WS , key , ":" ,
                   WS , value ;
-enumDir         = "%%enum" , WS , ident , ":" , WS , value ,
-                  { "," , WS , value } ;
+(* A value may carry the words a person sees: `admitted=Admitted`. *)
+enumDir         = "%%enum" , WS , ident , ":" , WS , enumValue ,
+                  { "," , WS , enumValue } ;
+enumValue       = value , [ "=" , value ] ;
+(* The list of one entity: its order, its filter, and what may be written. One
+   key per line. where: is <column>=<operator>:<value> clauses joined by ";". *)
+tabDir          = "%%tab" , WS , ident , WS , tabKey , ":" , WS , value ;
+tabKey          = "order" | "where" | "readOnly" | "insert" ;
+(* Describes a role %%rbac creates. *)
+roleDir         = "%%role" , WS , ident , WS , ( "help" | "master" ) , ":" , WS , value ;
+(* One of the sys_system settings the application reads while it runs. *)
+configDir       = "%%config" , WS , ( "CHAT_ENABLED" | "CHAT_ONLY_MODE" | "AUDIT_READS" ) ,
+                  ":" , WS , ( "true" | "false" ) ;
+(* A whole GoRules graph on one line, inside a %%rule section. *)
+jdmGraphDir     = "%%jdm-graph" , WS , jsonValue ;
 (* Keys are ";"-separated and order-free; only `name` is required. `entities`
    takes a comma-separated list, so the separators differ by level and a
    category holding several entities stays one line. A trailing "\\" continues
@@ -83,6 +97,8 @@ operator        = "eq" | "neq" | "gt" | "gte" | "lt" | "lte"
                 | "contains" | "startsWith" | "isEmpty" | "isNotEmpty"
                 | "changed" ;
 jsonValue       = { CHAR - NEWLINE } ;   (* JSON.stringify output *)
+(* cron: five fields (common/language/cron.ts); webhook: a lower-case URL
+   segment, one per name; message: validated only. *)
 triggerDir      = "%%trigger" , WS , source , WS , "->" , WS , ident , WS ,
                   "on" , WS , ident ;
 (* The positional form binds the entity itself. The "name:" form is what the

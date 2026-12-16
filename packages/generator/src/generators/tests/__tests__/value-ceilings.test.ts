@@ -105,3 +105,37 @@ describe("value ceilings from refusing rules", () => {
     expect(ceilingsFor('status == "withdrawn" and discount_percent > 40')).toBeUndefined();
   });
 });
+
+describe("declared %%field bounds", () => {
+  it("reach the suites' metadata, and a rule's ceiling still wins when lower", async () => {
+    const { mkdtemp, readFile } = await import("node:fs/promises");
+    const { tmpdir } = await import("node:os");
+    const path = await import("node:path");
+    const { MermaidParser } = await import("../../../parsers/mermaid.parser");
+    const source = [
+      "erDiagram",
+      "  AssayRun {",
+      "    uuid id PK",
+      "    decimal z_prime",
+      "    integer replicates",
+      "  }",
+      "%%field AssayRun.z_prime min: -10",
+      "%%field AssayRun.z_prime max: 1",
+      "%%field AssayRun.replicates min: 0",
+    ].join("\n");
+    const parsed = new MermaidParser().parse(source);
+    const generator = new BunE2ETestGenerator({
+      projectName: "t",
+      projectVersion: "1",
+      projectDescription: "",
+      port: 1,
+      frontendPort: 2,
+    });
+    const out = await mkdtemp(path.join(tmpdir(), "bounds-"));
+    await generator.generate(parsed.entities, parsed.relationships, out);
+    const entities = await readFile(path.join(out, "tests/harness/entities.ts"), "utf8");
+    expect(entities).toMatch(/name: "z_prime"[\s\S]*?minValue: -10,\s*maxValue: 1,/);
+    // min: 0 is falsy and must still be written.
+    expect(entities).toMatch(/name: "replicates"[\s\S]*?minValue: 0,/);
+  });
+});

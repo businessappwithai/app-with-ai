@@ -28,7 +28,7 @@ you hand over — imitate it exactly, at whatever size the business needs.
 
 %%enum ClassStatus: scheduled, running, completed, cancelled
 %%enum BookingStatus: requested, confirmed, attended, cancelled, no_show
-%%enum MemberTier: trial, standard, unlimited
+%%enum MemberTier: trial=Trial (pay as you go), standard, unlimited
 
 erDiagram
     Instructor {
@@ -85,6 +85,21 @@ erDiagram
 
 %%index DanceClass(instructor_id, starts_at)
 %%index Booking(dance_class_id, status)
+
+%% What an administrator could otherwise only set after generation.
+%%field Room.capacity min: 1
+%%field DanceClass.capacity min: 1
+%%field DanceClass.booked_count default: 0
+%%field DanceClass.booked_count updatable: false
+%%field Member.credits default: 5
+%%field Member.joined_on default: @#Date@
+%%field Booking.cancellation_reason lines: 3
+%%tab DanceClass order: starts_at DESC
+%%tab Booking where: status=notEquals:cancelled
+%%role reception help: Books members onto classes and checks them in at the desk.
+%%role manager help: Runs the studio: the timetable, the rooms and every booking.
+%%config AUDIT_READS: false
+%%trigger cron:0 6 * * * -> remindTodaysClasses on DanceClass
 
 %%entity Instructor help: Somebody who teaches at the studio. Instructors are booked against classes, so one who leaves is deactivated rather than deleted: their past classes stay attributed and the attendance history stays readable.
 %%entity Instructor icon: GraduationCap

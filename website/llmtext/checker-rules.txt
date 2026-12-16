@@ -174,9 +174,11 @@ the bytes are not what you think they are. To see all of it — the rules,
 workflows, roles and forms Mermaid treats as comments — open it in the model
 viewer at `https://www.appwithai.org/viewers/`.
 
-Check a directive's `status` (§7) before relying on it. `%%rule` and `%%trigger`
-are validated but not compiled — do not promise the user behaviour that rides on
-them.
+Check a directive's `status` (§7) before relying on it. Every directive is
+compiled today; what is not is named beside it — a `%%trigger message:` source
+(nothing subscribes to a broker, `EML682`), and the labels of a drawn `%%rule`
+flowchart (only its `%%action` lines and `%%jdm-graph` decide anything). Do not
+promise the user behaviour that rides on those.
 
 ### 1.3 Validate — check, fix, audit, and review until clean
 
@@ -347,7 +349,7 @@ a document the generator will accept.
 | Module | URL | What it gives you |
 |---|---|---|
 | `checker.js` | `https://www.appwithai.org/guide/checker.js` | Every diagnostic `common/language/checker.ts` prints, as `check(source)` |
-| `fixer.js` | `https://www.appwithai.org/guide/fixer.js` | The thirteen auto-repairs, plus `checkAndFix(source)` — repair and re-check in one call |
+| `fixer.js` | `https://www.appwithai.org/guide/fixer.js` | The eighteen auto-repairs, plus `checkAndFix(source)` — repair and re-check in one call |
 
 ### 8.1 The API
 
@@ -409,6 +411,7 @@ same shape as an error, and the run it belongs to may well have passed.
 | `EML3xx` | Rule flowcharts |
 | `EML4xx` | Workflow sections |
 | `EML5xx` | Cross-section consistency — the halves of the document disagreeing |
+| `EML6xx` | The rest of the Application Dictionary and the application's settings: field properties (`EML600`–`EML607`), `%%tab` (`EML620`–`EML625`), enum labels and `%%role` (`EML640`–`EML643`), `%%config` (`EML660`–`EML662`), and the compiled `%%trigger` (`EML680`–`EML682`) |
 
 Three `EML0xx` codes account for most first attempts, and one of them is not
 really about the model at all:
@@ -424,7 +427,7 @@ entirely wrong answer produces. A long document of headings and bullet lists tha
 describes twelve entities perfectly contains zero entities as far as the parser is
 concerned. The fix is never to edit the prose — it is to write the `.mmd`.
 
-### 8.3 The thirteen auto-repairs
+### 8.3 The eighteen auto-repairs
 
 These, and only these, `checkAndFix` will repair without being told what was
 meant. Everything else needs a decision, which is why it is handed back untouched.
@@ -444,6 +447,11 @@ meant. Everything else needs a decision, which is why it is handed back untouche
 | `EML287` | A `%%action when:` written in camelCase | Rewrites it as the snake_case column |
 | `EML421` | State machine with no initial transition | Adds `[*] --> <first>` |
 | `EML422` | State machine with no terminal state | Adds `<last> --> [*]` |
+| `EML603` | `%%field … obscure:` written as an alias (`last4`, `last-4`) | Rewrites it as the mask's code (`A04`) |
+| `EML604` | One `%%field` property declared twice for a column | Deletes the earlier line; the later one was the one read |
+| `EML606` | `%%field <E>.<c> unique: true` | Rewrites it as `%%index <E>(<c>) unique` (deletes it when `false` or already indexed) |
+| `EML661` | A `%%config` line naming a secret (a key, token, password) | Deletes the line — a secret never belongs in a model |
+| `EML662` | One `%%config` setting stated twice | Deletes the earlier line |
 
 `EML287` is repaired for a related reason. A rule reads the record being
 written, whose keys are the ERD's column names, and every column an EML ERD

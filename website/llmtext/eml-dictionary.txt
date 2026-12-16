@@ -343,9 +343,9 @@ nothing but the label to go on. Pick a lucide name that depicts the thing
 (`Ship` for a vessel, `FileText` for a document, `Receipt` for an invoice), give
 no two entities in one category the same one, and check each name at
 https://lucide.dev/icons — a name lucide does not have draws a placeholder and
-the checker does not catch it (eml-syntax.txt, *An `icon:` names a lucide icon*). The
-remaining `%%entity` keys — `label`, `prefix`, `softDelete`, `audited` — are
-validated but not yet compiled (§7).
+the checker does not catch it (eml-syntax.txt, *An `icon:` names a lucide icon*). `%%entity <E> label: <words>` names the entity's window and tab when its name is
+not what people call it (`label: Product Catalogue`). The remaining `%%entity`
+keys — `prefix`, `softDelete`, `audited` — are validated but not yet compiled (§7).
 
 **The `version` column is what makes two people's edits safe, and you write
 nothing for it.** It is one of the columns the generator adds (§3.1), raised by
@@ -503,3 +503,97 @@ unrelated table is refused when it is saved, rather than drawing a wrong number.
 | `EML195` | error | the column is also something that needs storage |
 | `EML196` | error | both `rollup:` and `calculated:` on one column |
 | `EML197` | error | a rule or report reads the computed column |
+
+#### 3.7.11 Field properties — defaults, ranges, masks and the list
+
+Everything an administrator sets on a column or a field in the running
+application has a `%%field` key, one key per line, so the model states it and a
+regeneration keeps it. Each lands in a dictionary column the application reads;
+a property the runtime would ignore is not offered.
+
+```
+%%field Patient.is_deceased default: N
+%%field InvoiceLine.quantity default: 1
+%%field InvoiceLine.quantity min: 0
+%%field Patient.abha_number obscure: A04
+%%field Patient.address lines: 3
+%%field Patient.full_name sort: 1
+%%field Patient.medical_record_number updatable: false
+```
+
+| Key | Lands on | What the application does |
+|---|---|---|
+| `default:` | column | Filled in on create, by the form and by the API: a literal, `Y`/`N`, `@#Date@` |
+| `min:` / `max:` | column | The API refuses a value outside them (400); the form carries the bound |
+| `length:` | column | The longest text accepted |
+| `updatable: false` | column | Editable on create, refused on update unless sent back unchanged |
+| `obscure:` | field | `904`, `944`, `A04`, `A44` — masked in view and list, never while typing |
+| `encrypted: true` | field | A password input, masked in view and list |
+| `lines:` / `width:` | field | A text field that many lines tall / that many characters wide |
+| `grid: hidden` | field | Not a column of the list |
+| `sort:` | field | The list's default order: smallest magnitude first, negative descending |
+| `heading: true` / `labelless: true` | field | A heading with no input / an input with no label |
+| `active: false` | field | On no form and in no list; the column keeps its data |
+
+`unique: true` is not a property: write `%%index <E>(<c>) unique` (`EML606`
+rewrites it). A screen property on the key column is `EML605`.
+
+| Code | Severity | What it means |
+|---|---|---|
+| `EML600` | error | the value does not read for that key |
+| `EML601` | warning | `min:` is above `max:` |
+| `EML602` | warning | the `default:` is one the column would refuse (not an enum value, not a number, outside the range) |
+| `EML603` | warning | an `obscure:` alias — auto-fixed to the mask's code |
+| `EML604` | warning | one key declared twice for a column — auto-fixed, the later line kept |
+| `EML605` | warning | a screen property on the primary key |
+| `EML606` | warning | `unique:` — auto-fixed to `%%index … unique` |
+| `EML607` | warning | a key the column's type cannot take (`min:` on text, `obscure:` on a number) |
+
+#### 3.7.12 Tabs — the list's order and filter, and what may be written
+
+```
+%%tab Admission order: admitted_at DESC
+%%tab Admission where: status=notEquals:CANCELLED
+%%tab AuditEvent readOnly: true
+%%tab Payment insert: false
+```
+
+`order:` is one column and an optional `DESC` (`EML623` for more); `where:` is
+`<column>=<operator>:<value>` clauses joined by `;`, with the operators the list's
+own filter uses (`equals`, `notEquals`, `gt`, `lt`, `in`, …). `readOnly: true`
+makes the API refuse every write to the entity (403) and `insert: false` every
+create. A locked tab on an entity that other entities point at is `EML625` — the
+rows they need could never be created. `EML620` is an undeclared entity, `EML621`
+a key or value that does not read, `EML622` a clause naming a column the entity
+lacks.
+
+#### 3.7.13 Roles — what each one is for
+
+`%%rbac` creates the roles; `%%role` describes one: `help:` is the sentence the
+user administration shows beside it, and `master: true` makes it a master role
+(`EML643` notes it: a master role bypasses every restriction).
+
+```
+%%role billing_clerk help: Raises invoices and records payments at the front desk.
+```
+
+A `%%role` naming a role no `%%rbac` line names is `EML641`; one that does not
+read is `EML642`. Write a `help:` for every role a person is given.
+
+#### 3.7.14 Settings — the application's own switches
+
+```
+%%config AUDIT_READS: true
+```
+
+`CHAT_ENABLED`, `CHAT_ONLY_MODE` and `AUDIT_READS` take `true` or `false`; they
+are written to `sys_system` on a fresh database, and an administrator changes
+them on Admin → System Config without a restart. Any other name is `EML660`. A
+secret — a key, a token, a password — never goes in a model, which is committed
+and shared: `EML661` deletes the line. A setting stated twice is `EML662`.
+
+**The model stays the source.** After an administrator changes any of §3.7.11 to
+§3.7.14 in the running application, the application writes the change back into
+its `definition/model.eml.mmd` as these lines, in one block, so the next
+generation gives back what they set.
+

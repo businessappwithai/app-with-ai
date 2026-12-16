@@ -63,7 +63,10 @@ function distinctValue(field: FieldMeta, uniqueSalt?: string | number): unknown 
   if (field.type === "integer" || field.type === "decimal") {
     uniqueCounter += 1;
     const next = NUMBER_BASE + uniqueCounter;
-    if (field.maxValue === undefined || next <= field.maxValue) return next;
+    const inRange =
+      (field.maxValue === undefined || next <= field.maxValue) &&
+      (field.minValue === undefined || next >= field.minValue);
+    if (inRange) return next;
   }
   return fakeValue({ ...field, unique: true }, uniqueSalt);
 }
@@ -219,6 +222,28 @@ function matchesType(value: unknown, type: FieldMeta["type"]): boolean {
   }
 }
 
+/**
+ * A number the API will accept: inside the column's floor and ceiling.
+ *
+ * The ceiling is the lower of a refusing rule's bound and `%%field … max:`; the floor is
+ * `%%field … min:`. A value already inside is kept, so an unbounded column is
+ * unchanged; one outside is drawn afresh between the two, a whole number for an
+ * integer column.
+ */
+function withinBounds(value: unknown, field: FieldMeta): unknown {
+  if (typeof value !== "number") return value;
+  const { minValue: min, maxValue: max } = field;
+  if ((min === undefined || value >= min) && (max === undefined || value <= max)) return value;
+  const low = min ?? Math.min(0, max ?? 0);
+  const high = max ?? low + 1000;
+  if (field.type === "integer") {
+    const from = Math.ceil(low);
+    const to = Math.floor(high);
+    return to < from ? from : faker.number.int({ min: from, max: to });
+  }
+  return Math.round(faker.number.float({ min: low, max: high }) * 100) / 100;
+}
+
 /** A value for one field, unique-safe when the column is declared unique. */
 export function fakeValue(field: FieldMeta, uniqueSalt?: string | number): unknown {
   /*
@@ -245,10 +270,7 @@ export function fakeValue(field: FieldMeta, uniqueSalt?: string | number): unkno
     // type-driven fallback is there if none does.
     if (!matchesType(candidate, field.type)) continue;
 
-    let value = candidate;
-    if (typeof value === "number" && field.maxValue !== undefined && value > field.maxValue) {
-      value = Math.round(field.maxValue * 100) / 100;
-    }
+    let value = withinBounds(candidate, field);
     if (field.unique && typeof value === "string") {
       const salt = uniqueSalt === undefined ? nextUniqueSalt() : scopedSalt(uniqueSalt);
       value = value.includes("@") ? value.replace("@", `+${salt}@`) : `${value}-${salt}`;
@@ -256,10 +278,7 @@ export function fakeValue(field: FieldMeta, uniqueSalt?: string | number): unkno
     return truncate(value, field);
   }
 
-  let value = byType(field);
-  if (typeof value === "number" && field.maxValue !== undefined && value > field.maxValue) {
-    value = Math.round(field.maxValue * 100) / 100;
-  }
+  let value = withinBounds(byType(field), field);
   if (field.unique && typeof value === "string") {
     const salt = uniqueSalt === undefined ? nextUniqueSalt() : scopedSalt(uniqueSalt);
     value = `${value}-${salt}`;

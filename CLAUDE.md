@@ -1861,9 +1861,10 @@ bun common/language/fixer.ts   common/language/examples/crm.eml.mmd.error
 
 The checker always writes the `.error` file — revert it unless the verdict changed.
 
-**The seventeen directives** (`%%` comments Mermaid ignores):
-- structure: `%%meta`, `%%entity`, `%%field`, `%%enum`, `%%index`, `%%category`
-- behaviour: `%%rule`, `%%workflow`, `%%step`, `%%loop`, `%%trigger`, `%%action`, `%%hook`
+**The twenty-two directives** (`%%` comments Mermaid ignores):
+- structure: `%%meta`, `%%entity`, `%%field`, `%%enum`, `%%index`, `%%category`, `%%section`
+- application dictionary: `%%tab`, `%%role`, `%%config`
+- behaviour: `%%rule`, `%%jdm-graph`, `%%workflow`, `%%step`, `%%loop`, `%%trigger`, `%%action`, `%%hook`
 - access: `%%rbac`
 - automation condition: `%%guard`
 - reporting: `%%report`, `%%dashboard`
@@ -1877,7 +1878,39 @@ called `role`.
 Each directive's `status` in `appwithai-language.json` says whether it is
 `compiled` (something reads it and emits code) or only `validated` (the checker
 knows it; nothing generates from it yet) — check that before assuming a
-directive has an effect. `%%rule` and `%%trigger` are `validated`.
+directive has an effect. Every one is `compiled` today; what is not is a
+`%%trigger message:` source and the labels of a drawn `%%rule` flowchart.
+
+### Everything an administrator can set has an EML spelling — `docs/plans/enhance16122026.md`
+
+| Directive | One reading | Lands on | Checker |
+|---|---|---|---|
+| `%%field <E>.<c> default: \| min: \| max: \| length: \| updatable: \| obscure: \| encrypted: \| lines: \| width: \| grid: \| sort: \| heading: \| labelless: \| active:` | `common/language/field-properties.ts` | `sys_column` / `sys_field` (seed: `sys-dictionary.ts.hbs`'s `columnProperties`/`fieldProperties`); `bus.service` enforces `min`/`max` | `EML600`–`EML607` |
+| `%%tab <E> order: \| where: \| readOnly: \| insert:` | `common/language/dictionary-directives.ts` | `sys_tab`; `bus.service` `assertTabAllows` answers 403 | `EML620`–`EML625` |
+| `%%enum E: value=Label` | same | `sys_ref_list.name` | `EML640` |
+| `%%role <role> help: \| master:` | same | `sys_role` via `rbac/roles.ts` | `EML641`–`EML643` |
+| `%%config CHAT_ENABLED \| CHAT_ONLY_MODE \| AUDIT_READS` | same | `sys_system` (`system-config.ts.hbs`); `AuditService.auditReads()` reads it live | `EML660`–`EML662` |
+| `%%trigger cron: \| webhook:` | `common/language/cron.ts`, `generator/src/triggers` | `backend/src/modules/triggers` — the scheduler (a firing claimed once in `sys_trigger_runs`, migration 028) and signed `POST /api/hooks/:name` | `EML680`–`EML682` |
+
+Things to keep true:
+
+- **A key is offered only if the runtime reads it.** `%%config` lists only what is read from
+  `sys_system` while the application runs; the rate limit and log level are read from the
+  environment at start, so a row for them would change nothing.
+- **Three byte copies, held by tests:** `cron.ts` → `templates/common/cron.ts`
+  (`model-triggers.test.ts`), `field-properties.ts` →
+  `templates/tanstack-start-nestjs/backend/src/common/field-properties.ts`
+  (`dictionary-round-trip.test.ts`). Edit the language's copy, then `cp`.
+- **The model sync writes the dictionary back** (`model-sync/dictionary-block.ts`): an admin
+  change to a column, field, tab, role or setting rewrites those lines as one block at the end of
+  the preamble and leaves the rules and workflow sections byte for byte. The older rule/workflow
+  sync (`sync()`) still re-emits every rule and workflow from the database and loses `%%section`
+  lines after the first section, `%%action`, `%%step` and `%%hook` — never call it for a
+  dictionary change.
+- **A webhook with no secret accepts nothing** (503 `WEBHOOK_NOT_CONFIGURED`); the signature is
+  over the raw body (`rawBody: true` in `main.ts`). `TRIGGERS_ENABLED=false` stops the schedules.
+- **A doc comment cannot hold `*/`**: a generated handler stub writes a schedule like `*/15` as
+  `*\/15`.
 
 ### `%%report` has two compilers, and they do not replace each other
 

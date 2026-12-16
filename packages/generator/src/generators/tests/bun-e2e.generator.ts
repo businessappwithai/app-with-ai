@@ -252,7 +252,9 @@ export class BunE2ETestGenerator extends BaseGenerator {
     await fs.mkdir(path.join(testsDir, "suites"), { recursive: true });
 
     const declared = declaredEntityNames(entities);
-    const busEntities = entities.map((entity) => entityToBusEntity(entity, declared));
+    const busEntities = entities.map((entity) =>
+      withDeclaredBounds(entityToBusEntity(entity, declared), entity)
+    );
     const context = this.buildContext(busEntities, relationships);
 
     await this.writeRootFiles(testsDir, context);
@@ -300,13 +302,16 @@ export class BunE2ETestGenerator extends BaseGenerator {
         }
       }
     }
-    if (ceilings.size === 0) return entities;
-
     return entities.map((entity) => ({
       ...entity,
       attributes: (entity.attributes ?? []).map((attribute) => {
         const column = (attribute as Partial<BusEntityAttribute>).columnName ?? attribute.name;
-        const ceiling = ceilings.get(`${entity.tableName}.${column}`);
+        const ruled = ceilings.get(`${entity.tableName}.${column}`);
+        // `%%field … max:` is refused by the API as surely as a rule is (bus.service
+        // enforces it), so the lower of the two is the ceiling.
+        const declared = (attribute as { maxValue?: number }).maxValue;
+        const ceiling =
+          ruled === undefined ? declared : declared === undefined ? ruled : Math.min(ruled, declared);
         return ceiling === undefined ? attribute : { ...attribute, maxValue: ceiling };
       }),
     })) as BusEntity[];
@@ -759,3 +764,34 @@ export class BunE2ETestGenerator extends BaseGenerator {
 }
 
 export default BunE2ETestGenerator;
+
+/**
+ * Carry a column's declared `%%field … min:` / `max:` onto its test metadata.
+ *
+ * `entityToBusEntity` keeps no dictionary properties, and the API refuses a number
+ * outside them (400 "must be at most 1"), so a factory that invents 60580 for
+ * `AssayRun.z_prime max: 1` failed every CRUD, bulk-seed and benchmark write of that
+ * entity. Rule ceilings are merged on top in `withValueCeilings`.
+ */
+function withDeclaredBounds(busEntity: BusEntity, entity: Entity): BusEntity {
+  const bounds = new Map<string, { minValue?: number; maxValue?: number }>();
+  for (const attribute of entity.attributes ?? []) {
+    const props = attribute.fieldProperties;
+    if (!props) continue;
+    const min = typeof props.min === "number" ? props.min : undefined;
+    const max = typeof props.max === "number" ? props.max : undefined;
+    if (min === undefined && max === undefined) continue;
+    bounds.set(attribute.name, {
+      ...(min === undefined ? {} : { minValue: min }),
+      ...(max === undefined ? {} : { maxValue: max }),
+    });
+  }
+  if (bounds.size === 0) return busEntity;
+  return {
+    ...busEntity,
+    attributes: (busEntity.attributes ?? []).map((attribute) => {
+      const found = bounds.get(attribute.name);
+      return found ? { ...attribute, ...found } : attribute;
+    }),
+  } as BusEntity;
+}

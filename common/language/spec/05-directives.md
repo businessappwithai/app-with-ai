@@ -242,7 +242,7 @@ entity whose name *ends* in a line-item noun — `Line`, `LineItem`, `Item`,
 declare the parent, or leave the entity alone because it is a thing in its own
 right.
 
-## `%%field` — extended field metadata *(compiled: `enum:`, `help:`, field logic, `rollup:` and `calculated:`)*
+## `%%field` — extended field metadata *(compiled: `enum:`, `help:`, field logic, `rollup:`, `calculated:` and the field properties)*
 
 ```
 %%field <Entity>.<attr> <key>: <value>
@@ -251,11 +251,15 @@ right.
 | Key | Meaning |
 |-----|---------|
 | `enum` | Reference a `%%enum` for allowed values |
-| `ui` | Control override (select, textarea, switch, …) |
-| `default` | Default value |
-| `min` / `max` | Numeric or length bounds |
+| `ui` | *Reserved* — accepted, read by nothing |
+| `default` | The value a new record starts with (`sys_column.default_value`) |
+| `min` / `max` | Numeric bounds the API enforces (`sys_column.value_min` / `value_max`) |
+| `length` / `updatable` | The longest text accepted / `false`: fixed once saved |
+| `obscure` / `encrypted` | A mask (`904`, `944`, `A04`, `A44`) / a password input |
+| `lines` / `width` / `grid` / `sort` | Text height / display width / `hidden` from the list / the list's default order |
+| `heading` / `labelless` / `active` | A heading / no label / `false`: on no form and in no list |
 | `help` | Field help text |
-| `format` | Display/validation format |
+| `format` | *Reserved* — accepted, read by nothing |
 | `display` / `readonly` / `mandatory` | Compiere field logic over the record (`@column@=value`) |
 | `rollup` | A computed field: an aggregate of the record's child rows — see below |
 | `calculated` | A computed field: a formula over the record's own fields — see below |
@@ -267,8 +271,9 @@ right.
 %%field Order.placed_at help: When the customer committed, not when we shipped.
 ```
 
-`enum:` and `help:` are the two keys a compiler reads; the rest are validated
-only. `help:` has **two** consumers: `sys_column.description`, which the
+Every key but `ui:` and `format:` is compiled; the field properties are read by
+`common/language/field-properties.ts` (checker `EML600`–`EML607`) and land on
+`sys_column` and `sys_field`. `help:` has **two** consumers: `sys_column.description`, which the
 generated form prints as hint text beneath the control, and `manual.html`, where
 it fills the "Purpose" column of the field table. A field with no `help:` shows a
 dash in the manual and no hint in the form. Write help on every field, not only
@@ -407,7 +412,39 @@ Reusable by `%%field enum:` and by state-workflow states.
 ```
 %%enum OrderStatus: draft, submitted, approved, shipped, cancelled
 %%enum Priority: low, medium, high, urgent
+%%enum AdmissionStatus: admitted=Admitted, discharged=Discharged home
 ```
+
+A value's `=Label` is what the dropdown, the list and the reports show
+(`sys_ref_list.name`); the stored value never changes (`EML640`: two shown alike).
+
+## `%%tab` — the list's order, filter and locks *(compiled)*
+
+```
+%%tab <Entity> order: <column> [DESC] | where: <col>=<op>:<value>[; …] | readOnly: true | insert: false
+```
+
+One key per line, onto the entity's own `sys_tab`. `readOnly` makes the API
+refuse every write (403), `insert: false` every create. Checker `EML620`–`EML625`.
+
+## `%%role` — describe a role *(compiled)*
+
+```
+%%role <role> help: <sentence> | master: true
+```
+
+The role must be one `%%rbac` names (`EML641`). `help:` becomes
+`sys_role.description`; `master: true` a master role (`EML643`, info).
+
+## `%%config` — the application's own settings *(compiled)*
+
+```
+%%config CHAT_ENABLED | CHAT_ONLY_MODE | AUDIT_READS: true | false
+```
+
+Written to `sys_system` on a fresh database; read by the running application, so an
+administrator changes it without a restart. A secret is refused (`EML661`,
+auto-fixed by deleting the line); a setting stated twice is `EML662`.
 
 ## `%%category` — group entities for the dashboard *(compiled)*
 
@@ -518,14 +555,16 @@ How to lay a form out:
 %%index Order(company_id, status)
 ```
 
-## `%%rule` — bind a decision flow *(validated)*
+## `%%rule` — bind a decision flow *(compiled)*
 
 ```
 %%rule <name> on <Entity> event: <lifecycle> priority: <n>
 ```
 
-Ties a business-rules section to an entity + lifecycle event; `priority` orders
-multiple rules.
+Ties a business-rules section to an entity + lifecycle event, compiled into the
+rule's `sys_rule_definitions` row (the event decides the operation). What it
+decides is its `%%action` lines or its `%%jdm-graph` line; `priority` is stored,
+and the runtime orders no rule by it.
 
 ```
 %%rule pricing on Order event: beforeCreate priority: 10
@@ -708,13 +747,23 @@ All but `EML212` are **errors**, not warnings: a `%%rbac` rule that does not
 compile is not a rule that does nothing — it is an access restriction its author
 believes is in place and is not.
 
-## `%%trigger` — event / schedule source *(validated)*
+## `%%trigger` — event / schedule source *(compiled: `cron:` and `webhook:`)*
 
 ```
 %%trigger <source> -> <handler> on <Entity>
 ```
 
 `source` forms: `cron:<expr>`, `webhook:<name>`, `message:<topic>`.
+
+- `cron:` runs the handler on a five-field schedule (`common/language/cron.ts`,
+  `EML680`); each firing runs once, recorded in `sys_trigger_runs`.
+- `webhook:` runs it on `POST /api/hooks/<name>` signed with
+  `X-Hook-Signature: sha256=<HMAC>` under `WEBHOOK_SECRET_<NAME>`; one per name
+  (`EML681`).
+- `message:` is validated only (`EML682`).
+
+The handler is generated once in `backend/src/modules/triggers/handlers/<Entity>.ts`
+as a stub that starts the workflow named like it.
 
 ```
 %%trigger cron:0 0 * * * -> expireQuotes on Quote

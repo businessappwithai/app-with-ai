@@ -426,9 +426,16 @@ appears on the dashboard, and a child does not.
   exist — `EML501` otherwise.
 - **`%%field <E>.<attr> help: <sentence>`** is the help text for the column. It
   becomes `sys_column.description`, which the generated form prints under the
-  control and the Application Dictionary shows beside the column. `enum:` and
-  `help:` are the two `%%field` keys that compile; the others (`ui`, `default`,
-  `min`, `max`, `format`) are accepted and validated only.
+  control and the Application Dictionary shows beside the column. Beside `enum:`
+  and `help:`, the field logic (§3.7.9), the computed fields (§3.7.10) and the
+  field properties (§3.7.11 — `default:`, `min:`, `max:`, `length:`,
+  `updatable:`, `obscure:`, `encrypted:`, `lines:`, `width:`, `grid:`, `sort:`,
+  `heading:`, `labelless:`, `active:`) all compile. `ui:` and `format:` are
+  reserved: accepted, and nothing reads them.
+- **`%%enum <Name>: value=Label, value=Label`** gives a value the words a person
+  sees in the dropdown, the list and the reports; the stored value never changes.
+  A value written without `=` shows itself titleized. Two values shown alike are
+  `EML640`.
 - **`%%entity <Name> help: <sentence>`** — or `description:`, the same key — is
   the sentence that explains the entity. It becomes `sys_table.description`.
 - **`%%entity <Name> identifier: <column>, <column>`** says what a record is
@@ -639,9 +646,13 @@ cell, so an omitted column silently voids the rule.
 ```
 
 Binds the section to an entity and a lifecycle event (§5.1 lists the events).
-Lower `priority` runs first. **Status: validated, not compiled** (§7) — it is
-checked for correctness but does not itself change a generated application, so
-do not promise behaviour that depends on it alone.
+**Status: compiled** (§7): the header becomes the rule's row in the generated
+application — its entity, and the write it runs on (`beforeCreate`/`afterCreate`
+→ every create, `…Update` → every update, `…Delete` → every delete, anything
+else → every write). What the rule *decides* is its `%%action` lines (§4.2) or its
+`%%jdm-graph` line — the labels of a drawn flowchart are text and decide nothing.
+`priority` is stored and shown; the runtime runs every rule that matches and
+orders none by it.
 
 ## 5. Workflows
 
@@ -1070,6 +1081,33 @@ Three mechanical rules that cause most saga failures:
    reads through it, so both spellings yield the same `url`. Put `bodyTemplate`
    last, because it carries JSON and JSON is full of colons.
 
+### 5.4 `%%trigger` — schedules and webhooks
+
+```
+%%trigger cron:*/15 * * * * -> checkSlaBreaches on SupportCase
+%%trigger webhook:helpdesk -> ingestInboundCase on SupportCase
+```
+
+A trigger runs a handler from outside the record's own writes. The handler is a
+function in the generated backend (`modules/triggers/handlers/<Entity>.ts`),
+written once as a stub that **starts the workflow named like the handler** — so
+`-> ClosedWonHandoff` on a `%%workflow ClosedWonHandoff` runs that workflow with no
+code written. The file is the author's afterwards; a regeneration only appends.
+
+- **`cron:<minute> <hour> <day> <month> <weekday>`** runs on that schedule, in the
+  server's local time. Five fields: `*`, a number, a range `a-b`, a step `*/n` or
+  `a-b/n`, a comma list; `jan`–`dec`, `sun`–`sat`. A schedule that does not read is
+  `EML680` (an error); a sixth field is `EML231`. Each firing runs once however
+  many backends run, and is recorded in `sys_trigger_runs`.
+- **`webhook:<name>`** runs when `POST /api/hooks/<name>` arrives signed:
+  `X-Hook-Signature: sha256=<HMAC-SHA256 of the raw body>` under
+  `WEBHOOK_SECRET_<NAME>` (else `WEBHOOK_SECRET`). With no secret it accepts
+  nothing (503). The body is the handler's `payload`; a payload carrying `id` runs
+  the workflow on that record. The name is a URL segment — lower case, digits,
+  hyphens — and is used once (`EML681`).
+- **`message:<topic>`** is validated only: the generated application subscribes to
+  no broker (`EML682`, info). Deliver the message to a `webhook:` instead.
+
 ## 6. Access control — `%%rbac`
 
 ```
@@ -1221,18 +1259,21 @@ entity is unrestricted".
 
 ## 7. Directive reference
 
-Sixteen directives. **`status` is the field that matters**: *compiled* means a
+Twenty-two directives. **`status` is the field that matters**: *compiled* means a
 reader consumes it and the generated application changes; *validated* means only
 the checker reads it.
 
 | Directive | Form | Status |
 |---|---|---|
 | `%%meta` | `%%meta <key>: <value>` | compiled |
-| `%%enum` | `%%enum <Name>: a, b, c` | compiled |
-| `%%field` | `%%field <E>.<attr> <k>: <v>` | compiled *(`enum:`, `help:`, the field logic `display:`, `readonly:`, `mandatory:` — §3.7.9 — and the computed fields `rollup:`, `calculated:` — §3.7.10)* |
+| `%%enum` | `%%enum <Name>: a, b=Label, c` | compiled *(a value's `=Label` is what the dropdown shows)* |
+| `%%field` | `%%field <E>.<attr> <k>: <v>` | compiled *(`enum:`, `help:`, the field logic `display:`, `readonly:`, `mandatory:` — §3.7.9 — the computed fields `rollup:`, `calculated:` — §3.7.10 — and the field properties — §3.7.11; `ui:` and `format:` are reserved)* |
 | `%%index` | `%%index <E>(<a>[, <b>]) [unique]` | compiled |
 | `%%category` | `%%category name: X; icon: Y; entities: A, B` | compiled |
 | `%%section` | `%%section entity: <E>; name: <H>; help: <why>; rows: a, b \| c` | compiled *(the form layout, §3.7.6)* |
+| `%%tab` | `%%tab <E> order: <col> [DESC] \| where: <col>=<op>:<value> \| readOnly: true \| insert: false` | compiled *(the list's order and filter, and what the API refuses — §3.7.12)* |
+| `%%role` | `%%role <role> help: <sentence> \| master: true` | compiled *(describes a role `%%rbac` creates — §3.7.13)* |
+| `%%config` | `%%config <SETTING>: <value>` | compiled *(`CHAT_ENABLED`, `CHAT_ONLY_MODE`, `AUDIT_READS` — §3.7.14)* |
 | `%%workflow` | `%%workflow <Name> entity: <E> kind: <hook\|state\|saga>` | compiled |
 | `%%hook` | `%%hook <type> <handler> on <E>[field: <c>]` | compiled |
 | `%%step` | `%%step <nodeId> <stepType> <k>: <v> …` | compiled |
@@ -1240,9 +1281,10 @@ the checker reads it.
 | `%%rbac` | `%%rbac <roleExpr> on <E>.<op>` | compiled |
 | `%%guard` | `%%guard <field> <operator> <jsonValue>` | compiled *(see below)* |
 | `%%loop` | `%%loop <id> while: <f> <op> <v> max: <n>` | compiled |
-| `%%entity` | `%%entity <E> <k>: <v>` | compiled *(`help:` / `description:`, `icon:`, `parent:`; the rest **validated**)* |
-| `%%rule` | `%%rule <name> on <E> event: <hook> priority: <n>` | **validated** |
-| `%%trigger` | `%%trigger <source> -> <handler> on <E>` | **validated** |
+| `%%entity` | `%%entity <E> <k>: <v>` | compiled *(`help:` / `description:`, `icon:`, `parent:`, `identifier:`, `label:`; the rest **validated**)* |
+| `%%rule` | `%%rule <name> on <E> event: <hook> priority: <n>` | compiled *(the header; §4.4)* |
+| `%%jdm-graph` | `%%jdm-graph <json>` | compiled *(a whole GoRules graph inside a `%%rule` section — what the rule decides)* |
+| `%%trigger` | `%%trigger <source> -> <handler> on <E>` | compiled *(`cron:` and `webhook:`; `message:` validated only — §5.4)* |
 | `%%report` | `%%report <name> title: <T> [entity: <E>] [chart: bar\|line\|pie\|area x: <col> y: <col>] [help: <why>] sql: <query>` | compiled *(and again, separately, by the reporting platform)* |
 | `%%dashboard` | `%%dashboard <name> title: <T> role: <role> reports: <a>, <b>, … [help: <why>]` | compiled *(into the reporting pack: one dashboard per directive, beside the overview)* |
 

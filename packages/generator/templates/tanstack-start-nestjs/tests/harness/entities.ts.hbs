@@ -48,6 +48,8 @@ export interface FieldMeta {
    * rule refuses any save above it, so a number the factory invents stays under.
    */
   maxValue?: number;
+  /** A floor: `%%field … min:`, which the API refuses anything below. */
+  minValue?: number;
 }
 
 export interface EntityMeta {
@@ -157,9 +159,12 @@ export const entities: EntityMeta[] = [
 {{#if enumValues}}
         enumValues: [{{#each enumValues}}"{{this}}"{{#unless @last}}, {{/unless}}{{/each}}],
 {{/if}}
-{{#if maxValue}}
+{{#unless (eq minValue undefined)}}
+        minValue: {{minValue}},
+{{/unless}}
+{{#unless (eq maxValue undefined)}}
         maxValue: {{maxValue}},
-{{/if}}
+{{/unless}}
       },
 {{/each}}
     ],
@@ -326,9 +331,18 @@ export function numericFields(entity: EntityMeta): FieldMeta[] {
 export const SIGNED_COLUMN =
   /(^|_)(lat|latitude|lng|lon|long|longitude|variance|delta|adjustment|balance|offset|elevation|altitude|temperature)(_|$)/i;
 
-/** Numbers the application refuses when negative: every numeric column except the signed ones. */
+/**
+ * Numbers the application refuses when negative: every numeric column except the
+ * signed ones and those whose `%%field … min:` the model set below zero (the
+ * generated rule leaves those out too: the model said a negative is legal).
+ */
 export function unsignedNumericFields(entity: EntityMeta): FieldMeta[] {
-  return numericFields(entity).filter((f) => !SIGNED_COLUMN.test(f.name));
+  return numericFields(entity).filter((f) => !isSignedField(f));
+}
+
+/** Signed by name, or by a declared floor below zero. */
+export function isSignedField(field: FieldMeta): boolean {
+  return SIGNED_COLUMN.test(field.name) || (field.minValue !== undefined && field.minValue < 0);
 }
 
 /**
@@ -348,7 +362,12 @@ export function firstUnruledNumericField(entity: EntityMeta): FieldMeta | undefi
   const overwritten = new Set(
     transforms.filter((t) => t.tableName === entity.tableName).map((t) => t.column)
   );
-  return numericFields(entity).find((f) => !ruled.has(f.name) && !overwritten.has(f.name));
+  // A bounded column (`%%field … min:`/`max:`, or a rule's ceiling) refuses a pinned value
+  // outside its range: `AssayRun.z_prime max: 1` answered 400 to the 7 a suite pins.
+  const bounded = (f: FieldMeta) => f.minValue !== undefined || f.maxValue !== undefined;
+  return numericFields(entity).find(
+    (f) => !ruled.has(f.name) && !overwritten.has(f.name) && !bounded(f)
+  );
 }
 
 export function getEntity(name: string): EntityMeta {
