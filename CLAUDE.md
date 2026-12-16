@@ -522,8 +522,9 @@ the second. Held by `parsers/__tests__/nested-line-items.test.ts`. The checker s
 `EML155` (info — the result is well defined and may be what the author wants) reports the
 entity the parser makes top-level, by the same algorithm in `checkLineItems`; the two have to
 stay in step, and `generators/__tests__/nested-line-items-check.test.ts` holds them against
-each other. It is a language change: the canonical copy in `app-and-report-with-ai-tanstack`
-and the one in `enterprise_reporting_tanstack` do not have it until they are brought level.
+each other. It is a language change: the canonical copy in `app-and-report-with-ai-tanstack` does not
+have it until it is brought level. The reporting platform (`reporting/`) and the orchestrator
+vendored here read this copy, so they already do.
 
 ### A table whose name ends in "s" is not a plural
 
@@ -1834,23 +1835,25 @@ asserts the rule's three counter-examples are still present, since a checker tha
 
 ## EML Language
 
-EML is a Mermaid-based language for ERD + business rules + workflows in one `.eml.mmd` file. `common/language/appwithai-language.json` is the **single source of truth** — for this repository. Two other copies exist, and they have drifted:
+EML is a Mermaid-based language for ERD + business rules + workflows in one `.eml.mmd` file. `common/language/appwithai-language.json` is the **single source of truth** — for this repository.
+
+**This repository has one copy of the language, and every product in it reads that copy.** The
+reporting platform (`reporting/`) carries none of its own: its knowledge-graph import reads
+`website/llmtext/`, and the `eml` CLI's `--stack enterprise-reporting` (run from the root) writes
+code for it. The orchestrator vendored here, `common/app_and_report`, reads it through
+`tsconfig.language.json` (`../../language`). A language change made in `common/language/` holds
+for all three; there is nothing to bring level inside this repository.
+
+One copy exists outside it, and it has drifted:
 
 | Repository | File | Differs from the orchestrator's copy |
 |---|---|---|
 | `app-and-report-with-ai-tanstack` | `common/language/appwithai-language.json` | — it is the one the others are compared against |
 | **this one** | `common/language/appwithai-language.json` | 90 lines, normalized |
-| `enterprise_reporting_tanstack` | `language/erdwithai-language.json` (older name) | 200 lines, normalized |
 
-**Bringing another copy level: `bun scripts/level-language.ts --target <checkout>`** writes this
-copy's modules, definition (also over an older `erdwithai-language.json`) and the subtrees and
-llmtext chunks the target already carries; `--check` fails if it differs
-(`docs/plans/level-language-reporting.md`). The orchestrator vendored here, `common/app_and_report`,
-reads this copy directly (`tsconfig.language.json` points at `../../language`).
-
-**All three declare `"version": "1.2.0"`, so the version string cannot tell you
-which copy you are holding**, and nothing in any repository checks one against
-another — the byte-identical check CI does run is over the duplicated example
+**Both declare `"version": "1.2.0"`, so the version string cannot tell you
+which copy you are holding**, and nothing in either repository checks one against
+the other — the byte-identical check CI does run is over the duplicated example
 models (`common/language/examples/` against `website/html/models/`), which is a different pair
 entirely.
 

@@ -2,7 +2,7 @@
  * Enterprise Reporting stack generation target.
  *
  * Generates TanStack Start + Kysely + PostgreSQL application code from an EML
- * model, following the conventions of `enterprise_reporting_tanstack`:
+ * model, following the conventions of the reporting platform (`reporting/`):
  *
  *   src/server-fns/<entity>.ts            createServerFn with .inputValidator()
  *   src/routes/_authed/<entity>/index.tsx list page (TanStack Table + shadcn/ui)
@@ -766,8 +766,8 @@ Generated from an EML model by the \`eml\` CLI, \`--stack enterprise-reporting\`
 Stack: **TanStack Start v1 + Kysely + PostgreSQL**.
 
 Unlike the \`tanstack-nestjs\` target, this one does not emit a standalone
-application. It emits code shaped to drop into an existing
-\`enterprise_reporting_tanstack\` checkout, which already carries the auth,
+application. It emits code shaped to drop into the reporting platform,
+\`reporting/\` in this repository, which already carries the auth,
 RBAC, connection manager, job runner and UI shell these files assume.
 
 ## Files generated

@@ -875,11 +875,11 @@ drops the Better Auth tables too — it did not, so a rebuilt database handed th
 ## `bun run typecheck` passes — keep it that way
 
 `tsconfig.json` includes `**/*.ts`, so `typecheck` — and therefore `precommit` —
-covers `language/`, `scripts/`, `e2e/` and `tests/` as well as `src/`. It now
+covers `scripts/`, `e2e/` and `tests/` as well as `src/`. It now
 reports **zero** errors.
 
 It did not always. The backlog was 678 errors across ~140 files, and it was
-invisible: a single unescaped backtick in `language/cli/src/generate/app.ts`
+invisible: a single unescaped backtick in the language CLI's `generate/app.ts` (then vendored here)
 made that file unparseable, and one parse error makes `tsc` report *that alone*
 and stop — so `typecheck` printed exactly one error and exited 2, which reads
 far more like a small local problem than a backlog. Fixing the parse error is
@@ -895,9 +895,11 @@ Two habits are worth keeping from that:
   reading their payload off the ctx, inserts omitting a NOT NULL primary key,
   columns and hooks that never existed. Treat a new error as a bug report.
 
-`language/**` uses explicit `.ts` import specifiers, which Bun resolves and
-`tsc` rejects (TS5097) unless `allowImportingTsExtensions` is set — it is, in
-`tsconfig.json`, and it needs the `noEmit` that is already there.
+`allowImportingTsExtensions` in `tsconfig.json` (with the `noEmit` it needs) was
+turned on for a `language/` copy this platform used to carry, written with
+explicit `.ts` import specifiers. That copy is gone — the platform reads
+`common/language/` at the repository root — and nothing here imports with a
+`.ts` specifier now; the option is left on because it costs nothing.
 
 ## `bun run precommit` — the type-check and the unit tests
 
@@ -950,7 +952,7 @@ Whether **Unit tests** is a *required* status is a branch-protection setting in 
 this repository can set; until it is required, a red run is visible but does not block a merge.
 
 Two more things it deliberately does not do. There is **no `paths:` filter**:
-`tsconfig.json` includes `**/*.ts`, so typecheck covers `language/`, `scripts/`,
+`tsconfig.json` includes `**/*.ts`, so typecheck covers `scripts/`,
 `e2e/` and `tests/` too, and any filter narrow enough to be useful would leave
 one of them unguarded — a skipped path-filtered run also reports no status at
 all, which makes a job awkward to require later. And it **does not run the
@@ -983,60 +985,49 @@ The same applies to the Docker Compose files: `docker-compose.yml` is current (P
 
 ## EML Language System
 
-`language/` contains the EML modeling-language system — a Mermaid-based language for describing an application as ERD + business rules + workflows, then generating a complete TanStack Start + Kysely application from that description.
+The reporting platform has **no copy of the EML language**. It lives once, in
+`common/language/` at the root of this repository, beside the generator that
+reads it, and the reporting platform and the orchestrator (`common/app_and_report`)
+both use that copy. There is nothing here to bring level and nothing to keep in
+step: a change to the language is made in `common/language/` and holds for all
+three.
 
-Every EML document is valid, renderable Mermaid (`erDiagram`, `flowchart`, `stateDiagram-v2`). EML is a semantic superset: it assigns generator meaning to standard Mermaid syntax and to `%%` directive comments.
+EML is a Mermaid-based language for describing an application as ERD + business
+rules + workflows + reports in one `.eml.mmd` file. Every EML document is valid,
+renderable Mermaid; EML assigns generator meaning to standard Mermaid syntax and
+to `%%` directive comments. What the platform takes from a model is the
+reporting pack (`%%report`, `%%dashboard`, `%%rbac`), derived by
+`packages/generator/src/reporting/pack.ts` and seeded by
+`scripts/seed-reporting-pack.ts`.
 
-### Key files
+### Key files (paths from the repository root)
 
-- `language/appwithai-language.json` — machine-readable language definition (grammar, directives, validation rules). Renamed from `erdwithai-language.json`; `index.ts` loads it by that name
-- `language/checker.ts` — validates an `.mmd` file against the language definition
-- `language/fixer.ts` — auto-repairs fixable checker diagnostics in-place
-- `language/index.ts` — programmatic API (`loadLanguageDefinition`, `parseEml`, `validateModel`)
-- `language/rag.ts` — RAG indexing for EML-aware LLM completions
-- `language/cli/eml.ts` — CLI entry point (run with Bun)
-- `language/sections.ts` — the one reading of `%%section`, shared by the checker and the fixer
-- `language/examples/` — sample EML models (`minimal`, `ecommerce`, `helpdesk`, `crm`, `dance-studio`), every form laid out with `%%section`
+- `common/language/appwithai-language.json` — the language definition (directives, diagnostics, generator contract)
+- `common/language/checker.ts` / `fixer.ts` — check a model; repair what is auto-fixable
+- `common/language/cli/eml.ts` — the `eml` CLI
+- `common/language/examples/` — the example models
+- `website/llmtext/llms.txt` — the protocol a language model reads to write or change a model, with the six chunks beside it; `scripts/sync-knowledge-graph.ts` imports all seven into the knowledge graph
 
-The protocol document a language model is pointed at to write or change a model is `llms.md`, published at `https://www.appwithai.org/llms.md`. It is not in this repository.
-
-### Where this copy comes from
-
-The engine here — `checker.ts`, `fixer.ts`, `index.ts`, `composer.ts`, `rag.ts`, `sections.ts`, `browser/`, `grammar/`, `spec/`, the language definition, the examples, and the CLI's `model.ts`, `parser.ts` and `generate/enterprise-reporting.ts` — is a copy of `app-and-report-with-ai-tanstack/common/language/`, which is canonical when the product repositories disagree about the language. It had drifted behind (no line items, no help-text or dictionary-completeness codes, no `%%section`, an `icon` that was still "not compiled"), and was brought level in one change. **Copy, don't edit**, and when the orchestrator's copy moves, copy again; nothing checks one against the other.
-
-What stays specific to this repository: `cli/src/cli.ts` (two stacks, `enterprise-reporting` the default — `tanstack-nestjs` belongs to `app-with-ai-tanstack` and is rejected), `cli/src/generate/jdm.ts` and `cli/src/vendor/` (below), `cli/package.json`, and the README files.
-
-### CLI usage
+### CLI usage — run from the repository root
 
 Input is `-i/--input` or the first positional argument; output is `-o/--output`.
-There is no `--out`.
 
 ```bash
-# Validate a model
-bun language/cli/eml.ts validate -i model.mmd
+bun common/language/cli/eml.ts validate -i model.eml.mmd
+bun common/language/cli/eml.ts info -i model.eml.mmd
 
-# Inspect parsed model summary
-bun language/cli/eml.ts info -i model.mmd
+# Code to paste into the reporting platform (node-rest is the CLI's default)
+bun common/language/cli/eml.ts generate -i model.eml.mmd -o ./generated --stack enterprise-reporting
 
-# Generate application (enterprise-reporting is the default stack)
-bun language/cli/eml.ts generate -i model.mmd -o ./generated
-
-# Generate the dependency-free Node REST app instead
-bun language/cli/eml.ts generate -i model.mmd -o ./generated --stack node-rest
-
-# Auto-fix checker warnings before generating
-bun language/checker.ts model.mmd   # check — also writes model.mmd.error beside it
-bun language/fixer.ts model.mmd     # fix in-place
+bun common/language/checker.ts model.eml.mmd   # also writes model.eml.mmd.error beside it
+bun common/language/fixer.ts model.eml.mmd.error
 ```
 
-**The two stacks are `enterprise-reporting` (default) and `node-rest`.** There is
-no `tanstack-nestjs` target here — that one belongs to `app-with-ai-tanstack`, and
-passing it is rejected with `Unsupported stack`. `tanstack` and `tanstack-start`
-are accepted as *aliases for `enterprise-reporting`*, which is the likeliest way
-to think you got a NestJS stack and not notice.
-
-`enterprise-reporting` emits code to paste into this repository; `node-rest`
-emits a standalone `node:http` app over a JSON file, with no install step.
+The stacks are `node-rest` (the default), `tanstack-nestjs` and
+`enterprise-reporting` (also `enterprise`, `reporting`, `tanstack-kysely`).
+**`tanstack` means `tanstack-nestjs`**, not this platform — name
+`enterprise-reporting` when you want code for it. The real application is
+generated by the `appwithai` CLI (`packages/generator`), never by this one.
 
 ### Generated output (enterprise-reporting stack)
 
@@ -1064,13 +1055,12 @@ against a record someone else has saved since matches no row and is refused
 with an error whose message starts `VERSION_CONFLICT`; the generated detail page
 answers it with Reload their version / Overwrite with mine / Keep editing.
 `node-rest` speaks the same contract over HTTP: `ETag` on a read, `If-Match` on
-`PUT`, 409 with `details.code: "VERSION_CONFLICT"`. Its runtime under
-`language/cli/runtime/` is byte-identical to the copies in
-`app-with-ai-tanstack` and the orchestrator — change all three or none.
+`PUT`, 409 with `details.code: "VERSION_CONFLICT"`. Its runtime is
+`common/language/cli/runtime/`.
 
 **The state field is never typed in `enterprise-reporting` output either.** For an
 entity with a `kind: state` workflow, its state column (`status`, else `state`,
-else `stage` — `language/state-field.ts`) is left out of the create/update zod
+else `stage` — `common/language/state-field.ts`) is left out of the create/update zod
 schema and the form, set to the machine's initial state on create, shown
 read-only as a header badge (`data-testid="record-state"`) on the detail page and
 always included as a column of the list. The update server function drops a
@@ -1082,17 +1072,6 @@ lists a move no line names, `EML512` the old rule-and-saga move pattern, `EML509
 state named `final` or `error`; `EML215` and `EML507` are retired). This target
 compiles neither workflows nor `%%rbac`, so it draws no buttons and nothing on its
 screens moves a state.
-
-### The CLI vendors two modules from app-with-ai-tanstack
-
-`language/cli/src/vendor/` holds copies of that repository's
-`packages/web/src/lib/jdm-converter.ts` and `packages/editors/src/lib/mermaid-flowchart-parser.ts` (the parser moved from `packages/web` when the editors became their own package), so a `%%rule`
-flow compiles to the same JDM graph on both sides. They used to be imported
-across the repository boundary as `../../../../packages/web/...`, which resolves
-nowhere here — this repository has no `packages/` directory at all. Because
-`cli.ts` imports the JDM emitter *statically*, that dangling path took down every
-command, `validate` and `info` included, neither of which emits JDM. Both files
-are dependency-free; re-copy them rather than editing them by hand.
 
 ## Repo-local Claude configuration
 
