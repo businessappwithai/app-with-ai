@@ -81,9 +81,10 @@ export function readEnumValues(erd: string): Record<string, Record<string, strin
     const line = raw.trim();
     const def = line.match(/^%%enum\s+(\w+)\s*:\s*(.+)$/);
     if (def?.[1] && def[2]) {
+      // `value=Label`: a rule compares the stored value, never the label.
       enums[def[1]] = def[2]
         .split(",")
-        .map((value) => value.trim())
+        .map((value) => value.trim().split("=")[0]?.trim() ?? "")
         .filter(Boolean);
       continue;
     }

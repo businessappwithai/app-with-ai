@@ -34,6 +34,7 @@ import {
   compileWorkflows,
 } from "../workflows";
 import type { PipelineLogger } from "./logger-port";
+import { readApplicationDirectives } from "../../../../common/language/dictionary-directives";
 
 /** Everything a model contributes to generation. */
 export interface ParsedModel {
@@ -56,6 +57,12 @@ export interface ParsedModel {
   reports: CompiledReport[];
   /** Dashboards declared by `%%dashboard`, each a role's own reports grouped. */
   dashboards: CompiledDashboard[];
+  /**
+   * `%%config <SETTING>: <value>` — the application's own sys_system settings
+   * the model states (common/language/dictionary-directives.ts). Secrets and
+   * unknown settings are never here: the checker refuses them.
+   */
+  config: Record<string, string>;
 }
 
 export interface GenerationSettings {
@@ -221,6 +228,11 @@ export function parseModel(sources: string | string[]): ParsedModel {
     warn
   );
 
+  // `%%role` describes the roles `%%rbac` created; `%%config` sets the
+  // application's own settings. One reading of both, beside the rest.
+  const application = readApplicationDirectives(joined);
+  if (application.roles.size > 0) rbac.roleSettings = Object.fromEntries(application.roles);
+
   return {
     entities,
     relationships,
@@ -233,5 +245,6 @@ export function parseModel(sources: string | string[]): ParsedModel {
     rbac,
     reports,
     dashboards,
+    config: application.config,
   };
 }

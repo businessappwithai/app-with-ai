@@ -90,6 +90,8 @@ export interface EmlRelationship {
 export interface EmlEnum {
   name: string;
   values: string[];
+  /** `%%enum Name: value=Label` — the words a person sees, by stored value. */
+  labels?: Record<string, string>;
 }
 
 export interface EmlIndex {

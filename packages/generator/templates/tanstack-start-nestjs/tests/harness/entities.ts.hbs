@@ -111,8 +111,15 @@ export const SERVER_MANAGED_FIELDS = new Set([
   "doc_status",
 ]);
 
+/**
+ * The entities the suites write through. An entity whose tab the model made
+ * read-only (`%%tab <E> readOnly: true`) or insert-less (`insert: false`) is
+ * not here: the API refuses its writes by design, and suite 03 for it asserts
+ * exactly that (see `lockedEntities`).
+ */
 export const entities: EntityMeta[] = [
 {{#each entities}}
+{{#unless (or tab.readOnly (eq tab.insert false))}}
   {
     name: "{{name}}",
     tableName: "{{tableName}}",
@@ -157,6 +164,16 @@ export const entities: EntityMeta[] = [
 {{/each}}
     ],
   },
+{{/unless}}
+{{/each}}
+];
+
+/** `%%tab <E> readOnly: true | insert: false` — entities the API will not write. */
+export const lockedEntities: Array<{ name: string; route: string; readOnly: boolean }> = [
+{{#each entities}}
+{{#if (or tab.readOnly (eq tab.insert false))}}
+  { name: "{{name}}", route: "{{tableName}}", readOnly: {{#if tab.readOnly}}true{{else}}false{{/if}} },
+{{/if}}
 {{/each}}
 ];
 

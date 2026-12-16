@@ -17,6 +17,45 @@ export class AuditService implements OnModuleInit {
 
   async onModuleInit(): Promise<void> {
     await this.ensureTable();
+    await this.refreshAuditReads();
+  }
+
+  /** The environment's answer, used until (and unless) `sys_system` holds a row. */
+  private auditReadsValue = process.env.AUDIT_READS === "true";
+  private auditReadsCheckedAt = 0;
+  private auditReadsRefreshing = false;
+
+  /**
+   * Whether reads are audited. Answers at once from the last value read; when that
+   * is older than `CACHE_TTL_AUDIT_READS_MS` (default 6000) a refresh starts in the
+   * background, so the request in hand never waits on the database.
+   */
+  auditReads(): boolean {
+    const ttl = Number(process.env.CACHE_TTL_AUDIT_READS_MS ?? 6000);
+    if (Date.now() - this.auditReadsCheckedAt >= (Number.isFinite(ttl) ? ttl : 6000)) {
+      void this.refreshAuditReads();
+    }
+    return this.auditReadsValue;
+  }
+
+  private async refreshAuditReads(): Promise<void> {
+    if (this.auditReadsRefreshing) return;
+    this.auditReadsRefreshing = true;
+    try {
+      const row = await this.kysely
+        .selectFrom("sys_system")
+        .select(["config_value", "is_active"])
+        .where("config_key", "=", "AUDIT_READS")
+        .executeTakeFirst();
+      const value = row && row.is_active !== false ? String(row.config_value ?? "") : null;
+      this.auditReadsValue =
+        value === null ? process.env.AUDIT_READS === "true" : value === "true" || value === "1";
+    } catch {
+      // sys_system not migrated yet, or the database is busy: keep the last answer.
+    } finally {
+      this.auditReadsCheckedAt = Date.now();
+      this.auditReadsRefreshing = false;
+    }
   }
 
   /** Ensure audit_log table exists (idempotent). */

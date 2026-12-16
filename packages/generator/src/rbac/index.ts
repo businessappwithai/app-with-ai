@@ -112,6 +112,12 @@ export interface CompiledRbac {
   operations: CompiledRbacRule[];
   /** State-transition restrictions, seeded into `sys_transition_access`. */
   transitions: CompiledRbacTransition[];
+  /**
+   * `%%role <role> help: | master:` — how a declared role is described and
+   * whether it bypasses access, keyed by role name in lower case. Read by
+   * `deriveAccess`, so every stack and every document that lists roles agrees.
+   */
+  roleSettings?: Record<string, { help?: string; master?: boolean }>;
 }
 
 /** The shape `compileWorkflows` produces, repeated structurally to avoid the import cycle. */

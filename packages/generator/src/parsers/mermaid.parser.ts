@@ -32,6 +32,10 @@ import { snakeCase } from "@appwithai/core/utils";
 import { getCardinalityKind, getDefaultType, getTypeMap } from "./language-maps";
 import { parseFormula, parseRollup } from "../../../../common/language/field-compute";
 import { collectFieldProperties } from "../../../../common/language/field-properties";
+import {
+  parseEnumValues,
+  readApplicationDirectives,
+} from "../../../../common/language/dictionary-directives";
 
 type FieldLogicKey = "display" | "readonly" | "mandatory";
 
@@ -141,6 +145,7 @@ export class MermaidParser {
      * a directive has to follow the block it refers to.
      */
     const declaredEnums = new Map<string, string[]>();
+    const enumLabels = new Map<string, Record<string, string>>();
     const enumBindings: Array<{ entity: string; column: string; enumName: string }> = [];
     const fieldHelpText: Array<{ entity: string; column: string; help: string }> = [];
     const fieldComputed: Array<{
@@ -172,6 +177,7 @@ export class MermaidParser {
         const declaredEnum = this.parseEnumDirective(trimmed);
         if (declaredEnum && !declaredEnums.has(declaredEnum.name)) {
           declaredEnums.set(declaredEnum.name, declaredEnum.values);
+          enumLabels.set(declaredEnum.name, declaredEnum.labels);
         }
         const binding = this.parseFieldEnumDirective(trimmed);
         if (binding) enumBindings.push(binding);
@@ -250,7 +256,11 @@ export class MermaidParser {
     this.attachParents(entities, entityParents);
     this.attachComputed(entities, fieldComputed);
     this.attachFieldProperties(entities, normalizedContent);
-    const enums = this.attachEnums(entities, declaredEnums, enumBindings);
+    this.attachLabelsAndTabs(entities, normalizedContent);
+    const enums = this.attachEnums(entities, declaredEnums, enumBindings).map((declared) => {
+      const labels = enumLabels.get(declared.name);
+      return labels && Object.keys(labels).length > 0 ? { ...declared, labels } : declared;
+    });
 
     return { entities, relationships, enums };
   }
@@ -437,14 +447,18 @@ export class MermaidParser {
   }
 
   /** `%%enum OrderStatus: draft, submitted, approved` */
-  private parseEnumDirective(line: string): { name: string; values: string[] } | null {
+  private parseEnumDirective(
+    line: string
+  ): { name: string; values: string[]; labels: Record<string, string> } | null {
     const match = line.match(/^%%enum\s+([A-Za-z_]\w*)\s*:\s*(.+)$/);
     if (!match?.[1] || !match[2]) return null;
-    const values = match[2]
-      .split(",")
-      .map((value) => value.trim())
-      .filter(Boolean);
-    return values.length > 0 ? { name: match[1], values } : null;
+    // `value=Label` (common/language/dictionary-directives.ts is the one reading).
+    const parsed = parseEnumValues(match[2]);
+    const values = parsed.map((value) => value.value);
+    const labels = Object.fromEntries(
+      parsed.filter((value) => value.label).map((value) => [value.value, value.label as string])
+    );
+    return values.length > 0 ? { name: match[1], values, labels } : null;
   }
 
   /** `%%field Order.status enum: OrderStatus` — the binding that makes a list. */
@@ -591,6 +605,26 @@ export class MermaidParser {
         (entry): entry is [string, string | number | boolean] => entry[1] !== undefined
       );
       if (entries.length > 0) attribute.fieldProperties = Object.fromEntries(entries);
+    }
+  }
+
+  /**
+   * `%%entity <E> label: <words>` and `%%tab <E> <key>: <value>`. A tab clause
+   * naming a column the entity lacks is still carried: the runtime drops the
+   * term it cannot resolve and logs it, and the checker has already said so
+   * (EML622).
+   */
+  private attachLabelsAndTabs(entities: Entity[], source: string): void {
+    for (const line of source.split("\n")) {
+      const match = line.match(/^\s*%%entity\s+([A-Za-z_]\w*)\s+label\s*:\s*(.+)$/);
+      const label = match?.[2]?.trim();
+      if (!match?.[1] || !label) continue;
+      const entity = entities.find((candidate) => candidate.name === match[1]);
+      if (entity) entity.label = label;
+    }
+    for (const [name, tab] of readApplicationDirectives(source).tabs) {
+      const entity = entities.find((candidate) => candidate.name === name);
+      if (entity) entity.tab = { ...entity.tab, ...tab };
     }
   }
 

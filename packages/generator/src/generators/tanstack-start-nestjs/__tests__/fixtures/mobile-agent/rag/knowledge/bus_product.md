@@ -7,7 +7,7 @@ A Product is known by **Name** (`name`). Search with `search_records` (recordTyp
 If more than one record matches, list them by that value and ask which one is meant. Never guess an id.
 
 ## The form
-Opened in the **Product** window, on the **Product** tab.
+Opened in the **Product Catalogue** window, on the **Product Catalogue** tab.
 
 ### Product — What is sold, the code it is ordered by, its product family, and whether it can still be quoted.
 - **Name** (`name`), Text, required — The product's name as it appears on a quote.

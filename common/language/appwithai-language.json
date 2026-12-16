@@ -1310,7 +1310,7 @@
         "form": "%%entity <Name> <key>: <value>",
         "status": "compiled",
         "consumedBy": [
-          "packages/generator/src/parsers/mermaid.parser.ts (help:/description:, icon:, identifier: and parent: are compiled; prefix:, softDelete:, label: and audited: are validated only)",
+          "packages/generator/src/parsers/mermaid.parser.ts (help:/description:, icon:, identifier:, parent: and label: are compiled; prefix:, softDelete: and audited: are validated only)",
           "language/checker.ts (EML160, EML161, EML162, and EML163-EML165 for identifier:)"
         ],
         "purpose": "Attach entity-level metadata not expressible in the ERD block: the sentence that explains the entity to whoever opens its screen, the icon that represents it, the columns its records are called by (identifier: - its display value, compiled to sys_column.is_identifier; see applicationDictionary.displayValue), the parent it is a line item of, plus table prefix (bus/sys), soft delete, label, audited.",
@@ -1319,6 +1319,7 @@
           "%%entity Patient icon: stethoscope",
           "%%entity InventoryTransaction identifier: sample_id, performed_by",
           "%%entity Order audited: true",
+          "%%entity ICU_ADMISSION label: ICU admission",
           "%%entity Account prefix: bus",
           "%%entity Session softDelete: false"
         ],
@@ -1352,11 +1353,12 @@
       },
       {
         "keyword": "%%enum",
-        "form": "%%enum <Name>: <value1>, <value2>, ...",
+        "form": "%%enum <Name>: <value1>[=<Label>], <value2>[=<Label>], ...",
         "status": "compiled",
         "consumedBy": ["packages/generator/src/parsers/mermaid.parser.ts"],
-        "purpose": "Declare a named enumeration reusable by fields and by state workflows.",
-        "examples": ["%%enum OrderStatus: draft, submitted, approved, shipped, cancelled"]
+        "purpose": "Declare a named enumeration reusable by fields and by state workflows. A value may carry the words a person sees after `=`: the stored value is what every rule, workflow and report compares, and the label is what the dropdown, the list and the sys_ref_list row show (compiled to sys_ref_list.name; without one the value is title-cased). Two values shown alike is EML640. language/dictionary-directives.ts (parseEnumValues) is the one reading.",
+        "examples": ["%%enum OrderStatus: draft, submitted, approved, shipped, cancelled",
+          "%%enum DuplicateReview: CLEAR=Clear, POSSIBLE_DUPLICATE=Possible duplicate, MERGED=Merged into another record"]
       },
       {
         "keyword": "%%category",
@@ -1385,6 +1387,64 @@
           "%%section entity: Order; name: Order; help: Who placed the order, when, and where it stands.; rows: order_number, order_date | customer_id, status",
           "%%section entity: Order; name: Delivery; help: Where the goods go and how they travel there.; rows: shipping_address | carrier, tracking_number",
           "%%section entity: Order; name: Notes; help: Anything the next person handling this order should know.; rows: notes; collapsed: true"
+        ]
+      },
+      {
+        "keyword": "%%tab",
+        "form": "%%tab <Entity> order: <column> [ASC|DESC]   |   %%tab <Entity> where: <column>=<operator>:<value>[, ...]   |   %%tab <Entity> readOnly: true|false   |   %%tab <Entity> insert: true|false",
+        "status": "compiled",
+        "consumedBy": [
+          "language/dictionary-directives.ts (the one reading)",
+          "packages/generator/src/parsers/mermaid.parser.ts -> entity.tab",
+          "templates/common/seeds/sys-dictionary.ts.hbs -> sys_tab.order_by_clause, where_clause, is_read_only, is_insert_record",
+          "bus.service.ts.hbs (applyWindowListDefaults filters and orders every list; assertTabAllows refuses writes, 403)",
+          "language/checker.ts (EML620-EML625)"
+        ],
+        "purpose": "The entity's tab: which of its rows a list shows, in what order, and whether it may be written through. order: and where: use the grammar an administrator types in the Tab window (window-list-defaults.ts) - never SQL - and the runtime drops any term it cannot resolve. readOnly: true refuses every create, update and delete through the API with 403; insert: false refuses a create. Workflows and seeds write directly and are not judged. One key per line; the later wins.",
+        "examples": [
+          "%%tab ADMISSION order: admitted_at DESC",
+          "%%tab ADMISSION where: status=notEquals:CANCELLED",
+          "%%tab AUDIT_EVENT readOnly: true",
+          "%%tab PAYMENT insert: false"
+        ],
+        "notes": {
+          "operators": "equals, notEquals, contains, startsWith, endsWith, gt, gte, lt, lte, isNull, isNotNull (EML622).",
+          "oneOrderTerm": "A list is ordered by one column: a second term is dropped (EML623).",
+          "lockedParents": "A locked tab on an entity other entities reference is EML625: their records could never get a new parent through the application.",
+          "generatedSuites": "The generated test harness leaves a locked entity out of the entities it writes and gives it a suite asserting the 403 instead."
+        }
+      },
+      {
+        "keyword": "%%role",
+        "form": "%%role <role> help: <sentence>   |   %%role <role> master: true|false",
+        "status": "compiled",
+        "consumedBy": [
+          "language/dictionary-directives.ts (the one reading)",
+          "packages/generator/src/rbac/roles.ts (deriveAccess, through CompiledRbac.roleSettings) -> every stack, the manual, the skills and the reporting pack",
+          "templates/common/seeds/users-and-roles.ts.hbs -> sys_role.description, user_level, is_master_role",
+          "language/checker.ts (EML641-EML643)"
+        ],
+        "purpose": "Describe a role %%rbac created. help: is the sentence the Roles window, the sign-in card and the manual show in place of 'Declared by %%rbac as …'. master: true seeds it as a master role, which bypasses every %%rbac restriction as the administrator does (EML643, info). %%role creates nothing: a role no %%rbac line names is EML641.",
+        "examples": [
+          "%%role billing_clerk help: Raises invoices and records payments at the front desk.",
+          "%%role chief_medical_officer master: true"
+        ]
+      },
+      {
+        "keyword": "%%config",
+        "form": "%%config <SETTING>: <value>",
+        "status": "compiled",
+        "consumedBy": [
+          "language/dictionary-directives.ts (CONFIG_KEYS, the allowlist)",
+          "packages/generator/src/pipeline/parse-model.ts -> ParsedModel.config",
+          "templates/common/seeds/system-config.ts.hbs -> sys_system.config_value",
+          "backend common/chat-bridge.ts (CHAT_ENABLED, CHAT_ONLY_MODE), modules/audit/audit.service.ts (AUDIT_READS)",
+          "language/checker.ts (EML660-EML662)"
+        ],
+        "purpose": "The application's own settings, over the seeded defaults: CHAT_ENABLED, CHAT_ONLY_MODE and AUDIT_READS (true/false) - the sys_system settings the running application reads while it runs, so an administrator changes them on Admin -> System Config without a restart. Settings read from the process environment at start (the rate limit, the log level) are not offered: a row for them would change nothing. Written to sys_system on a fresh database only, so an administrator's later change survives a re-seed. A secret - any setting whose name says key, token, password, secret, credential or private - is refused (EML661, auto-fixed by deleting the line), because a model is committed, shared and published.",
+        "examples": [
+          "%%config CHAT_ENABLED: false",
+          "%%config AUDIT_READS: true"
         ]
       },
       {
@@ -1792,7 +1852,9 @@
       "EML512": "A move rule or saga an action button replaces - removes the section and rewrites the stock help on its <state>_at columns.",
       "EML603": "obscure: written as words or in the wrong case - rewrites it as the mask's code.",
       "EML604": "A field property declared twice for one column - deletes the earlier line, which the later already overrode.",
-      "EML606": "%%field <E>.<c> unique: - rewrites it as %%index <E>(<c>) unique."
+      "EML606": "%%field <E>.<c> unique: - rewrites it as %%index <E>(<c>) unique.",
+      "EML661": "A secret in %%config - deletes the line; the value belongs in the deployment's environment.",
+      "EML662": "A setting declared twice in %%config - deletes the earlier line, which the later already overrode."
     },
     "note": "language/checker.ts AUTO_FIXABLE_CODES and the fixer's dispatch table must list the same codes; a code in one and not the other is either a fix that never runs or a promise the fixer cannot keep."
   }

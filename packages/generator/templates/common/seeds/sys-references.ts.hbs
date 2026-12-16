@@ -68,7 +68,7 @@ export async function seed(db: Kysely<any>): Promise<void> {
   // it — including values the state machine has no transition for.
   const modelEnums = [
 {{#each modelEnums}}
-    { id: {{referenceId}}, name: '{{name}}', values: [{{#each values}}'{{this}}'{{#unless @last}}, {{/unless}}{{/each}}] },
+    { id: {{referenceId}}, name: '{{name}}', values: [{{#each values}}'{{this}}'{{#unless @last}}, {{/unless}}{{/each}}], labels: {{#if labels}}{{{jsonInline labels}}}{{else}}{}{{/if}} as Record<string, string> },
 {{/each}}
   ];
 
@@ -95,9 +95,10 @@ export async function seed(db: Kysely<any>): Promise<void> {
           sys_ref_list_id: uuidv4(),
           sys_reference_id: modelEnum.id,
           value,
-          // `pending_review` reads as "Pending Review" in a dropdown; the raw
-          // value is what is stored and what every rule and workflow compares.
-          name: value.split('_').map((part) => part.charAt(0).toUpperCase() + part.slice(1)).join(' '),
+          // `%%enum Name: value=Label` names it; otherwise `pending_review` reads
+          // as "Pending Review". The raw value is what is stored and what every
+          // rule and workflow compares.
+          name: modelEnum.labels[value] ?? value.split('_').map((part) => part.charAt(0).toUpperCase() + part.slice(1)).join(' '),
           entity_type: 'U',
           is_active: true,
           created_by: createdBy,

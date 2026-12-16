@@ -153,7 +153,7 @@ export function entityToBusEntity(entity: Entity, declared?: Map<string, string>
     ...entity,
     tableName,
     originalName: entity.name,
-    displayName: formatDisplayName(entity.name),
+    displayName: entity.label ?? formatDisplayName(entity.name),
     /*
      * Whose window this entity's records are reached through.
      *

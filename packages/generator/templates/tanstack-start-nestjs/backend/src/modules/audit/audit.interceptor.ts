@@ -14,13 +14,15 @@ import { diffFields } from "./audit.types";
 const MUTATING_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 
 /**
- * Audit reads as well as writes.
+ * Audit reads as well as writes: `AUDIT_READS` in `sys_system` (Admin → System
+ * Config, or `%%config AUDIT_READS: true` in the model), else the environment.
  *
  * Off by default: every list and detail view would land in the table, and on a
  * busy app the reads bury the changes. Turn it on where the regime requires
  * proof of who looked at what (GxP, HIPAA, SOX) and budget for the volume.
+ * `AuditService.auditReads()` answers from memory and refreshes in the
+ * background, so a change takes effect within a few seconds without a restart.
  */
-const AUDIT_READS = process.env.AUDIT_READS === "true";
 
 /**
  * What each API surface is, for the audit trail.
@@ -125,7 +127,7 @@ export class AuditInterceptor implements NestInterceptor {
     const method: string = req.method?.toUpperCase() ?? "";
 
     const mutating = MUTATING_METHODS.has(method);
-    if (!mutating && !AUDIT_READS) return next.handle();
+    if (!mutating && !this.auditService.auditReads()) return next.handle();
 
     const path: string = req.url ?? req.path ?? "";
     const target = classifyRequest(path, method);

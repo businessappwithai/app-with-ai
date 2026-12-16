@@ -468,6 +468,7 @@ export function buildModelBundle(
       name: declared.name,
       referenceId: declared.referenceId,
       values: declared.values,
+      ...(declared.labels ? { labels: declared.labels } : {}),
     })),
     rules: parsed.rules,
     hooks: parsed.hooks,

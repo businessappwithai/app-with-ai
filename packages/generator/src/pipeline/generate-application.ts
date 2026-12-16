@@ -113,6 +113,7 @@ export function buildGeneratorOptions(
     compiledSagas: model.sagas,
     compiledRbac: model.rbac,
     compiledReports: model.reports,
+    modelConfig: model.config,
     /*
      * The reporting layer the generated project ships beside itself.
      *

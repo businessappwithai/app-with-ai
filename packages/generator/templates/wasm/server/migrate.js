@@ -187,7 +187,8 @@ async function seedReferences(db, model, tick = () => {}) {
       await db.insert("sys_ref_list", {
         sys_reference_id: declared.referenceId,
         value,
-        name: titleize(value),
+        // `%%enum Name: value=Label` names it; otherwise the value, titleized.
+        name: (declared.labels && declared.labels[value]) || titleize(value),
         seq_no: (sequence += 10),
       });
     }

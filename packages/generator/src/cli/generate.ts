@@ -25,6 +25,7 @@ import { attachFormSections } from "../parsers/section.parser";
 import { generateApplication, readModelSources } from "../pipeline";
 import { cliLogger } from "../pipeline/logger-port";
 import { compileRbac } from "../rbac";
+import { readApplicationDirectives } from "../../../../common/language/dictionary-directives";
 import { compileDashboards, compileReports } from "../reports";
 import { compileRules } from "../rules";
 import { createDbTarget, readEnvFile } from "./setup-env";
@@ -633,6 +634,12 @@ program
         compiledWorkflows,
         warn
       );
+      // `%%role` describes the roles `%%rbac` created; `%%config` sets the
+      // application's own settings — the same reading parseModel takes.
+      const application = readApplicationDirectives(ruleSources.join("\n"));
+      if (application.roles.size > 0) {
+        compiledRbac.roleSettings = Object.fromEntries(application.roles);
+      }
       // `%%report` declares a question and the SQL that answers it. Seeded into
       // the generated application's own sys_report and served from its reports
       // screen — the reporting platform in the orchestrator compiles the same
@@ -782,6 +789,8 @@ program
           rbac: compiledRbac,
           reports: compiledReports,
           dashboards: compiledDashboards,
+          // `%%config` — the same reading parseModel takes.
+          config: application.config,
         },
         stackOption,
         projectName: options.name,

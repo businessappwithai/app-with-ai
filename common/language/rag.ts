@@ -583,9 +583,11 @@ export function extractEnums(eml: string): { name: string; values: string[] }[] 
   for (const line of eml.split("\n")) {
     const match = /^\s*%%enum\s+([A-Za-z_][\w]*)\s*:\s*(.+)$/.exec(line);
     if (!match) continue;
+    // `value=Label`: the stored value is what a question names. Inline rather
+    // than imported, because this file is copied into generated apps verbatim.
     const values = (match[2] ?? "")
       .split(",")
-      .map((value) => value.trim())
+      .map((value) => value.trim().split("=")[0]?.trim() ?? "")
       .filter(Boolean);
     if (match[1] && values.length) byName.set(match[1], values);
   }

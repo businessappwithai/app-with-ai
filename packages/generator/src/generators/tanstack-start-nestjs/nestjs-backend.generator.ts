@@ -193,6 +193,8 @@ export interface NestJsBackendOptions {
   compiledRbac?: CompiledRbac;
   /** Questions from `%%report`, seeded into sys_report and served by /sys/reports. */
   compiledReports?: CompiledReport[];
+  /** `%%config` — the application's own settings, over the seeded defaults. */
+  modelConfig?: Record<string, string>;
 }
 
 /**
@@ -513,6 +515,8 @@ export class NestJsBackendGenerator extends BaseGenerator {
       })),
       rbacRoles: rbacRoleNames(rbac),
       hasRbac: hasRbacRules(rbac),
+      // `%%config <SETTING>: <value>`, written over the seeded default.
+      modelConfig: this.options.modelConfig ?? {},
       // The functional roles, one account per role, and which entities each may
       // look at — derived by the same function the browser stack writes into
       // `model.json`, so the two builds cannot disagree about who sees what.

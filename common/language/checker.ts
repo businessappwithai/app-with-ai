@@ -38,6 +38,19 @@ import {
   readFieldProperty,
 } from "./field-properties";
 import {
+  isSecretConfigKey,
+  orderClauseProblems,
+  parseConfigLine,
+  parseEnumValues,
+  parseRoleLine,
+  parseTabLine,
+  readConfigValue,
+  readTabValue,
+  ROLE_KEYS,
+  splitClauses,
+  whereClauseProblems,
+} from "./dictionary-directives";
+import {
   computeOrder,
   formulaResultKind,
   parseFormula,
@@ -482,6 +495,10 @@ class CheckEngine {
     this.checkWorkflowDirectives();
     this.checkStepDirectives();
     this.checkActionDirectives();
+    this.checkTabDirectives();
+    this.checkEnumLabels();
+    this.checkRoleDirectives();
+    this.checkConfigDirectives();
     this.checkReportDirectives();
     this.checkDashboardDirectives();
     this.checkReportingCoverage();
@@ -2701,6 +2718,216 @@ class CheckEngine {
   // it plots, and that the entity it claims to be about is one the model
   // declares. Everything past that is the database's answer, not the language's.
 
+  // -------------------------------------------------------------------------
+  // EML620-EML624: %%tab and %%entity label: (language/dictionary-directives.ts)
+  // -------------------------------------------------------------------------
+
+  private checkTabDirectives(): void {
+    const columnsOf = new Map(
+      this.model.entities.map((e) => [
+        e.name,
+        new Set([
+          ...e.attributes.map((a) => a.name),
+          // Managed columns every table carries, which a list may order by.
+          "created_at",
+          "updated_at",
+          "created_by",
+          "updated_by",
+          "doc_status",
+        ]),
+      ])
+    );
+    for (const { lineNo, text } of this.src.findAll(/^\s*%%tab\b/)) {
+      const parsed = parseTabLine(text);
+      if (!parsed) {
+        this.error("EML621", `Invalid %%tab syntax: "${text.trim()}"`, {
+          line: lineNo,
+          hint: "Syntax: %%tab <Entity> <order|where|readOnly|insert>: <value>",
+        });
+        continue;
+      }
+      const columns = columnsOf.get(parsed.entity);
+      if (!columns) {
+        this.error("EML620", `%%tab names undeclared entity "${parsed.entity}".`, {
+          line: lineNo,
+          hint: `Declare "${parsed.entity}" in the erDiagram, or check the spelling.`,
+        });
+        continue;
+      }
+      const reading = readTabValue(parsed.key, parsed.raw);
+      if (!reading.ok) {
+        this.error("EML621", `%%tab ${parsed.entity}: ${reading.reason}.`, { line: lineNo });
+        continue;
+      }
+      if (parsed.key === "order" || parsed.key === "where") {
+        const problems =
+          parsed.key === "order"
+            ? orderClauseProblems(parsed.raw, columns)
+            : whereClauseProblems(parsed.raw, columns);
+        const onlyFirst = problems.filter((p) => p.startsWith("only the first term"));
+        const faults = problems.filter((p) => !p.startsWith("only the first term"));
+        if (faults.length > 0) {
+          this.error("EML622", `%%tab ${parsed.entity} ${parsed.key}: ${faults.join("; ")}.`, {
+            line: lineNo,
+            hint:
+              parsed.key === "order"
+                ? "order: is `column [ASC|DESC]`, naming a column of the entity."
+                : "where: is `column=operator:value`, comma-separated; operators: equals, notEquals, contains, startsWith, endsWith, gt, gte, lt, lte, isNull, isNotNull.",
+          });
+        } else if (onlyFirst.length > 0 && splitClauses(parsed.raw).length > 1) {
+          this.warn("EML623", `%%tab ${parsed.entity} order: only its first term orders the list.`, {
+            line: lineNo,
+            hint: "A list is ordered by one column; keep the one that matters.",
+          });
+        }
+      }
+    }
+
+    // EML625: a locked tab on an entity other entities point at. Their records
+    // need a parent written through the API, which the lock refuses.
+    const locked = new Map<string, number>();
+    for (const { lineNo, text } of this.src.findAll(/^\s*%%tab\b/)) {
+      const parsed = parseTabLine(text);
+      if (!parsed) continue;
+      const v = parsed.raw.toLowerCase();
+      const locks =
+        (parsed.key === "readOnly" && /^(true|yes|y)$/.test(v)) ||
+        (parsed.key === "insert" && /^(false|no|n)$/.test(v));
+      if (locks) locked.set(parsed.entity, lineNo);
+    }
+    for (const [name, lineNo] of locked) {
+      const children = this.model.relationships
+        .filter((r) => r.source === name && r.target !== name)
+        .map((r) => r.target);
+      if (children.length > 0) {
+        this.warn("EML625", `%%tab ${name} is locked, and ${[...new Set(children)].join(", ")} reference it.`, {
+          line: lineNo,
+          hint: `No ${name} can be created through the application, so a record that must point at one can only use those already seeded or imported. Lock a tab only on an entity nothing else needs a new one of.`,
+        });
+      }
+    }
+
+    // EML624: a label the seed would mangle.
+    for (const { lineNo, text } of this.src.findAll(/^\s*%%entity\s+\w+\s+label\s*:/)) {
+      const label = text.replace(/^\s*%%entity\s+\w+\s+label\s*:/, "").trim();
+      if (!label || /['"<>&`\\]/.test(label)) {
+        this.warn("EML624", `%%entity label: "${label}" is empty or holds a quote, an angle bracket, an ampersand or a backslash.`, {
+          line: lineNo,
+          hint: "A label is the words on a window and a tab; write them plainly.",
+        });
+      }
+    }
+  }
+
+  // -------------------------------------------------------------------------
+  // EML640: %%enum labels
+  // -------------------------------------------------------------------------
+
+  private checkEnumLabels(): void {
+    for (const { lineNo, text } of this.src.findAll(/^\s*%%enum\s+\w+\s*:/)) {
+      const raw = text.replace(/^\s*%%enum\s+\w+\s*:/, "");
+      if (!raw.includes("=")) continue;
+      const values = parseEnumValues(raw);
+      const seen = new Map<string, string>();
+      for (const v of values) {
+        const label = (v.label ?? v.value).toLowerCase();
+        const other = seen.get(label);
+        if (other !== undefined && other !== v.value) {
+          this.warn("EML640", `%%enum values "${other}" and "${v.value}" are both shown as "${v.label ?? v.value}".`, {
+            line: lineNo,
+            hint: "Two values a person cannot tell apart in the dropdown are one choice too many. Give each its own label.",
+          });
+        }
+        seen.set(label, v.value);
+      }
+    }
+  }
+
+  // -------------------------------------------------------------------------
+  // EML641-EML643: %%role
+  // -------------------------------------------------------------------------
+
+  private checkRoleDirectives(): void {
+    const declared = new Set<string>();
+    for (const { text } of this.src.findAll(/^\s*%%rbac\b/)) {
+      const m = text.trim().match(/^%%rbac\s+(\S+)/);
+      for (const part of (m?.[1] ?? "").split("|")) {
+        const name = part.replace(/^role:/, "").trim().toLowerCase();
+        if (name) declared.add(name);
+      }
+    }
+    for (const { lineNo, text } of this.src.findAll(/^\s*%%role\b/)) {
+      const parsed = parseRoleLine(text);
+      if (!parsed || !(ROLE_KEYS as readonly string[]).includes(parsed.key)) {
+        this.error("EML642", `Invalid %%role line: "${text.trim()}"`, {
+          line: lineNo,
+          hint: "Syntax: %%role <role> help: <sentence>   |   %%role <role> master: true|false",
+        });
+        continue;
+      }
+      if (parsed.key === "help" && !parsed.raw) {
+        this.error("EML642", `%%role ${parsed.role} help: needs a sentence.`, { line: lineNo });
+        continue;
+      }
+      if (parsed.key === "master" && !/^(true|false|yes|no|y|n)$/i.test(parsed.raw)) {
+        this.error("EML642", `%%role ${parsed.role} master: takes true or false, not "${parsed.raw}".`, {
+          line: lineNo,
+        });
+        continue;
+      }
+      if (!declared.has(parsed.role.toLowerCase())) {
+        this.warn("EML641", `%%role ${parsed.role} describes a role no %%rbac line names.`, {
+          line: lineNo,
+          hint: "Roles are created by %%rbac; %%role only describes them. Name the role on an %%rbac line, or check the spelling.",
+        });
+      }
+      if (parsed.key === "master" && /^(true|yes|y)$/i.test(parsed.raw)) {
+        this.info("EML643", `%%role ${parsed.role} master: true — every account holding it bypasses every %%rbac restriction.`, {
+          line: lineNo,
+          hint: "That is the administrator's power. Keep it for a role that genuinely needs it.",
+        });
+      }
+    }
+  }
+
+  // -------------------------------------------------------------------------
+  // EML660-EML662: %%config
+  // -------------------------------------------------------------------------
+
+  private checkConfigDirectives(): void {
+    const seen = new Map<string, number>();
+    for (const { lineNo, text } of this.src.findAll(/^\s*%%config\b/)) {
+      const parsed = parseConfigLine(text);
+      if (!parsed) {
+        this.error("EML660", `Invalid %%config syntax: "${text.trim()}"`, {
+          line: lineNo,
+          hint: "Syntax: %%config <SETTING>: <value>",
+        });
+        continue;
+      }
+      if (isSecretConfigKey(parsed.key)) {
+        this.error("EML661", `%%config ${parsed.key} names a secret; a model is committed, shared and published.`, {
+          line: lineNo,
+          hint: "Set it in the deployment's environment or in Admin → System Config. The line is removed (auto-fixed).",
+        });
+        continue;
+      }
+      const reading = readConfigValue(parsed.key, parsed.raw);
+      if (!reading.ok) {
+        this.error("EML660", `%%config: ${reading.reason}.`, { line: lineNo });
+        continue;
+      }
+      const earlier = seen.get(parsed.key);
+      if (earlier !== undefined) {
+        this.warn("EML662", `%%config ${parsed.key} is set twice; the later one (line ${lineNo}) wins.`, {
+          line: earlier,
+          hint: "Delete the earlier line (auto-fixed).",
+        });
+      }
+      seen.set(parsed.key, lineNo);
+    }
+  }
+
   private checkReportDirectives(): void {
     const entityNames = new Set(this.model.entities.map((e) => e.name));
     const seen = new Map<string, number>();
@@ -4713,6 +4940,8 @@ export const AUTO_FIXABLE_CODES = new Set([
   "EML603", // obscure: spelled as words or in the wrong case → the code
   "EML604", // a field property declared twice → delete the earlier line
   "EML606", // %%field … unique: → %%index … unique
+  "EML661", // a secret in %%config → delete the line
+  "EML662", // a setting declared twice → delete the earlier line
   "EML117", // no PK → add string id PK
   "EML421", // no initial state → add [*] --> firstState
   "EML422", // no terminal state → add lastState --> [*]

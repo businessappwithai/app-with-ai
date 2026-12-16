@@ -44,6 +44,8 @@ export interface DerivedRole {
   declaredAs: string;
   description: string;
   isAdmin: boolean;
+  /** `%%role <role> master: true` — seeded as a master role, bypassing access. */
+  isMaster?: boolean;
   /** `S` for a system role, `U` for an ordinary one. */
   userLevel: string;
 }
@@ -168,12 +170,15 @@ export function deriveAccess(compiled: CompiledRbac, options: DeriveAccessOption
        whichever the lookup returned first. */
     if (taken.has(name.toLowerCase())) continue;
     taken.add(name.toLowerCase());
+    const settings = compiled.roleSettings?.[key];
     roles.push({
       name,
       declaredAs: spelling,
-      description: `Declared by %%rbac as ${spelling}`,
+      // `%%role <role> help:` — the model's own sentence about the role.
+      description: settings?.help ?? `Declared by %%rbac as ${spelling}`,
       isAdmin: false,
-      userLevel: "U",
+      ...(settings?.master ? { isMaster: true } : {}),
+      userLevel: settings?.master ? "S" : "U",
     });
   }
 

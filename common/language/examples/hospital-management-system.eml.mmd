@@ -26,7 +26,7 @@
 %%enum AuditEventOutcome: SUCCESS, FAILED, DENIED
 %%enum PatientGender: MALE, FEMALE, OTHER
 %%enum PatientBloodGroup: A_POSITIVE, A_NEGATIVE, B_POSITIVE, B_NEGATIVE, AB_POSITIVE, AB_NEGATIVE, O_POSITIVE, O_NEGATIVE
-%%enum PatientDuplicateReviewStatus: CLEAR, POSSIBLE_DUPLICATE, UNDER_REVIEW, MERGED
+%%enum PatientDuplicateReviewStatus: CLEAR=Clear, POSSIBLE_DUPLICATE=Possible duplicate, UNDER_REVIEW=Under review, MERGED=Merged into another record
 %%enum ConsentConsentType: GENERAL_TREATMENT, PROCEDURE, DATA_SHARING, RESEARCH, COMMUNICATION, PHOTOGRAPHY, FINANCIAL_AUTHORIZATION
 %%enum ConsentStatus: DRAFT, ACTIVE, REFUSED, WITHDRAWN, EXPIRED, SUPERSEDED
 %%enum ConsentConsentMethod: WRITTEN, ELECTRONIC, VERBAL_WITNESSED, AUTHORIZED_REPRESENTATIVE
@@ -2995,6 +2995,17 @@ erDiagram
 %%section entity: HOUSEKEEPING_TASK; name: Processing and outcome; help: The details staff complete as work progresses, including timing, amounts, explanations and final outcome evidence.; rows: assigned_to_id | completed_at, inspected_by_id
 %%index HOUSEKEEPING_TASK(service_request_id)
 %%rbac role:admin|facility_manager|quality_manager|support_agent|housekeeping_supervisor|waste_officer|ambulance_coordinator|dietitian on HOUSEKEEPING_TASK.read
+
+%% Roles, tabs and settings — how the running application describes its people and its lists.
+%%role billing_clerk help: Raises invoices and records payments at the front desk; cannot change clinical records.
+%%role doctor help: Examines patients, diagnoses, prescribes and admits; reads the clinical record of the patients in their care.
+%%role nurse help: Cares for admitted patients on the ward: vital signs, medication rounds and bed moves.
+%%role auditor help: Reads every financial and clinical record to check them; changes nothing.
+%%tab AUDIT_EVENT readOnly: true
+%%tab AUDIT_EVENT order: occurred_at DESC
+%%tab ADMISSION order: admitted_at DESC
+%%tab ADMISSION where: status=notEquals:CANCELLED
+%%config AUDIT_READS: true
 %%report facility-by-state title: FACILITies by state entity: FACILITY chart: bar x: state y: records help: Operational Facility record used by hospital staff from initial capture through accountable completion, preserving the evidence needed for care, administration and audit. How facilities divide across state, so the dominant group and the empty ones are both visible. sql: SELECT COALESCE(state::text, '(unset)') AS state, COUNT(*) AS records FROM bus_facility WHERE deleted_at IS NULL GROUP BY 1 ORDER BY 2 DESC
 %%report facility-by-facility-type title: FACILITies by facility type entity: FACILITY chart: pie x: facility_type y: records help: Operational Facility record used by hospital staff from initial capture through accountable completion, preserving the evidence needed for care, administration and audit. How facilities divide across facility type, so the dominant group and the empty ones are both visible. sql: SELECT COALESCE(facility_type::text, '(unset)') AS facility_type, COUNT(*) AS records FROM bus_facility WHERE deleted_at IS NULL GROUP BY 1 ORDER BY 2 DESC
 %%report facility-by-country-code title: FACILITies by country code entity: FACILITY chart: pie x: country_code y: records help: Operational Facility record used by hospital staff from initial capture through accountable completion, preserving the evidence needed for care, administration and audit. How facilities divide across country code, so the dominant group and the empty ones are both visible. sql: SELECT COALESCE(country_code::text, '(unset)') AS country_code, COUNT(*) AS records FROM bus_facility WHERE deleted_at IS NULL GROUP BY 1 ORDER BY 2 DESC

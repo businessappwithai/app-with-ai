@@ -47,8 +47,9 @@ const ROLES: RoleDefinition[] = [
 {{#each access.roles}}
   {
     name: '{{this.name}}',
-    description: '{{this.description}}',
-    level: '{{#if this.isAdmin}}S{{else}}C{{/if}}',
+    description: {{tsString this.description}},
+    {{!-- `%%role <role> master: true` seeds a master role, as the administrator is. --}}
+    level: '{{#if (or this.isAdmin this.isMaster)}}S{{else}}C{{/if}}',
     canExport: {{#if this.isAdmin}}true{{else}}true{{/if}},
     canReport: true,
   },

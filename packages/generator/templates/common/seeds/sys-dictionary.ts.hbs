@@ -610,8 +610,12 @@ export async function seed(db: Kysely<any>): Promise<void> {
     has_tree: false,
     is_info_tab: false,
     is_translation_tab: false,
-    is_read_only: false,
-    is_insert_record: true,
+    {{!-- `%%tab <E> readOnly: | insert: | order: | where:` — the tab's own
+          declaration, read by bus.service on every list and every write. --}}
+    is_read_only: {{#if tab.readOnly}}true{{else}}false{{/if}},
+    is_insert_record: {{#if (eq tab.insert false)}}false{{else}}true{{/if}},
+    order_by_clause: {{#if tab.order}}{{tsString tab.order}}{{else}}null{{/if}},
+    where_clause: {{#if tab.where}}{{tsString tab.where}}{{else}}null{{/if}},
     is_advanced_tab: false,
     entity_type: 'U',
     is_active: true,

@@ -740,6 +740,15 @@ export class BunE2ETestGenerator extends BaseGenerator {
       const slug = entity.tableName.replace(/^bus_/, "").replace(/[^a-z0-9]+/gi, "-");
       const entityContext = { ...context, entity };
 
+      // A tab the model made read-only or insert-less: the API refuses the
+      // writes the CRUD and rules suites make, so its suite asserts the refusal.
+      const tab = (entity as { tab?: { readOnly?: boolean; insert?: boolean } }).tab;
+      if (tab?.readOnly || tab?.insert === false) {
+        const locked = await this.renderTemplate("suites/locked-entity.test.ts.hbs", entityContext);
+        await fs.writeFile(path.join(testsDir, "suites", `03-crud.${slug}.test.ts`), locked);
+        continue;
+      }
+
       const crud = await this.renderTemplate("suites/crud-entity.test.ts.hbs", entityContext);
       await fs.writeFile(path.join(testsDir, "suites", `03-crud.${slug}.test.ts`), crud);
 

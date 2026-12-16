@@ -39,6 +39,8 @@
  *   EML603  obscure: spelled as words or in the wrong case → the mask's code
  *   EML604  A field property declared twice → delete the earlier line
  *   EML606  %%field … unique: → %%index <Entity>(<column>) unique
+ *   EML661  A secret in %%config → delete the line (it belongs in the environment)
+ *   EML662  A setting declared twice in %%config → delete the earlier line
  *
  * All other codes are reported but left for the developer to fix manually.
  */
@@ -179,6 +181,10 @@ function applyFix(lines: string[], issue: Issue): FixResult {
       return fixDuplicateFieldProperty(lines, issue, base);
     case "EML606":
       return fixUniqueField(lines, issue, base);
+    case "EML661":
+      return deleteDirectiveLine(lines, issue, base, "config", "Removed the secret; set it in the environment instead.");
+    case "EML662":
+      return deleteDirectiveLine(lines, issue, base, "config", "Deleted the earlier setting; the later one already won.");
     default:
       base.description = `No auto-fix strategy for ${issue.code}.`;
       return base;
@@ -196,6 +202,27 @@ function fieldLineAt(lines: string[], issue: Issue, base: FixResult): number {
     return -1;
   }
   return index;
+}
+
+/** Delete the one `%%<keyword>` line an issue points at. */
+function deleteDirectiveLine(
+  lines: string[],
+  issue: Issue,
+  base: FixResult,
+  keyword: string,
+  description: string
+): FixResult {
+  const index = issue.line ? issue.line - 1 : -1;
+  if (index < 0 || index >= lines.length || !new RegExp(`^\\s*%%${keyword}\\b`).test(lines[index] ?? "")) {
+    base.description = `${issue.code}: line ${issue.line ?? "?"} is not a %%${keyword} directive.`;
+    return base;
+  }
+  const before = lines[index] ?? "";
+  lines.splice(index, 1);
+  base.applied = true;
+  base.description = description;
+  base.changes.push({ lineNo: index + 1, before, after: "", action: "delete" });
+  return base;
 }
 
 /** EML603: `obscure: last4` → `obscure: A04`. */
@@ -1075,6 +1102,8 @@ ${c.bold("AUTO-FIXABLE CODES")}
   EML603   obscure: spelled as words → the mask's code
   EML604   a field property declared twice → delete the earlier line
   EML606   %%field … unique: → %%index … unique
+  EML661   a secret in %%config → delete the line
+  EML662   a setting declared twice → delete the earlier line
   EML512   a move rule or saga a button replaces → remove it
   EML117   No primary key → insert  string id PK  as first attribute
   EML421   State workflow: no [*]→First transition → insert it

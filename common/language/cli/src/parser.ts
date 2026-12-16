@@ -9,6 +9,7 @@
  * stays in lockstep with the language.
  */
 
+import { parseEnumValues } from "../../dictionary-directives";
 import { cardinalityKind, isHookType, normalizeType } from "../../index";
 import type {
   CanonicalType,
@@ -309,11 +310,15 @@ function parseDirective(line: string, n: number, model: EmlModel): DirectiveResu
       const m = rest.match(/^(\w+)\s*:\s*(.+)$/);
       if (m) {
         const [name, rawValues] = caps(m, 2);
-        const values = rawValues
-          .split(",")
-          .map((v) => v.trim())
-          .filter(Boolean);
-        if (!model.enums.some((e) => e.name === name)) model.enums.push({ name, values });
+        // `value=Label` — the stored value and the words a person sees.
+        const parsed = parseEnumValues(rawValues);
+        const values = parsed.map((v) => v.value);
+        const labels = Object.fromEntries(
+          parsed.filter((v) => v.label).map((v) => [v.value, v.label as string])
+        );
+        if (!model.enums.some((e) => e.name === name)) {
+          model.enums.push(Object.keys(labels).length ? { name, values, labels } : { name, values });
+        }
       }
       return;
     }

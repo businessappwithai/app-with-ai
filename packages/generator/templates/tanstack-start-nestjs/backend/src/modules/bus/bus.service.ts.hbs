@@ -7,7 +7,7 @@
  * Generated: {{now}}
  */
 
-import { Injectable, NotFoundException, BadRequestException, ConflictException, UnprocessableEntityException, Inject, } from '@nestjs/common';
+import { Injectable, NotFoundException, BadRequestException, ConflictException, ForbiddenException, UnprocessableEntityException, Inject, } from '@nestjs/common';
 import type { Kysely } from 'kysely';
 import { randomUUID } from 'crypto';
 import { KYSELY_CONNECTION } from '../../database/database.constants';
@@ -152,6 +152,10 @@ export interface EntityMetadata {
     tab_where_clause?: string | null;
     /** The tab's ordering; more specific than the window's, so it wins when set. */
     tab_order_by_clause?: string | null;
+    /** `%%tab <E> readOnly: true` — every write through this tab refused (403). */
+    tab_is_read_only?: boolean;
+    /** `%%tab <E> insert: false` — every create through this tab refused (403). */
+    tab_is_insert_record?: boolean;
   };
 }
 
@@ -466,11 +470,29 @@ export class BusService {
     return result;
   }
 
+  /**
+   * The entity's tab decides whether it may be written through at all:
+   * `%%tab <E> readOnly: true` refuses every create, update and delete, and
+   * `%%tab <E> insert: false` refuses a create. Both are sys_tab columns an
+   * administrator can change in the Tab window without regenerating.
+   */
+  private assertTabAllows(metadata: EntityMetadata, operation: 'create' | 'update' | 'delete'): void {
+    const window = metadata.window;
+    if (!window) return;
+    if (window.tab_is_read_only) {
+      throw new ForbiddenException(`${window.name} is read-only: its records cannot be changed here.`);
+    }
+    if (operation === 'create' && window.tab_is_insert_record === false) {
+      throw new ForbiddenException(`New ${window.name} records cannot be created here.`);
+    }
+  }
+
   async create(entity: string, data: Record<string, any>): Promise<any> {
     const tableName = this.getTableName(entity);
     await this.verifyEntity(entity);
 
     const metadata = await this.getEntityMetadata(entity);
+    this.assertTabAllows(metadata, 'create');
     // `_label` is served, never stored: a form hands back whatever it was given.
     // So is a computed field's value: it has no column (common/field-compute.ts).
     const { _label: _servedLabel, ...served } = data;
@@ -623,7 +645,9 @@ export class BusService {
     await this.verifyEntity(entity);
 
     const { _label: _servedLabel, ...served } = data;
-    const writable = this.withoutComputed(await this.getEntityMetadata(entity), served);
+    const updateMetadata = await this.getEntityMetadata(entity);
+    this.assertTabAllows(updateMetadata, 'update');
+    const writable = this.withoutComputed(updateMetadata, served);
     const processedData = await executeBeforeUpdateHooks(entity, writable);
 
     // Validate business rules against the record as it would look after the
@@ -825,6 +849,7 @@ export class BusService {
   async remove(entity: string, id: string): Promise<PromotionResult> {
     const tableName = this.getTableName(entity);
     await this.verifyEntity(entity);
+    this.assertTabAllows(await this.getEntityMetadata(entity), 'delete');
 
     const canDelete = await executeBeforeDeleteHooks(entity, id);
     if (!canDelete) {
@@ -921,7 +946,7 @@ export class BusService {
     const ownTab = window
       ? await this.kysely
           .selectFrom('sys_tab')
-          .select(['where_clause', 'order_by_clause'])
+          .select(['where_clause', 'order_by_clause', 'is_read_only', 'is_insert_record'])
           .where('sys_window_id', '=', window.sys_window_id)
           .where('sys_table_id', '=', table.sys_table_id)
           .orderBy('tab_level', 'asc')
@@ -1195,6 +1220,8 @@ export class BusService {
             order_by_clause: (window as any).order_by_clause ?? null,
             tab_where_clause: (ownTab as any)?.where_clause ?? null,
             tab_order_by_clause: (ownTab as any)?.order_by_clause ?? null,
+            tab_is_read_only: (ownTab as any)?.is_read_only === true,
+            tab_is_insert_record: (ownTab as any)?.is_insert_record !== false,
           }
         : undefined,
     };
@@ -1429,6 +1456,9 @@ export class BusService {
 
   async validateData(entity: string, data: Record<string, any>, mode: 'create' | 'update' | 'patch'): Promise<void> {
     const metadata = await this.getEntityMetadata(entity);
+    // A tab that may not be written through refuses before any field is judged:
+    // "read-only" is the answer, not a list of the fields that were wrong.
+    this.assertTabAllows(metadata, mode === 'create' ? 'create' : 'update');
     const errors: string[] = [];
 
     // A computed field (rollup, calculated) has no column: the form sends back

@@ -108,6 +108,8 @@ export interface FullStackGeneratorOptions {
    * database — the reports section a reader opens under Admin.
    */
   compiledReports?: CompiledReport[];
+  /** `%%config` — the application's own settings, over the seeded defaults. */
+  modelConfig?: Record<string, string>;
   /** Records the bulk-seed suite creates per entity (default 1000). */
   recordsPerEntity?: number;
   /**
@@ -199,6 +201,7 @@ export class FullStackGenerator {
       compiledSagas: this.options.compiledSagas,
       compiledRbac: this.options.compiledRbac,
       compiledReports: this.options.compiledReports,
+      modelConfig: this.options.modelConfig,
       ...aiConfig,
       ...this.options.tanstackStartNestjs?.backend,
     };

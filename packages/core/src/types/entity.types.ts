@@ -87,6 +87,11 @@ export function isComputedAttribute(attribute: { computedKind?: string | null } 
 export interface EntityEnum {
   name: string;
   values: string[];
+  /**
+   * `%%enum Name: value=Label` — what the dropdown, the list and the reports
+   * show for a stored value. Absent values show themselves.
+   */
+  labels?: Record<string, string>;
   /** Allocated from 1000 up, stable for a given set of enum names. */
   referenceId: number;
 }
@@ -128,6 +133,22 @@ export interface Entity {
    * than something a diagnostic can catch.
    */
   icon?: string;
+  /**
+   * `%%entity <E> label: <words>` — what the entity's window, tab and table are
+   * called on screen, in place of the name derived from its identifier.
+   */
+  label?: string;
+  /**
+   * `%%tab <E> order: | where: | readOnly: | insert:` — the entity's tab:
+   * how its lists are filtered and ordered, and whether it may be written
+   * through (common/language/dictionary-directives.ts is the one reading).
+   */
+  tab?: {
+    order?: string;
+    where?: string;
+    readOnly?: boolean;
+    insert?: boolean;
+  };
   /**
    * What a record of this entity is called, from
    * `%%entity <E> identifier: <column>, <column>`.
