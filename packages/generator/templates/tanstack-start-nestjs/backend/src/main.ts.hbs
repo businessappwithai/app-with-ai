@@ -354,6 +354,9 @@ async function bootstrap() {
       // deployment produces two log formats on one file descriptor and no
       // collector parses both.
       logger: new AppLoggerService(),
+      // The bytes a request arrived as, beside the parsed body: a %%trigger
+      // webhook's signature is over exactly those bytes, never a re-serialised copy.
+      rawBody: true,
     },
   );
 

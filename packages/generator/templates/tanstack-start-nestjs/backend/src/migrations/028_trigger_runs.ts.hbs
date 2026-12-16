@@ -1,0 +1,43 @@
+/**
+ * sys_trigger_runs — one row per firing of a `%%trigger` schedule or webhook.
+ *
+ * A schedule is claimed by inserting its (trigger, minute) pair; the unique
+ * index means that with two backends running, exactly one of them runs each
+ * firing. The row then records how the handler ended, which is what an
+ * administrator reads to see that a schedule really ran.
+ *
+ * Generated: {{now}}
+ * Project: {{project.name}}
+ */
+
+import { Kysely, sql } from 'kysely';
+
+export async function up(db: Kysely<any>): Promise<void> {
+  await sql`
+    CREATE TABLE IF NOT EXISTS sys_trigger_runs (
+      id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+      trigger_key VARCHAR(200) NOT NULL,
+      kind VARCHAR(20) NOT NULL,
+      handler VARCHAR(200) NOT NULL,
+      entity_name VARCHAR(100) NOT NULL,
+      fired_for TIMESTAMPTZ NOT NULL,
+      status VARCHAR(20) NOT NULL DEFAULT 'running',
+      error TEXT,
+      duration_ms INTEGER,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      completed_at TIMESTAMPTZ
+    )
+  `.execute(db);
+  // A webhook may arrive twice in a minute; only schedules are de-duplicated.
+  await sql`
+    CREATE UNIQUE INDEX IF NOT EXISTS uq_sys_trigger_runs_schedule
+      ON sys_trigger_runs (trigger_key, fired_for) WHERE kind = 'cron'
+  `.execute(db);
+  await sql`
+    CREATE INDEX IF NOT EXISTS idx_sys_trigger_runs_created ON sys_trigger_runs (created_at DESC)
+  `.execute(db);
+}
+
+export async function down(db: Kysely<any>): Promise<void> {
+  await sql`DROP TABLE IF EXISTS sys_trigger_runs`.execute(db);
+}

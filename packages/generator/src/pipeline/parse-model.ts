@@ -16,6 +16,7 @@ import type { Entity, EntityEnum, Relationship } from "@appwithai/core/types";
 import { extractRuleSections } from "../eml";
 import type { StackOption } from "../generators/stack-option";
 import { type CompiledHook, compileHooks } from "../hooks";
+import { type CompiledTrigger, compileTriggers } from "../triggers";
 import { type EntityCategory, resolveCategories } from "../parsers/category.parser";
 import { MermaidParser } from "../parsers/mermaid.parser";
 import { attachFormSections } from "../parsers/section.parser";
@@ -47,6 +48,8 @@ export interface ParsedModel {
   rules: CompiledRule[];
   /** Lifecycle handlers declared by the model's `%%hook` directives. */
   hooks: CompiledHook[];
+  /** `%%trigger cron:` schedules and `webhook:` endpoints (message: is not run). */
+  triggers: CompiledTrigger[];
   /** Status machines declared by the model's `%%workflow ... kind: state` sections. */
   workflows: CompiledWorkflow[];
   /** Multi-step processes declared by the model's `%%workflow ... kind: saga` sections. */
@@ -182,6 +185,13 @@ export function parseModel(sources: string | string[]): ParsedModel {
     warn
   );
 
+  // `%%trigger` directives: schedules and signed webhooks that run a handler.
+  const triggers = compileTriggers(
+    joined,
+    entities.map((entity) => entity.name),
+    warn
+  );
+
   // `%%workflow ... kind: state` sections become seeded workflow definitions,
   // which is what the trigger rules the generator seeds go looking for.
   const workflows = compileWorkflows(
@@ -240,6 +250,7 @@ export function parseModel(sources: string | string[]): ParsedModel {
     enums,
     rules,
     hooks,
+    triggers,
     workflows,
     sagas,
     rbac,

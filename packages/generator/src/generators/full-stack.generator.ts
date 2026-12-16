@@ -13,6 +13,7 @@ import { writeAssistant } from "./tanstack-start-nestjs/vendor-assistant";
 import * as path from "node:path";
 import type { Entity, EntityEnum, Relationship } from "@appwithai/core/types";
 import type { CompiledHook } from "../hooks";
+import type { CompiledTrigger } from "../triggers";
 import type { EntityCategory } from "../parsers/category.parser";
 import type { CompiledRbac } from "../rbac";
 import type { ReportingPack } from "../reporting/pack";
@@ -93,6 +94,8 @@ export interface FullStackGeneratorOptions {
    * as per-entity handler modules the bus service runs around each operation.
    */
   compiledHooks?: CompiledHook[];
+  /** `%%trigger` schedules and webhooks. */
+  compiledTriggers?: CompiledTrigger[];
   /** Status machines compiled from the model's state workflows. */
   compiledWorkflows?: CompiledWorkflow[];
   /** Multi-step processes compiled from the model's `kind: saga` workflows. */
@@ -197,6 +200,7 @@ export class FullStackGenerator {
       modelEnums: this.options.modelEnums,
       compiledRules: this.options.compiledRules,
       compiledHooks: this.options.compiledHooks,
+      compiledTriggers: this.options.compiledTriggers,
       compiledWorkflows: this.options.compiledWorkflows,
       compiledSagas: this.options.compiledSagas,
       compiledRbac: this.options.compiledRbac,

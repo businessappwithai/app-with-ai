@@ -245,6 +245,33 @@
       ]
     },
     {
+      "code": "WEBHOOK_SIGNATURE_INVALID",
+      "category": "authentication",
+      "status": 401,
+      "message": "The webhook's signature does not match.",
+      "surfaces": [
+        "generated"
+      ]
+    },
+    {
+      "code": "WEBHOOK_NOT_FOUND",
+      "category": "not_found",
+      "status": 404,
+      "message": "No webhook by that name.",
+      "surfaces": [
+        "generated"
+      ]
+    },
+    {
+      "code": "WEBHOOK_NOT_CONFIGURED",
+      "category": "integration",
+      "status": 503,
+      "message": "This webhook has no secret configured, so it accepts nothing.",
+      "surfaces": [
+        "generated"
+      ]
+    },
+    {
       "code": "CHAT_ONLY",
       "category": "authorization",
       "status": 403,
@@ -1234,6 +1261,40 @@
         "step",
         "type",
         "reason"
+      ]
+    },
+    {
+      "id": "workflow.schedule.started",
+      "channel": "workflow",
+      "level": "info",
+      "message": "Trigger scheduler started",
+      "fields": [
+        "schedules",
+        "webhooks"
+      ]
+    },
+    {
+      "id": "workflow.schedule.fired",
+      "channel": "workflow",
+      "level": "info",
+      "message": "Trigger ran",
+      "fields": [
+        "trigger",
+        "handler",
+        "entity",
+        "durationMs"
+      ]
+    },
+    {
+      "id": "workflow.schedule.failed",
+      "channel": "workflow",
+      "level": "error",
+      "message": "Trigger handler failed",
+      "fields": [
+        "trigger",
+        "handler",
+        "entity",
+        "err"
       ]
     },
     {

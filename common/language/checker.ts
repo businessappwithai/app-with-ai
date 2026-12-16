@@ -29,6 +29,7 @@ import { stateToken } from "./composer";
 import { parseEml } from "./cli/src/parser";
 import { caps } from "./cli/src/util";
 import { loadLanguageDefinition, stepNodeTypes } from "./index";
+import { parseCron } from "./cron";
 import { parseLogic } from "./field-logic";
 import {
   FIELD_PROPERTY_KEYS,
@@ -3260,9 +3261,13 @@ class CheckEngine {
 
   private checkTriggers(): void {
     const entityNames = new Set(this.model.entities.map((e) => e.name));
+    const webhookNames = new Set<string>();
 
     for (const trigger of this.model.triggers) {
-      const triggerLine = this.src.findLine(new RegExp(`%%trigger.+on\\s+${trigger.entity}`));
+      const triggerLine =
+        this.src.findLine(
+          new RegExp(`^\\s*%%trigger.+->\\s*${trigger.handler}\\s+on\\s+${trigger.entity}\\b`)
+        ) ?? this.src.findLine(new RegExp(`%%trigger.+on\\s+${trigger.entity}`));
 
       // EML230: Source format
       if (!this.validTriggerSources.test(trigger.source)) {
@@ -3272,20 +3277,68 @@ class CheckEngine {
         });
       }
 
-      // EML231: Cron expression should have 5 or 6 fields
+      // EML231: a schedule has five fields; EML680: and each one reads
       if (trigger.source.startsWith("cron:")) {
         const expr = trigger.source.slice(5).trim();
-        const parts = expr.split(/\s+/);
-        if (parts.length < 5 || parts.length > 6) {
+        const parts = expr.split(/\s+/).filter(Boolean);
+        if (parts.length !== 5) {
           this.warn(
             "EML231",
-            `%%trigger cron expression "${expr}" has ${parts.length} field(s); expected 5 or 6.`,
+            `%%trigger cron expression "${expr}" has ${parts.length} field(s); the scheduler reads 5.`,
             {
               line: triggerLine,
-              hint: "Standard cron: minute hour day-of-month month day-of-week  (e.g. 0 9 * * *)",
+              hint:
+                "Standard cron: minute hour day-of-month month day-of-week  (e.g. 0 9 * * *). " +
+                "A sixth (seconds) field is not run: the scheduler wakes once a minute.",
+            }
+          );
+        } else {
+          const parsed = parseCron(expr);
+          if (!parsed.ok) {
+            this.error("EML680", `%%trigger cron expression "${expr}" does not read: ${parsed.error}.`, {
+              line: triggerLine,
+              hint:
+                "Each field is *, a number, a range a-b, a step */n or a-b/n, or a comma list " +
+                "of those. Minute 0-59, hour 0-23, day 1-31, month 1-12 or jan-dec, " +
+                "weekday 0-7 or sun-sat.",
+            });
+          }
+        }
+      }
+
+      // EML681: one webhook name, one handler — the name is the URL
+      if (trigger.source.startsWith("webhook:")) {
+        const name = trigger.source.slice(8).trim();
+        if (!/^[a-z][a-z0-9-]*$/.test(name)) {
+          this.error("EML681", `%%trigger webhook name "${name}" cannot be a URL segment.`, {
+            line: triggerLine,
+            hint: "Write it in lower case: letters, digits and hyphens (webhook:payment-received).",
+          });
+        } else if (webhookNames.has(name)) {
+          this.error(
+            "EML681",
+            `%%trigger webhook "${name}" is declared twice; it is one address, POST /api/hooks/${name}.`,
+            {
+              line: triggerLine,
+              hint: `Keep one line for webhook:${name}, or give the second its own name.`,
             }
           );
         }
+        webhookNames.add(name);
+      }
+
+      // EML682: a message trigger is described, not run
+      if (trigger.source.startsWith("message:")) {
+        this.info(
+          "EML682",
+          `%%trigger ${trigger.source} -> ${trigger.handler} is not run: the generated application subscribes to no message broker.`,
+          {
+            line: triggerLine,
+            hint:
+              "cron: and webhook: triggers are compiled. A message: trigger documents the intent; " +
+              "deliver the message to a webhook: trigger to run it.",
+          }
+        );
       }
 
       // EML232: Entity must be declared

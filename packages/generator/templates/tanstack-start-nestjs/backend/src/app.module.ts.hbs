@@ -23,6 +23,7 @@ import { ModelContextModule } from './modules/model-context/model-context.module
 import { JobQueueModule } from './modules/jobs/job-queue.module';
 import { ElectricModule } from './modules/electric/electric.module';
 import { AuditModule } from './modules/audit/audit.module';
+import { TriggersModule } from './modules/triggers/triggers.module';
 import { AuditInterceptor } from './modules/audit/audit.interceptor';
 import { NotificationsModule } from './modules/notifications/notifications.module';
 import { ClientLogsModule } from './modules/client-logs/client-logs.module';
@@ -99,6 +100,8 @@ import { TransformInterceptor } from './common/interceptors/transform.intercepto
 
     // Immutable audit trail (immudb + PostgreSQL audit_log)
     AuditModule,
+    // The model's %%trigger schedules and signed webhooks (POST /api/hooks/:name).
+    TriggersModule,
 
     // The bell beside Log out — a user's own record transactions, read back
     // out of the audit trail. Imported after AuditModule because that is where

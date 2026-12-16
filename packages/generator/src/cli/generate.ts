@@ -19,6 +19,7 @@ import type { StackOption } from "../generators/full-stack.generator";
 import { NestJsBackendGenerator } from "../generators/tanstack-start-nestjs/nestjs-backend.generator";
 import { TanStackStartFrontendGenerator } from "../generators/tanstack-start-nestjs/tanstack-start-frontend.generator";
 import { compileHooks } from "../hooks";
+import { compileTriggers } from "../triggers";
 import { type EntityCategory, resolveCategories } from "../parsers/category.parser";
 import { MermaidParser } from "../parsers/mermaid.parser";
 import { attachFormSections } from "../parsers/section.parser";
@@ -612,6 +613,12 @@ program
         allEntities.map((entity) => entity.name),
         warn
       );
+      // `%%trigger` directives: schedules and signed webhooks.
+      const compiledTriggers = compileTriggers(
+        ruleSources.join("\n"),
+        allEntities.map((entity) => entity.name),
+        warn
+      );
       // `%%workflow ... kind: state` sections become seeded workflow definitions.
       const compiledWorkflows = compileWorkflows(
         ruleSources.join("\n"),
@@ -784,6 +791,7 @@ program
           enums: allEnums,
           rules: compiledRules,
           hooks: compiledHooks,
+          triggers: compiledTriggers,
           workflows: compiledWorkflows,
           sagas: compiledSagas,
           rbac: compiledRbac,

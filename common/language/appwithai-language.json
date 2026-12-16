@@ -1460,9 +1460,12 @@
       {
         "keyword": "%%rule",
         "form": "%%rule <name> on <Entity> event: <lifecycle> priority: <n>",
-        "status": "validated",
-        "consumedBy": ["language/checker.ts (rule/workflow cross-reference)"],
-        "purpose": "Bind a business-rule decision flow (a rules section) to an entity and lifecycle event.",
+        "status": "compiled",
+        "consumedBy": [
+          "packages/generator/src/rules/index.ts (compileRules -> sys_rule_definitions: entity, operation from event:, priority)",
+          "language/checker.ts (rule/workflow cross-reference)"
+        ],
+        "purpose": "The header of a rules section: the rule's name, its entity, and the write it runs on (event: beforeCreate/afterCreate -> CREATE, beforeUpdate/afterUpdate -> UPDATE, beforeDelete/afterDelete -> DELETE, anything else -> ALL). Compiled into one sys_rule_definitions row. What the rule decides comes from the section's %%action lines (a decision table) or its %%jdm-graph line (a whole GoRules graph); the labels of a drawn flowchart are text and decide nothing. priority is stored and shown; the runtime evaluates every matching rule and orders none by it.",
         "examples": ["%%rule pricing on Order event: beforeCreate priority: 10"]
       },
       {
@@ -1516,23 +1519,41 @@
       {
         "keyword": "%%trigger",
         "form": "%%trigger <source> -> <handler> on <Entity>",
-        "status": "validated",
-        "consumedBy": ["language/checker.ts (EML230-EML233)"],
-        "purpose": "Declare an event/schedule source that starts a workflow (webhook, cron, message).",
+        "status": "compiled",
+        "consumedBy": [
+          "packages/generator/src/triggers/index.ts (compileTriggers)",
+          "backend modules/triggers (TriggersService: the scheduler; TriggersController: POST /api/hooks/:name)",
+          "language/cron.ts (the one reading of a schedule; copied into the backend as src/common/cron.ts)",
+          "language/checker.ts (EML230-EML233, EML680-EML682)"
+        ],
+        "purpose": "A source outside the record's own writes that runs a handler. cron:<5 fields> runs on that schedule (local time, each firing run once however many backends run, recorded in sys_trigger_runs). webhook:<name> runs when POST /api/hooks/<name> arrives signed with X-Hook-Signature: sha256=<HMAC-SHA256 of the raw body> under WEBHOOK_SECRET_<NAME> or WEBHOOK_SECRET; with no secret the webhook accepts nothing. The handler is generated once in backend/src/modules/triggers/handlers/<Entity>.ts as a stub that starts the workflow named like the handler, so naming a %%workflow runs it with no code written. message:<topic> is validated only: nothing subscribes to a broker (EML682).",
         "examples": [
           "%%trigger cron:0 0 * * * -> expireQuotes on Quote",
           "%%trigger webhook:payment -> markPaid on Order"
         ]
       },
       {
+        "keyword": "%%jdm-graph",
+        "form": "%%jdm-graph <json>",
+        "status": "compiled",
+        "consumedBy": [
+          "packages/generator/src/rules/index.ts (parseJdmGraphDirective, validateJdmGraph, normalizeGraphActions)",
+          "packages/editors (the graph editor writes it; model-sync writes an edited rule back)"
+        ],
+        "purpose": "A whole GoRules decision graph on one line, inside a %%rule section, under a placeholder Start --> End flowchart: input, decision-table, expression, function and switch nodes, and the edges between them. It is what the rule decides. A function node runs only its source; one naming import, require, fetch, eval, process or globalThis is refused. The rule's final output row acts through action: prevent (or validation-error) refuses the write, trigger-workflow with workflowName starts a process, transform with transformData changes values. A workflowName in the graph counts as naming a trigger: rule saga (EML286).",
+        "examples": [
+          "%%jdm-graph {\"nodes\":[{\"id\":\"in\",\"type\":\"inputNode\",\"name\":\"Request\"},{\"id\":\"out\",\"type\":\"outputNode\",\"name\":\"Response\"}],\"edges\":[{\"id\":\"e1\",\"sourceId\":\"in\",\"targetId\":\"out\"}]}"
+        ]
+      },
+      {
         "keyword": "%%workflow",
-        "form": "%%workflow <name> entity: <Entity> kind: <hook|state|saga>   |   %%workflow name: <name>",
+        "form": "%%workflow <name> entity: <Entity> kind: <hook|state|saga> [trigger: automatic operation: UPDATE status: <state>]   |   %%workflow name: <name>",
         "status": "compiled",
         "consumedBy": [
           "packages/generator/src/workflows/index.ts (saga + state forms)",
           "packages/web/src/lib/automation/model.ts (automation form)"
         ],
-        "purpose": "Name and classify a workflow section. The positional form binds the entity itself. The `name:` form is what the automation builder writes (SHIPPED): it carries only the name and takes its entity binding from the accompanying %%hook line.",
+        "purpose": "Name and classify a workflow section. A saga started by an update may carry status: <state> - it then runs when an action button moves a record into that state (stored as the operation ENTER:<STATE>; EML243-EML245). The positional form binds the entity itself. The `name:` form is what the automation builder writes (SHIPPED): it carries only the name and takes its entity binding from the accompanying %%hook line.",
         "examples": [
           "%%workflow OrderFulfillment entity: Order kind: state",
           "%%workflow name: Escalate critical deviations"

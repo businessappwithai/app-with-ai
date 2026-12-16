@@ -83,6 +83,9 @@ const OUTPUT_ONLY_PATHS = new Set([
   // Obscure Type for the bus service and for the form and grid.
   "src/common/field-values.ts",
   "src/lib/field-values.ts",
+  // `templates/common/cron.ts`, a byte copy of `common/language/cron.ts` (held by
+  // `model-triggers.test.ts`): the %%trigger scheduler reads schedules with it.
+  "src/common/cron.ts",
   // `templates/common/field-compute.ts` (rollup and calculated fields), held
   // byte-identical to `common/language/field-compute.ts` by `field-compute.test.ts`.
   "src/common/field-compute.ts",

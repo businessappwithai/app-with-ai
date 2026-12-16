@@ -27,6 +27,7 @@ import {
   type Relationship,
 } from "@appwithai/core/types";
 import { type CompiledHook, HOOK_CONTRACTS, hooksByEntity } from "../../hooks";
+import { type CompiledTrigger, triggersByEntity } from "../../triggers";
 import { generatedErrorCatalogue, generatedLogSpec } from "../../logging/generated-spec";
 import type { EntityCategory } from "../../parsers/category.parser";
 import { type CompiledRbac, hasRbacRules, rbacRoleNames } from "../../rbac";
@@ -46,6 +47,7 @@ import {
 import { BaseGenerator } from "../base.generator";
 import { DEFAULT_FRONTEND_PORT } from "../ports";
 import { buildFkConstraints } from "./fk-constraints";
+import { tableNameFor } from "../../naming/tables";
 import { formLayoutFor } from "../../parsers/section.parser";
 import {
   DOC_STATUS_COLUMN,
@@ -185,6 +187,8 @@ export interface NestJsBackendOptions {
   compiledRules?: CompiledRule[];
   /** Lifecycle handlers compiled from the model's `%%hook` directives. */
   compiledHooks?: CompiledHook[];
+  /** Schedules and webhooks compiled from the model's `%%trigger` directives. */
+  compiledTriggers?: CompiledTrigger[];
   /** Status machines compiled from the model's state workflows. */
   compiledWorkflows?: CompiledWorkflow[];
   /** Multi-step processes compiled from the model's `kind: saga` workflows. */
@@ -258,6 +262,7 @@ export class NestJsBackendGenerator extends BaseGenerator {
 
     // Generate audit module (static files)
     await this.generateAuditModule(outputDir);
+    await this.generateTriggersModule(outputDir, entities);
 
     // Generate the notifications module (static files) — the bell's backend
     await this.generateNotificationsModule(outputDir);
@@ -360,6 +365,7 @@ export class NestJsBackendGenerator extends BaseGenerator {
       "src/modules/workflow",
       "src/modules/workflow-definitions",
       "src/modules/model-sync",
+      "src/modules/triggers/handlers",
       "src/trigger",
       "src/migrations",
       "seeds",
@@ -1835,6 +1841,13 @@ export async function executeCustomValidateHooks(
         template: "src/migrations/027_access_control_tiers.ts.hbs",
         required: true,
       },
+      // One row per firing of a %%trigger schedule or webhook; the unique index
+      // on (trigger, minute) is what runs a schedule once with two backends.
+      {
+        slug: "trigger_runs",
+        template: "src/migrations/028_trigger_runs.ts.hbs",
+        required: true,
+      },
     ];
 
     // Drop previously generated scaffold migrations under *any* prefix. This
@@ -1992,6 +2005,11 @@ export async function executeCustomValidateHooks(
     await fs.copyFile(
       path.join(this.resolvedTemplateDir, "../../common/field-logic.ts"),
       path.join(outputDir, "src/common/field-logic.ts")
+    );
+    // A %%trigger cron: schedule, read as the checker reads it (common/language/cron.ts).
+    await fs.copyFile(
+      path.join(this.resolvedTemplateDir, "../../common/cron.ts"),
+      path.join(outputDir, "src/common/cron.ts")
     );
     // Default Value, read as the form reads it, so a record created through the
     // API starts with what the form would have shown.
@@ -2883,6 +2901,107 @@ export async function seed(db: Kysely<any>): Promise<void> {
         console.warn(`Audit module file not found, skipping: ${file} — ${(e as Error).message}`);
       }
     }
+  }
+
+  /**
+   * The `%%trigger` module: the scheduler and the webhook controller (static),
+   * the registry binding each trigger to its handler (rewritten every run), and
+   * one handler module per entity — written once, then only appended to, like
+   * the hook handlers, because the bodies are the author's.
+   */
+  private async generateTriggersModule(outputDir: string, entities: Entity[]): Promise<void> {
+    const templateDir = path.join(
+      resolveTemplateDir("tanstack-start-nestjs/backend"),
+      "src/modules/triggers"
+    );
+    const moduleDir = path.join(outputDir, "src/modules/triggers");
+    const handlersDir = path.join(moduleDir, "handlers");
+    await fs.mkdir(handlersDir, { recursive: true });
+    for (const file of [
+      "trigger.types.ts",
+      "triggers.controller.ts",
+      "triggers.module.ts",
+      "triggers.service.ts",
+    ]) {
+      await fs.copyFile(path.join(templateDir, file), path.join(moduleDir, file));
+    }
+
+    const triggers = this.options.compiledTriggers ?? [];
+    const grouped = triggersByEntity(triggers);
+    for (const [entity, list] of grouped) {
+      const file = path.join(handlersDir, `${entity}.ts`);
+      let existing: string | null = null;
+      try {
+        existing = await fs.readFile(file, "utf-8");
+      } catch {
+        // first generation: write the stubs
+      }
+      const handlers = [...new Map(list.map((t) => [t.handler, t])).values()];
+      if (existing === null) {
+        const header =
+          `/**\n * Trigger handlers for ${entity}.\n *\n` +
+          ` * Declared by the model's \`%%trigger\` directives and wired up in ./index.ts.\n` +
+          ` * Each stub starts the workflow named like the handler; replace the body to\n` +
+          ` * do anything else. Generated once and then left alone.\n */\n\n` +
+          `import type { TriggerContext } from "../trigger.types";\n\n`;
+        await fs.writeFile(file, header + handlers.map((t) => this.renderTriggerHandler(t)).join("\n"));
+        continue;
+      }
+      const missing = handlers.filter(
+        (t) => !new RegExp(`\\b(function|const)\\s+${t.handler}\\b`).test(existing as string)
+      );
+      if (!missing.length) continue;
+      await fs.writeFile(
+        file,
+        `${existing.trimEnd()}\n\n/* --- Added by a later generation run --- */\n\n` +
+          missing.map((t) => this.renderTriggerHandler(t)).join("\n")
+      );
+    }
+    await fs.writeFile(
+      path.join(handlersDir, "index.ts"),
+      this.renderTriggerRegistry(triggers, entities)
+    );
+  }
+
+  private renderTriggerHandler(trigger: CompiledTrigger): string {
+    const when =
+      trigger.kind === "cron"
+        ? // A schedule such as */15 would close this comment: write it as *\/15.
+          `Runs on the schedule \`${trigger.spec.replace(/\*\//g, "*\\/")}\`.`
+        : `Runs when a signed POST /api/hooks/${trigger.spec} arrives; \`context.payload\` is its body.`;
+    return (
+      `/**\n * ${trigger.handler} on ${trigger.entity}. ${when}\n */\n` +
+      `export async function ${trigger.handler}(context: TriggerContext): Promise<unknown> {\n` +
+      `  return context.startWorkflow();\n}\n`
+    );
+  }
+
+  private renderTriggerRegistry(triggers: CompiledTrigger[], entities: Entity[]): string {
+    const modules = [...new Set(triggers.map((t) => t.entity))].sort();
+    const imports = modules
+      .map((entity) => {
+        const names = [...new Set(triggers.filter((t) => t.entity === entity).map((t) => t.handler))];
+        return `import { ${names.join(", ")} } from "./${entity}";`;
+      })
+      .join("\n");
+    const rows = triggers.map((t) => {
+      const entity = entities.find((e) => e.name === t.entity);
+      const table = tableNameFor(entity ?? ({ name: t.entity } as Entity));
+      return (
+        `  { kind: ${JSON.stringify(t.kind)}, spec: ${JSON.stringify(t.spec)}, ` +
+        `handler: ${JSON.stringify(t.handler)}, entity: ${JSON.stringify(t.entity)}, ` +
+        `table: ${JSON.stringify(table)}, key: ${JSON.stringify(t.key)} },`
+      );
+    });
+    const handlers = triggers.map((t) => `  ${JSON.stringify(t.key)}: ${t.handler},`);
+    return (
+      `/**\n * The model's \`%%trigger\` directives, and the handler each one runs.\n` +
+      ` * Pure wiring, rewritten on every generation; the handlers are in this folder.\n */\n\n` +
+      `import type { ModelTrigger, TriggerHandler } from "../trigger.types";\n` +
+      (imports ? `${imports}\n` : "") +
+      `\nexport const MODEL_TRIGGERS: ModelTrigger[] = [\n${rows.join("\n")}${rows.length ? "\n" : ""}];\n\n` +
+      `export const TRIGGER_HANDLERS: Record<string, TriggerHandler> = {\n${handlers.join("\n")}${handlers.length ? "\n" : ""}};\n`
+    );
   }
 
   // ---------------------------------------------------------------------------

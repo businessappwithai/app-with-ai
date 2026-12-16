@@ -109,6 +109,7 @@ export function buildGeneratorOptions(
     modelEnums: model.enums,
     compiledRules: model.rules,
     compiledHooks: model.hooks,
+    compiledTriggers: model.triggers,
     compiledWorkflows: model.workflows,
     compiledSagas: model.sagas,
     compiledRbac: model.rbac,
