@@ -42,6 +42,9 @@ export interface FieldMetadata {
   is_updateable: boolean;
   field_length?: number;
   default_value?: string;
+  /** `%%field <E>.<c> min: | max:` — the API refuses a value outside them. */
+  value_min?: number | null;
+  value_max?: number | null;
   seq_no: number;
   seq_no_grid: number;
   is_displayed: boolean;
@@ -946,6 +949,8 @@ export class BusService {
         'sys_column.is_key',
         'sys_column.field_length',
         'sys_column.default_value',
+        'sys_column.value_min',
+        'sys_column.value_max',
         'sys_column.description as column_description',
         'sys_column.seq_no',
         'sys_field.sys_field_id',
@@ -1139,6 +1144,8 @@ export class BusService {
           is_identifier: col.is_identifier === true && !isDanglingRef(col),
           is_key: col.is_key === true,
           field_length: col.field_length,
+          value_min: BusService.boundOf(col.value_min),
+          value_max: BusService.boundOf(col.value_max),
           // The field's own Default Value wins over its column's.
           default_value: col.field_default_value || col.default_value,
           ref_table_name: refTableName,
@@ -1413,6 +1420,13 @@ export class BusService {
   /** Reference types whose column cannot hold '' — numbers, dates, booleans, ids, JSON. */
   private static readonly NON_TEXT_REFERENCES = new Set([11, 12, 13, 15, 16, 18, 19, 20, 22, 28, 29, 37]);
 
+  /** sys_column.value_min / value_max are text; a bound is a number or nothing. */
+  private static boundOf(raw: unknown): number | null {
+    if (raw === null || raw === undefined || raw === '') return null;
+    const n = Number(raw);
+    return Number.isFinite(n) ? n : null;
+  }
+
   async validateData(entity: string, data: Record<string, any>, mode: 'create' | 'update' | 'patch'): Promise<void> {
     const metadata = await this.getEntityMetadata(entity);
     const errors: string[] = [];
@@ -1459,6 +1473,17 @@ export class BusService {
       if (value && column.field_length && typeof value === 'string') {
         if (value.length > column.field_length) {
           errors.push(`Field '${column.name}' exceeds maximum length of ${column.field_length}`);
+        }
+      }
+
+      // `%%field <E>.<c> min: | max:` — a number outside the declared range.
+      if (value !== undefined && value !== null && value !== '') {
+        const n = Number(value);
+        if (Number.isFinite(n) && column.value_min != null && n < column.value_min) {
+          errors.push(`Field '${column.name}' must be at least ${column.value_min} (got ${n})`);
+        }
+        if (Number.isFinite(n) && column.value_max != null && n > column.value_max) {
+          errors.push(`Field '${column.name}' must be at most ${column.value_max} (got ${n})`);
         }
       }
 

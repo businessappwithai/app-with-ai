@@ -343,6 +343,35 @@ function tabHelpFor(tableName: string): string | null {
   return found ? tabHelpText(found.entity) : null;
 }
 
+/**
+ * `%%field <E>.<c> <property>:` (common/language/field-properties.ts) as the
+ * sys_column and sys_field values it sets. Only what the model declared is
+ * returned, so a column with no properties is seeded exactly as it was.
+ */
+function columnProperties(props: Record<string, string | number | boolean>): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  if (props.default !== undefined) out.default_value = String(props.default);
+  if (props.min !== undefined) out.value_min = String(props.min);
+  if (props.max !== undefined) out.value_max = String(props.max);
+  if (props.length !== undefined) out.field_length = Number(props.length);
+  if (props.updatable === false) out.is_updateable = false;
+  return out;
+}
+
+function fieldProperties(props: Record<string, string | number | boolean>): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  if (props.obscure !== undefined) out.obscure_type = String(props.obscure);
+  if (props.encrypted !== undefined) out.is_encrypted = props.encrypted === true;
+  if (props.lines !== undefined) out.num_lines = Number(props.lines);
+  if (props.width !== undefined) out.display_length = Number(props.width);
+  if (props.grid !== undefined) out.is_displayed_grid = props.grid === true;
+  if (props.sort !== undefined) out.sort_no = Number(props.sort);
+  if (props.heading !== undefined) out.is_heading = props.heading === true;
+  if (props.labelless !== undefined) out.is_field_only = props.labelless === true;
+  if (props.active !== undefined) out.is_active = props.active === true;
+  return out;
+}
+
 function fieldHelpFor(tableName: string, columnName: string): string | null {
   const found = dictionaryHelp.get(tableName);
   const col = found?.entity.columns.find((c) => c.columnName === columnName);
@@ -603,6 +632,8 @@ export async function seed(db: Kysely<any>): Promise<void> {
     mandatoryLogic: string | null;
     /** `rollup` | `calculated` — no storage; the browser draws the value. */
     computedKind: string | null;
+    /** `%%field <E>.<c> <property>:` — common/language/field-properties.ts. */
+    props: Record<string, string | number | boolean>;
     /** `%%section` placement — absent on an entity that declares no sections. */
     layout?: {
       group: string;
@@ -620,6 +651,7 @@ export async function seed(db: Kysely<any>): Promise<void> {
         ignored here: the template is the sole authoritative source for them. --}}
   {{#unless (isSystemColumn columnName)}}
   const {{camelCase ../name}}_{{camelCase name}}_columnId = uuidv4();
+  const {{camelCase ../name}}_{{camelCase name}}_props: Record<string, string | number | boolean> = {{#if fieldProperties}}{{{jsonInline fieldProperties}}}{{else}}{}{{/if}};
   {{camelCase ../name}}Columns.push({
     id: {{camelCase ../name}}_{{camelCase name}}_columnId,
     name: '{{columnName}}',
@@ -631,6 +663,7 @@ export async function seed(db: Kysely<any>): Promise<void> {
     readOnlyLogic: {{#if readOnlyLogic}}{{tsString readOnlyLogic}}{{else}}null{{/if}},
     mandatoryLogic: {{#if mandatoryLogic}}{{tsString mandatoryLogic}}{{else}}null{{/if}},
     computedKind: {{#if computedKind}}{{tsString computedKind}}{{else}}null{{/if}},
+    props: {{camelCase ../name}}_{{camelCase name}}_props,
     {{#if layout}}
     layout: {
       group: {{tsString layout.group}},
@@ -674,6 +707,9 @@ export async function seed(db: Kysely<any>): Promise<void> {
     is_allow_logging: true,
     is_allow_copy: {{#if (eq name ../primaryKey)}}false{{else}}true{{/if}},
     seq_no: {{camelCase ../name}}ColumnSeqNo,
+    {{!-- `%%field <E>.<c> default: | min: | max: | length: | updatable:` —
+          the column's own properties, over anything derived above. --}}
+    ...columnProperties({{camelCase ../name}}_{{camelCase name}}_props),
     entity_type: 'U',
     is_active: true,
     created_by: createdBy,
@@ -909,6 +945,9 @@ export async function seed(db: Kysely<any>): Promise<void> {
       mandatory_logic: col.mandatoryLogic,
       entity_type: 'U',
       is_active: true,
+      // `%%field <E>.<c> obscure: | encrypted: | lines: | width: | grid: |
+      // sort: | heading: | labelless: | active:` — over the defaults above.
+      ...fieldProperties(col.props),
       created_by: createdBy,
       updated_by: createdBy,
       created_at: now,

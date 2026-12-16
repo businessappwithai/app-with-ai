@@ -42,6 +42,9 @@ export interface FieldMetadata {
   is_mandatory: boolean;
   is_updateable?: boolean;
   field_length?: number;
+  /** `%%field <E>.<c> min: | max:` — the range the API accepts. */
+  value_min?: number | null;
+  value_max?: number | null;
   default_value?: string;
   seq_no: number;
   seq_no_grid: number;

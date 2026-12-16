@@ -1924,6 +1924,13 @@ erDiagram
 %%field PATIENT.is_deceased help: Operational flag that changes eligibility, availability or processing while preserving the record's history.
 %%field PATIENT.death_date help: Business-effective date or time used for sequencing, deadlines, audit evidence and period reporting.
 %%field PATIENT.duplicate_review_status help: Controlled business classification used consistently by forms, validations, workflows and reporting rather than free text.
+%% Field properties — how the dictionary draws and holds these columns.
+%%field PATIENT.abha_number obscure: A04
+%%field PATIENT.policy_number obscure: A04
+%%field PATIENT.address lines: 3
+%%field PATIENT.full_name sort: 1
+%%field PATIENT.medical_record_number updatable: false
+%%field PATIENT.is_deceased default: N
 %%section entity: PATIENT; name: Identity and responsibility; help: The values staff verify first to identify the record, its ownership and its current operating context.; rows: medical_record_number, abha_number | full_name, dob | gender, blood_group | contact_number, email
 %%section entity: PATIENT; name: Processing and outcome; help: The details staff complete as work progresses, including timing, amounts, explanations and final outcome evidence.; rows: emergency_contact, emergency_contact_number | address, insurance_provider | policy_number, is_deceased | death_date, duplicate_review_status
 %%rbac role:admin|receptionist|doctor|nurse|billing_clerk|insurance_officer|medical_director on PATIENT.read
@@ -2478,6 +2485,11 @@ erDiagram
 %%field INVOICE_LINE.discount_amount help: Financial value used in calculation, reconciliation and audit; enter the amount in the facility currency.
 %%field INVOICE_LINE.tax_amount help: Financial value used in calculation, reconciliation and audit; enter the amount in the facility currency.
 %%field INVOICE_LINE.line_total help: Financial value used in calculation, reconciliation and audit; enter the amount in the facility currency.
+%%field INVOICE_LINE.quantity min: 0
+%%field INVOICE_LINE.quantity default: 1
+%%field INVOICE_LINE.unit_price min: 0
+%%field INVOICE_LINE.discount_amount min: 0
+%%field INVOICE_LINE.tax_amount min: 0
 %%section entity: INVOICE_LINE; name: Identity and responsibility; help: The values staff verify first to identify the record, its ownership and its current operating context.; rows: invoice_id, service_catalog_id | item_id, description | quantity
 %%section entity: INVOICE_LINE; name: Processing and outcome; help: The details staff complete as work progresses, including timing, amounts, explanations and final outcome evidence.; rows: unit_price, discount_amount | tax_amount, line_total
 %%index INVOICE_LINE(invoice_id)

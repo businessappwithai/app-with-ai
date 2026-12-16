@@ -31,6 +31,13 @@ import { caps } from "./cli/src/util";
 import { loadLanguageDefinition, stepNodeTypes } from "./index";
 import { parseLogic } from "./field-logic";
 import {
+  FIELD_PROPERTY_KEYS,
+  fieldPropertySpec,
+  normalizeObscure,
+  parseFieldPropertyLine,
+  readFieldProperty,
+} from "./field-properties";
+import {
   computeOrder,
   formulaResultKind,
   parseFormula,
@@ -389,6 +396,11 @@ class CheckEngine {
        EML180-EML197; language/field-compute.ts is the one reading. */
     "rollup",
     "calculated",
+    /* Field properties — language/field-properties.ts is the one reading;
+       checked by EML600-EML607. `unique` is accepted only to be rewritten as
+       the %%index it means (EML606). */
+    ...FIELD_PROPERTY_KEYS,
+    "unique",
   ]);
   private validMetaKeys = new Set(["name", "kind", "version", "entity", "stack", "description"]);
   private validWorkflowKinds = new Set(["hook", "state", "saga"]);
@@ -1369,6 +1381,7 @@ class CheckEngine {
 
     this.checkFieldLogicTargets(entityAttrMap);
     this.checkComputedFields();
+    this.checkFieldProperties();
 
     // EML146: A lifecycle column nobody bound to an enum.
     //
@@ -1409,6 +1422,167 @@ class CheckEngine {
   // -------------------------------------------------------------------------
   // EML150-EML159: %%index directive checks
   // -------------------------------------------------------------------------
+
+  // -------------------------------------------------------------------------
+  // EML600-EML607: field properties (language/field-properties.ts)
+  // -------------------------------------------------------------------------
+
+  private checkFieldProperties(): void {
+    const NUMERIC = new Set(["integer", "decimal"]);
+    const TEXTUAL = new Set(["string", "text"]);
+    const enumValues = new Map(this.model.enums.map((e) => [e.name, e.values]));
+    const enumOf = new Map<string, string>();
+    for (const { text } of this.src.findAll(/^\s*%%field\s+\w+\.\w+\s+enum\s*:/)) {
+      const m = text.trim().match(/^%%field\s+(\w+)\.(\w+)\s+enum\s*:\s*(\w+)/);
+      if (m?.[1] && m[2] && m[3]) enumOf.set(`${m[1]}.${m[2]}`, m[3]);
+    }
+    const attrOf = (entity: string, column: string): EmlAttribute | undefined =>
+      this.model.entities.find((e) => e.name === entity)?.attributes.find((a) => a.name === column);
+
+    const declared = new Map<string, { lineNo: number; raw: string }>();
+    const values = new Map<string, Map<string, { value: string | number | boolean; lineNo: number }>>();
+
+    for (const { lineNo, text } of this.src.findAll(/^\s*%%field\b/)) {
+      const uniqueMatch = text.trim().match(/^%%field\s+(\w+)\.(\w+)\s+unique\s*:\s*(\S+)/);
+      if (uniqueMatch?.[1] && uniqueMatch[2]) {
+        // EML606: unique: is not a field property — the constraint is an index.
+        this.warn(
+          "EML606",
+          `%%field ${uniqueMatch[1]}.${uniqueMatch[2]} unique: is not read; a unique column is a unique index.`,
+          {
+            line: lineNo,
+            hint: `Write  %%index ${uniqueMatch[1]}(${uniqueMatch[2]}) unique  instead (auto-fixed).`,
+          }
+        );
+        continue;
+      }
+      const parsed = parseFieldPropertyLine(text);
+      if (!parsed) continue;
+      const { entity, column, key, raw } = parsed;
+      const attr = attrOf(entity, column);
+      if (!attr) continue; // EML141 / EML142 already said so
+
+      // EML604: the same property declared twice for one column — the later wins.
+      const id = `${entity}.${column}.${key}`;
+      const earlier = declared.get(id);
+      if (earlier) {
+        this.warn(
+          "EML604",
+          `%%field ${entity}.${column} ${key}: is declared twice; the later one (line ${lineNo}) wins.`,
+          {
+            line: earlier.lineNo,
+            hint: "Delete the earlier line (auto-fixed).",
+          }
+        );
+      }
+      declared.set(id, { lineNo, raw });
+
+      // min:/max: that do not read are EML145, kept from before this module.
+      if (key === "min" || key === "max") {
+        const n = Number(raw);
+        if (Number.isFinite(n)) this.remember(values, entity, column, key, n, lineNo);
+        if (!NUMERIC.has(String(attr.type))) {
+          this.warn(
+            "EML607",
+            `%%field ${entity}.${column} ${key}: applies to a number, and ${column} is ${attr.rawType}.`,
+            { line: lineNo, hint: `Remove the line, or declare ${column} as int or decimal.` }
+          );
+        }
+        continue;
+      }
+
+      const reading = readFieldProperty(key, raw);
+      if (!reading.ok) {
+        const code = key === "obscure" ? normalizeObscure(raw) : undefined;
+        if (code) {
+          // EML603: a mask spelled as words or in the wrong case.
+          this.warn("EML603", `%%field ${entity}.${column} obscure: "${raw}" is written ${code}.`, {
+            line: lineNo,
+            hint: `Write  obscure: ${code}  (auto-fixed).`,
+          });
+        } else {
+          this.error("EML600", `%%field ${entity}.${column}: ${reading.reason}.`, {
+            line: lineNo,
+            hint: fieldPropertySpec(key)?.effect,
+          });
+        }
+        continue;
+      }
+      this.remember(values, entity, column, key, reading.value, lineNo);
+
+      // EML605: a property of the screen on the primary key, which no screen shows.
+      if (attr.isPrimaryKey && fieldPropertySpec(key)?.layer === "field") {
+        this.warn("EML605", `%%field ${entity}.${column} ${key}: sets a field the key never has.`, {
+          line: lineNo,
+          hint: "The primary key is on no form and in no list. Remove the line.",
+        });
+      }
+
+      // EML607: a mask, a password input or a line count on a column that holds no text.
+      if (
+        (key === "obscure" || key === "encrypted" || key === "lines" || key === "length") &&
+        !TEXTUAL.has(String(attr.type))
+      ) {
+        this.warn(
+          "EML607",
+          `%%field ${entity}.${column} ${key}: applies to text, and ${column} is ${attr.rawType}.`,
+          { line: lineNo, hint: `Remove the line, or declare ${column} as string or text.` }
+        );
+      }
+    }
+
+    for (const [col, props] of values) {
+      const [entity = "", column = ""] = col.split(".");
+      const attr = attrOf(entity, column);
+      const min = props.get("min");
+      const max = props.get("max");
+      // EML601: a range nothing can satisfy.
+      if (min && max && Number(min.value) > Number(max.value)) {
+        this.warn("EML601", `%%field ${col}: min ${min.value} is above max ${max.value}.`, {
+          line: max.lineNo,
+          hint: "No value would be accepted. Swap them, or correct one.",
+        });
+      }
+      // EML602: a default the column would refuse.
+      const def = props.get("default");
+      if (!def || !attr) continue;
+      const text = String(def.value);
+      if (text.startsWith("@")) continue; // a context variable, e.g. @#Date@
+      const bound = enumOf.get(col);
+      const allowed = bound ? enumValues.get(bound) : undefined;
+      let fault: string | undefined;
+      if (allowed && !allowed.includes(text)) {
+        fault = `is not one of ${bound}'s values (${allowed.join(", ")})`;
+      } else if (NUMERIC.has(String(attr.type))) {
+        const n = Number(text);
+        if (!Number.isFinite(n)) fault = `is not a number, and ${column} is ${attr.rawType}`;
+        else if (min && n < Number(min.value)) fault = `is below min ${min.value}`;
+        else if (max && n > Number(max.value)) fault = `is above max ${max.value}`;
+      } else if (String(attr.type) === "boolean" && !/^(Y|N|true|false)$/i.test(text)) {
+        fault = "is not Y or N";
+      }
+      if (fault) {
+        this.warn("EML602", `%%field ${col} default: "${text}" ${fault}.`, {
+          line: def.lineNo,
+          hint: "A default the column refuses fails every create that relies on it.",
+        });
+      }
+    }
+  }
+
+  private remember(
+    values: Map<string, Map<string, { value: string | number | boolean; lineNo: number }>>,
+    entity: string,
+    column: string,
+    key: string,
+    value: string | number | boolean,
+    lineNo: number
+  ): void {
+    const id = `${entity}.${column}`;
+    const props = values.get(id) ?? new Map();
+    props.set(key, { value, lineNo });
+    values.set(id, props);
+  }
 
   private checkIndexDirectives(): void {
     const entityNames = new Set(this.model.entities.map((e) => e.name));
@@ -4536,6 +4710,9 @@ export function checkSource(source: string): CheckResult {
 
 /** Issues the fixer.ts can repair automatically. */
 export const AUTO_FIXABLE_CODES = new Set([
+  "EML603", // obscure: spelled as words or in the wrong case → the code
+  "EML604", // a field property declared twice → delete the earlier line
+  "EML606", // %%field … unique: → %%index … unique
   "EML117", // no PK → add string id PK
   "EML421", // no initial state → add [*] --> firstState
   "EML422", // no terminal state → add lastState --> [*]

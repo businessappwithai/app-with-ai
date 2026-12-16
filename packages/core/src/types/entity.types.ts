@@ -59,6 +59,14 @@ export interface EntityAttribute {
   computedExpression?: string;
   /** A rollup, resolved: the child it reads and the column linking it here. */
   rollup?: AttributeRollup;
+  /**
+   * Application Dictionary properties from `%%field <E>.<c> <key>: <value>` —
+   * default:, min:, max:, length:, updatable: (sys_column) and obscure:,
+   * encrypted:, lines:, width:, grid:, sort:, heading:, labelless:, active:
+   * (sys_field). Keyed by the `%%field` key, already read and typed by
+   * common/language/field-properties.ts; a value that did not read is absent.
+   */
+  fieldProperties?: Record<string, string | number | boolean>;
 }
 
 /** A rollup with its child entity and link column resolved by the parser. */

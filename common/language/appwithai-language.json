@@ -461,6 +461,27 @@
         "EML197": "error - a %%rule on the entity or a %%report reading its table names the computed column, which the server never sees."
       }
     },
+    "fieldProperties": {
+      "description": "The `%%field` keys that set one Application Dictionary property of a column (sys_column) or of the field that places it on the entity's screen (sys_field). language/field-properties.ts is the one reading: the checker, the fixer and the generator all call it. Every key lands in a column the generated application reads; a property the runtime ignores is not offered. One key per line. A key declared twice for one column: the later wins (EML604, auto-fixed by deleting the earlier).",
+      "keys": {
+        "default": "sys_column.default_value. A literal, Y/N for a boolean, or a context variable such as @#Date@. Filled by the form on create and by the API's create. Must be a value the column accepts: one of its bound enum's values, a number within min/max for a number (EML602).",
+        "min": "sys_column.value_min. A number (EML145). The API refuses a smaller value with 400; the form's number input carries it. Only on int/decimal columns (EML607).",
+        "max": "sys_column.value_max. As min:. min above max is EML601.",
+        "length": "sys_column.field_length. A whole number above zero; the API refuses longer text. Only on text (EML607).",
+        "updatable": "sys_column.is_updateable. false: written on create, refused on every later change.",
+        "obscure": "sys_field.obscure_type. 904 (digits but the last 4), 944 (digits but the first and last 4), A04 (everything but the last 4), A44 (everything but the first and last 4). Masked in view mode and in the list, never while typing. Words such as last4 are rewritten to the code (EML603). Only on text (EML607).",
+        "encrypted": "sys_field.is_encrypted. true: a password input, masked in view and in the list.",
+        "lines": "sys_field.num_lines. A text field drawn that many lines tall.",
+        "width": "sys_field.display_length. The input's and the list column's width, in characters.",
+        "grid": "sys_field.is_displayed_grid. shown or hidden: whether the column is a column of the entity's list.",
+        "sort": "sys_field.sort_no. A whole number other than zero: the list's default order, smallest magnitude first, negative descending. Below a window's order: (see %%window), above the seeded updated_at DESC.",
+        "heading": "sys_field.is_heading. true: drawn as a heading with no input.",
+        "labelless": "sys_field.is_field_only. true: the input has no visible label (still read out).",
+        "active": "sys_field.is_active. false: on no form and in no list; the column keeps its data."
+      },
+      "checkerCodes": "EML600 a value the key cannot take (error); EML601 min above max; EML602 a default the column refuses; EML603 a mask written as words (auto-fixed); EML604 a key declared twice (auto-fixed); EML605 a screen property on the primary key; EML606 unique: (auto-fixed to %%index); EML607 a property on a column of the wrong type.",
+      "layers": "Column properties hold wherever the column is shown; field properties belong to the one screen the entity's tab draws. The field's own Default Value wins over the column's in the runtime; the language writes default: to the column, so every screen agrees."
+    },
     "optimisticLocking": {
       "description": "Every generated stack refuses a save made against a record version someone else has already moved past, instead of letting the second save silently overwrite the first. It rides on the managed `version` column, so a model declares nothing to get it.",
       "contract": {
@@ -1308,9 +1329,10 @@
         "form": "%%field <Entity>.<attr> <key>: <value>",
         "status": "compiled",
         "consumedBy": [
-          "packages/generator/src/parsers/mermaid.parser.ts (the `enum:`, `help:`, `display:`, `readonly:`, `mandatory:`, `rollup:` and `calculated:` keys; the other keys are reserved)"
+          "packages/generator/src/parsers/mermaid.parser.ts (the `enum:`, `help:`, `display:`, `readonly:`, `mandatory:`, `rollup:` and `calculated:` keys, and every field property through language/field-properties.ts; `ui:` and `format:` are reserved)",
+          "language/checker.ts (EML140-EML145, EML156-EML159, EML180-EML197, EML600-EML607)"
         ],
-        "purpose": "Extended field metadata: enum reference, help text, Compiere field logic (display:, readonly:, mandatory: - see applicationDictionary.fieldLogic) and computed fields (rollup:, calculated: - see applicationDictionary.computedFields), all compiled; ui control, default value, min/max and format are reserved.",
+        "purpose": "Extended field metadata: enum reference, help text, Compiere field logic (display:, readonly:, mandatory: - see applicationDictionary.fieldLogic), computed fields (rollup:, calculated: - see applicationDictionary.computedFields) and the field properties (default:, min:, max:, length:, updatable:, obscure:, encrypted:, lines:, width:, grid:, sort:, heading:, labelless:, active: - see applicationDictionary.fieldProperties), all compiled. One key per line; the value runs to the end of the line. ui: and format: are reserved. unique: is not a field property: it is rewritten as the %%index it means (EML606).",
         "examples": [
           "%%field Order.status enum: OrderStatus",
           "%%field Contact.account_id help: The company this person works for. Leave empty for a personal contact.",
@@ -1320,7 +1342,12 @@
           "%%field Order.subtotal rollup: sum(OrderLine.line_amount)",
           "%%field OrderLine.line_amount calculated: round(@quantity@ * @unit_price@, 2)",
           "%%field Product.price min: 0",
-          "%%field User.email unique: true"
+          "%%field Product.price max: 100000",
+          "%%field Admission.admitted_on default: @#Date@",
+          "%%field Patient.national_id obscure: A04",
+          "%%field Admission.notes lines: 4",
+          "%%field Admission.admitted_on sort: -1",
+          "%%field Patient.internal_ref grid: hidden"
         ]
       },
       {
@@ -1712,7 +1739,7 @@
       "workflows": "%%hook directives in both forms (all 13 hook types), stateDiagram-v2 state machines, and %%workflow kind: saga with its %%step and %%loop directives. All three forms are compiled and seeded; the automation dialect is the same saga machinery authored through the builder.",
       "help": "%%field <Entity>.<column> help: and %%entity <Name> help: (or description:). Both are compiled: the parser hangs the text on the attribute and the entity, the dictionary generator writes it to sys_column.description and sys_table.description, and the generated application shows it under the field and beside the table. It has a second consumer: packages/generator/src/manual/index.ts renders manual.html from the same parsed model, where this text is the entire 'what it is for' column \u2014 a field with no help prints a dash there. Write help on every entity and every column, and write domain knowledge rather than the name again: EML151, EML152 and EML153 report the three ways a model fails to. See applicationDictionary.helpText. Fully compiled.",
       "validated": "%%rule and %%trigger, and the %%entity keys other than help:/description:. No compiler reads these yet, but language/checker.ts enforces their syntax and cross-references, so a malformed one fails validation instead of being silently dropped.",
-      "reserved": "The %%field keys other than enum:, help:, display:, readonly:, mandatory:, rollup: and calculated:. Renderer-safe and documented, with no reader. Writing one is legal and inert.",
+      "reserved": "The %%field keys ui: and format:. Renderer-safe and documented, with no reader. Writing one is legal and inert.",
       "access": "%%rbac on CRUD operations. Compiled to sys_access_grant (kind: op) and enforced by the generated EntityAccessGuard (backend, 403) and useUserAccess hook (frontend, hides/disables buttons). The admin UI provides a 3-tier Access Control model for runtime management: Access Controls group entities, roles are assigned to groups, and changes sync to sys_access_grant. Read per user through the sys_user_capability view, cached by CapabilityService with TTL. A state transition is not a grantable operation: the state field is system-managed."
     },
     "validationRules": [
@@ -1746,7 +1773,8 @@
       "EML200-EML299": "Hooks, guards, triggers, workflows and rules as declared by directives.",
       "EML300-EML399": "Business-rule flowcharts.",
       "EML400-EML449": "Workflow sections: hook, state and saga.",
-      "EML500-EML599": "Cross-section consistency."
+      "EML500-EML599": "Cross-section consistency.",
+      "EML600-EML699": "The rest of the Application Dictionary and the application's own settings: field properties (EML600-EML607), %%tab and %%window (EML620-EML639), enum labels, %%role and %%access-control (EML640-EML659), %%config (EML660-EML679), and the compiled %%trigger (EML680-EML699)."
     },
     "autoFixable": {
       "EML001": "Missing %%meta name - inserts one derived from the first entity.",
@@ -1761,7 +1789,10 @@
       "EML287": "Rule condition names a camelCase identifier - rewrites it as the snake_case column.",
       "EML421": "State workflow has no initial transition - inserts `[*] --> <firstState>`.",
       "EML422": "State workflow has no terminal state - appends `<lastState> --> [*]`.",
-      "EML512": "A move rule or saga an action button replaces - removes the section and rewrites the stock help on its <state>_at columns."
+      "EML512": "A move rule or saga an action button replaces - removes the section and rewrites the stock help on its <state>_at columns.",
+      "EML603": "obscure: written as words or in the wrong case - rewrites it as the mask's code.",
+      "EML604": "A field property declared twice for one column - deletes the earlier line, which the later already overrode.",
+      "EML606": "%%field <E>.<c> unique: - rewrites it as %%index <E>(<c>) unique."
     },
     "note": "language/checker.ts AUTO_FIXABLE_CODES and the fixer's dispatch table must list the same codes; a code in one and not the other is either a fix that never runs or a promise the fixer cannot keep."
   }

@@ -36,6 +36,9 @@
  *           shown read-only in the form's header); a section left empty goes too
  *   EML512  A move rule or saga an action button replaces → remove the section,
  *           and rewrite the stock help on the <state>_at columns it left behind
+ *   EML603  obscure: spelled as words or in the wrong case → the mask's code
+ *   EML604  A field property declared twice → delete the earlier line
+ *   EML606  %%field … unique: → %%index <Entity>(<column>) unique
  *
  * All other codes are reported but left for the developer to fix manually.
  */
@@ -44,6 +47,7 @@ import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "
 import path from "node:path";
 import { isPersonRoleColumn } from "./checker";
 import { rewriteStockHelp, sectionSpan } from "./move-facts";
+import { normalizeObscure } from "./field-properties";
 import { formatRows, parseRows } from "./sections";
 
 // ---------------------------------------------------------------------------
@@ -169,10 +173,86 @@ function applyFix(lines: string[], issue: Issue): FixResult {
       return fixPlacedStateField(lines, issue, base);
     case "EML512":
       return fixRetiredMove(lines, issue, base);
+    case "EML603":
+      return fixObscureSpelling(lines, issue, base);
+    case "EML604":
+      return fixDuplicateFieldProperty(lines, issue, base);
+    case "EML606":
+      return fixUniqueField(lines, issue, base);
     default:
       base.description = `No auto-fix strategy for ${issue.code}.`;
       return base;
   }
+}
+
+// ---------------------------------------------------------------------------
+// Fix: EML603, EML604, EML606 — field properties (language/field-properties.ts)
+// ---------------------------------------------------------------------------
+
+function fieldLineAt(lines: string[], issue: Issue, base: FixResult): number {
+  const index = issue.line ? issue.line - 1 : -1;
+  if (index < 0 || index >= lines.length || !/^\s*%%field\b/.test(lines[index] ?? "")) {
+    base.description = `${issue.code}: line ${issue.line ?? "?"} is not a %%field directive.`;
+    return -1;
+  }
+  return index;
+}
+
+/** EML603: `obscure: last4` → `obscure: A04`. */
+function fixObscureSpelling(lines: string[], issue: Issue, base: FixResult): FixResult {
+  const index = fieldLineAt(lines, issue, base);
+  if (index < 0) return base;
+  const before = lines[index] ?? "";
+  const match = before.match(/^(\s*%%field\s+\w+\.\w+\s+obscure\s*:\s*)(.+?)\s*$/);
+  const code = match?.[2] ? normalizeObscure(match[2]) : undefined;
+  if (!match?.[1] || !code) {
+    base.description = "EML603: the mask is not one this fixer recognises.";
+    return base;
+  }
+  const after = `${match[1]}${code}`;
+  lines[index] = after;
+  base.applied = true;
+  base.description = `obscure: written as its code, ${code}.`;
+  base.changes.push({ lineNo: index + 1, before, after, action: "replace" });
+  return base;
+}
+
+/** EML604: the earlier of two declarations of one property is dead — delete it. */
+function fixDuplicateFieldProperty(lines: string[], issue: Issue, base: FixResult): FixResult {
+  const index = fieldLineAt(lines, issue, base);
+  if (index < 0) return base;
+  const before = lines[index] ?? "";
+  lines.splice(index, 1);
+  base.applied = true;
+  base.description = "Deleted the earlier declaration; the later one already won.";
+  base.changes.push({ lineNo: index + 1, before, after: "", action: "delete" });
+  return base;
+}
+
+/** EML606: `%%field E.c unique: true` → `%%index E(c) unique` (false: deleted). */
+function fixUniqueField(lines: string[], issue: Issue, base: FixResult): FixResult {
+  const index = fieldLineAt(lines, issue, base);
+  if (index < 0) return base;
+  const before = lines[index] ?? "";
+  const match = before.match(/^(\s*)%%field\s+(\w+)\.(\w+)\s+unique\s*:\s*(\S+)/);
+  if (!match?.[2] || !match[3]) {
+    base.description = "EML606: could not read the line.";
+    return base;
+  }
+  const wanted = /^(true|yes|y)$/i.test(match[4] ?? "");
+  const indexLine = `${match[1] ?? ""}%%index ${match[2]}(${match[3]}) unique`;
+  const exists = lines.some((line) => line.trim() === indexLine.trim());
+  if (wanted && !exists) {
+    lines[index] = indexLine;
+    base.changes.push({ lineNo: index + 1, before, after: indexLine, action: "replace" });
+    base.description = `Rewritten as ${indexLine.trim()}.`;
+  } else {
+    lines.splice(index, 1);
+    base.changes.push({ lineNo: index + 1, before, after: "", action: "delete" });
+    base.description = wanted ? "The unique index is already declared; deleted the line." : "unique: false says nothing; deleted the line.";
+  }
+  base.applied = true;
+  return base;
 }
 
 // ---------------------------------------------------------------------------
@@ -992,6 +1072,9 @@ ${c.bold("AUTO-FIXABLE CODES")}
   EML174   a %%section row of three or more → split it into rows of two
   EML175   a column placed in two %%section rows → remove the later one
   EML178   the state field placed in a %%section row → remove it from the row
+  EML603   obscure: spelled as words → the mask's code
+  EML604   a field property declared twice → delete the earlier line
+  EML606   %%field … unique: → %%index … unique
   EML512   a move rule or saga a button replaces → remove it
   EML117   No primary key → insert  string id PK  as first attribute
   EML421   State workflow: no [*]→First transition → insert it

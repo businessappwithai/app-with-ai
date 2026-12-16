@@ -31,6 +31,7 @@ import type {
 import { snakeCase } from "@appwithai/core/utils";
 import { getCardinalityKind, getDefaultType, getTypeMap } from "./language-maps";
 import { parseFormula, parseRollup } from "../../../../common/language/field-compute";
+import { collectFieldProperties } from "../../../../common/language/field-properties";
 
 type FieldLogicKey = "display" | "readonly" | "mandatory";
 
@@ -248,6 +249,7 @@ export class MermaidParser {
     this.attachIdentifiers(entities, entityIdentifiers);
     this.attachParents(entities, entityParents);
     this.attachComputed(entities, fieldComputed);
+    this.attachFieldProperties(entities, normalizedContent);
     const enums = this.attachEnums(entities, declaredEnums, enumBindings);
 
     return { entities, relationships, enums };
@@ -563,6 +565,32 @@ export class MermaidParser {
       attribute.required = false;
       attribute.unique = false;
       delete attribute.default;
+    }
+  }
+
+  /**
+   * `%%field <E>.<c> <property>: <value>` — the dictionary properties
+   * (common/language/field-properties.ts is the one reading). An unknown column
+   * is EML142, a value that does not read EML600: both are left out, so the
+   * column is generated as it was before.
+   */
+  private attachFieldProperties(entities: Entity[], source: string): void {
+    for (const [id, props] of collectFieldProperties(source)) {
+      const [name, column] = id.split(".");
+      const entity = entities.find((candidate) => candidate.name === name);
+      const attribute = entity?.attributes.find((candidate) => candidate.name === column);
+      if (!entity || !attribute) continue;
+      const kept = { ...props };
+      // The key is on no screen: a screen property there is EML605, dropped.
+      if (attribute.name === entity.primaryKey) {
+        for (const key of ["obscure", "encrypted", "lines", "width", "grid", "sort", "heading", "labelless", "active"]) {
+          delete kept[key];
+        }
+      }
+      const entries = Object.entries(kept).filter(
+        (entry): entry is [string, string | number | boolean] => entry[1] !== undefined
+      );
+      if (entries.length > 0) attribute.fieldProperties = Object.fromEntries(entries);
     }
   }
 

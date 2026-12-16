@@ -331,6 +331,14 @@ function FieldConstraints({ field, charCount }: { field: FieldMetadata; charCoun
   if (field.sys_reference_id === REFERENCE_TYPE.PASSWORD) {
     hints.push("min 6");
   }
+  // `%%field <E>.<c> min: | max:` — the range the API holds the value to.
+  if (field.value_min != null && field.value_max != null) {
+    hints.push(`${field.value_min}–${field.value_max}`);
+  } else if (field.value_min != null) {
+    hints.push(`≥ ${field.value_min}`);
+  } else if (field.value_max != null) {
+    hints.push(`≤ ${field.value_max}`);
+  }
 
   if (hints.length === 0 && charCount === undefined) return null;
 
@@ -405,6 +413,15 @@ function FieldRenderer({
             value.length > field.field_length
           ) {
             return `${fieldLabel} must be at most ${field.field_length} characters`;
+          }
+          if (value !== "" && value !== null && value !== undefined) {
+            const n = Number(value);
+            if (Number.isFinite(n) && field.value_min != null && n < field.value_min) {
+              return `${fieldLabel} must be at least ${field.value_min}`;
+            }
+            if (Number.isFinite(n) && field.value_max != null && n > field.value_max) {
+              return `${fieldLabel} must be at most ${field.value_max}`;
+            }
           }
           return undefined;
         },
@@ -748,6 +765,8 @@ function FieldRenderer({
                   name={field.column_name}
                   type="number"
                   step={field.sys_reference_id === REFERENCE_TYPE.AMOUNT ? "0.01" : "1"}
+                  min={field.value_min ?? undefined}
+                  max={field.value_max ?? undefined}
                   value={(currentValue as number) ?? ""}
                   onChange={(e) => fieldApi.handleChange(e.target.valueAsNumber || null)}
                   onBlur={fieldApi.handleBlur}

@@ -33,6 +33,7 @@ import {
   type SysWindow,
 } from "@appwithai/core/types";
 import { formLayoutFor } from "../parsers/section.parser";
+import { dictionaryValues } from "../../../../common/language/field-properties";
 
 export interface DictionaryGeneratorOptions {
   databaseType: "postgresql" | "mysql" | "sqlite";
@@ -202,6 +203,8 @@ export class DictionaryGenerator {
           is_active: true,
           created_by: this.config.createdBy,
           updated_by: this.config.createdBy,
+          /* `%%field <E>.<c> default: | min: | max: | length: | updatable:`. */
+          ...dictionaryValues(entity.attributes[_index]?.fieldProperties).column,
           _tempId: colId,
           _tableRef: tableId,
         };
@@ -292,6 +295,9 @@ export class DictionaryGenerator {
               ...(busAttrs[idx]?.computedKind === "rollup" ? { is_displayed_grid: false } : {}),
             }
           : {}),
+        /* `%%field <E>.<c> obscure: | encrypted: | lines: | width: | grid: |
+           sort: | heading: | labelless: | active:` — over the derivation. */
+        ...dictionaryValues(entity.attributes[idx]?.fieldProperties).field,
       }));
 
       /*
