@@ -876,6 +876,7 @@ erDiagram
 %%section entity: User; name: User workspace; help: Complete the operational facts used to route, fulfil, govern, and report this user without overwriting its history.; rows: name, email | business_unit_id, presence_status_id | user_type, status
 %%entity RoleAssignment help: A time-bounded grant connecting a user to a governed service role, optionally limited to one operating unit.
 %%entity RoleAssignment icon: BadgeCheck
+%%entity RoleAssignment identifier: user_id, business_unit_id
 %%field RoleAssignment.user_id help: The person receiving the role for the stated scope.
 %%field RoleAssignment.business_unit_id help: The operating unit that limits this assignment; blank means tenant-wide.
 %%field RoleAssignment.role_name enum: RoleName
@@ -1032,6 +1033,7 @@ erDiagram
 %%entity CaseComment help: A timestamped internal or customer-visible update forming the durable working history of a case.
 %%entity CaseComment icon: MessageCircleMore
 %%entity CaseComment parent: Case
+%%entity CaseComment identifier: case_id, author_id
 %%field CaseComment.case_id help: The service request whose chronological history includes this note.
 %%field CaseComment.author_id help: The user who recorded the note and is accountable for its accuracy.
 %%field CaseComment.body help: The substantive update, investigation detail, or customer communication retained in the timeline.
@@ -1040,6 +1042,7 @@ erDiagram
 %%entity CaseAttachment help: A protected file or image supplied as case evidence, diagnostic material, or proof of resolution.
 %%entity CaseAttachment icon: Paperclip
 %%entity CaseAttachment parent: Case
+%%entity CaseAttachment identifier: file_name
 %%field CaseAttachment.case_id help: The service request that gives this evidence its context and retention rule.
 %%field CaseAttachment.file_name help: The original document name displayed to agents and customers.
 %%field CaseAttachment.storage_url help: The protected object-store location from which authorised users retrieve the content.
@@ -1049,6 +1052,7 @@ erDiagram
 %%entity CaseParticipant help: A customer or workforce participant added to a case for collaboration, visibility, approval, or notifications.
 %%entity CaseParticipant icon: UsersRound
 %%entity CaseParticipant parent: Case
+%%entity CaseParticipant identifier: case_id, contact_id
 %%field CaseParticipant.case_id help: The service request on which this person collaborates or receives updates.
 %%field CaseParticipant.contact_id help: The external customer representative participating in the case.
 %%field CaseParticipant.user_id help: The internal employee or partner participating in the case.
@@ -1058,6 +1062,7 @@ erDiagram
 %%entity CaseMilestone help: A concrete SLA clock on one case, retaining its calculated deadline, pauses, completion, and breach outcome.
 %%entity CaseMilestone icon: ClockAlert
 %%entity CaseMilestone parent: Case
+%%entity CaseMilestone identifier: case_id, target_at
 %%field CaseMilestone.case_id help: The service request whose contractual clock is measured.
 %%field CaseMilestone.milestone_type enum: MilestoneType
 %%field CaseMilestone.milestone_type help: The promised event being measured, such as first response or resolution.
@@ -1078,6 +1083,7 @@ erDiagram
 %%section entity: KnowledgeArticle; name: KnowledgeArticle workspace; help: Complete the operational facts used to route, fulfil, govern, and report this knowledgearticle without overwriting its history.; rows: name, article_number | article_type, owner_id
 %%entity KnowledgeVersion help: An immutable language-specific revision of a knowledge article retained for approval, publication, rollback, and audit.
 %%entity KnowledgeVersion icon: FileClock
+%%entity KnowledgeVersion identifier: knowledge_article_id, version_number
 %%field KnowledgeVersion.knowledge_article_id help: The governed article whose historical content this version preserves.
 %%field KnowledgeVersion.version_number help: The increasing publication revision used to distinguish approved content over time.
 %%field KnowledgeVersion.summary help: The searchable abstract explaining the issue addressed and intended audience.
@@ -1131,6 +1137,7 @@ erDiagram
 %%entity SwarmMember help: A specialist invited to a swarm with an explicit expertise need and participation state.
 %%entity SwarmMember icon: UserRoundPlus
 %%entity SwarmMember parent: Swarm
+%%entity SwarmMember identifier: swarm_id, user_id
 %%field SwarmMember.swarm_id help: The temporary expert team receiving this contribution.
 %%field SwarmMember.user_id help: The specialist invited to contribute expertise or execute an action.
 %%field SwarmMember.expertise help: The capability or system knowledge for which this member was selected.
@@ -1149,6 +1156,7 @@ erDiagram
 %%section entity: Conversation; name: Conversation workspace; help: Complete the operational facts used to route, fulfil, govern, and report this conversation without overwriting its history.; rows: name, service_channel_id | contact_id, case_id | owner_id, status
 %%entity Message help: One inbound or outbound item in a service conversation, including sender, delivery outcome, and channel timing.
 %%entity Message icon: Send
+%%entity Message identifier: conversation_id, sent_at
 %%field Message.conversation_id help: The dialogue timeline to which this inbound or outbound item belongs.
 %%field Message.sender_type enum: SenderType
 %%field Message.sender_type help: Whether the sender is a customer, agent, bot, or external system.
@@ -1178,6 +1186,7 @@ erDiagram
 %%entity SurveyResponse help: A customer rating and comment linked to the service journey that triggered the invitation.
 %%entity SurveyResponse icon: SmilePlus
 %%entity SurveyResponse parent: Survey
+%%entity SurveyResponse identifier: survey_id, case_id
 %%field SurveyResponse.survey_id help: The questionnaire whose wording and scale govern this response.
 %%field SurveyResponse.case_id help: The resolved service request whose experience is being evaluated.
 %%field SurveyResponse.contact_id help: The customer participant who supplied the feedback when identified.
@@ -1221,6 +1230,7 @@ erDiagram
 %%entity WorkOrderLineItem help: An executable task, labour allowance, or part requirement inside a work order.
 %%entity WorkOrderLineItem icon: ListChecks
 %%entity WorkOrderLineItem parent: WorkOrder
+%%entity WorkOrderLineItem identifier: work_order_id, product_id
 %%field WorkOrderLineItem.work_order_id help: The field job whose executable task list contains this item.
 %%field WorkOrderLineItem.product_id help: The part or service product expected to be consumed or performed.
 %%field WorkOrderLineItem.instruction help: The technician-facing task, acceptance criteria, and safety notes.
@@ -1239,6 +1249,7 @@ erDiagram
 %%section entity: ServiceAppointment; name: ServiceAppointment workspace; help: Complete the operational facts used to route, fulfil, govern, and report this serviceappointment without overwriting its history.; rows: name, work_order_id | service_territory_id, window_start | window_end
 %%entity ResourceAssignment help: A capacity reservation linking a qualified field resource to one appointment and time interval.
 %%entity ResourceAssignment icon: CalendarCheck2
+%%entity ResourceAssignment identifier: service_appointment_id, service_resource_id
 %%field ResourceAssignment.service_appointment_id help: The visit receiving this scheduled resource.
 %%field ResourceAssignment.service_resource_id help: The technician, crew, or equipment allocated to fulfil the visit.
 %%field ResourceAssignment.assignment_role enum: AssignmentRole
@@ -1278,6 +1289,7 @@ erDiagram
 %%entity ProductRequestLine help: A requested service part and quantity inside a product request, including partial fulfilment.
 %%entity ProductRequestLine icon: PackageOpen
 %%entity ProductRequestLine parent: ProductRequest
+%%entity ProductRequestLine identifier: product_request_id, product_id
 %%field ProductRequestLine.product_request_id help: The parts request that owns this demanded line.
 %%field ProductRequestLine.product_id help: The service part required to fulfil the work.
 %%field ProductRequestLine.requested_quantity help: The quantity needed at the destination.
@@ -1297,6 +1309,7 @@ erDiagram
 %%entity ReturnOrderLine help: An authorised item inside a return order with quantity, serial context, inspection, and final disposition.
 %%entity ReturnOrderLine icon: PackageX
 %%entity ReturnOrderLine parent: ReturnOrder
+%%entity ReturnOrderLine identifier: return_order_id, product_id
 %%field ReturnOrderLine.return_order_id help: The return authorisation that owns this item.
 %%field ReturnOrderLine.product_id help: The catalogue item expected back.
 %%field ReturnOrderLine.asset_id help: The serialized installed item being returned when applicable.
@@ -1422,6 +1435,7 @@ erDiagram
 %%entity ContractLineItem help: A product, service, or asset coverage line inside a service contract, used to generate and validate entitlements.
 %%entity ContractLineItem icon: Rows3
 %%entity ContractLineItem parent: ServiceContract
+%%entity ContractLineItem identifier: service_contract_id, product_id
 %%field ContractLineItem.service_contract_id help: The commercial service agreement that owns this covered line.
 %%field ContractLineItem.product_id help: The product or service whose support is purchased.
 %%field ContractLineItem.asset_id help: The specific installed asset covered when the agreement is serialized.
@@ -1432,6 +1446,7 @@ erDiagram
 %%section entity: ContractLineItem; name: ContractLineItem workspace; help: Complete the operational facts used to route, fulfil, govern, and report this contractlineitem without overwriting its history.; rows: service_contract_id, product_id | asset_id, quantity | unit_price, start_date | end_date
 %%entity ContactRequest help: A customer request for a callback or assisted contact that enters routing before a full case or conversation exists.
 %%entity ContactRequest icon: PhoneCall
+%%entity ContactRequest parent: Contact
 %%field ContactRequest.name help: The concise business label agents use to find this record in lookups and lists.
 %%field ContactRequest.contact_id help: The customer requesting contact when identity is already known.
 %%field ContactRequest.service_channel_id help: The callback, web, or messaging entry point that received the request.
@@ -1463,6 +1478,7 @@ erDiagram
 %%entity SkillRequirement help: A required or relaxable skill on routed work, including the minimum proficiency and the wait before the requirement may be dropped.
 %%entity SkillRequirement icon: ListFilterPlus
 %%entity SkillRequirement parent: RoutingConfiguration
+%%entity SkillRequirement identifier: routing_configuration_id, skill_id
 %%field SkillRequirement.routing_configuration_id help: The routing strategy whose work requires this capability.
 %%field SkillRequirement.skill_id help: The capability an eligible worker must hold.
 %%field SkillRequirement.minimum_level help: The lowest verified proficiency accepted for assignment.
@@ -1472,6 +1488,7 @@ erDiagram
 %%entity ServiceResourceSkill help: A verified technician capability with proficiency and expiry, used to prevent assignments that are unsafe or unqualified.
 %%entity ServiceResourceSkill icon: Award
 %%entity ServiceResourceSkill parent: ServiceResource
+%%entity ServiceResourceSkill identifier: service_resource_id, skill_id
 %%field ServiceResourceSkill.service_resource_id help: The technician or crew whose verified capability is recorded.
 %%field ServiceResourceSkill.skill_id help: The capability available for appointment matching and dispatch.
 %%field ServiceResourceSkill.skill_level help: The verified proficiency used against work requirements.
@@ -1502,6 +1519,7 @@ erDiagram
 %%entity VoiceCallRecording help: A protected call recording with consent, classification, retention, and quality-review context.
 %%entity VoiceCallRecording icon: MicVocal
 %%entity VoiceCallRecording parent: VoiceCall
+%%entity VoiceCallRecording identifier: voice_call_id, classification
 %%field VoiceCallRecording.voice_call_id help: The call whose authorised audio is retained.
 %%field VoiceCallRecording.recording_url help: The protected media location subject to regional access and retention rules.
 %%field VoiceCallRecording.duration_seconds help: The playable recording duration available for quality and compliance review.
@@ -1513,6 +1531,7 @@ erDiagram
 %%entity CaseArticle help: A traceable link between a case and knowledge, proving which answer was suggested, shared, and useful.
 %%entity CaseArticle icon: BookMarked
 %%entity CaseArticle parent: Case
+%%entity CaseArticle identifier: case_id, knowledge_article_id
 %%field CaseArticle.case_id help: The service case where this knowledge was recommended or used.
 %%field CaseArticle.knowledge_article_id help: The governed answer linked to the case outcome.
 %%field CaseArticle.helpful help: Whether the article contributed to diagnosis or resolution according to the agent or customer.
@@ -1530,6 +1549,7 @@ erDiagram
 %%entity ArticleCategory help: A version-specific assignment connecting approved knowledge content to a governed taxonomy category.
 %%entity ArticleCategory icon: Tag
 %%entity ArticleCategory parent: KnowledgeVersion
+%%entity ArticleCategory identifier: knowledge_version_id, data_category_id
 %%field ArticleCategory.knowledge_version_id help: The article revision whose audience and discovery are classified.
 %%field ArticleCategory.data_category_id help: The governed taxonomy node assigned to the revision.
 %%field ArticleCategory.primary_category help: When enabled, this category is the main navigation and reporting classification.
@@ -1557,6 +1577,7 @@ erDiagram
 %%section entity: ApprovalRequest; name: ApprovalRequest workspace; help: Complete the operational facts used to route, fulfil, govern, and report this approvalrequest without overwriting its history.; rows: name, change_request_id | return_order_id, approved_by_id | approval_type, status | decision_reason
 %%entity ConfigurationItem help: A governed component in the service configuration graph used for dependency, impact, incident, and change analysis.
 %%entity ConfigurationItem icon: ServerCog
+%%entity ConfigurationItem parent: Asset
 %%field ConfigurationItem.name help: The concise business label agents use to find this record in lookups and lists.
 %%field ConfigurationItem.asset_id help: The customer or enterprise asset represented by this configuration record.
 %%field ConfigurationItem.configuration_type enum: ConfigurationType
@@ -1593,6 +1614,7 @@ erDiagram
 %%entity SurveyQuestion help: A versioned feedback prompt with response type, requiredness, order, and scoring intent.
 %%entity SurveyQuestion icon: MessageSquareQuote
 %%entity SurveyQuestion parent: Survey
+%%entity SurveyQuestion identifier: prompt
 %%field SurveyQuestion.survey_id help: The questionnaire whose respondent journey includes this question.
 %%field SurveyQuestion.prompt help: The approved customer-facing wording shown without agent reinterpretation.
 %%field SurveyQuestion.question_type enum: QuestionType
@@ -1602,6 +1624,7 @@ erDiagram
 %%section entity: SurveyQuestion; name: SurveyQuestion workspace; help: Complete the operational facts used to route, fulfil, govern, and report this surveyquestion without overwriting its history.; rows: survey_id, prompt | question_type, required | display_order
 %%entity SurveyInvitation help: A unique customer survey invitation tied to a journey trigger, recipient, expiry, delivery, and completion outcome.
 %%entity SurveyInvitation icon: MailPlus
+%%entity SurveyInvitation parent: Survey
 %%field SurveyInvitation.name help: The concise business label agents use to find this record in lookups and lists.
 %%field SurveyInvitation.survey_id help: The approved questionnaire sent to the customer.
 %%field SurveyInvitation.contact_id help: The customer invited to respond.
@@ -1614,13 +1637,13 @@ erDiagram
 %%category name: Customer; description: Customer records used by authorised service teams.; icon: Users; color: #0ea5e9; entities: Account, Contact, Address
 %%category name: Asset; description: Asset records used by authorised service teams.; icon: Wrench; color: #0ea5e9; entities: Product, Asset, Warranty
 %%category name: Entitlement; description: Entitlement records used by authorised service teams.; icon: ShieldCheck; color: #0ea5e9; entities: ServiceContract, Entitlement, MilestonePolicy
-%%category name: Omnichannel; description: Omnichannel records used by authorised service teams.; icon: ChartNoAxesCombined; color: #0ea5e9; entities: ServiceChannel, Queue, PresenceStatus, RoutingConfiguration, ContactRequest, AgentWork, Skill
+%%category name: Omnichannel; description: Omnichannel records used by authorised service teams.; icon: ChartNoAxesCombined; color: #0ea5e9; entities: ServiceChannel, Queue, PresenceStatus, RoutingConfiguration, AgentWork, Skill
 %%category name: Case Management; description: Case Management records used by authorised service teams.; icon: Layers3; color: #0ea5e9; entities: Case
 %%category name: Knowledge; description: Knowledge records used by authorised service teams.; icon: Users; color: #0ea5e9; entities: KnowledgeArticle, KnowledgeVersion, DataCategory
-%%category name: IT Service; description: IT Service records used by authorised service teams.; icon: Wrench; color: #0ea5e9; entities: Incident, Problem, ChangeRequest, ConfigurationItem, ServiceRequest, Release
+%%category name: IT Service; description: IT Service records used by authorised service teams.; icon: Wrench; color: #0ea5e9; entities: Incident, Problem, ChangeRequest, ServiceRequest, Release
 %%category name: Collaboration; description: Collaboration records used by authorised service teams.; icon: ShieldCheck; color: #0ea5e9; entities: Swarm
 %%category name: Digital Engagement; description: Digital Engagement records used by authorised service teams.; icon: ChartNoAxesCombined; color: #0ea5e9; entities: Conversation, Message, BotSession, EmailMessage, VoiceCall
-%%category name: Feedback; description: Feedback records used by authorised service teams.; icon: Layers3; color: #0ea5e9; entities: Survey, SurveyInvitation
+%%category name: Feedback; description: Feedback records used by authorised service teams.; icon: Layers3; color: #0ea5e9; entities: Survey
 %%category name: Field Service; description: Field Service records used by authorised service teams.; icon: Users; color: #0ea5e9; entities: ServiceTerritory, ServiceResource, WorkOrder, ServiceAppointment, ResourceAssignment, WorkType
 %%category name: Inventory; description: Inventory records used by authorised service teams.; icon: Wrench; color: #0ea5e9; entities: Location, ProductRequest
 %%category name: Returns; description: Returns records used by authorised service teams.; icon: ShieldCheck; color: #0ea5e9; entities: ReturnOrder
@@ -1847,27 +1870,27 @@ erDiagram
 stateDiagram-v2
   [*] --> new
   new --> assigned : assign
-%%rbac role:service_agent|service_manager|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on Case.assign
+%%rbac role:service_agent|service_manager on Case.assign
   assigned --> in_progress : start
-%%rbac role:service_agent|service_manager|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on Case.start
+%%rbac role:service_agent|service_manager on Case.start
   in_progress --> waiting_customer : await_customer
-%%rbac role:service_agent|service_manager|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on Case.await_customer
+%%rbac role:service_agent|service_manager on Case.await_customer
   waiting_customer --> in_progress : customer_replied
-%%rbac role:service_agent|service_manager|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on Case.customer_replied
+%%rbac role:service_agent|service_manager on Case.customer_replied
   in_progress --> waiting_internal : await_internal
-%%rbac role:service_agent|service_manager|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on Case.await_internal
+%%rbac role:service_agent|service_manager on Case.await_internal
   waiting_internal --> in_progress : internal_replied
-%%rbac role:service_agent|service_manager|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on Case.internal_replied
+%%rbac role:service_agent|service_manager on Case.internal_replied
   in_progress --> resolved : resolve
-%%rbac role:service_agent|service_manager|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on Case.resolve
+%%rbac role:service_agent|service_manager on Case.resolve
   resolved --> closed : close
-%%rbac role:service_agent|service_manager|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on Case.close
+%%rbac role:service_manager on Case.close
   closed --> reopened : reopen
-%%rbac role:service_agent|service_manager|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on Case.reopen
+%%rbac role:service_manager on Case.reopen
   reopened --> in_progress : resume
-%%rbac role:service_agent|service_manager|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on Case.resume
+%%rbac role:service_agent|service_manager on Case.resume
   new --> cancelled : cancel
-%%rbac role:service_agent|service_manager|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on Case.cancel
+%%rbac role:service_manager on Case.cancel
   closed --> [*]
   cancelled --> [*]
 %%meta name: Incident Lifecycle
@@ -1876,19 +1899,21 @@ stateDiagram-v2
 stateDiagram-v2
   [*] --> detected
   detected --> triaged : triage
-%%rbac role:service_agent|service_manager|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on Incident.triage
+%%rbac role:incident_manager|service_agent on Incident.triage
   triaged --> investigating : investigate
-%%rbac role:service_agent|service_manager|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on Incident.investigate
+%%rbac role:incident_manager|service_agent on Incident.investigate
   investigating --> mitigating : mitigate
-%%rbac role:service_agent|service_manager|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on Incident.mitigate
+%%rbac role:incident_manager|service_agent on Incident.mitigate
   mitigating --> monitoring : monitor
-%%rbac role:service_agent|service_manager|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on Incident.monitor
+%%rbac role:incident_manager|service_agent on Incident.monitor
   monitoring --> restored : restore
-%%rbac role:service_agent|service_manager|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on Incident.restore
+  monitoring --> investigating : reinvestigate
+%%rbac role:incident_manager|service_agent on Incident.reinvestigate
+%%rbac role:incident_manager|service_agent on Incident.restore
   restored --> review : review
-%%rbac role:service_agent|service_manager|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on Incident.review
+%%rbac role:incident_manager on Incident.review
   review --> closed : close
-%%rbac role:service_agent|service_manager|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on Incident.close
+%%rbac role:incident_manager on Incident.close
   closed --> [*]
 %%meta name: ChangeRequest Lifecycle
 %%meta kind: workflow
@@ -1896,23 +1921,23 @@ stateDiagram-v2
 stateDiagram-v2
   [*] --> draft
   draft --> assessment : submit
-%%rbac role:service_agent|service_manager|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on ChangeRequest.submit
+%%rbac role:change_manager|service_manager on ChangeRequest.submit
   assessment --> approval : assess
-%%rbac role:service_agent|service_manager|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on ChangeRequest.assess
+%%rbac role:change_manager|service_manager on ChangeRequest.assess
   approval --> scheduled : approve
-%%rbac role:service_agent|service_manager|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on ChangeRequest.approve
+%%rbac role:change_manager on ChangeRequest.approve
   scheduled --> implementing : implement
-%%rbac role:service_agent|service_manager|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on ChangeRequest.implement
+%%rbac role:change_manager|service_manager on ChangeRequest.implement
   implementing --> validating : validate
-%%rbac role:service_agent|service_manager|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on ChangeRequest.validate
+%%rbac role:change_manager|service_manager on ChangeRequest.validate
   validating --> completed : complete
-%%rbac role:service_agent|service_manager|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on ChangeRequest.complete
+%%rbac role:change_manager|service_manager on ChangeRequest.complete
   implementing --> failed : fail
-%%rbac role:service_agent|service_manager|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on ChangeRequest.fail
+%%rbac role:change_manager on ChangeRequest.fail
   failed --> rolled_back : rollback
-%%rbac role:service_agent|service_manager|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on ChangeRequest.rollback
+%%rbac role:change_manager on ChangeRequest.rollback
   draft --> cancelled : cancel
-%%rbac role:service_agent|service_manager|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on ChangeRequest.cancel
+%%rbac role:change_manager on ChangeRequest.cancel
   completed --> [*]
   rolled_back --> [*]
   cancelled --> [*]
@@ -1922,17 +1947,17 @@ stateDiagram-v2
 stateDiagram-v2
   [*] --> draft
   draft --> review : submit
-%%rbac role:service_agent|service_manager|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on KnowledgeArticle.submit
+%%rbac role:knowledge_manager|service_agent on KnowledgeArticle.submit
   review --> approved : approve
-%%rbac role:service_agent|service_manager|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on KnowledgeArticle.approve
+%%rbac role:knowledge_manager on KnowledgeArticle.approve
   review --> rejected : reject
-%%rbac role:service_agent|service_manager|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on KnowledgeArticle.reject
+%%rbac role:knowledge_manager on KnowledgeArticle.reject
   rejected --> draft : revise
-%%rbac role:service_agent|service_manager|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on KnowledgeArticle.revise
+%%rbac role:knowledge_manager|service_agent on KnowledgeArticle.revise
   approved --> published : publish
-%%rbac role:service_agent|service_manager|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on KnowledgeArticle.publish
+%%rbac role:knowledge_manager on KnowledgeArticle.publish
   published --> retired : retire
-%%rbac role:service_agent|service_manager|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on KnowledgeArticle.retire
+%%rbac role:knowledge_manager on KnowledgeArticle.retire
   retired --> [*]
 %%meta name: WorkOrder Lifecycle
 %%meta kind: workflow
@@ -1940,19 +1965,19 @@ stateDiagram-v2
 stateDiagram-v2
   [*] --> draft
   draft --> planned : plan
-%%rbac role:service_agent|service_manager|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on WorkOrder.plan
+%%rbac role:dispatcher|workforce_manager on WorkOrder.plan
   planned --> scheduled : schedule
-%%rbac role:service_agent|service_manager|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on WorkOrder.schedule
+%%rbac role:dispatcher|workforce_manager on WorkOrder.schedule
   scheduled --> dispatched : dispatch
-%%rbac role:service_agent|service_manager|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on WorkOrder.dispatch
+%%rbac role:dispatcher|workforce_manager on WorkOrder.dispatch
   dispatched --> in_progress : start
-%%rbac role:service_agent|service_manager|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on WorkOrder.start
+%%rbac role:dispatcher|field_technician|workforce_manager on WorkOrder.start
   in_progress --> completed : complete
-%%rbac role:service_agent|service_manager|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on WorkOrder.complete
+%%rbac role:dispatcher|field_technician|workforce_manager on WorkOrder.complete
   completed --> closed : close
-%%rbac role:service_agent|service_manager|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on WorkOrder.close
+%%rbac role:dispatcher|workforce_manager on WorkOrder.close
   draft --> cancelled : cancel
-%%rbac role:service_agent|service_manager|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on WorkOrder.cancel
+%%rbac role:dispatcher|workforce_manager on WorkOrder.cancel
   closed --> [*]
   cancelled --> [*]
 %%meta name: ServiceAppointment Lifecycle
@@ -1961,19 +1986,19 @@ stateDiagram-v2
 stateDiagram-v2
   [*] --> requested
   requested --> scheduled : schedule
-%%rbac role:service_agent|service_manager|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on ServiceAppointment.schedule
+%%rbac role:dispatcher on ServiceAppointment.schedule
   scheduled --> dispatched : dispatch
-%%rbac role:service_agent|service_manager|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on ServiceAppointment.dispatch
+%%rbac role:dispatcher on ServiceAppointment.dispatch
   dispatched --> en_route : depart
-%%rbac role:service_agent|service_manager|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on ServiceAppointment.depart
+%%rbac role:dispatcher|field_technician on ServiceAppointment.depart
   en_route --> onsite : arrive
-%%rbac role:service_agent|service_manager|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on ServiceAppointment.arrive
+%%rbac role:dispatcher|field_technician on ServiceAppointment.arrive
   onsite --> completed : complete
-%%rbac role:service_agent|service_manager|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on ServiceAppointment.complete
+%%rbac role:dispatcher|field_technician on ServiceAppointment.complete
   onsite --> cannot_complete : cannot_complete
-%%rbac role:service_agent|service_manager|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on ServiceAppointment.cannot_complete
+%%rbac role:dispatcher|field_technician on ServiceAppointment.cannot_complete
   requested --> cancelled : cancel
-%%rbac role:service_agent|service_manager|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on ServiceAppointment.cancel
+%%rbac role:dispatcher on ServiceAppointment.cancel
   completed --> [*]
   cannot_complete --> [*]
   cancelled --> [*]
@@ -1983,19 +2008,19 @@ stateDiagram-v2
 stateDiagram-v2
   [*] --> draft
   draft --> submitted : submit
-%%rbac role:service_agent|service_manager|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on ProductRequest.submit
+%%rbac role:inventory_manager|dispatcher|field_technician on ProductRequest.submit
   submitted --> approved : approve
-%%rbac role:service_agent|service_manager|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on ProductRequest.approve
+%%rbac role:inventory_manager on ProductRequest.approve
   approved --> reserved : reserve
-%%rbac role:service_agent|service_manager|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on ProductRequest.reserve
+%%rbac role:inventory_manager|dispatcher|field_technician on ProductRequest.reserve
   reserved --> partially_fulfilled : partial
-%%rbac role:service_agent|service_manager|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on ProductRequest.partial
+%%rbac role:inventory_manager|dispatcher|field_technician on ProductRequest.partial
   partially_fulfilled --> fulfilled : fulfil
-%%rbac role:service_agent|service_manager|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on ProductRequest.fulfil
+%%rbac role:inventory_manager|dispatcher|field_technician on ProductRequest.fulfil
   reserved --> fulfilled : fulfil
-%%rbac role:service_agent|service_manager|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on ProductRequest.fulfil
+%%rbac role:inventory_manager|dispatcher|field_technician on ProductRequest.fulfil
   draft --> cancelled : cancel
-%%rbac role:service_agent|service_manager|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on ProductRequest.cancel
+%%rbac role:inventory_manager on ProductRequest.cancel
   fulfilled --> [*]
   cancelled --> [*]
 %%meta name: ReturnOrder Lifecycle
@@ -2004,19 +2029,19 @@ stateDiagram-v2
 stateDiagram-v2
   [*] --> requested
   requested --> authorised : authorise
-%%rbac role:service_agent|service_manager|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on ReturnOrder.authorise
+%%rbac role:inventory_manager on ReturnOrder.authorise
   authorised --> in_transit : ship
-%%rbac role:service_agent|service_manager|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on ReturnOrder.ship
+%%rbac role:inventory_manager|service_agent on ReturnOrder.ship
   in_transit --> received : receive
-%%rbac role:service_agent|service_manager|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on ReturnOrder.receive
+%%rbac role:inventory_manager|service_agent on ReturnOrder.receive
   received --> inspecting : inspect
-%%rbac role:service_agent|service_manager|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on ReturnOrder.inspect
+%%rbac role:inventory_manager|service_agent on ReturnOrder.inspect
   inspecting --> disposed : dispose
-%%rbac role:service_agent|service_manager|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on ReturnOrder.dispose
+%%rbac role:inventory_manager on ReturnOrder.dispose
   disposed --> closed : close
-%%rbac role:service_agent|service_manager|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on ReturnOrder.close
+%%rbac role:inventory_manager on ReturnOrder.close
   requested --> cancelled : cancel
-%%rbac role:service_agent|service_manager|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on ReturnOrder.cancel
+%%rbac role:inventory_manager on ReturnOrder.cancel
   closed --> [*]
   cancelled --> [*]
 %%meta name: Service Guardrails

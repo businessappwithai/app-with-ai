@@ -445,6 +445,23 @@ class CheckEngine {
     this.add({ severity: "error", code, message, ...opts });
   }
 
+  /**
+   * The enum bound to an entity's lifecycle column — `status`, else `state`, else
+   * `stage`, as `state-field.ts` chooses it — by `%%field <E>.<c> enum: <Enum>`.
+   */
+  private boundLifecycleEnum(entityName: string): string | undefined {
+    const entity = this.model.entities.find((e) => e.name === entityName);
+    const column = ["status", "state", "stage"].find((c) =>
+      entity?.attributes.some((a) => a.name === c)
+    );
+    if (!column) return undefined;
+    for (const { text } of this.src.findAll(/^\s*%%field\s+\w+\.\w+\s+enum\s*:/)) {
+      const m = text.trim().match(/^%%field\s+(\w+)\.(\w+)\s+enum\s*:\s*(\w+)/);
+      if (m?.[1] === entityName && m[2] === column) return m[3];
+    }
+    return undefined;
+  }
+
   private warn(
     code: string,
     message: string,
@@ -733,6 +750,39 @@ class CheckEngine {
             }
           );
         }
+      }
+
+      // EML104: the record's own key marked FK. The key names this record and
+      // references nothing; marked FK, the generator keeps it as an optional,
+      // unique column pointing back at the entity itself, beside the uuid `id` it
+      // adds, and every form offers it as a lookup of existing records.
+      if (attr.isPrimaryKey && attr.isForeignKey) {
+        this.warn(
+          "EML104",
+          `"${entity.name}.${attr.name}" is the primary key and is also marked FK.`,
+          {
+            line: attrLine,
+            hint: `A key references nothing. Declare  string id PK  — other entities still reach ${entity.name} through ${this.entityToFkName(entity.name)} FK and the relationship line.`,
+          }
+        );
+      }
+
+      // EML126: a required reference to the entity's own table. The first record
+      // has nothing to point at, so a required one can never be saved.
+      if (
+        attr.isForeignKey &&
+        !attr.isPrimaryKey &&
+        attr.required &&
+        (attr.name === this.entityToFkName(entity.name) || attr.name === "parent_id")
+      ) {
+        this.warn(
+          "EML126",
+          `"${entity.name}.${attr.name}" is a required reference to ${entity.name} itself, so the first ${entity.name} can never be saved.`,
+          {
+            line: attrLine,
+            hint: `Mark it OPTIONAL — empty at the top of the hierarchy:  string ${attr.name} FK OPTIONAL`,
+          }
+        );
       }
 
       // EML114: FK naming convention. The generator derives an FK's target from
@@ -4640,10 +4690,19 @@ class CheckEngine {
     if (wf.entity && namedStates.length > 0) {
       const stateSet = new Set(namedStates);
 
-      // Best overlap wins. A model may declare several enums, and the status
-      // enum is the one sharing the most values with this machine's states.
+      // The enum bound to the entity's lifecycle column is the machine's
+      // vocabulary. Only when nothing is bound does best overlap decide: two
+      // entities with the same five states would otherwise tie, and the first
+      // enum declared was reported against the other entity's machine.
       let candidate: { name: string; values: string[]; overlap: number } | undefined;
-      for (const em of this.model.enums) {
+      const boundName = this.boundLifecycleEnum(wf.entity);
+      const bound = boundName ? this.model.enums.find((em) => em.name === boundName) : undefined;
+      if (bound) {
+        const enumSet = new Set(bound.values);
+        const overlap = namedStates.filter((state) => enumSet.has(state)).length;
+        candidate = { name: bound.name, values: bound.values, overlap };
+      }
+      for (const em of bound ? [] : this.model.enums) {
         const enumSet = new Set(em.values);
         const overlap = namedStates.filter((state) => enumSet.has(state)).length;
         if (overlap > 0 && (!candidate || overlap > candidate.overlap)) {

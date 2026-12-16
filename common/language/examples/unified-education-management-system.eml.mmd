@@ -1732,6 +1732,7 @@ erDiagram
     %%index Person(tenant_id)
     %%entity ContactPointConsent help: Evidence of a constituent choosing whether they may be contacted through a specific channel. Withdrawal must prevent further optional outreach.
     %%entity ContactPointConsent icon: building-2
+    %%entity ContactPointConsent identifier: person_id, effective_on
     %%field ContactPointConsent.person_id help: Choose the verified person record used to authorize or reconcile this contactpointconsent action; do not paste an identifier from another institution.
     %%field ContactPointConsent.channel enum: ContactPointConsentChannelEnum
     %%field ContactPointConsent.channel help: Record the approved channel exactly as defined in the relevant contactpointconsent process; it is used for operational reconciliation and reporting.
@@ -1743,6 +1744,7 @@ erDiagram
     %%index ContactPointConsent(person_id)
     %%entity IdentityDocument help: Verified identity evidence provided by a constituent for admission or legal compliance. Store only necessary identifiers, restrict exposure and follow retention policy.
     %%entity IdentityDocument icon: building-2
+    %%entity IdentityDocument identifier: document_type, document_number
     %%field IdentityDocument.person_id help: Choose the verified person record used to authorize or reconcile this identitydocument action; do not paste an identifier from another institution.
     %%field IdentityDocument.document_type help: Record the approved document type exactly as defined in the relevant identitydocument process; it is used for operational reconciliation and reporting.
     %%field IdentityDocument.document_number help: Enter the institution-approved identifier for this identity document; retain the original value for reconciliation and external communication.
@@ -1752,6 +1754,8 @@ erDiagram
     %%index IdentityDocument(person_id)
     %%entity PersonRelationship help: Evidence of family, guardian, sponsor or other personal association. A relationship alone must not grant access to educational or medical records.
     %%entity PersonRelationship icon: building-2
+    %%entity PersonRelationship parent: Person
+    %%entity PersonRelationship identifier: related_person_code
     %%field PersonRelationship.person_id help: Choose the verified person record used to authorize or reconcile this personrelationship action; do not paste an identifier from another institution.
     %%field PersonRelationship.relationship_type enum: PersonRelationshipRelationshipTypeEnum
     %%field PersonRelationship.relationship_type help: Record the approved relationship type exactly as defined in the relevant personrelationship process; it is used for operational reconciliation and reporting.
@@ -1761,6 +1765,7 @@ erDiagram
     %%index PersonRelationship(person_id)
     %%entity ConstituentRole help: A person acting as student, staff, guardian or external partner for an institution. Multiple roles are allowed without duplicating personal identity.
     %%entity ConstituentRole icon: building-2
+    %%entity ConstituentRole identifier: person_id, institution_id
     %%field ConstituentRole.person_id help: Choose the verified person record used to authorize or reconcile this constituentrole action; do not paste an identifier from another institution.
     %%field ConstituentRole.institution_id help: Choose the verified institution record used to authorize or reconcile this constituentrole action; do not paste an identifier from another institution.
     %%field ConstituentRole.role_type enum: ConstituentRoleRoleTypeEnum
@@ -1783,6 +1788,7 @@ erDiagram
     %%index Employee(department_id)
     %%entity FacultyProfile help: Teaching and academic qualifications associated with a worker. Rank and credentials support teaching assignments and reviewer eligibility.
     %%entity FacultyProfile icon: building-2
+    %%entity FacultyProfile identifier: employee_id, academic_rank
     %%field FacultyProfile.employee_id help: Choose the verified employee record used to authorize or reconcile this facultyprofile action; do not paste an identifier from another institution.
     %%field FacultyProfile.academic_rank enum: FacultyProfileAcademicRankEnum
     %%field FacultyProfile.academic_rank help: Record the approved academic rank exactly as defined in the relevant facultyprofile process; it is used for operational reconciliation and reporting.
@@ -1793,6 +1799,7 @@ erDiagram
     %%index FacultyProfile(employee_id)
     %%entity AdvisorAssignment help: Records which employee advises a named student; preserve effective dates to explain who was responsible during an intervention.
     %%entity AdvisorAssignment icon: building-2
+    %%entity AdvisorAssignment identifier: person_id, employee_id
     %%field AdvisorAssignment.person_id help: Choose the verified person record used to authorize or reconcile this advisorassignment action; do not paste an identifier from another institution.
     %%field AdvisorAssignment.employee_id help: Choose the verified employee record used to authorize or reconcile this advisorassignment action; do not paste an identifier from another institution.
     %%field AdvisorAssignment.starts_on help: Use the effective calendar date for starts on; registration, entitlement, audit or reporting cutoffs depend on its accuracy.
@@ -1813,6 +1820,7 @@ erDiagram
     %%index RecruitmentCampaign(institution_id)
     %%entity Lead help: Potential learner identified through recruitment before an admission application exists. Record consent and contacts without treating interest as enrollment.
     %%entity Lead icon: clipboard-check
+    %%entity Lead identifier: person_id, recruitment_campaign_id
     %%field Lead.person_id help: Choose the verified person record used to authorize or reconcile this lead action; do not paste an identifier from another institution.
     %%field Lead.recruitment_campaign_id help: Choose the verified recruitment campaign record used to authorize or reconcile this lead action; do not paste an identifier from another institution.
     %%field Lead.program_interest help: Explain program interest in actionable language; avoid placing protected student details here unless the role is authorized.
@@ -1826,6 +1834,7 @@ erDiagram
     %%index Lead(recruitment_campaign_id)
     %%entity ProspectInteraction help: Dated contact with a prospective learner including follow-up accountability. Do not treat marketing interactions as official admission decisions.
     %%entity ProspectInteraction icon: clipboard-check
+    %%entity ProspectInteraction identifier: lead_id, occurred_on
     %%field ProspectInteraction.lead_id help: Choose the verified lead record used to authorize or reconcile this prospectinteraction action; do not paste an identifier from another institution.
     %%field ProspectInteraction.activity_type enum: ProspectInteractionActivityTypeEnum
     %%field ProspectInteraction.activity_type help: Classify the recruitment contact by activity so admissions can measure channel conversion and avoid duplicate outreach.
@@ -1836,6 +1845,7 @@ erDiagram
     %%index ProspectInteraction(lead_id)
     %%entity InformationRequest help: Prospective student request for program information. Track responses and closure without converting inquiries automatically into applications.
     %%entity InformationRequest icon: clipboard-check
+    %%entity InformationRequest identifier: person_id, learning_program_id
     %%field InformationRequest.person_id help: Choose the verified person record used to authorize or reconcile this informationrequest action; do not paste an identifier from another institution.
     %%field InformationRequest.learning_program_id help: Choose the verified learning program record used to authorize or reconcile this informationrequest action; do not paste an identifier from another institution.
     %%field InformationRequest.requested_on help: Use the effective calendar date for requested on; registration, entitlement, audit or reporting cutoffs depend on its accuracy.
@@ -1857,6 +1867,7 @@ erDiagram
     %%index AdmissionCycle(academic_term_id)
     %%entity AdmissionApplication help: One formal candidacy for a program and intake. Reviews, eligibility checks, documents and decisions must be completed before an offer is issued.
     %%entity AdmissionApplication icon: clipboard-check
+    %%entity AdmissionApplication identifier: person_id, admission_cycle_id
     %%field AdmissionApplication.person_id help: Choose the verified person record used to authorize or reconcile this admissionapplication action; do not paste an identifier from another institution.
     %%field AdmissionApplication.admission_cycle_id help: Choose the verified admission cycle record used to authorize or reconcile this admissionapplication action; do not paste an identifier from another institution.
     %%field AdmissionApplication.learning_program_id help: Choose the verified learning program record used to authorize or reconcile this admissionapplication action; do not paste an identifier from another institution.
@@ -1871,6 +1882,7 @@ erDiagram
     %%entity ApplicationChoice parent: AdmissionApplication
     %%entity ApplicationChoice help: Ranked preference for an academic offering within an application. The selection informs placement, not an entitlement to admission.
     %%entity ApplicationChoice icon: clipboard-check
+    %%entity ApplicationChoice identifier: admission_application_id, learning_program_id
     %%field ApplicationChoice.admission_application_id help: Choose the verified admission application record used to authorize or reconcile this applicationchoice action; do not paste an identifier from another institution.
     %%field ApplicationChoice.learning_program_id help: Choose the verified learning program record used to authorize or reconcile this applicationchoice action; do not paste an identifier from another institution.
     %%field ApplicationChoice.preference_order help: Enter the whole-number preference order; validate institution policy before using it for capacity, rank, or workload decisions.
@@ -1889,6 +1901,7 @@ erDiagram
     %%entity ApplicationDocument parent: AdmissionApplication
     %%entity ApplicationDocument help: Evidence submitted against a specific application requirement; keep review outcomes separate from uploaded file links.
     %%entity ApplicationDocument icon: clipboard-check
+    %%entity ApplicationDocument identifier: admission_application_id, application_requirement_id
     %%field ApplicationDocument.admission_application_id help: Choose the verified admission application record used to authorize or reconcile this applicationdocument action; do not paste an identifier from another institution.
     %%field ApplicationDocument.application_requirement_id help: Choose the verified application requirement record used to authorize or reconcile this applicationdocument action; do not paste an identifier from another institution.
     %%field ApplicationDocument.document_url help: Use an approved secure link for document url; external access must obey document and student privacy policy.
@@ -1899,6 +1912,7 @@ erDiagram
     %%index ApplicationDocument(application_requirement_id)
     %%entity ApplicationReview help: Reviewer assessment of a submitted application. Independent reviewers may disagree; decision authority remains with the admission officer.
     %%entity ApplicationReview icon: clipboard-check
+    %%entity ApplicationReview identifier: admission_application_id, employee_id
     %%field ApplicationReview.admission_application_id help: Choose the verified admission application record used to authorize or reconcile this applicationreview action; do not paste an identifier from another institution.
     %%field ApplicationReview.employee_id help: Choose the verified employee record used to authorize or reconcile this applicationreview action; do not paste an identifier from another institution.
     %%field ApplicationReview.rubric_score help: Enter the measured rubric score using the documented institutional scale, nonnegative where applicable, so period comparisons remain valid.
@@ -1909,6 +1923,7 @@ erDiagram
     %%index ApplicationReview(employee_id)
     %%entity ApplicationDecision help: Recorded formal admission decision, decision maker and supporting rationale. Negative or amended decisions must remain auditable.
     %%entity ApplicationDecision icon: clipboard-check
+    %%entity ApplicationDecision identifier: admission_application_id, decision_date
     %%field ApplicationDecision.admission_application_id help: Choose the verified admission application record used to authorize or reconcile this applicationdecision action; do not paste an identifier from another institution.
     %%field ApplicationDecision.decision_type enum: ApplicationDecisionDecisionTypeEnum
     %%field ApplicationDecision.decision_type help: Record the approved decision type exactly as defined in the relevant applicationdecision process; it is used for operational reconciliation and reporting.
@@ -1920,6 +1935,7 @@ erDiagram
     %%index ApplicationDecision(approved_by_id)
     %%entity AdmissionOffer help: Authorized offer of a seat to an applicant with an expiration date. Acceptance is not equivalent to completed enrollment.
     %%entity AdmissionOffer icon: clipboard-check
+    %%entity AdmissionOffer identifier: admission_application_id, offered_on
     %%field AdmissionOffer.admission_application_id help: Choose the verified admission application record used to authorize or reconcile this admissionoffer action; do not paste an identifier from another institution.
     %%field AdmissionOffer.offered_on help: Use the effective calendar date for offered on; registration, entitlement, audit or reporting cutoffs depend on its accuracy.
     %%field AdmissionOffer.expires_on help: Use the effective calendar date for expires on; registration, entitlement, audit or reporting cutoffs depend on its accuracy.
@@ -1929,6 +1945,7 @@ erDiagram
     %%index AdmissionOffer(admission_application_id)
     %%entity EnrollmentConfirmation help: Applicant acceptance verified by a registrar, including any required enrollment deposit and academic identity creation.
     %%entity EnrollmentConfirmation icon: clipboard-check
+    %%entity EnrollmentConfirmation identifier: admission_offer_id, person_id
     %%field EnrollmentConfirmation.admission_offer_id help: Choose the verified admission offer record used to authorize or reconcile this enrollmentconfirmation action; do not paste an identifier from another institution.
     %%field EnrollmentConfirmation.person_id help: Choose the verified person record used to authorize or reconcile this enrollmentconfirmation action; do not paste an identifier from another institution.
     %%field EnrollmentConfirmation.confirmed_on help: Use the effective calendar date for confirmed on; registration, entitlement, audit or reporting cutoffs depend on its accuracy.
@@ -1948,6 +1965,8 @@ erDiagram
     %%index EntranceExam(admission_cycle_id)
     %%entity EntranceExamResult help: Candidate-specific examination outcome. Changes after publication require an authorized correction trail.
     %%entity EntranceExamResult icon: clipboard-check
+    %%entity EntranceExamResult parent: EntranceExam
+    %%entity EntranceExamResult identifier: entrance_exam_id, person_id
     %%field EntranceExamResult.entrance_exam_id help: Choose the verified entrance exam record used to authorize or reconcile this entranceexamresult action; do not paste an identifier from another institution.
     %%field EntranceExamResult.person_id help: Choose the verified person record used to authorize or reconcile this entranceexamresult action; do not paste an identifier from another institution.
     %%field EntranceExamResult.marks help: Enter the measured marks using the documented institutional scale, nonnegative where applicable, so period comparisons remain valid.
@@ -1957,6 +1976,8 @@ erDiagram
     %%index EntranceExamResult(person_id)
     %%entity ScholarshipApplication help: Learner request for institution-sponsored financial assistance. Approval requires eligibility and budget verification.
     %%entity ScholarshipApplication icon: clipboard-check
+    %%entity ScholarshipApplication parent: Scholarship
+    %%entity ScholarshipApplication identifier: person_id, admission_application_id
     %%field ScholarshipApplication.person_id help: Choose the verified person record used to authorize or reconcile this scholarshipapplication action; do not paste an identifier from another institution.
     %%field ScholarshipApplication.admission_application_id help: Choose the verified admission application record used to authorize or reconcile this scholarshipapplication action; do not paste an identifier from another institution.
     %%field ScholarshipApplication.scholarship_id help: Choose the verified scholarship record used to authorize or reconcile this scholarshipapplication action; do not paste an identifier from another institution.
@@ -1999,6 +2020,7 @@ erDiagram
     %%index LearningCourse(department_id)
     %%entity ProgramCourse help: Curriculum relationship designating whether a course belongs to a program as core, elective or another requirement.
     %%entity ProgramCourse icon: graduation-cap
+    %%entity ProgramCourse identifier: learning_program_id, learning_course_id
     %%field ProgramCourse.learning_program_id help: Choose the verified learning program record used to authorize or reconcile this programcourse action; do not paste an identifier from another institution.
     %%field ProgramCourse.learning_course_id help: Choose the verified learning course record used to authorize or reconcile this programcourse action; do not paste an identifier from another institution.
     %%field ProgramCourse.requirement_type enum: ProgramCourseRequirementTypeEnum
@@ -2018,6 +2040,7 @@ erDiagram
     %%index ProgramRequirement(learning_program_id)
     %%entity CoursePrerequisite help: Course eligibility dependency to check before registering a student for a specific offering.
     %%entity CoursePrerequisite icon: graduation-cap
+    %%entity CoursePrerequisite identifier: learning_course_id, prerequisite_course_code
     %%field CoursePrerequisite.learning_course_id help: Choose the verified learning course record used to authorize or reconcile this courseprerequisite action; do not paste an identifier from another institution.
     %%field CoursePrerequisite.prerequisite_course_code help: Enter the institution-approved identifier for this course prerequisite; retain the original value for reconciliation and external communication.
     %%field CoursePrerequisite.minimum_grade help: Record the approved minimum grade exactly as defined in the relevant courseprerequisite process; it is used for operational reconciliation and reporting.
@@ -2034,6 +2057,7 @@ erDiagram
     %%index LearningOutcome(learning_course_id)
     %%entity CourseOutcomeMapping help: Curriculum matrix connecting course content to expected learning outcomes, supporting coverage and accreditation analysis.
     %%entity CourseOutcomeMapping icon: graduation-cap
+    %%entity CourseOutcomeMapping identifier: learning_course_id, learning_outcome_id
     %%field CourseOutcomeMapping.learning_course_id help: Choose the verified learning course record used to authorize or reconcile this courseoutcomemapping action; do not paste an identifier from another institution.
     %%field CourseOutcomeMapping.learning_outcome_id help: Choose the verified learning outcome record used to authorize or reconcile this courseoutcomemapping action; do not paste an identifier from another institution.
     %%field CourseOutcomeMapping.alignment_weight help: Enter the measured alignment weight using the documented institutional scale, nonnegative where applicable, so period comparisons remain valid.
@@ -2042,6 +2066,7 @@ erDiagram
     %%index CourseOutcomeMapping(learning_outcome_id)
     %%entity CourseOffering help: Specific delivery of a learning course in a term at a location. Capacity, instructor and time restrictions apply to this offering.
     %%entity CourseOffering icon: graduation-cap
+    %%entity CourseOffering identifier: learning_course_id, academic_term_id
     %%field CourseOffering.learning_course_id help: Choose the verified learning course record used to authorize or reconcile this courseoffering action; do not paste an identifier from another institution.
     %%field CourseOffering.academic_term_id help: Choose the verified academic term record used to authorize or reconcile this courseoffering action; do not paste an identifier from another institution.
     %%field CourseOffering.campus_id help: Choose the verified campus record used to authorize or reconcile this courseoffering action; do not paste an identifier from another institution.
@@ -2056,6 +2081,7 @@ erDiagram
     %%entity OfferingSchedule parent: CourseOffering
     %%entity OfferingSchedule help: Timetable slot for an offering, room and instructional session. Avoid room and instructor double-bookings before publication.
     %%entity OfferingSchedule icon: graduation-cap
+    %%entity OfferingSchedule identifier: course_offering_id, location_id
     %%field OfferingSchedule.course_offering_id help: Choose the verified course offering record used to authorize or reconcile this offeringschedule action; do not paste an identifier from another institution.
     %%field OfferingSchedule.location_id help: Choose the verified location record used to authorize or reconcile this offeringschedule action; do not paste an identifier from another institution.
     %%field OfferingSchedule.starts_at help: Use the effective calendar date for starts at; registration, entitlement, audit or reporting cutoffs depend on its accuracy.
@@ -2067,6 +2093,7 @@ erDiagram
     %%index OfferingSchedule(location_id)
     %%entity TeachingAssignment help: Faculty duty on a particular course offering. Teaching responsibility does not grant unrestricted access to other learners.
     %%entity TeachingAssignment icon: graduation-cap
+    %%entity TeachingAssignment identifier: course_offering_id, employee_id
     %%field TeachingAssignment.course_offering_id help: Choose the verified course offering record used to authorize or reconcile this teachingassignment action; do not paste an identifier from another institution.
     %%field TeachingAssignment.employee_id help: Choose the verified employee record used to authorize or reconcile this teachingassignment action; do not paste an identifier from another institution.
     %%field TeachingAssignment.assignment_role enum: TeachingAssignmentAssignmentRoleEnum
@@ -2077,6 +2104,7 @@ erDiagram
     %%index TeachingAssignment(employee_id)
     %%entity LearnerProfile help: Institution-specific academic identity for a person. A person can have multiple institutional profiles without merging unrelated academic records.
     %%entity LearnerProfile icon: graduation-cap
+    %%entity LearnerProfile identifier: person_id, institution_id
     %%field LearnerProfile.person_id help: Choose the verified person record used to authorize or reconcile this learnerprofile action; do not paste an identifier from another institution.
     %%field LearnerProfile.institution_id help: Choose the verified institution record used to authorize or reconcile this learnerprofile action; do not paste an identifier from another institution.
     %%field LearnerProfile.learner_number help: Enter the institution-approved identifier for this learner profile; retain the original value for reconciliation and external communication.
@@ -2088,6 +2116,7 @@ erDiagram
     %%index LearnerProfile(institution_id)
     %%entity LearnerProgram help: A named learner pursuing a particular qualification and intake. Degree progression, withdrawal and award decisions depend on its lifecycle.
     %%entity LearnerProgram icon: graduation-cap
+    %%entity LearnerProgram identifier: learner_profile_id, learning_program_id
     %%field LearnerProgram.learner_profile_id help: Choose the verified learner profile record used to authorize or reconcile this learnerprogram action; do not paste an identifier from another institution.
     %%field LearnerProgram.learning_program_id help: Choose the verified learning program record used to authorize or reconcile this learnerprogram action; do not paste an identifier from another institution.
     %%field LearnerProgram.academic_term_id help: Choose the verified academic term record used to authorize or reconcile this learnerprogram action; do not paste an identifier from another institution.
@@ -2100,6 +2129,7 @@ erDiagram
     %%index LearnerProgram(academic_term_id)
     %%entity LearnerProgramPlan help: Student-specific plan toward graduation. Revision history matters when curriculum rules change between cohorts.
     %%entity LearnerProgramPlan icon: graduation-cap
+    %%entity LearnerProgramPlan parent: LearnerProgram
     %%field LearnerProgramPlan.learner_program_id help: Choose the verified learner program record used to authorize or reconcile this learnerprogramplan action; do not paste an identifier from another institution.
     %%field LearnerProgramPlan.name help: Use the institution-approved name that appears in learnerprogramplan lists, notifications and staff lookups; change it without deleting history.
     %%field LearnerProgramPlan.planned_graduation help: Record the approved planned graduation exactly as defined in the relevant learnerprogramplan process; it is used for operational reconciliation and reporting.
@@ -2109,6 +2139,7 @@ erDiagram
     %%index LearnerProgramPlan(learner_program_id)
     %%entity LearnerPlanCourse help: Individual planned course that contributes toward a student program plan, with desired delivery term and completion tracking.
     %%entity LearnerPlanCourse icon: graduation-cap
+    %%entity LearnerPlanCourse identifier: learner_program_plan_id, learning_course_id
     %%field LearnerPlanCourse.learner_program_plan_id help: Choose the verified learner program plan record used to authorize or reconcile this learnerplancourse action; do not paste an identifier from another institution.
     %%field LearnerPlanCourse.learning_course_id help: Choose the verified learning course record used to authorize or reconcile this learnerplancourse action; do not paste an identifier from another institution.
     %%field LearnerPlanCourse.academic_term_id help: Choose the verified academic term record used to authorize or reconcile this learnerplancourse action; do not paste an identifier from another institution.
@@ -2120,6 +2151,8 @@ erDiagram
     %%index LearnerPlanCourse(academic_term_id)
     %%entity AcademicTermEnrollment help: Formal registration of a student for an academic term. It is a prerequisite for many course-level enrollments and charges.
     %%entity AcademicTermEnrollment icon: graduation-cap
+    %%entity AcademicTermEnrollment parent: AcademicTerm
+    %%entity AcademicTermEnrollment identifier: learner_profile_id, academic_term_id
     %%field AcademicTermEnrollment.learner_profile_id help: Choose the verified learner profile record used to authorize or reconcile this academictermenrollment action; do not paste an identifier from another institution.
     %%field AcademicTermEnrollment.academic_term_id help: Choose the verified academic term record used to authorize or reconcile this academictermenrollment action; do not paste an identifier from another institution.
     %%field AcademicTermEnrollment.registration_date help: Use the effective calendar date for registration date; registration, entitlement, audit or reporting cutoffs depend on its accuracy.
@@ -2130,6 +2163,7 @@ erDiagram
     %%index AcademicTermEnrollment(academic_term_id)
     %%entity CourseEnrollment help: Learner registration in a scheduled offering. Capacity, prerequisites, timetable conflicts and withdrawal deadlines must be verified.
     %%entity CourseEnrollment icon: graduation-cap
+    %%entity CourseEnrollment identifier: learner_profile_id, course_offering_id
     %%field CourseEnrollment.learner_profile_id help: Choose the verified learner profile record used to authorize or reconcile this courseenrollment action; do not paste an identifier from another institution.
     %%field CourseEnrollment.course_offering_id help: Choose the verified course offering record used to authorize or reconcile this courseenrollment action; do not paste an identifier from another institution.
     %%field CourseEnrollment.academic_term_enrollment_id help: Choose the verified academic term enrollment record used to authorize or reconcile this courseenrollment action; do not paste an identifier from another institution.
@@ -2148,10 +2182,12 @@ erDiagram
     %%field WaitlistEntry.requested_on help: Use the effective calendar date for requested on; registration, entitlement, audit or reporting cutoffs depend on its accuracy.
     %%section entity: WaitlistEntry; name: Identity and obligations; help: Verify the waitlistentry context and complete each required business input before committing or approving this record.; rows: course_offering_id, learner_profile_id | priority, requested_on
     %%entity WaitlistEntry parent: CourseOffering
+    %%entity WaitlistEntry identifier: course_offering_id, learner_profile_id
     %%index WaitlistEntry(course_offering_id)
     %%index WaitlistEntry(learner_profile_id)
     %%entity TransferCredit help: Recognized credit from previous study subject to equivalency and academic approval, with provenance retained for transcript review.
     %%entity TransferCredit icon: graduation-cap
+    %%entity TransferCredit identifier: learner_profile_id, learning_course_id
     %%field TransferCredit.learner_profile_id help: Choose the verified learner profile record used to authorize or reconcile this transfercredit action; do not paste an identifier from another institution.
     %%field TransferCredit.learning_course_id help: Choose the verified learning course record used to authorize or reconcile this transfercredit action; do not paste an identifier from another institution.
     %%field TransferCredit.source_institution help: Explain source institution in actionable language; avoid placing protected student details here unless the role is authorized.
@@ -2163,6 +2199,7 @@ erDiagram
     %%index TransferCredit(learning_course_id)
     %%entity LearningEquivalency help: Institutional mapping between outside learning and an approved course. Mappings can expire as curricula change.
     %%entity LearningEquivalency icon: graduation-cap
+    %%entity LearningEquivalency identifier: external_course_code
     %%field LearningEquivalency.learning_course_id help: Choose the verified learning course record used to authorize or reconcile this learningequivalency action; do not paste an identifier from another institution.
     %%field LearningEquivalency.external_course_code help: Enter the institution-approved identifier for this learning equivalency; retain the original value for reconciliation and external communication.
     %%field LearningEquivalency.external_institution help: Explain external institution in actionable language; avoid placing protected student details here unless the role is authorized.
@@ -2180,6 +2217,7 @@ erDiagram
     %%index ExternalLearning(learner_profile_id)
     %%entity LearningAchievement help: Evidence that a learner met a defined outcome or earned an academic achievement after assessment.
     %%entity LearningAchievement icon: graduation-cap
+    %%entity LearningAchievement identifier: learner_profile_id, learning_outcome_id
     %%field LearningAchievement.learner_profile_id help: Choose the verified learner profile record used to authorize or reconcile this learningachievement action; do not paste an identifier from another institution.
     %%field LearningAchievement.learning_outcome_id help: Choose the verified learning outcome record used to authorize or reconcile this learningachievement action; do not paste an identifier from another institution.
     %%field LearningAchievement.achieved_on help: Use the effective calendar date for achieved on; registration, entitlement, audit or reporting cutoffs depend on its accuracy.
@@ -2189,6 +2227,7 @@ erDiagram
     %%index LearningAchievement(learning_outcome_id)
     %%entity AcademicCredential help: Official qualification issued by an institution, once graduation checks are approved; revocations must preserve issuance history.
     %%entity AcademicCredential icon: graduation-cap
+    %%entity AcademicCredential identifier: credential_number
     %%field AcademicCredential.learner_program_id help: Choose the verified learner program record used to authorize or reconcile this academiccredential action; do not paste an identifier from another institution.
     %%field AcademicCredential.credential_number help: Enter the institution-approved identifier for this academic credential; retain the original value for reconciliation and external communication.
     %%field AcademicCredential.issued_on help: Use the effective calendar date for issued on; registration, entitlement, audit or reporting cutoffs depend on its accuracy.
@@ -2197,6 +2236,7 @@ erDiagram
     %%index AcademicCredential(learner_program_id)
     %%entity Transcript help: Official learner academic record prepared from verified credits and results, subject to access and correction controls.
     %%entity Transcript icon: graduation-cap
+    %%entity Transcript identifier: learner_profile_id, issued_on
     %%field Transcript.learner_profile_id help: Choose the verified learner profile record used to authorize or reconcile this transcript action; do not paste an identifier from another institution.
     %%field Transcript.issued_on help: Use the effective calendar date for issued on; registration, entitlement, audit or reporting cutoffs depend on its accuracy.
     %%field Transcript.cumulative_gpa help: Enter the measured cumulative gpa using the documented institutional scale, nonnegative where applicable, so period comparisons remain valid.
@@ -2214,11 +2254,13 @@ erDiagram
     %%field TranscriptEntry.grade help: Record the approved grade exactly as defined in the relevant transcriptentry process; it is used for operational reconciliation and reporting.
     %%section entity: TranscriptEntry; name: Operational details; help: Verify the transcriptentry context and complete each required business input before committing or approving this record.; rows: transcript_id, learning_course_id | academic_term_id, credit_units | grade
     %%entity TranscriptEntry parent: Transcript
+    %%entity TranscriptEntry identifier: transcript_id, learning_course_id
     %%index TranscriptEntry(transcript_id)
     %%index TranscriptEntry(learning_course_id)
     %%index TranscriptEntry(academic_term_id)
     %%entity AcademicProgress help: Periodic measure of progression against program requirements; standing changes trigger student support or eligibility decisions.
     %%entity AcademicProgress icon: graduation-cap
+    %%entity AcademicProgress identifier: learner_program_id, academic_term_id
     %%field AcademicProgress.learner_program_id help: Choose the verified learner program record used to authorize or reconcile this academicprogress action; do not paste an identifier from another institution.
     %%field AcademicProgress.academic_term_id help: Choose the verified academic term record used to authorize or reconcile this academicprogress action; do not paste an identifier from another institution.
     %%field AcademicProgress.earned_credits help: Enter the measured earned credits using the documented institutional scale, nonnegative where applicable, so period comparisons remain valid.
@@ -2256,6 +2298,7 @@ erDiagram
     %%index RubricCriterion(assessment_rubric_id)
     %%entity AssessmentSubmission help: Student-delivered assessment artifact with receipt time and grading readiness. Late submissions require an explicit policy outcome.
     %%entity AssessmentSubmission icon: book-open-check
+    %%entity AssessmentSubmission identifier: assessment_plan_id, course_enrollment_id
     %%field AssessmentSubmission.assessment_plan_id help: Choose the verified assessment plan record used to authorize or reconcile this assessmentsubmission action; do not paste an identifier from another institution.
     %%field AssessmentSubmission.course_enrollment_id help: Choose the verified course enrollment record used to authorize or reconcile this assessmentsubmission action; do not paste an identifier from another institution.
     %%field AssessmentSubmission.submitted_on help: Use the effective calendar date for submitted on; registration, entitlement, audit or reporting cutoffs depend on its accuracy.
@@ -2267,6 +2310,7 @@ erDiagram
     %%index AssessmentSubmission(course_enrollment_id)
     %%entity AssessmentGrade help: Instructor evaluation of a submission. Publication and changes require protected grading permissions and provenance.
     %%entity AssessmentGrade icon: book-open-check
+    %%entity AssessmentGrade identifier: assessment_submission_id, graded_on
     %%field AssessmentGrade.assessment_submission_id help: Choose the verified assessment submission record used to authorize or reconcile this assessmentgrade action; do not paste an identifier from another institution.
     %%field AssessmentGrade.points help: Enter the measured points using the documented institutional scale, nonnegative where applicable, so period comparisons remain valid.
     %%field AssessmentGrade.graded_by_id help: Choose the verified graded by record used to authorize or reconcile this assessmentgrade action; do not paste an identifier from another institution.
@@ -2277,6 +2321,7 @@ erDiagram
     %%index AssessmentGrade(graded_by_id)
     %%entity ExamSchedule help: Reserved examination sitting, room and scheduled date; coordinates invigilation and collision checks.
     %%entity ExamSchedule icon: book-open-check
+    %%entity ExamSchedule identifier: assessment_plan_id, location_id
     %%field ExamSchedule.assessment_plan_id help: Choose the verified assessment plan record used to authorize or reconcile this examschedule action; do not paste an identifier from another institution.
     %%field ExamSchedule.location_id help: Choose the verified location record used to authorize or reconcile this examschedule action; do not paste an identifier from another institution.
     %%field ExamSchedule.starts_at help: Use the effective calendar date for starts at; registration, entitlement, audit or reporting cutoffs depend on its accuracy.
@@ -2286,6 +2331,7 @@ erDiagram
     %%index ExamSchedule(location_id)
     %%entity ExamRegistration help: Learner enrollment for a specific examination sitting with appropriate accommodations.
     %%entity ExamRegistration icon: book-open-check
+    %%entity ExamRegistration identifier: exam_schedule_id, course_enrollment_id
     %%field ExamRegistration.exam_schedule_id help: Choose the verified exam schedule record used to authorize or reconcile this examregistration action; do not paste an identifier from another institution.
     %%field ExamRegistration.course_enrollment_id help: Choose the verified course enrollment record used to authorize or reconcile this examregistration action; do not paste an identifier from another institution.
     %%field ExamRegistration.registration_status enum: GenericStatus
@@ -2296,6 +2342,7 @@ erDiagram
     %%index ExamRegistration(course_enrollment_id)
     %%entity ExamIncident help: Recorded examination disruption or misconduct requiring impartial review before grade sanctions.
     %%entity ExamIncident icon: book-open-check
+    %%entity ExamIncident identifier: exam_schedule_id, learner_profile_id
     %%field ExamIncident.exam_schedule_id help: Choose the verified exam schedule record used to authorize or reconcile this examincident action; do not paste an identifier from another institution.
     %%field ExamIncident.learner_profile_id help: Choose the verified learner profile record used to authorize or reconcile this examincident action; do not paste an identifier from another institution.
     %%field ExamIncident.incident_type enum: ExamIncidentIncidentTypeEnum
@@ -2307,6 +2354,7 @@ erDiagram
     %%index ExamIncident(learner_profile_id)
     %%entity GradeAppeal help: Formal student challenge to an issued grade, with adjudication independent of the original marking when required.
     %%entity GradeAppeal icon: book-open-check
+    %%entity GradeAppeal identifier: assessment_grade_id, learner_profile_id
     %%field GradeAppeal.assessment_grade_id help: Choose the verified assessment grade record used to authorize or reconcile this gradeappeal action; do not paste an identifier from another institution.
     %%field GradeAppeal.learner_profile_id help: Choose the verified learner profile record used to authorize or reconcile this gradeappeal action; do not paste an identifier from another institution.
     %%field GradeAppeal.reason help: Explain reason in actionable language; avoid placing protected student details here unless the role is authorized.
@@ -2342,6 +2390,7 @@ erDiagram
     %%index AttendancePolicy(institution_id)
     %%entity AttendanceSession help: Actual teaching meeting or class occurrence for recording student presence. Cancelled sessions should not count as absence.
     %%entity AttendanceSession icon: calendar-check
+    %%entity AttendanceSession identifier: course_offering_id, offering_schedule_id
     %%field AttendanceSession.course_offering_id help: Choose the verified course offering record used to authorize or reconcile this attendancesession action; do not paste an identifier from another institution.
     %%field AttendanceSession.offering_schedule_id help: Choose the verified offering schedule record used to authorize or reconcile this attendancesession action; do not paste an identifier from another institution.
     %%field AttendanceSession.attendance_date help: Use the effective calendar date for attendance date; registration, entitlement, audit or reporting cutoffs depend on its accuracy.
@@ -2359,10 +2408,12 @@ erDiagram
     %%field AttendanceEntry.captured_on help: Use the effective calendar date for captured on; registration, entitlement, audit or reporting cutoffs depend on its accuracy.
     %%section entity: AttendanceEntry; name: Identity and obligations; help: Verify the attendanceentry context and complete each required business input before committing or approving this record.; rows: attendance_session_id, course_enrollment_id | attendance_code, captured_on
     %%entity AttendanceEntry parent: AttendanceSession
+    %%entity AttendanceEntry identifier: attendance_session_id, course_enrollment_id
     %%index AttendanceEntry(attendance_session_id)
     %%index AttendanceEntry(course_enrollment_id)
     %%entity AttendanceException help: Approved adjustment to attendance due to documented absence or disability accommodation.
     %%entity AttendanceException icon: calendar-check
+    %%entity AttendanceException identifier: attendance_entry_id, approval_status
     %%field AttendanceException.attendance_entry_id help: Choose the verified attendance entry record used to authorize or reconcile this attendanceexception action; do not paste an identifier from another institution.
     %%field AttendanceException.reason help: Explain reason in actionable language; avoid placing protected student details here unless the role is authorized.
     %%field AttendanceException.evidence_url help: Use an approved secure link for evidence url; external access must obey document and student privacy policy.
@@ -2372,6 +2423,7 @@ erDiagram
     %%index AttendanceException(attendance_entry_id)
     %%entity AttendanceSummary help: Period-level computed attendance picture, not an independent source of raw attendance facts.
     %%entity AttendanceSummary icon: calendar-check
+    %%entity AttendanceSummary identifier: course_enrollment_id, attendance_policy_id
     %%field AttendanceSummary.course_enrollment_id help: Choose the verified course enrollment record used to authorize or reconcile this attendancesummary action; do not paste an identifier from another institution.
     %%field AttendanceSummary.attendance_policy_id help: Choose the verified attendance policy record used to authorize or reconcile this attendancesummary action; do not paste an identifier from another institution.
     %%field AttendanceSummary.attended_count help: Enter the whole-number attended count; validate institution policy before using it for capacity, rank, or workload decisions.
@@ -2391,6 +2443,7 @@ erDiagram
     %%index StudentActivity(institution_id)
     %%entity ActivityParticipation help: Record of a learner joining an approved activity and whether participation occurred, used for eligibility and student development.
     %%entity ActivityParticipation icon: calendar-check
+    %%entity ActivityParticipation identifier: student_activity_id, learner_profile_id
     %%field ActivityParticipation.student_activity_id help: Choose the verified student activity record used to authorize or reconcile this activityparticipation action; do not paste an identifier from another institution.
     %%field ActivityParticipation.learner_profile_id help: Choose the verified learner profile record used to authorize or reconcile this activityparticipation action; do not paste an identifier from another institution.
     %%field ActivityParticipation.attendance_status enum: GenericStatus
@@ -2410,6 +2463,7 @@ erDiagram
     %%entity InvolvementGroupMember parent: InvolvementGroup
     %%entity InvolvementGroupMember help: Student or staff association with a recognized group, including any officer responsibility for a defined period.
     %%entity InvolvementGroupMember icon: calendar-check
+    %%entity InvolvementGroupMember identifier: involvement_group_id, learner_profile_id
     %%field InvolvementGroupMember.involvement_group_id help: Choose the verified involvement group record used to authorize or reconcile this involvementgroupmember action; do not paste an identifier from another institution.
     %%field InvolvementGroupMember.learner_profile_id help: Choose the verified learner profile record used to authorize or reconcile this involvementgroupmember action; do not paste an identifier from another institution.
     %%field InvolvementGroupMember.membership_role enum: InvolvementGroupMemberMembershipRoleEnum
@@ -2438,6 +2492,7 @@ erDiagram
     %%index SuccessGoal(student_success_plan_id)
     %%entity StudentAlert help: Risk signal identified from attendance, academic or welfare evidence; triage is required before taking adverse action.
     %%entity StudentAlert icon: heart-handshake
+    %%entity StudentAlert identifier: learner_profile_id, alert_type, detected_on
     %%field StudentAlert.learner_profile_id help: Choose the verified learner profile record used to authorize or reconcile this studentalert action; do not paste an identifier from another institution.
     %%field StudentAlert.alert_type enum: StudentAlertAlertTypeEnum
     %%field StudentAlert.alert_type help: Record the approved alert type exactly as defined in the relevant studentalert process; it is used for operational reconciliation and reporting.
@@ -2464,6 +2519,7 @@ erDiagram
     %%entity CaseTeamMember parent: StudentCase
     %%entity CaseTeamMember help: Named employee involved in a student case. Access must end when the assignment is removed.
     %%entity CaseTeamMember icon: heart-handshake
+    %%entity CaseTeamMember identifier: student_case_id, employee_id
     %%field CaseTeamMember.student_case_id help: Choose the verified student case record used to authorize or reconcile this caseteammember action; do not paste an identifier from another institution.
     %%field CaseTeamMember.employee_id help: Choose the verified employee record used to authorize or reconcile this caseteammember action; do not paste an identifier from another institution.
     %%field CaseTeamMember.responsibility help: Record the approved responsibility exactly as defined in the relevant caseteammember process; it is used for operational reconciliation and reporting.
@@ -2483,6 +2539,8 @@ erDiagram
     %%index Intervention(student_case_id)
     %%entity InterventionSession help: A completed interaction or service encounter within a support intervention, used to measure delivery.
     %%entity InterventionSession icon: heart-handshake
+    %%entity InterventionSession parent: Intervention
+    %%entity InterventionSession identifier: intervention_id, scheduled_on
     %%field InterventionSession.intervention_id help: Choose the verified intervention record used to authorize or reconcile this interventionsession action; do not paste an identifier from another institution.
     %%field InterventionSession.scheduled_on help: Use the effective calendar date for scheduled on; registration, entitlement, audit or reporting cutoffs depend on its accuracy.
     %%field InterventionSession.notes help: Explain notes in actionable language; avoid placing protected student details here unless the role is authorized.
@@ -2492,6 +2550,7 @@ erDiagram
     %%index InterventionSession(intervention_id)
     %%entity PulseCheck help: Time-stamped student wellbeing or satisfaction response used to detect emerging problems without automatic disciplinary action.
     %%entity PulseCheck icon: heart-handshake
+    %%entity PulseCheck identifier: learner_profile_id, occurred_on
     %%field PulseCheck.learner_profile_id help: Choose the verified learner profile record used to authorize or reconcile this pulsecheck action; do not paste an identifier from another institution.
     %%field PulseCheck.occurred_on help: Use the effective calendar date for occurred on; registration, entitlement, audit or reporting cutoffs depend on its accuracy.
     %%field PulseCheck.wellbeing_score help: Enter the whole-number wellbeing score; validate institution policy before using it for capacity, rank, or workload decisions.
@@ -2509,6 +2568,7 @@ erDiagram
     %%index StudentSupportService(institution_id)
     %%entity SupportReferral help: Request to connect an at-risk student with an appropriate service. Acceptance, delivery and decline are distinct outcomes.
     %%entity SupportReferral icon: heart-handshake
+    %%entity SupportReferral identifier: learner_profile_id, student_support_service_id
     %%field SupportReferral.learner_profile_id help: Choose the verified learner profile record used to authorize or reconcile this supportreferral action; do not paste an identifier from another institution.
     %%field SupportReferral.student_support_service_id help: Choose the verified student support service record used to authorize or reconcile this supportreferral action; do not paste an identifier from another institution.
     %%field SupportReferral.referred_on help: Use the effective calendar date for referred on; registration, entitlement, audit or reporting cutoffs depend on its accuracy.
@@ -2529,6 +2589,7 @@ erDiagram
     %%index AccommodationPlan(learner_profile_id)
     %%entity CounsellingSession help: Confidential support interaction; store scheduling and permitted administrative notes only, not unrestricted clinical content.
     %%entity CounsellingSession icon: heart-handshake
+    %%entity CounsellingSession identifier: learner_profile_id, employee_id
     %%field CounsellingSession.learner_profile_id help: Choose the verified learner profile record used to authorize or reconcile this counsellingsession action; do not paste an identifier from another institution.
     %%field CounsellingSession.employee_id help: Choose the verified employee record used to authorize or reconcile this counsellingsession action; do not paste an identifier from another institution.
     %%field CounsellingSession.scheduled_on help: Use the effective calendar date for scheduled on; registration, entitlement, audit or reporting cutoffs depend on its accuracy.
@@ -2540,6 +2601,7 @@ erDiagram
     %%index CounsellingSession(employee_id)
     %%entity ConductIncident help: Time-stamped evidence of an alleged learner conduct violation, kept separate from any final finding or disciplinary sanction.
     %%entity ConductIncident icon: heart-handshake
+    %%entity ConductIncident identifier: learner_profile_id, incident_type, reported_on
     %%field ConductIncident.learner_profile_id help: Choose the verified learner profile record used to authorize or reconcile this conductincident action; do not paste an identifier from another institution.
     %%field ConductIncident.reported_on help: Use the effective calendar date for reported on; registration, entitlement, audit or reporting cutoffs depend on its accuracy.
     %%field ConductIncident.incident_type enum: ConductIncidentIncidentTypeEnum
@@ -2551,6 +2613,7 @@ erDiagram
     %%index ConductIncident(learner_profile_id)
     %%entity DisciplinaryAction help: Authorized sanction issued after a conduct process and appeal rights are considered; maintain a record of who approved it.
     %%entity DisciplinaryAction icon: heart-handshake
+    %%entity DisciplinaryAction identifier: conduct_incident_id, effective_on
     %%field DisciplinaryAction.conduct_incident_id help: Choose the verified conduct incident record used to authorize or reconcile this disciplinaryaction action; do not paste an identifier from another institution.
     %%field DisciplinaryAction.action_type enum: DisciplinaryActionActionTypeEnum
     %%field DisciplinaryAction.action_type help: Record the approved action type exactly as defined in the relevant disciplinaryaction process; it is used for operational reconciliation and reporting.
@@ -2580,6 +2643,7 @@ erDiagram
     %%index ServiceResource(location_id)
     %%entity ResourceAvailability help: Availability window or absence for a schedulable resource; do not double-allocate overlapping commitments.
     %%entity ResourceAvailability icon: calendar-days
+    %%entity ResourceAvailability identifier: service_resource_id, starts_at
     %%field ResourceAvailability.service_resource_id help: Choose the verified service resource record used to authorize or reconcile this resourceavailability action; do not paste an identifier from another institution.
     %%field ResourceAvailability.starts_at help: Use the effective calendar date for starts at; registration, entitlement, audit or reporting cutoffs depend on its accuracy.
     %%field ResourceAvailability.ends_at help: Use the effective calendar date for ends at; registration, entitlement, audit or reporting cutoffs depend on its accuracy.
@@ -2589,6 +2653,7 @@ erDiagram
     %%index ResourceAvailability(service_resource_id)
     %%entity ServiceAppointment help: Reserved meeting between students and institutional resources. Cancellation must release capacity and notify affected participants.
     %%entity ServiceAppointment icon: calendar-days
+    %%entity ServiceAppointment identifier: appointment_type_id, learner_profile_id
     %%field ServiceAppointment.appointment_type_id help: Choose the verified appointment type record used to authorize or reconcile this serviceappointment action; do not paste an identifier from another institution.
     %%field ServiceAppointment.learner_profile_id help: Choose the verified learner profile record used to authorize or reconcile this serviceappointment action; do not paste an identifier from another institution.
     %%field ServiceAppointment.service_resource_id help: Choose the verified service resource record used to authorize or reconcile this serviceappointment action; do not paste an identifier from another institution.
@@ -2602,6 +2667,7 @@ erDiagram
     %%index ServiceAppointment(service_resource_id)
     %%entity AppointmentAttendee help: Participant invited or expected at a scheduled meeting; replies and no-shows are reported without rewriting the appointment.
     %%entity AppointmentAttendee icon: calendar-days
+    %%entity AppointmentAttendee identifier: service_appointment_id, person_id
     %%field AppointmentAttendee.service_appointment_id help: Choose the verified service appointment record used to authorize or reconcile this appointmentattendee action; do not paste an identifier from another institution.
     %%field AppointmentAttendee.person_id help: Choose the verified person record used to authorize or reconcile this appointmentattendee action; do not paste an identifier from another institution.
     %%field AppointmentAttendee.attendee_role help: Record the approved attendee role exactly as defined in the relevant appointmentattendee process; it is used for operational reconciliation and reporting.
@@ -2612,6 +2678,7 @@ erDiagram
     %%index AppointmentAttendee(person_id)
     %%entity AppointmentWaitlist help: Ordered request for an unavailable student service appointment. Promotion requires updated resource availability and student confirmation.
     %%entity AppointmentWaitlist icon: calendar-days
+    %%entity AppointmentWaitlist identifier: appointment_type_id, person_id
     %%field AppointmentWaitlist.appointment_type_id help: Choose the verified appointment type record used to authorize or reconcile this appointmentwaitlist action; do not paste an identifier from another institution.
     %%field AppointmentWaitlist.person_id help: Choose the verified person record used to authorize or reconcile this appointmentwaitlist action; do not paste an identifier from another institution.
     %%field AppointmentWaitlist.requested_on help: Use the effective calendar date for requested on; registration, entitlement, audit or reporting cutoffs depend on its accuracy.
@@ -2629,6 +2696,7 @@ erDiagram
     %%index AccessRole(institution_id)
     %%entity RoleAssignment help: Time-bounded assignment of an institutional access role to a user at a particular campus, department or course scope.
     %%entity RoleAssignment icon: calendar-days
+    %%entity RoleAssignment identifier: access_role_id, user_id
     %%field RoleAssignment.access_role_id help: Choose the verified access role record used to authorize or reconcile this roleassignment action; do not paste an identifier from another institution.
     %%field RoleAssignment.user_id help: Choose the verified user record used to authorize or reconcile this roleassignment action; do not paste an identifier from another institution.
     %%field RoleAssignment.campus_id help: Choose the verified campus record used to authorize or reconcile this roleassignment action; do not paste an identifier from another institution.
@@ -2639,6 +2707,7 @@ erDiagram
     %%index RoleAssignment(campus_id)
     %%entity AcademicAccessGrant help: Scoped permission to see or change academic records for an assigned faculty or support role. Narrow access to course and term.
     %%entity AcademicAccessGrant icon: calendar-days
+    %%entity AcademicAccessGrant identifier: role_assignment_id, course_offering_id
     %%field AcademicAccessGrant.role_assignment_id help: Choose the verified role assignment record used to authorize or reconcile this academicaccessgrant action; do not paste an identifier from another institution.
     %%field AcademicAccessGrant.course_offering_id help: Choose the verified course offering record used to authorize or reconcile this academicaccessgrant action; do not paste an identifier from another institution.
     %%field AcademicAccessGrant.learner_profile_id help: Choose the verified learner profile record used to authorize or reconcile this academicaccessgrant action; do not paste an identifier from another institution.
@@ -2675,11 +2744,13 @@ erDiagram
     %%field TuitionPlanLine.academic_term_id help: Choose the verified academic term record used to authorize or reconcile this tuitionplanline action; do not paste an identifier from another institution.
     %%section entity: TuitionPlanLine; name: Identity and obligations; help: Verify the tuitionplanline context and complete each required business input before committing or approving this record.; rows: tuition_plan_id, fee_component_id | amount, academic_term_id
     %%entity TuitionPlanLine parent: TuitionPlan
+    %%entity TuitionPlanLine identifier: tuition_plan_id, fee_component_id
     %%index TuitionPlanLine(tuition_plan_id)
     %%index TuitionPlanLine(fee_component_id)
     %%index TuitionPlanLine(academic_term_id)
     %%entity StudentBillingAccount help: Learner financial account for invoicing and receipt allocation. Keep debtor identity distinct from course enrollment.
     %%entity StudentBillingAccount icon: wallet
+    %%entity StudentBillingAccount identifier: learner_profile_id
     %%field StudentBillingAccount.learner_profile_id help: Choose the verified learner profile record used to authorize or reconcile this studentbillingaccount action; do not paste an identifier from another institution.
     %%field StudentBillingAccount.currency_code help: Enter the institution-approved identifier for this student billing account; retain the original value for reconciliation and external communication.
     %%field StudentBillingAccount.balance help: Enter the balance in the institution-approved transaction currency. Verify reconciliations before issuing a final financial document.
@@ -2688,6 +2759,7 @@ erDiagram
     %%index StudentBillingAccount(learner_profile_id)
     %%entity AcademicOrder help: Approved financial charge event associated with enrollment. The sum of charge lines must reconcile to the order total.
     %%entity AcademicOrder icon: wallet
+    %%entity AcademicOrder identifier: student_billing_account_id, academic_term_id
     %%field AcademicOrder.student_billing_account_id help: Choose the verified student billing account record used to authorize or reconcile this academicorder action; do not paste an identifier from another institution.
     %%field AcademicOrder.academic_term_id help: Choose the verified academic term record used to authorize or reconcile this academicorder action; do not paste an identifier from another institution.
     %%field AcademicOrder.order_number help: Enter the institution-approved identifier for this academic order; retain the original value for reconciliation and external communication.
@@ -2705,10 +2777,12 @@ erDiagram
     %%field AcademicOrderLine.amount help: Enter the amount in the institution-approved transaction currency. Verify reconciliations before issuing a final financial document.
     %%section entity: AcademicOrderLine; name: Identity and obligations; help: Verify the academicorderline context and complete each required business input before committing or approving this record.; rows: academic_order_id, fee_component_id | description, amount
     %%entity AcademicOrderLine parent: AcademicOrder
+    %%entity AcademicOrderLine identifier: academic_order_id, fee_component_id
     %%index AcademicOrderLine(academic_order_id)
     %%index AcademicOrderLine(fee_component_id)
     %%entity StudentInvoice help: Official bill for a learner, with due date and amount. Payments and credits must be allocated rather than altering issued charges.
     %%entity StudentInvoice icon: wallet
+    %%entity StudentInvoice identifier: student_billing_account_id, academic_order_id
     %%field StudentInvoice.student_billing_account_id help: Choose the verified student billing account record used to authorize or reconcile this studentinvoice action; do not paste an identifier from another institution.
     %%field StudentInvoice.academic_order_id help: Choose the verified academic order record used to authorize or reconcile this studentinvoice action; do not paste an identifier from another institution.
     %%field StudentInvoice.invoice_number help: Enter the institution-approved identifier for this student invoice; retain the original value for reconciliation and external communication.
@@ -2728,10 +2802,12 @@ erDiagram
     %%field StudentInvoiceLine.amount help: Enter the amount in the institution-approved transaction currency. Verify reconciliations before issuing a final financial document.
     %%section entity: StudentInvoiceLine; name: Identity and obligations; help: Verify the studentinvoiceline context and complete each required business input before committing or approving this record.; rows: student_invoice_id, fee_component_id | description, amount
     %%entity StudentInvoiceLine parent: StudentInvoice
+    %%entity StudentInvoiceLine identifier: student_invoice_id, fee_component_id
     %%index StudentInvoiceLine(student_invoice_id)
     %%index StudentInvoiceLine(fee_component_id)
     %%entity StudentPayment help: Receipt of learner funds with settlement evidence. Failed and refunded payments must not count as cleared revenue.
     %%entity StudentPayment icon: wallet
+    %%entity StudentPayment identifier: payment_reference
     %%field StudentPayment.student_billing_account_id help: Choose the verified student billing account record used to authorize or reconcile this studentpayment action; do not paste an identifier from another institution.
     %%field StudentPayment.payment_reference help: Record the approved payment reference exactly as defined in the relevant studentpayment process; it is used for operational reconciliation and reporting.
     %%field StudentPayment.paid_on help: Use the effective calendar date for paid on; registration, entitlement, audit or reporting cutoffs depend on its accuracy.
@@ -2745,6 +2821,7 @@ erDiagram
     %%entity PaymentAllocation parent: StudentPayment
     %%entity PaymentAllocation help: Portion of a receipt applied to a specific invoice; allocations cannot exceed either settled funds or outstanding balance.
     %%entity PaymentAllocation icon: wallet
+    %%entity PaymentAllocation identifier: student_payment_id, student_invoice_id
     %%field PaymentAllocation.student_payment_id help: Choose the verified student payment record used to authorize or reconcile this paymentallocation action; do not paste an identifier from another institution.
     %%field PaymentAllocation.student_invoice_id help: Choose the verified student invoice record used to authorize or reconcile this paymentallocation action; do not paste an identifier from another institution.
     %%field PaymentAllocation.allocated_amount help: Enter the allocated amount in the institution-approved transaction currency. Verify reconciliations before issuing a final financial document.
@@ -2753,6 +2830,7 @@ erDiagram
     %%index PaymentAllocation(student_invoice_id)
     %%entity RefundRequest help: Formal request to return student money after validating original settlement, eligibility and approval.
     %%entity RefundRequest icon: wallet
+    %%entity RefundRequest identifier: student_payment_id, learner_profile_id
     %%field RefundRequest.student_payment_id help: Choose the verified student payment record used to authorize or reconcile this refundrequest action; do not paste an identifier from another institution.
     %%field RefundRequest.learner_profile_id help: Choose the verified learner profile record used to authorize or reconcile this refundrequest action; do not paste an identifier from another institution.
     %%field RefundRequest.reason help: Explain reason in actionable language; avoid placing protected student details here unless the role is authorized.
@@ -2773,6 +2851,8 @@ erDiagram
     %%index Scholarship(institution_id)
     %%entity ScholarshipAward help: Award to a student from an approved scholarship pool. Disbursements must not exceed authorized value.
     %%entity ScholarshipAward icon: wallet
+    %%entity ScholarshipAward parent: Scholarship
+    %%entity ScholarshipAward identifier: scholarship_id, learner_profile_id
     %%field ScholarshipAward.scholarship_id help: Choose the verified scholarship record used to authorize or reconcile this scholarshipaward action; do not paste an identifier from another institution.
     %%field ScholarshipAward.learner_profile_id help: Choose the verified learner profile record used to authorize or reconcile this scholarshipaward action; do not paste an identifier from another institution.
     %%field ScholarshipAward.awarded_amount help: Enter the awarded amount in the institution-approved transaction currency. Verify reconciliations before issuing a final financial document.
@@ -2785,6 +2865,7 @@ erDiagram
     %%index ScholarshipAward(academic_term_id)
     %%entity FinancialAidDisbursement help: Scheduled transfer of approved student aid, subject to payment confirmation and institutional funding controls.
     %%entity FinancialAidDisbursement icon: wallet
+    %%entity FinancialAidDisbursement identifier: scholarship_award_id, scheduled_on
     %%field FinancialAidDisbursement.scholarship_award_id help: Choose the verified scholarship award record used to authorize or reconcile this financialaiddisbursement action; do not paste an identifier from another institution.
     %%field FinancialAidDisbursement.scheduled_on help: Use the effective calendar date for scheduled on; registration, entitlement, audit or reporting cutoffs depend on its accuracy.
     %%field FinancialAidDisbursement.amount help: Enter the amount in the institution-approved transaction currency. Verify reconciliations before issuing a final financial document.
@@ -2809,6 +2890,7 @@ erDiagram
     %%field PaymentInstallment.settled_amount help: Enter the settled amount in the institution-approved transaction currency. Verify reconciliations before issuing a final financial document.
     %%section entity: PaymentInstallment; name: Identity and obligations; help: Verify the paymentinstallment context and complete each required business input before committing or approving this record.; rows: payment_plan_id, due_on | amount, settled_amount
     %%entity PaymentInstallment parent: PaymentPlan
+    %%entity PaymentInstallment identifier: payment_plan_id, due_on
     %%index PaymentInstallment(payment_plan_id)
     %%entity CorporatePartner help: Employer or industry organization collaborating on internships, placements, research or educational services.
     %%entity CorporatePartner icon: briefcase-business
@@ -2833,6 +2915,7 @@ erDiagram
     %%index PartnershipAgreement(corporate_partner_id)
     %%entity EmployerContact help: Named industry liaison supporting placement, contract review or graduate recruitment on behalf of a corporate partner.
     %%entity EmployerContact icon: briefcase-business
+    %%entity EmployerContact identifier: corporate_partner_id, person_id
     %%field EmployerContact.corporate_partner_id help: Choose the verified corporate partner record used to authorize or reconcile this employercontact action; do not paste an identifier from another institution.
     %%field EmployerContact.person_id help: Choose the verified person record used to authorize or reconcile this employercontact action; do not paste an identifier from another institution.
     %%field EmployerContact.job_title help: Record the approved job title exactly as defined in the relevant employercontact process; it is used for operational reconciliation and reporting.
@@ -2855,6 +2938,7 @@ erDiagram
     %%index PlacementOpportunity(learning_program_id)
     %%entity PlacementApplication help: Student candidacy for a placement, tracked separately from the employer opportunity.
     %%entity PlacementApplication icon: briefcase-business
+    %%entity PlacementApplication identifier: placement_opportunity_id, learner_profile_id
     %%field PlacementApplication.placement_opportunity_id help: Choose the verified placement opportunity record used to authorize or reconcile this placementapplication action; do not paste an identifier from another institution.
     %%field PlacementApplication.learner_profile_id help: Choose the verified learner profile record used to authorize or reconcile this placementapplication action; do not paste an identifier from another institution.
     %%field PlacementApplication.applied_on help: Use the effective calendar date for applied on; registration, entitlement, audit or reporting cutoffs depend on its accuracy.
@@ -2865,6 +2949,7 @@ erDiagram
     %%index PlacementApplication(learner_profile_id)
     %%entity InternshipPlacement help: Confirmed practical placement with supervision and completion evidence for academic credit or employment records.
     %%entity InternshipPlacement icon: briefcase-business
+    %%entity InternshipPlacement identifier: partnership_agreement_id, learner_profile_id
     %%field InternshipPlacement.partnership_agreement_id help: Choose the verified partnership agreement record used to authorize or reconcile this internshipplacement action; do not paste an identifier from another institution.
     %%field InternshipPlacement.learner_profile_id help: Choose the verified learner profile record used to authorize or reconcile this internshipplacement action; do not paste an identifier from another institution.
     %%field InternshipPlacement.starts_on help: Use the effective calendar date for starts on; registration, entitlement, audit or reporting cutoffs depend on its accuracy.
@@ -2875,6 +2960,7 @@ erDiagram
     %%index InternshipPlacement(learner_profile_id)
     %%entity EmployerFeedback help: Supervisor evaluation of a learner after a placement. Treat as employment evidence rather than an automatic academic grade.
     %%entity EmployerFeedback icon: briefcase-business
+    %%entity EmployerFeedback identifier: internship_placement_id, submitted_on
     %%field EmployerFeedback.internship_placement_id help: Choose the verified internship placement record used to authorize or reconcile this employerfeedback action; do not paste an identifier from another institution.
     %%field EmployerFeedback.rating help: Enter the whole-number rating; validate institution policy before using it for capacity, rank, or workload decisions.
     %%field EmployerFeedback.comments help: Explain comments in actionable language; avoid placing protected student details here unless the role is authorized.
@@ -2883,6 +2969,7 @@ erDiagram
     %%index EmployerFeedback(internship_placement_id)
     %%entity CareerOutcome help: Verified post-education destination for a learner, with follow-up dates for graduate employment analysis.
     %%entity CareerOutcome icon: briefcase-business
+    %%entity CareerOutcome identifier: learner_profile_id, corporate_partner_id
     %%field CareerOutcome.learner_profile_id help: Choose the verified learner profile record used to authorize or reconcile this careeroutcome action; do not paste an identifier from another institution.
     %%field CareerOutcome.corporate_partner_id help: Choose the verified corporate partner record used to authorize or reconcile this careeroutcome action; do not paste an identifier from another institution.
     %%field CareerOutcome.outcome_type enum: CareerOutcomeOutcomeTypeEnum
@@ -2894,6 +2981,7 @@ erDiagram
     %%index CareerOutcome(corporate_partner_id)
     %%entity AlumniProfile help: Graduate relationship maintained after completion, separate from active enrollment and student finance.
     %%entity AlumniProfile icon: hand-heart
+    %%entity AlumniProfile identifier: learner_profile_id, graduation_year
     %%field AlumniProfile.learner_profile_id help: Choose the verified learner profile record used to authorize or reconcile this alumniprofile action; do not paste an identifier from another institution.
     %%field AlumniProfile.graduation_year help: Enter the whole-number graduation year; validate institution policy before using it for capacity, rank, or workload decisions.
     %%field AlumniProfile.preferred_channel help: Record the approved preferred channel exactly as defined in the relevant alumniprofile process; it is used for operational reconciliation and reporting.
@@ -2902,6 +2990,7 @@ erDiagram
     %%index AlumniProfile(learner_profile_id)
     %%entity AlumniEngagement help: Recorded alumni participation in mentoring, volunteering, events or donations, subject to communication consent.
     %%entity AlumniEngagement icon: hand-heart
+    %%entity AlumniEngagement identifier: alumni_profile_id, engagement_type, occurred_on
     %%field AlumniEngagement.alumni_profile_id help: Choose the verified alumni profile record used to authorize or reconcile this alumniengagement action; do not paste an identifier from another institution.
     %%field AlumniEngagement.engagement_type enum: AlumniEngagementEngagementTypeEnum
     %%field AlumniEngagement.engagement_type help: Record the approved engagement type exactly as defined in the relevant alumniengagement process; it is used for operational reconciliation and reporting.
@@ -2938,6 +3027,7 @@ erDiagram
     %%index GiftDesignation(institution_id)
     %%entity GiftCommitment help: Pledge by a donor with value and schedule; it is not yet a settled gift transaction.
     %%entity GiftCommitment icon: hand-heart
+    %%entity GiftCommitment identifier: donor_id, fundraising_campaign_id
     %%field GiftCommitment.donor_id help: Choose the verified donor record used to authorize or reconcile this giftcommitment action; do not paste an identifier from another institution.
     %%field GiftCommitment.fundraising_campaign_id help: Choose the verified fundraising campaign record used to authorize or reconcile this giftcommitment action; do not paste an identifier from another institution.
     %%field GiftCommitment.pledged_amount help: Enter the pledged amount in the institution-approved transaction currency. Verify reconciliations before issuing a final financial document.
@@ -2955,9 +3045,11 @@ erDiagram
     %%field GiftInstallment.received_amount help: Enter the received amount in the institution-approved transaction currency. Verify reconciliations before issuing a final financial document.
     %%section entity: GiftInstallment; name: Identity and obligations; help: Verify the giftinstallment context and complete each required business input before committing or approving this record.; rows: gift_commitment_id, due_on | amount, received_amount
     %%entity GiftInstallment parent: GiftCommitment
+    %%entity GiftInstallment identifier: gift_commitment_id, due_on
     %%index GiftInstallment(gift_commitment_id)
     %%entity GiftTransaction help: Actual philanthropic receipt or reversal, reconciled against campaigns and designations.
     %%entity GiftTransaction icon: hand-heart
+    %%entity GiftTransaction identifier: donor_id, gift_designation_id
     %%field GiftTransaction.donor_id help: Choose the verified donor record used to authorize or reconcile this gifttransaction action; do not paste an identifier from another institution.
     %%field GiftTransaction.gift_designation_id help: Choose the verified gift designation record used to authorize or reconcile this gifttransaction action; do not paste an identifier from another institution.
     %%field GiftTransaction.fundraising_campaign_id help: Choose the verified fundraising campaign record used to authorize or reconcile this gifttransaction action; do not paste an identifier from another institution.
@@ -2980,6 +3072,8 @@ erDiagram
     %%index Grant(institution_id)
     %%entity GrantExpenditure help: Charge attributed to a grant and checked against its approved budget and eligible purpose.
     %%entity GrantExpenditure icon: hand-heart
+    %%entity GrantExpenditure parent: Grant
+    %%entity GrantExpenditure identifier: grant_id, fee_component_id
     %%field GrantExpenditure.grant_id help: Choose the verified grant record used to authorize or reconcile this grantexpenditure action; do not paste an identifier from another institution.
     %%field GrantExpenditure.fee_component_id help: Choose the verified fee component record used to authorize or reconcile this grantexpenditure action; do not paste an identifier from another institution.
     %%field GrantExpenditure.description help: Explain description in actionable language; avoid placing protected student details here unless the role is authorized.
@@ -2990,6 +3084,7 @@ erDiagram
     %%index GrantExpenditure(fee_component_id)
     %%entity LibraryItem help: Circulating physical or digital teaching resource. Availability must account for active loans and license constraints.
     %%entity LibraryItem icon: warehouse
+    %%entity LibraryItem parent: Campus
     %%field LibraryItem.campus_id help: Choose the verified campus record used to authorize or reconcile this libraryitem action; do not paste an identifier from another institution.
     %%field LibraryItem.name help: Use the institution-approved name that appears in libraryitem lists, notifications and staff lookups; change it without deleting history.
     %%field LibraryItem.isbn help: Record the approved isbn exactly as defined in the relevant libraryitem process; it is used for operational reconciliation and reporting.
@@ -3001,6 +3096,7 @@ erDiagram
     %%index LibraryItem(campus_id)
     %%entity LibraryLoan help: Issue of a library resource to a borrower with due date and return outcome.
     %%entity LibraryLoan icon: warehouse
+    %%entity LibraryLoan identifier: library_item_id, learner_profile_id
     %%field LibraryLoan.library_item_id help: Choose the verified library item record used to authorize or reconcile this libraryloan action; do not paste an identifier from another institution.
     %%field LibraryLoan.learner_profile_id help: Choose the verified learner profile record used to authorize or reconcile this libraryloan action; do not paste an identifier from another institution.
     %%field LibraryLoan.issued_on help: Use the effective calendar date for issued on; registration, entitlement, audit or reporting cutoffs depend on its accuracy.
@@ -3019,6 +3115,7 @@ erDiagram
     %%index Residence(campus_id)
     %%entity ResidenceRoom help: Allocatable residence room whose capacity and accessibility features constrain assignments.
     %%entity ResidenceRoom icon: warehouse
+    %%entity ResidenceRoom parent: Residence
     %%field ResidenceRoom.residence_id help: Choose the verified residence record used to authorize or reconcile this residenceroom action; do not paste an identifier from another institution.
     %%field ResidenceRoom.name help: Use the institution-approved name that appears in residenceroom lists, notifications and staff lookups; change it without deleting history.
     %%field ResidenceRoom.beds help: Enter the whole-number beds; validate institution policy before using it for capacity, rank, or workload decisions.
@@ -3028,6 +3125,8 @@ erDiagram
     %%index ResidenceRoom(residence_id)
     %%entity ResidenceAssignment help: Specific student occupancy of a residence room, with check-in, check-out and billing implications.
     %%entity ResidenceAssignment icon: warehouse
+    %%entity ResidenceAssignment parent: Residence
+    %%entity ResidenceAssignment identifier: residence_room_id, learner_profile_id
     %%field ResidenceAssignment.residence_room_id help: Choose the verified residence room record used to authorize or reconcile this residenceassignment action; do not paste an identifier from another institution.
     %%field ResidenceAssignment.learner_profile_id help: Choose the verified learner profile record used to authorize or reconcile this residenceassignment action; do not paste an identifier from another institution.
     %%field ResidenceAssignment.check_in help: Record the approved check in exactly as defined in the relevant residenceassignment process; it is used for operational reconciliation and reporting.
@@ -3056,6 +3155,7 @@ erDiagram
     %%index TransportStop(transport_route_id)
     %%entity TransportAssignment help: Student entitlement to use a transport route during effective dates, not a GPS tracking record.
     %%entity TransportAssignment icon: warehouse
+    %%entity TransportAssignment identifier: transport_route_id, learner_profile_id
     %%field TransportAssignment.transport_route_id help: Choose the verified transport route record used to authorize or reconcile this transportassignment action; do not paste an identifier from another institution.
     %%field TransportAssignment.learner_profile_id help: Choose the verified learner profile record used to authorize or reconcile this transportassignment action; do not paste an identifier from another institution.
     %%field TransportAssignment.begins_on help: Use the effective calendar date for begins on; registration, entitlement, audit or reporting cutoffs depend on its accuracy.
@@ -3075,6 +3175,7 @@ erDiagram
     %%index Supplier(institution_id)
     %%entity PurchaseOrder help: Authorized commitment to buy goods or services. Receipt and supplier invoice matching should precede financial settlement.
     %%entity PurchaseOrder icon: warehouse
+    %%entity PurchaseOrder identifier: supplier_id, campus_id
     %%field PurchaseOrder.supplier_id help: Choose the verified supplier record used to authorize or reconcile this purchaseorder action; do not paste an identifier from another institution.
     %%field PurchaseOrder.campus_id help: Choose the verified campus record used to authorize or reconcile this purchaseorder action; do not paste an identifier from another institution.
     %%field PurchaseOrder.order_number help: Enter the institution-approved identifier for this purchase order; retain the original value for reconciliation and external communication.
@@ -3096,6 +3197,7 @@ erDiagram
     %%index PurchaseOrderLine(purchase_order_id)
     %%entity InventoryItem help: Tracked campus stock keeping unit, used for issue, replenishment and loss monitoring.
     %%entity InventoryItem icon: warehouse
+    %%entity InventoryItem parent: Campus
     %%field InventoryItem.campus_id help: Choose the verified campus record used to authorize or reconcile this inventoryitem action; do not paste an identifier from another institution.
     %%field InventoryItem.name help: Use the institution-approved name that appears in inventoryitem lists, notifications and staff lookups; change it without deleting history.
     %%field InventoryItem.sku help: Record the approved sku exactly as defined in the relevant inventoryitem process; it is used for operational reconciliation and reporting.
@@ -3163,6 +3265,7 @@ erDiagram
     %%field JournalLine.credit help: Enter the measured credit using the documented institutional scale, nonnegative where applicable, so period comparisons remain valid.
     %%section entity: JournalLine; name: Identity and obligations; help: Verify the journalline context and complete each required business input before committing or approving this record.; rows: journal_entry_id, general_ledger_account_id | debit, credit
     %%entity JournalLine parent: JournalEntry
+    %%entity JournalLine identifier: journal_entry_id, general_ledger_account_id
     %%index JournalLine(journal_entry_id)
     %%index JournalLine(general_ledger_account_id)
     %%entity Policy help: Approved institution governance rule with effective date and responsible authority. Retain versions after supersession.
@@ -3177,6 +3280,8 @@ erDiagram
     %%index Policy(institution_id)
     %%entity PolicyAcknowledgement help: Evidence that a person was shown a policy and acknowledged their duty to follow it.
     %%entity PolicyAcknowledgement icon: shield-check
+    %%entity PolicyAcknowledgement parent: Policy
+    %%entity PolicyAcknowledgement identifier: policy_id, user_id
     %%field PolicyAcknowledgement.policy_id help: Choose the verified policy record used to authorize or reconcile this policyacknowledgement action; do not paste an identifier from another institution.
     %%field PolicyAcknowledgement.user_id help: Choose the verified user record used to authorize or reconcile this policyacknowledgement action; do not paste an identifier from another institution.
     %%field PolicyAcknowledgement.acknowledged_on help: Use the effective calendar date for acknowledged on; registration, entitlement, audit or reporting cutoffs depend on its accuracy.
@@ -3204,6 +3309,7 @@ erDiagram
     %%index DataRetentionPolicy(tenant_id)
     %%entity DataAccessRequest help: Formal request to inspect, correct or erase personal information subject to identity verification and statutory deadlines.
     %%entity DataAccessRequest icon: shield-check
+    %%entity DataAccessRequest identifier: person_id, received_on
     %%field DataAccessRequest.person_id help: Choose the verified person record used to authorize or reconcile this dataaccessrequest action; do not paste an identifier from another institution.
     %%field DataAccessRequest.request_type enum: DataAccessRequestRequestTypeEnum
     %%field DataAccessRequest.request_type help: Record the approved request type exactly as defined in the relevant dataaccessrequest process; it is used for operational reconciliation and reporting.
@@ -3235,6 +3341,7 @@ erDiagram
     %%index IntegrationJob(integration_endpoint_id)
     %%entity IntegrationFailure help: Rejected integration item including safe diagnostic text, remediation owner and retry disposition.
     %%entity IntegrationFailure icon: shield-check
+    %%entity IntegrationFailure identifier: source_reference
     %%field IntegrationFailure.integration_job_id help: Choose the verified integration job record used to authorize or reconcile this integrationfailure action; do not paste an identifier from another institution.
     %%field IntegrationFailure.occurred_on help: Use the effective calendar date for occurred on; registration, entitlement, audit or reporting cutoffs depend on its accuracy.
     %%field IntegrationFailure.source_reference help: Record the approved source reference exactly as defined in the relevant integrationfailure process; it is used for operational reconciliation and reporting.
@@ -3253,6 +3360,7 @@ erDiagram
     %%index KpiDefinition(institution_id)
     %%entity KpiSnapshot help: Time-stamped observation of a governed metric for an academic term, supporting trend analysis without overwriting history.
     %%entity KpiSnapshot icon: shield-check
+    %%entity KpiSnapshot identifier: kpi_definition_id, academic_term_id
     %%field KpiSnapshot.kpi_definition_id help: Choose the verified kpi definition record used to authorize or reconcile this kpisnapshot action; do not paste an identifier from another institution.
     %%field KpiSnapshot.academic_term_id help: Choose the verified academic term record used to authorize or reconcile this kpisnapshot action; do not paste an identifier from another institution.
     %%field KpiSnapshot.measured_on help: Use the effective calendar date for measured on; registration, entitlement, audit or reporting cutoffs depend on its accuracy.
@@ -3272,6 +3380,7 @@ erDiagram
     %%index ReportDefinition(institution_id)
     %%entity ReportExecution help: Auditable instance of an analytics run used to detect errors, unauthorized access or slow-running queries.
     %%entity ReportExecution icon: shield-check
+    %%entity ReportExecution identifier: report_definition_id, executed_on
     %%field ReportExecution.report_definition_id help: Choose the verified report definition record used to authorize or reconcile this reportexecution action; do not paste an identifier from another institution.
     %%field ReportExecution.executed_by_id help: Choose the verified executed by record used to authorize or reconcile this reportexecution action; do not paste an identifier from another institution.
     %%field ReportExecution.executed_on help: Use the effective calendar date for executed on; registration, entitlement, audit or reporting cutoffs depend on its accuracy.
@@ -3283,6 +3392,7 @@ erDiagram
     %%index ReportExecution(executed_by_id)
     %%entity InstitutionDashboard help: Organized view of institution-level indicators scoped to the viewer role and security context.
     %%entity InstitutionDashboard icon: shield-check
+    %%entity InstitutionDashboard parent: Institution
     %%field InstitutionDashboard.institution_id help: Choose the verified institution record used to authorize or reconcile this dashboard action; do not paste an identifier from another institution.
     %%field InstitutionDashboard.name help: Use the institution-approved name that appears in dashboard lists, notifications and staff lookups; change it without deleting history.
     %%field InstitutionDashboard.audience_type enum: DashboardAudienceTypeEnum
@@ -3304,6 +3414,7 @@ erDiagram
     %%index DashboardWidget(report_definition_id)
     %%entity AuditEvent help: Immutable evidence of access and business mutations for investigations and compliance reporting; should not disclose protected payloads.
     %%entity AuditEvent icon: shield-check
+    %%entity AuditEvent identifier: entity_type, entity_reference, action_type
     %%field AuditEvent.user_id help: Choose the verified user record used to authorize or reconcile this auditevent action; do not paste an identifier from another institution.
     %%field AuditEvent.entity_type help: Record the approved entity type exactly as defined in the relevant auditevent process; it is used for operational reconciliation and reporting.
     %%field AuditEvent.entity_reference help: Record the approved entity reference exactly as defined in the relevant auditevent process; it is used for operational reconciliation and reporting.
@@ -3312,18 +3423,18 @@ erDiagram
     %%field AuditEvent.occurred_on help: Use the effective calendar date for occurred on; registration, entitlement, audit or reporting cutoffs depend on its accuracy.
     %%field AuditEvent.details help: Store the structured details payload using the agreed integration schema and redact sensitive values from general reports.
     %%section entity: AuditEvent; name: Operational details; help: Verify the auditevent context and complete each required business input before committing or approving this record.; rows: user_id, entity_type | entity_reference, action_type | occurred_on, details
-    %%category name: Foundation; entities: Tenant, Institution, Campus, Department, AcademicYear, AcademicTerm, AcademicSession, Location, User, Person, ContactPointConsent, IdentityDocument, PersonRelationship, ConstituentRole, Employee, FacultyProfile, AdvisorAssignment
-    %%category name: Recruitment and Admissions; entities: RecruitmentCampaign, Lead, ProspectInteraction, InformationRequest, AdmissionCycle, AdmissionApplication, ApplicationRequirement, ApplicationReview, ApplicationDecision, AdmissionOffer, EnrollmentConfirmation, EntranceExam, EntranceExamResult, ScholarshipApplication
-    %%category name: Curriculum and Academic Operations; entities: LearningCatalog, LearningProgram, LearningCourse, ProgramCourse, ProgramRequirement, CoursePrerequisite, LearningOutcome, CourseOutcomeMapping, CourseOffering, TeachingAssignment, LearnerProfile, LearnerProgram, LearnerProgramPlan, LearnerPlanCourse, AcademicTermEnrollment, CourseEnrollment, TransferCredit, LearningEquivalency, ExternalLearning, LearningAchievement, AcademicCredential, Transcript, AcademicProgress
+    %%category name: Foundation; entities: Tenant, Institution, Campus, Department, AcademicYear, AcademicTerm, AcademicSession, Location, User, Person, ContactPointConsent, IdentityDocument, ConstituentRole, Employee, FacultyProfile, AdvisorAssignment
+    %%category name: Recruitment and Admissions; entities: RecruitmentCampaign, Lead, ProspectInteraction, InformationRequest, AdmissionCycle, AdmissionApplication, ApplicationRequirement, ApplicationReview, ApplicationDecision, AdmissionOffer, EnrollmentConfirmation, EntranceExam
+    %%category name: Curriculum and Academic Operations; entities: LearningCatalog, LearningProgram, LearningCourse, ProgramCourse, ProgramRequirement, CoursePrerequisite, LearningOutcome, CourseOutcomeMapping, CourseOffering, TeachingAssignment, LearnerProfile, LearnerProgram, LearnerPlanCourse, CourseEnrollment, TransferCredit, LearningEquivalency, ExternalLearning, LearningAchievement, AcademicCredential, Transcript, AcademicProgress
     %%category name: Teaching Assessments and Exams; entities: AssessmentPlan, AssessmentRubric, AssessmentSubmission, AssessmentGrade, ExamSchedule, ExamRegistration, ExamIncident, GradeAppeal, GradeScale, GradeBand
     %%category name: Attendance and Student Engagement; entities: AttendancePolicy, AttendanceSession, AttendanceException, AttendanceSummary, StudentActivity, ActivityParticipation, InvolvementGroup
-    %%category name: Student Success and Wellbeing; entities: StudentSuccessPlan, SuccessGoal, StudentAlert, StudentCase, Intervention, InterventionSession, PulseCheck, StudentSupportService, SupportReferral, AccommodationPlan, CounsellingSession, ConductIncident, DisciplinaryAction
+    %%category name: Student Success and Wellbeing; entities: StudentSuccessPlan, SuccessGoal, StudentAlert, StudentCase, Intervention, PulseCheck, StudentSupportService, SupportReferral, AccommodationPlan, CounsellingSession, ConductIncident, DisciplinaryAction
     %%category name: Scheduling and Resource Access; entities: AppointmentType, ServiceResource, ResourceAvailability, ServiceAppointment, AppointmentAttendee, AppointmentWaitlist, AccessRole, RoleAssignment, AcademicAccessGrant
-    %%category name: Student Financials; entities: TuitionPlan, FeeComponent, StudentBillingAccount, AcademicOrder, StudentInvoice, StudentPayment, RefundRequest, Scholarship, ScholarshipAward, FinancialAidDisbursement, PaymentPlan
+    %%category name: Student Financials; entities: TuitionPlan, FeeComponent, StudentBillingAccount, AcademicOrder, StudentInvoice, StudentPayment, RefundRequest, Scholarship, FinancialAidDisbursement, PaymentPlan
     %%category name: Corporate Relations and Careers; entities: CorporatePartner, PartnershipAgreement, EmployerContact, PlacementOpportunity, PlacementApplication, InternshipPlacement, EmployerFeedback, CareerOutcome
-    %%category name: Alumni and Advancement; entities: AlumniProfile, AlumniEngagement, Donor, FundraisingCampaign, GiftDesignation, GiftCommitment, GiftTransaction, Grant, GrantExpenditure
-    %%category name: Campus Operations and ERP; entities: LibraryItem, LibraryLoan, Residence, ResidenceRoom, ResidenceAssignment, TransportRoute, TransportStop, TransportAssignment, Supplier, PurchaseOrder, InventoryItem, StockMovement, FixedAsset, MaintenanceRequest, GeneralLedgerAccount, JournalEntry
-    %%category name: Governance and Enterprise Reporting; entities: Policy, PolicyAcknowledgement, ApprovalRequest, DataRetentionPolicy, DataAccessRequest, IntegrationEndpoint, IntegrationJob, IntegrationFailure, KpiDefinition, KpiSnapshot, ReportDefinition, ReportExecution, InstitutionDashboard, DashboardWidget, AuditEvent
+    %%category name: Alumni and Advancement; entities: AlumniProfile, AlumniEngagement, Donor, FundraisingCampaign, GiftDesignation, GiftCommitment, GiftTransaction, Grant
+    %%category name: Campus Operations and ERP; entities: LibraryLoan, Residence, TransportRoute, TransportStop, TransportAssignment, Supplier, PurchaseOrder, StockMovement, FixedAsset, MaintenanceRequest, GeneralLedgerAccount, JournalEntry
+    %%category name: Governance and Enterprise Reporting; entities: Policy, ApprovalRequest, DataRetentionPolicy, DataAccessRequest, IntegrationEndpoint, IntegrationJob, IntegrationFailure, KpiDefinition, KpiSnapshot, ReportDefinition, ReportExecution, DashboardWidget, AuditEvent
     %%rbac role:admin on Tenant.read
     %%rbac role:registrar on Tenant.read
     %%rbac role:registrar on Tenant.create

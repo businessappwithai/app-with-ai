@@ -724,6 +724,7 @@ Customer ||--o{ CustomerFeedback : "submits"
 %%section entity: WashBay; name: Availability and clearance; help: Whether the bay may be allocated and any restrictions staff must follow.; rows: is_active,access_notes
 %%entity BayAllocation help: A reserved interval for one vehicle in one bay, tied to the booking or delivered work order and updated when service begins and ends.
 %%entity BayAllocation icon: CalendarClock
+%%entity BayAllocation identifier: wash_bay_id, booking_id
 %%field BayAllocation.wash_bay_id help: Bay reserved for the vehicle during the stated interval.
 %%field BayAllocation.booking_id help: Customer reservation that originated the slot, if any.
 %%field BayAllocation.work_order_id help: Service job occupying the bay, if already created.
@@ -740,6 +741,7 @@ Customer ||--o{ CustomerFeedback : "submits"
 %%section entity: BayAllocation; name: Service evidence; help: Actual occupancy and reasons for a missed or shortened booking.; rows: actual_start,actual_end | exception_reason
 %%entity DamageClaim help: A customer claim concerning an incident affecting a vehicle, preserving submitted evidence, adjudication, and final settlement.
 %%entity DamageClaim icon: ShieldAlert
+%%entity DamageClaim identifier: incident_id, customer_id
 %%field DamageClaim.incident_id help: Recorded incident being investigated; claims must retain source evidence.
 %%field DamageClaim.customer_id help: Customer making the claim and receiving updates.
 %%field DamageClaim.vehicle_id help: Vehicle for which damage is alleged.
@@ -758,6 +760,7 @@ Customer ||--o{ CustomerFeedback : "submits"
 %%section entity: DamageClaim; name: Decision and settlement; help: Evidence and management decision used to resolve a claim without deleting original facts.; rows: evidence_reference,approved_amount | resolution_notes,closed_at
 %%entity RefundRequest help: A controlled request to return part or all of a captured payment, retaining approval and processing evidence.
 %%entity RefundRequest icon: ReceiptText
+%%entity RefundRequest identifier: payment_id, work_order_id
 %%field RefundRequest.payment_id help: Captured payment from which the authorized return is made.
 %%field RefundRequest.work_order_id help: Completed or disputed work order underlying the requested refund.
 %%field RefundRequest.employee_id help: Staff member accountable for opening the request.
@@ -775,6 +778,7 @@ Customer ||--o{ CustomerFeedback : "submits"
 %%section entity: RefundRequest; name: Approval and execution; help: Who approved the maximum refund and when finance completed the return.; rows: approved_by_id,approved_amount | decision_notes,processed_at
 %%entity ChemicalSafetyCheck help: A recorded inspection of safe chemical handling, storage or equipment dosing, with remediation and independent closure evidence.
 %%entity ChemicalSafetyCheck icon: FlaskConical
+%%entity ChemicalSafetyCheck identifier: site_id, inventory_item_id
 %%field ChemicalSafetyCheck.site_id help: Location whose chemical handling and discharge controls are assessed.
 %%field ChemicalSafetyCheck.inventory_item_id help: Chemical or consumable being assessed, with safety information available.
 %%field ChemicalSafetyCheck.employee_id help: Inspector accountable for this check and its findings.
@@ -840,6 +844,7 @@ Customer ||--o{ CustomerFeedback : "submits"
 %%section entity: Customer; name: Commercial relationship; help: Consent, approved credit, and the current loyalty position.; rows: marketing_consent,credit_limit | loyalty_balance
 %%entity Vehicle help: A customer vehicle that receives services. The registration and physical profile prevent package mismatches, damage disputes, and duplicate service history.
 %%entity Vehicle icon: CarFront
+%%entity Vehicle identifier: registration_number
 %%field Vehicle.customer_id help: Owner or accountable fleet customer whose history and entitlements apply.
 %%field Vehicle.registration_number help: License plate or fleet identifier staff verify at arrival.
 %%field Vehicle.vehicle_type help: Body class used for pricing, clearance checks, and wash-method eligibility.
@@ -868,6 +873,8 @@ Customer ||--o{ CustomerFeedback : "submits"
 %%section entity: Service; name: Customer promise; help: Scope staff can use to confirm what is and is not included.; rows: description
 %%entity SitePrice help: A location-specific price and tax treatment for one service. Effective dates preserve the amount that was valid when a booking or sale was made.
 %%entity SitePrice icon: BadgeIndianRupee
+%%entity SitePrice parent: Site
+%%entity SitePrice identifier: site_id, service_id
 %%field SitePrice.site_id help: Location where this price may be sold.
 %%field SitePrice.service_id help: Sellable service receiving this local price.
 %%field SitePrice.amount help: Base selling amount before or including tax according to tax mode.
@@ -939,6 +946,7 @@ Customer ||--o{ CustomerFeedback : "submits"
 %%section entity: Booking; name: Instructions; help: Information staff should read before confirming or checking in.; rows: notes
 %%entity QueueTicket help: A same-day arrival waiting for a bay, tunnel, or service team. It preserves order, priority, estimated wait, and abandonment.
 %%entity QueueTicket icon: ListOrdered
+%%entity QueueTicket identifier: site_id, customer_id
 %%field QueueTicket.site_id help: Location managing the queue.
 %%field QueueTicket.customer_id help: Known buyer; empty for an anonymous walk-in.
 %%field QueueTicket.vehicle_id help: Known vehicle; empty until registration is captured.
@@ -976,6 +984,7 @@ Customer ||--o{ CustomerFeedback : "submits"
 %%entity WorkOrderLine help: One service, add-on, discount, or fee on a work order. It preserves quantity and unit price at sale time so later price changes do not rewrite history.
 %%entity WorkOrderLine icon: Rows3
 %%entity WorkOrderLine parent: WorkOrder
+%%entity WorkOrderLine identifier: work_order_id, service_id
 %%field WorkOrderLine.work_order_id help: Parent job whose price and scope this line contributes to.
 %%field WorkOrderLine.service_id help: Sellable service delivered; empty for a pure discount or fee.
 %%field WorkOrderLine.promotion_id help: Authorized offer responsible for the line discount.
@@ -991,6 +1000,7 @@ Customer ||--o{ CustomerFeedback : "submits"
 %%section entity: WorkOrderLine; name: Line value; help: Quantity and immutable sale-time amounts used for receipts and margin.; rows: quantity,unit_price | discount_amount,tax_amount | line_total
 %%entity VehicleInspection help: Pre- and post-service evidence of vehicle condition and safety exceptions. It supports customer authorization, damage review, and quality control.
 %%entity VehicleInspection icon: ScanLine
+%%entity VehicleInspection identifier: work_order_id, employee_id
 %%field VehicleInspection.work_order_id help: Job for which this condition evidence was recorded.
 %%field VehicleInspection.employee_id help: Worker who observed and attested to the condition.
 %%field VehicleInspection.inspected_at help: Time of inspection relative to vehicle handover.
@@ -1017,6 +1027,7 @@ Customer ||--o{ CustomerFeedback : "submits"
 %%section entity: Payment; name: Exception; help: Reason finance and service staff need when settlement did not complete normally.; rows: failure_reason; collapsed: true
 %%entity CashShift help: A cashier accountability session from opening float through counted close and variance review. It separates drawer responsibility between employees and operating periods.
 %%entity CashShift icon: Banknote
+%%entity CashShift identifier: site_id, employee_id
 %%field CashShift.site_id help: Location whose drawer and business day are being reconciled.
 %%field CashShift.employee_id help: Cashier responsible for custody during the session.
 %%field CashShift.status help: Controlled reconciliation position from opening through final review.
@@ -1043,6 +1054,7 @@ Customer ||--o{ CustomerFeedback : "submits"
 %%section entity: InventoryItem; name: Stock identity; help: How the item is recognized, measured, costed, and controlled.; rows: sku,name | category,unit_of_measure | standard_cost,hazardous | is_active
 %%entity InventoryStock help: The on-hand and reorder position for one inventory item at one site. It is the control total reconciled by movements and physical counts.
 %%entity InventoryStock icon: Warehouse
+%%entity InventoryStock identifier: site_id, inventory_item_id
 %%field InventoryStock.site_id help: Location physically holding and consuming the item.
 %%field InventoryStock.inventory_item_id help: Item whose quantity and reorder policy this balance represents.
 %%field InventoryStock.quantity_on_hand help: Current usable quantity after all posted movements.
@@ -1094,6 +1106,7 @@ Customer ||--o{ CustomerFeedback : "submits"
 %%entity PurchaseOrderLine help: One inventory item and quantity committed on a purchase order, including receipt progress and agreed unit cost.
 %%entity PurchaseOrderLine icon: PackageOpen
 %%entity PurchaseOrderLine parent: PurchaseOrder
+%%entity PurchaseOrderLine identifier: purchase_order_id, inventory_item_id
 %%field PurchaseOrderLine.purchase_order_id help: Parent purchasing commitment.
 %%field PurchaseOrderLine.inventory_item_id help: Stock item expected from the vendor.
 %%field PurchaseOrderLine.ordered_quantity help: Quantity approved and sent to the vendor.
@@ -1118,6 +1131,8 @@ Customer ||--o{ CustomerFeedback : "submits"
 %%section entity: Equipment; name: Maintenance policy; help: Calendar interval and next planned service used to protect uptime.; rows: service_interval_days,next_service_date
 %%entity EquipmentMaintenance help: A preventive, corrective, inspection, or calibration job for one asset, including assignment, downtime, cost, and completion evidence.
 %%entity EquipmentMaintenance icon: CalendarWrench
+%%entity EquipmentMaintenance parent: Equipment
+%%entity EquipmentMaintenance identifier: equipment_id, employee_id
 %%field EquipmentMaintenance.equipment_id help: Asset being inspected or repaired.
 %%field EquipmentMaintenance.employee_id help: Technician accountable for the work; empty until assigned.
 %%field EquipmentMaintenance.maintenance_number help: Reference used on schedules, vendor communication, and cost review.
@@ -1156,6 +1171,7 @@ Customer ||--o{ CustomerFeedback : "submits"
 %%section entity: Incident; name: Response and learning; help: Containment, verified cause, corrective action, and resolution evidence.; rows: immediate_action | root_cause | corrective_action | resolved_at,status
 %%entity UtilityReading help: A period meter reading for water, reclaimed water, electricity, or gas. It supports consumption, cost, leakage, sustainability, and compliance analysis.
 %%entity UtilityReading icon: Gauge
+%%entity UtilityReading identifier: site_id, employee_id
 %%field UtilityReading.site_id help: Location whose resource consumption is measured.
 %%field UtilityReading.meter_type help: Resource or recovery stream represented by the meter.
 %%field UtilityReading.meter_type enum: MeterType
@@ -1168,6 +1184,8 @@ Customer ||--o{ CustomerFeedback : "submits"
 %%section entity: UtilityReading; name: Meter reading; help: Which site and meter were read, by whom, when, and in what unit.; rows: site_id,meter_type | meter_number,reading_at | reading_value,unit_of_measure | employee_id,period_cost
 %%entity LoyaltyEntry help: An auditable earn, redemption, expiry, or adjustment to a customer loyalty balance, optionally tied to the sale that caused it.
 %%entity LoyaltyEntry icon: Gift
+%%entity LoyaltyEntry parent: Customer
+%%entity LoyaltyEntry identifier: customer_id, work_order_id
 %%field LoyaltyEntry.customer_id help: Account whose points change.
 %%field LoyaltyEntry.work_order_id help: Sale or service responsible for the change; empty for expiry or manual adjustment.
 %%field LoyaltyEntry.employee_id help: Worker authorizing a manual change.
@@ -1181,6 +1199,7 @@ Customer ||--o{ CustomerFeedback : "submits"
 %%section entity: LoyaltyEntry; name: Adjustment evidence; help: Explanation reviewers need when the change is not automatically derived.; rows: reason; collapsed: true
 %%entity StockAlert help: An actionable warning created when a stock balance crosses its reorder threshold. It separates detection from acknowledgment and resolution.
 %%entity StockAlert icon: BellRing
+%%entity StockAlert identifier: inventory_stock_id, alert_type
 %%field StockAlert.inventory_stock_id help: Site-item balance requiring attention.
 %%field StockAlert.alert_type help: Reason the warning was raised.
 %%field StockAlert.alert_type enum: AlertType
@@ -1193,6 +1212,7 @@ Customer ||--o{ CustomerFeedback : "submits"
 %%entity ConditionEvidence help: A timestamped media record of vehicle condition linked to a particular wash; use this when resolving customer damage complaints, not as a general photo library.
 %%entity ConditionEvidence icon: Camera
 %%entity ConditionEvidence parent: WorkOrder
+%%entity ConditionEvidence identifier: work_order_id, vehicle_inspection_id
 %%field ConditionEvidence.work_order_id help: The wash job this evidence or decision belongs to.
 %%field ConditionEvidence.vehicle_inspection_id help: Optional inspection during which the evidence was collected.
 %%field ConditionEvidence.employee_id help: Employee accountable for entering or witnessing the record.
@@ -1207,6 +1227,7 @@ Customer ||--o{ CustomerFeedback : "submits"
 %%section entity: ConditionEvidence; name: Follow through and evidence; help: Complete the follow-up and retain evidence linking the action to the source record.; rows: description, customer_visible | retention_until
 %%entity AdditionalWorkApproval help: Customer permission for extra work that was not included in the accepted wash order. Do not charge or start the extra service before approval.
 %%entity AdditionalWorkApproval icon: BadgeCheck
+%%entity AdditionalWorkApproval identifier: work_order_id, customer_id
 %%field AdditionalWorkApproval.work_order_id help: The wash job this evidence or decision belongs to.
 %%field AdditionalWorkApproval.customer_id help: Customer responsible for the service or account.
 %%field AdditionalWorkApproval.service_id help: The specific additional service being proposed.
@@ -1225,6 +1246,8 @@ Customer ||--o{ CustomerFeedback : "submits"
 %%section entity: AdditionalWorkApproval; name: Follow through and evidence; help: Complete the follow-up and retain evidence linking the action to the source record.; rows: requested_at, responded_at | quoted_amount, authorization_reference | reason, decision_notes
 %%entity SiteChecklist help: A safety and readiness inspection at a site, recorded by the person performing it. A failed item requires immediate escalation and corrective ownership.
 %%entity SiteChecklist icon: ClipboardList
+%%entity SiteChecklist parent: Site
+%%entity SiteChecklist identifier: site_id, employee_id
 %%field SiteChecklist.site_id help: Physical car wash location where the record applies.
 %%field SiteChecklist.employee_id help: Employee accountable for entering or witnessing the record.
 %%field SiteChecklist.wash_bay_id help: Optional bay or station inspected by this checklist.
@@ -1243,6 +1266,7 @@ Customer ||--o{ CustomerFeedback : "submits"
 %%section entity: SiteChecklist; name: Follow through and evidence; help: Complete the follow-up and retain evidence linking the action to the source record.; rows: completed_at, ppe_checked | emergency_stop_tested, drain_trap_checked | findings, corrective_due_at
 %%entity EnvironmentalPermit help: A location-specific permit, license or consent regulating wastewater and other environmental obligations; the issuing authority sets the applicable limits.
 %%entity EnvironmentalPermit icon: FileCheck
+%%entity EnvironmentalPermit identifier: permit_number
 %%field EnvironmentalPermit.site_id help: Physical car wash location where the record applies.
 %%field EnvironmentalPermit.permit_number help: Exact reference assigned by the environmental authority.
 %%field EnvironmentalPermit.issuing_authority help: Name of regulator or permit-granting body for this location.
@@ -1257,6 +1281,7 @@ Customer ||--o{ CustomerFeedback : "submits"
 %%section entity: EnvironmentalPermit; name: Follow through and evidence; help: Complete the follow-up and retain evidence linking the action to the source record.; rows: daily_discharge_limit_liters, special_conditions | renewal_reference
 %%entity EffluentSample help: Measured wastewater or discharge sample at a specific wash site. Review actual lab evidence against that site’s current permit; do not assume nationwide thresholds.
 %%entity EffluentSample icon: FlaskConical
+%%entity EffluentSample identifier: site_id, environmental_permit_id
 %%field EffluentSample.site_id help: Physical car wash location where the record applies.
 %%field EffluentSample.environmental_permit_id help: Permit whose limits are used to assess this sample, where available.
 %%field EffluentSample.employee_id help: Employee accountable for entering or witnessing the record.
@@ -1274,6 +1299,7 @@ Customer ||--o{ CustomerFeedback : "submits"
 %%section entity: EffluentSample; name: Follow through and evidence; help: Complete the follow-up and retain evidence linking the action to the source record.; rows: suspended_solids_mg_l, oil_grease_mg_l | flow_liters, result | laboratory_reference, corrective_action
 %%entity WasteDisposal help: Traceability record for sludge, oil, spent filters and chemical containers handed to a waste receiver.
 %%entity WasteDisposal icon: Recycle
+%%entity WasteDisposal identifier: site_id, vendor_id
 %%field WasteDisposal.site_id help: Physical car wash location where the record applies.
 %%field WasteDisposal.vendor_id help: Waste service provider receiving this material, when registered.
 %%field WasteDisposal.employee_id help: Employee accountable for entering or witnessing the record.
@@ -1289,6 +1315,7 @@ Customer ||--o{ CustomerFeedback : "submits"
 %%section entity: WasteDisposal; name: Follow through and evidence; help: Complete the follow-up and retain evidence linking the action to the source record.; rows: collected_at, destination | authorized_receiver_reference, receipt_url
 %%entity FleetAccount help: Contractual billing terms for a business customer operating multiple eligible vehicles.
 %%entity FleetAccount icon: Building2
+%%entity FleetAccount identifier: account_code
 %%field FleetAccount.customer_id help: Customer responsible for the service or account.
 %%field FleetAccount.account_code help: Fleet customer account identifier used across statements.
 %%field FleetAccount.billing_cycle help: Cadence at which fleet work is consolidated for invoicing.
@@ -1303,6 +1330,7 @@ Customer ||--o{ CustomerFeedback : "submits"
 %%section entity: FleetAccount; name: Follow through and evidence; help: Complete the follow-up and retain evidence linking the action to the source record.; rows: purchase_order_required, is_active | contract_reference
 %%entity FleetInvoice help: Period-end consolidated fleet charge subject to customer purchase order, payment and reconciliation controls.
 %%entity FleetInvoice icon: Receipt
+%%entity FleetInvoice identifier: fleet_account_id, site_id
 %%field FleetInvoice.fleet_account_id help: Business fleet account that must settle this invoice.
 %%field FleetInvoice.site_id help: Physical car wash location where the record applies.
 %%field FleetInvoice.invoice_number help: Unique consolidated invoice number for customer reconciliation.
@@ -1323,6 +1351,7 @@ Customer ||--o{ CustomerFeedback : "submits"
 %%entity PaymentAttempt help: Immutable record of one processor attempt to collect a payment, including failures and retries, without storing card credentials.
 %%entity PaymentAttempt icon: CreditCard
 %%entity PaymentAttempt parent: Payment
+%%entity PaymentAttempt identifier: attempt_reference
 %%field PaymentAttempt.payment_id help: Payment record whose processor attempt is being traced.
 %%field PaymentAttempt.attempt_reference help: Idempotency reference unique to this collection attempt.
 %%field PaymentAttempt.attempted_at help: Time the provider was contacted or the collection was attempted.
@@ -1336,6 +1365,8 @@ Customer ||--o{ CustomerFeedback : "submits"
 %%section entity: PaymentAttempt; name: Follow through and evidence; help: Complete the follow-up and retain evidence linking the action to the source record.; rows: failure_code, failure_detail
 %%entity MembershipBillingEvent help: One scheduled membership renewal and its collection outcome, including retries or waivers.
 %%entity MembershipBillingEvent icon: RefreshCw
+%%entity MembershipBillingEvent parent: Membership
+%%entity MembershipBillingEvent identifier: membership_id, payment_id
 %%field MembershipBillingEvent.membership_id help: Recurring subscription whose invoice or collection event occurred.
 %%field MembershipBillingEvent.payment_id help: Payment record whose processor attempt is being traced.
 %%field MembershipBillingEvent.billing_reference help: Unique renewal-cycle reference to prevent double billing.
@@ -1350,6 +1381,8 @@ Customer ||--o{ CustomerFeedback : "submits"
 %%section entity: MembershipBillingEvent; name: Follow through and evidence; help: Complete the follow-up and retain evidence linking the action to the source record.; rows: result, retry_count | failure_reason
 %%entity CustomerFeedback help: Post-service customer rating or complaint with a documented recovery outcome.
 %%entity CustomerFeedback icon: MessageSquareHeart
+%%entity CustomerFeedback parent: Customer
+%%entity CustomerFeedback identifier: work_order_id, customer_id
 %%field CustomerFeedback.work_order_id help: The wash job this evidence or decision belongs to.
 %%field CustomerFeedback.customer_id help: Customer responsible for the service or account.
 %%field CustomerFeedback.feedback_reference help: Unique identifier for this post-service response.
@@ -1363,13 +1396,13 @@ Customer ||--o{ CustomerFeedback : "submits"
 %%field CustomerFeedback.resolved_at help: When the customer recovery commitment was completed.
 %%section entity: CustomerFeedback; name: Identity and decision; help: Follow up on dissatisfied customers and close the loop after promised recovery.; rows: work_order_id, customer_id | feedback_reference, received_at | channel, rating
 %%section entity: CustomerFeedback; name: Follow through and evidence; help: Complete the follow-up and retain evidence linking the action to the source record.; rows: comments, recovery_outcome | resolved_at
-%%category name: Customer Assurance; description: Evidenced approvals and customer quality recovery records.; icon: ShieldCheck; color: #7c3aed; entities: AdditionalWorkApproval, CustomerFeedback
-%%category name: Environmental Stewardship; description: Permits, effluent lab results, waste manifests and operating checklists.; icon: Leaf; color: #0d9488; entities: SiteChecklist, EnvironmentalPermit, EffluentSample, WasteDisposal
-%%category name: Fleet and Billing Control; description: Fleet agreements, consolidated invoices and renewal history.; icon: FileSpreadsheet; color: #0369a1; entities: FleetAccount, FleetInvoice, MembershipBillingEvent
-%%category name: Organization; description: Company, sites, people, customers, vehicles, and service definitions.; icon: Building2; color: #2563eb; entities: Organization, Site, Employee, Customer, Vehicle, Service, SitePrice
-%%category name: Customer Growth; description: Membership, promotion, loyalty, booking, and queue operations.; icon: Users; color: #7c3aed; entities: MembershipPlan, Membership, Promotion, Booking, QueueTicket, LoyaltyEntry
+%%category name: Customer Assurance; description: Evidenced approvals and customer quality recovery records.; icon: ShieldCheck; color: #7c3aed; entities: AdditionalWorkApproval
+%%category name: Environmental Stewardship; description: Permits, effluent lab results, waste manifests and operating checklists.; icon: Leaf; color: #0d9488; entities: EnvironmentalPermit, EffluentSample, WasteDisposal
+%%category name: Fleet and Billing Control; description: Fleet agreements, consolidated invoices and renewal history.; icon: FileSpreadsheet; color: #0369a1; entities: FleetAccount, FleetInvoice
+%%category name: Organization; description: Company, sites, people, customers, vehicles, and service definitions.; icon: Building2; color: #2563eb; entities: Organization, Site, Employee, Customer, Vehicle, Service
+%%category name: Customer Growth; description: Membership, promotion, loyalty, booking, and queue operations.; icon: Users; color: #7c3aed; entities: MembershipPlan, Membership, Promotion, Booking, QueueTicket
 %%category name: Wash Operations; description: Jobs, inspection evidence, payment, and cashier accountability.; icon: Waves; color: #0891b2; entities: WorkOrder, VehicleInspection, Payment, CashShift
-%%category name: Supply and Assets; description: Inventory, purchasing, equipment, maintenance, incidents, utilities, and alerts.; icon: PackageSearch; color: #059669; entities: InventoryItem, InventoryStock, InventoryTransaction, Vendor, PurchaseOrder, Equipment, EquipmentMaintenance, Incident, UtilityReading, StockAlert
+%%category name: Supply and Assets; description: Inventory, purchasing, equipment, maintenance, incidents, utilities, and alerts.; icon: PackageSearch; color: #059669; entities: InventoryItem, InventoryStock, InventoryTransaction, Vendor, PurchaseOrder, Equipment, Incident, UtilityReading, StockAlert
 %%index Site(organization_id)
 %%index Employee(site_id)
 %%index Vehicle(customer_id)

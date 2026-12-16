@@ -3,7 +3,7 @@
 %%meta version: 1.1.0
 
 %%category name: Party and Household; entities: Party, Person, Organization, Household, Client, Address, ContactPoint, Nominee, PowerOfAttorney
-%%category name: Advisor and Organization; entities: OrganizationUnit, Advisor, Team
+%%category name: Advisor and Organization; entities: Advisor, Team
 %%category name: CRM and Onboarding; entities: Prospect, Interaction, Activity, ServiceRequest, OnboardingCase
 %%category name: KYC Compliance and Identity; entities: KYCRecord, KYCVerification, FATCADeclaration, CRSDeclaration, SuitabilityAssessment, IdentityDocument, ESignatureRequest, BankAccount, Document, AuditEvent
 %%category name: Financial Planning; entities: FinancialPlan, IncomeSource, Expense, Liability, CashFlow, Goal, Scenario
@@ -145,13 +145,13 @@ erDiagram
         string id PK
         string name
         string unit_type
-        string organization_unit_id FK
+        string organization_unit_id FK OPTIONAL
         string status
     }
     Advisor {
         string id PK
         string party_id FK
-        string organization_unit_id FK
+        string organization_unit_id FK OPTIONAL
         string employee_number UK
         string advisor_type
         string license_number OPTIONAL
@@ -169,7 +169,7 @@ erDiagram
     }
     Team {
         string id PK
-        string organization_unit_id FK
+        string organization_unit_id FK OPTIONAL
         string name
         string team_type
         string status
@@ -527,7 +527,7 @@ erDiagram
     AssetClass {
         string id PK
         string name
-        string asset_class_id FK
+        string asset_class_id FK OPTIONAL
         string status
     }
     InvestmentAccount {
@@ -602,7 +602,7 @@ erDiagram
     AllocationTarget {
         string id PK
         string asset_allocation_model_id FK
-        string asset_class_id FK
+        string asset_class_id FK OPTIONAL
         money target_percentage
         money min_percentage OPTIONAL
         money max_percentage OPTIONAL
@@ -675,7 +675,7 @@ erDiagram
         string id PK
         string investment_recommendation_id FK
         string security_id FK
-        string asset_class_id FK
+        string asset_class_id FK OPTIONAL
         money recommended_amount
         money target_percentage OPTIONAL
         string reason OPTIONAL
@@ -886,7 +886,7 @@ erDiagram
     PerformanceAttribution {
         string id PK
         string performance_snapshot_id FK
-        string asset_class_id FK
+        string asset_class_id FK OPTIONAL
         money contribution
         money allocation_effect OPTIONAL
         money selection_effect OPTIONAL
@@ -894,7 +894,7 @@ erDiagram
     RevenueHierarchy {
         string id PK
         string name
-        string revenue_hierarchy_id FK
+        string revenue_hierarchy_id FK OPTIONAL
         string level_type
         string status
     }
@@ -1127,9 +1127,21 @@ erDiagram
 %%rbac role:administrator|advisor on Team.read
 %%rbac role:administrator|advisor on TeamMember.read
 %%rbac role:administrator|advisor on Prospect.read
+%%rbac role:advisor on Prospect.contact
+%%rbac role:advisor on Prospect.qualify
+%%rbac role:advisor on Prospect.book_meeting
+%%rbac role:advisor on Prospect.propose
+%%rbac role:advisor on Prospect.convert
+%%rbac role:advisor on Prospect.lose
 %%rbac role:administrator|advisor on Interaction.read
 %%rbac role:administrator|advisor on Activity.read
 %%rbac role:administrator|advisor on ServiceRequest.read
+%%rbac role:advisor on ServiceRequest.assign
+%%rbac role:administrator on ServiceRequest.reject
+%%rbac role:advisor on ServiceRequest.start
+%%rbac role:advisor on ServiceRequest.request_information
+%%rbac role:advisor on ServiceRequest.client_responds
+%%rbac role:advisor on ServiceRequest.complete
 %%rbac role:administrator|advisor on OnboardingCase.read
 %%rbac role:administrator|advisor|compliance_officer on KYCRecord.read
 %%rbac role:administrator|advisor|compliance_officer on KYCVerification.read
@@ -1148,6 +1160,10 @@ erDiagram
 %%rbac role:administrator|advisor on Liability.read
 %%rbac role:administrator|advisor on CashFlow.read
 %%rbac role:administrator|advisor on Goal.read
+%%rbac role:advisor on Goal.plan
+%%rbac role:advisor on Goal.fund
+%%rbac role:advisor on Goal.achieve
+%%rbac role:advisor on Goal.cancel
 %%rbac role:administrator|advisor on GoalFunding.read
 %%rbac role:administrator|advisor on GoalProjection.read
 %%rbac role:administrator|advisor on Scenario.read
@@ -1180,6 +1196,12 @@ erDiagram
 %%rbac role:administrator|advisor|client on Proposal.read
 %%rbac role:administrator|advisor|client on ClientAcceptance.read
 %%rbac role:administrator|advisor on RebalanceRecommendation.read
+%%rbac role:advisor on RebalanceRecommendation.analyse
+%%rbac role:advisor on RebalanceRecommendation.propose
+%%rbac role:administrator on RebalanceRecommendation.approve
+%%rbac role:advisor on RebalanceRecommendation.execute
+%%rbac role:advisor on RebalanceRecommendation.complete
+%%rbac role:advisor on RebalanceRecommendation.fail
 %%rbac role:administrator|advisor on PerformanceSnapshot.read
 %%rbac role:administrator|advisor on ClientReview.read
 %%rbac role:administrator|finance_user|finance on FeeSchedule.read
@@ -1270,6 +1292,7 @@ erDiagram
 %%field Person.occupation help: The individual's current work or profession, used when discussing income stability and financial circumstances.
 
 %%entity Organization help: Legal-entity specialization of Party, including companies, trusts, partnerships, HUFs and institutions.
+%%entity Organization identifier: legal_name
 %%field Organization.id help: The generated key linking this Organization record to its related wealth-management evidence; retain it when reconciling imports or references.
 %%field Organization.party_id help: The legal identity this record belongs to; linking the existing party preserves a single identity across household and client roles.
 %%field Organization.legal_name help: The registered name on legal and tax evidence rather than an informal trading abbreviation.
@@ -1289,6 +1312,7 @@ erDiagram
 %% Generator supplies Household.created_at; no custom column is declared.
 
 %%entity HouseholdMember help: Time-bounded association of a Party with a Household.
+%%entity HouseholdMember identifier: household_id, party_id
 %%field HouseholdMember.id help: The generated key linking this HouseholdMember record to its related wealth-management evidence; retain it when reconciling imports or references.
 %%field HouseholdMember.household_id help: The family wealth context used to consolidate this record with related clients, plans and portfolios.
 %%field HouseholdMember.party_id help: The legal identity this record belongs to; linking the existing party preserves a single identity across household and client roles.
@@ -1312,6 +1336,7 @@ erDiagram
 %%field Client.fee_model help: The agreed basis for charging this client; distinguish advisory charges from product commissions.
 
 %%entity Address help: A postal location used for client correspondence and identity evidence. Keep registered and correspondence locations separate so changing delivery details does not overwrite KYC evidence.
+%%entity Address identifier: party_id, address_type, city
 %%field Address.id help: The generated key linking this Address record to its related wealth-management evidence; retain it when reconciling imports or references.
 %%field Address.party_id help: The legal identity this record belongs to; linking the existing party preserves a single identity across household and client roles.
 %%field Address.address_type help: The purpose of this location, such as registered residence or correspondence, so mailing changes do not overwrite legal evidence.
@@ -1323,6 +1348,7 @@ erDiagram
 %%field Address.is_primary help: Selects the preferred membership, address or account within its owner; review other primary selections before enabling it.
 
 %%entity ContactPoint help: A way to reach a party, such as email or telephone. Verification records whether the contact has been confirmed; the primary flag selects the preferred channel.
+%%entity ContactPoint identifier: contact_type, value
 %%field ContactPoint.id help: The generated key linking this ContactPoint record to its related wealth-management evidence; retain it when reconciling imports or references.
 %%field ContactPoint.party_id help: The legal identity this record belongs to; linking the existing party preserves a single identity across household and client roles.
 %%field ContactPoint.contact_type help: The communication channel, such as telephone or email, that determines how the stored value is used.
@@ -1331,6 +1357,7 @@ erDiagram
 %%field ContactPoint.verified help: Indicates that the supplied contact channel has been confirmed; false includes channels still awaiting confirmation.
 
 %%entity Nominee help: A beneficiary designated by a client, with an effective period and a share of the nominated entitlement. It records a nomination rather than a transfer of present ownership.
+%%entity Nominee identifier: client_id, nominee_party_id
 %%field Nominee.id help: The generated key linking this Nominee record to its related wealth-management evidence; retain it when reconciling imports or references.
 %%field Nominee.client_id help: The client relationship whose instructions, evidence or investment activity this record concerns.
 %%field Nominee.nominee_party_id help: The legal identity designated as beneficiary, rather than the client making the nomination.
@@ -1340,6 +1367,7 @@ erDiagram
 %%field Nominee.end_date help: The last day the membership, instruction or recurring commitment applies; empty means no scheduled end has been recorded.
 
 %%entity PowerOfAttorney help: Authority granted by one party to another to act within a stated scope and effective period. The scope must be checked before accepting instructions on the grantor's behalf.
+%%entity PowerOfAttorney identifier: attorney_party_reference
 %%field PowerOfAttorney.id help: The generated key linking this PowerOfAttorney record to its related wealth-management evidence; retain it when reconciling imports or references.
 %%field PowerOfAttorney.grantor_party_id help: The party granting authority, whose instructions may be given only within the recorded scope.
 %%field PowerOfAttorney.attorney_party_reference help: The party authorised to act for the grantor, recorded as that party's display name or client number. A reference rather than a link: the grantor is the one linked party, and this is not ownership of the grantor's assets.
@@ -1349,6 +1377,7 @@ erDiagram
 %%field PowerOfAttorney.scope help: The instructions the attorney may give on the grantor's behalf; do not treat this authority as unrestricted.
 
 %%entity OrganizationUnit help: A branch or department within the advisory organization. Its parent link permits a hierarchy used to assign advisers and teams.
+%%entity OrganizationUnit parent: Organization
 %%field OrganizationUnit.id help: The generated key linking this OrganizationUnit record to its related wealth-management evidence; retain it when reconciling imports or references.
 %%field OrganizationUnit.name help: The business-readable label used to select this record in planning and advisory work; distinguish records with similar purposes.
 %%field OrganizationUnit.unit_type help: The organizational level, such as branch or department, used when placing advisers in the hierarchy.
@@ -1356,6 +1385,7 @@ erDiagram
 %%field OrganizationUnit.status help: Allowed values are active, inactive. Record the evidenced business classification or outcome; changing this field does not itself complete the underlying work.
 
 %%entity Advisor help: An adviser associated with a party and organizational unit, carrying employment and licence references used when assigning client responsibility.
+%%entity Advisor identifier: party_id, organization_unit_id
 %%field Advisor.id help: The generated key linking this Advisor record to its related wealth-management evidence; retain it when reconciling imports or references.
 %%field Advisor.party_id help: The legal identity this record belongs to; linking the existing party preserves a single identity across household and client roles.
 %%field Advisor.organization_unit_id help: The branch or department responsible for the adviser or team, used to organize service responsibilities.
@@ -1367,6 +1397,7 @@ erDiagram
 
 %%entity AdvisorAssignment parent: Advisor
 %%entity AdvisorAssignment help: A dated allocation of an adviser to a household. Retaining ended assignments shows who was responsible when advice was issued.
+%%entity AdvisorAssignment identifier: advisor_id, household_id
 %%field AdvisorAssignment.id help: The generated key linking this AdvisorAssignment record to its related wealth-management evidence; retain it when reconciling imports or references.
 %%field AdvisorAssignment.advisor_id help: The adviser responsible for this work, retained so advice and follow-up can be attributed to the person who provided it.
 %%field AdvisorAssignment.household_id help: The family wealth context used to consolidate this record with related clients, plans and portfolios.
@@ -1383,6 +1414,7 @@ erDiagram
 %%field Team.status help: Allowed values are active, inactive. Record the evidenced business classification or outcome; changing this field does not itself complete the underlying work.
 
 %%entity TeamMember help: A dated association of an adviser with a working group, including the capacity in which the adviser participates.
+%%entity TeamMember identifier: team_id, advisor_id
 %%field TeamMember.id help: The generated key linking this TeamMember record to its related wealth-management evidence; retain it when reconciling imports or references.
 %%field TeamMember.team_id help: The working group within which the adviser holds this dated membership.
 %%field TeamMember.advisor_id help: The adviser responsible for this work, retained so advice and follow-up can be attributed to the person who provided it.
@@ -1391,6 +1423,7 @@ erDiagram
 %%field TeamMember.role help: The capacity in which the adviser participates in this team; this is a membership description rather than a system permission grant.
 
 %%entity Prospect help: A potential client being qualified by an assigned adviser. Source, estimated assets and the next contact date support follow-up before onboarding.
+%%entity Prospect identifier: party_id, assigned_advisor_id
 %%field Prospect.id help: The generated key linking this Prospect record to its related wealth-management evidence; retain it when reconciling imports or references.
 %%field Prospect.party_id help: The legal identity this record belongs to; linking the existing party preserves a single identity across household and client roles.
 %%field Prospect.source help: Where the prospect, evidence or observation originated; retain enough detail to trace the business basis of the record.
@@ -1433,6 +1466,7 @@ erDiagram
 %%field ServiceRequest.completed_at help: When the requested work was actually finished; leave empty while it remains open.
 
 %%entity OnboardingCase help: The work required to establish a client relationship from a prospect. KYC, suitability and approval are stages of this case, and cancellation retains the unsuccessful attempt.
+%%entity OnboardingCase identifier: client_id, prospect_id
 %%field OnboardingCase.id help: The generated key linking this OnboardingCase record to its related wealth-management evidence; retain it when reconciling imports or references.
 %%field OnboardingCase.client_id help: The client relationship whose instructions, evidence or investment activity this record concerns.
 %%field OnboardingCase.prospect_id help: The qualified opportunity from which this onboarding case originated.
@@ -1443,6 +1477,7 @@ erDiagram
 %%field OnboardingCase.assigned_advisor_id help: The adviser responsible for qualifying this prospect or completing this onboarding case.
 
 %%entity KYCRecord help: The client identification and verification record, including evidence references and an expiry date. Expiry requires renewed verification rather than deleting earlier evidence.
+%%entity KYCRecord identifier: client_id, kyc_type
 %%field KYCRecord.id help: The generated key linking this KYCRecord record to its related wealth-management evidence; retain it when reconciling imports or references.
 %%field KYCRecord.client_id help: The client relationship whose instructions, evidence or investment activity this record concerns.
 %%field KYCRecord.kyc_status help: Allowed values are pending, in_review, verified, rejected, expired. Record the evidenced outcome; a value does not itself prove approval, verification or execution.
@@ -1453,6 +1488,7 @@ erDiagram
 %%field KYCRecord.expiry_date help: The date after which this evidence, offer or authority requires renewal; empty means no expiry has been recorded.
 
 %%entity KYCVerification help: One verification performed against a client identification record. Keep its source and reference so an officer can trace the evidence supporting a verified outcome.
+%%entity KYCVerification identifier: kyc_record_id, verification_type
 %%field KYCVerification.id help: The generated key linking this KYCVerification record to its related wealth-management evidence; retain it when reconciling imports or references.
 %%field KYCVerification.kyc_record_id help: The identification evidence record this individual verification supports.
 %%field KYCVerification.verification_type help: The check performed against the supplied evidence, such as identity or bank-account confirmation.
@@ -1462,6 +1498,7 @@ erDiagram
 %%field KYCVerification.reference_number help: The evidence provider's business reference used to trace this check rather than an internal database key.
 
 %%entity FATCADeclaration help: A client declaration of tax residency and US-person status retained as identification evidence for the relevant reporting assessment.
+%%entity FATCADeclaration identifier: client_id, declaration_date
 %%field FATCADeclaration.id help: The generated key linking this FATCADeclaration record to its related wealth-management evidence; retain it when reconciling imports or references.
 %%field FATCADeclaration.client_id help: The client relationship whose instructions, evidence or investment activity this record concerns.
 %%field FATCADeclaration.tax_residency help: The client's declared tax residence for the reporting assessment; it may differ from citizenship and mailing address.
@@ -1471,6 +1508,7 @@ erDiagram
 %%field FATCADeclaration.declaration_date help: When the client made this declaration; retain the date associated with the supplied evidence.
 
 %%entity CRSDeclaration help: A dated client statement of tax residency and taxpayer reference for common reporting assessment. Retain its country and declaration status together.
+%%entity CRSDeclaration identifier: client_id, declaration_date
 %%field CRSDeclaration.id help: The generated key linking this CRSDeclaration record to its related wealth-management evidence; retain it when reconciling imports or references.
 %%field CRSDeclaration.client_id help: The client relationship whose instructions, evidence or investment activity this record concerns.
 %%field CRSDeclaration.tax_residency help: The client's declared tax residence for the reporting assessment; it may differ from citizenship and mailing address.
@@ -1480,6 +1518,7 @@ erDiagram
 %%field CRSDeclaration.status help: Allowed values are draft, submitted, verified, rejected, expired. Record the evidenced business classification or outcome; changing this field does not itself complete the underlying work.
 
 %%entity SuitabilityAssessment help: An assessment of whether the proposed service or investment fits the client's circumstances. The assessor and dated outcome provide the evidence behind the suitability decision.
+%%entity SuitabilityAssessment identifier: client_id, assessor_id
 %%field SuitabilityAssessment.id help: The generated key linking this SuitabilityAssessment record to its related wealth-management evidence; retain it when reconciling imports or references.
 %%field SuitabilityAssessment.client_id help: The client relationship whose instructions, evidence or investment activity this record concerns.
 %%field SuitabilityAssessment.assessment_type help: The kind of risk or suitability evaluation performed, used to distinguish the purpose of the recorded result.
@@ -1489,6 +1528,7 @@ erDiagram
 %%field SuitabilityAssessment.assessor_id help: The adviser or authorized reviewer who performed the suitability evaluation; preserve the identity behind the decision.
 
 %%entity IdentityDocument help: Identity evidence supplied by a party, with issue and expiry dates and a verification outcome. An expired document remains part of the evidence history.
+%%entity IdentityDocument identifier: document_type, document_number
 %%field IdentityDocument.id help: The generated key linking this IdentityDocument record to its related wealth-management evidence; retain it when reconciling imports or references.
 %%field IdentityDocument.party_id help: The legal identity this record belongs to; linking the existing party preserves a single identity across household and client roles.
 %%field IdentityDocument.document_type help: The evidence classification, such as identity or authorization, used when checking whether the required document was supplied.
@@ -1498,6 +1538,7 @@ erDiagram
 %%field IdentityDocument.verification_status help: Allowed values are pending, in_review, verified, rejected, expired. Record the evidenced outcome; a value does not itself prove approval, verification or execution.
 
 %%entity ESignatureRequest help: A request for a client to sign a stored document. Provider reference links the request to signing evidence, while signed_at is empty until a signature is received.
+%%entity ESignatureRequest identifier: client_id, document_id
 %%field ESignatureRequest.id help: The generated key linking this ESignatureRequest record to its related wealth-management evidence; retain it when reconciling imports or references.
 %%field ESignatureRequest.client_id help: The client relationship whose instructions, evidence or investment activity this record concerns.
 %%field ESignatureRequest.document_id help: The stored document the client is being asked to sign; retain the exact issued revision.
@@ -1507,6 +1548,7 @@ erDiagram
 %%field ESignatureRequest.provider_reference help: The signing service's reference used to retrieve or reconcile signature evidence.
 
 %%entity BankAccount help: A client bank account used when validating funding or payout details. Verification status distinguishes supplied account information from a confirmed settlement destination.
+%%entity BankAccount identifier: bank_name, account_number
 %%field BankAccount.id help: The generated key linking this BankAccount record to its related wealth-management evidence; retain it when reconciling imports or references.
 %%field BankAccount.client_id help: The client relationship whose instructions, evidence or investment activity this record concerns.
 %%field BankAccount.bank_name help: The institution holding the client's account, as supplied on bank evidence.
@@ -1518,6 +1560,7 @@ erDiagram
 %%field BankAccount.verification_status help: Allowed values are pending, in_review, verified, rejected, expired. Record the evidenced outcome; a value does not itself prove approval, verification or execution.
 
 %%entity Document help: A stored item of party evidence or correspondence, identified by its filename, classification and retrievable location. Its upload timestamp records receipt of evidence.
+%%entity Document identifier: file_name
 %%field Document.id help: The generated key linking this Document record to its related wealth-management evidence; retain it when reconciling imports or references.
 %%field Document.party_id help: The legal identity this record belongs to; linking the existing party preserves a single identity across household and client roles.
 %%field Document.document_type help: What kind of evidence this is — passport, national_id, proof_of_address, tax_return, bank_statement, kyc_form, signed_agreement or other. The review queue and the KYC checks key on it, so choose the narrowest class that is true.
@@ -1527,6 +1570,7 @@ erDiagram
 %%field Document.uploaded_at help: When evidence was received into the document register, distinct from its issue or signature date.
 
 %%entity AuditEvent help: Append-only business audit event capturing who, what, when and before/after values.
+%%entity AuditEvent identifier: entity_type, entity_reference, action
 %%field AuditEvent.id help: The generated key linking this AuditEvent record to its related wealth-management evidence; retain it when reconciling imports or references.
 %%field AuditEvent.timestamp help: When the audited business operation occurred; use the event time rather than a later export time.
 %%field AuditEvent.user_reference help: Who performed the audited operation, as the platform identifies its users. A reference rather than a link: the sign-in directory is not part of this model, and an audit entry has to outlive the account it names.
@@ -1540,6 +1584,7 @@ erDiagram
 %%field AuditEvent.correlation_reference help: The shared request or process reference linking related audit events; it is not a business-table foreign key.
 
 %%entity FinancialPlan help: Versioned household financial plan describing objectives, assumptions, scenarios and funding requirements.
+%%entity FinancialPlan identifier: household_id, advisor_id
 %%field FinancialPlan.id help: The generated key linking this FinancialPlan record to its related wealth-management evidence; retain it when reconciling imports or references.
 %%field FinancialPlan.household_id help: The family wealth context used to consolidate this record with related clients, plans and portfolios.
 %%field FinancialPlan.advisor_id help: The adviser responsible for this work, retained so advice and follow-up can be attributed to the person who provided it.
@@ -1552,6 +1597,7 @@ erDiagram
 %%field FinancialPlan.base_currency help: The currency in which this plan or portfolio combines monetary values; convert foreign-currency amounts before aggregation.
 
 %%entity FinancialPlanAssumption help: One assumption underlying a financial plan, retained with its value, unit and source so projections can be reviewed and reproduced.
+%%entity FinancialPlanAssumption identifier: financial_plan_id, assumption_type
 %%field FinancialPlanAssumption.id help: The generated key linking this FinancialPlanAssumption record to its related wealth-management evidence; retain it when reconciling imports or references.
 %%field FinancialPlanAssumption.financial_plan_id help: The household plan whose assumptions or commitments this record contributes to; do not combine rows from different plan revisions.
 %%field FinancialPlanAssumption.assumption_type help: The planning variable being assumed, such as growth, inflation or a recurring commitment; interpret the stored value with its unit.
@@ -1560,6 +1606,7 @@ erDiagram
 %%field FinancialPlanAssumption.source help: Where the prospect, evidence or observation originated; retain enough detail to trace the business basis of the record.
 
 %%entity IncomeSource help: A dated stream of household income used in a plan. Amount and frequency must be considered together when calculating available savings.
+%%entity IncomeSource identifier: financial_plan_id, party_id
 %%field IncomeSource.id help: The generated key linking this IncomeSource record to its related wealth-management evidence; retain it when reconciling imports or references.
 %%field IncomeSource.financial_plan_id help: The household plan whose assumptions or commitments this record contributes to; do not combine rows from different plan revisions.
 %%field IncomeSource.party_id help: The legal identity this record belongs to; linking the existing party preserves a single identity across household and client roles.
@@ -1571,6 +1618,7 @@ erDiagram
 %%field IncomeSource.inflation_linked help: Indicates that projected amounts follow the plan's inflation assumption rather than remaining fixed over time.
 
 %%entity Expense help: A planned outflow with a recurrence and effective period. Inflation linkage distinguishes expenses that rise with an assumed cost index from fixed commitments.
+%%entity Expense identifier: financial_plan_id, expense_type
 %%field Expense.id help: The generated key linking this Expense record to its related wealth-management evidence; retain it when reconciling imports or references.
 %%field Expense.financial_plan_id help: The household plan whose assumptions or commitments this record contributes to; do not combine rows from different plan revisions.
 %%field Expense.expense_type help: The household spending classification used to separate recurring living costs from other planned outflows.
@@ -1581,6 +1629,7 @@ erDiagram
 %%field Expense.inflation_linked help: Indicates that projected amounts follow the plan's inflation assumption rather than remaining fixed over time.
 
 %%entity Liability help: A debt included in the household plan, carrying outstanding principal, borrowing cost and repayment timing. It reduces the wealth available to fund goals.
+%%entity Liability identifier: financial_plan_id, liability_type
 %%field Liability.id help: The generated key linking this Liability record to its related wealth-management evidence; retain it when reconciling imports or references.
 %%field Liability.financial_plan_id help: The household plan whose assumptions or commitments this record contributes to; do not combine rows from different plan revisions.
 %%field Liability.liability_type help: The borrowing category used when reviewing debt costs, repayment obligations and the effect on net wealth.
@@ -1591,6 +1640,7 @@ erDiagram
 %%field Liability.status help: Allowed values are active, settled, defaulted, closed. Record the evidenced business classification or outcome; changing this field does not itself complete the underlying work.
 
 %%entity CashFlow help: A dated inflow or outflow used in planning calculations. Category and recurrence explain which budget assumption produced the projected amount.
+%%entity CashFlow identifier: financial_plan_id, cashflow_type
 %%field CashFlow.id help: The generated key linking this CashFlow record to its related wealth-management evidence; retain it when reconciling imports or references.
 %%field CashFlow.financial_plan_id help: The household plan whose assumptions or commitments this record contributes to; do not combine rows from different plan revisions.
 %%field CashFlow.cashflow_type help: Whether this planning item is an inflow or outflow and its financial purpose, used when constructing the projected cash balance.
@@ -1615,6 +1665,7 @@ erDiagram
 %%field Goal.funded_percentage help: The proportion of the required goal value currently covered, expressed on a 0 to 100 scale.
 
 %%entity GoalFunding help: An allocation of an investment, portfolio or cash flow toward a goal. It records earmarking and does not itself move money or execute a trade.
+%%entity GoalFunding identifier: goal_id, security_id
 %%field GoalFunding.id help: The generated key linking this GoalFunding record to its related wealth-management evidence; retain it when reconciling imports or references.
 %%field GoalFunding.goal_id help: The household objective whose funding or projection this row explains.
 %%field GoalFunding.security_id help: The investable instrument used for this position, price or proposal; verify the product identity before using its values.
@@ -1623,6 +1674,7 @@ erDiagram
 %%field GoalFunding.allocated_amount help: The amount earmarked toward this goal in the plan's currency; earmarking does not itself settle a transaction.
 
 %%entity GoalProjection help: A forecast for a goal under a selected scenario. Projected value and shortfall show how the funding assumptions compare with the required target.
+%%entity GoalProjection identifier: goal_id, scenario_id
 %%field GoalProjection.id help: The generated key linking this GoalProjection record to its related wealth-management evidence; retain it when reconciling imports or references.
 %%field GoalProjection.goal_id help: The household objective whose funding or projection this row explains.
 %%field GoalProjection.scenario_id help: The alternative planning assumptions used for this forecast rather than the baseline plan.
@@ -1640,6 +1692,7 @@ erDiagram
 %%field Scenario.description help: The business explanation of this scenario or allocation model, including which assumptions distinguish it from alternatives.
 
 %%entity ScenarioAssumption help: An override used only by its scenario. Value and unit explain how that forecast differs from the plan's baseline assumptions.
+%%entity ScenarioAssumption identifier: scenario_id, assumption_type
 %%field ScenarioAssumption.id help: The generated key linking this ScenarioAssumption record to its related wealth-management evidence; retain it when reconciling imports or references.
 %%field ScenarioAssumption.scenario_id help: The alternative planning assumptions used for this forecast rather than the baseline plan.
 %%field ScenarioAssumption.assumption_type help: The planning variable being assumed, such as growth, inflation or a recurring commitment; interpret the stored value with its unit.
@@ -1647,6 +1700,7 @@ erDiagram
 %%field ScenarioAssumption.unit help: The measurement basis for the assumption, such as annual percent or monthly currency amount.
 
 %%entity RiskAssessment help: A dated evaluation of a client or household's capacity and willingness to take investment risk. Its result is evidence used to prepare a risk profile.
+%%entity RiskAssessment identifier: client_id, household_id
 %%field RiskAssessment.id help: The generated key linking this RiskAssessment record to its related wealth-management evidence; retain it when reconciling imports or references.
 %%field RiskAssessment.client_id help: The client relationship whose instructions, evidence or investment activity this record concerns.
 %%field RiskAssessment.household_id help: The family wealth context used to consolidate this record with related clients, plans and portfolios.
@@ -1656,6 +1710,7 @@ erDiagram
 %%field RiskAssessment.result help: The recorded outcome of this assessment or projection, supported by the referenced evidence and explanation.
 
 %%entity RiskProfile help: Approved risk context used when evaluating recommendations; historical versions are retained.
+%%entity RiskProfile identifier: client_id, household_id
 %%field RiskProfile.id help: The generated key linking this RiskProfile record to its related wealth-management evidence; retain it when reconciling imports or references.
 %%field RiskProfile.client_id help: The client relationship whose instructions, evidence or investment activity this record concerns.
 %%field RiskProfile.household_id help: The family wealth context used to consolidate this record with related clients, plans and portfolios.
@@ -1669,6 +1724,7 @@ erDiagram
 %%field RiskProfile.status help: Allowed values are draft, assessed, approved, expired, superseded. Record the evidenced outcome; a value does not itself prove approval, verification or execution.
 
 %%entity RiskProfileHistory help: A retained version of a risk profile and its effective period. The reason explains why advice should use a newer profile instead of the previous one.
+%%entity RiskProfileHistory identifier: risk_profile_id, effective_date
 %%field RiskProfileHistory.id help: The generated key linking this RiskProfileHistory record to its related wealth-management evidence; retain it when reconciling imports or references.
 %%field RiskProfileHistory.risk_profile_id help: The approved risk context used when assessing this household or portfolio; retain the applicable version for later review.
 %%field RiskProfileHistory.risk_score help: The assessment score used to derive the risk classification; retain the assessment's scale and effective date.
@@ -1694,6 +1750,7 @@ erDiagram
 %%field SecurityType.status help: Allowed values are active, inactive. Record the evidenced business classification or outcome; changing this field does not itself complete the underlying work.
 
 %%entity MutualFundScheme help: A specific fund scheme, plan and option managed by an AMC. Scheme code and ISIN distinguish products whose names may otherwise appear similar.
+%%entity MutualFundScheme identifier: security_id, amc_id
 %%field MutualFundScheme.id help: The generated key linking this MutualFundScheme record to its related wealth-management evidence; retain it when reconciling imports or references.
 %%field MutualFundScheme.security_id help: The investable instrument used for this position, price or proposal; verify the product identity before using its values.
 %%field MutualFundScheme.amc_id help: The asset management company responsible for the scheme and its product documentation.
@@ -1713,6 +1770,7 @@ erDiagram
 %%field AMC.status help: Allowed values are active, inactive. Record the evidenced business classification or outcome; changing this field does not itself complete the underlying work.
 
 %%entity ProductPrice help: An observed price for a security on a stated date. Price type and source distinguish an official valuation from another market observation.
+%%entity ProductPrice identifier: security_id, price_date
 %%field ProductPrice.id help: The generated key linking this ProductPrice record to its related wealth-management evidence; retain it when reconciling imports or references.
 %%field ProductPrice.security_id help: The investable instrument used for this position, price or proposal; verify the product identity before using its values.
 %%field ProductPrice.price_date help: The date the observation applies to; do not value a portfolio using an undated or mismatched price.
@@ -1727,6 +1785,7 @@ erDiagram
 %%field AssetClass.status help: Allowed values are active, inactive. Record the evidenced business classification or outcome; changing this field does not itself complete the underlying work.
 
 %%entity InvestmentAccount help: A client account held with an investment institution. Ownership and opening details determine which holdings may be consolidated into a portfolio.
+%%entity InvestmentAccount identifier: client_id, institution_id
 %%field InvestmentAccount.id help: The generated key linking this InvestmentAccount record to its related wealth-management evidence; retain it when reconciling imports or references.
 %%field InvestmentAccount.client_id help: The client relationship whose instructions, evidence or investment activity this record concerns.
 %%field InvestmentAccount.institution_id help: The provider holding the investment account; the uploaded model does not declare an Institution master.
@@ -1754,6 +1813,7 @@ erDiagram
 %%field Portfolio.status help: Allowed values are active, inactive, suspended, closed. Record the evidenced business classification or outcome; changing this field does not itself complete the underlying work.
 
 %%entity PortfolioAccount help: A dated association of an investment account with a portfolio. Ending the association preserves historical consolidation while changing future reporting.
+%%entity PortfolioAccount identifier: portfolio_id, investment_account_id
 %%field PortfolioAccount.id help: The generated key linking this PortfolioAccount record to its related wealth-management evidence; retain it when reconciling imports or references.
 %%field PortfolioAccount.portfolio_id help: The investment grouping whose positions, transactions or advice this record concerns; monetary values use its reporting basis.
 %%field PortfolioAccount.investment_account_id help: The provider account whose folio or portfolio association this row describes.
@@ -1761,6 +1821,7 @@ erDiagram
 %%field PortfolioAccount.end_date help: The last day the membership, instruction or recurring commitment applies; empty means no scheduled end has been recorded.
 
 %%entity Holding help: Current position of a Security within a Portfolio.
+%%entity Holding identifier: portfolio_id, security_id
 %%field Holding.id help: The generated key linking this Holding record to its related wealth-management evidence; retain it when reconciling imports or references.
 %%field Holding.portfolio_id help: The investment grouping whose positions, transactions or advice this record concerns; monetary values use its reporting basis.
 %%field Holding.security_id help: The investable instrument used for this position, price or proposal; verify the product identity before using its values.
@@ -1772,6 +1833,7 @@ erDiagram
 %%field Holding.weight help: The holding's proportion of portfolio value expressed as percent on a 0 to 100 scale.
 
 %%entity HoldingLot help: A separately acquired portion of a holding, retained with acquisition date and cost basis for disposal and tax calculations.
+%%entity HoldingLot identifier: holding_id, acquisition_date
 %%field HoldingLot.id help: The generated key linking this HoldingLot record to its related wealth-management evidence; retain it when reconciling imports or references.
 %%field HoldingLot.holding_id help: The aggregate investment position affected by this acquisition lot or transaction.
 %%field HoldingLot.acquisition_date help: When the units were acquired, used to distinguish acquisition lots for disposal and tax calculations.
@@ -1780,6 +1842,7 @@ erDiagram
 %%field HoldingLot.tax_status help: unclassified requires review; taxable, exempt or deferred records the reviewed tax treatment of these acquired units. It does not establish a tax rate or compute a liability.
 
 %%entity PortfolioValuation help: A dated measurement of a portfolio's investments and cash. Net value provides the comparable total for performance and planning calculations.
+%%entity PortfolioValuation identifier: portfolio_id, valuation_date
 %%field PortfolioValuation.id help: The generated key linking this PortfolioValuation record to its related wealth-management evidence; retain it when reconciling imports or references.
 %%field PortfolioValuation.portfolio_id help: The investment grouping whose positions, transactions or advice this record concerns; monetary values use its reporting basis.
 %%field PortfolioValuation.valuation_date help: The date the combined investment and cash values describe, used when comparing portfolio history.
@@ -1797,6 +1860,7 @@ erDiagram
 %%field AssetAllocationModel.description help: The business explanation of this scenario or allocation model, including which assumptions distinguish it from alternatives.
 
 %%entity AllocationTarget help: The target and permitted lower and upper weights for one asset class within an allocation model. The limits are used when reviewing portfolio drift.
+%%entity AllocationTarget identifier: asset_allocation_model_id, asset_class_id
 %%field AllocationTarget.id help: The generated key linking this AllocationTarget record to its related wealth-management evidence; retain it when reconciling imports or references.
 %%field AllocationTarget.asset_allocation_model_id help: The approved target mix used to interpret these weights or the detected allocation drift.
 %%field AllocationTarget.asset_class_id help: The investment grouping against which this exposure or performance contribution is measured.
@@ -1805,6 +1869,7 @@ erDiagram
 %%field AllocationTarget.max_percentage help: The permitted upper allocation weight on a 0 to 100 scale, used to identify excess concentration.
 
 %%entity InvestmentTransaction help: Immutable investment transaction affecting positions, cash or fees.
+%%entity InvestmentTransaction identifier: portfolio_id, holding_id
 %%field InvestmentTransaction.id help: The generated key linking this InvestmentTransaction record to its related wealth-management evidence; retain it when reconciling imports or references.
 %%field InvestmentTransaction.portfolio_id help: The investment grouping whose positions, transactions or advice this record concerns; monetary values use its reporting basis.
 %%field InvestmentTransaction.holding_id help: The aggregate investment position affected by this acquisition lot or transaction.
@@ -1818,6 +1883,7 @@ erDiagram
 %%field InvestmentTransaction.status help: Allowed values are pending, settled, reversed, failed, cancelled. Record the evidenced outcome; a value does not itself prove approval, verification or execution.
 
 %%entity Order help: An instruction to buy, sell or otherwise transact in a security for a client portfolio. Approval, submission and execution are distinct stages.
+%%entity Order identifier: client_id, portfolio_id
 %%field Order.id help: The generated key linking this Order record to its related wealth-management evidence; retain it when reconciling imports or references.
 %%field Order.client_id help: The client relationship whose instructions, evidence or investment activity this record concerns.
 %%field Order.portfolio_id help: The investment grouping whose positions, transactions or advice this record concerns; monetary values use its reporting basis.
@@ -1831,6 +1897,7 @@ erDiagram
 %%field Order.executed_at help: When execution was confirmed; empty means execution has not yet been evidenced.
 
 %%entity SIPInstruction help: A recurring investment instruction specifying an amount, recurrence and funding mandate. The next execution date schedules the next occurrence rather than confirming a completed investment.
+%%entity SIPInstruction identifier: client_id, security_id
 %%field SIPInstruction.id help: The generated key linking this SIPInstruction record to its related wealth-management evidence; retain it when reconciling imports or references.
 %%field SIPInstruction.client_id help: The client relationship whose instructions, evidence or investment activity this record concerns.
 %%field SIPInstruction.security_id help: The investable instrument used for this position, price or proposal; verify the product identity before using its values.
@@ -1844,6 +1911,7 @@ erDiagram
 %%field SIPInstruction.status help: Allowed values are active, paused, completed, cancelled. Record the evidenced business classification or outcome; changing this field does not itself complete the underlying work.
 
 %%entity InvestmentRecommendation help: Auditable recommendation preserving inputs, risk context, suitability, approval and client decision.
+%%entity InvestmentRecommendation identifier: household_id, advisor_id
 %%field InvestmentRecommendation.id help: The generated key linking this InvestmentRecommendation record to its related wealth-management evidence; retain it when reconciling imports or references.
 %%field InvestmentRecommendation.household_id help: The family wealth context used to consolidate this record with related clients, plans and portfolios.
 %%field InvestmentRecommendation.advisor_id help: The adviser responsible for this work, retained so advice and follow-up can be attributed to the person who provided it.
@@ -1857,6 +1925,7 @@ erDiagram
 %%field InvestmentRecommendation.suitability_status help: Allowed values are pending, passed, failed, requires_review. Record the evidenced outcome; a value does not itself prove approval, verification or execution.
 
 %%entity RecommendationItem help: One proposed instrument or allocation within an investment recommendation. Amount, weight and rationale explain its contribution to the proposed portfolio change.
+%%entity RecommendationItem identifier: investment_recommendation_id, security_id
 %%field RecommendationItem.id help: The generated key linking this RecommendationItem record to its related wealth-management evidence; retain it when reconciling imports or references.
 %%field RecommendationItem.investment_recommendation_id help: The advice record whose proposed items, evaluation, review or offer this row belongs to.
 %%field RecommendationItem.security_id help: The investable instrument used for this position, price or proposal; verify the product identity before using its values.
@@ -1866,6 +1935,7 @@ erDiagram
 %%field RecommendationItem.reason help: The explanation for this allocation, assessment change or exception; retain enough context for an adviser to review the decision later.
 
 %%entity SuitabilityResult help: The recorded risk and product-eligibility evaluation of a recommendation. Retain the assessment reference, outcome and evaluation time as approval evidence.
+%%entity SuitabilityResult identifier: investment_recommendation_id, assessment_id
 %%field SuitabilityResult.id help: The generated key linking this SuitabilityResult record to its related wealth-management evidence; retain it when reconciling imports or references.
 %%field SuitabilityResult.investment_recommendation_id help: The advice record whose proposed items, evaluation, review or offer this row belongs to.
 %%field SuitabilityResult.assessment_id help: The retained assessment evidence supporting this risk or suitability result; this reference needs an unambiguous model relationship.
@@ -1876,6 +1946,7 @@ erDiagram
 %%field SuitabilityResult.evaluated_at help: When the recommendation evaluation was recorded; later input changes may require reassessment.
 
 %%entity RecommendationApproval help: A recorded review decision for an investment recommendation. Approver, time and comments evidence authorization rather than implying that execution occurred.
+%%entity RecommendationApproval identifier: investment_recommendation_id, approver_id
 %%field RecommendationApproval.id help: The generated key linking this RecommendationApproval record to its related wealth-management evidence; retain it when reconciling imports or references.
 %%field RecommendationApproval.investment_recommendation_id help: The advice record whose proposed items, evaluation, review or offer this row belongs to.
 %%field RecommendationApproval.approver_id help: The reviewer who made the recommendation decision; confirm the intended reviewer entity before relying on this lookup.
@@ -1895,6 +1966,7 @@ erDiagram
 %%field Proposal.expiry_date help: The date after which this evidence, offer or authority requires renewal; empty means no expiry has been recorded.
 
 %%entity ClientAcceptance help: Retained client decision on a proposal.
+%%entity ClientAcceptance identifier: proposal_id, client_id
 %%field ClientAcceptance.id help: The generated key linking this ClientAcceptance record to its related wealth-management evidence; retain it when reconciling imports or references.
 %%field ClientAcceptance.proposal_id help: The exact client-facing offer whose acceptance or rejection is being retained.
 %%field ClientAcceptance.client_id help: The client relationship whose instructions, evidence or investment activity this record concerns.
@@ -1903,6 +1975,7 @@ erDiagram
 %%field ClientAcceptance.comments help: The reviewer's or client's explanation supporting the recorded decision, including exceptions that need follow-up.
 
 %%entity RebalanceRecommendation help: A proposed correction to portfolio allocation drift. The detected date and explanation retain why the change was raised before trades are authorized.
+%%entity RebalanceRecommendation identifier: portfolio_id, asset_allocation_model_id
 %%field RebalanceRecommendation.id help: The generated key linking this RebalanceRecommendation record to its related wealth-management evidence; retain it when reconciling imports or references.
 %%field RebalanceRecommendation.portfolio_id help: The investment grouping whose positions, transactions or advice this record concerns; monetary values use its reporting basis.
 %%field RebalanceRecommendation.asset_allocation_model_id help: The approved target mix used to interpret these weights or the detected allocation drift.
@@ -1913,6 +1986,7 @@ erDiagram
 %%field RebalanceRecommendation.reason help: The explanation for this allocation, assessment change or exception; retain enough context for an adviser to review the decision later.
 
 %%entity PerformanceSnapshot help: A dated set of portfolio valuation and return measures. Absolute, money-weighted and time-weighted returns are separate measures and should not be substituted for one another.
+%%entity PerformanceSnapshot identifier: portfolio_id, snapshot_date
 %%field PerformanceSnapshot.id help: The generated key linking this PerformanceSnapshot record to its related wealth-management evidence; retain it when reconciling imports or references.
 %%field PerformanceSnapshot.portfolio_id help: The investment grouping whose positions, transactions or advice this record concerns; monetary values use its reporting basis.
 %%field PerformanceSnapshot.snapshot_date help: The date the portfolio value and return observations apply to; compare measures for consistent periods.
@@ -1924,6 +1998,7 @@ erDiagram
 
 %%entity ClientReview parent: Client
 %%entity ClientReview help: A dated adviser review of a client's portfolio, goals and risk context. Recorded recommendations and the next review date support follow-up after the meeting.
+%%entity ClientReview identifier: client_id, advisor_id
 %%field ClientReview.status help: due, scheduled, conducted, follow_up, closed describe the review work, independently of the portfolio, goal and risk snapshots.
 %%field ClientReview.id help: The generated key linking this ClientReview record to its related wealth-management evidence; retain it when reconciling imports or references.
 %%field ClientReview.client_id help: The client relationship whose instructions, evidence or investment activity this record concerns.
@@ -1944,6 +2019,7 @@ erDiagram
 %%field FeeSchedule.status help: Allowed values are active, inactive. Record the evidenced business classification or outcome; changing this field does not itself complete the underlying work.
 
 %%entity Commission help: Revenue earned in relation to a client and investment product. Earning the amount is distinct from receiving or reconciling it.
+%%entity Commission identifier: client_id, security_id
 %%field Commission.id help: The generated key linking this Commission record to its related wealth-management evidence; retain it when reconciling imports or references.
 %%field Commission.client_id help: The client relationship whose instructions, evidence or investment activity this record concerns.
 %%field Commission.security_id help: The investable instrument used for this position, price or proposal; verify the product identity before using its values.
@@ -1953,6 +2029,7 @@ erDiagram
 %%field Commission.status help: Allowed values are expected, received, matched, exception, resolved. Record the evidenced outcome; a value does not itself prove approval, verification or execution.
 
 %%entity CommissionReconciliation help: A comparison of expected commission with the amount received. An exception records a difference requiring investigation rather than silently changing earned revenue.
+%%entity CommissionReconciliation identifier: commission_id, reconciliation_date
 %%field CommissionReconciliation.id help: The generated key linking this CommissionReconciliation record to its related wealth-management evidence; retain it when reconciling imports or references.
 %%field CommissionReconciliation.commission_id help: The earned revenue record against which this expected-versus-received comparison is made.
 %%field CommissionReconciliation.expected_amount help: The commission amount due in the commission's currency before reconciliation.
@@ -1962,6 +2039,7 @@ erDiagram
 %%field CommissionReconciliation.reconciliation_date help: When expected and received commission were compared, retaining the date of the reconciliation outcome.
 
 %%entity Equity help: Equity-specific information for a security, including trading venue, ticker and economic sector. The associated security carries the common instrument identity.
+%%entity Equity identifier: security_id
 %%field Equity.id help: The generated key linking this Equity record to its related wealth-management evidence; retain it when reconciling imports or references.
 %%field Equity.security_id help: The investable instrument used for this position, price or proposal; verify the product identity before using its values.
 %%field Equity.exchange help: The venue on which this equity trades, used with ticker to identify the market quote.
@@ -1969,6 +2047,7 @@ erDiagram
 %%field Equity.sector help: The issuer's economic grouping used when reviewing concentration in equity exposure.
 
 %%entity Bond help: Debt-instrument terms for a security, including issuer, coupon, maturity and credit assessment. These terms support cash-flow and suitability analysis.
+%%entity Bond identifier: issuer, maturity_date
 %%field Bond.id help: The generated key linking this Bond record to its related wealth-management evidence; retain it when reconciling imports or references.
 %%field Bond.security_id help: The investable instrument used for this position, price or proposal; verify the product identity before using its values.
 %%field Bond.issuer help: The legal borrower responsible for the debt instrument's contractual payments.
@@ -1977,6 +2056,7 @@ erDiagram
 %%field Bond.credit_rating help: The recorded credit assessment for the debt instrument; retain the assessment context when comparing products.
 
 %%entity AIF help: Alternative investment fund details linked to an investable security, including fund classification and the minimum subscription amount.
+%%entity AIF identifier: fund_name
 %%field AIF.id help: The generated key linking this AIF record to its related wealth-management evidence; retain it when reconciling imports or references.
 %%field AIF.security_id help: The investable instrument used for this position, price or proposal; verify the product identity before using its values.
 %%field AIF.fund_name help: The marketed name of the alternative fund used to match subscription documentation.
@@ -1984,6 +2064,7 @@ erDiagram
 %%field AIF.minimum_investment help: The minimum subscription amount in the product's currency; it is a product eligibility input rather than a target allocation.
 
 %%entity PMS help: A portfolio management offering linked to a security, with provider, investment strategy and minimum subscription details.
+%%entity PMS identifier: provider_name
 %%field PMS.id help: The generated key linking this PMS record to its related wealth-management evidence; retain it when reconciling imports or references.
 %%field PMS.security_id help: The investable instrument used for this position, price or proposal; verify the product identity before using its values.
 %%field PMS.provider_name help: The legal or marketed provider used to match the offering or external service relationship.
@@ -1991,6 +2072,7 @@ erDiagram
 %%field PMS.minimum_investment help: The minimum subscription amount in the product's currency; it is a product eligibility input rather than a target allocation.
 
 %%entity Insurance help: Protection-product terms associated with a security, including provider, policy type, premium and insured amount. Protection and investment values should be considered separately.
+%%entity Insurance identifier: insurer, policy_type
 %%field Insurance.id help: The generated key linking this Insurance record to its related wealth-management evidence; retain it when reconciling imports or references.
 %%field Insurance.security_id help: The investable instrument used for this position, price or proposal; verify the product identity before using its values.
 %%field Insurance.insurer help: The provider responsible for the insurance contract's protection obligations.
@@ -1999,6 +2081,7 @@ erDiagram
 %%field Insurance.sum_assured help: The protection amount payable under the policy conditions, distinct from investment or surrender value.
 
 %%entity RealEstate help: Property-specific information linked to a security, including location and acquisition and current valuation amounts used in wealth consolidation.
+%%entity RealEstate identifier: property_type, location
 %%field RealEstate.id help: The generated key linking this RealEstate record to its related wealth-management evidence; retain it when reconciling imports or references.
 %%field RealEstate.security_id help: The investable instrument used for this position, price or proposal; verify the product identity before using its values.
 %%field RealEstate.property_type help: The property's use classification, such as residential or commercial, used when reviewing the wealth exposure.
@@ -2007,6 +2090,7 @@ erDiagram
 %%field RealEstate.current_value help: The latest recorded property valuation in the same currency; it is not necessarily an immediately realizable sale price.
 
 %%entity STPInstruction help: A recurring transfer instruction between source and destination investment products for a client. The direction of transfer must remain explicit.
+%%entity STPInstruction identifier: client_id, source_security_id
 %%field STPInstruction.id help: The generated key linking this STPInstruction record to its related wealth-management evidence; retain it when reconciling imports or references.
 %%field STPInstruction.client_id help: The client relationship whose instructions, evidence or investment activity this record concerns.
 %%field STPInstruction.source_security_id help: The instrument from which the recurring transfer withdraws value; do not reverse it with the destination.
@@ -2016,6 +2100,7 @@ erDiagram
 %%field STPInstruction.status help: Allowed values are active, paused, completed, cancelled. Record the evidenced business classification or outcome; changing this field does not itself complete the underlying work.
 
 %%entity SWPInstruction help: A recurring withdrawal instruction from an investment product. Amount and recurrence describe planned withdrawals rather than completed redemptions.
+%%entity SWPInstruction identifier: client_id, security_id
 %%field SWPInstruction.id help: The generated key linking this SWPInstruction record to its related wealth-management evidence; retain it when reconciling imports or references.
 %%field SWPInstruction.client_id help: The client relationship whose instructions, evidence or investment activity this record concerns.
 %%field SWPInstruction.security_id help: The investable instrument used for this position, price or proposal; verify the product identity before using its values.
@@ -2025,6 +2110,7 @@ erDiagram
 %%field SWPInstruction.status help: Allowed values are active, paused, completed, cancelled. Record the evidenced business classification or outcome; changing this field does not itself complete the underlying work.
 
 %%entity CorporateAction help: An issuer event affecting a security, with entitlement and effective dates. Details explain the change that must be reflected in positions or cash.
+%%entity CorporateAction identifier: security_id, action_type, effective_date
 %%field CorporateAction.id help: The generated key linking this CorporateAction record to its related wealth-management evidence; retain it when reconciling imports or references.
 %%field CorporateAction.security_id help: The investable instrument used for this position, price or proposal; verify the product identity before using its values.
 %%field CorporateAction.action_type help: The issuer event affecting the instrument, such as a distribution, split or merger, that determines the position treatment.
@@ -2034,6 +2120,7 @@ erDiagram
 %%field CorporateAction.details help: The terms and evidence needed to understand the issuer event and its effect on positions or cash.
 
 %%entity TaxLot help: The acquisition and cost record used when calculating disposal gains for part of a holding. It retains the tax period independently of the current position.
+%%entity TaxLot identifier: holding_lot_id, acquisition_date
 %%field TaxLot.id help: The generated key linking this TaxLot record to its related wealth-management evidence; retain it when reconciling imports or references.
 %%field TaxLot.holding_lot_id help: The separately acquired units whose original cost and acquisition date this tax record preserves.
 %%field TaxLot.acquisition_date help: When the units were acquired, used to distinguish acquisition lots for disposal and tax calculations.
@@ -2042,6 +2129,7 @@ erDiagram
 %%field TaxLot.tax_year help: The reporting period under the applicable tax convention; distinguish it from the calendar acquisition date.
 
 %%entity CapitalGain help: A disposal calculation comparing proceeds with the allocated cost basis for a tax lot. Gain type and tax year support later tax reporting.
+%%entity CapitalGain identifier: tax_lot_id, sale_date
 %%field CapitalGain.id help: The generated key linking this CapitalGain record to its related wealth-management evidence; retain it when reconciling imports or references.
 %%field CapitalGain.tax_lot_id help: The acquisition-cost record used to calculate this disposal gain or loss.
 %%field CapitalGain.sale_date help: When the units were disposed of, used to allocate the realization to a tax period.
@@ -2059,6 +2147,7 @@ erDiagram
 %%field Benchmark.status help: Allowed values are active, inactive. Record the evidenced business classification or outcome; changing this field does not itself complete the underlying work.
 
 %%entity PerformanceAttribution help: An explanation of an asset class's contribution to a performance snapshot, separating allocation and selection effects where available.
+%%entity PerformanceAttribution identifier: performance_snapshot_id, asset_class_id
 %%field PerformanceAttribution.id help: The generated key linking this PerformanceAttribution record to its related wealth-management evidence; retain it when reconciling imports or references.
 %%field PerformanceAttribution.performance_snapshot_id help: The dated return observation whose asset-class contribution is being explained.
 %%field PerformanceAttribution.asset_class_id help: The investment grouping against which this exposure or performance contribution is measured.
@@ -2081,6 +2170,7 @@ erDiagram
 %%field SubBroker.status help: Allowed values are active, inactive. Record the evidenced business classification or outcome; changing this field does not itself complete the underlying work.
 
 %%entity AdvancedComplianceRecord help: A dated compliance review for a client, retaining the review type, outcome and lifecycle independently of identification evidence.
+%%entity AdvancedComplianceRecord identifier: client_id, compliance_type
 %%field AdvancedComplianceRecord.id help: The generated key linking this AdvancedComplianceRecord record to its related wealth-management evidence; retain it when reconciling imports or references.
 %%field AdvancedComplianceRecord.client_id help: The client relationship whose instructions, evidence or investment activity this record concerns.
 %%field AdvancedComplianceRecord.compliance_type help: The regulatory or policy review being recorded, used to distinguish its evidence from routine client identification.
@@ -2089,6 +2179,7 @@ erDiagram
 %%field AdvancedComplianceRecord.result help: The recorded outcome of this assessment or projection, supported by the referenced evidence and explanation.
 
 %%entity ExternalIntegration help: A configured external-system relationship with a provider and endpoint. The last synchronization time records completed exchange, not a promise of freshness.
+%%entity ExternalIntegration identifier: provider_name, integration_type
 %%field ExternalIntegration.id help: The generated key linking this ExternalIntegration record to its related wealth-management evidence; retain it when reconciling imports or references.
 %%field ExternalIntegration.integration_type help: The business exchange served by this connection, such as account reconciliation or product data refresh.
 %%field ExternalIntegration.provider_name help: The legal or marketed provider used to match the offering or external service relationship.
@@ -2218,14 +2309,41 @@ erDiagram
 %%rbac role:advisor on Party.read
 %%rbac role:advisor on Client.read
 %%rbac role:advisor on FinancialPlan.update
+%%rbac role:advisor on FinancialPlan.analyse
+%%rbac role:advisor on FinancialPlan.propose
+%%rbac role:advisor on FinancialPlan.revise
+%%rbac role:administrator on FinancialPlan.approve
+%%rbac role:advisor on FinancialPlan.implement
+%%rbac role:advisor on FinancialPlan.supersede
+%%rbac role:advisor on FinancialPlan.archive
 %%rbac role:advisor on InvestmentRecommendation.create
+%%rbac role:advisor on InvestmentRecommendation.check_suitability
+%%rbac role:advisor on InvestmentRecommendation.submit
+%%rbac role:advisor on InvestmentRecommendation.reject
+%%rbac role:advisor on InvestmentRecommendation.approve
+%%rbac role:advisor on InvestmentRecommendation.present
+%%rbac role:advisor on InvestmentRecommendation.accept
+%%rbac role:advisor on InvestmentRecommendation.expire
+%%rbac role:advisor on InvestmentRecommendation.execute
 %%rbac role:advisor on Proposal.create
 %%rbac role:advisor|finance|finance_user on Portfolio.read
 %%rbac role:advisor on ClientReview.create
+%%rbac role:advisor on ClientReview.schedule
+%%rbac role:advisor on ClientReview.conduct
+%%rbac role:advisor on ClientReview.follow_up
+%%rbac role:advisor on ClientReview.close
 %%rbac role:compliance_officer on KYCRecord.update
 %%rbac role:compliance_officer on SuitabilityAssessment.read
 %%rbac role:compliance_officer on AuditEvent.read
 %%rbac role:dealer on Order.update
+%%rbac role:dealer on Order.submit
+%%rbac role:dealer on Order.approve
+%%rbac role:dealer on Order.reject
+%%rbac role:dealer on Order.route
+%%rbac role:dealer on Order.cancel
+%%rbac role:dealer on Order.part_fill
+%%rbac role:dealer on Order.fill
+%%rbac role:dealer on Order.fail
 %%rbac role:dealer on InvestmentTransaction.create
 %%rbac role:dealer|finance|finance_user on Portfolio.read
 %%rbac role:finance_user|finance on Commission.read
@@ -2233,9 +2351,22 @@ erDiagram
 %%rbac role:client on Client.read
 %%rbac role:client|finance|finance_user on Portfolio.read
 %%rbac role:client on Proposal.read
+%%rbac role:advisor on Proposal.present
+%%rbac role:advisor on Proposal.accept
+%%rbac role:advisor on Proposal.reject
+%%rbac role:advisor on Proposal.expire
 %%rbac role:client on ClientAcceptance.create
 %%rbac role:administrator on Party.update
 %%rbac role:administrator on Client.update
+%%rbac role:administrator on Client.start_onboarding
+%%rbac role:administrator on Client.submit_kyc
+%%rbac role:administrator on Client.return_kyc
+%%rbac role:administrator|advisor on Client.activate
+%%rbac role:administrator on Client.suspend
+%%rbac role:administrator on Client.reinstate
+%%rbac role:administrator on Client.deactivate
+%%rbac role:administrator on Client.reactivate
+%%rbac role:administrator on Client.close
 %%rbac role:administrator on AuditEvent.read
 
 %%meta name: RiskSuitability
@@ -2338,12 +2469,16 @@ flowchart TD
 %%workflow ProspectLifecycle entity: Prospect kind: state
 stateDiagram-v2
     [*] --> new
-    new --> contacted
-    contacted --> qualified
-    qualified --> meeting
-    meeting --> proposal
-    proposal --> converted
-    converted --> lost
+    new --> contacted : contact
+    contacted --> qualified : qualify
+    qualified --> meeting : book_meeting
+    meeting --> proposal : propose
+    proposal --> converted : convert
+    contacted --> lost : lose
+    qualified --> lost : lose
+    meeting --> lost : lose
+    proposal --> lost : lose
+    converted --> [*]
     lost --> [*]
 
 %%meta name: Client Lifecycle
@@ -2351,12 +2486,16 @@ stateDiagram-v2
 %%workflow ClientLifecycle entity: Client kind: state
 stateDiagram-v2
     [*] --> prospect
-    prospect --> onboarding
-    onboarding --> pending_kyc
-    pending_kyc --> active
-    active --> suspended
-    suspended --> inactive
-    inactive --> closed
+    prospect --> onboarding : start_onboarding
+    onboarding --> pending_kyc : submit_kyc
+    pending_kyc --> onboarding : return_kyc
+    pending_kyc --> active : activate
+    active --> suspended : suspend
+    suspended --> active : reinstate
+    active --> inactive : deactivate
+    suspended --> inactive : deactivate
+    inactive --> active : reactivate
+    inactive --> closed : close
     closed --> [*]
 
 %%meta name: FinancialPlan Lifecycle
@@ -2364,12 +2503,13 @@ stateDiagram-v2
 %%workflow FinancialPlanLifecycle entity: FinancialPlan kind: state
 stateDiagram-v2
     [*] --> draft
-    draft --> analysis
-    analysis --> proposed
-    proposed --> approved
-    approved --> active
-    active --> superseded
-    superseded --> archived
+    draft --> analysis : analyse
+    analysis --> proposed : propose
+    proposed --> analysis : revise
+    proposed --> approved : approve
+    approved --> active : implement
+    active --> superseded : supersede
+    superseded --> archived : archive
     archived --> [*]
 
 %%meta name: Goal Lifecycle
@@ -2377,10 +2517,13 @@ stateDiagram-v2
 %%workflow GoalLifecycle entity: Goal kind: state
 stateDiagram-v2
     [*] --> identified
-    identified --> planned
-    planned --> funded
-    funded --> achieved
-    achieved --> cancelled
+    identified --> planned : plan
+    planned --> funded : fund
+    funded --> achieved : achieve
+    identified --> cancelled : cancel
+    planned --> cancelled : cancel
+    funded --> cancelled : cancel
+    achieved --> [*]
     cancelled --> [*]
 
 %%meta name: InvestmentRecommendation Lifecycle
@@ -2388,14 +2531,18 @@ stateDiagram-v2
 %%workflow InvestmentRecommendationLifecycle entity: InvestmentRecommendation kind: state
 stateDiagram-v2
     [*] --> draft
-    draft --> suitability_check
-    suitability_check --> pending_approval
-    pending_approval --> approved
-    approved --> presented
-    presented --> accepted
-    accepted --> executed
-    executed --> rejected
-    rejected --> expired
+    draft --> suitability_check : check_suitability
+    suitability_check --> pending_approval : submit
+    suitability_check --> rejected : reject
+    pending_approval --> approved : approve
+    pending_approval --> rejected : reject
+    approved --> presented : present
+    presented --> accepted : accept
+    presented --> rejected : reject
+    presented --> expired : expire
+    accepted --> executed : execute
+    executed --> [*]
+    rejected --> [*]
     expired --> [*]
 
 %%meta name: Proposal Lifecycle
@@ -2403,10 +2550,12 @@ stateDiagram-v2
 %%workflow ProposalLifecycle entity: Proposal kind: state
 stateDiagram-v2
     [*] --> draft
-    draft --> presented
-    presented --> accepted
-    accepted --> rejected
-    rejected --> expired
+    draft --> presented : present
+    presented --> accepted : accept
+    presented --> rejected : reject
+    presented --> expired : expire
+    accepted --> [*]
+    rejected --> [*]
     expired --> [*]
 
 %%meta name: Order Lifecycle
@@ -2414,14 +2563,20 @@ stateDiagram-v2
 %%workflow OrderLifecycle entity: Order kind: state
 stateDiagram-v2
     [*] --> draft
-    draft --> pending_approval
-    pending_approval --> approved
-    approved --> submitted
-    submitted --> partially_executed
-    partially_executed --> executed
-    executed --> rejected
-    rejected --> cancelled
-    cancelled --> failed
+    draft --> pending_approval : submit
+    pending_approval --> approved : approve
+    pending_approval --> rejected : reject
+    approved --> submitted : route
+    approved --> cancelled : cancel
+    submitted --> partially_executed : part_fill
+    submitted --> executed : fill
+    partially_executed --> executed : fill
+    submitted --> cancelled : cancel
+    partially_executed --> cancelled : cancel
+    submitted --> failed : fail
+    executed --> [*]
+    rejected --> [*]
+    cancelled --> [*]
     failed --> [*]
 
 %%meta name: RebalanceRecommendation Lifecycle
@@ -2429,12 +2584,13 @@ stateDiagram-v2
 %%workflow RebalanceRecommendationLifecycle entity: RebalanceRecommendation kind: state
 stateDiagram-v2
     [*] --> detected
-    detected --> analysed
-    analysed --> proposed
-    proposed --> approved
-    approved --> executing
-    executing --> completed
-    completed --> failed
+    detected --> analysed : analyse
+    analysed --> proposed : propose
+    proposed --> approved : approve
+    approved --> executing : execute
+    executing --> completed : complete
+    executing --> failed : fail
+    completed --> [*]
     failed --> [*]
 
 %%meta name: ServiceRequest Lifecycle
@@ -2442,11 +2598,14 @@ stateDiagram-v2
 %%workflow ServiceRequestLifecycle entity: ServiceRequest kind: state
 stateDiagram-v2
     [*] --> submitted
-    submitted --> assigned
-    assigned --> processing
-    processing --> awaiting_client
-    awaiting_client --> completed
-    completed --> rejected
+    submitted --> assigned : assign
+    submitted --> rejected : reject
+    assigned --> processing : start
+    processing --> awaiting_client : request_information
+    awaiting_client --> processing : client_responds
+    processing --> completed : complete
+    processing --> rejected : reject
+    completed --> [*]
     rejected --> [*]
 
 %%meta name: ClientReview Lifecycle
@@ -2454,10 +2613,11 @@ stateDiagram-v2
 %%workflow ClientReviewLifecycle entity: ClientReview kind: state
 stateDiagram-v2
     [*] --> due
-    due --> scheduled
-    scheduled --> conducted
-    conducted --> follow_up
-    follow_up --> closed
+    due --> scheduled : schedule
+    scheduled --> conducted : conduct
+    conducted --> follow_up : follow_up
+    conducted --> closed : close
+    follow_up --> closed : close
     closed --> [*]
 
 %%meta name: ClientOnboarding
@@ -2665,7 +2825,7 @@ flowchart TD
 
 %% ---- India regulatory control enhancement ---------------------------------
 %%meta kind: erd
-%%category name: Regulatory Governance and Client Protection; entities: DataConsent, BeneficialOwner, AMLScreening, ComplianceCase, ClientAgreement, ConflictDisclosure, FeeInvoice, InvestorComplaint, RegulatoryFiling, ComplianceBreach, RetentionPolicy, LegalHold
+%%category name: Regulatory Governance and Client Protection; entities: DataConsent, BeneficialOwner, AMLScreening, ComplianceCase, ConflictDisclosure, FeeInvoice, InvestorComplaint, RegulatoryFiling, ComplianceBreach, RetentionPolicy, LegalHold
 
 %%enum ConsentStatus: requested, granted, declined, withdrawn, expired
 %%enum ConsentPurpose: onboarding, investment_advice, transaction_processing, regulatory_reporting, marketing, data_sharing
@@ -2919,6 +3079,7 @@ erDiagram
 %%field LegalHold.status enum: LegalHoldStatus
 
 %%entity DataConsent help: One informed decision by a client for one stated purpose and notice version. Keep separate records when purposes differ so withdrawing marketing consent never blocks regulated account servicing.
+%%entity DataConsent identifier: client_id, document_id
 %%field DataConsent.client_id help: The client whose choice is recorded; downstream processing must check the matching purpose before using personal data.
 %%field DataConsent.document_id help: The signed notice, recording or uploaded evidence that proves what the client saw when making the choice.
 %%field DataConsent.purpose help: onboarding permits account setup; investment_advice supports planning; transaction_processing supports orders; regulatory_reporting covers mandatory disclosures; marketing and data_sharing remain independently withdrawable.
@@ -2935,6 +3096,7 @@ erDiagram
 %%section entity: DataConsent; name: Withdrawal; help: Why an earlier permission ended; complete this only when the client withdraws it.; rows: withdrawal_reason; collapsed: true
 
 %%entity BeneficialOwner help: A natural person who owns or ultimately controls an organizational client. The record supports KYC verification and must preserve former controllers rather than overwrite them.
+%%entity BeneficialOwner identifier: organization_id, party_id
 %%field BeneficialOwner.organization_id help: The legal entity whose ownership or control chain is being established before onboarding or periodic review.
 %%field BeneficialOwner.party_id help: The natural person identified as an ultimate owner or controller and subjected to identity and AML checks.
 %%field BeneficialOwner.status help: declared is untested; verification_pending is being checked; verified may support onboarding; rejected is inconsistent or unsupported; ceased preserves a former controller.
@@ -2948,6 +3110,7 @@ erDiagram
 %%section entity: BeneficialOwner; name: Verification; help: Where the determination stands and the period for which it is supported by evidence.; rows: status, verified_on | effective_from, effective_to
 
 %%entity AMLScreening help: One sanctions, politically exposed person, adverse-media or watch-list screening attempt. Re-screening creates another record so changes in lists and provider results remain provable.
+%%entity AMLScreening identifier: client_id, party_id
 %%field AMLScreening.client_id help: The client relationship being assessed; a confirmed match can suspend onboarding, advice and transaction execution.
 %%field AMLScreening.party_id help: The person or organization name submitted to the screening provider for matching.
 %%field AMLScreening.status help: queued and screening are incomplete; clear permits ordinary processing; potential_match needs human review; confirmed_match requires escalation; error must be rerun.
@@ -2963,6 +3126,7 @@ erDiagram
 %%section entity: AMLScreening; name: Monitoring; help: The next routine check due after this result remains valid.; rows: next_screening_date
 
 %%entity ComplianceCase help: The controlled investigation of an AML, KYC, conduct or regulatory concern. It separates machine-generated alerts from the documented human decision and any filing.
+%%entity ComplianceCase identifier: client_id, aml_screening_id
 %%field ComplianceCase.client_id help: The client relationship affected by the concern and any restrictions imposed while it is investigated.
 %%field ComplianceCase.aml_screening_id help: The screening result that opened the case, when the concern originated in name matching.
 %%field ComplianceCase.advisor_id help: The accountable staff owner coordinating evidence and deadlines; this does not make the advisor the subject.
@@ -2980,6 +3144,8 @@ erDiagram
 %%section entity: ComplianceCase; name: Decision; help: The final outcome and evidence-based reasoning retained for regulatory review.; rows: decision | rationale
 
 %%entity ClientAgreement help: A versioned contract governing advisory or portfolio-management services, fees, conflicts and termination. A new signed version supersedes rather than overwrites the old one.
+%%entity ClientAgreement parent: Client
+%%entity ClientAgreement identifier: client_id, fee_schedule_id
 %%field ClientAgreement.client_id help: The client legally bound by these service terms and fee arrangements.
 %%field ClientAgreement.fee_schedule_id help: The agreed pricing schedule; invoices must reference the same terms unless an amendment is signed.
 %%field ClientAgreement.document_id help: The executed document retained as evidence of the clauses and disclosures accepted.
@@ -2997,6 +3163,7 @@ erDiagram
 %%section entity: ClientAgreement; name: Effective period; help: When this version was issued, signed, effective and no longer applicable.; rows: issued_date, signed_date | effective_date, expiry_date | termination_reason
 
 %%entity ConflictDisclosure help: A potential or actual conflict involving an adviser, client or product, with the mitigation and disclosure required before advice proceeds.
+%%entity ConflictDisclosure identifier: client_id, advisor_id
 %%field ConflictDisclosure.client_id help: The client whose interests may be affected; empty only for a firm-wide conflict.
 %%field ConflictDisclosure.advisor_id help: The adviser or accountable employee connected to the conflict and responsible for following the mitigation.
 %%field ConflictDisclosure.security_id help: The product involved when remuneration, ownership or issuer relationships create the conflict.
@@ -3011,6 +3178,7 @@ erDiagram
 %%section entity: ConflictDisclosure; name: Control and disclosure; help: How the conflict was neutralized or explained before the client proceeded.; rows: mitigation | disclosed_at, accepted_at
 
 %%entity FeeInvoice help: A client charge calculated under a signed agreement and fee schedule. It separates advisory revenue owed directly by the client from product commission.
+%%entity FeeInvoice identifier: client_id, fee_schedule_id
 %%field FeeInvoice.client_id help: The client responsible for the invoice and entitled to a transparent calculation.
 %%field FeeInvoice.fee_schedule_id help: The pricing rule used to derive the charge, allowing finance and compliance to reproduce it.
 %%field FeeInvoice.agreement_id help: The signed agreement authorizing the service and fee basis for this billing period.
@@ -3029,6 +3197,7 @@ erDiagram
 %%section entity: FeeInvoice; name: Dispute; help: Why collection has paused while the client challenges the charge.; rows: dispute_reason; collapsed: true
 
 %%entity InvestorComplaint help: A client grievance managed from receipt through response and escalation, including the external SCORES reference when applicable.
+%%entity InvestorComplaint identifier: client_id, advisor_id
 %%field InvestorComplaint.client_id help: The complainant whose service, advice, transaction or data issue must be investigated.
 %%field InvestorComplaint.advisor_id help: The accountable handler coordinating the response; it need not be the person complained about.
 %%field InvestorComplaint.complaint_number help: The internal reference supplied in every acknowledgement, response and escalation.
@@ -3048,6 +3217,7 @@ erDiagram
 %%section entity: InvestorComplaint; name: Outcome; help: The investigated response, remedy and escalation information delivered to the client.; rows: resolution
 
 %%entity RegulatoryFiling help: One statutory or supervisory submission, its approval, delivery and regulator acknowledgement. Corrections remain linked through the stable filing number and period.
+%%entity RegulatoryFiling identifier: compliance_case_id, document_id
 %%field RegulatoryFiling.compliance_case_id help: The investigation requiring the filing when submission is event-driven rather than periodic.
 %%field RegulatoryFiling.document_id help: The approved return, report or evidence package exactly as submitted.
 %%field RegulatoryFiling.filing_number help: The firm's unique reference connecting preparation, approval, transmission and acknowledgement.
@@ -3064,6 +3234,7 @@ erDiagram
 %%section entity: RegulatoryFiling; name: Submission; help: When the filing was sent and accepted and the acknowledgement that proves completion.; rows: submitted_at, accepted_at | acknowledgement_reference | rejection_reason
 
 %%entity ComplianceBreach help: A confirmed or suspected failure of law, policy, control or service obligation, managed through containment, investigation, notification and remediation.
+%%entity ComplianceBreach identifier: client_id, advisor_id
 %%field ComplianceBreach.client_id help: The affected client when the breach concerns one relationship; empty for a firm-wide event.
 %%field ComplianceBreach.advisor_id help: The accountable remediation owner, not necessarily the person who caused the failure.
 %%field ComplianceBreach.external_integration_id help: The connected system involved where failed synchronization, leakage or incorrect data caused the event.
@@ -3096,6 +3267,7 @@ erDiagram
 %%section entity: RetentionPolicy; name: Governance; help: When the rule applies, when it must be reviewed and whether destruction needs dual control.; rows: effective_date, review_date | destruction_requires_approval
 
 %%entity LegalHold help: A temporary instruction preventing disposal of records relevant to an investigation, complaint, litigation or regulator request, regardless of normal retention expiry.
+%%entity LegalHold identifier: client_id, retention_policy_id
 %%field LegalHold.client_id help: The client whose records must be preserved when the hold is relationship-specific.
 %%field LegalHold.retention_policy_id help: The ordinary retention rule being overridden while the hold remains active.
 %%field LegalHold.compliance_case_id help: The investigation or regulatory concern requiring preservation and defining eventual release.
@@ -3126,12 +3298,47 @@ erDiagram
 %%rbac role:administrator|compliance_officer on BeneficialOwner.read
 %%rbac role:administrator|compliance_officer on AMLScreening.read
 %%rbac role:administrator|compliance_officer on ComplianceCase.read
+%%rbac role:compliance_officer on ComplianceCase.triage_accepted
+%%rbac role:compliance_officer on ComplianceCase.evidence_missing
+%%rbac role:compliance_officer on ComplianceCase.evidence_received
+%%rbac role:compliance_officer on ComplianceCase.senior_decision_required
+%%rbac role:compliance_officer on ComplianceCase.external_report_submitted
+%%rbac role:compliance_officer on ComplianceCase.concern_disproved
+%%rbac role:compliance_officer on ComplianceCase.escalation_clears_concern
+%%rbac role:compliance_officer on ComplianceCase.obligations_completed
+%%rbac role:compliance_officer on ComplianceCase.closure_approved
 %%rbac role:administrator|advisor|compliance_officer|client on ClientAgreement.read
 %%rbac role:administrator|advisor|compliance_officer on ConflictDisclosure.read
 %%rbac role:administrator|finance|compliance_officer|client|finance_user on FeeInvoice.read
 %%rbac role:administrator|advisor|compliance_officer|client on InvestorComplaint.read
+%%rbac role:advisor|compliance_officer on InvestorComplaint.reference_issued
+%%rbac role:advisor|compliance_officer on InvestorComplaint.owner_starts_review
+%%rbac role:advisor|compliance_officer on InvestorComplaint.information_requested
+%%rbac role:client on InvestorComplaint.client_responds
+%%rbac role:advisor|compliance_officer on InvestorComplaint.remedy_approved
+%%rbac role:advisor|compliance_officer on InvestorComplaint.grounds_approved
+%%rbac role:client on InvestorComplaint.client_disputes_outcome
+%%rbac role:client on InvestorComplaint.client_escalates
+%%rbac role:client on InvestorComplaint.response_accepted
+%%rbac role:advisor|compliance_officer on InvestorComplaint.response_final
+%%rbac role:advisor|compliance_officer on InvestorComplaint.external_review_completed
 %%rbac role:administrator|compliance_officer on RegulatoryFiling.read
+%%rbac role:compliance_officer on RegulatoryFiling.return_complete
+%%rbac role:compliance_officer on RegulatoryFiling.changes_requested
+%%rbac role:compliance_officer on RegulatoryFiling.sign_off_recorded
+%%rbac role:compliance_officer on RegulatoryFiling.transmitted
+%%rbac role:compliance_officer on RegulatoryFiling.acknowledgement_received
+%%rbac role:compliance_officer on RegulatoryFiling.authority_rejects
+%%rbac role:compliance_officer on RegulatoryFiling.correction_opened
+%%rbac role:compliance_officer on RegulatoryFiling.revision_starts
 %%rbac role:administrator|compliance_officer on ComplianceBreach.read
+%%rbac role:compliance_officer on ComplianceBreach.exposure_stopped
+%%rbac role:compliance_officer on ComplianceBreach.scope_review_starts
+%%rbac role:compliance_officer on ComplianceBreach.cause_confirmed
+%%rbac role:compliance_officer on ComplianceBreach.notification_required
+%%rbac role:compliance_officer on ComplianceBreach.action_verified
+%%rbac role:compliance_officer on ComplianceBreach.obligations_completed
+%%rbac role:compliance_officer on ComplianceBreach.independent_closure_approved
 %%rbac role:administrator|compliance_officer on RetentionPolicy.read
 %%rbac role:administrator|compliance_officer on LegalHold.read
 

@@ -145,11 +145,15 @@ erDiagram
     %%entity Room help: A physical studio space with a capacity. The capacity is the ceiling a session's bookable places are set from.
     %%entity ClassOffering help: A class the studio sells — a name, a level and a duration. Distinct from the individual sessions it is scheduled as.
     %%entity ClassSession help: One dated, timed occurrence of an offering, in a room, taught by an instructor. This is the thing a member actually books.
+    %%entity ClassSession identifier: class_offering_id, starts_at
     %%entity Booking help: One member's place in one session. Created when the place is taken; terminal once attended, cancelled, forfeited or marked a no-show.
+    %%entity Booking identifier: class_session_id, member_id
     %%entity WaitlistEntry help: A member's position in the queue for a full session. Promoted to a Booking in join order when a place is released.
     %%entity ClassPack help: A block of prepaid class credits bought by a member. Credits are drawn down by bookings and expire on a fixed date.
+    %%entity ClassPack identifier: member_id, purchased_on
     %%entity Payment help: Money received against a class pack. Recorded once and never edited; a correction is a second, offsetting record.
     %%entity WaitlistEntry parent: ClassSession
+    %%entity WaitlistEntry identifier: class_session_id, member_id
 
     %%field Member.email help: The address all booking confirmations and cancellation notices go to. Unique — a second sign-up with the same address updates the existing member rather than creating a rival record.
     %%field Member.full_name help: The name shown on the instructor's attendance sheet. Stored as one field because the studio prints it, never sorts by surname.
@@ -246,8 +250,16 @@ erDiagram
     %%rbac role:manager on ClassOffering.update
     %%rbac role:member|receptionist|instructor|manager on ClassSession.read
     %%rbac role:receptionist|manager on ClassSession.update
+    %%rbac role:receptionist|manager on ClassSession.start
+    %%rbac role:receptionist|manager on ClassSession.cancel
+    %%rbac role:receptionist|manager on ClassSession.complete
     %%rbac role:member|receptionist|instructor|manager on Booking.read
     %%rbac role:member|receptionist|manager on Booking.create
+    %%rbac role:member|receptionist|manager on Booking.attend
+    %%rbac role:member|receptionist|manager on Booking.cancel
+    %%rbac role:member|receptionist|manager on Booking.forfeit
+    %%rbac role:member|receptionist|manager on Booking.mark_no_show
+    %%rbac role:member|receptionist|manager on Booking.waive
     %%rbac role:member|receptionist|instructor|manager on WaitlistEntry.read
     %%rbac role:member|receptionist|instructor|manager on ClassPack.read
     %%rbac role:receptionist|manager on ClassPack.create
