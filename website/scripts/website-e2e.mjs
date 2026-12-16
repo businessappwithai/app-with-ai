@@ -87,8 +87,11 @@ function measure(file) {
     // the generated `administrator` and `user` that no model writes. Counting
     // names in `%%rbac` lines instead gets this wrong in the other direction,
     // because some models name `administrator` there and some do not, so that
-    // number silently means different things per model.
-    roles: m.access.roles.filter((r) => /Declared by %%rbac/.test(r.description || "")).length,
+    // number silently means different things per model. The two generated roles
+    // are told apart by name, not by description: `%%role <role> help:` replaces
+    // a declared role's "Declared by %%rbac" description with the model's own
+    // sentence, and matching that text stopped counting every role given help.
+    roles: m.access.roles.filter((r) => r.name !== "Administrator" && r.name !== "User").length,
     accessRules: m.stats.accessRules,
     // `%%report <key> ...` — matched on the directive's real shape, not the bare
     // keyword: the education model contains a line of prose that mentions it.

@@ -98,7 +98,8 @@ const erd = (body, extra = "") => `%%meta name: Audit\n%%meta kind: erd\n${extra
 // --- 1. version and auto-fixable list (header + §8.3) -----------------------
 const expectedFixable = [
   "EML001", "EML103", "EML112", "EML114", "EML117", "EML172", "EML174", "EML175",
-  "EML178", "EML287", "EML421", "EML422", "EML512",
+  "EML178", "EML287", "EML421", "EML422", "EML512", "EML603", "EML604", "EML606",
+  "EML661", "EML662",
 ];
 say(LANGUAGE_VERSION === "1.2.0", `header states EML version 1.2.0 (checker says ${LANGUAGE_VERSION})`);
 say(
@@ -111,7 +112,8 @@ say(
    corrected to "eight", and would have passed one claiming "nine". */
 const NUMBER_WORDS = [
   "zero", "one", "two", "three", "four", "five", "six", "seven", "eight",
-  "nine", "ten", "eleven", "twelve", "thirteen",
+  "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen",
+  "seventeen", "eighteen", "nineteen", "twenty",
 ];
 const countWord = NUMBER_WORDS[AUTO_FIXABLE.length] ?? String(AUTO_FIXABLE.length);
 const specBody = spec.join("\n");
@@ -538,7 +540,7 @@ held(cited.length >= 20 && unknown.length === 0,
 held(AUTO_FIXABLE.every((code) => new RegExp(`\\| \`${code}\` \\|`).test(detailed)),
   `llms.txt tabulates every auto-fixable code the checker reports (${AUTO_FIXABLE.join(", ")})`);
 {
-  const WORDS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen"];
+  const WORDS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen", "twenty"];
   const stated = [...detailedProse.matchAll(/\bThe ([a-z]+) auto-repairs\b/gi)].map((m) => WORDS.indexOf(m[1].toLowerCase()));
   held(stated.length > 0 && stated.every((n) => n === AUTO_FIXABLE.length),
     `llms.txt counts the auto-repairs correctly (checker says ${AUTO_FIXABLE.length})`);
