@@ -11,6 +11,7 @@
 import { Module } from '@nestjs/common';
 import { DatabaseModule } from '../../database/database.module';
 import { BusModule } from '../bus/bus.module';
+import { ModelSyncModule } from '../model-sync/model-sync.module';
 import { SysCategoryController } from './controllers/sys-category.controller';
 import { SysReportController } from './controllers/sys-report.controller';
 import { SysController } from './sys.controller';
@@ -20,7 +21,7 @@ import { SystemConfigService } from './services/system-config.service';
 import { SysService } from './sys.service';
 
 @Module({
-  imports: [DatabaseModule, BusModule],
+  imports: [DatabaseModule, BusModule, ModelSyncModule],
   controllers: [SysController, SysCategoryController, SysReportController],
   providers: [SysService, SysCategoryService, SysReportService, SystemConfigService],
   exports: [SysService, SysCategoryService, SysReportService, SystemConfigService],

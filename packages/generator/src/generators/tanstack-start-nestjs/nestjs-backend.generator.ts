@@ -2006,6 +2006,12 @@ export async function executeCustomValidateHooks(
       path.join(this.resolvedTemplateDir, "../../common/field-logic.ts"),
       path.join(outputDir, "src/common/field-logic.ts")
     );
+    // %%field properties, read both ways: the model sync writes an administrator's
+    // change back as the lines that would set it (common/language/field-properties.ts).
+    await fs.copyFile(
+      path.join(this.resolvedTemplateDir, "src/common/field-properties.ts"),
+      path.join(outputDir, "src/common/field-properties.ts")
+    );
     // A %%trigger cron: schedule, read as the checker reads it (common/language/cron.ts).
     await fs.copyFile(
       path.join(this.resolvedTemplateDir, "../../common/cron.ts"),
@@ -3129,7 +3135,12 @@ export async function seed(db: Kysely<any>): Promise<void> {
     );
     const outDir = path.join(outputDir, "src/modules/model-sync");
 
-    const files = ["model-sync.module.ts", "model-sync.service.ts"];
+    const files = [
+      "model-sync.module.ts",
+      "model-sync.service.ts",
+      "model-sync.interceptor.ts",
+      "dictionary-block.ts",
+    ];
 
     for (const file of files) {
       try {

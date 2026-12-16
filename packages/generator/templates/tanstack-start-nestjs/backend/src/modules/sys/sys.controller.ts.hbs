@@ -20,6 +20,7 @@ import {
   Headers,
   ParseUUIDPipe,
   UseGuards,
+  UseInterceptors,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { SessionAuthGuard } from '../auth/guards/session-auth.guard';
@@ -28,6 +29,7 @@ import { DictionaryWriteGuard } from '../auth/guards/dictionary-write.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { Public } from '../auth/decorators/public.decorator';
 import { SysService } from './sys.service';
+import { ModelSyncInterceptor } from '../model-sync/model-sync.interceptor';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { SystemConfigService } from './services/system-config.service';
 
@@ -71,6 +73,8 @@ function parseFilters(rawFilters: Record<string, any>): Record<string, any> {
 // that changes what everybody else sees. Reads stay open because the ordinary
 // hooks need them to render a form at all.
 @UseGuards(SessionAuthGuard, RolesGuard, DictionaryWriteGuard)
+// A change to a column, field, tab, role or setting is written back into the model.
+@UseInterceptors(ModelSyncInterceptor)
 @Controller('sys')
 export class SysController {
   constructor(

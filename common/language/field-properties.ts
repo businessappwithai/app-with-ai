@@ -17,7 +17,12 @@
  * runtime ignores is not offered, because a key that changes nothing is a
  * promise the application does not keep.
  *
- * Pure — no node:fs — because the browser bundles reach it.
+ * Pure — no node:fs, no imports — because the browser bundles reach it, and
+ * because every generated backend carries a byte copy
+ * (templates/tanstack-start-nestjs/backend/src/common/field-properties.ts,
+ * held by dictionary-round-trip.test.ts): its model sync reads the dictionary
+ * back into `%%field` lines with `propertiesFromDictionary`. Edit this file,
+ * then `cp` it there.
  */
 
 /** Which dictionary table the property lands on. */
@@ -327,4 +332,37 @@ export function dictionaryValues(props: FieldProperties | undefined): {
   if (props.labelless !== undefined) field.is_field_only = props.labelless === true;
   if (props.active !== undefined) field.is_active = props.active === true;
   return { column, field };
+}
+
+/**
+ * The inverse of `dictionaryValues`: what a column's `sys_column` and `sys_field`
+ * rows say about its properties, as the `%%field` keys that would set them. A
+ * value at the generator's own default (none, off, on for Active, shown in the
+ * list) is not a declaration and is left out, so a column nobody touched reads
+ * back as nothing. The generated backend's model sync calls this to write an
+ * administrator's change into the model.
+ */
+export function propertiesFromDictionary(
+  column: Record<string, unknown>,
+  field: Record<string, unknown> | undefined
+): FieldProperties {
+  const props: FieldProperties = {};
+  const present = (value: unknown) => value !== null && value !== undefined && value !== "";
+  const asNumber = (value: unknown) => Number(value);
+  if (present(column.default_value)) props.default = String(column.default_value);
+  if (present(column.value_min)) props.min = asNumber(column.value_min);
+  if (present(column.value_max)) props.max = asNumber(column.value_max);
+  if (present(column.field_length)) props.length = asNumber(column.field_length);
+  if (column.is_updateable === false) props.updatable = false;
+  if (!field) return props;
+  if (present(field.obscure_type)) props.obscure = String(field.obscure_type);
+  if (field.is_encrypted === true) props.encrypted = true;
+  if (present(field.num_lines)) props.lines = asNumber(field.num_lines);
+  if (present(field.display_length)) props.width = asNumber(field.display_length);
+  if (field.is_displayed_grid === false) props.grid = false;
+  if (present(field.sort_no) && asNumber(field.sort_no) !== 0) props.sort = asNumber(field.sort_no);
+  if (field.is_heading === true) props.heading = true;
+  if (field.is_field_only === true) props.labelless = true;
+  if (field.is_active === false) props.active = false;
+  return props;
 }

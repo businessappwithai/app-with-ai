@@ -2,7 +2,8 @@
  * Model Sync Service
  *
  * Keeps definition/model.eml.mmd in sync with admin changes to business rules,
- * workflow definitions and state flows. After every CRUD operation the full set
+ * workflow definitions and state flows, and to the Application Dictionary —
+ * field properties, tabs, roles and settings (./dictionary-block.ts). After every CRUD operation the full set
  * of rules and workflows is read from the database, converted to EML sections,
  * and merged into the model file — preserving the ERD, enums, meta and every
  * other directive byte-for-byte.
@@ -17,6 +18,11 @@ import { InjectDatabase } from "../../database/database.service.decorator";
 import { getLogger } from "../../common/logging/logger.service";
 import * as fs from "node:fs/promises";
 import * as path from "node:path";
+import {
+  applyDictionaryBlock,
+  type DictionarySnapshot,
+  stripDictionaryLines,
+} from "./dictionary-block";
 
 /* ── Inline EML composer (subset) ───────────────────────────────────────────
  *
@@ -129,9 +135,16 @@ function splitAtSections(source: string): { preamble: string; sections: string }
 
 function mergeSections(
   source: string,
-  sections: { rules?: EmlRuleSection[]; workflows?: EmlWorkflowSection[] },
+  sections: {
+    rules?: EmlRuleSection[];
+    workflows?: EmlWorkflowSection[];
+    dictionary?: DictionarySnapshot;
+  },
 ): string {
-  const { preamble } = splitAtSections(source);
+  const split = splitAtSections(source);
+  const preamble = sections.dictionary
+    ? applyDictionaryBlock(split.preamble, sections.dictionary)
+    : split.preamble;
   const blocks: string[] = [preamble];
 
   if (sections.rules?.length) {
@@ -169,11 +182,12 @@ export class ModelSyncService {
   async sync(): Promise<void> {
     try {
       const source = await fs.readFile(this.modelPath, "utf-8");
-      const [rules, workflows] = await Promise.all([
+      const [rules, workflows, dictionary] = await Promise.all([
         this.loadRules(),
         this.loadWorkflows(),
+        this.loadDictionary().catch(() => undefined),
       ]);
-      const updated = mergeSections(source, { rules, workflows });
+      const updated = mergeSections(source, { rules, workflows, dictionary });
       await fs.writeFile(this.modelPath, updated, "utf-8");
       getLogger("app").event("app.model_sync.completed", {
         rules: rules.length,
@@ -182,6 +196,115 @@ export class ModelSyncService {
     } catch (err: any) {
       getLogger("app").event("app.model_sync.failed", { reason: err?.message ?? String(err) });
     }
+  }
+
+  /**
+   * Write only the Application Dictionary back: every dictionary line in the
+   * document is replaced by one block at the end of the preamble, and the rules
+   * and workflow sections are left exactly as they are. Called after an
+   * administrator's change to a column, field, tab, role or setting
+   * (ModelSyncInterceptor) — such a change says nothing about rules, so it must
+   * not rewrite them.
+   */
+  async syncDictionary(): Promise<void> {
+    try {
+      const source = await fs.readFile(this.modelPath, "utf-8");
+      const dictionary = await this.loadDictionary();
+      const { preamble, sections } = splitAtSections(source);
+      const head = applyDictionaryBlock(preamble, dictionary);
+      const tail = sections ? tidy(stripDictionaryLines(sections)) : "";
+      const updated = `${[head, tail].filter(Boolean).join("\n\n")}\n`;
+      if (updated !== source) await fs.writeFile(this.modelPath, updated, "utf-8");
+      getLogger("app").event("app.model_sync.completed", { rules: 0, workflows: 0 });
+    } catch (err: any) {
+      getLogger("app").event("app.model_sync.failed", { reason: err?.message ?? String(err) });
+    }
+  }
+
+  /* ── Load the dictionary the model can state ─────────────────────────── */
+
+  private async loadDictionary(): Promise<DictionarySnapshot> {
+    const columnRows = await this.db
+      .selectFrom("sys_column as c")
+      .innerJoin("sys_table as t", "t.sys_table_id", "c.sys_table_id")
+      .select([
+        "t.table_name as table_name",
+        "c.sys_column_id as sys_column_id",
+        "c.column_name as column_name",
+        "c.default_value as default_value",
+        "c.value_min as value_min",
+        "c.value_max as value_max",
+        "c.field_length as field_length",
+        "c.is_updateable as is_updateable",
+      ])
+      .where("t.table_name", "like", "bus_%")
+      .execute();
+    // The field on the column's own table's first tab: where the model's
+    // screen properties land.
+    const fieldRows = await this.db
+      .selectFrom("sys_field as f")
+      .innerJoin("sys_tab as tb", "tb.sys_tab_id", "f.sys_tab_id")
+      .innerJoin("sys_column as c", "c.sys_column_id", "f.sys_column_id")
+      .whereRef("tb.sys_table_id", "=", "c.sys_table_id")
+      .select([
+        "f.sys_column_id as sys_column_id",
+        "f.obscure_type as obscure_type",
+        "f.is_encrypted as is_encrypted",
+        "f.num_lines as num_lines",
+        "f.display_length as display_length",
+        "f.is_displayed_grid as is_displayed_grid",
+        "f.sort_no as sort_no",
+        "f.is_heading as is_heading",
+        "f.is_field_only as is_field_only",
+        "f.is_active as is_active",
+        "tb.seq_no as tab_seq",
+      ])
+      .orderBy("tb.seq_no", "asc")
+      .execute();
+    const fieldByColumn = new Map<string, Record<string, unknown>>();
+    for (const row of fieldRows as Array<Record<string, unknown>>) {
+      const key = String(row.sys_column_id);
+      if (!fieldByColumn.has(key)) fieldByColumn.set(key, row);
+    }
+    const tabRows = await this.db
+      .selectFrom("sys_tab as tb")
+      .innerJoin("sys_table as t", "t.sys_table_id", "tb.sys_table_id")
+      .select([
+        "t.table_name as table",
+        "tb.order_by_clause as order_by_clause",
+        "tb.where_clause as where_clause",
+        "tb.is_read_only as is_read_only",
+        "tb.is_insert_record as is_insert_record",
+        "tb.tab_level as tab_level",
+      ])
+      .where("t.table_name", "like", "bus_%")
+      .orderBy("tb.tab_level", "asc")
+      .execute();
+    const tabs = new Map<string, any>();
+    for (const row of tabRows as any[]) if (!tabs.has(row.table)) tabs.set(row.table, row);
+    const roles = await this.db
+      .selectFrom("sys_role")
+      .select(["role_key", "description", "is_master_role"])
+      .where("is_active", "=", true)
+      .execute();
+    const configRows = await this.db
+      .selectFrom("sys_system")
+      .select(["config_key", "config_value"])
+      .where("config_key", "in", ["CHAT_ENABLED", "CHAT_ONLY_MODE", "AUDIT_READS"])
+      .execute();
+    return {
+      columns: (columnRows as any[]).map((row) => ({
+        table: row.table_name,
+        column: row.column_name,
+        columnRow: row,
+        fieldRow: fieldByColumn.get(String(row.sys_column_id)),
+      })),
+      tabs: [...tabs.values()],
+      roles: (roles as any[]).filter((role) => role.role_key),
+      config: Object.fromEntries(
+        (configRows as any[]).map((row) => [row.config_key, row.config_value]),
+      ),
+    };
   }
 
   /* ── Load rules from sys_rule_definitions ───────────────────────────── */
