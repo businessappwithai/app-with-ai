@@ -61,7 +61,6 @@ if (typeof window !== "undefined" && !window.monaco) {
     },
   };
   window.monaco = monaco;
-  // @ts-expect-error — loader's typings expect its own Monaco namespace, not ours.
   loader.config({ monaco });
 }
 
