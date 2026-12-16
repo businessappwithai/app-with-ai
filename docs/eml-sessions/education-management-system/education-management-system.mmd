@@ -507,25 +507,34 @@ erDiagram
     %%entity AdmissionApplication help: A request for a place, with an outcome. Terminal once accepted, declined, rejected or withdrawn; the student record is created at acceptance.
     %%entity ClassSection help: One taught group of a course in one term, with a teacher, a room and a capacity. The thing a student is actually enrolled in.
     %%entity ClassSession help: One dated, timed meeting of a section. The register is taken against this and nothing else.
+    %%entity ClassSession identifier: class_section_id, room_id
     %%entity Enrollment help: One student's place in one section for one term. Created when the registrar places the student; terminal once completed, withdrawn or failed.
+    %%entity Enrollment identifier: student_id, class_section_id
     %%entity AttendanceRecord help: One student's mark for one session. The statutory attendance return is built from these, which is why an absence must say whether it was authorised.
     %%entity Assessment help: A marked piece of work set on a section — a quiz, an essay, a mock exam — with a maximum score, a weight and a due date.
     %%entity AssessmentResult help: One student's mark for one assessment. Created when the assessment is published to the group and scored when it is marked.
     %%entity FeeInvoice help: What a student's guardians owe for one term. Raised at the census date, so a student enrolled that day is billed whether or not they attend.
+    %%entity FeeInvoice identifier: student_id, academic_term_id
     %%entity FeeInvoiceLine help: One charge on an invoice — tuition, transport, examination entry or materials. Priced when the line is written and never repriced afterwards.
     %%entity Payment help: Money received against an invoice. Recorded once and never edited; a correction is a second, offsetting record.
     %%entity DisciplineIncident help: A recorded conduct event, its investigation and its outcome. Readable by pastoral staff and the principal only.
     %%entity ConsentRecord help: One guardian's time-bounded decision about a student's participation, information use or emergency treatment. Withdrawal preserves the earlier authority and when it ended.
+    %%entity ConsentRecord identifier: student_id, guardian_id
     %%entity SupportPlan help: The controlled summary of a student's learning, accessibility, medical or behaviour support, its accountable owner and scheduled review. Teachers receive the adjustments they need without broad access to sensitive evidence.
+    %%entity SupportPlan identifier: student_id, starts_on
     %%entity SafeguardingConcern help: A confidential welfare or child-protection concern recorded in factual language, triaged to an accountable owner and retained through referral or closure. It is separate from discipline because the student may be at risk rather than at fault. Whoever reported it does not read it back; they hear the outcome through ConcernFeedback.
     %%entity CommunicationLog help: An auditable record of an operational message to a guardian about a student, including delivery failure. It records the subject and outcome rather than storing unnecessary message content.
     %%entity ConcernFeedback help: What a member of staff who reported a safeguarding concern is told about it afterwards: that it was received, triaged, acted on, referred or closed. It carries the case reference and an outcome in neutral words and never the student, the account or the risk, so a teacher who raised a concern can read it back without being able to read the concern.
     %%entity Refund help: A controlled reversal of money previously received, requested and approved by different people, which the system enforces. It never edits or deletes the original payment; when it is paid, the invoice it was paid against is moved back to reflect the money returned.
 
     %%entity StudentGuardian parent: Student
+    %%entity StudentGuardian identifier: student_id, guardian_id
     %%entity AttendanceRecord parent: ClassSession
+    %%entity AttendanceRecord identifier: class_session_id, student_id
     %%entity AssessmentResult parent: Assessment
+    %%entity AssessmentResult identifier: assessment_id, student_id
     %%entity FeeInvoiceLine parent: FeeInvoice
+    %%entity FeeInvoiceLine identifier: fee_invoice_id, charge_type
 
     %%field Department.code help: The short label used on the timetable and in reporting, e.g. SCI. Unique and stable — it is printed on every report card, so it is not renamed lightly.
     %%field Department.name help: The department as staff and families say it, e.g. "Science". Shown wherever a course is listed.
@@ -867,9 +876,14 @@ erDiagram
     %%rbac role:principal|registrar on Room.update
     %%rbac role:principal|registrar|admissions_officer|head_of_department|teacher|finance_officer|counsellor|guardian on AcademicTerm.read
     %%rbac role:principal|registrar on AcademicTerm.update
+    %%rbac role:principal|registrar on AcademicTerm.open_term
+    %%rbac role:principal|registrar on AcademicTerm.close_term
     %%rbac role:principal|registrar|admissions_officer|head_of_department|teacher|finance_officer|counsellor on Staff.read
     %%rbac role:principal on Staff.create
     %%rbac role:principal on Staff.update
+    %%rbac role:principal on Staff.start_leave
+    %%rbac role:principal on Staff.return_to_work
+    %%rbac role:principal on Staff.leave_school
     %%rbac role:principal|registrar|admissions_officer|head_of_department|teacher|finance_officer|counsellor|guardian on Course.read
     %%rbac role:principal|head_of_department on Course.create
     %%rbac role:principal|head_of_department on Course.update
@@ -880,33 +894,74 @@ erDiagram
     %%rbac role:registrar|admissions_officer on Student.create
     %%rbac role:registrar|principal on Student.update
     %%rbac role:principal on Student.delete
+    %%rbac role:registrar|principal on Student.take_leave
+    %%rbac role:registrar|principal on Student.return_from_leave
+    %%rbac role:principal on Student.suspend
+    %%rbac role:principal on Student.reinstate
+    %%rbac role:registrar|principal on Student.graduate
+    %%rbac role:principal on Student.withdraw
     %%rbac role:principal|registrar|admissions_officer|counsellor|finance_officer on StudentGuardian.read
     %%rbac role:registrar|admissions_officer on StudentGuardian.create
     %%rbac role:registrar|counsellor on StudentGuardian.update
     %%rbac role:principal|admissions_officer|registrar on AdmissionApplication.read
     %%rbac role:admissions_officer on AdmissionApplication.create
     %%rbac role:admissions_officer|principal on AdmissionApplication.update
+    %%rbac role:admissions_officer|principal on AdmissionApplication.begin_review
+    %%rbac role:admissions_officer|principal on AdmissionApplication.make_offer
+    %%rbac role:admissions_officer|principal on AdmissionApplication.reject
+    %%rbac role:admissions_officer|principal on AdmissionApplication.accept_offer
+    %%rbac role:admissions_officer|principal on AdmissionApplication.decline_offer
+    %%rbac role:admissions_officer|principal on AdmissionApplication.withdraw_application
     %%rbac role:principal|registrar|admissions_officer|head_of_department|teacher|finance_officer|counsellor|guardian on ClassSection.read
     %%rbac role:registrar on ClassSection.create
     %%rbac role:registrar|head_of_department on ClassSection.update
+    %%rbac role:registrar|head_of_department on ClassSection.open_enrolment
+    %%rbac role:registrar|head_of_department on ClassSection.start_teaching
+    %%rbac role:registrar|head_of_department on ClassSection.complete
+    %%rbac role:registrar|head_of_department on ClassSection.cancel
     %%rbac role:principal|registrar|head_of_department|teacher|counsellor on ClassSession.read
     %%rbac role:registrar on ClassSession.create
     %%rbac role:registrar|teacher on ClassSession.update
+    %%rbac role:registrar|teacher on ClassSession.hold
+    %%rbac role:registrar|teacher on ClassSession.cancel
     %%rbac role:principal|registrar|head_of_department|teacher|finance_officer|guardian on Enrollment.read
     %%rbac role:registrar on Enrollment.create
     %%rbac role:registrar|head_of_department on Enrollment.update
+    %%rbac role:registrar|head_of_department on Enrollment.place
+    %%rbac role:registrar|head_of_department on Enrollment.cancel_request
+    %%rbac role:registrar|head_of_department on Enrollment.complete
+    %%rbac role:registrar|head_of_department on Enrollment.fail
+    %%rbac role:registrar|head_of_department on Enrollment.withdraw
     %%rbac role:principal|registrar|head_of_department|teacher|counsellor|guardian on AttendanceRecord.read
     %%rbac role:teacher|registrar on AttendanceRecord.create
     %%rbac role:teacher|registrar on AttendanceRecord.update
     %%rbac role:principal|registrar|head_of_department|teacher|guardian on Assessment.read
     %%rbac role:teacher|head_of_department on Assessment.create
     %%rbac role:teacher|head_of_department on Assessment.update
+    %%rbac role:teacher|head_of_department on Assessment.publish
+    %%rbac role:teacher|head_of_department on Assessment.open_marking
+    %%rbac role:teacher|head_of_department on Assessment.publish_marks
+    %%rbac role:teacher|head_of_department on Assessment.cancel
     %%rbac role:principal|registrar|head_of_department|teacher|guardian on AssessmentResult.read
     %%rbac role:teacher|head_of_department on AssessmentResult.create
     %%rbac role:teacher|head_of_department on AssessmentResult.update
+    %%rbac role:teacher|head_of_department on AssessmentResult.submit
+    %%rbac role:teacher|head_of_department on AssessmentResult.mark_missing
+    %%rbac role:teacher|head_of_department on AssessmentResult.excuse
+    %%rbac role:teacher|head_of_department on AssessmentResult.mark
+    %%rbac role:teacher|head_of_department on AssessmentResult.accept_late
     %%rbac role:principal|finance_officer|registrar|guardian on FeeInvoice.read
     %%rbac role:finance_officer on FeeInvoice.create
     %%rbac role:finance_officer on FeeInvoice.update
+    %%rbac role:finance_officer on FeeInvoice.issue
+    %%rbac role:finance_officer on FeeInvoice.cancel_draft
+    %%rbac role:finance_officer on FeeInvoice.record_part_payment
+    %%rbac role:finance_officer on FeeInvoice.settle
+    %%rbac role:finance_officer on FeeInvoice.mark_overdue
+    %%rbac role:finance_officer on FeeInvoice.cancel_issued
+    %%rbac role:finance_officer on FeeInvoice.record_further_part_payment
+    %%rbac role:finance_officer on FeeInvoice.reopen_after_refund
+    %%rbac role:finance_officer on FeeInvoice.reissue_after_refund
     %%rbac role:principal|finance_officer|registrar|guardian on FeeInvoiceLine.read
     %%rbac role:finance_officer on FeeInvoiceLine.create
     %%rbac role:principal|finance_officer|guardian on Payment.read
@@ -914,24 +969,47 @@ erDiagram
     %%rbac role:principal|counsellor on DisciplineIncident.read
     %%rbac role:counsellor|principal on DisciplineIncident.create
     %%rbac role:counsellor|principal on DisciplineIncident.update
+    %%rbac role:counsellor|principal on DisciplineIncident.begin_review
+    %%rbac role:counsellor|principal on DisciplineIncident.dismiss
+    %%rbac role:counsellor|principal on DisciplineIncident.apply_sanction
+    %%rbac role:counsellor|principal on DisciplineIncident.close
     %%rbac role:principal|registrar|counsellor|guardian on ConsentRecord.read
     %%rbac role:registrar|counsellor on ConsentRecord.create
     %%rbac role:registrar|counsellor on ConsentRecord.update
+    %%rbac role:registrar|counsellor on ConsentRecord.activate
+    %%rbac role:registrar|counsellor on ConsentRecord.withdraw
+    %%rbac role:registrar|counsellor on ConsentRecord.expire
     %%rbac role:principal|registrar|head_of_department|teacher|counsellor on SupportPlan.read
     %%rbac role:counsellor|registrar on SupportPlan.create
     %%rbac role:counsellor|registrar on SupportPlan.update
+    %%rbac role:counsellor|registrar on SupportPlan.activate
+    %%rbac role:counsellor|registrar on SupportPlan.begin_review
+    %%rbac role:counsellor|registrar on SupportPlan.renew
+    %%rbac role:counsellor|registrar on SupportPlan.close
     %%rbac role:principal|counsellor on SafeguardingConcern.read
     %%rbac role:teacher|counsellor|principal on SafeguardingConcern.create
     %%rbac role:counsellor|principal on SafeguardingConcern.update
+    %%rbac role:counsellor|principal on SafeguardingConcern.triage
+    %%rbac role:counsellor|principal on SafeguardingConcern.begin_investigation
+    %%rbac role:counsellor|principal on SafeguardingConcern.refer
+    %%rbac role:counsellor|principal on SafeguardingConcern.close
     %%rbac role:principal|head_of_department|teacher|counsellor on ConcernFeedback.read
     %%rbac role:counsellor|principal on ConcernFeedback.create
     %%rbac role:counsellor|principal on ConcernFeedback.update
     %%rbac role:principal|registrar|admissions_officer|head_of_department|teacher|finance_officer|counsellor|guardian on CommunicationLog.read
     %%rbac role:principal|registrar|admissions_officer|head_of_department|teacher|finance_officer|counsellor on CommunicationLog.create
     %%rbac role:principal|registrar|finance_officer|counsellor on CommunicationLog.update
+    %%rbac role:principal|registrar|finance_officer|counsellor on CommunicationLog.send
+    %%rbac role:principal|registrar|finance_officer|counsellor on CommunicationLog.fail
+    %%rbac role:principal|registrar|finance_officer|counsellor on CommunicationLog.confirm_delivery
     %%rbac role:principal|finance_officer|guardian on Refund.read
     %%rbac role:finance_officer on Refund.create
     %%rbac role:finance_officer|principal on Refund.update
+    %%rbac role:finance_officer|principal on Refund.begin_review
+    %%rbac role:finance_officer|principal on Refund.cancel
+    %%rbac role:finance_officer|principal on Refund.approve
+    %%rbac role:finance_officer|principal on Refund.reject
+    %%rbac role:finance_officer|principal on Refund.pay
 
 %% ---- The reporting pass (llms.txt §1.1.7) -----------------------------------
 %%
