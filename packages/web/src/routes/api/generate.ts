@@ -184,6 +184,10 @@ export const Route = createFileRoute("/api/generate")({
                 // and migrating a database would hold it open for minutes. The
                 // generated README documents the setup command.
                 "--no-setup",
+                // The reporting platform is fetched by its Dockerfile, not copied in: the project's
+                // source is kept in a git history that refuses a file over 5 MB (project-git.ts),
+                // and the platform carries a 7 MB Monaco worker.
+                "--no-vendor-reporting",
               ];
 
               sendLog("info", `Running: appwithai generate --input ${path.basename(modelPath)}`);

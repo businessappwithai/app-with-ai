@@ -1475,7 +1475,7 @@ stateDiagram-v2
     %%dashboard support-manager-freshness title: support manager: Stale records role: support_manager reports: account-age-bands, contact-age-bands, activity-age-bands help: How long it is since each register was last touched, to review or retire the stale tail.
     %%dashboard support-manager-flags title: support manager: Yes and no questions role: support_manager reports: contact-is-primary-share, contact-email-opt-out-share, contact-do-not-call-share help: The share of records that meet each yes-or-no condition.
     %%trigger cron:0 8 * * * -> openRenewalWindows on Contract
-    %%trigger message:billing.invoice.paid -> markContractActive on Contract
+    %%trigger webhook:billing -> markContractActive on Contract
 
 %% ---- Section 15: Workflow — account governance hooks -----------------------
 %%meta name: Account Governance

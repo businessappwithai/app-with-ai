@@ -82,6 +82,8 @@ export interface FullStackGeneratorOptions {
    * Off by default: a project generated without it is unchanged.
    */
   chat?: boolean;
+  /** Copy `reporting/` into `reporting/platform/` (default) or let the Dockerfile fetch it. */
+  vendorReporting?: boolean;
   /**
    * Application Dictionary entity categories parsed from the model's
    * `%%category` directives. Falls back to a single "General" default.
@@ -570,7 +572,16 @@ reporting/password_list.txt
     // browser bundle's memory filesystem), the Dockerfile fetches the same directory instead.
     let vendored = false;
     try {
-      const source = await findReportingSource(await this.findTemplatesDir());
+      // Not asked for: a copy left by an earlier generation into this directory goes, or the
+      // Dockerfile (the fetched one) and the files beside it would describe different builds.
+      if (this.options.vendorReporting === false) {
+        await fs.rm(path.join(reportingDir, "platform"), { recursive: true, force: true });
+        await fs.rm(path.join(reportingDir, ".dockerignore"), { force: true });
+      }
+      const source =
+        this.options.vendorReporting === false
+          ? null
+          : await findReportingSource(await this.findTemplatesDir());
       if (source) {
         const files = await writeReportingPlatform(outputDir, source);
         await fs.writeFile(path.join(reportingDir, ".dockerignore"), REPORTING_DOCKERIGNORE);

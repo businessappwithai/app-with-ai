@@ -103,6 +103,7 @@ export function buildGeneratorOptions(
     skipBackend: !!settings.skipBackend,
     skipTests: !!settings.skipTests,
     chat: !!settings.chat,
+    vendorReporting: settings.vendorReporting !== false,
     skipCliScaffold: settings.skipCliScaffold ?? GENERATION_DEFAULTS.skipCliScaffold,
     recordsPerEntity: settings.recordsPerEntity ?? GENERATION_DEFAULTS.recordsPerEntity,
     categories: model.categories,

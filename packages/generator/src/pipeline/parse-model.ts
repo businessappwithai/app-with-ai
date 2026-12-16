@@ -89,6 +89,14 @@ export interface GenerationSettings {
   chat?: boolean;
   /** Include the phone app (mobile/: its agent, compose overlay, local launcher). Off by default. */
   mobile?: boolean;
+  /**
+   * Copy this repository's `reporting/` into `reporting/platform/`, so the report image builds from
+   * local source. On by default. Off, the project's `reporting/Dockerfile` fetches the same directory
+   * at `REPORT_REF` instead — what the modelling tool asks for, because it keeps every project's
+   * source in a git history that refuses a file over 5 MB, and the platform carries a 7 MB Monaco
+   * worker (22 MB in all).
+   */
+  vendorReporting?: boolean;
   skipCliScaffold?: boolean;
   recordsPerEntity?: number;
   /** Database URL passed to the frontend .env.local so the AI config can read sys_system. */

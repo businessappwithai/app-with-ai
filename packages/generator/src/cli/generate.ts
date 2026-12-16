@@ -513,6 +513,10 @@ program
   // End-to-end tests (bun:test)
   .option("--no-tests", "Skip generation of the bun:test E2E suite in tests/")
   .option("--with-chat", "Include the chat assistant: assistant/, a one-origin gateway, and the reporting platform built for /report")
+  .option(
+    "--no-vendor-reporting",
+    "Do not copy reporting/ into reporting/platform/: the report image fetches it at REPORT_REF instead"
+  )
   .option("--with-mobile", "Include the phone app: mobile/ (its agent, a compose overlay, a local launcher) and the .env secrets it needs")
   .option(
     "--records-per-entity <count>",
@@ -818,6 +822,7 @@ program
         skipTests: options.tests === false,
         chat: options.withChat === true,
         mobile: options.withMobile === true,
+        vendorReporting: options.vendorReporting !== false,
         recordsPerEntity: Number(options.recordsPerEntity) || 1000,
         databaseUrl: options.databaseUrl,
         manifest: {

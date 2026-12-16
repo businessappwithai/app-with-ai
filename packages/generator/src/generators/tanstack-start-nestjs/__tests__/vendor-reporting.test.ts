@@ -88,6 +88,26 @@ describe("reporting/Dockerfile", () => {
   });
 });
 
+describe("the modelling tool generates without the copy", () => {
+  /* The tool keeps every project's source in a git history (packages/web/src/lib/server/
+     project-git.ts) that refuses a file over 5 MB. The copy carries Monaco's TypeScript worker,
+     over that, so a tool generation that copied the platform failed with "Project source exceeds
+     the snapshot size limit" (CI's 08-generation). */
+  it("still has a file the tool's snapshot would refuse, so the switch is still needed", async () => {
+    const source = (await findReportingSource(TEMPLATES))!;
+    const largest = Math.max(...walk(source).filter((f) => !f.includes("/node_modules/")).map((f) => statSync(f).size));
+    expect(largest).toBeGreaterThan(5_000_000);
+  });
+
+  it("passes --no-vendor-reporting, and the CLI reads it into vendorReporting", () => {
+    const route = readFileSync(join(ROOT, "packages/web/src/routes/api/generate.ts"), "utf8");
+    expect(route).toContain('"--no-vendor-reporting"');
+    const cli = readFileSync(join(ROOT, "packages/generator/src/cli/generate.ts"), "utf8");
+    expect(cli).toContain('"--no-vendor-reporting"');
+    expect(cli).toContain("vendorReporting: options.vendorReporting !== false");
+  });
+});
+
 describe("no second repository", () => {
   it("names enterprise_reporting_tanstack nowhere a generated project or a language reader looks", () => {
     const files = [

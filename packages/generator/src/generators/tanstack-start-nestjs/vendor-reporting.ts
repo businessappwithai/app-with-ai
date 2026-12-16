@@ -10,7 +10,10 @@
  * When there is nothing to copy — the browser bundle runs this pipeline on a memory filesystem,
  * which carries the templates and not twenty megabytes of platform — `findReportingSource` answers
  * null and the Dockerfile is written to fetch the same `reporting/` from this repository instead
- * (`REPORTING_REPOSITORY`, which is public).
+ * (`REPORTING_REPOSITORY`, which is public). The same happens when the copy is not asked for
+ * (`vendorReporting: false`, the CLI's `--no-vendor-reporting`): the modelling tool keeps every
+ * project's source in a git history that refuses a file over 5 MB, and the platform carries a
+ * 7 MB Monaco worker.
  *
  * Only `node:fs/promises` and `node:path`: the full-stack browser bundle reaches this file.
  */

@@ -1019,8 +1019,12 @@ workspace reason: the runtime stage has no `tests` directory to install against.
 screenshots or deployment notes; about 20 MB, most of it Monaco) to `<project>/reporting/platform/`,
 and the Dockerfile's `# <vendored>` stage is `COPY platform/`. Where there is nothing to copy — the
 browser bundle's memory filesystem — the `# <fetched>` stage sparse-clones the same `reporting/` from
-`businessappwithai/app-with-ai` (public) at `REPORT_REF`. Held by
-`tanstack-start-nestjs/__tests__/vendor-reporting.test.ts`.
+`businessappwithai/app-with-ai` (public) at `REPORT_REF`. **The modelling tool asks for no copy**
+(`/api/generate` passes `--no-vendor-reporting`, `GenerationSettings.vendorReporting: false`): it keeps
+every project's source in a git history (`project-git.ts`) that refuses a file over 5 MB, and Monaco's
+TypeScript worker in `reporting/public/vs` is 7 MB — every tool generation failed with "Project source
+exceeds the snapshot size limit" until it did. A generation without the copy also removes one an
+earlier run left. Held by `tanstack-start-nestjs/__tests__/vendor-reporting.test.ts`.
 
 Both images also carry `model/model.eml.mmd`. Without it the model-context
 assistant logs `No model/model.eml.mmd shipped with this application` on every

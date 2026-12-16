@@ -70,8 +70,21 @@ describe("compileTriggers", () => {
       "cron */15 * * * * checkSlaBreaches",
       "webhook helpdesk ingestInboundCase",
       "cron 0 8 * * * openRenewalWindows",
+      "webhook billing markContractActive",
     ]);
-    expect(source).toMatch(/%%trigger message:billing\.invoice\.paid/);
+    // The CRM's billing trigger was a `message:` one until EML682 said what that means: nothing
+    // subscribes to a broker. It is a webhook now, so the example checks with no notes; the drop
+    // is held here on its own.
+    const dropped = compileTriggers(
+      [
+        "%%trigger message:billing.invoice.paid -> markContractActive on Contract",
+        "%%trigger webhook:billing -> markContractActive on Contract",
+      ].join("\n"),
+      ["Contract"]
+    );
+    expect(dropped.map((t) => `${t.kind} ${t.spec} ${t.handler}`)).toEqual([
+      "webhook billing markContractActive",
+    ]);
   });
 
   it("drops what would break the build, and warns", () => {

@@ -21863,7 +21863,11 @@ reporting/password_list.txt
 `);
     let vendored = false;
     try {
-      const source = await findReportingSource(await this.findTemplatesDir());
+      if (this.options.vendorReporting === false) {
+        await rm(join(reportingDir, "platform"), { recursive: true, force: true });
+        await rm(join(reportingDir, ".dockerignore"), { force: true });
+      }
+      const source = this.options.vendorReporting === false ? null : await findReportingSource(await this.findTemplatesDir());
       if (source) {
         const files = await writeReportingPlatform(outputDir, source);
         await writeFile(join(reportingDir, ".dockerignore"), REPORTING_DOCKERIGNORE);
@@ -26910,6 +26914,7 @@ function buildGeneratorOptions(model, settings) {
     skipBackend: !!settings.skipBackend,
     skipTests: !!settings.skipTests,
     chat: !!settings.chat,
+    vendorReporting: settings.vendorReporting !== false,
     skipCliScaffold: settings.skipCliScaffold ?? GENERATION_DEFAULTS.skipCliScaffold,
     recordsPerEntity: settings.recordsPerEntity ?? GENERATION_DEFAULTS.recordsPerEntity,
     categories: model.categories,

@@ -17,7 +17,8 @@
 # model. `reporting/reporting-pack.json` is what is particular to this project;
 # `platform/` is the product it is loaded into.
 #
-# When there was no copy to make (a project generated in the browser), the
+# When there was no copy (a project generated in the browser, or by the
+# modelling tool, which asks for none; `--no-vendor-reporting` on the CLI), the
 # image fetches the same `reporting/` directory from that repository, which is
 # public, at `REPORT_REF` (default `main`; pin a commit in `.env` once this is
 # something you deploy).

@@ -95,7 +95,8 @@ is the version that came with the generator that derived the pack from your
 model. Edit `platform/` like any other source in this project; a regeneration
 replaces it with the generator's copy again.
 
-A project generated in the browser has no `platform/`; its `Dockerfile` fetches
+A project generated in the browser or by the modelling tool (or with
+`--no-vendor-reporting`) has no `platform/`; its `Dockerfile` fetches
 the same directory from that repository (public, no token) at `REPORT_REF`,
 which defaults to `main`. Pin it in `.env` once this project is something you
 deploy:
