@@ -1764,6 +1764,18 @@
       ]
     },
     {
+      "id": "app.model_sync.skipped",
+      "channel": "app",
+      "level": "warn",
+      "message": "Model sync left out {entry}",
+      "fields": [
+        "entry"
+      ],
+      "surfaces": [
+        "generated"
+      ]
+    },
+    {
       "id": "app.model_sync.failed",
       "channel": "app",
       "level": "warn",

@@ -54,7 +54,39 @@ const AUTHORED_RULES = [
 export async function seed(db: Kysely<any>): Promise<void> {
   const now = new Date();
 
+  // A generated validation rule an administrator edited is written back into the
+  // model as `%%rule <table>_validation` (the model sync), and so arrives here as an
+  // authored rule. The model's version is the rule now: seeding the generated one
+  // beside it would run every check twice.
+  const authored = new Set(AUTHORED_RULES.map((r) => `${r.entityName}:${r.ruleName}`));
+
   for (const rule of RULES) {
+    if (authored.has(`${rule.entityName}:${rule.legacyRuleName}`)) {
+      const stated = await db
+        .selectFrom('sys_rule_definitions')
+        .select('id')
+        .where('entity_name', '=', rule.entityName)
+        .where('rule_name', '=', rule.legacyRuleName)
+        .executeTakeFirst();
+      const generated = db
+        .selectFrom('sys_rule_definitions')
+        .select('id')
+        .where('entity_name', '=', rule.entityName)
+        .where('rule_name', '=', rule.ruleName);
+      if (stated) {
+        await db.deleteFrom('sys_rule_definitions').where('id', 'in', generated).execute();
+      } else {
+        // The row is the same rule: rename it so the authored seed updates it in place.
+        await db
+          .updateTable('sys_rule_definitions')
+          .set({ rule_name: rule.legacyRuleName })
+          .where('entity_name', '=', rule.entityName)
+          .where('rule_name', '=', rule.ruleName)
+          .execute();
+      }
+      console.log(`  ⤳ ${rule.entityName}: the model states ${rule.legacyRuleName}; generated rule not seeded`);
+      continue;
+    }
     const jdmPath = path.join(JDM_DIR, rule.file);
     if (!fs.existsSync(jdmPath)) {
       console.warn(`  ⚠ JDM file not found, skipping rule seed: ${jdmPath}`);

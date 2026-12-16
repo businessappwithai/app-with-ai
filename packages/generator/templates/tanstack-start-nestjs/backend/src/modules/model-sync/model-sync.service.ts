@@ -1,15 +1,21 @@
 /**
  * Model Sync Service
  *
- * Keeps definition/model.eml.mmd in sync with admin changes to business rules,
- * workflow definitions and state flows, and to the Application Dictionary —
- * field properties, tabs, roles and settings (./dictionary-block.ts). After every CRUD operation the full set
- * of rules and workflows is read from the database, converted to EML sections,
- * and merged into the model file — preserving the ERD, enums, meta and every
- * other directive byte-for-byte.
+ * Keeps definition/model.eml.mmd in step with what an administrator changes in
+ * the running application, and changes nothing else in it:
  *
- * The sync is best-effort: a failure to write the file never rolls back the
- * database change, because the DB is what the running application reads.
+ * - a rule or workflow saved, deactivated or deleted rewrites, appends or
+ *   removes that one section (./section-merge.ts says which, row by row);
+ * - a column, field, tab, role or setting rewrites the Application
+ *   Dictionary block (./dictionary-block.ts).
+ *
+ * Every other line — the ERD, `%%report`, `%%dashboard`, `%%section`, hook
+ * workflows, the rules nobody touched — stays byte for byte. Syncs run one at
+ * a time and write the file whole (a temporary file, then a rename), so two
+ * saves at once cannot interleave.
+ *
+ * Best-effort: a failure to write the file never rolls back the database
+ * change, because the database is what the running application reads.
  */
 
 import { Injectable } from "@nestjs/common";
@@ -23,14 +29,12 @@ import {
   type DictionarySnapshot,
   stripDictionaryLines,
 } from "./dictionary-block";
-
-/* ── Inline EML composer (subset) ───────────────────────────────────────────
- *
- * The full composer lives in common/language/composer.ts, but that file is not
- * shipped with the generated application. We carry the minimum needed to merge
- * sections — splitAtSections, emitRuleSection, emitWorkflowSection, and the
- * merge itself — so the generated backend has zero external dependency.
- */
+import {
+  mergeRulesAndWorkflows,
+  type RemovedRow,
+  type RuleRow,
+  type WorkflowRow,
+} from "./section-merge";
 
 function tidy(block: string): string {
   return block
@@ -41,77 +45,12 @@ function tidy(block: string): string {
     .trim();
 }
 
-function banner(title: string): string {
-  const line = "=".repeat(74);
-  return [`%% ${line}`, `%% ${title}`, `%% ${line}`].join("\n");
-}
-
-function ensureDiagram(body: string, fallbackKeyword: string): string {
-  const trimmed = tidy(body);
-  const opensDiagram = /^\s*(erDiagram|flowchart|graph|stateDiagram(-v2)?)\b/m.test(
-    trimmed.split("\n").find((l) => l.trim() && !l.trim().startsWith("%%")) ?? "",
-  );
-  return opensDiagram ? trimmed : `${fallbackKeyword}\n${trimmed}`;
-}
-
-interface EmlRuleSection {
-  name: string;
-  entity: string;
-  event: string;
-  priority?: number;
-  title?: string;
-  flowchart: string;
-}
-
-interface EmlWorkflowSection {
-  name: string;
-  entity: string;
-  kind: "hook" | "state" | "saga";
-  trigger?: "automatic" | "rule";
-  operation?: "CREATE" | "UPDATE" | "DELETE" | "ALL";
-  status?: string;
-  title?: string;
-  diagram: string;
-}
-
-const RULE_LEAD = "%%rule ";
-const WORKFLOW_LEAD = "%%workflow ";
-
-function emitRuleSection(rule: EmlRuleSection): string {
-  const directive =
-    `${RULE_LEAD}${rule.name} on ${rule.entity} event: ${rule.event}` +
-    (typeof rule.priority === "number" ? ` priority: ${rule.priority}` : "");
-  return [
-    `%%meta name: ${rule.title ?? rule.name}`,
-    "%%meta kind: rules",
-    directive,
-    ensureDiagram(rule.flowchart, "flowchart TD"),
-  ].join("\n");
-}
-
-function emitWorkflowSection(workflow: EmlWorkflowSection): string {
-  const keyword = workflow.kind === "state" ? "stateDiagram-v2" : "flowchart TD";
-  const trigger =
-    workflow.kind === "saga" && workflow.trigger === "rule" ? " trigger: rule" : "";
-  const operation =
-    workflow.kind === "saga" && workflow.operation && workflow.operation !== "CREATE"
-      ? ` operation: ${workflow.operation}`
-      : "";
-  const status =
-    workflow.kind !== "state" && workflow.status ? ` status: ${workflow.status}` : "";
-  return [
-    `%%meta name: ${workflow.title ?? workflow.name}`,
-    "%%meta kind: workflow",
-    `${WORKFLOW_LEAD}${workflow.name} entity: ${workflow.entity} kind: ${workflow.kind}${trigger}${operation}${status}`,
-    ensureDiagram(workflow.diagram, keyword),
-  ].join("\n");
-}
-
+/** The document before its first rule or workflow section, and the rest. */
 function splitAtSections(source: string): { preamble: string; sections: string } {
   const lines = source.split("\n");
   for (let i = 0; i < lines.length; i++) {
     const trimmed = lines[i]!.trim();
-    if (!trimmed.startsWith(RULE_LEAD) && !trimmed.startsWith(WORKFLOW_LEAD)) continue;
+    if (!trimmed.startsWith("%%rule ") && !trimmed.startsWith("%%workflow ")) continue;
     let start = i;
     while (start > 0) {
       const previous = lines[start - 1]!.trim();
@@ -133,92 +72,83 @@ function splitAtSections(source: string): { preamble: string; sections: string }
   return { preamble: tidy(source), sections: "" };
 }
 
-function mergeSections(
-  source: string,
-  sections: {
-    rules?: EmlRuleSection[];
-    workflows?: EmlWorkflowSection[];
-    dictionary?: DictionarySnapshot;
-  },
-): string {
-  const split = splitAtSections(source);
-  const preamble = sections.dictionary
-    ? applyDictionaryBlock(split.preamble, sections.dictionary)
-    : split.preamble;
-  const blocks: string[] = [preamble];
-
-  if (sections.rules?.length) {
-    blocks.push(banner("Business rules"));
-    for (const rule of sections.rules) blocks.push(emitRuleSection(rule));
-  }
-
-  if (sections.workflows?.length) {
-    blocks.push(banner("Workflows"));
-    for (const workflow of sections.workflows) blocks.push(emitWorkflowSection(workflow));
-  }
-
-  return `${blocks.filter(Boolean).join("\n\n")}\n`;
-}
-
 /* ── Service ────────────────────────────────────────────────────────────── */
 
 @Injectable()
 export class ModelSyncService {
-  private readonly modelPath = path.resolve(
-    process.cwd(),
-    "..",
-    "definition",
-    "model.eml.mmd",
-  );
+  private readonly modelPath = path.resolve(process.cwd(), "..", "definition", "model.eml.mmd");
+  /** The model as generated: what a withdrawn change goes back to. */
+  private readonly baselinePath = path.resolve(process.cwd(), "..", "model", "model.eml.mmd");
+  private queue: Promise<unknown> = Promise.resolve();
 
   constructor(@InjectDatabase() private readonly db: Kysely<any>) {}
 
+  /** One sync at a time: each reads the file the last one wrote. */
+  private serialized<T>(work: () => Promise<T>): Promise<T> {
+    const run = this.queue.then(work, work);
+    this.queue = run.catch(() => undefined);
+    return run;
+  }
+
+  /** Write the whole file or none of it. */
+  private async write(text: string): Promise<void> {
+    const temporary = `${this.modelPath}.${process.pid}.tmp`;
+    await fs.writeFile(temporary, text, "utf-8");
+    await fs.rename(temporary, this.modelPath);
+  }
+
   /**
-   * Re-derive the model's rules and workflow sections from the current DB state
-   * and write them back into definition/model.eml.mmd.
-   *
-   * Called after any admin CRUD on rules or workflow definitions.
+   * Write the rules and workflows an administrator changed back into the
+   * model, a section at a time. Called after every create, update and delete
+   * of a rule or a workflow definition; a delete passes what it deleted,
+   * because the database no longer says.
    */
-  async sync(): Promise<void> {
-    try {
-      const source = await fs.readFile(this.modelPath, "utf-8");
-      const [rules, workflows, dictionary] = await Promise.all([
-        this.loadRules(),
-        this.loadWorkflows(),
-        this.loadDictionary().catch(() => undefined),
-      ]);
-      const updated = mergeSections(source, { rules, workflows, dictionary });
-      await fs.writeFile(this.modelPath, updated, "utf-8");
-      getLogger("app").event("app.model_sync.completed", {
-        rules: rules.length,
-        workflows: workflows.length,
-      });
-    } catch (err: any) {
-      getLogger("app").event("app.model_sync.failed", { reason: err?.message ?? String(err) });
-    }
+  async sync(options: { removed?: RemovedRow[] } = {}): Promise<void> {
+    return this.serialized(async () => {
+      try {
+        const source = await fs.readFile(this.modelPath, "utf-8");
+        const baseline = await fs.readFile(this.baselinePath, "utf-8").catch(() => undefined);
+        const [rules, workflows] = await Promise.all([this.loadRules(), this.loadWorkflows()]);
+        const result = mergeRulesAndWorkflows(source, baseline, {
+          rules,
+          workflows,
+          removed: options.removed,
+        });
+        for (const entry of result.skipped) {
+          getLogger("app").event("app.model_sync.skipped", { entry });
+        }
+        if (result.text !== source) await this.write(result.text);
+        getLogger("app").event("app.model_sync.completed", {
+          rules: result.changed.filter((key) => key.startsWith("rule:")).length,
+          workflows: result.changed.filter((key) => key.startsWith("workflow:")).length,
+        });
+      } catch (err: any) {
+        getLogger("app").event("app.model_sync.failed", { reason: err?.message ?? String(err) });
+      }
+    });
   }
 
   /**
    * Write only the Application Dictionary back: every dictionary line in the
    * document is replaced by one block at the end of the preamble, and the rules
-   * and workflow sections are left exactly as they are. Called after an
-   * administrator's change to a column, field, tab, role or setting
-   * (ModelSyncInterceptor) — such a change says nothing about rules, so it must
-   * not rewrite them.
+   * and workflow sections are left as they are. Called after an administrator's
+   * change to a column, field, tab, role or setting (ModelSyncInterceptor).
    */
   async syncDictionary(): Promise<void> {
-    try {
-      const source = await fs.readFile(this.modelPath, "utf-8");
-      const dictionary = await this.loadDictionary();
-      const { preamble, sections } = splitAtSections(source);
-      const head = applyDictionaryBlock(preamble, dictionary);
-      const tail = sections ? tidy(stripDictionaryLines(sections)) : "";
-      const updated = `${[head, tail].filter(Boolean).join("\n\n")}\n`;
-      if (updated !== source) await fs.writeFile(this.modelPath, updated, "utf-8");
-      getLogger("app").event("app.model_sync.completed", { rules: 0, workflows: 0 });
-    } catch (err: any) {
-      getLogger("app").event("app.model_sync.failed", { reason: err?.message ?? String(err) });
-    }
+    return this.serialized(async () => {
+      try {
+        const source = await fs.readFile(this.modelPath, "utf-8");
+        const dictionary = await this.loadDictionary();
+        const { preamble, sections } = splitAtSections(source);
+        const head = applyDictionaryBlock(preamble, dictionary);
+        const tail = sections ? tidy(stripDictionaryLines(sections)) : "";
+        const updated = `${[head, tail].filter(Boolean).join("\n\n")}\n`;
+        if (updated !== source) await this.write(updated);
+        getLogger("app").event("app.model_sync.completed", { rules: 0, workflows: 0 });
+      } catch (err: any) {
+        getLogger("app").event("app.model_sync.failed", { reason: err?.message ?? String(err) });
+      }
+    });
   }
 
   /* ── Load the dictionary the model can state ─────────────────────────── */
@@ -307,10 +237,11 @@ export class ModelSyncService {
     };
   }
 
-  /* ── Load rules from sys_rule_definitions ───────────────────────────── */
+  /* ── What the merge reads ───────────────────────────────────────────── */
 
-  private async loadRules(): Promise<EmlRuleSection[]> {
-    const rows = await this.db
+  /** Every rule, active or not: a deactivated one is a section to remove. */
+  private async loadRules(): Promise<RuleRow[]> {
+    return (await this.db
       .selectFrom("sys_rule_definitions" as any)
       .select([
         "rule_name",
@@ -319,130 +250,31 @@ export class ModelSyncService {
         "jdm_content",
         "title",
         "is_active",
+        "created_by",
+        "updated_by",
       ] as any[])
-      .where("is_active" as any, "=", true)
       .orderBy("entity_name" as any, "asc")
       .orderBy("rule_name" as any, "asc")
-      .execute() as any[];
-
-    return rows.map((r) => ({
-      name: r.rule_name,
-      entity: r.entity_name,
-      event: this.operationToEvent(r.operation),
-      title: r.title ?? undefined,
-      flowchart: this.jdmToFlowchart(r.rule_name, r.jdm_content),
-    }));
+      .execute()) as RuleRow[];
   }
 
-  /**
-   * Map a DB operation (CREATE, UPDATE, DELETE, ALL) to the EML event name
-   * the %%rule directive expects (beforeCreate, beforeUpdate, etc.).
-   */
-  private operationToEvent(operation: string): string {
-    switch (operation?.toUpperCase()) {
-      case "CREATE":
-        return "beforeCreate";
-      case "UPDATE":
-        return "beforeUpdate";
-      case "DELETE":
-        return "beforeDelete";
-      case "ALL":
-        return "any";
-      default:
-        return "beforeCreate";
-    }
-  }
-
-  /**
-   * Convert JDM content (the JSON decision table the rules engine stores)
-   * into a flowchart representation for EML. For round-tripping purposes we
-   * embed it as a %%jdm-graph directive inside a placeholder flowchart.
-   */
-  private jdmToFlowchart(ruleName: string, jdmContent: any): string {
-    const content =
-      typeof jdmContent === "string" ? jdmContent : JSON.stringify(jdmContent);
-    return `flowchart TD\n  Start([Start]) --> End([End])\n  %%jdm-graph ${content}`;
-  }
-
-  /* ── Load workflows from sys_workflow_definitions ───────────────────── */
-
-  private async loadWorkflows(): Promise<EmlWorkflowSection[]> {
-    const rows = await this.db
+  /** The designer's workflows. The model's own are locked, and its text already says them. */
+  private async loadWorkflows(): Promise<WorkflowRow[]> {
+    return (await this.db
       .selectFrom("sys_workflow_definitions" as any)
       .select([
-        "id",
         "name",
         "entity_name",
         "operation",
-        "bpmn_xml",
         "mermaid_code",
         "kind",
         "trigger_type",
         "is_active",
-        "description",
+        "source",
       ] as any[])
-      .where("is_active" as any, "=", true)
+      .where("source" as any, "=", "designer")
       .orderBy("entity_name" as any, "asc")
       .orderBy("name" as any, "asc")
-      .execute() as any[];
-
-    return rows
-      .map((r) => this.rowToWorkflowSection(r))
-      .filter((w): w is EmlWorkflowSection => w !== null);
-  }
-
-  private rowToWorkflowSection(row: any): EmlWorkflowSection | null {
-    const kind = row.kind === "state" ? "state" : "saga";
-
-    // State flows use mermaid_code (stateDiagram-v2)
-    if (kind === "state") {
-      if (!row.mermaid_code) return null;
-      return {
-        name: this.toIdentifier(row.name),
-        entity: row.entity_name,
-        kind: "state",
-        title: row.name,
-        diagram: row.mermaid_code,
-      };
-    }
-
-    // Automations use mermaid_code; BPMN workflows use a placeholder
-    const diagram = row.mermaid_code
-      ? row.mermaid_code
-      : `flowchart TD\n  Start([Start]) --> End([End])`;
-
-    // Parse operation for status-bound workflows
-    const op = row.operation ?? "UPDATE";
-    let operation: "CREATE" | "UPDATE" | "DELETE" | "ALL" | undefined;
-    let status: string | undefined;
-
-    if (op.startsWith("ENTER:")) {
-      operation = "UPDATE";
-      status = op.slice(6).toLowerCase();
-    } else if (op.startsWith("TRANSITION:")) {
-      operation = "UPDATE";
-      status = op.slice(11).toLowerCase();
-    } else {
-      operation = op as any;
-    }
-
-    return {
-      name: this.toIdentifier(row.name),
-      entity: row.entity_name,
-      kind: "saga",
-      trigger: row.trigger_type === "rule" ? "rule" : "automatic",
-      operation,
-      status,
-      title: row.name,
-      diagram,
-    };
-  }
-
-  private toIdentifier(name: string): string {
-    return name
-      .trim()
-      .replace(/\s+/g, "_")
-      .replace(/[^a-zA-Z0-9_]/g, "")
-      .replace(/^_+|_+$/g, "");
+      .execute()) as WorkflowRow[];
   }
 }

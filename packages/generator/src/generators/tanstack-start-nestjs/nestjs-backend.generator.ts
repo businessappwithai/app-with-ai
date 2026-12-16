@@ -3139,6 +3139,8 @@ export async function seed(db: Kysely<any>): Promise<void> {
       "model-sync.module.ts",
       "model-sync.service.ts",
       "model-sync.interceptor.ts",
+      "section-merge.ts",
+      "rule-writeback.ts",
       "dictionary-block.ts",
     ];
 

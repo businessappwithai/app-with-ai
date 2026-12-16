@@ -90,8 +90,17 @@ export class WorkflowDefinitionsController {
   @Roles('admin')
   @HttpCode(HttpStatus.OK)
   async remove(@Param('id') id: string) {
+    // Read before deleting: afterwards the database no longer says which
+    // section of the model the row was.
+    const before = (await this.service.findOne(id)) as { name?: string; entity_name?: string };
     const result = await this.service.remove(id);
-    this.modelSync.sync().catch(() => {});
+    this.modelSync
+      .sync({
+        removed: before?.name
+          ? [{ kind: "workflow", name: before.name, entityName: before.entity_name }]
+          : [],
+      })
+      .catch(() => {});
     return result;
   }
 

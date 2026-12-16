@@ -15549,6 +15549,18 @@ var log_spec_default = {
       ]
     },
     {
+      id: "app.model_sync.skipped",
+      channel: "app",
+      level: "warn",
+      message: "Model sync left out {entry}",
+      fields: [
+        "entry"
+      ],
+      surfaces: [
+        "generated"
+      ]
+    },
+    {
       id: "app.model_sync.failed",
       channel: "app",
       level: "warn",
@@ -20024,6 +20036,8 @@ ${handlers.join(`
       "model-sync.module.ts",
       "model-sync.service.ts",
       "model-sync.interceptor.ts",
+      "section-merge.ts",
+      "rule-writeback.ts",
       "dictionary-block.ts"
     ];
     for (const file of files) {

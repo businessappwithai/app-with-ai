@@ -1842,6 +1842,12 @@ EML is a Mermaid-based language for ERD + business rules + workflows in one `.em
 | **this one** | `common/language/appwithai-language.json` | 90 lines, normalized |
 | `enterprise_reporting_tanstack` | `language/erdwithai-language.json` (older name) | 200 lines, normalized |
 
+**Bringing another copy level: `bun scripts/level-language.ts --target <checkout>`** writes this
+copy's modules, definition (also over an older `erdwithai-language.json`) and the subtrees and
+llmtext chunks the target already carries; `--check` fails if it differs
+(`docs/plans/level-language-reporting.md`). The orchestrator vendored here, `common/app_and_report`,
+reads this copy directly (`tsconfig.language.json` points at `../../language`).
+
 **All three declare `"version": "1.2.0"`, so the version string cannot tell you
 which copy you are holding**, and nothing in any repository checks one against
 another — the byte-identical check CI does run is over the duplicated example
@@ -1901,12 +1907,21 @@ Things to keep true:
   (`model-triggers.test.ts`), `field-properties.ts` →
   `templates/tanstack-start-nestjs/backend/src/common/field-properties.ts`
   (`dictionary-round-trip.test.ts`). Edit the language's copy, then `cp`.
-- **The model sync writes the dictionary back** (`model-sync/dictionary-block.ts`): an admin
-  change to a column, field, tab, role or setting rewrites those lines as one block at the end of
-  the preamble and leaves the rules and workflow sections byte for byte. The older rule/workflow
-  sync (`sync()`) still re-emits every rule and workflow from the database and loses `%%section`
-  lines after the first section, `%%action`, `%%step` and `%%hook` — never call it for a
-  dictionary change.
+- **The model sync changes one section at a time.** `model-sync/section-merge.ts` decides, row by
+  row: a rule still stamped `updated_by = 'seed'` and every `source = 'model'` workflow are left as
+  the model wrote them; a rule an administrator saved rewrites its own section in place (the
+  author's flowchart kept, its `%%action` lines rewritten by `rule-writeback.ts` — a byte copy of
+  `generator/src/rules/writeback.ts` — or one `%%jdm-graph` line when the table is not that shape);
+  a rule or designer workflow built in the app is appended with its own header leading; a
+  deactivated or deleted one is removed exactly (a delete passes its name, because the database no
+  longer says); a designer status flow takes the place of the model's state section, and the
+  model's drawing comes back from `model/model.eml.mmd` (the baseline) when it is withdrawn.
+  `%%report`, `%%dashboard`, `%%section`, hook workflows and every other line stay byte for byte —
+  after two runs of drug-discovery's 70 suites `definition/` is identical to `model/`. An edited
+  generated validation rule is written as `%%rule <table>_validation`, and the seed then does not
+  seed the generated copy beside it. Dictionary changes take their own path (`syncDictionary`,
+  `dictionary-block.ts`). Syncs run one at a time and write atomically. Held by
+  `generators/__tests__/model-sync-sections.test.ts`.
 - **A webhook with no secret accepts nothing** (503 `WEBHOOK_NOT_CONFIGURED`); the signature is
   over the raw body (`rawBody: true` in `main.ts`). `TRIGGERS_ENABLED=false` stops the schedules.
 - **A doc comment cannot hold `*/`**: a generated handler stub writes a schedule like `*/15` as
