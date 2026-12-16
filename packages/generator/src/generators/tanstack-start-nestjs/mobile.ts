@@ -2,8 +2,8 @@
  * `--with-mobile` — the phone app that comes with a generated application.
  *
  * The mobile app is MobileAI (a separate, private repository). It is not copied in: a generated
- * project builds it from a pinned commit (`MOBILE_REF`), the way the reporting platform is built
- * from `REPORT_REF`. What this file writes is only what is particular to *this* application:
+ * project builds it from a pinned commit (`MOBILE_REF`). (The reporting platform, which lives in
+ * this repository, is copied in instead: `vendor-reporting.ts`.) What this file writes is only what is particular to *this* application:
  *
  *  - `mobile/agent/`  — the agent the phone talks to, derived from the model: its name, its
  *    suggestions, the AppWithAI tools, and knowledge pages from the same derivations as the

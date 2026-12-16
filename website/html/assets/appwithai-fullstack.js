@@ -5881,7 +5881,7 @@ var appwithai_language_default = {
     version: "1.2.0",
     basedOn: "mermaid",
     mermaidCompatibility: "All EML documents are valid, renderable Mermaid. EML is a semantic superset that assigns generator meaning to standard Mermaid constructs (erDiagram, flowchart, stateDiagram-v2) and to `%%`-prefixed directive comments.",
-    description: "A single, standalone, Mermaid-based language for describing an application's Entity Relationship Diagram (ERD), its business rules, and its business workflows in one place. EML is the source language read by the APPWITHAI generator to produce full-stack applications (TanStack Start + NestJS, or OpenUI5 + OData V4), and by the enterprise-reporting target to produce entities for the enterprise_reporting_tanstack analytics platform. See generatorContract.targets: the targets differ in what they write, never in what they understand.",
+    description: "A single, standalone, Mermaid-based language for describing an application's Entity Relationship Diagram (ERD), its business rules, and its business workflows in one place. EML is the source language read by the APPWITHAI generator to produce full-stack applications (TanStack Start + NestJS, or OpenUI5 + OData V4), and by the enterprise-reporting target to produce entities for the Enterprise Reporting analytics platform (reporting/ in the AppWithAI repository). See generatorContract.targets: the targets differ in what they write, never in what they understand.",
     fileExtensions: [".eml.mmd", ".erd.mmd", ".flow.mmd", ".rules.mmd", ".mmd"],
     encoding: "utf-8",
     caseSensitivity: {
@@ -7556,7 +7556,7 @@ var appwithai_language_default = {
         },
         {
           id: "enterprise-reporting",
-          emits: "TanStack Start server functions, list and detail routes, a Kysely PostgreSQL migration and a Database-interface snippet, shaped to drop into an enterprise_reporting_tanstack checkout.",
+          emits: "TanStack Start server functions, list and detail routes, a Kysely PostgreSQL migration and a Database-interface snippet, shaped to drop into the Enterprise Reporting platform (reporting/ in the AppWithAI repository).",
           generator: "common/language/cli/src/generate/enterprise-reporting.ts",
           standalone: false,
           standaloneNote: "It generates less on purpose. That repository already holds auth, two-layer RBAC, the encrypted data-source connection manager, the NL-query pipeline, the Trigger.dev job runner and the UI shell; a generated copy of any of them would be a fork of a moving part. The target emits only what a new entity needs, and its README names the integration steps.",
@@ -7584,7 +7584,7 @@ var appwithai_language_default = {
       ]
     },
     reportingApplication: {
-      description: "One model generates two applications. The second is the Enterprise Reporting platform (businessappwithai/enterprise_reporting_tanstack): its own server, database, users and sign-in, loaded with a reporting pack derived from the model. Nothing in the pack is written by hand. packages/generator/src/reporting/pack.ts (buildReportingPack) in app-with-ai-tanstack is the single derivation, and every surface that serves reports reads its output, so the surfaces cannot disagree about what reports a model has.",
+      description: "One model generates two applications. The second is the Enterprise Reporting platform (reporting/ in businessappwithai/app-with-ai, the repository the generator lives in): its own server, database, users and sign-in, loaded with a reporting pack derived from the model. Nothing in the pack is written by hand. packages/generator/src/reporting/pack.ts (buildReportingPack) in app-with-ai-tanstack is the single derivation, and every surface that serves reports reads its output, so the surfaces cannot disagree about what reports a model has.",
       derivation: "packages/generator/src/reporting/pack.ts -> buildReportingPack(parsedModel, { projectName, databaseName, ... }). Pure: no filesystem, no clock, no database.",
       pack: {
         dataSource: "The generated application's database, registered as a PostgreSQL data source.",
@@ -7645,7 +7645,7 @@ var appwithai_language_default = {
         {
           id: "deployable-archive",
           where: "the NestJS stack's reporting/ directory and the report and report-seeder services of its docker-compose.yml",
-          runs: "the real platform, cloned at REPORT_REF and seeded once from reporting/reporting-pack.json, on port 3100"
+          runs: "the real platform, built from its source copied into reporting/platform/ at generation (fetched from the repository's reporting/ at REPORT_REF when there is no copy) and seeded once from reporting/reporting-pack.json, on port 3100"
         },
         {
           id: "browser-application",
@@ -8912,6 +8912,84 @@ async function writeAssistant(outputDir, templatesDir) {
     await writeFile(backendEnv, chatBackendEnv(await readFile(backendEnv, "utf8"), secret));
   }
   return { files };
+}
+
+// packages/generator/src/generators/tanstack-start-nestjs/vendor-reporting.ts
+init_memory_fs();
+init_node_path();
+var MARKER2 = "scripts/seed-reporting-pack.ts";
+var DIRECTORIES = new Set(["src", "public", "scripts", "mastra"]);
+var ROOT_FILES = new Set([
+  ".bun-version",
+  ".dockerignore",
+  "bun.lock",
+  "bunfig.toml",
+  "components.json",
+  "package.json",
+  "postcss.config.js",
+  "server-static-wrapper.mjs",
+  "tailwind.config.ts",
+  "trigger.config.ts",
+  "tsconfig.json",
+  "tsconfig.migrations.json",
+  "tsconfig.seeds.json",
+  "vite.config.ts"
+]);
+var SKIP2 = /(^|\/)(node_modules|dist|\.git|__tests__|test-results)(\/|$)|\.(test|spec)\.tsx?$|\.png$/;
+async function exists2(target) {
+  try {
+    await access(target);
+    return true;
+  } catch {
+    return false;
+  }
+}
+async function findReportingSource(templatesDir) {
+  const candidate = resolve(templatesDir, "../../../reporting");
+  return await exists2(join(candidate, MARKER2)) ? candidate : null;
+}
+async function copyTree2(source, destination, relative) {
+  const entries = await readdir(source, { withFileTypes: true });
+  await mkdir(destination, { recursive: true });
+  let copied = 0;
+  for (const entry of entries) {
+    const inner = `${relative}/${entry.name}`;
+    if (SKIP2.test(inner))
+      continue;
+    const from = join(source, entry.name);
+    const to = join(destination, entry.name);
+    if (entry.isDirectory())
+      copied += await copyTree2(from, to, inner);
+    else if (entry.isFile()) {
+      await copyFile(from, to);
+      copied++;
+    }
+  }
+  return copied;
+}
+async function writeReportingPlatform(outputDir, source) {
+  const destination = join(outputDir, "reporting", "platform");
+  await rm(destination, { recursive: true, force: true });
+  await mkdir(destination, { recursive: true });
+  let copied = 0;
+  for (const entry of await readdir(source, { withFileTypes: true })) {
+    if (entry.isDirectory() && DIRECTORIES.has(entry.name)) {
+      copied += await copyTree2(join(source, entry.name), join(destination, entry.name), entry.name);
+    } else if (entry.isFile() && ROOT_FILES.has(entry.name)) {
+      await copyFile(join(source, entry.name), join(destination, entry.name));
+      copied++;
+    }
+  }
+  return copied;
+}
+var REPORTING_DOCKERIGNORE = `platform/node_modules
+platform/dist
+platform/.env*
+`;
+function selectPlatformSource(content, vendored) {
+  const keep = vendored ? "vendored" : "fetched";
+  const drop = vendored ? "fetched" : "vendored";
+  return content.replace(new RegExp(`^# <${drop}>\\n[\\s\\S]*?^# </${drop}>\\n`, "gm"), "").replace(new RegExp(`^# </?${keep}>\\n`, "gm"), "");
 }
 
 // packages/generator/src/generators/full-stack.generator.ts
@@ -20076,9 +20154,9 @@ init_node_path();
 // packages/generator/src/generators/tanstack-start-nestjs/vendor-editors.ts
 init_memory_fs();
 init_node_path();
-var MARKER2 = "lib/utils.ts";
-var SKIP2 = /(?:^|\/)__tests__(?:\/|$)|\.(?:test|spec)\.[cm]?[jt]sx?$|(?:^|\/)vite-env\.d\.ts$/;
-async function exists2(target) {
+var MARKER3 = "lib/utils.ts";
+var SKIP3 = /(?:^|\/)__tests__(?:\/|$)|\.(?:test|spec)\.[cm]?[jt]sx?$|(?:^|\/)vite-env\.d\.ts$/;
+async function exists3(target) {
   try {
     await access(target);
     return true;
@@ -20086,18 +20164,18 @@ async function exists2(target) {
     return false;
   }
 }
-async function copyTree2(source, destination, relative = "") {
+async function copyTree3(source, destination, relative = "") {
   const entries = await readdir(source, { withFileTypes: true });
   await mkdir(destination, { recursive: true });
   let copied = 0;
   for (const entry of entries) {
     const inner = relative ? `${relative}/${entry.name}` : entry.name;
-    if (SKIP2.test(inner))
+    if (SKIP3.test(inner))
       continue;
     const from = join(source, entry.name);
     const to = join(destination, entry.name);
     if (entry.isDirectory())
-      copied += await copyTree2(from, to, inner);
+      copied += await copyTree3(from, to, inner);
     else {
       await copyFile(from, to);
       copied++;
@@ -20108,12 +20186,12 @@ async function copyTree2(source, destination, relative = "") {
 async function ensureEditorsVendored(frontendTemplateDir) {
   const destination = join(frontendTemplateDir, "src/editors");
   const source = resolve(frontendTemplateDir, "../../../../editors/src");
-  if (await exists2(join(source, MARKER2))) {
+  if (await exists3(join(source, MARKER3))) {
     await rm(destination, { recursive: true, force: true });
-    await copyTree2(source, destination);
+    await copyTree3(source, destination);
     return;
   }
-  if (await exists2(join(destination, MARKER2)))
+  if (await exists3(join(destination, MARKER3)))
     return;
   throw new Error(`The rule and workflow editors are missing from ${destination}. In a checkout they are ` + "copied from packages/editors/src; in a published package they ship inside templates/. " + "Run `bun run vendor:editors`.");
 }
@@ -21133,7 +21211,7 @@ var SHARED_SUITES = [
   "18-write-benchmark.test.ts",
   "11-performance-budget.test.ts"
 ];
-var ROOT_FILES = [
+var ROOT_FILES2 = [
   "package.json",
   "tsconfig.json",
   "README.md",
@@ -21444,7 +21522,7 @@ class BunE2ETestGenerator extends BaseGenerator {
     return machines;
   }
   async writeRootFiles(testsDir, context) {
-    for (const file of ROOT_FILES) {
+    for (const file of ROOT_FILES2) {
       const content = await this.renderTemplate(`${file}.hbs`, context);
       await promises.writeFile(node_path_default.join(testsDir, file), content);
     }
@@ -21783,6 +21861,18 @@ reporting/password_list.txt
     await mkdir(join(reportingDir, "pg-init"), { recursive: true });
     await writeFile(join(reportingDir, "reporting-pack.json"), `${JSON.stringify(pack, null, 2)}
 `);
+    let vendored = false;
+    try {
+      const source = await findReportingSource(await this.findTemplatesDir());
+      if (source) {
+        const files = await writeReportingPlatform(outputDir, source);
+        await writeFile(join(reportingDir, ".dockerignore"), REPORTING_DOCKERIGNORE);
+        vendored = true;
+        console.log(`\uD83D\uDCCA Reporting platform: ${files} files in reporting/platform/`);
+      }
+    } catch (error) {
+      console.warn(`reporting/platform skipped, the image will fetch it: ${error.message}`);
+    }
     const templates = [
       { template: "reporting/Dockerfile.hbs", output: "reporting/Dockerfile" },
       {
@@ -21799,7 +21889,7 @@ reporting/password_list.txt
       try {
         const templateDir = await this.findTemplatesDir();
         const source = join(templateDir, "tanstack-start-nestjs", file.template);
-        const rendered = this.renderReportingTemplate(await readFile(source, "utf-8"), pack);
+        const rendered = this.renderReportingTemplate(selectPlatformSource(await readFile(source, "utf-8"), vendored), pack);
         const destination = join(outputDir, file.output);
         await writeFile(destination, rendered);
         if (file.executable)
@@ -24562,7 +24652,7 @@ is installed (\`apps/android/README.md\`). The APK has not been built or tried o
 | \`MOBILE_BACKEND_CORS_ORIGIN\` | The origins the application trusts for a sign-in, the phone's included |
 `;
 }
-async function exists3(target) {
+async function exists4(target) {
   try {
     await access(target);
     return true;
@@ -24575,9 +24665,9 @@ async function writeMobile(outputDir, model, options) {
   const agentDir = join(root, "agent");
   await rm(agentDir, { recursive: true, force: true });
   const envPath = join(outputDir, ".env");
-  const current = await exists3(envPath) ? await readFile(envPath, "utf8") : "";
+  const current = await exists4(envPath) ? await readFile(envPath, "utf8") : "";
   const backendEnv = join(outputDir, "backend", ".env");
-  const backendText = await exists3(backendEnv) ? await readFile(backendEnv, "utf8") : null;
+  const backendText = await exists4(backendEnv) ? await readFile(backendEnv, "utf8") : null;
   const either = (name) => envValue2(current, name) || (backendText === null ? "" : envValue2(backendText, name) ?? "");
   const secrets = {
     mobileBridge: either("MOBILE_BRIDGE_SECRET") || newSecret(),
@@ -24606,7 +24696,7 @@ async function writeMobile(outputDir, model, options) {
     await writeFile(target, content);
   }
   const gitignore = join(outputDir, ".gitignore");
-  const ignored = await exists3(gitignore) ? await readFile(gitignore, "utf8") : "";
+  const ignored = await exists4(gitignore) ? await readFile(gitignore, "utf8") : "";
   if (!/^mobile\/\.checkout\/?$/m.test(ignored)) {
     await writeFile(gitignore, `${ignored}${ignored && !ignored.endsWith(`
 `) ? `

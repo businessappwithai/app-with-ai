@@ -307,9 +307,10 @@ services:
   report:
     image: {{project.id}}-report:${IMAGE_TAG:-latest}
     build:
-      # `./reporting`, which holds a Dockerfile that fetches the platform at
-      # REPORT_REF and builds it. The platform is a separate product and is not
-      # vendored into this project — see the notes in that file.
+      # `./reporting`: the platform's source in `platform/` (copied from the
+      # AppWithAI repository's `reporting/` at generation) and the Dockerfile that
+      # builds it. REPORT_REF is read only when there is no `platform/` and the
+      # image fetches it instead — see the notes in that file.
       context: ./reporting
       dockerfile: Dockerfile
       args:

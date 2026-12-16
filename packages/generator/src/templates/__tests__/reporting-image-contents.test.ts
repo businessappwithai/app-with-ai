@@ -23,9 +23,9 @@
  *     serves, and only the one-shot seeder dies — so the project comes up
  *     looking healthy with an empty reporting side, and the reader is left
  *     with a module path from a repository they did not generate.
- *   - The platform is cloned at REPORT_REF, which defaults to `main`. The
- *     list has to stay correct against a moving ref this generator does not
- *     control, so it is wrong the moment somebody else adds an import.
+ *   - The platform moves on its own schedule (it is `reporting/` in this
+ *     repository, copied into each project at generation), so a hand-kept
+ *     list is wrong the moment it adds an import.
  *
  * This pins the decision: the runtime stage copies the whole of `src/`, and
  * no per-directory `COPY` of it comes back.

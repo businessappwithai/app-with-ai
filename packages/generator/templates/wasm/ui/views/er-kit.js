@@ -1,7 +1,7 @@
 /**
  * The Enterprise Reporting platform's components, as plain DOM.
  *
- * The deployed platform (`businessappwithai/enterprise_reporting_tanstack`) is
+ * The deployed platform (`reporting/` in `businessappwithai/app-with-ai`) is
  * React, shadcn/ui and the Tremor design tokens. This runtime has no build step
  * and no dependencies, so it cannot run those components — but it can draw the
  * same ones: the same card, table, button, badge and input, in the same sizes,

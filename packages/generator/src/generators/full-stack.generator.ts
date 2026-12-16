@@ -10,6 +10,12 @@
 
 import * as fs from "node:fs/promises";
 import { writeAssistant } from "./tanstack-start-nestjs/vendor-assistant";
+import {
+  findReportingSource,
+  REPORTING_DOCKERIGNORE,
+  selectPlatformSource,
+  writeReportingPlatform,
+} from "./tanstack-start-nestjs/vendor-reporting";
 import * as path from "node:path";
 import type { Entity, EntityEnum, Relationship } from "@appwithai/core/types";
 import type { CompiledHook } from "../hooks";
@@ -532,9 +538,11 @@ reporting/password_list.txt
   /**
    * `reporting/` — the Enterprise Reporting platform, bundled.
    *
-   * Three files and a directory: the pack derived from the model, a Dockerfile
-   * that fetches and builds the platform, the PostgreSQL init that gives it a
-   * database of its own, and a README naming both sets of accounts. The compose
+   * The platform's own source (`platform/`, copied from this repository's
+   * `reporting/`), the pack derived from the model, a Dockerfile that builds
+   * the platform from that copy (or fetches the same directory when there was
+   * none to make), the PostgreSQL init that gives it a database of its own, and
+   * a README naming both sets of accounts. The compose
    * file's `report` and `report-seeder` services are what use them.
    *
    * Skipped entirely when no pack was derived — a model with no entities has no
@@ -558,6 +566,21 @@ reporting/password_list.txt
       `${JSON.stringify(pack, null, 2)}\n`
     );
 
+    // The platform itself, from this repository's `reporting/`. Where there is no copy to make (the
+    // browser bundle's memory filesystem), the Dockerfile fetches the same directory instead.
+    let vendored = false;
+    try {
+      const source = await findReportingSource(await this.findTemplatesDir());
+      if (source) {
+        const files = await writeReportingPlatform(outputDir, source);
+        await fs.writeFile(path.join(reportingDir, ".dockerignore"), REPORTING_DOCKERIGNORE);
+        vendored = true;
+        console.log(`📊 Reporting platform: ${files} files in reporting/platform/`);
+      }
+    } catch (error) {
+      console.warn(`reporting/platform skipped, the image will fetch it: ${(error as Error).message}`);
+    }
+
     const templates: Array<{ template: string; output: string; executable?: boolean }> = [
       { template: "reporting/Dockerfile.hbs", output: "reporting/Dockerfile" },
       {
@@ -577,7 +600,10 @@ reporting/password_list.txt
       try {
         const templateDir = await this.findTemplatesDir();
         const source = path.join(templateDir, "tanstack-start-nestjs", file.template);
-        const rendered = this.renderReportingTemplate(await fs.readFile(source, "utf-8"), pack);
+        const rendered = this.renderReportingTemplate(
+          selectPlatformSource(await fs.readFile(source, "utf-8"), vendored),
+          pack
+        );
         const destination = path.join(outputDir, file.output);
         await fs.writeFile(destination, rendered);
         if (file.executable) await fs.chmod(destination, 0o755).catch(() => {});

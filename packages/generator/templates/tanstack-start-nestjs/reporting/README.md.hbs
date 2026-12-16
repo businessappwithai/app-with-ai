@@ -88,17 +88,17 @@ place rather than duplicating.
 
 ## How the platform gets here
 
-`Dockerfile` fetches the platform's source at build time and builds it. It is a
-separate product — around ninety megabytes of TanStack Start over PostgreSQL —
-so it is **not vendored into this project**: the only reporting artefact this
-repository contains is the pack.
+The platform is `reporting/` in the AppWithAI repository. When this project was
+generated from a checkout, its source was copied here as `platform/`, and
+`Dockerfile` builds that copy: `docker build` needs no network, and the platform
+is the version that came with the generator that derived the pack from your
+model. Edit `platform/` like any other source in this project; a regeneration
+replaces it with the generator's copy again.
 
-That means `docker build` needs network access. On a build host without it,
-clone the repository yourself and point the `report` service's `context` at the
-clone in `docker-compose.yml`; the build is otherwise identical.
-
-`REPORT_REF` chooses the version, and defaults to `main`. Pin it in `.env` once
-this project is something you deploy rather than something you are looking at:
+A project generated in the browser has no `platform/`; its `Dockerfile` fetches
+the same directory from that repository (public, no token) at `REPORT_REF`,
+which defaults to `main`. Pin it in `.env` once this project is something you
+deploy:
 
 ```sh
 REPORT_REF=<commit-sha>
@@ -112,7 +112,7 @@ Set these in the `.env` beside `docker-compose.yml`, **before the first start**:
 REPORT_AUTH_SECRET=         # at least 32 characters
 REPORT_ENCRYPTION_KEY=      # exactly 64 hex characters
 REPORT_PORT=3100            # where the reporting application is published
-REPORT_REF=main             # the platform version to build
+REPORT_REF=main             # the version fetched when there is no platform/
 ```
 
 **`REPORT_ENCRYPTION_KEY` has to stay the same.** It is what the platform

@@ -3,7 +3,7 @@
  *
  * Two applications are generated from one model and this is the second. Deployed
  * — from the downloadable archive, or by the orchestrator — it is the real
- * Enterprise Reporting platform (`businessappwithai/enterprise_reporting_tanstack`),
+ * Enterprise Reporting platform (`reporting/` in `businessappwithai/app-with-ai`),
  * built from its own source and not modified: a separate service, a separate
  * database, a separate user table.
  *
@@ -891,9 +891,9 @@ function aboutPreviewPage(main) {
           el(
             "p.er-text",
             "One model generates two applications. The second is the Enterprise Reporting platform — ",
-            el("code", "businessappwithai/enterprise_reporting_tanstack"),
+            el("code", "reporting/ in businessappwithai/app-with-ai"),
             " — and it is a server application over PostgreSQL. Deployed, it runs unmodified beside the " +
-              "application: the downloadable archive builds it from its own source, and the orchestrator " +
+              "application: the downloadable archive builds it from that source, and the orchestrator " +
               "does the same under /report. A browser tab cannot run it, so this is a preview drawn in its " +
               "layout, over the same reporting pack it is seeded with."
           )

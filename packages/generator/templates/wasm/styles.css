@@ -848,7 +848,7 @@ details.group > summary.group__name { cursor: pointer; }
  *
  * Everything below is scoped to `.er` and prefixed `er-`, so none of it reaches
  * the application above. The tokens are the Enterprise Reporting platform's —
- * `src/styles/globals.css` in businessappwithai/enterprise_reporting_tanstack,
+ * `reporting/src/styles/globals.css` in businessappwithai/app-with-ai,
  * the Tremor palette on Tailwind's blue and gray scales — value for value, light
  * and dark. The sizes are its Tailwind classes turned into pixels: the 256px
  * sidebar (`w-64`, `w-16` collapsed), the 56px header (`h-14`), 24px page

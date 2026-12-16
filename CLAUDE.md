@@ -931,12 +931,12 @@ the application's sign-in gate so reaching it never needs a session in the other
 one. Neither password works on the other side in either build.
 
 **What is the same, and what is not.** The archive runs the real Enterprise
-Reporting platform, cloned at `REPORT_REF` and built from its own source,
-unmodified — SQL editor, NL query, scheduled delivery, the lot. A tab has no
+Reporting platform — this repository's `reporting/`, copied into the project as
+`reporting/platform/` at generation (`vendor-reporting.ts`) and built from that
+source, unmodified — SQL editor, NL query, scheduled delivery, the lot. A tab has no
 second server, so the browser build is a **preview drawn in the platform's own
 shell**: its sidebar, header, page headers, cards, tables and badges, on its
-Tremor tokens, value for value from `src/styles/globals.css` in
-`enterprise_reporting_tanstack`. Every screen carries a strip saying it is a
+Tremor tokens, value for value from `reporting/src/styles/globals.css`. Every screen carries a strip saying it is a
 preview, and "What differs" lists the difference.
 
 | File | What it is |
@@ -1012,6 +1012,15 @@ the install layer, so a rebuild is a full rebuild — that is the price of an
 install that works at all. And both runtime stages copy the pruned
 `node_modules` out of the builder rather than re-installing, for the same
 workspace reason: the runtime stage has no `tests` directory to install against.
+
+**The `report` image builds this repository's `reporting/`, copied in at generation.**
+`writeReportingFiles` (`full-stack.generator.ts`) calls `vendor-reporting.ts`, which copies
+`reporting/`'s `src`, `public`, `scripts`, `mastra` and the root build files (no docs, tests,
+screenshots or deployment notes; about 20 MB, most of it Monaco) to `<project>/reporting/platform/`,
+and the Dockerfile's `# <vendored>` stage is `COPY platform/`. Where there is nothing to copy — the
+browser bundle's memory filesystem — the `# <fetched>` stage sparse-clones the same `reporting/` from
+`businessappwithai/app-with-ai` (public) at `REPORT_REF`. Held by
+`tanstack-start-nestjs/__tests__/vendor-reporting.test.ts`.
 
 Both images also carry `model/model.eml.mmd`. Without it the model-context
 assistant logs `No model/model.eml.mmd shipped with this application` on every

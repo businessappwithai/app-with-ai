@@ -5,7 +5,7 @@
 ### 7.1 The reporting application — what Enterprise Reporting makes of the same model
 
 One model generates two applications. The first is everything above. The
-second is **Enterprise Reporting** (`businessappwithai/enterprise_reporting_tanstack`)
+second is **Enterprise Reporting** (`reporting/` in `businessappwithai/app-with-ai`)
 — a multi-datasource analytics platform with its own server, its own database,
 its own users and its own sign-in — loaded with a **reporting pack** derived from
 the same `.mmd`: saved queries over the application's `bus_` tables, report and
@@ -20,7 +20,7 @@ three derivations would be three answers to "what reports does this model have".
 | Surface | What runs | Where a reader finds it |
 |---|---|---|
 | The orchestrator — `./start.sh` in `businessappwithai/app-and-report-with-ai-tanstack` | The real platform, built from its own source, beside the deployed application, both behind nginx | `/app` and `/report` on one origin; `/` lists both sets of accounts |
-| The deployable archive — the NestJS stack's `reporting/` directory | The real platform as the `report` service in the archive's own `docker-compose.yml`, cloned at `REPORT_REF` and seeded once by `report-seeder` from `reporting/reporting-pack.json` | Port 3100, beside the application's front end |
+| The deployable archive — the NestJS stack's `reporting/` directory | The real platform as the `report` service in the archive's own `docker-compose.yml`, built from its source copied into `reporting/platform/` at generation and seeded once by `report-seeder` from `reporting/reporting-pack.json` | Port 3100, beside the application's front end |
 | The browser application — chapter 09, or `--standalone` | A **preview** drawn in the platform's own layout and colour tokens, over the same pack carried in `model.json`, labelled as a preview on every screen. Its Administration — users, roles, per-role table grants, the data source, an activity log — is real and enforced on the next query; the SQL editor, NL query, jobs and the report generator need the platform's servers and each says where the real one is | `#/report`, linked from the sign-in screen and from the dashboard |
 
 On the CRM model the browser build and the archive carry the same pack byte for

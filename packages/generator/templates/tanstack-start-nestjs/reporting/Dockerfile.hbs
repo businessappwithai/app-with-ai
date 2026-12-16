@@ -7,43 +7,44 @@
 # *do* to a record, and the reporting platform's decide which of the
 # application's tables their queries may *read*.
 #
-# ## Why this clones rather than copying
+# ## Where the platform's source comes from
 #
-# The platform is a separate product — a TanStack Start server over PostgreSQL,
-# around ninety megabytes of source — and this project is a generated
-# application, not a fork of it. Vendoring it here would put a second copy of
-# somebody else's application in your repository, pinned to whatever day this
-# project was generated and diverging from then on. So the source is fetched at
-# build time, at the ref below, and `reporting/reporting-pack.json` beside this
-# file is the only reporting artefact this project actually contains.
+# The platform is `reporting/` in the AppWithAI repository, the same source the
+# generator that wrote this project ships. When this project was generated from
+# a checkout, that source was copied beside this file as `platform/`, and the
+# image builds that copy: no network and no token during `docker build`, and
+# the same version as the generator that derived `reporting-pack.json` from your
+# model. `reporting/reporting-pack.json` is what is particular to this project;
+# `platform/` is the product it is loaded into.
 #
-# It needs network access during `docker build`. If your build host has none,
-# clone the repository yourself and point the service's `context` at it in
-# `docker-compose.yml` — the build is otherwise identical.
-#
-# ## Changing the version
-#
-# `REPORT_REF` is the commit, tag or branch to build. It defaults to `main`
-# rather than to a commit, because a generated project is meant to be run soon
-# after it is generated and a stale pin is a worse default than a moving one.
-# Pin it in `.env` (`REPORT_REF=<sha>`) once this project is something you
-# deploy rather than something you are looking at.
+# When there was no copy to make (a project generated in the browser), the
+# image fetches the same `reporting/` directory from that repository, which is
+# public, at `REPORT_REF` (default `main`; pin a commit in `.env` once this is
+# something you deploy).
 
 # syntax=docker/dockerfile:1.7
+# <vendored>
+FROM oven/bun:1.4.5 AS source
+WORKDIR /src
+COPY platform/ ./
+# </vendored>
+# <fetched>
 FROM oven/bun:1.4.5 AS source
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends git ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 
-ARG REPORT_REPO=https://github.com/businessappwithai/enterprise_reporting_tanstack.git
+ARG REPORT_REPO=https://github.com/businessappwithai/app-with-ai.git
 ARG REPORT_REF=main
+# A shallow, sparse clone: the platform is one directory of that repository,
+# and a generated project wants its code, never the history or the rest.
+RUN git clone --depth 1 --filter=blob:none --sparse --branch "${REPORT_REF}" "${REPORT_REPO}" /repo \
+    && git -C /repo sparse-checkout set reporting \
+    && mkdir -p /src && cp -a /repo/reporting/. /src/ \
+    && rm -rf /repo
 WORKDIR /src
-# `--depth 1` on a named ref: a generated project wants the code, never the
-# history, and the shallow clone is the difference between a few seconds and a
-# few minutes on every cold build.
-RUN git clone --depth 1 --branch "${REPORT_REF}" "${REPORT_REPO}" . \
-    || (git clone "${REPORT_REPO}" . && git checkout "${REPORT_REF}")
+# </fetched>
 
 # ─── build ──────────────────────────────────────────────────────────────────
 FROM oven/bun:1.4.5 AS builder
@@ -55,10 +56,9 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends python3 make g++ \
     && rm -rf /var/lib/apt/lists/*
 
-# `bun install`, not `--frozen-lockfile`, and that is a decision rather than an
-# oversight: this builds a ref of somebody else's repository, and a lockfile
-# that has drifted from its own manifest there would fail every build here
-# without catching anything. The ref is what makes a build reproducible.
+# `bun install`, not `--frozen-lockfile`: a lockfile that has drifted from its
+# own manifest would fail every build here without catching anything. The
+# copied source (or the fetched ref) is what makes a build reproducible.
 RUN bun install && bun pm cache rm
 
 # Inject a public GET /api/sys/demo-accounts route so the reporting platform's
@@ -128,10 +128,8 @@ COPY --from=builder /app/server-static-wrapper.mjs ./server-static-wrapper.mjs
 # Two things make that worth a blanket copy rather than a sixth line. Nothing
 # fails at build time — the image builds, the platform serves, and only the
 # one-shot seeder dies, so a generated project comes up looking healthy with
-# an unseeded reporting side. And the platform is fetched at REPORT_REF, which
-# defaults to `main`: the list has to stay correct against a moving ref this
-# project does not control, so it is wrong the moment somebody else adds an
-# import. `src/` is about four megabytes beside a `node_modules` already
+# an unseeded reporting side. And the platform moves on its own schedule: a
+# hand-kept list is wrong the moment it adds an import. `src/` is about four megabytes beside a `node_modules` already
 # copied above.
 COPY --from=builder /app/scripts ./scripts
 COPY --from=builder /app/src ./src

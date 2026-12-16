@@ -87,7 +87,7 @@ var appwithai_language_default = {
     version: "1.2.0",
     basedOn: "mermaid",
     mermaidCompatibility: "All EML documents are valid, renderable Mermaid. EML is a semantic superset that assigns generator meaning to standard Mermaid constructs (erDiagram, flowchart, stateDiagram-v2) and to `%%`-prefixed directive comments.",
-    description: "A single, standalone, Mermaid-based language for describing an application's Entity Relationship Diagram (ERD), its business rules, and its business workflows in one place. EML is the source language read by the APPWITHAI generator to produce full-stack applications (TanStack Start + NestJS, or OpenUI5 + OData V4), and by the enterprise-reporting target to produce entities for the enterprise_reporting_tanstack analytics platform. See generatorContract.targets: the targets differ in what they write, never in what they understand.",
+    description: "A single, standalone, Mermaid-based language for describing an application's Entity Relationship Diagram (ERD), its business rules, and its business workflows in one place. EML is the source language read by the APPWITHAI generator to produce full-stack applications (TanStack Start + NestJS, or OpenUI5 + OData V4), and by the enterprise-reporting target to produce entities for the Enterprise Reporting analytics platform (reporting/ in the AppWithAI repository). See generatorContract.targets: the targets differ in what they write, never in what they understand.",
     fileExtensions: [".eml.mmd", ".erd.mmd", ".flow.mmd", ".rules.mmd", ".mmd"],
     encoding: "utf-8",
     caseSensitivity: {
@@ -1762,7 +1762,7 @@ var appwithai_language_default = {
         },
         {
           id: "enterprise-reporting",
-          emits: "TanStack Start server functions, list and detail routes, a Kysely PostgreSQL migration and a Database-interface snippet, shaped to drop into an enterprise_reporting_tanstack checkout.",
+          emits: "TanStack Start server functions, list and detail routes, a Kysely PostgreSQL migration and a Database-interface snippet, shaped to drop into the Enterprise Reporting platform (reporting/ in the AppWithAI repository).",
           generator: "common/language/cli/src/generate/enterprise-reporting.ts",
           standalone: false,
           standaloneNote: "It generates less on purpose. That repository already holds auth, two-layer RBAC, the encrypted data-source connection manager, the NL-query pipeline, the Trigger.dev job runner and the UI shell; a generated copy of any of them would be a fork of a moving part. The target emits only what a new entity needs, and its README names the integration steps.",
@@ -1790,7 +1790,7 @@ var appwithai_language_default = {
       ]
     },
     reportingApplication: {
-      description: "One model generates two applications. The second is the Enterprise Reporting platform (businessappwithai/enterprise_reporting_tanstack): its own server, database, users and sign-in, loaded with a reporting pack derived from the model. Nothing in the pack is written by hand. packages/generator/src/reporting/pack.ts (buildReportingPack) in app-with-ai-tanstack is the single derivation, and every surface that serves reports reads its output, so the surfaces cannot disagree about what reports a model has.",
+      description: "One model generates two applications. The second is the Enterprise Reporting platform (reporting/ in businessappwithai/app-with-ai, the repository the generator lives in): its own server, database, users and sign-in, loaded with a reporting pack derived from the model. Nothing in the pack is written by hand. packages/generator/src/reporting/pack.ts (buildReportingPack) in app-with-ai-tanstack is the single derivation, and every surface that serves reports reads its output, so the surfaces cannot disagree about what reports a model has.",
       derivation: "packages/generator/src/reporting/pack.ts -> buildReportingPack(parsedModel, { projectName, databaseName, ... }). Pure: no filesystem, no clock, no database.",
       pack: {
         dataSource: "The generated application's database, registered as a PostgreSQL data source.",
@@ -1851,7 +1851,7 @@ var appwithai_language_default = {
         {
           id: "deployable-archive",
           where: "the NestJS stack's reporting/ directory and the report and report-seeder services of its docker-compose.yml",
-          runs: "the real platform, cloned at REPORT_REF and seeded once from reporting/reporting-pack.json, on port 3100"
+          runs: "the real platform, built from its source copied into reporting/platform/ at generation (fetched from the repository's reporting/ at REPORT_REF when there is no copy) and seeded once from reporting/reporting-pack.json, on port 3100"
         },
         {
           id: "browser-application",
@@ -23947,7 +23947,7 @@ details.group > summary.group__name { cursor: pointer; }
  *
  * Everything below is scoped to \`.er\` and prefixed \`er-\`, so none of it reaches
  * the application above. The tokens are the Enterprise Reporting platform's —
- * \`src/styles/globals.css\` in businessappwithai/enterprise_reporting_tanstack,
+ * \`reporting/src/styles/globals.css\` in businessappwithai/app-with-ai,
  * the Tremor palette on Tailwind's blue and gray scales — value for value, light
  * and dark. The sizes are its Tailwind classes turned into pixels: the 256px
  * sidebar (\`w-64\`, \`w-16\` collapsed), the 56px header (\`h-14\`), 24px page
@@ -28918,7 +28918,7 @@ function debounce(fn, delay) {
   "ui/views/er-kit.js": `/**
  * The Enterprise Reporting platform's components, as plain DOM.
  *
- * The deployed platform (\`businessappwithai/enterprise_reporting_tanstack\`) is
+ * The deployed platform (\`reporting/\` in \`businessappwithai/app-with-ai\`) is
  * React, shadcn/ui and the Tremor design tokens. This runtime has no build step
  * and no dependencies, so it cannot run those components — but it can draw the
  * same ones: the same card, table, button, badge and input, in the same sizes,
@@ -30016,7 +30016,7 @@ export async function logsPage(main, { rerender }) {
  *
  * Two applications are generated from one model and this is the second. Deployed
  * — from the downloadable archive, or by the orchestrator — it is the real
- * Enterprise Reporting platform (\`businessappwithai/enterprise_reporting_tanstack\`),
+ * Enterprise Reporting platform (\`reporting/\` in \`businessappwithai/app-with-ai\`),
  * built from its own source and not modified: a separate service, a separate
  * database, a separate user table.
  *
@@ -30904,9 +30904,9 @@ function aboutPreviewPage(main) {
           el(
             "p.er-text",
             "One model generates two applications. The second is the Enterprise Reporting platform — ",
-            el("code", "businessappwithai/enterprise_reporting_tanstack"),
+            el("code", "reporting/ in businessappwithai/app-with-ai"),
             " — and it is a server application over PostgreSQL. Deployed, it runs unmodified beside the " +
-              "application: the downloadable archive builds it from its own source, and the orchestrator " +
+              "application: the downloadable archive builds it from that source, and the orchestrator " +
               "does the same under /report. A browser tab cannot run it, so this is a preview drawn in its " +
               "layout, over the same reporting pack it is seeded with."
           )
@@ -31659,7 +31659,7 @@ function reportActions(panel, report, { user, entities, reload }) {
 }
 `
 });
-var RUNTIME_BYTES = 709559;
+var RUNTIME_BYTES = 709540;
 
 // packages/core/src/types/bus-entity.types.ts
 function attributeTypeToReferenceId(type) {
