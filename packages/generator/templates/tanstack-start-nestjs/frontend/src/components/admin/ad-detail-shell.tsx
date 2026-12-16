@@ -62,9 +62,9 @@ function formatSystemDate(value: unknown): string {
 
 function SystemAuditCard({ record }: { record: AnyRecord }) {
   const fields: { label: string; value: React.ReactNode }[] = [
-    { label: "Created By", value: (record.created_by as string) || "—" },
+    { label: "Created By", value: (record._created_by_name as string) || (record.created_by as string) || "—" },
     { label: "Created Date", value: formatSystemDate(record.created_at) },
-    { label: "Updated By", value: (record.updated_by as string) || "—" },
+    { label: "Updated By", value: (record._updated_by_name as string) || (record.updated_by as string) || "—" },
     { label: "Updated Date", value: formatSystemDate(record.updated_at) },
   ];
   return (
@@ -1039,7 +1039,7 @@ export function ADDetailShell({
   };
 
   return (
-    <div className="flex flex-col h-full">
+    <div className="flex flex-col min-h-full">
       <ADToolbar
         onSave={() => saveMutation.mutate({ data: formData })}
         onDelete={() => deleteMutation.mutate()}
@@ -1215,7 +1215,7 @@ export function ADDetailShell({
       )}
 
       {/* Content */}
-      <div className="flex-1 overflow-auto">
+      <div className="flex-1">
         {isLoading ? (
           <div className="p-6 space-y-4">
             {[1, 2, 3, 4].map((i) => (

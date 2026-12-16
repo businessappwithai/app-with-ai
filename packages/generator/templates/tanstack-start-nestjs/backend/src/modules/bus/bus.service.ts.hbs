@@ -312,6 +312,7 @@ export class BusService {
     const result = await this.db.findAll(tableName, processedOptions.options, processedOptions.filters);
     await executeAfterListHooks(entity, result.data);
     await this.withLabels(tableName, result.data);
+    await this.withAuditUserNames(result.data);
 
     return result;
   }
@@ -466,6 +467,7 @@ export class BusService {
     const result = await this.db.findByIdOrFail(tableName, processedId.id || id);
     await executeAfterReadHooks(entity, result);
     await this.withLabels(tableName, [result]);
+    await this.withAuditUserNames([result]);
 
     return result;
   }
@@ -1625,6 +1627,30 @@ export class BusService {
     } catch (error) {
       // A label is a courtesy: never fail a read for want of one.
       this.log.event('entity.labels.unresolved', { entity: tableName, err: error });
+    }
+  }
+
+  private async withAuditUserNames(rows: any[]): Promise<void> {
+    if (!rows.length) return;
+    const ids = new Set<string>();
+    for (const row of rows) {
+      if (row.created_by) ids.add(row.created_by);
+      if (row.updated_by) ids.add(row.updated_by);
+    }
+    if (!ids.size) return;
+    try {
+      const users = await (this.kysely as any)
+        .selectFrom('user')
+        .select(['id', 'name'])
+        .where('id', 'in', [...ids])
+        .execute() as Array<{ id: string; name: string }>;
+      const nameById = new Map(users.map((u: any) => [u.id, u.name]));
+      for (const row of rows) {
+        if (row.created_by) row._created_by_name = nameById.get(row.created_by) ?? null;
+        if (row.updated_by) row._updated_by_name = nameById.get(row.updated_by) ?? null;
+      }
+    } catch {
+      // Best effort — never fail a read for want of an audit name.
     }
   }
 

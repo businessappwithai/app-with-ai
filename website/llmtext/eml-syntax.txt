@@ -170,11 +170,19 @@ write `%%field <E>.is_active` or any `%%field` for these names, and do not place
 them in `%%section` rows — the template adds the correct versions deterministically
 and any model declaration is ignored and replaced.
 
+**Created By and Updated By resolve to the user's display name.** The column
+stores the session user's id (an opaque string from Better Auth, not a UUID);
+the generated backend resolves it to the user's name when serving a record, so
+the form and the list grid show "Administrator" or "Jane Smith", not the raw id.
+A record created by the seed has no session user, so its Created By shows "—"
+until someone edits it.
+
 The `_id` spelling is a different column and a legitimate one:
-`created_by` is the generator's audit stamp — a bare UUID with no lookup —
-while `created_by_id FK` is a reference you modelled, and it resolves to your
-model's person entity with a lookup on it (§3.5). If you want the author of a record to
-be selectable and shown by name, declare `created_by_id FK`, not `created_by`.
+`created_by` is the generator's audit stamp — a session-user id resolved to a
+display name — while `created_by_id FK` is a reference you modelled, and it
+resolves to your model's person entity with a lookup on it (§3.5). If you want
+the author of a record to be selectable and shown by name as a form field,
+declare `created_by_id FK`, not `created_by`.
 
 ### 3.2 Types
 

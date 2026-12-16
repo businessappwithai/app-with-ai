@@ -163,6 +163,15 @@ update the **template** first (`packages/generator/templates/`), then regenerate
 application. Never fix the generated output directly — it will be overwritten on
 the next generation, and the fix is lost. The template is the source of truth.
 
+**The workflow, every time, in this order:**
+
+1. **Update the template** (`packages/generator/templates/`) or the generator source (`packages/generator/src/`)
+2. **Update the CLI** if the change adds a flag, a generation setting, or a new template file
+3. **Regenerate** the active generated project (the command is in "Regenerate After Design Changes" below)
+4. **Test the change works** — start the generated app, open a browser, verify the fix or feature is correct
+
+A change that skips any step is incomplete: a template left behind a running app fix is overwritten on the next generation; a regeneration left untested may not compile; a CLI left behind a template produces the wrong output for every future user. **Do not report a task as done until step 4 passes.**
+
 ## Regenerate After Design Changes
 
 **MANDATORY — no exceptions**: After **any** change to generator templates (`packages/generator/templates/`) or the generator source (`packages/generator/src/generators/`), immediately regenerate the active generated project:
