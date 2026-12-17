@@ -376,9 +376,8 @@ export function createLogicHost() {
       if (workflow.kind === "state") {
         if (flowed.has(workflow.entity)) continue;
         read.declaredSnapshots.set(workflow.key, JSON.stringify(workflowBody(workflow)));
-      } else {
-        read.modelKeys.add(workflow.key);
       }
+      read.modelKeys.add(workflow.key);
       workflows.push(workflow);
     }
 
