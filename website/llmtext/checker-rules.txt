@@ -318,6 +318,9 @@ mechanical faults the checker catches by reading, which a human eye slides past:
 | `%%meta name:` is present | `EML001` |
 | Every entity declares exactly one `PK` | `EML117` |
 | Every foreign key column ends `_id` | `EML114` |
+| The key is `string id PK` — never `string <entity>_id PK FK`; a key references nothing, and other entities reach this one through their own `<entity>_id FK` | `EML104` |
+| A reference to the entity's own table (`parent_id`, or `<entity>_id` on that entity) is `OPTIONAL` — the top of the hierarchy has no parent, so a required one means the first record can never be saved | `EML126` |
+| The status enum is bound with `%%field <E>.status enum:` to the machine's own enum, and every value of it is a state the machine draws | `EML426` `EML427` |
 | Every foreign key's prefix resolves to a declared entity **by name** — `purchase_order_line_id` finds `PurchaseOrderLine`, and nothing if the entity is called `POLine` | `EML502` |
 | Every foreign key has a matching relationship line | `EML502` |
 | Every modifier is one of `PK` `FK` `UK` `UNIQUE` `OPTIONAL` `NULL` | `EML118` |

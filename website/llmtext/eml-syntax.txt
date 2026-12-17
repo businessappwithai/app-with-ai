@@ -852,20 +852,26 @@ Rules the checker enforces:
 - **A terminal state is required** — `lastState --> [*]`. Missing is `EML422`,
   auto-repaired. It is where the record becomes Final.
 - **Back the states with a `%%enum`** and bind it to the status column with
-  `%%field`. The enum is matched by **value overlap**, not by name — the checker
-  picks whichever declared enum shares the most values with the machine's states
-  — and then three codes police the agreement: `EML428` when no enum shares a
-  single value with it, `EML426` when a state is missing from the enum that
-  matched, and `EML427`, an info, when the enum carries a value no state uses. A
-  state no enum backs is a value the column can never legally hold; an enum value
-  no state reaches is usually a transition nobody drew. Clear all three: name the
+  `%%field`. The enum bound to the entity's status column is the one the machine
+  is held to; with no binding, the checker picks whichever declared enum shares
+  the most values with the machine's states — and then three codes police the
+  agreement: `EML428` when no enum shares a single value with it, `EML426` when a
+  state is missing from the enum that matched, and `EML427`, an info, when the
+  enum carries a value no state uses. A state no enum backs is a value the column
+  can never legally hold; an enum value no state reaches is usually a transition
+  nobody drew. Clear all three: name the
   enum `<Entity>Status`, list exactly the machine's states, and bind it.
-- **Give each machine a vocabulary of its own.** Because the match is by overlap,
-  two machines whose states are both `pending, approved, rejected` tie, and a tie
-  goes to whichever enum was declared first — so one machine silently borrows the
-  other's enum and reports `EML426` or `EML427` about states it never had. An
-  order that is `pending_approval` while its approval task is `pending` costs
-  nothing and removes the ambiguity.
+- **Give each machine a vocabulary of its own.** An unbound machine is matched by
+  overlap, so two machines whose states are both `pending, approved, rejected`
+  tie, and a tie goes to whichever enum was declared first — so one machine
+  silently borrows the other's enum and reports `EML426` or `EML427` about states
+  it never had. An order that is `pending_approval` while its approval task is
+  `pending` costs nothing and removes the ambiguity.
+- **Draw the business's real moves, not a chain through the enum.** A machine that
+  only walks `a --> b --> c --> d`, one unlabelled step each, gives every record
+  one button and no choice. Draw the branches a person decides between — approve
+  or reject, cancel from any open state, send back for rework — and label each
+  arrow with its event, the name `%%rbac` grants the button by.
 
 **What the generated application does with it.** In both stacks:
 

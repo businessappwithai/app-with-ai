@@ -70,10 +70,29 @@ describe("assistant skills", () => {
 
   it("gives each button its event, its target and who may press it", () => {
     expect(shipment).toContain(
-      "| `job_booked` | Job open (`replan`) | `job_open` | Customs, Documentation, Finance, Management, Operations, Warehouse (anyone who may update it) |"
+      "| `job_booked` | Job open (`replan`) | `job_open` | Customs, Documentation, Finance, Management, Operations, Warehouse |"
     );
     expect(shipment).toContain("`get_record_actions`");
     expect(shipment).toContain("`propose_move`");
+  });
+
+  it("says a move no %%rbac line names is open to anyone who may update the record", () => {
+    const source = [
+      "%%meta name: Deals",
+      "%%workflow DealFlow entity: Deal kind: state",
+      "stateDiagram-v2",
+      "    [*] --> open",
+      "    open --> won : win",
+      "    won --> [*]",
+      "erDiagram",
+      "    Deal {",
+      "        uuid id PK",
+      "        string name",
+      "        string status",
+      "    }",
+    ].join("\n");
+    const deal = renderSkills(parseModel(source), { name: "Deals" })["bus_deal.md"] ?? "";
+    expect(deal).toContain("| `open` | Won (`win`) | `won` | anyone who may update it |");
   });
 
   it("finds a grant by its resolved edges, whatever the label's spelling, and lists Reopen", () => {

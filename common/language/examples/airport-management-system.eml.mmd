@@ -492,6 +492,10 @@ erDiagram
 %%rbac role:airport_manager|operations_controller on Flight.create
 %%rbac role:airport_manager|operations_controller on Flight.update
 %%rbac role:airport_manager on Flight.delete
+%%rbac role:airport_manager|operations_controller on Flight.schedule
+%%rbac role:airport_manager on Flight.cancel
+%%rbac role:airport_manager|operations_controller on Flight.activate
+%%rbac role:airport_manager|operations_controller on Flight.complete
 %%index Flight(airport_id)
 %%index Flight(airline_id)
 %%index Flight(aircraft_id)
@@ -513,6 +517,9 @@ erDiagram
 %%rbac role:airport_manager|operations_controller on Allocation.create
 %%rbac role:airport_manager|operations_controller on Allocation.update
 %%rbac role:airport_manager on Allocation.delete
+%%rbac role:airport_manager|operations_controller on Allocation.reserve
+%%rbac role:airport_manager on Allocation.void
+%%rbac role:airport_manager on Allocation.release
 %%index Allocation(flight_id)
 %%index Allocation(resource_id)
 %%index Allocation(owner_id)
@@ -548,6 +555,9 @@ erDiagram
 %%rbac role:airport_manager|operations_controller|ground_supervisor on TurnaroundTask.create
 %%rbac role:airport_manager|operations_controller|ground_supervisor on TurnaroundTask.update
 %%rbac role:airport_manager on TurnaroundTask.delete
+%%rbac role:airport_manager|operations_controller|ground_supervisor on TurnaroundTask.dispatch
+%%rbac role:airport_manager on TurnaroundTask.waive
+%%rbac role:airport_manager|operations_controller|ground_supervisor on TurnaroundTask.finish
 %%index TurnaroundTask(flight_id)
 %%index TurnaroundTask(service_provider_id)
 %%index TurnaroundTask(owner_id)
@@ -567,6 +577,11 @@ erDiagram
 %%rbac role:airport_manager|operations_controller|ground_supervisor|terminal_supervisor|security_officer on BaggageBatch.create
 %%rbac role:airport_manager|operations_controller|ground_supervisor|terminal_supervisor|security_officer on BaggageBatch.update
 %%rbac role:airport_manager on BaggageBatch.delete
+%%rbac role:airport_manager|operations_controller|ground_supervisor|terminal_supervisor|security_officer on BaggageBatch.reconcile
+%%rbac role:airport_manager|operations_controller|ground_supervisor|terminal_supervisor|security_officer on BaggageBatch.flag
+%%rbac role:airport_manager|operations_controller|ground_supervisor|terminal_supervisor|security_officer on BaggageBatch.load
+%%rbac role:airport_manager|operations_controller|ground_supervisor|terminal_supervisor|security_officer on BaggageBatch.deliver
+%%rbac role:airport_manager|operations_controller|ground_supervisor|terminal_supervisor|security_officer on BaggageBatch.recount
 %%index BaggageBatch(flight_id)
 
 %%entity CargoConsignment help: An air waybill consignment handled by the airport cargo operation, with release recorded separately from physical receipt.
@@ -585,6 +600,10 @@ erDiagram
 %%rbac role:airport_manager|operations_controller|ground_supervisor|security_officer on CargoConsignment.create
 %%rbac role:airport_manager|operations_controller|ground_supervisor|security_officer on CargoConsignment.update
 %%rbac role:airport_manager on CargoConsignment.delete
+%%rbac role:airport_manager|operations_controller|ground_supervisor|security_officer on CargoConsignment.receive
+%%rbac role:airport_manager|operations_controller|ground_supervisor|security_officer on CargoConsignment.hold
+%%rbac role:airport_manager|operations_controller|ground_supervisor|security_officer on CargoConsignment.clear
+%%rbac role:airport_manager|operations_controller|ground_supervisor|security_officer on CargoConsignment.dispatch
 %%index CargoConsignment(flight_id)
 
 %%entity Asset help: An airport-owned maintainable installation or equipment item. Its service condition is separate from facility reservation availability.
@@ -623,6 +642,11 @@ erDiagram
 %%rbac role:airport_manager|maintenance_engineer|operations_controller|safety_officer on WorkOrder.create
 %%rbac role:airport_manager|maintenance_engineer|operations_controller|safety_officer on WorkOrder.update
 %%rbac role:airport_manager on WorkOrder.delete
+%%rbac role:airport_manager on WorkOrder.authorise
+%%rbac role:airport_manager|maintenance_engineer|operations_controller|safety_officer on WorkOrder.start
+%%rbac role:airport_manager|maintenance_engineer|operations_controller|safety_officer on WorkOrder.verify
+%%rbac role:airport_manager on WorkOrder.close
+%%rbac role:airport_manager|maintenance_engineer|operations_controller|safety_officer on WorkOrder.rework
 %%index WorkOrder(asset_id)
 %%index WorkOrder(owner_id)
 
@@ -647,6 +671,11 @@ erDiagram
 %%rbac role:airport_manager|safety_officer|operations_controller on SafetyCase.create
 %%rbac role:airport_manager|safety_officer|operations_controller on SafetyCase.update
 %%rbac role:airport_manager on SafetyCase.delete
+%%rbac role:airport_manager|safety_officer|operations_controller on SafetyCase.investigate
+%%rbac role:airport_manager|safety_officer|operations_controller on SafetyCase.mitigate
+%%rbac role:airport_manager|safety_officer|operations_controller on SafetyCase.resolve
+%%rbac role:airport_manager|safety_officer|operations_controller on SafetyCase.reassess
+%%rbac role:airport_manager|safety_officer|operations_controller on SafetyCase.reopen
 %%index SafetyCase(airport_id)
 %%index SafetyCase(flight_id)
 %%index SafetyCase(reported_by_id)
@@ -668,6 +697,10 @@ erDiagram
 %%rbac role:airport_manager|safety_officer|operations_controller on CorrectiveAction.create
 %%rbac role:airport_manager|safety_officer|operations_controller on CorrectiveAction.update
 %%rbac role:airport_manager on CorrectiveAction.delete
+%%rbac role:airport_manager on CorrectiveAction.accept
+%%rbac role:airport_manager|safety_officer|operations_controller on CorrectiveAction.implement
+%%rbac role:airport_manager|safety_officer|operations_controller on CorrectiveAction.validate
+%%rbac role:airport_manager|safety_officer|operations_controller on CorrectiveAction.rework
 %%index CorrectiveAction(safety_case_id)
 %%index CorrectiveAction(owner_id)
 
@@ -691,6 +724,9 @@ erDiagram
 %%rbac role:airport_manager|security_officer on SecurityPass.create
 %%rbac role:airport_manager|security_officer on SecurityPass.update
 %%rbac role:airport_manager on SecurityPass.delete
+%%rbac role:airport_manager|security_officer on SecurityPass.issue
+%%rbac role:airport_manager on SecurityPass.revoke
+%%rbac role:airport_manager on SecurityPass.expire
 %%index SecurityPass(airport_id)
 %%index SecurityPass(approved_by_id)
 
@@ -735,6 +771,10 @@ erDiagram
 %%rbac role:airport_manager|finance_officer on Charge.create
 %%rbac role:airport_manager|finance_officer on Charge.update
 %%rbac role:airport_manager on Charge.delete
+%%rbac role:airport_manager on Charge.approve
+%%rbac role:airport_manager|finance_officer on Charge.dispute
+%%rbac role:airport_manager|finance_officer on Charge.bill
+%%rbac role:airport_manager|finance_officer on Charge.reassess
 %%index Charge(flight_id)
 %%index Charge(tariff_id)
 %%index Charge(invoice_id)
@@ -758,11 +798,15 @@ erDiagram
 %%rbac role:airport_manager|finance_officer on Invoice.create
 %%rbac role:airport_manager|finance_officer on Invoice.update
 %%rbac role:airport_manager on Invoice.delete
+%%rbac role:airport_manager|finance_officer on Invoice.issue
+%%rbac role:airport_manager on Invoice.void
+%%rbac role:airport_manager on Invoice.settle
 %%index Invoice(airport_id)
 %%index Invoice(airline_id)
 
 %%entity InvoiceLine help: A charge snapshot owned by one invoice. It preserves the commercial description and gross amount agreed at billing time.
 %%entity InvoiceLine parent: Invoice
+%%entity InvoiceLine identifier: invoice_id, charge_id
 %%field InvoiceLine.invoice_id help: Billing document containing this service charge snapshot.
 %%field InvoiceLine.charge_id help: Assessed airport charge transferred to this line only once.
 %%field InvoiceLine.description help: Service description printed for the airline, including the movement reference where needed.
@@ -791,6 +835,8 @@ erDiagram
 %%rbac role:airport_manager|finance_officer on Receipt.create
 %%rbac role:airport_manager|finance_officer on Receipt.update
 %%rbac role:airport_manager on Receipt.delete
+%%rbac role:airport_manager|finance_officer on Receipt.reconcile
+%%rbac role:airport_manager|finance_officer on Receipt.reverse
 %%index Receipt(invoice_id)
 %%index Terminal(airport_id, code) unique
 %%index Allocation(resource_id, starts_at, ends_at)

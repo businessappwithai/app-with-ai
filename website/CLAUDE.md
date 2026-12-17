@@ -771,17 +771,17 @@ fire on it and the roles that may read it.
 
 **The wealth-management model — `#investment`.** `guide/models/investment-planning-wealth-management-system.eml.mmd`
 is the v1.1.0 revision (`%%meta version: 1.1.0`) of that business and the only wealth model published. It is
-the largest model here: 103 entities, 54 enums, 9 rules, 14 state machines, 3 sagas, 114 access
+the largest model here: 103 entities, 54 enums, 9 rules, 14 state machines (branching, every arrow a named event), 3 sagas, 211 access
 restrictions across six declared roles, and **397 `%%report` directives** (339 derived from the model's structure) and 60 `%%dashboard` lines. Its checker result is 0 errors,
-0 warnings and twenty notes: fourteen `EML511` (moves no `%%rbac` line names) and six deliberate ones: three self-referencing hierarchies (`OrganizationUnit`,
-`AssetClass`, `RevenueHierarchy`), the standalone audit log, and two line-item hints
-(`OrganizationUnit`, `ClientAgreement`). The reporting pack it derives (540 queries, 437 reports) is run
+0 warnings and four deliberate notes: three self-referencing hierarchies (`OrganizationUnit`,
+`AssetClass`, `RevenueHierarchy`, each reference `OPTIONAL` — a required one is `EML126`) and the standalone
+audit log. The reporting pack it derives (540 queries, 437 reports) is run
 against the schema the generator emits by the orchestrator's `check:pack` in CI, not here. The file name has
 no dots on purpose — the audit's *name is lower-case and hyphenated* check reads it.
 
 **The education model — `#education`.** `guide/models/education-management-system.eml.mmd` is a fee-charging
-school in 25 entities, 37 enums, 15 rules, 16 state machines, 7 sagas and 71 access restrictions across
-eight roles, with **147 `%%report` directives** and 80 `%%dashboard` lines; 0 errors, 0 warnings, sixteen `EML511` notes, 23/23 under the audit.
+school in 25 entities, 37 enums, 15 rules, 16 state machines, 7 sagas and 140 access restrictions across
+eight roles, with **147 `%%report` directives** and 80 `%%dashboard` lines; 0 errors, 0 warnings, no notes, 23/23 under the audit.
 Its header comment used to say nineteen entities, five lifecycles and two sagas (the original model's
 figures); it states the current ones. The per-entity notes and narrative documents beside it upstream
 (`docs/eml-sessions/education-management-system/` in `app-with-ai-tanstack`) are regenerated with it.
@@ -1555,11 +1555,13 @@ through — is now `llms.txt` §1, whose *walk me through it* pace is the same g
   every entity and every column, one `%%rbac … .read` per entity, every state backed by a
   declared `%%enum` — so the model is the evidence the standard is reachable. Nine
   entities, two state machines, one saga (it promotes a waitlisted member; the
-  moves are action buttons now), 18 `%%rbac` restrictions; 0 errors, 0 warnings, two `EML511` notes, and 23/23 under `guide/audit-model.mjs`.
+  moves are action buttons now), 26 `%%rbac` lines (every move granted); 0 errors, 0 warnings, no notes, and 23/23 under `guide/audit-model.mjs`.
   The hospital model scores 23/23 as well, and is the larger worked example: **88
   entities, 1100 columns, 132 enums, 51 state machines, one saga, 3 rules, one hook
-  and 88 access rules across 30 roles**, 0 errors and 0 warnings (164 notes, mostly
-  EML502 references with no parent entity and 51 EML511 moves no `%%rbac` line names). It carries 623 `%%report` directives, all derived from its structure, and 300 `%%dashboard` lines. It is held
+  and 355 access rules across 30 roles** (every move granted by name), 0 errors and 0 warnings (21 notes:
+  EML502 references with no parent entity, and one EML155 line item of a line item). Its keys are `string id PK`
+  (they were `string <entity>_id PK FK`, which `EML104` now reports), and its 51 machines draw named branches
+  rather than one unlabelled chain each. It carries 595 `%%report` directives, all derived from its structure, and 300 `%%dashboard` lines. It is held
   byte for byte to `examples/hospital-management-system.mmd` upstream. **Run the scorer on a model before
   publishing it**, not only the checker: a model can be 0/0 and still be missing half the
   language.
@@ -1580,7 +1582,7 @@ through — is now `llms.txt` §1, whose *walk me through it* pace is the same g
   byte-parity rule that binds `crm` and `drug-discovery` does not apply to it — keep it in
   step with `language/examples/dance-studio.eml.mmd` instead.
 - **`guide/models/airport-management-system.eml.mmd` — `#airport`.** An airport in 23 entities, 12 state
-  machines, one saga, 13 rules, 10 hooks, **92 access restrictions across 8 roles** and 102 `%%report`
+  machines, one saga, 13 rules, 10 hooks, **137 access restrictions across 8 roles** and 102 `%%report`
   directives; checker 0 errors and 0 warnings, 23/23 under the audit. Held to
   `examples/airport-management-system.eml.mmd` upstream, where a full application generated from it with
   the `appwithai` CLI was migrated, seeded and driven before it was published here. Its cards state those

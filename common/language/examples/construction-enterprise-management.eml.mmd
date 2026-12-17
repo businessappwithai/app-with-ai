@@ -967,7 +967,6 @@ erDiagram
 %% entity GLAccount
     GLAccount {
         string id PK
-        string gl_account_id FK
         string account_code
         string name
         string account_type
@@ -1359,7 +1358,7 @@ erDiagram
 %% entity ProjectBudgetVersion
     ProjectBudgetVersion {
         string id PK
-        string project_budget_version_id FK
+        string project_budget_version_id FK OPTIONAL
         string project_id FK
         integer version_number
         string version_type
@@ -1373,7 +1372,7 @@ erDiagram
     ProjectBudgetLine {
         string id PK
         string budget_line_id FK
-        string project_budget_version_id FK
+        string project_budget_version_id FK OPTIONAL
         string wbs_node_id FK
         string cost_code_id FK
         string cost_type
@@ -2972,6 +2971,8 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field Contact.portal_enabled help: External collaboration eligibility. This value is used to identify, validate, route, calculate, reconcile, approve or report the Contact record in the construction enterprise process.
 %%entity ProjectStakeholder help: Many-to-many assignment of contacts and accounts to a project. A new employee should use this record as the controlled source for its process, not as an informal note.
 %%entity ProjectStakeholder icon: BadgeCheck
+%%entity ProjectStakeholder parent: Project
+%%entity ProjectStakeholder identifier: project_id, account_id
 %%field ProjectStakeholder.project_id help: Project. This value is used to identify, validate, route, calculate, reconcile, approve or report the ProjectStakeholder record in the construction enterprise process.
 %%field ProjectStakeholder.account_id help: Stakeholder organization. This value is used to identify, validate, route, calculate, reconcile, approve or report the ProjectStakeholder record in the construction enterprise process.
 %%field ProjectStakeholder.contact_id help: Stakeholder person. This value is used to identify, validate, route, calculate, reconcile, approve or report the ProjectStakeholder record in the construction enterprise process.
@@ -2982,6 +2983,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field ProjectStakeholder.end_date help: Assignment end. This value is used to identify, validate, route, calculate, reconcile, approve or report the ProjectStakeholder record in the construction enterprise process.
 %%entity Lead help: Unqualified market or project inquiry. A new employee should use this record as the controlled source for its process, not as an informal note.
 %%entity Lead icon: UsersRound
+%%entity Lead identifier: company, project_name
 %%field Lead.company help: Prospective organization. This value is used to identify, validate, route, calculate, reconcile, approve or report the Lead record in the construction enterprise process.
 %%field Lead.project_name help: Known project name. This value is used to identify, validate, route, calculate, reconcile, approve or report the Lead record in the construction enterprise process.
 %%field Lead.lead_source help: Source channel. This value is used to identify, validate, route, calculate, reconcile, approve or report the Lead record in the construction enterprise process.
@@ -3004,6 +3006,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field Opportunity.competitor_summary help: Competitive position. This value is used to identify, validate, route, calculate, reconcile, approve or report the Opportunity record in the construction enterprise process.
 %%entity PursuitGate help: Formal gated review supporting bid and no-bid governance. A new employee should use this record as the controlled source for its process, not as an informal note.
 %%entity PursuitGate icon: UsersRound
+%%entity PursuitGate identifier: opportunity_id, approver_id
 %%field PursuitGate.opportunity_id help: Pursuit. This value is used to identify, validate, route, calculate, reconcile, approve or report the PursuitGate record in the construction enterprise process.
 %%field PursuitGate.gate_type help: Qualification, bid, price or final submission. This value is used to identify, validate, route, calculate, reconcile, approve or report the PursuitGate record in the construction enterprise process.
 %%field PursuitGate.status help: Draft, in review, approved or rejected. This value is used to identify, validate, route, calculate, reconcile, approve or report the PursuitGate record in the construction enterprise process.
@@ -3022,6 +3025,8 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field Competitor.known_weaknesses help: Weaknesses. This value is used to identify, validate, route, calculate, reconcile, approve or report the Competitor record in the construction enterprise process.
 %%entity OpportunityCompetitor help: Competitor participation and win-loss intelligence. A new employee should use this record as the controlled source for its process, not as an informal note.
 %%entity OpportunityCompetitor icon: Building2
+%%entity OpportunityCompetitor parent: Opportunity
+%%entity OpportunityCompetitor identifier: opportunity_id, competitor_id
 %%field OpportunityCompetitor.opportunity_id help: Pursuit. This value is used to identify, validate, route, calculate, reconcile, approve or report the OpportunityCompetitor record in the construction enterprise process.
 %%field OpportunityCompetitor.competitor_id help: Competitor. This value is used to identify, validate, route, calculate, reconcile, approve or report the OpportunityCompetitor record in the construction enterprise process.
 %%field OpportunityCompetitor.incumbent help: Incumbent indicator. This value is used to identify, validate, route, calculate, reconcile, approve or report the OpportunityCompetitor record in the construction enterprise process.
@@ -3040,6 +3045,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field RFP.document_folder_key help: External repository key. This value is used to identify, validate, route, calculate, reconcile, approve or report the RFP record in the construction enterprise process.
 %%entity Bid help: Controlled bid version submitted for a pursuit. A new employee should use this record as the controlled source for its process, not as an informal note.
 %%entity Bid icon: Boxes
+%%entity Bid identifier: opportunity_id, rfp_id
 %%field Bid.opportunity_id help: Pursuit. This value is used to identify, validate, route, calculate, reconcile, approve or report the Bid record in the construction enterprise process.
 %%field Bid.rfp_id help: Solicitation. This value is used to identify, validate, route, calculate, reconcile, approve or report the Bid record in the construction enterprise process.
 %%field Bid.bid_amount help: Submitted amount. This value is used to identify, validate, route, calculate, reconcile, approve or report the Bid record in the construction enterprise process.
@@ -3049,6 +3055,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field Bid.approval_status help: Internal approval state. This value is used to identify, validate, route, calculate, reconcile, approve or report the Bid record in the construction enterprise process.
 %%entity Estimate help: Cost estimate header and basis. A new employee should use this record as the controlled source for its process, not as an informal note.
 %%entity Estimate icon: FileCheck2
+%%entity Estimate identifier: bid_id, estimate_type
 %%field Estimate.bid_id help: Bid version. This value is used to identify, validate, route, calculate, reconcile, approve or report the Estimate record in the construction enterprise process.
 %%field Estimate.estimate_type help: Conceptual, detailed or change estimate. This value is used to identify, validate, route, calculate, reconcile, approve or report the Estimate record in the construction enterprise process.
 %%field Estimate.currency_iso_code help: Estimate currency. This value is used to identify, validate, route, calculate, reconcile, approve or report the Estimate record in the construction enterprise process.
@@ -3061,6 +3068,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%entity EstimateLine help: Detailed estimate item by WBS and cost code. A new employee should use this record as the controlled source for its process, not as an informal note.
 %%entity EstimateLine icon: Landmark
 %%entity EstimateLine parent: Estimate
+%%entity EstimateLine identifier: estimate_id, wbs_node_id
 %%field EstimateLine.estimate_id help: Estimate. This value is used to identify, validate, route, calculate, reconcile, approve or report the EstimateLine record in the construction enterprise process.
 %%field EstimateLine.wbs_node_id help: Work breakdown node. This value is used to identify, validate, route, calculate, reconcile, approve or report the EstimateLine record in the construction enterprise process.
 %%field EstimateLine.cost_code_id help: Cost classification. This value is used to identify, validate, route, calculate, reconcile, approve or report the EstimateLine record in the construction enterprise process.
@@ -3072,6 +3080,8 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field EstimateLine.source help: Catalogue, takeoff, vendor or historical. This value is used to identify, validate, route, calculate, reconcile, approve or report the EstimateLine record in the construction enterprise process.
 %%entity BidPackage help: Trade or scope package released to bidders. A new employee should use this record as the controlled source for its process, not as an informal note.
 %%entity BidPackage icon: PackageSearch
+%%entity BidPackage parent: Bid
+%%entity BidPackage identifier: bid_id, trade_id
 %%field BidPackage.bid_id help: Parent bid. This value is used to identify, validate, route, calculate, reconcile, approve or report the BidPackage record in the construction enterprise process.
 %%field BidPackage.package_number help: Package identifier. This value is used to identify, validate, route, calculate, reconcile, approve or report the BidPackage record in the construction enterprise process.
 %%field BidPackage.trade_id help: Trade. This value is used to identify, validate, route, calculate, reconcile, approve or report the BidPackage record in the construction enterprise process.
@@ -3081,6 +3091,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field BidPackage.status help: Draft, issued, closed or awarded. This value is used to identify, validate, route, calculate, reconcile, approve or report the BidPackage record in the construction enterprise process.
 %%entity InvitationToBid help: Invitation and response from a subcontractor or supplier. A new employee should use this record as the controlled source for its process, not as an informal note.
 %%entity InvitationToBid icon: BriefcaseBusiness
+%%entity InvitationToBid identifier: bid_package_id, bidder_account_id
 %%field InvitationToBid.bid_package_id help: Bid package. This value is used to identify, validate, route, calculate, reconcile, approve or report the InvitationToBid record in the construction enterprise process.
 %%field InvitationToBid.bidder_account_id help: Invited party. This value is used to identify, validate, route, calculate, reconcile, approve or report the InvitationToBid record in the construction enterprise process.
 %%field InvitationToBid.invitation_date help: Sent time. This value is used to identify, validate, route, calculate, reconcile, approve or report the InvitationToBid record in the construction enterprise process.
@@ -3090,6 +3101,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field InvitationToBid.compliance_status help: Commercial and technical compliance. This value is used to identify, validate, route, calculate, reconcile, approve or report the InvitationToBid record in the construction enterprise process.
 %%entity SubcontractorQualification help: Prequalification and recurring compliance assessment. A new employee should use this record as the controlled source for its process, not as an informal note.
 %%entity SubcontractorQualification icon: Warehouse
+%%entity SubcontractorQualification identifier: account_id, trade_id
 %%field SubcontractorQualification.account_id help: Subcontractor. This value is used to identify, validate, route, calculate, reconcile, approve or report the SubcontractorQualification record in the construction enterprise process.
 %%field SubcontractorQualification.trade_id help: Qualified trade. This value is used to identify, validate, route, calculate, reconcile, approve or report the SubcontractorQualification record in the construction enterprise process.
 %%field SubcontractorQualification.region help: Qualified geography. This value is used to identify, validate, route, calculate, reconcile, approve or report the SubcontractorQualification record in the construction enterprise process.
@@ -3107,6 +3119,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field Trade.default_risk_class help: Risk classification. This value is used to identify, validate, route, calculate, reconcile, approve or report the Trade record in the construction enterprise process.
 %%entity SupplierPerformance help: Periodic supplier or subcontractor scorecard. A new employee should use this record as the controlled source for its process, not as an informal note.
 %%entity SupplierPerformance icon: BookOpenCheck
+%%entity SupplierPerformance identifier: account_id, project_id
 %%field SupplierPerformance.account_id help: Rated party. This value is used to identify, validate, route, calculate, reconcile, approve or report the SupplierPerformance record in the construction enterprise process.
 %%field SupplierPerformance.project_id help: Project context. This value is used to identify, validate, route, calculate, reconcile, approve or report the SupplierPerformance record in the construction enterprise process.
 %%field SupplierPerformance.period_end help: Assessment period. This value is used to identify, validate, route, calculate, reconcile, approve or report the SupplierPerformance record in the construction enterprise process.
@@ -3130,6 +3143,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%entity ContractLine help: Contracted scope, value and commercial terms by line. A new employee should use this record as the controlled source for its process, not as an informal note.
 %%entity ContractLine icon: CircleDollarSign
 %%entity ContractLine parent: Contract
+%%entity ContractLine identifier: contract_id, wbs_node_id
 %%field ContractLine.contract_id help: Contract. This value is used to identify, validate, route, calculate, reconcile, approve or report the ContractLine record in the construction enterprise process.
 %%field ContractLine.wbs_node_id help: Scope node. This value is used to identify, validate, route, calculate, reconcile, approve or report the ContractLine record in the construction enterprise process.
 %%field ContractLine.cost_code_id help: Cost class. This value is used to identify, validate, route, calculate, reconcile, approve or report the ContractLine record in the construction enterprise process.
@@ -3140,6 +3154,8 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field ContractLine.current_value help: Value after approved changes. This value is used to identify, validate, route, calculate, reconcile, approve or report the ContractLine record in the construction enterprise process.
 %%entity ContractObligation help: Deliverable, covenant, insurance, notice or milestone obligation. A new employee should use this record as the controlled source for its process, not as an informal note.
 %%entity ContractObligation icon: Truck
+%%entity ContractObligation parent: Contract
+%%entity ContractObligation identifier: contract_id, responsible_party_id
 %%field ContractObligation.contract_id help: Contract. This value is used to identify, validate, route, calculate, reconcile, approve or report the ContractObligation record in the construction enterprise process.
 %%field ContractObligation.obligation_type help: Deliverable, notice, insurance or covenant. This value is used to identify, validate, route, calculate, reconcile, approve or report the ContractObligation record in the construction enterprise process.
 %%field ContractObligation.description help: Obligation text. This value is used to identify, validate, route, calculate, reconcile, approve or report the ContractObligation record in the construction enterprise process.
@@ -3149,6 +3165,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field ContractObligation.evidence_document_id help: Salesforce File reference. This value is used to identify, validate, route, calculate, reconcile, approve or report the ContractObligation record in the construction enterprise process.
 %%entity ChangeEvent help: Potential change identified before formal quotation. A new employee should use this record as the controlled source for its process, not as an informal note.
 %%entity ChangeEvent icon: Boxes
+%%entity ChangeEvent identifier: project_id, contract_id
 %%field ChangeEvent.project_id help: Project. This value is used to identify, validate, route, calculate, reconcile, approve or report the ChangeEvent record in the construction enterprise process.
 %%field ChangeEvent.contract_id help: Affected contract. This value is used to identify, validate, route, calculate, reconcile, approve or report the ChangeEvent record in the construction enterprise process.
 %%field ChangeEvent.origin help: Owner, design, field condition or regulatory. This value is used to identify, validate, route, calculate, reconcile, approve or report the ChangeEvent record in the construction enterprise process.
@@ -3159,6 +3176,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field ChangeEvent.status help: Open through converted or rejected. This value is used to identify, validate, route, calculate, reconcile, approve or report the ChangeEvent record in the construction enterprise process.
 %%entity ChangeOrder help: Priced and approved change to a contract. A new employee should use this record as the controlled source for its process, not as an informal note.
 %%entity ChangeOrder icon: BookOpenCheck
+%%entity ChangeOrder identifier: change_event_id, contract_id
 %%field ChangeOrder.change_event_id help: Originating event. This value is used to identify, validate, route, calculate, reconcile, approve or report the ChangeOrder record in the construction enterprise process.
 %%field ChangeOrder.contract_id help: Contract. This value is used to identify, validate, route, calculate, reconcile, approve or report the ChangeOrder record in the construction enterprise process.
 %%field ChangeOrder.change_number help: Change identifier. This value is used to identify, validate, route, calculate, reconcile, approve or report the ChangeOrder record in the construction enterprise process.
@@ -3170,6 +3188,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field ChangeOrder.approval_date help: Approval date. This value is used to identify, validate, route, calculate, reconcile, approve or report the ChangeOrder record in the construction enterprise process.
 %%entity PaymentApplication help: Periodic progress claim or payment certificate. A new employee should use this record as the controlled source for its process, not as an informal note.
 %%entity PaymentApplication icon: UsersRound
+%%entity PaymentApplication identifier: contract_id, period_end
 %%field PaymentApplication.contract_id help: Contract. This value is used to identify, validate, route, calculate, reconcile, approve or report the PaymentApplication record in the construction enterprise process.
 %%field PaymentApplication.application_number help: Sequence. This value is used to identify, validate, route, calculate, reconcile, approve or report the PaymentApplication record in the construction enterprise process.
 %%field PaymentApplication.period_end help: Valuation date. This value is used to identify, validate, route, calculate, reconcile, approve or report the PaymentApplication record in the construction enterprise process.
@@ -3194,6 +3213,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field Project.erp_project_key help: ERP cross-reference. This value is used to identify, validate, route, calculate, reconcile, approve or report the Project record in the construction enterprise process.
 %%entity ProjectSite help: Physical project site, zone or facility. A new employee should use this record as the controlled source for its process, not as an informal note.
 %%entity ProjectSite icon: ScrollText
+%%entity ProjectSite parent: Project
 %%field ProjectSite.project_id help: Project. This value is used to identify, validate, route, calculate, reconcile, approve or report the ProjectSite record in the construction enterprise process.
 %%field ProjectSite.name help: Site or zone name. This value is used to identify, validate, route, calculate, reconcile, approve or report the ProjectSite record in the construction enterprise process.
 %%field ProjectSite.site_type help: Main site, laydown, office or facility. This value is used to identify, validate, route, calculate, reconcile, approve or report the ProjectSite record in the construction enterprise process.
@@ -3222,6 +3242,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field CostCode.erp_code help: ERP mapping. This value is used to identify, validate, route, calculate, reconcile, approve or report the CostCode record in the construction enterprise process.
 %%entity ProjectBudget help: Budget baseline and current control totals by WBS and cost code. A new employee should use this record as the controlled source for its process, not as an informal note.
 %%entity ProjectBudget icon: PackageSearch
+%%entity ProjectBudget identifier: project_id, wbs_node_id
 %%field ProjectBudget.project_id help: Project. This value is used to identify, validate, route, calculate, reconcile, approve or report the ProjectBudget record in the construction enterprise process.
 %%field ProjectBudget.wbs_node_id help: WBS node. This value is used to identify, validate, route, calculate, reconcile, approve or report the ProjectBudget record in the construction enterprise process.
 %%field ProjectBudget.cost_code_id help: Cost code. This value is used to identify, validate, route, calculate, reconcile, approve or report the ProjectBudget record in the construction enterprise process.
@@ -3243,6 +3264,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field ScheduleMilestone.status help: Planned, at risk, complete or missed. This value is used to identify, validate, route, calculate, reconcile, approve or report the ScheduleMilestone record in the construction enterprise process.
 %%entity Risk help: Project or portfolio threat and opportunity register. A new employee should use this record as the controlled source for its process, not as an informal note.
 %%entity Risk icon: ShieldCheck
+%%entity Risk identifier: project_id, opportunity_id
 %%field Risk.project_id help: Project. This value is used to identify, validate, route, calculate, reconcile, approve or report the Risk record in the construction enterprise process.
 %%field Risk.opportunity_id help: Pursuit. This value is used to identify, validate, route, calculate, reconcile, approve or report the Risk record in the construction enterprise process.
 %%field Risk.category help: Commercial, schedule, safety, design or supply. This value is used to identify, validate, route, calculate, reconcile, approve or report the Risk record in the construction enterprise process.
@@ -3255,6 +3277,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field Risk.status help: Open, monitoring or closed. This value is used to identify, validate, route, calculate, reconcile, approve or report the Risk record in the construction enterprise process.
 %%entity Issue help: Realized problem requiring resolution. A new employee should use this record as the controlled source for its process, not as an informal note.
 %%entity Issue icon: Boxes
+%%entity Issue identifier: project_id, owner_id
 %%field Issue.project_id help: Project. This value is used to identify, validate, route, calculate, reconcile, approve or report the Issue record in the construction enterprise process.
 %%field Issue.category help: Issue category. This value is used to identify, validate, route, calculate, reconcile, approve or report the Issue record in the construction enterprise process.
 %%field Issue.severity help: Severity. This value is used to identify, validate, route, calculate, reconcile, approve or report the Issue record in the construction enterprise process.
@@ -3265,6 +3288,8 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field Issue.status help: Open, blocked, resolved or closed. This value is used to identify, validate, route, calculate, reconcile, approve or report the Issue record in the construction enterprise process.
 %%entity ActionItem help: Assigned action from meetings, inspections or decisions. A new employee should use this record as the controlled source for its process, not as an informal note.
 %%entity ActionItem icon: PackageSearch
+%%entity ActionItem parent: Project
+%%entity ActionItem identifier: project_id, source_record_id
 %%field ActionItem.project_id help: Project. This value is used to identify, validate, route, calculate, reconcile, approve or report the ActionItem record in the construction enterprise process.
 %%field ActionItem.source_type help: Meeting, risk, issue or inspection. This value is used to identify, validate, route, calculate, reconcile, approve or report the ActionItem record in the construction enterprise process.
 %%field ActionItem.source_record_id help: Polymorphic source key. This value is used to identify, validate, route, calculate, reconcile, approve or report the ActionItem record in the construction enterprise process.
@@ -3275,6 +3300,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field ActionItem.status help: Open through complete. This value is used to identify, validate, route, calculate, reconcile, approve or report the ActionItem record in the construction enterprise process.
 %%entity DailyLog help: Daily site record for weather, workforce, equipment and events. A new employee should use this record as the controlled source for its process, not as an informal note.
 %%entity DailyLog icon: Receipt
+%%entity DailyLog identifier: project_id, project_site_id
 %%field DailyLog.project_id help: Project. This value is used to identify, validate, route, calculate, reconcile, approve or report the DailyLog record in the construction enterprise process.
 %%field DailyLog.project_site_id help: Site. This value is used to identify, validate, route, calculate, reconcile, approve or report the DailyLog record in the construction enterprise process.
 %%field DailyLog.log_date help: Work date. This value is used to identify, validate, route, calculate, reconcile, approve or report the DailyLog record in the construction enterprise process.
@@ -3286,6 +3312,8 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field DailyLog.approval_status help: Draft, submitted or approved. This value is used to identify, validate, route, calculate, reconcile, approve or report the DailyLog record in the construction enterprise process.
 %%entity ProgressEntry help: Installed quantity and percent-complete evidence. A new employee should use this record as the controlled source for its process, not as an informal note.
 %%entity ProgressEntry icon: Milestone
+%%entity ProgressEntry parent: Project
+%%entity ProgressEntry identifier: project_id, wbs_node_id
 %%field ProgressEntry.project_id help: Project. This value is used to identify, validate, route, calculate, reconcile, approve or report the ProgressEntry record in the construction enterprise process.
 %%field ProgressEntry.wbs_node_id help: Work item. This value is used to identify, validate, route, calculate, reconcile, approve or report the ProgressEntry record in the construction enterprise process.
 %%field ProgressEntry.progress_date help: As-of date. This value is used to identify, validate, route, calculate, reconcile, approve or report the ProgressEntry record in the construction enterprise process.
@@ -3341,6 +3369,8 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field Transmittal.status help: Draft, issued or acknowledged. This value is used to identify, validate, route, calculate, reconcile, approve or report the Transmittal record in the construction enterprise process.
 %%entity TransmittalItem help: Document revision included in a transmittal. A new employee should use this record as the controlled source for its process, not as an informal note.
 %%entity TransmittalItem icon: Landmark
+%%entity TransmittalItem parent: Transmittal
+%%entity TransmittalItem identifier: transmittal_id, document_register_id
 %%field TransmittalItem.transmittal_id help: Transmittal. This value is used to identify, validate, route, calculate, reconcile, approve or report the TransmittalItem record in the construction enterprise process.
 %%field TransmittalItem.document_register_id help: Document. This value is used to identify, validate, route, calculate, reconcile, approve or report the TransmittalItem record in the construction enterprise process.
 %%field TransmittalItem.revision_issued help: Issued revision. This value is used to identify, validate, route, calculate, reconcile, approve or report the TransmittalItem record in the construction enterprise process.
@@ -3348,6 +3378,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field TransmittalItem.remarks help: Issue remarks. This value is used to identify, validate, route, calculate, reconcile, approve or report the TransmittalItem record in the construction enterprise process.
 %%entity Inspection help: Quality or safety inspection event. A new employee should use this record as the controlled source for its process, not as an informal note.
 %%entity Inspection icon: BriefcaseBusiness
+%%entity Inspection identifier: project_id, checklist_template_id
 %%field Inspection.project_id help: Project. This value is used to identify, validate, route, calculate, reconcile, approve or report the Inspection record in the construction enterprise process.
 %%field Inspection.inspection_type help: Quality, safety, environmental or commissioning. This value is used to identify, validate, route, calculate, reconcile, approve or report the Inspection record in the construction enterprise process.
 %%field Inspection.checklist_template_id help: Inspection template. This value is used to identify, validate, route, calculate, reconcile, approve or report the Inspection record in the construction enterprise process.
@@ -3366,6 +3397,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%entity ChecklistResponse help: Response to an inspection checklist item. A new employee should use this record as the controlled source for its process, not as an informal note.
 %%entity ChecklistResponse icon: BadgeCheck
 %%entity ChecklistResponse parent: Inspection
+%%entity ChecklistResponse identifier: inspection_id, evidence_file_id
 %%field ChecklistResponse.inspection_id help: Inspection. This value is used to identify, validate, route, calculate, reconcile, approve or report the ChecklistResponse record in the construction enterprise process.
 %%field ChecklistResponse.item_code help: Template item code. This value is used to identify, validate, route, calculate, reconcile, approve or report the ChecklistResponse record in the construction enterprise process.
 %%field ChecklistResponse.prompt help: Inspection prompt. This value is used to identify, validate, route, calculate, reconcile, approve or report the ChecklistResponse record in the construction enterprise process.
@@ -3375,6 +3407,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field ChecklistResponse.evidence_file_id help: Photo or evidence. This value is used to identify, validate, route, calculate, reconcile, approve or report the ChecklistResponse record in the construction enterprise process.
 %%entity Nonconformance help: Nonconformance report and disposition. A new employee should use this record as the controlled source for its process, not as an informal note.
 %%entity Nonconformance icon: Truck
+%%entity Nonconformance identifier: project_id, inspection_id
 %%field Nonconformance.project_id help: Project. This value is used to identify, validate, route, calculate, reconcile, approve or report the Nonconformance record in the construction enterprise process.
 %%field Nonconformance.inspection_id help: Originating inspection. This value is used to identify, validate, route, calculate, reconcile, approve or report the Nonconformance record in the construction enterprise process.
 %%field Nonconformance.ncr_number help: NCR number. This value is used to identify, validate, route, calculate, reconcile, approve or report the Nonconformance record in the construction enterprise process.
@@ -3386,6 +3419,8 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field Nonconformance.status help: Open through verified closed. This value is used to identify, validate, route, calculate, reconcile, approve or report the Nonconformance record in the construction enterprise process.
 %%entity PunchItem help: Defect or incomplete work item for closeout. A new employee should use this record as the controlled source for its process, not as an informal note.
 %%entity PunchItem icon: ShieldCheck
+%%entity PunchItem parent: Project
+%%entity PunchItem identifier: project_id, location_id
 %%field PunchItem.project_id help: Project. This value is used to identify, validate, route, calculate, reconcile, approve or report the PunchItem record in the construction enterprise process.
 %%field PunchItem.location_id help: Location. This value is used to identify, validate, route, calculate, reconcile, approve or report the PunchItem record in the construction enterprise process.
 %%field PunchItem.trade_id help: Trade. This value is used to identify, validate, route, calculate, reconcile, approve or report the PunchItem record in the construction enterprise process.
@@ -3398,6 +3433,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field PunchItem.status help: Open, ready for review or closed. This value is used to identify, validate, route, calculate, reconcile, approve or report the PunchItem record in the construction enterprise process.
 %%entity SafetyIncident help: Safety, environmental or security incident. A new employee should use this record as the controlled source for its process, not as an informal note.
 %%entity SafetyIncident icon: ShieldCheck
+%%entity SafetyIncident identifier: project_id, location_id
 %%field SafetyIncident.project_id help: Project. This value is used to identify, validate, route, calculate, reconcile, approve or report the SafetyIncident record in the construction enterprise process.
 %%field SafetyIncident.incident_number help: Incident ID. This value is used to identify, validate, route, calculate, reconcile, approve or report the SafetyIncident record in the construction enterprise process.
 %%field SafetyIncident.incident_date help: Occurrence. This value is used to identify, validate, route, calculate, reconcile, approve or report the SafetyIncident record in the construction enterprise process.
@@ -3410,6 +3446,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field SafetyIncident.status help: Reported through closed. This value is used to identify, validate, route, calculate, reconcile, approve or report the SafetyIncident record in the construction enterprise process.
 %%entity SafetyObservation help: Positive observation, hazard or unsafe act or condition. A new employee should use this record as the controlled source for its process, not as an informal note.
 %%entity SafetyObservation icon: ShieldCheck
+%%entity SafetyObservation identifier: project_id, observation_date
 %%field SafetyObservation.project_id help: Project. This value is used to identify, validate, route, calculate, reconcile, approve or report the SafetyObservation record in the construction enterprise process.
 %%field SafetyObservation.observation_date help: Observed time. This value is used to identify, validate, route, calculate, reconcile, approve or report the SafetyObservation record in the construction enterprise process.
 %%field SafetyObservation.type help: Positive, hazard, unsafe act or unsafe condition. This value is used to identify, validate, route, calculate, reconcile, approve or report the SafetyObservation record in the construction enterprise process.
@@ -3420,6 +3457,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field SafetyObservation.status help: Open or closed. This value is used to identify, validate, route, calculate, reconcile, approve or report the SafetyObservation record in the construction enterprise process.
 %%entity PermitToWork help: Controlled authorization for hazardous work. A new employee should use this record as the controlled source for its process, not as an informal note.
 %%entity PermitToWork icon: Receipt
+%%entity PermitToWork identifier: project_id, location_id
 %%field PermitToWork.project_id help: Project. This value is used to identify, validate, route, calculate, reconcile, approve or report the PermitToWork record in the construction enterprise process.
 %%field PermitToWork.permit_type help: Hot work, confined space, lifting or excavation. This value is used to identify, validate, route, calculate, reconcile, approve or report the PermitToWork record in the construction enterprise process.
 %%field PermitToWork.location_id help: Work location. This value is used to identify, validate, route, calculate, reconcile, approve or report the PermitToWork record in the construction enterprise process.
@@ -3447,6 +3485,8 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field Skill.active help: Active flag. This value is used to identify, validate, route, calculate, reconcile, approve or report the Skill record in the construction enterprise process.
 %%entity ResourceSkill help: Resource proficiency and validity. A new employee should use this record as the controlled source for its process, not as an informal note.
 %%entity ResourceSkill icon: Contact
+%%entity ResourceSkill parent: Resource
+%%entity ResourceSkill identifier: resource_id, skill_id
 %%field ResourceSkill.resource_id help: Resource. This value is used to identify, validate, route, calculate, reconcile, approve or report the ResourceSkill record in the construction enterprise process.
 %%field ResourceSkill.skill_id help: Skill. This value is used to identify, validate, route, calculate, reconcile, approve or report the ResourceSkill record in the construction enterprise process.
 %%field ResourceSkill.proficiency help: Level. This value is used to identify, validate, route, calculate, reconcile, approve or report the ResourceSkill record in the construction enterprise process.
@@ -3457,6 +3497,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%entity ResourceAssignment help: Time-bounded resource allocation to project and role. A new employee should use this record as the controlled source for its process, not as an informal note.
 %%entity ResourceAssignment icon: Receipt
 %%entity ResourceAssignment parent: Resource
+%%entity ResourceAssignment identifier: resource_id, project_id
 %%field ResourceAssignment.resource_id help: Resource. This value is used to identify, validate, route, calculate, reconcile, approve or report the ResourceAssignment record in the construction enterprise process.
 %%field ResourceAssignment.project_id help: Project. This value is used to identify, validate, route, calculate, reconcile, approve or report the ResourceAssignment record in the construction enterprise process.
 %%field ResourceAssignment.role help: Project role. This value is used to identify, validate, route, calculate, reconcile, approve or report the ResourceAssignment record in the construction enterprise process.
@@ -3480,6 +3521,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%entity EquipmentAssignment help: Assignment of equipment to project, site and period. A new employee should use this record as the controlled source for its process, not as an informal note.
 %%entity EquipmentAssignment icon: Contact
 %%entity EquipmentAssignment parent: Asset
+%%entity EquipmentAssignment identifier: asset_id, project_id
 %%field EquipmentAssignment.asset_id help: Equipment. This value is used to identify, validate, route, calculate, reconcile, approve or report the EquipmentAssignment record in the construction enterprise process.
 %%field EquipmentAssignment.project_id help: Project. This value is used to identify, validate, route, calculate, reconcile, approve or report the EquipmentAssignment record in the construction enterprise process.
 %%field EquipmentAssignment.project_site_id help: Site. This value is used to identify, validate, route, calculate, reconcile, approve or report the EquipmentAssignment record in the construction enterprise process.
@@ -3514,6 +3556,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field WorkOrderLineItem.end_date help: Finish. This value is used to identify, validate, route, calculate, reconcile, approve or report the WorkOrderLineItem record in the construction enterprise process.
 %%entity ServiceAppointment help: Scheduled field visit for a work order or related record. A new employee should use this record as the controlled source for its process, not as an informal note.
 %%entity ServiceAppointment icon: Warehouse
+%%entity ServiceAppointment identifier: parent_record_id, service_territory_id
 %%field ServiceAppointment.parent_record_id help: Work order or parent. This value is used to identify, validate, route, calculate, reconcile, approve or report the ServiceAppointment record in the construction enterprise process.
 %%field ServiceAppointment.earliest_start_time help: Earliest arrival. This value is used to identify, validate, route, calculate, reconcile, approve or report the ServiceAppointment record in the construction enterprise process.
 %%field ServiceAppointment.due_date help: Due time. This value is used to identify, validate, route, calculate, reconcile, approve or report the ServiceAppointment record in the construction enterprise process.
@@ -3537,6 +3580,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field Case.entitlement_id help: Applicable service entitlement. This value is used to identify, validate, route, calculate, reconcile, approve or report the Case record in the construction enterprise process.
 %%entity Warranty help: Warranty coverage for project scope or asset. A new employee should use this record as the controlled source for its process, not as an informal note.
 %%entity Warranty icon: Handshake
+%%entity Warranty identifier: project_id, asset_id
 %%field Warranty.project_id help: Project. This value is used to identify, validate, route, calculate, reconcile, approve or report the Warranty record in the construction enterprise process.
 %%field Warranty.asset_id help: Asset. This value is used to identify, validate, route, calculate, reconcile, approve or report the Warranty record in the construction enterprise process.
 %%field Warranty.contract_id help: Warranty source. This value is used to identify, validate, route, calculate, reconcile, approve or report the Warranty record in the construction enterprise process.
@@ -3558,6 +3602,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field CommissioningSystem.status help: Not ready through accepted. This value is used to identify, validate, route, calculate, reconcile, approve or report the CommissioningSystem record in the construction enterprise process.
 %%entity CommissioningTest help: Pre-functional or functional performance test. A new employee should use this record as the controlled source for its process, not as an informal note.
 %%entity CommissioningTest icon: Banknote
+%%entity CommissioningTest identifier: commissioning_system_id, procedure_document_id
 %%field CommissioningTest.commissioning_system_id help: System. This value is used to identify, validate, route, calculate, reconcile, approve or report the CommissioningTest record in the construction enterprise process.
 %%field CommissioningTest.test_type help: Pre-functional, functional or integrated. This value is used to identify, validate, route, calculate, reconcile, approve or report the CommissioningTest record in the construction enterprise process.
 %%field CommissioningTest.procedure_document_id help: Approved procedure. This value is used to identify, validate, route, calculate, reconcile, approve or report the CommissioningTest record in the construction enterprise process.
@@ -3568,6 +3613,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field CommissioningTest.status help: Planned through accepted. This value is used to identify, validate, route, calculate, reconcile, approve or report the CommissioningTest record in the construction enterprise process.
 %%entity HandoverPackage help: Structured turnover package of documents, tests and training. A new employee should use this record as the controlled source for its process, not as an informal note.
 %%entity HandoverPackage icon: ScrollText
+%%entity HandoverPackage identifier: project_id, commissioning_system_id
 %%field HandoverPackage.project_id help: Project. This value is used to identify, validate, route, calculate, reconcile, approve or report the HandoverPackage record in the construction enterprise process.
 %%field HandoverPackage.commissioning_system_id help: System. This value is used to identify, validate, route, calculate, reconcile, approve or report the HandoverPackage record in the construction enterprise process.
 %%field HandoverPackage.package_number help: Package ID. This value is used to identify, validate, route, calculate, reconcile, approve or report the HandoverPackage record in the construction enterprise process.
@@ -3579,6 +3625,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field HandoverPackage.status help: Open through accepted. This value is used to identify, validate, route, calculate, reconcile, approve or report the HandoverPackage record in the construction enterprise process.
 %%entity TrainingRecord help: Operational training delivered to client or facility team. A new employee should use this record as the controlled source for its process, not as an informal note.
 %%entity TrainingRecord icon: ClipboardCheck
+%%entity TrainingRecord identifier: project_id, commissioning_system_id
 %%field TrainingRecord.project_id help: Project. This value is used to identify, validate, route, calculate, reconcile, approve or report the TrainingRecord record in the construction enterprise process.
 %%field TrainingRecord.commissioning_system_id help: System. This value is used to identify, validate, route, calculate, reconcile, approve or report the TrainingRecord record in the construction enterprise process.
 %%field TrainingRecord.course_title help: Training topic. This value is used to identify, validate, route, calculate, reconcile, approve or report the TrainingRecord record in the construction enterprise process.
@@ -3589,6 +3636,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field TrainingRecord.evidence_file_id help: Attendance or recording. This value is used to identify, validate, route, calculate, reconcile, approve or report the TrainingRecord record in the construction enterprise process.
 %%entity ProcurementRequest help: Approved request sent to ERP or procurement system. A new employee should use this record as the controlled source for its process, not as an informal note.
 %%entity ProcurementRequest icon: ChartNoAxesCombined
+%%entity ProcurementRequest identifier: project_id, wbs_node_id
 %%field ProcurementRequest.project_id help: Project. This value is used to identify, validate, route, calculate, reconcile, approve or report the ProcurementRequest record in the construction enterprise process.
 %%field ProcurementRequest.wbs_node_id help: WBS. This value is used to identify, validate, route, calculate, reconcile, approve or report the ProcurementRequest record in the construction enterprise process.
 %%field ProcurementRequest.requested_by_id help: Requester. This value is used to identify, validate, route, calculate, reconcile, approve or report the ProcurementRequest record in the construction enterprise process.
@@ -3599,6 +3647,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field ProcurementRequest.erp_requisition_id help: ERP requisition. This value is used to identify, validate, route, calculate, reconcile, approve or report the ProcurementRequest record in the construction enterprise process.
 %%entity PurchaseOrderSummary help: Read-only operational summary from ERP. A new employee should use this record as the controlled source for its process, not as an informal note.
 %%entity PurchaseOrderSummary icon: ClipboardCheck
+%%entity PurchaseOrderSummary identifier: erp_po_id, project_id
 %%field PurchaseOrderSummary.erp_po_id help: ERP identifier. This value is used to identify, validate, route, calculate, reconcile, approve or report the PurchaseOrderSummary record in the construction enterprise process.
 %%field PurchaseOrderSummary.project_id help: Project. This value is used to identify, validate, route, calculate, reconcile, approve or report the PurchaseOrderSummary record in the construction enterprise process.
 %%field PurchaseOrderSummary.supplier_account_id help: Supplier. This value is used to identify, validate, route, calculate, reconcile, approve or report the PurchaseOrderSummary record in the construction enterprise process.
@@ -3610,6 +3659,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field PurchaseOrderSummary.status help: ERP status. This value is used to identify, validate, route, calculate, reconcile, approve or report the PurchaseOrderSummary record in the construction enterprise process.
 %%entity MaterialDelivery help: Planned and actual delivery to a project site. A new employee should use this record as the controlled source for its process, not as an informal note.
 %%entity MaterialDelivery icon: Contact
+%%entity MaterialDelivery identifier: project_id, purchase_order_id
 %%field MaterialDelivery.project_id help: Project. This value is used to identify, validate, route, calculate, reconcile, approve or report the MaterialDelivery record in the construction enterprise process.
 %%field MaterialDelivery.purchase_order_id help: Purchase order. This value is used to identify, validate, route, calculate, reconcile, approve or report the MaterialDelivery record in the construction enterprise process.
 %%field MaterialDelivery.supplier_account_id help: Supplier. This value is used to identify, validate, route, calculate, reconcile, approve or report the MaterialDelivery record in the construction enterprise process.
@@ -3621,6 +3671,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field MaterialDelivery.status help: Planned through received. This value is used to identify, validate, route, calculate, reconcile, approve or report the MaterialDelivery record in the construction enterprise process.
 %%entity SustainabilityMetric help: Project-period environmental and social metric. A new employee should use this record as the controlled source for its process, not as an informal note.
 %%entity SustainabilityMetric icon: PackageSearch
+%%entity SustainabilityMetric identifier: project_id, period_end
 %%field SustainabilityMetric.project_id help: Project. This value is used to identify, validate, route, calculate, reconcile, approve or report the SustainabilityMetric record in the construction enterprise process.
 %%field SustainabilityMetric.period_end help: Reporting period. This value is used to identify, validate, route, calculate, reconcile, approve or report the SustainabilityMetric record in the construction enterprise process.
 %%field SustainabilityMetric.metric_type help: Carbon, energy, water, waste or social. This value is used to identify, validate, route, calculate, reconcile, approve or report the SustainabilityMetric record in the construction enterprise process.
@@ -3631,6 +3682,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field SustainabilityMetric.assurance_status help: Unverified, reviewed or assured. This value is used to identify, validate, route, calculate, reconcile, approve or report the SustainabilityMetric record in the construction enterprise process.
 %%entity CommunityAccess help: Project-specific external access grant for partner users. A new employee should use this record as the controlled source for its process, not as an informal note.
 %%entity CommunityAccess icon: ShieldCheck
+%%entity CommunityAccess identifier: project_id, external_user_id
 %%field CommunityAccess.project_id help: Project. This value is used to identify, validate, route, calculate, reconcile, approve or report the CommunityAccess record in the construction enterprise process.
 %%field CommunityAccess.external_user_id help: Partner user. This value is used to identify, validate, route, calculate, reconcile, approve or report the CommunityAccess record in the construction enterprise process.
 %%field CommunityAccess.account_id help: Partner account. This value is used to identify, validate, route, calculate, reconcile, approve or report the CommunityAccess record in the construction enterprise process.
@@ -3641,6 +3693,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field CommunityAccess.approved_by_id help: Approver. This value is used to identify, validate, route, calculate, reconcile, approve or report the CommunityAccess record in the construction enterprise process.
 %%entity IntegrationMessage help: Correlation and recovery metadata for critical integrations. A new employee should use this record as the controlled source for its process, not as an informal note.
 %%entity IntegrationMessage icon: BookOpenCheck
+%%entity IntegrationMessage identifier: interface_name
 %%field IntegrationMessage.correlation_id help: End-to-end correlation. This value is used to identify, validate, route, calculate, reconcile, approve or report the IntegrationMessage record in the construction enterprise process.
 %%field IntegrationMessage.interface_name help: Interface. This value is used to identify, validate, route, calculate, reconcile, approve or report the IntegrationMessage record in the construction enterprise process.
 %%field IntegrationMessage.business_key help: Business record key. This value is used to identify, validate, route, calculate, reconcile, approve or report the IntegrationMessage record in the construction enterprise process.
@@ -3652,6 +3705,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field IntegrationMessage.retry_count help: Retries. This value is used to identify, validate, route, calculate, reconcile, approve or report the IntegrationMessage record in the construction enterprise process.
 %%entity DataQualityIssue help: Actionable data-quality exception with stewardship. A new employee should use this record as the controlled source for its process, not as an informal note.
 %%entity DataQualityIssue icon: BadgeCheck
+%%entity DataQualityIssue identifier: record_id, owner_id
 %%field DataQualityIssue.object_name help: Affected object. This value is used to identify, validate, route, calculate, reconcile, approve or report the DataQualityIssue record in the construction enterprise process.
 %%field DataQualityIssue.record_id help: Affected record. This value is used to identify, validate, route, calculate, reconcile, approve or report the DataQualityIssue record in the construction enterprise process.
 %%field DataQualityIssue.rule_code help: Quality rule. This value is used to identify, validate, route, calculate, reconcile, approve or report the DataQualityIssue record in the construction enterprise process.
@@ -3663,6 +3717,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field DataQualityIssue.status help: Open, waived or resolved. This value is used to identify, validate, route, calculate, reconcile, approve or report the DataQualityIssue record in the construction enterprise process.
 %%entity LegalEntity help: Statutory company that owns accounting books and tax obligations. A new employee should use this record as the controlled source for its process, not as an informal note.
 %%entity LegalEntity icon: CircleDollarSign
+%%entity LegalEntity identifier: legal_name
 %%field LegalEntity.legal_name help: Registered name. This value is used to identify, validate, route, calculate, reconcile, approve or report the LegalEntity record in the construction enterprise process.
 %%field LegalEntity.registration_number help: Company registration. This value is used to identify, validate, route, calculate, reconcile, approve or report the LegalEntity record in the construction enterprise process.
 %%field LegalEntity.tax_registration_number help: Primary tax ID. This value is used to identify, validate, route, calculate, reconcile, approve or report the LegalEntity record in the construction enterprise process.
@@ -3681,6 +3736,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field BusinessUnit.status help: Status. This value is used to identify, validate, route, calculate, reconcile, approve or report the BusinessUnit record in the construction enterprise process.
 %%entity FiscalPeriod help: Open and closed accounting period by ledger. A new employee should use this record as the controlled source for its process, not as an informal note.
 %%entity FiscalPeriod icon: PackageSearch
+%%entity FiscalPeriod identifier: fiscal_year, period_number
 %%field FiscalPeriod.fiscal_year help: Fiscal year. This value is used to identify, validate, route, calculate, reconcile, approve or report the FiscalPeriod record in the construction enterprise process.
 %%field FiscalPeriod.period_number help: Period sequence. This value is used to identify, validate, route, calculate, reconcile, approve or report the FiscalPeriod record in the construction enterprise process.
 %%field FiscalPeriod.start_date help: Period start. This value is used to identify, validate, route, calculate, reconcile, approve or report the FiscalPeriod record in the construction enterprise process.
@@ -3701,7 +3757,6 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field Ledger.status help: Status. This value is used to identify, validate, route, calculate, reconcile, approve or report the Ledger record in the construction enterprise process.
 %%entity GLAccount help: Natural account in the chart of accounts. A new employee should use this record as the controlled source for its process, not as an informal note.
 %%entity GLAccount icon: Receipt
-%%field GLAccount.gl_account_id help: Identifier. This value is used to identify, validate, route, calculate, reconcile, approve or report the GLAccount record in the construction enterprise process.
 %%field GLAccount.account_code help: Natural account code. This value is used to identify, validate, route, calculate, reconcile, approve or report the GLAccount record in the construction enterprise process.
 %%field GLAccount.name help: Account name. This value is used to identify, validate, route, calculate, reconcile, approve or report the GLAccount record in the construction enterprise process.
 %%field GLAccount.account_type help: Asset, liability, equity, revenue or expense. This value is used to identify, validate, route, calculate, reconcile, approve or report the GLAccount record in the construction enterprise process.
@@ -3722,6 +3777,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field AccountingDimension.active help: Active flag. This value is used to identify, validate, route, calculate, reconcile, approve or report the AccountingDimension record in the construction enterprise process.
 %%entity JournalEntry help: Balanced accounting document posted to a ledger and period. A new employee should use this record as the controlled source for its process, not as an informal note.
 %%entity JournalEntry icon: HardHat
+%%entity JournalEntry identifier: ledger_id, fiscal_period_id
 %%field JournalEntry.ledger_id help: Ledger. This value is used to identify, validate, route, calculate, reconcile, approve or report the JournalEntry record in the construction enterprise process.
 %%field JournalEntry.fiscal_period_id help: Accounting period. This value is used to identify, validate, route, calculate, reconcile, approve or report the JournalEntry record in the construction enterprise process.
 %%field JournalEntry.journal_number help: Document number. This value is used to identify, validate, route, calculate, reconcile, approve or report the JournalEntry record in the construction enterprise process.
@@ -3735,6 +3791,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%entity JournalLine help: Debit or credit line with dimensional accounting distribution. A new employee should use this record as the controlled source for its process, not as an informal note.
 %%entity JournalLine icon: FileClock
 %%entity JournalLine parent: JournalEntry
+%%entity JournalLine identifier: journal_entry_id, gl_account_id
 %%field JournalLine.journal_entry_id help: Journal header. This value is used to identify, validate, route, calculate, reconcile, approve or report the JournalLine record in the construction enterprise process.
 %%field JournalLine.line_number help: Sequence. This value is used to identify, validate, route, calculate, reconcile, approve or report the JournalLine record in the construction enterprise process.
 %%field JournalLine.gl_account_id help: Natural account. This value is used to identify, validate, route, calculate, reconcile, approve or report the JournalLine record in the construction enterprise process.
@@ -3749,6 +3806,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field JournalLine.source_transaction_id help: Subledger reference. This value is used to identify, validate, route, calculate, reconcile, approve or report the JournalLine record in the construction enterprise process.
 %%entity AccountingRule help: Subledger accounting rule mapping business events to accounts. A new employee should use this record as the controlled source for its process, not as an informal note.
 %%entity AccountingRule icon: Wrench
+%%entity AccountingRule identifier: event_class, event_type
 %%field AccountingRule.event_class help: Invoice, receipt, cost, revenue or asset event. This value is used to identify, validate, route, calculate, reconcile, approve or report the AccountingRule record in the construction enterprise process.
 %%field AccountingRule.event_type help: Specific event. This value is used to identify, validate, route, calculate, reconcile, approve or report the AccountingRule record in the construction enterprise process.
 %%field AccountingRule.debit_account_rule help: Debit derivation. This value is used to identify, validate, route, calculate, reconcile, approve or report the AccountingRule record in the construction enterprise process.
@@ -3758,6 +3816,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field AccountingRule.effective_to help: Effective end. This value is used to identify, validate, route, calculate, reconcile, approve or report the AccountingRule record in the construction enterprise process.
 %%entity BankAccount help: Legal-entity bank account used for receipts and payments. A new employee should use this record as the controlled source for its process, not as an informal note.
 %%entity BankAccount icon: CircleDollarSign
+%%entity BankAccount identifier: legal_entity_id, gl_cash_account_id
 %%field BankAccount.legal_entity_id help: Owner. This value is used to identify, validate, route, calculate, reconcile, approve or report the BankAccount record in the construction enterprise process.
 %%field BankAccount.bank_name help: Bank. This value is used to identify, validate, route, calculate, reconcile, approve or report the BankAccount record in the construction enterprise process.
 %%field BankAccount.masked_account_number help: Masked number. This value is used to identify, validate, route, calculate, reconcile, approve or report the BankAccount record in the construction enterprise process.
@@ -3789,6 +3848,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field Supplier.default_currency help: Transaction currency. This value is used to identify, validate, route, calculate, reconcile, approve or report the Supplier record in the construction enterprise process.
 %%entity PurchaseRequisition help: Internal request for materials, equipment or subcontract services. A new employee should use this record as the controlled source for its process, not as an informal note.
 %%entity PurchaseRequisition icon: ScrollText
+%%entity PurchaseRequisition identifier: project_id, requester_id
 %%field PurchaseRequisition.requisition_number help: Document number. This value is used to identify, validate, route, calculate, reconcile, approve or report the PurchaseRequisition record in the construction enterprise process.
 %%field PurchaseRequisition.project_id help: Project. This value is used to identify, validate, route, calculate, reconcile, approve or report the PurchaseRequisition record in the construction enterprise process.
 %%field PurchaseRequisition.requester_id help: Requester. This value is used to identify, validate, route, calculate, reconcile, approve or report the PurchaseRequisition record in the construction enterprise process.
@@ -3800,6 +3860,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%entity PurchaseRequisitionLine help: Requested item or service and project accounting distribution. A new employee should use this record as the controlled source for its process, not as an informal note.
 %%entity PurchaseRequisitionLine icon: UsersRound
 %%entity PurchaseRequisitionLine parent: PurchaseRequisition
+%%entity PurchaseRequisitionLine identifier: requisition_line_id, purchase_requisition_id
 %%field PurchaseRequisitionLine.requisition_line_id help: Identifier. This value is used to identify, validate, route, calculate, reconcile, approve or report the PurchaseRequisitionLine record in the construction enterprise process.
 %%field PurchaseRequisitionLine.purchase_requisition_id help: Header. This value is used to identify, validate, route, calculate, reconcile, approve or report the PurchaseRequisitionLine record in the construction enterprise process.
 %%field PurchaseRequisitionLine.line_number help: Sequence. This value is used to identify, validate, route, calculate, reconcile, approve or report the PurchaseRequisitionLine record in the construction enterprise process.
@@ -3813,6 +3874,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field PurchaseRequisitionLine.cost_code_id help: Cost code. This value is used to identify, validate, route, calculate, reconcile, approve or report the PurchaseRequisitionLine record in the construction enterprise process.
 %%entity PurchaseOrder help: Legal purchase commitment to a supplier. A new employee should use this record as the controlled source for its process, not as an informal note.
 %%entity PurchaseOrder icon: ClipboardCheck
+%%entity PurchaseOrder identifier: supplier_id, legal_entity_id
 %%field PurchaseOrder.po_number help: Order number. This value is used to identify, validate, route, calculate, reconcile, approve or report the PurchaseOrder record in the construction enterprise process.
 %%field PurchaseOrder.supplier_id help: Supplier. This value is used to identify, validate, route, calculate, reconcile, approve or report the PurchaseOrder record in the construction enterprise process.
 %%field PurchaseOrder.legal_entity_id help: Buying entity. This value is used to identify, validate, route, calculate, reconcile, approve or report the PurchaseOrder record in the construction enterprise process.
@@ -3826,6 +3888,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%entity PurchaseOrderLine help: Committed item, service or subcontract scope line. A new employee should use this record as the controlled source for its process, not as an informal note.
 %%entity PurchaseOrderLine icon: BriefcaseBusiness
 %%entity PurchaseOrderLine parent: PurchaseOrder
+%%entity PurchaseOrderLine identifier: purchase_order_id, item_id
 %%field PurchaseOrderLine.purchase_order_id help: Header. This value is used to identify, validate, route, calculate, reconcile, approve or report the PurchaseOrderLine record in the construction enterprise process.
 %%field PurchaseOrderLine.line_number help: Sequence. This value is used to identify, validate, route, calculate, reconcile, approve or report the PurchaseOrderLine record in the construction enterprise process.
 %%field PurchaseOrderLine.item_id help: Item. This value is used to identify, validate, route, calculate, reconcile, approve or report the PurchaseOrderLine record in the construction enterprise process.
@@ -3839,6 +3902,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field PurchaseOrderLine.retention_percent help: Retention. This value is used to identify, validate, route, calculate, reconcile, approve or report the PurchaseOrderLine record in the construction enterprise process.
 %%entity GoodsReceipt help: Receipt and acceptance of goods or services against an order. A new employee should use this record as the controlled source for its process, not as an informal note.
 %%entity GoodsReceipt icon: UsersRound
+%%entity GoodsReceipt identifier: purchase_order_id, supplier_id
 %%field GoodsReceipt.receipt_number help: Receipt number. This value is used to identify, validate, route, calculate, reconcile, approve or report the GoodsReceipt record in the construction enterprise process.
 %%field GoodsReceipt.purchase_order_id help: Purchase order. This value is used to identify, validate, route, calculate, reconcile, approve or report the GoodsReceipt record in the construction enterprise process.
 %%field GoodsReceipt.supplier_id help: Supplier. This value is used to identify, validate, route, calculate, reconcile, approve or report the GoodsReceipt record in the construction enterprise process.
@@ -3850,6 +3914,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%entity GoodsReceiptLine help: Quantity and valuation received for a purchase-order line. A new employee should use this record as the controlled source for its process, not as an informal note.
 %%entity GoodsReceiptLine icon: Banknote
 %%entity GoodsReceiptLine parent: GoodsReceipt
+%%entity GoodsReceiptLine identifier: goods_receipt_id, item_id
 %%field GoodsReceiptLine.goods_receipt_id help: Receipt. This value is used to identify, validate, route, calculate, reconcile, approve or report the GoodsReceiptLine record in the construction enterprise process.
 %%field GoodsReceiptLine.item_id help: Item. This value is used to identify, validate, route, calculate, reconcile, approve or report the GoodsReceiptLine record in the construction enterprise process.
 %%field GoodsReceiptLine.quantity_received help: Accepted quantity. This value is used to identify, validate, route, calculate, reconcile, approve or report the GoodsReceiptLine record in the construction enterprise process.
@@ -3859,6 +3924,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field GoodsReceiptLine.inspection_status help: Inspection disposition. This value is used to identify, validate, route, calculate, reconcile, approve or report the GoodsReceiptLine record in the construction enterprise process.
 %%entity SupplierInvoice help: Accounts payable invoice or credit memo. A new employee should use this record as the controlled source for its process, not as an informal note.
 %%entity SupplierInvoice icon: BadgeCheck
+%%entity SupplierInvoice identifier: invoice_number
 %%field SupplierInvoice.supplier_id help: Supplier. This value is used to identify, validate, route, calculate, reconcile, approve or report the SupplierInvoice record in the construction enterprise process.
 %%field SupplierInvoice.invoice_number help: Supplier reference. This value is used to identify, validate, route, calculate, reconcile, approve or report the SupplierInvoice record in the construction enterprise process.
 %%field SupplierInvoice.invoice_date help: Invoice date. This value is used to identify, validate, route, calculate, reconcile, approve or report the SupplierInvoice record in the construction enterprise process.
@@ -3874,6 +3940,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%entity SupplierInvoiceLine help: Invoice line and project cost distribution. A new employee should use this record as the controlled source for its process, not as an informal note.
 %%entity SupplierInvoiceLine icon: HardHat
 %%entity SupplierInvoiceLine parent: SupplierInvoice
+%%entity SupplierInvoiceLine identifier: supplier_invoice_id, project_id
 %%field SupplierInvoiceLine.supplier_invoice_id help: Invoice. This value is used to identify, validate, route, calculate, reconcile, approve or report the SupplierInvoiceLine record in the construction enterprise process.
 %%field SupplierInvoiceLine.description help: Charge. This value is used to identify, validate, route, calculate, reconcile, approve or report the SupplierInvoiceLine record in the construction enterprise process.
 %%field SupplierInvoiceLine.quantity help: Invoiced quantity. This value is used to identify, validate, route, calculate, reconcile, approve or report the SupplierInvoiceLine record in the construction enterprise process.
@@ -3885,6 +3952,8 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field SupplierInvoiceLine.cost_code_id help: Cost code. This value is used to identify, validate, route, calculate, reconcile, approve or report the SupplierInvoiceLine record in the construction enterprise process.
 %%entity SupplierPayment help: Payment to supplier with invoice applications. A new employee should use this record as the controlled source for its process, not as an informal note.
 %%entity SupplierPayment icon: HardHat
+%%entity SupplierPayment parent: Supplier
+%%entity SupplierPayment identifier: supplier_id, bank_account_id
 %%field SupplierPayment.payment_number help: Payment document. This value is used to identify, validate, route, calculate, reconcile, approve or report the SupplierPayment record in the construction enterprise process.
 %%field SupplierPayment.supplier_id help: Payee. This value is used to identify, validate, route, calculate, reconcile, approve or report the SupplierPayment record in the construction enterprise process.
 %%field SupplierPayment.bank_account_id help: Paying account. This value is used to identify, validate, route, calculate, reconcile, approve or report the SupplierPayment record in the construction enterprise process.
@@ -3904,6 +3973,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field Customer.credit_status help: Active, hold or blocked. This value is used to identify, validate, route, calculate, reconcile, approve or report the Customer record in the construction enterprise process.
 %%entity CustomerContract help: Billable client contract and revenue terms. A new employee should use this record as the controlled source for its process, not as an informal note.
 %%entity CustomerContract icon: PackageSearch
+%%entity CustomerContract identifier: project_id, customer_id
 %%field CustomerContract.project_id help: Project. This value is used to identify, validate, route, calculate, reconcile, approve or report the CustomerContract record in the construction enterprise process.
 %%field CustomerContract.customer_id help: Customer. This value is used to identify, validate, route, calculate, reconcile, approve or report the CustomerContract record in the construction enterprise process.
 %%field CustomerContract.contract_number help: Contract ID. This value is used to identify, validate, route, calculate, reconcile, approve or report the CustomerContract record in the construction enterprise process.
@@ -3917,6 +3987,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%entity ScheduleOfValuesLine help: Contract value allocation used for progress billing. A new employee should use this record as the controlled source for its process, not as an informal note.
 %%entity ScheduleOfValuesLine icon: ClipboardCheck
 %%entity ScheduleOfValuesLine parent: CustomerContract
+%%entity ScheduleOfValuesLine identifier: customer_contract_id, wbs_node_id
 %%field ScheduleOfValuesLine.customer_contract_id help: Contract. This value is used to identify, validate, route, calculate, reconcile, approve or report the ScheduleOfValuesLine record in the construction enterprise process.
 %%field ScheduleOfValuesLine.line_number help: SOV code. This value is used to identify, validate, route, calculate, reconcile, approve or report the ScheduleOfValuesLine record in the construction enterprise process.
 %%field ScheduleOfValuesLine.description help: Billable scope. This value is used to identify, validate, route, calculate, reconcile, approve or report the ScheduleOfValuesLine record in the construction enterprise process.
@@ -3928,6 +3999,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field ScheduleOfValuesLine.retention_percent help: Line retention. This value is used to identify, validate, route, calculate, reconcile, approve or report the ScheduleOfValuesLine record in the construction enterprise process.
 %%entity CustomerInvoice help: Accounts receivable progress invoice, milestone invoice or credit memo. A new employee should use this record as the controlled source for its process, not as an informal note.
 %%entity CustomerInvoice icon: ChartNoAxesCombined
+%%entity CustomerInvoice identifier: customer_id, customer_contract_id
 %%field CustomerInvoice.invoice_number help: Invoice number. This value is used to identify, validate, route, calculate, reconcile, approve or report the CustomerInvoice record in the construction enterprise process.
 %%field CustomerInvoice.customer_id help: Customer. This value is used to identify, validate, route, calculate, reconcile, approve or report the CustomerInvoice record in the construction enterprise process.
 %%field CustomerInvoice.customer_contract_id help: Contract. This value is used to identify, validate, route, calculate, reconcile, approve or report the CustomerInvoice record in the construction enterprise process.
@@ -3943,6 +4015,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%entity CustomerInvoiceLine help: Billable line mapped to SOV, project, revenue and tax. A new employee should use this record as the controlled source for its process, not as an informal note.
 %%entity CustomerInvoiceLine icon: ShieldCheck
 %%entity CustomerInvoiceLine parent: CustomerInvoice
+%%entity CustomerInvoiceLine identifier: customer_invoice_id, revenue_account_id
 %%field CustomerInvoiceLine.customer_invoice_id help: Invoice. This value is used to identify, validate, route, calculate, reconcile, approve or report the CustomerInvoiceLine record in the construction enterprise process.
 %%field CustomerInvoiceLine.description help: Billing description. This value is used to identify, validate, route, calculate, reconcile, approve or report the CustomerInvoiceLine record in the construction enterprise process.
 %%field CustomerInvoiceLine.quantity help: Quantity. This value is used to identify, validate, route, calculate, reconcile, approve or report the CustomerInvoiceLine record in the construction enterprise process.
@@ -3954,6 +4027,8 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field CustomerInvoiceLine.wbs_node_id help: WBS. This value is used to identify, validate, route, calculate, reconcile, approve or report the CustomerInvoiceLine record in the construction enterprise process.
 %%entity CustomerReceipt help: Cash receipt and invoice application. A new employee should use this record as the controlled source for its process, not as an informal note.
 %%entity CustomerReceipt icon: Banknote
+%%entity CustomerReceipt parent: Customer
+%%entity CustomerReceipt identifier: customer_id, bank_account_id
 %%field CustomerReceipt.receipt_number help: Receipt number. This value is used to identify, validate, route, calculate, reconcile, approve or report the CustomerReceipt record in the construction enterprise process.
 %%field CustomerReceipt.customer_id help: Payer. This value is used to identify, validate, route, calculate, reconcile, approve or report the CustomerReceipt record in the construction enterprise process.
 %%field CustomerReceipt.bank_account_id help: Receiving bank. This value is used to identify, validate, route, calculate, reconcile, approve or report the CustomerReceipt record in the construction enterprise process.
@@ -3964,6 +4039,8 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field CustomerReceipt.status help: Unapplied, applied, cleared or reversed. This value is used to identify, validate, route, calculate, reconcile, approve or report the CustomerReceipt record in the construction enterprise process.
 %%entity ProjectCostTransaction help: Atomic cost transaction posted to project, WBS and cost code. A new employee should use this record as the controlled source for its process, not as an informal note.
 %%entity ProjectCostTransaction icon: BadgeCheck
+%%entity ProjectCostTransaction parent: Project
+%%entity ProjectCostTransaction identifier: project_id, wbs_node_id
 %%field ProjectCostTransaction.project_id help: Project. This value is used to identify, validate, route, calculate, reconcile, approve or report the ProjectCostTransaction record in the construction enterprise process.
 %%field ProjectCostTransaction.wbs_node_id help: Work package. This value is used to identify, validate, route, calculate, reconcile, approve or report the ProjectCostTransaction record in the construction enterprise process.
 %%field ProjectCostTransaction.cost_code_id help: Cost classification. This value is used to identify, validate, route, calculate, reconcile, approve or report the ProjectCostTransaction record in the construction enterprise process.
@@ -3981,6 +4058,8 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field ProjectCostTransaction.journal_line_id help: GL posting. This value is used to identify, validate, route, calculate, reconcile, approve or report the ProjectCostTransaction record in the construction enterprise process.
 %%entity ProjectCostLedgerBalance help: Period balance by project, WBS, cost code and cost type. A new employee should use this record as the controlled source for its process, not as an informal note.
 %%entity ProjectCostLedgerBalance icon: ShieldCheck
+%%entity ProjectCostLedgerBalance parent: Project
+%%entity ProjectCostLedgerBalance identifier: project_cost_balance_id, project_id
 %%field ProjectCostLedgerBalance.project_cost_balance_id help: Identifier. This value is used to identify, validate, route, calculate, reconcile, approve or report the ProjectCostLedgerBalance record in the construction enterprise process.
 %%field ProjectCostLedgerBalance.project_id help: Project. This value is used to identify, validate, route, calculate, reconcile, approve or report the ProjectCostLedgerBalance record in the construction enterprise process.
 %%field ProjectCostLedgerBalance.fiscal_period_id help: Period. This value is used to identify, validate, route, calculate, reconcile, approve or report the ProjectCostLedgerBalance record in the construction enterprise process.
@@ -3996,6 +4075,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field ProjectCostLedgerBalance.forecast_to_complete help: Remaining forecast. This value is used to identify, validate, route, calculate, reconcile, approve or report the ProjectCostLedgerBalance record in the construction enterprise process.
 %%entity CostCommitment help: Current obligation from purchase orders and subcontracts. A new employee should use this record as the controlled source for its process, not as an informal note.
 %%entity CostCommitment icon: Truck
+%%entity CostCommitment identifier: project_id, wbs_node_id
 %%field CostCommitment.project_id help: Project. This value is used to identify, validate, route, calculate, reconcile, approve or report the CostCommitment record in the construction enterprise process.
 %%field CostCommitment.wbs_node_id help: WBS. This value is used to identify, validate, route, calculate, reconcile, approve or report the CostCommitment record in the construction enterprise process.
 %%field CostCommitment.cost_code_id help: Cost code. This value is used to identify, validate, route, calculate, reconcile, approve or report the CostCommitment record in the construction enterprise process.
@@ -4009,6 +4089,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field CostCommitment.status help: Open, complete or cancelled. This value is used to identify, validate, route, calculate, reconcile, approve or report the CostCommitment record in the construction enterprise process.
 %%entity CostAccrual help: Estimated incurred cost not yet invoiced or posted. A new employee should use this record as the controlled source for its process, not as an informal note.
 %%entity CostAccrual icon: Milestone
+%%entity CostAccrual identifier: project_id, fiscal_period_id
 %%field CostAccrual.project_id help: Project. This value is used to identify, validate, route, calculate, reconcile, approve or report the CostAccrual record in the construction enterprise process.
 %%field CostAccrual.fiscal_period_id help: Accrual period. This value is used to identify, validate, route, calculate, reconcile, approve or report the CostAccrual record in the construction enterprise process.
 %%field CostAccrual.wbs_node_id help: WBS. This value is used to identify, validate, route, calculate, reconcile, approve or report the CostAccrual record in the construction enterprise process.
@@ -4020,6 +4101,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field CostAccrual.status help: Draft, approved, posted or reversed. This value is used to identify, validate, route, calculate, reconcile, approve or report the CostAccrual record in the construction enterprise process.
 %%entity ProjectBudgetVersion help: Approved original, current and forecast budget version. A new employee should use this record as the controlled source for its process, not as an informal note.
 %%entity ProjectBudgetVersion icon: CircleDollarSign
+%%entity ProjectBudgetVersion identifier: project_id, version_number
 %%field ProjectBudgetVersion.project_budget_version_id help: Identifier. This value is used to identify, validate, route, calculate, reconcile, approve or report the ProjectBudgetVersion record in the construction enterprise process.
 %%field ProjectBudgetVersion.project_id help: Project. This value is used to identify, validate, route, calculate, reconcile, approve or report the ProjectBudgetVersion record in the construction enterprise process.
 %%field ProjectBudgetVersion.version_number help: Version. This value is used to identify, validate, route, calculate, reconcile, approve or report the ProjectBudgetVersion record in the construction enterprise process.
@@ -4031,6 +4113,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%entity ProjectBudgetLine help: Budget amount by WBS, cost code, period and cost type. A new employee should use this record as the controlled source for its process, not as an informal note.
 %%entity ProjectBudgetLine icon: CircleDollarSign
 %%entity ProjectBudgetLine parent: ProjectBudgetVersion
+%%entity ProjectBudgetLine identifier: budget_line_id, project_budget_version_id
 %%field ProjectBudgetLine.budget_line_id help: Identifier. This value is used to identify, validate, route, calculate, reconcile, approve or report the ProjectBudgetLine record in the construction enterprise process.
 %%field ProjectBudgetLine.project_budget_version_id help: Budget version. This value is used to identify, validate, route, calculate, reconcile, approve or report the ProjectBudgetLine record in the construction enterprise process.
 %%field ProjectBudgetLine.wbs_node_id help: WBS. This value is used to identify, validate, route, calculate, reconcile, approve or report the ProjectBudgetLine record in the construction enterprise process.
@@ -4043,6 +4126,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field ProjectBudgetLine.contingency_flag help: Contingency classification. This value is used to identify, validate, route, calculate, reconcile, approve or report the ProjectBudgetLine record in the construction enterprise process.
 %%entity ForecastVersion help: Time-phased cost and revenue forecast snapshot. A new employee should use this record as the controlled source for its process, not as an informal note.
 %%entity ForecastVersion icon: BookOpenCheck
+%%entity ForecastVersion identifier: project_id, forecast_date
 %%field ForecastVersion.project_id help: Project. This value is used to identify, validate, route, calculate, reconcile, approve or report the ForecastVersion record in the construction enterprise process.
 %%field ForecastVersion.forecast_date help: As-of date. This value is used to identify, validate, route, calculate, reconcile, approve or report the ForecastVersion record in the construction enterprise process.
 %%field ForecastVersion.version_number help: Version. This value is used to identify, validate, route, calculate, reconcile, approve or report the ForecastVersion record in the construction enterprise process.
@@ -4053,6 +4137,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%entity ForecastLine help: Estimate to complete and at completion by control account. A new employee should use this record as the controlled source for its process, not as an informal note.
 %%entity ForecastLine icon: BookOpenCheck
 %%entity ForecastLine parent: ForecastVersion
+%%entity ForecastLine identifier: forecast_version_id, wbs_node_id
 %%field ForecastLine.forecast_version_id help: Forecast. This value is used to identify, validate, route, calculate, reconcile, approve or report the ForecastLine record in the construction enterprise process.
 %%field ForecastLine.wbs_node_id help: WBS. This value is used to identify, validate, route, calculate, reconcile, approve or report the ForecastLine record in the construction enterprise process.
 %%field ForecastLine.cost_code_id help: Cost code. This value is used to identify, validate, route, calculate, reconcile, approve or report the ForecastLine record in the construction enterprise process.
@@ -4065,6 +4150,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field ForecastLine.forecast_narrative help: Basis and risks. This value is used to identify, validate, route, calculate, reconcile, approve or report the ForecastLine record in the construction enterprise process.
 %%entity RevenueRecognitionEvent help: Period recognition of contract revenue and margin. A new employee should use this record as the controlled source for its process, not as an informal note.
 %%entity RevenueRecognitionEvent icon: CircleDollarSign
+%%entity RevenueRecognitionEvent identifier: revenue_event_id, customer_contract_id
 %%field RevenueRecognitionEvent.revenue_event_id help: Identifier. This value is used to identify, validate, route, calculate, reconcile, approve or report the RevenueRecognitionEvent record in the construction enterprise process.
 %%field RevenueRecognitionEvent.customer_contract_id help: Contract. This value is used to identify, validate, route, calculate, reconcile, approve or report the RevenueRecognitionEvent record in the construction enterprise process.
 %%field RevenueRecognitionEvent.project_id help: Project. This value is used to identify, validate, route, calculate, reconcile, approve or report the RevenueRecognitionEvent record in the construction enterprise process.
@@ -4079,6 +4165,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field RevenueRecognitionEvent.status help: Calculated, reviewed or posted. This value is used to identify, validate, route, calculate, reconcile, approve or report the RevenueRecognitionEvent record in the construction enterprise process.
 %%entity Timesheet help: Worker time submission for project, payroll and cost. A new employee should use this record as the controlled source for its process, not as an informal note.
 %%entity Timesheet icon: HardHat
+%%entity Timesheet identifier: worker_id, week_ending_date
 %%field Timesheet.worker_id help: Worker. This value is used to identify, validate, route, calculate, reconcile, approve or report the Timesheet record in the construction enterprise process.
 %%field Timesheet.week_ending_date help: Time period. This value is used to identify, validate, route, calculate, reconcile, approve or report the Timesheet record in the construction enterprise process.
 %%field Timesheet.status help: Draft, submitted, approved, rejected or processed. This value is used to identify, validate, route, calculate, reconcile, approve or report the Timesheet record in the construction enterprise process.
@@ -4088,6 +4175,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%entity TimesheetLine help: Daily hours charged to project and pay code. A new employee should use this record as the controlled source for its process, not as an informal note.
 %%entity TimesheetLine icon: FileCheck2
 %%entity TimesheetLine parent: Timesheet
+%%entity TimesheetLine identifier: timesheet_id, project_id
 %%field TimesheetLine.timesheet_id help: Timesheet. This value is used to identify, validate, route, calculate, reconcile, approve or report the TimesheetLine record in the construction enterprise process.
 %%field TimesheetLine.work_date help: Work date. This value is used to identify, validate, route, calculate, reconcile, approve or report the TimesheetLine record in the construction enterprise process.
 %%field TimesheetLine.project_id help: Project. This value is used to identify, validate, route, calculate, reconcile, approve or report the TimesheetLine record in the construction enterprise process.
@@ -4100,6 +4188,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field TimesheetLine.billable help: Billable indicator. This value is used to identify, validate, route, calculate, reconcile, approve or report the TimesheetLine record in the construction enterprise process.
 %%entity ExpenseReport help: Employee reimbursable and corporate-card expenses. A new employee should use this record as the controlled source for its process, not as an informal note.
 %%entity ExpenseReport icon: Receipt
+%%entity ExpenseReport identifier: report_number
 %%field ExpenseReport.worker_id help: Employee. This value is used to identify, validate, route, calculate, reconcile, approve or report the ExpenseReport record in the construction enterprise process.
 %%field ExpenseReport.report_number help: Report ID. This value is used to identify, validate, route, calculate, reconcile, approve or report the ExpenseReport record in the construction enterprise process.
 %%field ExpenseReport.report_date help: Report date. This value is used to identify, validate, route, calculate, reconcile, approve or report the ExpenseReport record in the construction enterprise process.
@@ -4110,6 +4199,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%entity ExpenseLine help: Expense item distributed to project cost or overhead. A new employee should use this record as the controlled source for its process, not as an informal note.
 %%entity ExpenseLine icon: Landmark
 %%entity ExpenseLine parent: ExpenseReport
+%%entity ExpenseLine identifier: expense_report_id, project_id
 %%field ExpenseLine.expense_report_id help: Header. This value is used to identify, validate, route, calculate, reconcile, approve or report the ExpenseLine record in the construction enterprise process.
 %%field ExpenseLine.expense_date help: Date. This value is used to identify, validate, route, calculate, reconcile, approve or report the ExpenseLine record in the construction enterprise process.
 %%field ExpenseLine.expense_type help: Travel, lodging, meal, mileage or other. This value is used to identify, validate, route, calculate, reconcile, approve or report the ExpenseLine record in the construction enterprise process.
@@ -4122,6 +4212,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field ExpenseLine.receipt_document_id help: Evidence. This value is used to identify, validate, route, calculate, reconcile, approve or report the ExpenseLine record in the construction enterprise process.
 %%entity Item help: Stocked material, consumable, spare or service item. A new employee should use this record as the controlled source for its process, not as an informal note.
 %%entity Item icon: UsersRound
+%%entity Item parent: InventoryAccount
 %%field Item.item_code help: Item code. This value is used to identify, validate, route, calculate, reconcile, approve or report the Item record in the construction enterprise process.
 %%field Item.description help: Description. This value is used to identify, validate, route, calculate, reconcile, approve or report the Item record in the construction enterprise process.
 %%field Item.item_type help: Stock, expense, asset, service or subcontract. This value is used to identify, validate, route, calculate, reconcile, approve or report the Item record in the construction enterprise process.
@@ -4143,6 +4234,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field Warehouse.status help: Status. This value is used to identify, validate, route, calculate, reconcile, approve or report the Warehouse record in the construction enterprise process.
 %%entity InventoryTransaction help: Receipt, issue, transfer, return or adjustment of inventory. A new employee should use this record as the controlled source for its process, not as an informal note.
 %%entity InventoryTransaction icon: ScrollText
+%%entity InventoryTransaction identifier: item_id, from_warehouse_id
 %%field InventoryTransaction.transaction_number help: Document number. This value is used to identify, validate, route, calculate, reconcile, approve or report the InventoryTransaction record in the construction enterprise process.
 %%field InventoryTransaction.transaction_type help: Receipt, issue, transfer, return or adjustment. This value is used to identify, validate, route, calculate, reconcile, approve or report the InventoryTransaction record in the construction enterprise process.
 %%field InventoryTransaction.transaction_date help: Transaction time. This value is used to identify, validate, route, calculate, reconcile, approve or report the InventoryTransaction record in the construction enterprise process.
@@ -4157,6 +4249,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field InventoryTransaction.journal_line_id help: GL link. This value is used to identify, validate, route, calculate, reconcile, approve or report the InventoryTransaction record in the construction enterprise process.
 %%entity FixedAsset help: Capital asset subject to capitalization and depreciation. A new employee should use this record as the controlled source for its process, not as an informal note.
 %%entity FixedAsset icon: Milestone
+%%entity FixedAsset identifier: legal_entity_id, project_id
 %%field FixedAsset.asset_number help: Asset number. This value is used to identify, validate, route, calculate, reconcile, approve or report the FixedAsset record in the construction enterprise process.
 %%field FixedAsset.asset_category help: Plant, vehicle, building, IT or other. This value is used to identify, validate, route, calculate, reconcile, approve or report the FixedAsset record in the construction enterprise process.
 %%field FixedAsset.legal_entity_id help: Owner. This value is used to identify, validate, route, calculate, reconcile, approve or report the FixedAsset record in the construction enterprise process.
@@ -4170,6 +4263,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field FixedAsset.status help: CIP, active, impaired, disposed or retired. This value is used to identify, validate, route, calculate, reconcile, approve or report the FixedAsset record in the construction enterprise process.
 %%entity EquipmentUsage help: Metered project usage driving cost allocation and maintenance. A new employee should use this record as the controlled source for its process, not as an informal note.
 %%entity EquipmentUsage icon: FileCheck2
+%%entity EquipmentUsage identifier: fixed_asset_id, project_id
 %%field EquipmentUsage.fixed_asset_id help: Equipment. This value is used to identify, validate, route, calculate, reconcile, approve or report the EquipmentUsage record in the construction enterprise process.
 %%field EquipmentUsage.project_id help: Project. This value is used to identify, validate, route, calculate, reconcile, approve or report the EquipmentUsage record in the construction enterprise process.
 %%field EquipmentUsage.wbs_node_id help: WBS. This value is used to identify, validate, route, calculate, reconcile, approve or report the EquipmentUsage record in the construction enterprise process.
@@ -4193,6 +4287,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field TaxCode.effective_to help: Effective end. This value is used to identify, validate, route, calculate, reconcile, approve or report the TaxCode record in the construction enterprise process.
 %%entity IntercompanyTransaction help: Cross-legal-entity project charge, service or asset transfer. A new employee should use this record as the controlled source for its process, not as an informal note.
 %%entity IntercompanyTransaction icon: Handshake
+%%entity IntercompanyTransaction identifier: provider_legal_entity_id, receiver_legal_entity_id
 %%field IntercompanyTransaction.provider_legal_entity_id help: Provider. This value is used to identify, validate, route, calculate, reconcile, approve or report the IntercompanyTransaction record in the construction enterprise process.
 %%field IntercompanyTransaction.receiver_legal_entity_id help: Receiver. This value is used to identify, validate, route, calculate, reconcile, approve or report the IntercompanyTransaction record in the construction enterprise process.
 %%field IntercompanyTransaction.project_id help: Project. This value is used to identify, validate, route, calculate, reconcile, approve or report the IntercompanyTransaction record in the construction enterprise process.
@@ -4744,7 +4839,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%section entity: FiscalPeriod; name: Operational details; help: Capture the operational, financial and control values needed to complete, reconcile and report this record.; rows: gl_status, ap_status | ar_status, project_cost_status
 %%section entity: Ledger; name: Identity and scope; help: Capture the references and values that identify this record and place it in the correct enterprise context.; rows: legal_entity_id, name | ledger_type, currency_code
 %%section entity: Ledger; name: Operational details; help: Capture the operational, financial and control values needed to complete, reconcile and report this record.; rows: accounting_standard, chart_of_accounts_id | fiscal_calendar_id
-%%section entity: GLAccount; name: Identity and scope; help: Capture the references and values that identify this record and place it in the correct enterprise context.; rows: gl_account_id, account_code | name, account_type | parent_account_id
+%%section entity: GLAccount; name: Identity and scope; help: Capture the references and values that identify this record and place it in the correct enterprise context.; rows: account_code | name, account_type | parent_account_id
 %%section entity: GLAccount; name: Operational details; help: Capture the operational, financial and control values needed to complete, reconcile and report this record.; rows: normal_balance, reconciliation_required | posting_allowed, active_from | active_to
 %%section entity: AccountingDimension; name: Identity and scope; help: Capture the references and values that identify this record and place it in the correct enterprise context.; rows: dimension_id, dimension_type | code, name
 %%section entity: AccountingDimension; name: Operational details; help: Capture the operational, financial and control values needed to complete, reconcile and report this record.; rows: parent_dimension_id, legal_entity_id | active
@@ -5493,17 +5588,17 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%rbac role:system_administrator|data_steward on WorkType.create
 %%rbac role:system_administrator|data_steward on WorkType.update
 
-%%category name: Party And Ecosystem; description: Party and ecosystem records used to run and govern the construction enterprise.; icon: Layers3; color: #1f4e78; entities: Account, Contact, ProjectStakeholder
-%%category name: Business Development; description: Business development records used to run and govern the construction enterprise.; icon: Layers3; color: #1f4e78; entities: Lead, Opportunity, PursuitGate, Competitor, OpportunityCompetitor
-%%category name: Preconstruction And Bid; description: Preconstruction and bid records used to run and govern the construction enterprise.; icon: Layers3; color: #1f4e78; entities: RFP, Bid, Estimate, BidPackage, InvitationToBid
+%%category name: Party And Ecosystem; description: Party and ecosystem records used to run and govern the construction enterprise.; icon: Layers3; color: #1f4e78; entities: Account, Contact
+%%category name: Business Development; description: Business development records used to run and govern the construction enterprise.; icon: Layers3; color: #1f4e78; entities: Lead, Opportunity, PursuitGate, Competitor
+%%category name: Preconstruction And Bid; description: Preconstruction and bid records used to run and govern the construction enterprise.; icon: Layers3; color: #1f4e78; entities: RFP, Bid, Estimate, InvitationToBid
 %%category name: Supply Chain; description: Supply chain records used to run and govern the construction enterprise.; icon: Layers3; color: #1f4e78; entities: SubcontractorQualification, Trade, SupplierPerformance
-%%category name: Commercial And Contract; description: Commercial and contract records used to run and govern the construction enterprise.; icon: Layers3; color: #1f4e78; entities: Contract, ContractObligation, ChangeEvent, ChangeOrder, PaymentApplication
-%%category name: Project Controls; description: Project controls records used to run and govern the construction enterprise.; icon: Layers3; color: #1f4e78; entities: Project, ProjectSite, WBSNode, CostCode, ProjectBudget, ScheduleMilestone, Risk, Issue, ActionItem
-%%category name: Field Execution; description: Field execution records used to run and govern the construction enterprise.; icon: Layers3; color: #1f4e78; entities: DailyLog, ProgressEntry
-%%category name: Design And Document Control; description: Design and document control records used to run and govern the construction enterprise.; icon: Layers3; color: #1f4e78; entities: RFI, Submittal, DocumentRegister, Transmittal, TransmittalItem
-%%category name: Quality; description: Quality records used to run and govern the construction enterprise.; icon: Layers3; color: #1f4e78; entities: Inspection, ChecklistTemplate, Nonconformance, PunchItem
+%%category name: Commercial And Contract; description: Commercial and contract records used to run and govern the construction enterprise.; icon: Layers3; color: #1f4e78; entities: Contract, ChangeEvent, ChangeOrder, PaymentApplication
+%%category name: Project Controls; description: Project controls records used to run and govern the construction enterprise.; icon: Layers3; color: #1f4e78; entities: Project, WBSNode, CostCode, ProjectBudget, ScheduleMilestone, Risk, Issue
+%%category name: Field Execution; description: Field execution records used to run and govern the construction enterprise.; icon: Layers3; color: #1f4e78; entities: DailyLog
+%%category name: Design And Document Control; description: Design and document control records used to run and govern the construction enterprise.; icon: Layers3; color: #1f4e78; entities: RFI, Submittal, DocumentRegister, Transmittal
+%%category name: Quality; description: Quality records used to run and govern the construction enterprise.; icon: Layers3; color: #1f4e78; entities: Inspection, ChecklistTemplate, Nonconformance
 %%category name: Health Safety Environment; description: Health safety environment records used to run and govern the construction enterprise.; icon: Layers3; color: #1f4e78; entities: SafetyIncident, SafetyObservation, PermitToWork
-%%category name: Workforce And Equipment; description: Workforce and equipment records used to run and govern the construction enterprise.; icon: Layers3; color: #1f4e78; entities: Resource, Skill, ResourceSkill, Asset
+%%category name: Workforce And Equipment; description: Workforce and equipment records used to run and govern the construction enterprise.; icon: Layers3; color: #1f4e78; entities: Resource, Skill, Asset
 %%category name: Field Service And Warranty; description: Field service and warranty records used to run and govern the construction enterprise.; icon: Layers3; color: #1f4e78; entities: WorkOrder, ServiceAppointment, Case, Warranty
 %%category name: Commissioning And Handover; description: Commissioning and handover records used to run and govern the construction enterprise.; icon: Layers3; color: #1f4e78; entities: CommissioningSystem, CommissioningTest, HandoverPackage, TrainingRecord
 %%category name: Procurement And Logistics; description: Procurement and logistics records used to run and govern the construction enterprise.; icon: Layers3; color: #1f4e78; entities: ProcurementRequest, PurchaseOrderSummary, MaterialDelivery
@@ -5513,17 +5608,17 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%category name: Enterprise Structure And Finance; description: Enterprise structure and finance records used to run and govern the construction enterprise.; icon: Layers3; color: #1f4e78; entities: LegalEntity, BusinessUnit, FiscalPeriod, Ledger, GLAccount, AccountingDimension
 %%category name: General Ledger And Close; description: General ledger and close records used to run and govern the construction enterprise.; icon: Layers3; color: #1f4e78; entities: JournalEntry, AccountingRule, CloseTask
 %%category name: Cash And Treasury; description: Cash and treasury records used to run and govern the construction enterprise.; icon: Layers3; color: #1f4e78; entities: BankAccount
-%%category name: Procure To Pay; description: Procure to pay records used to run and govern the construction enterprise.; icon: Layers3; color: #1f4e78; entities: Supplier, PurchaseRequisition, PurchaseOrder, GoodsReceipt, SupplierInvoice, SupplierPayment
-%%category name: Order To Cash; description: Order to cash records used to run and govern the construction enterprise.; icon: Layers3; color: #1f4e78; entities: Customer, CustomerContract, CustomerInvoice, CustomerReceipt
-%%category name: Project Cost Ledger; description: Project cost ledger records used to run and govern the construction enterprise.; icon: Layers3; color: #1f4e78; entities: ProjectCostTransaction, ProjectCostLedgerBalance, CostCommitment, CostAccrual, ProjectBudgetVersion, ForecastVersion
+%%category name: Procure To Pay; description: Procure to pay records used to run and govern the construction enterprise.; icon: Layers3; color: #1f4e78; entities: Supplier, PurchaseRequisition, PurchaseOrder, GoodsReceipt, SupplierInvoice
+%%category name: Order To Cash; description: Order to cash records used to run and govern the construction enterprise.; icon: Layers3; color: #1f4e78; entities: Customer, CustomerContract, CustomerInvoice
+%%category name: Project Cost Ledger; description: Project cost ledger records used to run and govern the construction enterprise.; icon: Layers3; color: #1f4e78; entities: CostCommitment, CostAccrual, ProjectBudgetVersion, ForecastVersion
 %%category name: Revenue And Profitability; description: Revenue and profitability records used to run and govern the construction enterprise.; icon: Layers3; color: #1f4e78; entities: RevenueRecognitionEvent
 %%category name: Labor Payroll And Expenses; description: Labor payroll and expenses records used to run and govern the construction enterprise.; icon: Layers3; color: #1f4e78; entities: Timesheet, ExpenseReport
-%%category name: Inventory And Materials; description: Inventory and materials records used to run and govern the construction enterprise.; icon: Layers3; color: #1f4e78; entities: Item, Warehouse, InventoryTransaction
+%%category name: Inventory And Materials; description: Inventory and materials records used to run and govern the construction enterprise.; icon: Layers3; color: #1f4e78; entities: Warehouse, InventoryTransaction
 %%category name: Equipment And Fixed Assets; description: Equipment and fixed assets records used to run and govern the construction enterprise.; icon: Layers3; color: #1f4e78; entities: FixedAsset, EquipmentUsage
 %%category name: Tax And Compliance; description: Tax and compliance records used to run and govern the construction enterprise.; icon: Layers3; color: #1f4e78; entities: TaxCode
 %%category name: Intercompany; description: Intercompany records used to run and govern the construction enterprise.; icon: Layers3; color: #1f4e78; entities: IntercompanyTransaction
 %%category name: Reference Data; description: Reference data records used to run and govern the construction enterprise.; icon: Layers3; color: #1f4e78; entities: Approver, AssignedTo, AssignedToAccount, BidderAccount, BudgetLine, CertificateFile, ChartOfAccounts, ClientAccount, ContentDocument, Correlation, CostCenter, DependencyTask, Dimension, Employee, EmployerAccount, Entitlement, ErpPo, ErpRequisition, EvidenceDocument, EvidenceFile, ExpenseAccount, ExternalActivity, ExternalUser, FiscalCalendar, FromWarehouse, GlCashAccount, InputAccount, InventoryAccount, Location, MatchedTransaction, Operator, OperatorResource, OutputAccount, Parent, ParentAccount, ParentBusinessUnit, ParentCode, ParentDimension, ParentNode, ParentRecord, ParentSystem, ParentTrade, Party, PaymentTerms, PoLine, ProcedureDocument, Product, ProjectCostBalance, ProjectManager, ProviderAccount, ProviderLegalEntity, RaisedByAccount, ReceiptDocument, ReceiptLine, ReceiverLegalEntity, RecipientAccount, Record, Requester, RequisitionLine, ResponsibleAccount, ResponsibleContractor, ResponsibleParty, ResponsibleUser, RevenueAccount, RevenueEvent, ReversalJournal, ServiceTerritory, SourceLine, SourceRecord, SourceTransaction, SovLine, StatementLine, SupplierAccount, TaxProfile, ToWarehouse, WitnessAccount, WorkType
-%%category name: Executive Leadership Dashboard; description: Executive portfolio, profitability, risk and delivery overview.; icon: LayoutDashboard; color: #0f766e; entities: Project, ProjectCostLedgerBalance, ForecastVersion, Risk, SafetyIncident, CustomerInvoice
+%%category name: Executive Leadership Dashboard; description: Executive portfolio, profitability, risk and delivery overview.; icon: LayoutDashboard; color: #0f766e; entities: Project, ForecastVersion, Risk, SafetyIncident, CustomerInvoice
 %%rbac role:executive on Project.read
 %%rbac role:executive on ProjectCostLedgerBalance.read
 %%rbac role:executive on ForecastVersion.read
@@ -5537,7 +5632,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%rbac role:finance_controller on RevenueRecognitionEvent.read
 %%rbac role:finance_controller on CostAccrual.read
 %%rbac role:finance_controller on ForecastVersion.read
-%%category name: Project Director Dashboard; description: Project delivery, schedule, cost, risk and action overview.; icon: LayoutDashboard; color: #0f766e; entities: Project, ScheduleMilestone, ProjectBudget, ProgressEntry, Risk, Issue
+%%category name: Project Director Dashboard; description: Project delivery, schedule, cost, risk and action overview.; icon: LayoutDashboard; color: #0f766e; entities: Project, ScheduleMilestone, ProjectBudget, Risk, Issue
 %%rbac role:project_director on Project.read
 %%rbac role:project_director on ScheduleMilestone.read
 %%rbac role:project_director on ProjectBudget.read
@@ -5558,28 +5653,28 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%rbac role:procurement_manager on GoodsReceipt.read
 %%rbac role:procurement_manager on SupplierInvoice.read
 %%rbac role:procurement_manager on SupplierPerformance.read
-%%category name: Project Controls Dashboard; description: Budget, cost, commitment, forecast, progress and earned-value controls.; icon: LayoutDashboard; color: #0f766e; entities: ProjectBudget, ProjectCostTransaction, ProjectCostLedgerBalance, CostCommitment, ForecastVersion, ProgressEntry
+%%category name: Project Controls Dashboard; description: Budget, cost, commitment, forecast, progress and earned-value controls.; icon: LayoutDashboard; color: #0f766e; entities: ProjectBudget, CostCommitment, ForecastVersion
 %%rbac role:project_controller on ProjectBudget.read
 %%rbac role:project_controller on ProjectCostTransaction.read
 %%rbac role:project_controller on ProjectCostLedgerBalance.read
 %%rbac role:project_controller on CostCommitment.read
 %%rbac role:project_controller on ForecastVersion.read
 %%rbac role:project_controller on ProgressEntry.read
-%%category name: Site Operations Dashboard; description: Daily production, workforce, equipment, materials and field actions.; icon: LayoutDashboard; color: #0f766e; entities: DailyLog, ProgressEntry, Resource, Asset, GoodsReceipt, ActionItem
+%%category name: Site Operations Dashboard; description: Daily production, workforce, equipment, materials and field actions.; icon: LayoutDashboard; color: #0f766e; entities: DailyLog, Resource, Asset, GoodsReceipt
 %%rbac role:site_manager on DailyLog.read
 %%rbac role:site_manager on ProgressEntry.read
 %%rbac role:site_manager on Resource.read
 %%rbac role:site_manager on Asset.read
 %%rbac role:site_manager on GoodsReceipt.read
 %%rbac role:site_manager on ActionItem.read
-%%category name: Quality Manager Dashboard; description: Inspection, nonconformance, punch and handover readiness.; icon: LayoutDashboard; color: #0f766e; entities: Inspection, Nonconformance, PunchItem, CommissioningTest, HandoverPackage, Submittal
+%%category name: Quality Manager Dashboard; description: Inspection, nonconformance, punch and handover readiness.; icon: LayoutDashboard; color: #0f766e; entities: Inspection, Nonconformance, CommissioningTest, HandoverPackage, Submittal
 %%rbac role:quality_manager on Inspection.read
 %%rbac role:quality_manager on Nonconformance.read
 %%rbac role:quality_manager on PunchItem.read
 %%rbac role:quality_manager on CommissioningTest.read
 %%rbac role:quality_manager on HandoverPackage.read
 %%rbac role:quality_manager on Submittal.read
-%%category name: Safety Manager Dashboard; description: Incidents, observations, permits, risk and corrective actions.; icon: LayoutDashboard; color: #0f766e; entities: SafetyIncident, SafetyObservation, PermitToWork, Risk, ActionItem, DailyLog
+%%category name: Safety Manager Dashboard; description: Incidents, observations, permits, risk and corrective actions.; icon: LayoutDashboard; color: #0f766e; entities: SafetyIncident, SafetyObservation, PermitToWork, Risk, DailyLog
 %%rbac role:hse_manager on SafetyIncident.read
 %%rbac role:hse_manager on SafetyObservation.read
 %%rbac role:hse_manager on PermitToWork.read
@@ -5593,7 +5688,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%rbac role:service_manager on Warranty.read
 %%rbac role:service_manager on Asset.read
 %%rbac role:service_manager on CommissioningTest.read
-%%category name: Treasury Manager Dashboard; description: Cash, bank reconciliation, receipts, payments and liquidity activity.; icon: LayoutDashboard; color: #0f766e; entities: BankAccount, CustomerReceipt, SupplierPayment, CustomerInvoice, SupplierInvoice, IntercompanyTransaction
+%%category name: Treasury Manager Dashboard; description: Cash, bank reconciliation, receipts, payments and liquidity activity.; icon: LayoutDashboard; color: #0f766e; entities: BankAccount, CustomerInvoice, SupplierInvoice, IntercompanyTransaction
 %%rbac role:treasury_manager on BankAccount.read
 %%rbac role:treasury_manager on CustomerReceipt.read
 %%rbac role:treasury_manager on SupplierPayment.read
@@ -7547,7 +7642,6 @@ cancelled --> [*]
 %%report ledger-lifecycle title: Ledger lifecycle entity: Ledger chart: bar x: state y: records help: Primary, secondary or reporting accounting book. Where ledgers sit in their state machine, in the order the diagram draws it; a state nothing has reached shows as zero. sql: SELECT d.state, COALESCE(c.records, 0) AS records FROM (SELECT 'draft' AS state, 0 AS position UNION ALL SELECT 'active', 1 UNION ALL SELECT 'cancelled', 2 UNION ALL SELECT 'closed', 3) d LEFT JOIN (SELECT status AS state, COUNT(*) AS records FROM bus_ledger WHERE deleted_at IS NULL GROUP BY 1) c ON c.state = d.state ORDER BY d.position
 %%report gl-account-by-account-type title: GLAccounts by account type entity: GLAccount chart: pie x: account_type y: records help: Natural account in the chart of accounts. How glaccounts divide across account type, so the dominant group and the empty ones are both visible. sql: SELECT COALESCE(account_type::text, '(unset)') AS account_type, COUNT(*) AS records FROM bus_gl_account WHERE deleted_at IS NULL GROUP BY 1 ORDER BY 2 DESC
 %%report gl-account-by-normal-balance title: GLAccounts by normal balance entity: GLAccount chart: pie x: normal_balance y: records help: Natural account in the chart of accounts. How glaccounts divide across normal balance, so the dominant group and the empty ones are both visible. sql: SELECT COALESCE(normal_balance::text, '(unset)') AS normal_balance, COUNT(*) AS records FROM bus_gl_account WHERE deleted_at IS NULL GROUP BY 1 ORDER BY 2 DESC
-%%report gl-account-per-gl-account title: GLAccounts per gl account entity: GLAccount chart: bar x: gl_account y: records help: Natural account in the chart of accounts. Which gl account the most glaccounts belong to; the head of the list is the concentration to know about. sql: SELECT COALESCE(p.name::text, '(none)') AS gl_account, COUNT(*) AS records FROM bus_gl_account x LEFT JOIN bus_gl_account p ON p.id = x.gl_account_id AND p.deleted_at IS NULL WHERE x.deleted_at IS NULL GROUP BY 1 ORDER BY 2 DESC LIMIT 10
 %%report accounting-dimension-by-dimension-type title: Accounting Dimensions by dimension type entity: AccountingDimension chart: pie x: dimension_type y: records help: Reusable controlling dimension such as cost center, profit center, region or project. How accounting dimensions divide across dimension type, so the dominant group and the empty ones are both visible. sql: SELECT COALESCE(dimension_type::text, '(unset)') AS dimension_type, COUNT(*) AS records FROM bus_accounting_dimension WHERE deleted_at IS NULL GROUP BY 1 ORDER BY 2 DESC
 %%report accounting-dimension-per-dimension title: Accounting Dimensions per dimension entity: AccountingDimension chart: bar x: dimension y: records help: Reusable controlling dimension such as cost center, profit center, region or project. Which dimension the most accounting dimensions belong to; the head of the list is the concentration to know about. sql: SELECT COALESCE(p.name::text, '(none)') AS dimension, COUNT(*) AS records FROM bus_accounting_dimension x LEFT JOIN bus_dimension p ON p.id = x.dimension_id AND p.deleted_at IS NULL WHERE x.deleted_at IS NULL GROUP BY 1 ORDER BY 2 DESC LIMIT 10
 %%report accounting-dimension-per-parent-dimension title: Accounting Dimensions per parent dimension entity: AccountingDimension chart: bar x: parent_dimension y: records help: Reusable controlling dimension such as cost center, profit center, region or project. Which parent dimension the most accounting dimensions belong to; the head of the list is the concentration to know about. sql: SELECT COALESCE(p.name::text, '(none)') AS parent_dimension, COUNT(*) AS records FROM bus_accounting_dimension x LEFT JOIN bus_parent_dimension p ON p.id = x.parent_dimension_id AND p.deleted_at IS NULL WHERE x.deleted_at IS NULL GROUP BY 1 ORDER BY 2 DESC LIMIT 10
@@ -8241,7 +8335,7 @@ cancelled --> [*]
 %%dashboard fixed-asset-accountant-breakdowns-4 title: fixed asset accountant: Breakdowns (4) role: fixed_asset_accountant reports: supplier-invoice-by-payment-status, supplier-invoice-top-currency-code, fixed-asset-by-status, fixed-asset-by-asset-category, equipment-usage-by-usage-type help: How the records this role works with divide across their categories.
 %%dashboard fixed-asset-accountant-measures title: fixed asset accountant: Amounts and totals role: fixed_asset_accountant reports: asset-meter-reading-by-status, asset-meter-reading-per-month, asset-largest-by-meter-reading, equipment-assignment-daily-rate-by-status, equipment-assignment-daily-rate-per-month, equipment-assignment-largest-by-daily-rate, work-order-line-item-quantity-by-status, work-order-line-item-quantity-per-month help: The quantities the business adds up, and the largest few records behind them.
 %%dashboard fixed-asset-accountant-measures-2 title: fixed asset accountant: Amounts and totals (2) role: fixed_asset_accountant reports: work-order-line-item-largest-by-quantity, work-order-line-item-unit-price-by-status, work-order-line-item-unit-price-per-month, work-order-line-item-largest-by-unit-price, journal-line-debit-amount-per-month, journal-line-credit-amount-per-month, journal-line-entered-amount-per-month, equipment-usage-quantity-by-usage-type help: The quantities the business adds up, and the largest few records behind them.
-%%dashboard fixed-asset-accountant-concentrations title: fixed asset accountant: Who the records belong to role: fixed_asset_accountant reports: equipment-assignment-per-asset, equipment-assignment-daily-rate-per-asset, work-order-line-item-per-work-order, work-order-line-item-quantity-per-work-order, business-unit-per-legal-entity, gl-account-per-gl-account, journal-line-per-journal-entry, journal-line-debit-amount-per-journal-entry help: Which customers, owners or parents account for the most records and the most value.
+%%dashboard fixed-asset-accountant-concentrations title: fixed asset accountant: Who the records belong to role: fixed_asset_accountant reports: equipment-assignment-per-asset, equipment-assignment-daily-rate-per-asset, work-order-line-item-per-work-order, work-order-line-item-quantity-per-work-order, business-unit-per-legal-entity, journal-line-per-journal-entry, journal-line-debit-amount-per-journal-entry help: Which customers, owners or parents account for the most records and the most value.
 %%dashboard service-manager-key-questions title: service manager: Key questions role: service_manager reports: work-order-priority-by-start-date, work-order-performance-management-distribution, service-duration-by-scheduled-start, service-appointment-schedule-management-distribution, case-priority-by-type, customer-case-escalation-management-distribution help: The questions this role asks most often, written for it by the model's author.
 %%dashboard service-manager-key-questions-2 title: service manager: Key questions (2) role: service_manager reports: warranty-coverage-by-end-date, warranty-exposure-management-distribution, commissioning-outcome-by-execution-date, commissioning-test-management-distribution help: The questions this role asks most often, written for it by the model's author.
 %%dashboard service-manager-lifecycles title: service manager: Where records stand role: service_manager reports: asset-lifecycle, work-order-lifecycle, work-order-line-item-lifecycle, service-appointment-lifecycle, case-lifecycle, warranty-lifecycle, commissioning-test-lifecycle help: Every state machine this role can see, with the states nothing has reached shown as zero.
@@ -8285,7 +8379,7 @@ cancelled --> [*]
 %%dashboard system-administrator-lifecycles title: system administrator: Where records stand role: system_administrator reports: community-access-lifecycle, integration-message-lifecycle, data-quality-issue-lifecycle, legal-entity-lifecycle, business-unit-lifecycle, ledger-lifecycle help: Every state machine this role can see, with the states nothing has reached shown as zero.
 %%dashboard system-administrator-breakdowns title: system administrator: Breakdowns role: system_administrator reports: community-access-by-status, community-access-by-access-role, integration-message-by-status, integration-message-by-event-type, data-quality-issue-by-status, data-quality-issue-by-severity, legal-entity-by-status, legal-entity-by-functional-currency help: How the records this role works with divide across their categories.
 %%dashboard system-administrator-breakdowns-2 title: system administrator: Breakdowns (2) role: system_administrator reports: business-unit-by-status, fiscal-period-by-ap-status, fiscal-period-by-ar-status, fiscal-period-by-gl-status, ledger-by-status, ledger-by-ledger-type, gl-account-by-account-type, gl-account-by-normal-balance help: How the records this role works with divide across their categories.
-%%dashboard system-administrator-concentrations title: system administrator: Who the records belong to role: system_administrator reports: business-unit-per-legal-entity, gl-account-per-gl-account, accounting-dimension-per-dimension, accounting-dimension-per-parent-dimension help: Which customers, owners or parents account for the most records and the most value.
+%%dashboard system-administrator-concentrations title: system administrator: Who the records belong to role: system_administrator reports: business-unit-per-legal-entity, accounting-dimension-per-dimension, accounting-dimension-per-parent-dimension help: Which customers, owners or parents account for the most records and the most value.
 %%dashboard system-administrator-volumes title: system administrator: Volumes over time role: system_administrator reports: approver-created-per-month, assigned-to-created-per-month, assigned-to-account-created-per-month, bidder-account-created-per-month, budget-line-created-per-month, certificate-file-created-per-month, chart-of-accounts-created-per-month, client-account-created-per-month help: New records per month across everything this role can see: the workload the business handles.
 %%dashboard system-administrator-volumes-2 title: system administrator: Volumes over time (2) role: system_administrator reports: content-document-created-per-month, correlation-created-per-month, cost-center-created-per-month, dependency-task-created-per-month, dimension-created-per-month, employee-created-per-month, employer-account-created-per-month, entitlement-created-per-month help: New records per month across everything this role can see: the workload the business handles.
 %%dashboard system-administrator-volumes-3 title: system administrator: Volumes over time (3) role: system_administrator reports: erp-po-created-per-month, erp-requisition-created-per-month, evidence-document-created-per-month, evidence-file-created-per-month, expense-account-created-per-month, external-activity-created-per-month, external-user-created-per-month, fiscal-calendar-created-per-month help: New records per month across everything this role can see: the workload the business handles.

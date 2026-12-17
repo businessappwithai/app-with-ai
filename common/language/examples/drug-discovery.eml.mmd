@@ -76,8 +76,8 @@
 %%category name: Chemistry; description: Registered compound structures and their calculated properties; icon: FlaskConical; color: #8b5cf6; entities: Compound
 %%category name: Screening; description: Assay definitions and the runs that execute them; results and ADMET profiles live inside them; icon: Microscope; color: #0ea5e9; entities: Assay, AssayRun
 %%category name: Laboratory; description: Experiments, physical samples and the movements of material between them; icon: Beaker; color: #14b8a6; entities: Experiment, Sample, InventoryTransaction
-%%category name: Instruments; description: Laboratory instruments and their bookings; icon: Cpu; color: #f59e0b; entities: Instrument, InstrumentBooking
-%%category name: Quality and Suppliers; description: Deviations, corrective actions, and the vendors and contract labs that do outsourced work; icon: ShieldCheck; color: #ef4444; entities: DeviationReport, CAPA, Vendor, VendorRequest
+%%category name: Instruments; description: Laboratory instruments and their bookings; icon: Cpu; color: #f59e0b; entities: Instrument
+%%category name: Quality and Suppliers; description: Deviations, corrective actions, and the vendors and contract labs that do outsourced work; icon: ShieldCheck; color: #ef4444; entities: DeviationReport, CAPA, Vendor
 %%category name: People and Teams; description: Scientists, technicians and the teams they belong to; icon: Users; color: #64748b; default: true; entities: User, Team
 
 %% ---- Who sees what ----------------------------------------------------------
@@ -87,6 +87,11 @@
 %% reverse. Signing in as each of these is the quickest way to see that the
 %% access rules are real.
 %%rbac role:project_manager|medicinal_chemist|biologist|computational_chemist|dmpk_scientist|lab_manager on Program.read
+%%rbac role:project_manager on Program.fund
+%%rbac role:project_manager on Program.pause
+%%rbac role:project_manager on Program.resume
+%%rbac role:project_manager on Program.nominate_candidate
+%%rbac role:project_manager on Program.discontinue
 %%rbac role:project_manager|medicinal_chemist|biologist|computational_chemist|dmpk_scientist on Target.read
 %%rbac role:medicinal_chemist|computational_chemist|project_manager on CompoundSeries.read
 %%rbac role:medicinal_chemist|computational_chemist|biologist|dmpk_scientist|lab_technician|project_manager on Compound.read
@@ -95,6 +100,16 @@
 %%rbac role:biologist|medicinal_chemist|computational_chemist|dmpk_scientist|project_manager on AssayResult.read
 %%rbac role:dmpk_scientist|medicinal_chemist|computational_chemist|project_manager on AdmetProfile.read
 %%rbac role:biologist|medicinal_chemist|dmpk_scientist|lab_technician|lab_manager|quality_assurance on Experiment.read
+%%rbac role:biologist|medicinal_chemist|dmpk_scientist on Experiment.submit
+%%rbac role:lab_manager on Experiment.assign_reviewer
+%%rbac role:biologist|medicinal_chemist|dmpk_scientist|lab_technician on Experiment.return_to_draft
+%%rbac role:lab_manager on Experiment.approve
+%%rbac role:lab_manager on Experiment.reject
+%%rbac role:biologist|medicinal_chemist|dmpk_scientist|lab_technician on Experiment.start
+%%rbac role:biologist|medicinal_chemist|dmpk_scientist|lab_technician on Experiment.complete
+%%rbac role:biologist|medicinal_chemist|dmpk_scientist|lab_technician on Experiment.pause
+%%rbac role:biologist|medicinal_chemist|dmpk_scientist|lab_technician on Experiment.resume
+%%rbac role:lab_manager on Experiment.cancel
 %%rbac role:lab_technician|biologist|lab_manager on Sample.read
 %%rbac role:lab_technician|lab_manager on InventoryTransaction.read
 %%rbac role:lab_technician|lab_manager|quality_assurance on Instrument.read
@@ -103,6 +118,11 @@
 %%rbac role:lab_manager|project_manager|biologist on VendorRequest.read
 %%rbac role:quality_assurance|lab_manager|lab_technician on DeviationReport.read
 %%rbac role:quality_assurance|lab_manager on CAPA.read
+%%rbac role:quality_assurance|lab_manager on CAPA.assign
+%%rbac role:quality_assurance|lab_manager on CAPA.submit_for_review
+%%rbac role:quality_assurance on CAPA.verify_effective
+%%rbac role:quality_assurance|lab_manager on CAPA.reopen
+%%rbac role:quality_assurance on CAPA.cancel
 %%rbac role:lab_manager|project_manager on User.read
 %%rbac role:lab_manager|project_manager on Team.read
 
@@ -646,6 +666,7 @@ erDiagram
 
     %%entity InstrumentBooking help: A reserved block of time on an instrument. Instruments are the scarce resource in most laboratories, so the booking is where contention is resolved and where an overdue calibration stops work before it starts.
     %%entity InstrumentBooking identifier: instrument_id, start_time
+    %%entity InstrumentBooking parent: Instrument
     %%field InstrumentBooking.instrument_id help: The instrument being booked.
     %%field InstrumentBooking.experiment_id help: The experiment the time is for.
     %%field InstrumentBooking.booked_by_id help: Who made the booking.
@@ -666,6 +687,7 @@ erDiagram
 
     %%entity VendorRequest help: A piece of work sent outside — a synthesis, a panel, an analysis. It is raised against an experiment so that outsourced results can be traced back to the work that needed them.
     %%entity VendorRequest identifier: request_number
+    %%entity VendorRequest parent: Vendor
     %%field VendorRequest.request_number help: The reference the request is tracked by with the vendor.
     %%field VendorRequest.vendor_id help: Who the work was sent to.
     %%field VendorRequest.experiment_id help: The experiment the work belongs to.

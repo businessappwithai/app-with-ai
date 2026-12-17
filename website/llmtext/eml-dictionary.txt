@@ -109,7 +109,11 @@ relationship line must be drawn to it.
 
 **References inside one entity, and to a parent.** A self-reference
 (`string parent_id FK` on `Category`, with `Category ||--o{ Category : "contains"`)
-is a lookup on the same table, and the checker notes it (`EML123`, info). A line
+is a lookup on the same table, and the checker notes it (`EML123`, info). Make it
+`OPTIONAL`: the record at the top of the hierarchy has no parent, so a required
+self-reference means the first one can never be saved (`EML126`, warning). And never
+mark the key itself `FK` — `string category_id PK FK` on `Category` is a key that
+references nothing (`EML104`, warning); the key is `string id PK`. A line
 item's link to its owner (`InvoiceLine.invoice_id`) is an ordinary reference that
 `%%entity InvoiceLine parent: Invoice` additionally marks as the tab's link
 column (§3.5.1).

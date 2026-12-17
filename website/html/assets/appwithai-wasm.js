@@ -10513,6 +10513,18 @@ class CheckEngine {
   error(code, message, opts = {}) {
     this.add({ severity: "error", code, message, ...opts });
   }
+  boundLifecycleEnum(entityName) {
+    const entity = this.model.entities.find((e) => e.name === entityName);
+    const column = ["status", "state", "stage"].find((c) => entity?.attributes.some((a) => a.name === c));
+    if (!column)
+      return;
+    for (const { text } of this.src.findAll(/^\s*%%field\s+\w+\.\w+\s+enum\s*:/)) {
+      const m = text.trim().match(/^%%field\s+(\w+)\.(\w+)\s+enum\s*:\s*(\w+)/);
+      if (m?.[1] === entityName && m[2] === column)
+        return m[3];
+    }
+    return;
+  }
   warn(code, message, opts = {}) {
     this.add({ severity: "warning", code, message, ...opts });
   }
@@ -10699,6 +10711,18 @@ class CheckEngine {
             hint: "Each entity may have exactly one primary key. Remove the extra PK modifier."
           });
         }
+      }
+      if (attr.isPrimaryKey && attr.isForeignKey) {
+        this.warn("EML104", `"${entity.name}.${attr.name}" is the primary key and is also marked FK.`, {
+          line: attrLine,
+          hint: `A key references nothing. Declare  string id PK  — other entities still reach ${entity.name} through ${this.entityToFkName(entity.name)} FK and the relationship line.`
+        });
+      }
+      if (attr.isForeignKey && !attr.isPrimaryKey && attr.required && (attr.name === this.entityToFkName(entity.name) || attr.name === "parent_id")) {
+        this.warn("EML126", `"${entity.name}.${attr.name}" is a required reference to ${entity.name} itself, so the first ${entity.name} can never be saved.`, {
+          line: attrLine,
+          hint: `Mark it OPTIONAL — empty at the top of the hierarchy:  string ${attr.name} FK OPTIONAL`
+        });
       }
       if (attr.isForeignKey && !attr.name.endsWith("_id")) {
         const isPersonRole = attr.name.endsWith("_by");
@@ -13127,7 +13151,14 @@ class CheckEngine {
     if (wf.entity && namedStates.length > 0) {
       const stateSet = new Set(namedStates);
       let candidate;
-      for (const em of this.model.enums) {
+      const boundName = this.boundLifecycleEnum(wf.entity);
+      const bound = boundName ? this.model.enums.find((em) => em.name === boundName) : undefined;
+      if (bound) {
+        const enumSet = new Set(bound.values);
+        const overlap = namedStates.filter((state) => enumSet.has(state)).length;
+        candidate = { name: bound.name, values: bound.values, overlap };
+      }
+      for (const em of bound ? [] : this.model.enums) {
         const enumSet = new Set(em.values);
         const overlap = namedStates.filter((state) => enumSet.has(state)).length;
         if (overlap > 0 && (!candidate || overlap > candidate.overlap)) {

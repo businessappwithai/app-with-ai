@@ -241,6 +241,13 @@ have both passed, which is a long way to walk to find out.
 | `build:language-tools` | `website/html/checker.js`, `website/html/fixer.js` | `common/language/**` |
 | `build:viewers` | `website/viewers/eml-model.js` | `common/language/**`, and the parser, compilers, RBAC and `viewers/` under `packages/generator/src` |
 
+**A change to the checker stales three more files**, which CI compares in other
+steps: `website/assets/vendor/stack-templates.json` (`bun run build:stack-templates`,
+checked in *Type-check and unit tests*), and the page-carried validators and one-file
+checkers under `website/html/` (`node website/scripts/build-validator-source-page.mjs`
+and `node website/scripts/build-standalone-checker.mjs`, checked in *Check the
+website*). Rebuild them after `build:language-tools`, and run each with `--check`.
+
 `build:fullstack-browser` is the one that catches people out: it inlines the
 whole NestJS + TanStack pipeline over a memory filesystem, so a change anywhere
 under `packages/generator/src` can stale it even when nothing browser-facing was
