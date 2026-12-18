@@ -110,6 +110,8 @@
 
 /* Upload first, then the examples. The two headings are the step's own
    sub-headings, so they are smaller than the guide's h3 and sit tight. */
+/* Section headings an in-page link jumps to clear the fixed site header. */
+.guide-demo h2[id] { scroll-margin-top: 104px; }
 .guide-demo .upload-first { margin-bottom: 28px; }
 .guide-demo .flow-step__body .choices__heading {
   margin: 0 0 8px; font-size: 15px; font-weight: 650; color: var(--text);
@@ -127,6 +129,7 @@
 }
 .guide-demo .load-error[hidden] { display: none; }
 .guide-demo .upload-first .choice--upload { width: 100%; }
+.guide-demo .upload-first .choice--upload + .choices__heading { margin-top: 20px; }
 
 .guide-demo .choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
 
