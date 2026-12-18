@@ -59,7 +59,19 @@
     <div class="container text-center">
       <span class="hero-badge" style="background: rgba(255,255,255,0.15); color: white;">No Account &middot; No Install &middot; Ten Minutes</span>
       <h1 style="margin-top: var(--spacing-lg); color: white;">Describe Your Business. <span style="color: var(--accent-300);">Run the Application.</span></h1>
-      <p class="section-subtitle" style="color: rgba(255,255,255,0.9);">You do not need an account, an install, a sales call, or our permission. Tell an AI you already use what your business does, bring back one file, and watch a working application start in this browser — database, API, forms, rules and workflows.</p>
+
+      <!-- Upload first: the page's whole path ends in one file coming back, and a
+           reader who already has it came here for this button. It leads, shaped
+           like a drop box, before anything a reader without a model needs. -->
+      <div class="tiy-upload" style="max-width: 40rem; margin: var(--spacing-xl) auto 0; padding: var(--spacing-lg) var(--spacing-xl); border: 2px dashed rgba(255,255,255,0.6); border-radius: var(--radius-lg); background: rgba(255,255,255,0.1);">
+        <p style="color: white; font-weight: 600; font-size: 1.125rem; margin: 0 0 var(--spacing-md);">Already have a <code>.mmd</code> model?</p>
+        <a href="guide/run-in-browser.html#upload" class="btn btn-lg" style="display: inline-flex; align-items: center; justify-content: center; gap: 0.6rem; background: #fff; color: #4338ca; border-color: transparent; font-weight: 700; box-shadow: 0 8px 24px -8px rgba(0,0,0,0.5);">
+          <svg viewBox="0 0 24 24" width="22" height="22" style="flex-shrink: 0; width: 22px; height: 22px;" aria-hidden="true" focusable="false"><path fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" d="M12 16V4m0 0-5 5m5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>
+          Upload your model &amp; run it
+        </a>
+        <p style="color: rgba(255,255,255,0.85); font-size: 0.95rem; margin: var(--spacing-md) 0 0;">It is read in your browser tab and uploaded nowhere. No model yet? <a href="#the-prompt" style="color: var(--accent-300); font-weight: 600;">Get one with the prompt&nbsp;&darr;</a> or <a href="guide/run-in-browser.html" style="color: var(--accent-300); font-weight: 600;">run the ready-made CRM</a>.</p>
+      </div>
+      <p class="section-subtitle" style="color: rgba(255,255,255,0.9); margin-top: var(--spacing-xl);">You do not need an account, an install, a sales call, or our permission. Tell an AI you already use what your business does, bring back one file, and watch a working application start in this browser — database, API, forms, rules and workflows.</p>
       <p style="color: rgba(255,255,255,0.9); max-width: 48rem; margin: var(--spacing-md) auto 0;"><strong>What runs in the browser is a demo</strong> — the same model, compiled for a single tab, so you can click through it in seconds. <strong>The real application is the download:</strong> a <code>.zip</code> with the full NestJS and TanStack Start source and a <code>docker-compose.yml</code> that runs it, with PostgreSQL and the reporting platform, on Docker Desktop or any cloud server with Docker. <a href="#deploy" style="color: var(--accent-300);">What is in it, and how to run it &darr;</a></p>
       <div style="display: flex; gap: var(--spacing-md); justify-content: center; flex-wrap: wrap; margin-top: var(--spacing-xl);">
         <a href="#the-prompt" class="btn btn-accent btn-lg">Start with the prompt &darr;</a>
@@ -73,7 +85,7 @@
            an unknown one falls back to the CRM. Add a model there and here
            together, or this box offers something the page cannot select. -->
       <div style="margin-top: var(--spacing-2xl); border: 1px solid rgba(255,255,255,0.35); border-radius: var(--radius-lg); padding: var(--spacing-xl); background: rgba(255,255,255,0.07); text-align: left; max-width: 62rem; margin-left: auto; margin-right: auto;">
-        <p style="color: white; font-weight: 600; margin: 0 0 var(--spacing-xs); text-align: center;">Or start from one of the thirteen worked examples</p>
+        <p style="color: white; font-weight: 600; margin: 0 0 var(--spacing-xs); text-align: center;">Or start from one of the fourteen worked examples</p>
         <p style="color: rgba(255,255,255,0.75); margin: 0 0 var(--spacing-lg); text-align: center; font-size: 0.95rem;">Each one is a complete model — entities, rules, state machines, sagas, access control and the <code>%%report</code> queries a reporting layer is derived from. Pick the one nearest your business; it opens in the browser demo with the model already loaded, and nothing is installed or uploaded. Each one builds <strong>two</strong> applications: the one you click through, and Enterprise Reporting beside it, with a sign-in of its own and one reporting role per role the model declares. The demo shows reporting as a preview; the <strong>Download the deployable app (.zip)</strong> button on the same page gives you the real thing, the platform included.</p>
         <div class="grid grid-3" style="gap: var(--spacing-md);">
           <div class="example-card" style="display: flex; flex-direction: column; gap: var(--spacing-xs);">
