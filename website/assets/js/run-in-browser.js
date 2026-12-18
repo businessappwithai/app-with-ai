@@ -240,7 +240,13 @@ for (const [button, kind] of choices) {
   button.addEventListener("click", () => selectChoice(kind));
 }
 
+/* Each choice — an example, or a file — takes a ticket. An example's fetch
+   that resolves after a later choice must not overwrite it: picking the CRM
+   and then a file of your own used to end with the CRM loaded. */
+let choiceTicket = 0;
+
 async function selectChoice(kind) {
+  const ticket = ++choiceTicket;
   for (const [button, candidate] of choices) {
     button.setAttribute("aria-pressed", String(candidate === kind));
   }
@@ -262,7 +268,9 @@ async function selectChoice(kind) {
   try {
     const response = await fetch(built.path, { cache: "no-store" });
     if (!response.ok) throw new Error(`${response.status} ${response.statusText}`);
-    setModel(await response.text(), built.label);
+    const text = await response.text();
+    if (ticket !== choiceTicket) return;
+    setModel(text, built.label);
     $("app-name").value = built.name;
   } catch (error) {
     fail(
@@ -300,13 +308,30 @@ for (const type of ["dragleave", "drop"]) {
     if (type === "drop" && event.dataTransfer.files[0]) readFile(event.dataTransfer.files[0]);
   });
 }
+// From here on this module handles the card; the page's inline guard stands down.
+window.__ribReady = true;
 
 async function readFile(file) {
+  const ticket = ++choiceTicket;
+  for (const [button, candidate] of choices) {
+    button.setAttribute("aria-pressed", String(candidate === "upload"));
+  }
   state.origin = "upload";
-  const text = await file.text();
+  let text;
+  try {
+    text = await file.text();
+  } catch (error) {
+    fail(`Could not read <code>${escapeHtml(file.name)}</code> (${escapeHtml(error.message)}).`);
+    return;
+  }
+  if (ticket !== choiceTicket) return;
   setModel(text, file.name);
   const guessed = file.name.replace(/\.(eml\.)?mmd$|\.md$|\.txt$/i, "").replace(/[-_]+/g, " ");
   if (guessed.trim()) $("app-name").value = titleCase(guessed.trim());
+  /* The result is drawn below the examples, a long way from the card that was
+     just used, so take the reader to it: the findings, or the summary. */
+  const result = $("diagnostics").hidden ? $("model-summary") : $("diagnostics");
+  result.scrollIntoView({ block: "center", behavior: "smooth" });
 }
 
 function setModel(source, label) {
@@ -1314,9 +1339,20 @@ await findVendoredPglite();
 const requested = window.location.hash.replace(/^#/, "");
 const wantsUpload = requested === "upload";
 const choice = wantsUpload || requested in BUILT_IN ? requested : "crm";
-await selectChoice(choice);
-if (wantsUpload) {
-  $("dropzone").scrollIntoView({ block: "center", behavior: "smooth" });
-} else if (choice !== "crm") {
-  $("step-model").scrollIntoView({ block: "start", behavior: "smooth" });
+/* A file chosen or dropped before this module ran: the input still holds a
+   chosen one, and the page's inline guard holds a dropped one. A file already
+   read while PGlite was being located has its own choice. Either way the
+   reader's file wins over the default example. */
+const pending = window.__ribPending || $("file").files?.[0];
+window.__ribPending = null;
+if (pending) {
+  $("file").value = "";
+  await readFile(pending);
+} else if (state.origin !== "upload") {
+  await selectChoice(choice);
+  if (wantsUpload) {
+    $("dropzone").scrollIntoView({ block: "center", behavior: "smooth" });
+  } else if (choice !== "crm") {
+    $("step-model").scrollIntoView({ block: "start", behavior: "smooth" });
+  }
 }

@@ -108,6 +108,26 @@
 
 /* ---- choosing a model --------------------------------------------------- */
 
+/* Upload first, then the examples. The two headings are the step's own
+   sub-headings, so they are smaller than the guide's h3 and sit tight. */
+.guide-demo .upload-first { margin-bottom: 28px; }
+.guide-demo .flow-step__body .choices__heading {
+  margin: 0 0 8px; font-size: 15px; font-weight: 650; color: var(--text);
+}
+.guide-demo .choices__sub { margin: 0 0 14px; font-size: 13px; color: var(--text-soft); }
+.guide-demo .upload-steps {
+  margin: 0 0 14px; padding-left: 1.25rem;
+  font-size: 13.5px; line-height: 1.55; color: var(--text-soft);
+}
+.guide-demo .upload-steps li + li { margin-top: 4px; }
+.guide-demo .upload-steps b { color: var(--text); font-weight: 620; }
+.guide-demo .load-error {
+  margin: 0 0 14px; padding: 10px 14px; border-radius: var(--radius);
+  border: 1px solid var(--red); background: var(--red-soft); color: var(--text); font-size: 13.5px;
+}
+.guide-demo .load-error[hidden] { display: none; }
+.guide-demo .upload-first .choice--upload { width: 100%; }
+
 .guide-demo .choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
 
 .guide-demo .choice {
@@ -151,6 +171,25 @@
 .guide-demo .choice--upload:hover .dropzone { box-shadow: 0 0 0 3px var(--accent-soft); }
 .guide-demo .dropzone.is-over { border-color: var(--accent); background: var(--accent-soft); color: var(--text); }
 .guide-demo .choice--upload input[type="file"] { display: none; }
+
+/* The control itself: a solid button in the accent colour, so it reads as the
+   thing to press against any background — the dashed panel around it is only
+   where a dropped file lands. */
+.guide-demo .upload-first .choice--upload { border-width: 2px; border-color: var(--accent); }
+.guide-demo .upload-first .choice--upload .choice__name { color: var(--text); font-size: 16px; }
+.guide-demo .upload-first .dropzone { border-color: var(--accent); padding: 24px 16px; }
+.guide-demo .dropzone__button {
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 12px 26px; border-radius: 9999px;
+  background: var(--accent); color: #fff;
+  font-size: 16px; font-weight: 650; line-height: 1;
+  box-shadow: 0 6px 20px -6px var(--accent);
+  transition: transform 0.14s ease, filter 0.14s ease;
+}
+.guide-demo .choice--upload:hover .dropzone__button { transform: translateY(-1px); filter: brightness(1.12); }
+.guide-demo .choice--upload:focus-within .dropzone__button,
+.guide-demo .choice--upload:focus-visible .dropzone__button { outline: 2px solid var(--text); outline-offset: 3px; }
+.guide-demo .dropzone .dropzone__sub { margin-top: 10px; }
 
 .guide-demo .model-summary {
   margin-top: 16px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
