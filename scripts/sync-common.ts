@@ -40,7 +40,7 @@ const GUIDE_MODELS = [
   "drug-discovery.eml.mmd",
   "investment-planning-wealth-management-system.eml.mmd",
 ];
-/** The thirteen models the website's guide publishes at /guide/models/ (the rest are language samples). */
+/** The fourteen models the website's guide publishes at /guide/models/ (the rest are language samples). */
 const SITE_MODELS = [
   "airport-management-system.eml.mmd",
   "car-wash-management-system.eml.mmd",
@@ -53,6 +53,7 @@ const SITE_MODELS = [
   "enterprise-service-management-system.eml.mmd",
   "hospital-management-system.eml.mmd",
   "investment-planning-wealth-management-system.eml.mmd",
+  "manufacturing-cloud-management.eml.mmd",
   "shipping-management-system.eml.mmd",
   "unified-education-management-system.eml.mmd",
 ];

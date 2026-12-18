@@ -73,6 +73,11 @@ const BUILT_IN = {
     label: "shipping-management-system.eml.mmd",
     name: "Shipping Management System",
   },
+  manufacturing: {
+    path: "models/manufacturing-cloud-management.eml.mmd",
+    label: "manufacturing-cloud-management.eml.mmd",
+    name: "Manufacturing Cloud Management",
+  },
   service: {
     path: "models/enterprise-service-management-system.eml.mmd",
     label: "enterprise-service-management-system.eml.mmd",
@@ -229,6 +234,7 @@ const choices = [
   [$("choice-education"), "education"],
   [$("choice-airport"), "airport"],
   [$("choice-shipping"), "shipping"],
+  [$("choice-manufacturing"), "manufacturing"],
   [$("choice-upload"), "upload"],
 ];
 choices.push([$("choice-unified"), "unified"]);

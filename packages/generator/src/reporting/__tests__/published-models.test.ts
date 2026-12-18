@@ -24,6 +24,7 @@ const PUBLISHED = [
   "common/language/examples/drug-discovery.eml.mmd",
   "common/language/examples/airport-management-system.eml.mmd",
   "common/language/examples/shipping-management-system.eml.mmd",
+  "common/language/examples/manufacturing-cloud-management.eml.mmd",
   "common/language/examples/investment-planning-wealth-management-system.eml.mmd",
   "common/language/examples/hospital-management-system.eml.mmd",
   "common/language/examples/education-management-system.eml.mmd",
