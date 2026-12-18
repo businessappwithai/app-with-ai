@@ -1139,6 +1139,70 @@ pre {
   }
 }
 
+/* Product Hunt badge — the last item in the header, after the navigation.
+   Drawn here rather than loaded from Product Hunt's image service: no third-party
+   request on every page, and it takes the theme. Full badge from 1600px; below
+   that only the mark, because the nav already fills the row. */
+.ph-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-shrink: 0;
+  padding: 0.375rem 0.75rem 0.375rem 0.4rem;
+  border: 1px solid var(--gray-200);
+  border-radius: 10px;
+  background: white;
+  color: #4b587c;
+  text-decoration: none;
+  line-height: 1.1;
+  transition: border-color 0.15s ease, transform 0.15s ease;
+}
+.ph-badge:hover { border-color: #FF6154; transform: translateY(-1px); }
+.ph-badge:focus-visible { outline: 2px solid #FF6154; outline-offset: 2px; }
+.ph-badge__mark { width: 30px; height: 30px; flex-shrink: 0; }
+.ph-badge__text { display: flex; flex-direction: column; }
+.ph-badge__eyebrow {
+  font-size: 0.625rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.ph-badge__name { font-size: 1rem; font-weight: 700; }
+
+/* The header row is wider than the page container so the badge has room
+   beside a navigation that already fills 1280px. */
+.header-container { max-width: 1600px; }
+
+@media (min-width: 1440px) and (max-width: 1599px) {
+  .nav-list { gap: var(--spacing-lg); }
+}
+
+@media (min-width: 1280px) and (max-width: 1439px) {
+  .nav-list { gap: var(--spacing-md); }
+  .nav-list .nav-link { font-size: var(--text-sm); }
+}
+
+@media (min-width: 1024px) and (max-width: 1279px) {
+  .header .nav-list { gap: 0.5rem; }
+  .header .nav-list .btn { padding: 0.55rem 0.85rem; }
+  .ph-badge__mark { width: 26px; height: 26px; }
+  .header-container { gap: var(--spacing-md); }
+}
+
+@media (max-width: 1599px) {
+  .ph-badge { padding: 0.25rem; border-radius: 50%; }
+  .ph-badge__text {
+    position: absolute; width: 1px; height: 1px; overflow: hidden;
+    clip: rect(0 0 0 0); white-space: nowrap;
+  }
+}
+
+/* With the nav collapsed: logo, then the badge, then the menu button. */
+@media (max-width: 1023px) {
+  .ph-badge { margin-left: auto; order: 2; }
+  .menu-toggle { order: 3; }
+}
+
 /* Desktop — the inline navigation only fits from here up */
 @media (min-width: 1024px) {
   .nav {

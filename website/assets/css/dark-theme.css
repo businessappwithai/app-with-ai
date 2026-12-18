@@ -64,6 +64,8 @@ a:hover { color: #a5b4fc; }
 .nav-link:hover,
 .nav-link.active { color: #f1f5f9; }
 .menu-toggle span { background: #94a3b8; }
+.ph-badge { background: #111827; border-color: #1f2937; color: #e2e8f0; }
+.ph-badge:hover { border-color: #FF6154; }
 
 /* Mobile nav drawer. Scoped to the drawer: on desktop the nav sits inside the
    header and takes its background, and a fill here drew a darker box behind
