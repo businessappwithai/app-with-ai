@@ -55,39 +55,43 @@
   </header>
 
   <!-- Hero -->
-  <section class="section" style="background: linear-gradient(135deg, var(--primary-700) 0%, var(--secondary-700) 100%); color: white; padding: var(--spacing-3xl) 0;">
+  <section class="section" style="background: linear-gradient(135deg, var(--primary-700) 0%, var(--secondary-700) 100%); color: white; padding: var(--spacing-xl) 0 var(--spacing-3xl);">
     <div class="container text-center">
-      <span class="hero-badge" style="background: rgba(255,255,255,0.15); color: white;">No Account &middot; No Install &middot; Ten Minutes</span>
-      <h1 style="margin-top: var(--spacing-lg); color: white;">Describe Your Business. <span style="color: var(--accent-300);">Run the Application.</span></h1>
+      <h1 style="margin: 0; color: white; font-size: clamp(1.875rem, 4vw, 3rem); line-height: 1.15;">Describe Your Business. <span style="color: var(--accent-300);">Run the Application.</span></h1>
 
+      <!-- The two panels a reader needs first, side by side where there is room
+           and upload first where there is not: the upload, and how to make the
+           file it asks for. -->
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr)); gap: var(--spacing-lg); max-width: 64rem; margin: var(--spacing-lg) auto 0; align-items: stretch; text-align: left;">
       <!-- Upload first: the page's whole path ends in one file coming back, and a
            reader who already has it came here for this button. It leads, shaped
            like a drop box, before anything a reader without a model needs. -->
-      <div class="tiy-upload" style="max-width: 40rem; margin: var(--spacing-xl) auto 0; padding: var(--spacing-lg) var(--spacing-xl); border: 2px dashed rgba(255,255,255,0.6); border-radius: var(--radius-lg); background: rgba(255,255,255,0.1);">
-        <p style="color: white; font-weight: 600; font-size: 1.125rem; margin: 0 0 var(--spacing-md);">Already have a <code>.mmd</code> model?</p>
-        <a href="guide/run-in-browser.html#upload" class="btn btn-lg" style="display: inline-flex; align-items: center; justify-content: center; gap: 0.6rem; background: #fff; color: #4338ca; border-color: transparent; font-weight: 700; box-shadow: 0 8px 24px -8px rgba(0,0,0,0.5);">
+      <div class="tiy-upload" style="display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; padding: var(--spacing-xl); border: 2px dashed var(--accent-300); border-radius: var(--radius-lg); background: rgba(255,255,255,0.14);">
+        <p style="color: white; font-weight: 700; font-size: 1.25rem; margin: 0 0 var(--spacing-md);">Already have a <code>.mmd</code> model?</p>
+        <a href="guide/run-in-browser.html#upload" class="btn btn-lg" style="display: inline-flex; align-items: center; justify-content: center; gap: 0.6rem; background: var(--accent-400); color: #1c1003; border-color: transparent; font-weight: 800; font-size: 1.1875rem; padding: 1rem 2rem; box-shadow: 0 10px 28px -6px rgba(251,146,60,0.65), 0 0 0 4px rgba(253,186,116,0.25);">
           <svg viewBox="0 0 24 24" width="22" height="22" style="flex-shrink: 0; width: 22px; height: 22px;" aria-hidden="true" focusable="false"><path fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" d="M12 16V4m0 0-5 5m5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>
           Upload your model &amp; run it
         </a>
-        <p style="color: rgba(255,255,255,0.85); font-size: 0.95rem; margin: var(--spacing-md) 0 0;">It is read in your browser tab and uploaded nowhere. No model yet? Make one in ChatGPT with the four steps below, or <a href="guide/run-in-browser.html" style="color: var(--accent-300); font-weight: 600;">run the ready-made CRM</a>.</p>
+        <p style="color: rgba(255,255,255,0.85); font-size: 0.95rem; margin: var(--spacing-md) 0 0;">No account, no install. It is read in your browser tab and uploaded nowhere. No model yet? Make one in ChatGPT in four steps, or <a href="guide/run-in-browser.html" style="color: var(--accent-300); font-weight: 600;">run the ready-made CRM</a>.</p>
       </div>
 
       <!-- How to make the .mmd, right under the upload: a reader who has no file
            needs these four steps before anything else on the page. ChatGPT only
            for now; the prompt itself is further down at #the-prompt, and the copy
            button here copies that same element. -->
-      <div id="make-a-model" style="max-width: 40rem; margin: var(--spacing-lg) auto 0; padding: var(--spacing-lg) var(--spacing-xl); border: 1px solid rgba(255,255,255,0.35); border-radius: var(--radius-lg); background: rgba(0,0,0,0.15); text-align: left;">
+      <div id="make-a-model" style="padding: var(--spacing-lg) var(--spacing-xl); border: 1px solid rgba(255,255,255,0.35); border-radius: var(--radius-lg); background: rgba(0,0,0,0.15); text-align: left;">
         <p style="color: white; font-weight: 600; font-size: 1.125rem; margin: 0 0 var(--spacing-sm);">No model yet? Make your <code>.mmd</code> in ChatGPT</p>
         <ol style="color: rgba(255,255,255,0.9); margin: 0; padding-left: 1.25rem; line-height: 1.6;">
           <li style="margin-bottom: var(--spacing-xs);"><strong style="color: white;">Install TinyFish in ChatGPT.</strong> Open <strong>Plugins</strong>, search <strong>TinyFish</strong>, choose <strong>Install plugin</strong> and sign in. It lets ChatGPT read our specification and run the checker.</li>
           <li style="margin-bottom: var(--spacing-xs);"><strong style="color: white;">Copy the prompt and paste it into a new chat.</strong> Replace the bracketed part with a description of your business &mdash; or attach your <code>.mmd</code> and say what to change.</li>
           <li style="margin-bottom: var(--spacing-xs);"><strong style="color: white;">Answer its questions.</strong> It researches your business and checks its plan with you, then writes the model and validates it.</li>
-          <li><strong style="color: white;">Download the <code>.mmd</code> it gives you</strong> and upload it with the button above.</li>
+          <li><strong style="color: white;">Download the <code>.mmd</code> it gives you</strong> and upload it with the orange button.</li>
         </ol>
         <div style="display: flex; gap: var(--spacing-sm); flex-wrap: wrap; margin-top: var(--spacing-md);">
           <button type="button" class="btn btn-sm" data-copy="research-prompt" style="background: white; color: #4338ca; border-color: transparent; font-weight: 700;">Copy the prompt</button>
           <a href="#the-prompt" class="btn btn-sm btn-outline" style="border-color: rgba(255,255,255,0.6); color: white;">Read the prompt first &darr;</a>
         </div>
+      </div>
       </div>
       <p class="section-subtitle" style="color: rgba(255,255,255,0.9); margin-top: var(--spacing-xl);">You do not need an account, an install, a sales call, or our permission. Tell an AI you already use what your business does, bring back one file, and watch a working application start in this browser — database, API, forms, rules and workflows.</p>
       <p style="color: rgba(255,255,255,0.9); max-width: 48rem; margin: var(--spacing-md) auto 0;"><strong>What runs in the browser is a demo</strong> — the same model, compiled for a single tab, so you can click through it in seconds. <strong>The real application is the download:</strong> a <code>.zip</code> with the full NestJS and TanStack Start source and a <code>docker-compose.yml</code> that runs it, with PostgreSQL and the reporting platform, on Docker Desktop or any cloud server with Docker. <a href="#deploy" style="color: var(--accent-300);">What is in it, and how to run it &darr;</a></p>
