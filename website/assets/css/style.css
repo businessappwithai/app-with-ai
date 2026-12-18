@@ -1139,6 +1139,67 @@ pre {
   }
 }
 
+/* Product Hunt — the last item in the header, after the navigation: the
+   "Check it out on Product Hunt" button from Product Hunt's own embed, in its
+   colour and words (there is no "Featured" badge image until a launch post
+   exists). Full button from 1720px; below that only the mark, because the nav
+   already fills the row. */
+.ph-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+  padding: 8px 16px;
+  border-radius: 9999px;
+  background: #FF6154;
+  color: #fff;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.5;
+  white-space: nowrap;
+  text-decoration: none;
+  transition: background-color 0.15s ease, transform 0.15s ease;
+}
+.ph-badge:hover { background: #e8564a; color: #fff; transform: translateY(-1px); }
+.ph-badge:focus-visible { outline: 2px solid #FF6154; outline-offset: 2px; }
+.ph-badge__mark { display: none; width: 30px; height: 30px; flex-shrink: 0; }
+
+/* The header row is wider than the page container so the button has room
+   beside a navigation that already fills 1280px. */
+.header-container { max-width: 1720px; }
+
+@media (min-width: 1440px) and (max-width: 1719px) {
+  .nav-list { gap: var(--spacing-lg); }
+}
+
+@media (min-width: 1280px) and (max-width: 1439px) {
+  .nav-list { gap: var(--spacing-md); }
+  .nav-list .nav-link { font-size: var(--text-sm); }
+}
+
+@media (min-width: 1024px) and (max-width: 1279px) {
+  .header .nav-list { gap: 0.5rem; }
+  .header .nav-list .btn { padding: 0.55rem 0.85rem; }
+  .ph-badge__mark { width: 26px; height: 26px; }
+  .header-container { gap: var(--spacing-md); }
+}
+
+@media (max-width: 1719px) {
+  .ph-badge { padding: 0; border-radius: 50%; background: none; }
+  .ph-badge:hover { background: none; }
+  .ph-badge__mark { display: block; }
+  .ph-badge__text {
+    position: absolute; width: 1px; height: 1px; overflow: hidden;
+    clip: rect(0 0 0 0); white-space: nowrap;
+  }
+}
+
+/* With the nav collapsed: logo, then the badge, then the menu button. */
+@media (max-width: 1023px) {
+  .ph-badge { margin-left: auto; order: 2; }
+  .menu-toggle { order: 3; }
+}
+
 /* Desktop — the inline navigation only fits from here up */
 @media (min-width: 1024px) {
   .nav {
