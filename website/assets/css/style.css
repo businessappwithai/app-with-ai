@@ -1139,41 +1139,36 @@ pre {
   }
 }
 
-/* Product Hunt badge — the last item in the header, after the navigation.
-   Drawn here rather than loaded from Product Hunt's image service: no third-party
-   request on every page, and it takes the theme. Full badge from 1600px; below
-   that only the mark, because the nav already fills the row. */
+/* Product Hunt — the last item in the header, after the navigation: the
+   "Check it out on Product Hunt" button from Product Hunt's own embed, in its
+   colour and words (there is no "Featured" badge image until a launch post
+   exists). Full button from 1720px; below that only the mark, because the nav
+   already fills the row. */
 .ph-badge {
   display: inline-flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: 4px;
   flex-shrink: 0;
-  padding: 0.375rem 0.75rem 0.375rem 0.4rem;
-  border: 1px solid var(--gray-200);
-  border-radius: 10px;
-  background: white;
-  color: #4b587c;
-  text-decoration: none;
-  line-height: 1.1;
-  transition: border-color 0.15s ease, transform 0.15s ease;
-}
-.ph-badge:hover { border-color: #FF6154; transform: translateY(-1px); }
-.ph-badge:focus-visible { outline: 2px solid #FF6154; outline-offset: 2px; }
-.ph-badge__mark { width: 30px; height: 30px; flex-shrink: 0; }
-.ph-badge__text { display: flex; flex-direction: column; }
-.ph-badge__eyebrow {
-  font-size: 0.625rem;
+  padding: 8px 16px;
+  border-radius: 9999px;
+  background: #FF6154;
+  color: #fff;
+  font-size: 16px;
   font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  line-height: 1.5;
+  white-space: nowrap;
+  text-decoration: none;
+  transition: background-color 0.15s ease, transform 0.15s ease;
 }
-.ph-badge__name { font-size: 1rem; font-weight: 700; }
+.ph-badge:hover { background: #e8564a; color: #fff; transform: translateY(-1px); }
+.ph-badge:focus-visible { outline: 2px solid #FF6154; outline-offset: 2px; }
+.ph-badge__mark { display: none; width: 30px; height: 30px; flex-shrink: 0; }
 
-/* The header row is wider than the page container so the badge has room
+/* The header row is wider than the page container so the button has room
    beside a navigation that already fills 1280px. */
-.header-container { max-width: 1600px; }
+.header-container { max-width: 1720px; }
 
-@media (min-width: 1440px) and (max-width: 1599px) {
+@media (min-width: 1440px) and (max-width: 1719px) {
   .nav-list { gap: var(--spacing-lg); }
 }
 
@@ -1189,8 +1184,10 @@ pre {
   .header-container { gap: var(--spacing-md); }
 }
 
-@media (max-width: 1599px) {
-  .ph-badge { padding: 0.25rem; border-radius: 50%; }
+@media (max-width: 1719px) {
+  .ph-badge { padding: 0; border-radius: 50%; background: none; }
+  .ph-badge:hover { background: none; }
+  .ph-badge__mark { display: block; }
   .ph-badge__text {
     position: absolute; width: 1px; height: 1px; overflow: hidden;
     clip: rect(0 0 0 0); white-space: nowrap;
