@@ -276,6 +276,34 @@ a:hover {
   font-size: var(--text-lg);
 }
 
+/* The one upload call to action (Try It Yourself). The headline's accent
+   orange, which the dark theme does not re-point, with dark text for contrast
+   (8:1); an offset shadow for depth, and a hover and focus state of its own. */
+.btn-upload {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  padding: 1rem 2rem;
+  font-size: 1.1875rem;
+  font-weight: 800;
+  background: var(--accent-400);
+  color: #1c1003;
+  border-color: transparent;
+  box-shadow: 0 10px 28px -8px rgba(251, 146, 60, 0.7);
+}
+.btn-upload:hover {
+  background: var(--accent-300);
+  color: #1c1003;
+  transform: translateY(-1px);
+  box-shadow: 0 14px 32px -8px rgba(251, 146, 60, 0.8);
+}
+.btn-upload:focus-visible {
+  outline: 3px solid white;
+  outline-offset: 3px;
+}
+.btn-upload svg { flex-shrink: 0; width: 22px; height: 22px; }
+
 .btn-sm {
   padding: 0.5rem 1rem;
   font-size: var(--text-sm);
@@ -1485,4 +1513,28 @@ pre {
     transform: none;
     transition: none;
   }
+}
+
+/* Try It Yourself hero: upload, then how to make a .mmd, then the examples.
+   Source order is the phone order; a wide screen puts the ChatGPT steps in a
+   second column beside the other two. */
+.tiy-hero-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--spacing-lg);
+    max-width: 64rem;
+    margin: var(--spacing-lg) auto 0;
+    align-items: start;
+    text-align: left;
+}
+
+@media (min-width: 820px) {
+    .tiy-hero-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        grid-template-rows: auto 1fr;
+    }
+    .tiy-hero-grid > #make-a-model {
+        grid-column: 2;
+        grid-row: 1 / span 2;
+    }
 }
