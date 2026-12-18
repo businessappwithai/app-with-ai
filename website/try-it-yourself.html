@@ -62,7 +62,10 @@
       <!-- The two panels a reader needs first, side by side where there is room
            and upload first where there is not: the upload, and how to make the
            file it asks for. -->
-      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr)); gap: var(--spacing-lg); max-width: 64rem; margin: var(--spacing-lg) auto 0; align-items: stretch; text-align: left;">
+      <!-- Order matters on a phone: upload, then how to make the .mmd, then the
+           examples. On a wide screen .tiy-hero-grid puts the examples under the
+           upload and the ChatGPT steps beside both. -->
+      <div class="tiy-hero-grid">
       <!-- Upload first: the page's whole path ends in one file coming back, and a
            reader who already has it came here for this button. It leads, shaped
            like a drop box, before anything a reader without a model needs. -->
@@ -72,7 +75,7 @@
           <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" d="M12 16V4m0 0-5 5m5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>
           Upload your model &amp; run it
         </a>
-        <p style="color: rgba(255,255,255,0.85); font-size: 0.95rem; margin: var(--spacing-md) 0 0;">No account, no install. It is read in your browser tab and uploaded nowhere. No model yet? Make one in ChatGPT in four steps, or <a href="guide/run-in-browser.html" style="color: var(--accent-300); font-weight: 600;">run the ready-made CRM</a>.</p>
+        <p style="color: rgba(255,255,255,0.85); font-size: 0.95rem; margin: var(--spacing-md) 0 0;">No account, no install. It is read in your browser tab and uploaded nowhere.</p>
       </div>
 
       <!-- How to make the .mmd, right under the upload: a reader who has no file
@@ -85,11 +88,19 @@
           <li style="margin-bottom: var(--spacing-xs);"><strong style="color: white;">Install TinyFish in ChatGPT.</strong> Open <strong>Plugins</strong>, search <strong>TinyFish</strong>, choose <strong>Install plugin</strong> and sign in. It lets ChatGPT read our specification and run the checker.</li>
           <li style="margin-bottom: var(--spacing-xs);"><strong style="color: white;">Copy the prompt and paste it into a new chat.</strong> Replace the bracketed part with a description of your business &mdash; or attach your <code>.mmd</code> and say what to change.</li>
           <li style="margin-bottom: var(--spacing-xs);"><strong style="color: white;">Answer its questions.</strong> It researches your business and checks its plan with you, then writes the model and validates it.</li>
-          <li><strong style="color: white;">Download the <code>.mmd</code> it gives you</strong> and upload it with the orange button.</li>
+          <li><strong style="color: white;">Download the <code>.mmd</code> it gives you</strong> and press <strong style="color: white;">Upload your model &amp; run it</strong>.</li>
         </ol>
         <div style="display: flex; gap: var(--spacing-sm); flex-wrap: wrap; margin-top: var(--spacing-md);">
           <button type="button" class="btn btn-sm" data-copy="research-prompt" style="background: white; color: #4338ca; border-color: transparent; font-weight: 700;">Copy the prompt</button>
           <a href="#the-prompt" class="btn btn-sm btn-outline" style="border-color: rgba(255,255,255,0.6); color: white;">Read the prompt first &darr;</a>
+        </div>
+      </div>
+      <div class="tiy-examples" style="padding: var(--spacing-lg) var(--spacing-xl); border: 1px solid rgba(255,255,255,0.35); border-radius: var(--radius-lg); background: rgba(0,0,0,0.15);">
+        <p style="color: white; font-weight: 600; font-size: 1.125rem; margin: 0 0 var(--spacing-xs);">Or try a ready-made example</p>
+        <p style="color: rgba(255,255,255,0.85); font-size: 0.95rem; margin: 0 0 var(--spacing-md);">Fourteen complete models, each opened in the browser demo with nothing to install.</p>
+        <div style="display: flex; gap: var(--spacing-sm); flex-wrap: wrap;">
+          <a href="guide/run-in-browser.html" class="btn btn-sm" style="background: white; color: #4338ca; border-color: transparent; font-weight: 700;">Run the CRM example</a>
+          <a href="#examples" class="btn btn-sm btn-outline" style="border-color: rgba(255,255,255,0.6); color: white;">See all fourteen &darr;</a>
         </div>
       </div>
       </div>
@@ -106,7 +117,7 @@
            assets/js/run-in-browser.js: any key of its BUILT_IN map works, and
            an unknown one falls back to the CRM. Add a model there and here
            together, or this box offers something the page cannot select. -->
-      <div style="margin-top: var(--spacing-2xl); border: 1px solid rgba(255,255,255,0.35); border-radius: var(--radius-lg); padding: var(--spacing-xl); background: rgba(255,255,255,0.07); text-align: left; max-width: 62rem; margin-left: auto; margin-right: auto;">
+      <div id="examples" style="scroll-margin-top: 96px; margin-top: var(--spacing-2xl); border: 1px solid rgba(255,255,255,0.35); border-radius: var(--radius-lg); padding: var(--spacing-xl); background: rgba(255,255,255,0.07); text-align: left; max-width: 62rem; margin-left: auto; margin-right: auto;">
         <p style="color: white; font-weight: 600; margin: 0 0 var(--spacing-xs); text-align: center;">Or start from one of the fourteen worked examples</p>
         <p style="color: rgba(255,255,255,0.75); margin: 0 0 var(--spacing-lg); text-align: center; font-size: 0.95rem;">Each one is a complete model — entities, rules, state machines, sagas, access control and the <code>%%report</code> queries a reporting layer is derived from. Pick the one nearest your business; it opens in the browser demo with the model already loaded, and nothing is installed or uploaded. Each one builds <strong>two</strong> applications: the one you click through, and Enterprise Reporting beside it, with a sign-in of its own and one reporting role per role the model declares. The demo shows reporting as a preview; the <strong>Download the deployable app (.zip)</strong> button on the same page gives you the real thing, the platform included.</p>
         <div class="grid grid-3" style="gap: var(--spacing-md);">
@@ -239,6 +250,7 @@
               <a href="guide/models/car-wash-management-system.eml.mmd" download="car-wash-management-system.eml.mmd" data-model-download="carwash" style="display:inline-block;padding:0.35rem 0.8rem;border:1px solid rgba(255,255,255,0.45);border-radius:var(--radius-md);color:white;background:rgba(0,0,0,0.15);font-size:0.85rem;font-weight:600;text-decoration:none;cursor:pointer;font-family:inherit;" aria-label="Download car-wash-management-system.eml.mmd">&#11015; Download .mmd</a>
               <button type="button" data-model-manual="carwash" data-model-path="guide/models/car-wash-management-system.eml.mmd" style="display:inline-block;padding:0.35rem 0.8rem;border:1px solid rgba(255,255,255,0.45);border-radius:var(--radius-md);color:white;background:rgba(0,0,0,0.15);font-size:0.85rem;font-weight:600;text-decoration:none;cursor:pointer;font-family:inherit;" aria-label="Generate the manual for car-wash-management-system in a new tab">&#128214; Generate manual</button>
             </div>
+          </div>
           <div class="example-card" style="display: flex; flex-direction: column; gap: var(--spacing-xs);">
           <a href="guide/run-in-browser.html#manufacturing" style="display: block; flex: 1; padding: var(--spacing-md); border: 1px solid rgba(255,255,255,0.25); border-radius: var(--radius-md); text-decoration: none; background: rgba(0,0,0,0.15);">
             <strong style="color: white; display: block;">Manufacturing cloud</strong>

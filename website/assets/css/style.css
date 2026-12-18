@@ -1514,3 +1514,27 @@ pre {
     transition: none;
   }
 }
+
+/* Try It Yourself hero: upload, then how to make a .mmd, then the examples.
+   Source order is the phone order; a wide screen puts the ChatGPT steps in a
+   second column beside the other two. */
+.tiy-hero-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--spacing-lg);
+    max-width: 64rem;
+    margin: var(--spacing-lg) auto 0;
+    align-items: start;
+    text-align: left;
+}
+
+@media (min-width: 820px) {
+    .tiy-hero-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        grid-template-rows: auto 1fr;
+    }
+    .tiy-hero-grid > #make-a-model {
+        grid-column: 2;
+        grid-row: 1 / span 2;
+    }
+}
