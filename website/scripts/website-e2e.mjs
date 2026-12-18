@@ -55,6 +55,7 @@ const KEY_OF = {
   "education-management-system.eml.mmd": "education",
   "airport-management-system.eml.mmd": "airport",
   "shipping-management-system.eml.mmd": "shipping",
+  "manufacturing-cloud-management.eml.mmd": "manufacturing",
   "unified-education-management-system.eml.mmd": "unified",
   "enterprise-sales-crm.eml.mmd": "sales",
   "enterprise-service-management-system.eml.mmd": "service",

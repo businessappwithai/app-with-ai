@@ -13,7 +13,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="description" content="Describe your business to an AI you already use, bring back one Mermaid .mmd model file, and run the application it generates in this browser. The prompt, the language it produces, the checker, and the upload — all on one page.">
-  <meta name="keywords" content="AppWithAI, try it yourself, EML, Mermaid model, erDiagram, .mmd, application generator, ChatGPT, Gemini Deep Research, model checker, in-browser demo">
+  <meta name="keywords" content="AppWithAI, try it yourself, EML, Mermaid model, erDiagram, .mmd, application generator, ChatGPT, model checker, in-browser demo">
   <title>Try It Yourself — Describe Your Business, Run the Application</title>
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="icon" href="favicon.ico" sizes="48x48">
@@ -59,7 +59,37 @@
     <div class="container text-center">
       <span class="hero-badge" style="background: rgba(255,255,255,0.15); color: white;">No Account &middot; No Install &middot; Ten Minutes</span>
       <h1 style="margin-top: var(--spacing-lg); color: white;">Describe Your Business. <span style="color: var(--accent-300);">Run the Application.</span></h1>
-      <p class="section-subtitle" style="color: rgba(255,255,255,0.9);">You do not need an account, an install, a sales call, or our permission. Tell an AI you already use what your business does, bring back one file, and watch a working application start in this browser — database, API, forms, rules and workflows.</p>
+
+      <!-- Upload first: the page's whole path ends in one file coming back, and a
+           reader who already has it came here for this button. It leads, shaped
+           like a drop box, before anything a reader without a model needs. -->
+      <div class="tiy-upload" style="max-width: 40rem; margin: var(--spacing-xl) auto 0; padding: var(--spacing-lg) var(--spacing-xl); border: 2px dashed rgba(255,255,255,0.6); border-radius: var(--radius-lg); background: rgba(255,255,255,0.1);">
+        <p style="color: white; font-weight: 600; font-size: 1.125rem; margin: 0 0 var(--spacing-md);">Already have a <code>.mmd</code> model?</p>
+        <a href="guide/run-in-browser.html#upload" class="btn btn-lg" style="display: inline-flex; align-items: center; justify-content: center; gap: 0.6rem; background: #fff; color: #4338ca; border-color: transparent; font-weight: 700; box-shadow: 0 8px 24px -8px rgba(0,0,0,0.5);">
+          <svg viewBox="0 0 24 24" width="22" height="22" style="flex-shrink: 0; width: 22px; height: 22px;" aria-hidden="true" focusable="false"><path fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" d="M12 16V4m0 0-5 5m5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>
+          Upload your model &amp; run it
+        </a>
+        <p style="color: rgba(255,255,255,0.85); font-size: 0.95rem; margin: var(--spacing-md) 0 0;">It is read in your browser tab and uploaded nowhere. No model yet? Make one in ChatGPT with the four steps below, or <a href="guide/run-in-browser.html" style="color: var(--accent-300); font-weight: 600;">run the ready-made CRM</a>.</p>
+      </div>
+
+      <!-- How to make the .mmd, right under the upload: a reader who has no file
+           needs these four steps before anything else on the page. ChatGPT only
+           for now; the prompt itself is further down at #the-prompt, and the copy
+           button here copies that same element. -->
+      <div id="make-a-model" style="max-width: 40rem; margin: var(--spacing-lg) auto 0; padding: var(--spacing-lg) var(--spacing-xl); border: 1px solid rgba(255,255,255,0.35); border-radius: var(--radius-lg); background: rgba(0,0,0,0.15); text-align: left;">
+        <p style="color: white; font-weight: 600; font-size: 1.125rem; margin: 0 0 var(--spacing-sm);">No model yet? Make your <code>.mmd</code> in ChatGPT</p>
+        <ol style="color: rgba(255,255,255,0.9); margin: 0; padding-left: 1.25rem; line-height: 1.6;">
+          <li style="margin-bottom: var(--spacing-xs);"><strong style="color: white;">Install TinyFish in ChatGPT.</strong> Open <strong>Plugins</strong>, search <strong>TinyFish</strong>, choose <strong>Install plugin</strong> and sign in. It lets ChatGPT read our specification and run the checker.</li>
+          <li style="margin-bottom: var(--spacing-xs);"><strong style="color: white;">Copy the prompt and paste it into a new chat.</strong> Replace the bracketed part with a description of your business &mdash; or attach your <code>.mmd</code> and say what to change.</li>
+          <li style="margin-bottom: var(--spacing-xs);"><strong style="color: white;">Answer its questions.</strong> It researches your business and checks its plan with you, then writes the model and validates it.</li>
+          <li><strong style="color: white;">Download the <code>.mmd</code> it gives you</strong> and upload it with the button above.</li>
+        </ol>
+        <div style="display: flex; gap: var(--spacing-sm); flex-wrap: wrap; margin-top: var(--spacing-md);">
+          <button type="button" class="btn btn-sm" data-copy="research-prompt" style="background: white; color: #4338ca; border-color: transparent; font-weight: 700;">Copy the prompt</button>
+          <a href="#the-prompt" class="btn btn-sm btn-outline" style="border-color: rgba(255,255,255,0.6); color: white;">Read the prompt first &darr;</a>
+        </div>
+      </div>
+      <p class="section-subtitle" style="color: rgba(255,255,255,0.9); margin-top: var(--spacing-xl);">You do not need an account, an install, a sales call, or our permission. Tell an AI you already use what your business does, bring back one file, and watch a working application start in this browser — database, API, forms, rules and workflows.</p>
       <p style="color: rgba(255,255,255,0.9); max-width: 48rem; margin: var(--spacing-md) auto 0;"><strong>What runs in the browser is a demo</strong> — the same model, compiled for a single tab, so you can click through it in seconds. <strong>The real application is the download:</strong> a <code>.zip</code> with the full NestJS and TanStack Start source and a <code>docker-compose.yml</code> that runs it, with PostgreSQL and the reporting platform, on Docker Desktop or any cloud server with Docker. <a href="#deploy" style="color: var(--accent-300);">What is in it, and how to run it &darr;</a></p>
       <div style="display: flex; gap: var(--spacing-md); justify-content: center; flex-wrap: wrap; margin-top: var(--spacing-xl);">
         <a href="#the-prompt" class="btn btn-accent btn-lg">Start with the prompt &darr;</a>
@@ -73,7 +103,7 @@
            an unknown one falls back to the CRM. Add a model there and here
            together, or this box offers something the page cannot select. -->
       <div style="margin-top: var(--spacing-2xl); border: 1px solid rgba(255,255,255,0.35); border-radius: var(--radius-lg); padding: var(--spacing-xl); background: rgba(255,255,255,0.07); text-align: left; max-width: 62rem; margin-left: auto; margin-right: auto;">
-        <p style="color: white; font-weight: 600; margin: 0 0 var(--spacing-xs); text-align: center;">Or start from one of the thirteen worked examples</p>
+        <p style="color: white; font-weight: 600; margin: 0 0 var(--spacing-xs); text-align: center;">Or start from one of the fourteen worked examples</p>
         <p style="color: rgba(255,255,255,0.75); margin: 0 0 var(--spacing-lg); text-align: center; font-size: 0.95rem;">Each one is a complete model — entities, rules, state machines, sagas, access control and the <code>%%report</code> queries a reporting layer is derived from. Pick the one nearest your business; it opens in the browser demo with the model already loaded, and nothing is installed or uploaded. Each one builds <strong>two</strong> applications: the one you click through, and Enterprise Reporting beside it, with a sign-in of its own and one reporting role per role the model declares. The demo shows reporting as a preview; the <strong>Download the deployable app (.zip)</strong> button on the same page gives you the real thing, the platform included.</p>
         <div class="grid grid-3" style="gap: var(--spacing-md);">
           <div class="example-card" style="display: flex; flex-direction: column; gap: var(--spacing-xs);">
@@ -205,6 +235,15 @@
               <a href="guide/models/car-wash-management-system.eml.mmd" download="car-wash-management-system.eml.mmd" data-model-download="carwash" style="display:inline-block;padding:0.35rem 0.8rem;border:1px solid rgba(255,255,255,0.45);border-radius:var(--radius-md);color:white;background:rgba(0,0,0,0.15);font-size:0.85rem;font-weight:600;text-decoration:none;cursor:pointer;font-family:inherit;" aria-label="Download car-wash-management-system.eml.mmd">&#11015; Download .mmd</a>
               <button type="button" data-model-manual="carwash" data-model-path="guide/models/car-wash-management-system.eml.mmd" style="display:inline-block;padding:0.35rem 0.8rem;border:1px solid rgba(255,255,255,0.45);border-radius:var(--radius-md);color:white;background:rgba(0,0,0,0.15);font-size:0.85rem;font-weight:600;text-decoration:none;cursor:pointer;font-family:inherit;" aria-label="Generate the manual for car-wash-management-system in a new tab">&#128214; Generate manual</button>
             </div>
+          <div class="example-card" style="display: flex; flex-direction: column; gap: var(--spacing-xs);">
+          <a href="guide/run-in-browser.html#manufacturing" style="display: block; flex: 1; padding: var(--spacing-md); border: 1px solid rgba(255,255,255,0.25); border-radius: var(--radius-md); text-decoration: none; background: rgba(0,0,0,0.15);">
+            <strong style="color: white; display: block;">Manufacturing cloud</strong>
+            <span style="color: rgba(255,255,255,0.8); font-size: 0.9rem;">79 entities. A manufacturer from forecast to field service: accounts and channel partners, sales agreements and forecasts, rebates, warranty claims, service cases, work orders, returns and depot repair, inventory, purchasing, shipments and connected assets. 16 state machines, 1 saga, 2 rules, 2 hooks, 4 roles, 358 access restrictions and 52 <code>%%report</code> directives.</span>
+          </a>
+            <div style="display: flex; gap: var(--spacing-xs); flex-wrap: wrap;">
+              <a href="guide/models/manufacturing-cloud-management.eml.mmd" download="manufacturing-cloud-management.eml.mmd" data-model-download="manufacturing" style="display:inline-block;padding:0.35rem 0.8rem;border:1px solid rgba(255,255,255,0.45);border-radius:var(--radius-md);color:white;background:rgba(0,0,0,0.15);font-size:0.85rem;font-weight:600;text-decoration:none;cursor:pointer;font-family:inherit;" aria-label="Download manufacturing-cloud-management.eml.mmd">&#11015; Download .mmd</a>
+              <button type="button" data-model-manual="manufacturing" data-model-path="guide/models/manufacturing-cloud-management.eml.mmd" style="display:inline-block;padding:0.35rem 0.8rem;border:1px solid rgba(255,255,255,0.45);border-radius:var(--radius-md);color:white;background:rgba(0,0,0,0.15);font-size:0.85rem;font-weight:600;text-decoration:none;cursor:pointer;font-family:inherit;" aria-label="Generate the manual for manufacturing-cloud-management in a new tab">&#128214; Generate manual</button>
+            </div>
           </div>
           <a href="guide/run-in-browser.html#upload" style="display: block; padding: var(--spacing-md); border: 1px dashed rgba(255,255,255,0.45); border-radius: var(--radius-md); text-decoration: none; background: rgba(0,0,0,0.05);">
             <strong style="color: white; display: block;">Your own model</strong>
@@ -232,7 +271,7 @@
         </div>
         <div class="card">
           <div class="card-icon">&#128270;</div>
-          <h3>2. Hand it over to ChatGPT, Claude or Gemini</h3>
+          <h3>2. Hand it over to ChatGPT</h3>
           <p>Give the AI the prompt below. It runs a working session with you: it asks how you want to work, researches your business domain as widely as it can, attacks its own research and plan as a sceptical expert would &mdash; even when you attached a model &mdash; then puts what survived in front of you as premises, proposes two versions of the model — a minimal one and a complete one — and walks through every record type with you before it writes the file and validates it against our published checker.</p>
           <p class="text-muted text-sm">You get back a single <code>.mmd</code> file — the whole model, not a document describing it.</p>
         </div>
@@ -297,7 +336,7 @@ Read <span data-url="guide/check-model-standalone.mjs">https://www.appwithai.org
             </div>
             <div class="card mt-3" id="chatgpt-tinyfish" style="box-shadow: none; border: 1px solid var(--gray-200);">
               <h3 style="margin-top: 0;">Using ChatGPT? Install TinyFish first</h3>
-              <p class="text-sm text-muted">ChatGPT cannot reliably read this protocol or the checker on its own, so the prompt needs the <strong>TinyFish plugin</strong>. In ChatGPT open <strong>Plugins</strong>, search <strong>TinyFish</strong>, choose <strong>Install plugin</strong> and sign in to your TinyFish account. In a Business, Enterprise or Edu workspace an administrator may have to approve it first. <a href="https://docs.tinyfish.ai/plugins" target="_blank" rel="noopener noreferrer">TinyFish&rsquo;s own instructions</a>. If it is not installed, the prompt makes ChatGPT stop and say so instead of guessing. Other assistants do not need it.</p>
+              <p class="text-sm text-muted">ChatGPT cannot reliably read this protocol or the checker on its own, so the prompt needs the <strong>TinyFish plugin</strong>. In ChatGPT open <strong>Plugins</strong>, search <strong>TinyFish</strong>, choose <strong>Install plugin</strong> and sign in to your TinyFish account. In a Business, Enterprise or Edu workspace an administrator may have to approve it first. <a href="https://docs.tinyfish.ai/plugins" target="_blank" rel="noopener noreferrer">TinyFish&rsquo;s own instructions</a>. If it is not installed, the prompt makes ChatGPT stop and say so instead of guessing.</p>
             </div>
             <div class="card mt-3" style="box-shadow: none; border: 1px solid var(--gray-200);">
               <h3 style="margin-top: 0;">Choose the pace</h3>
