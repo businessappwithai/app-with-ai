@@ -183,10 +183,62 @@
       <span class="flow-step__num">1</span>
       <div>
         <h2 class="flow-step__title">Choose a model</h2>
-        <p class="flow-step__hint">Start from the CRM this guide is built around, or bring your own <code>.mmd</code>.</p>
+        <p class="flow-step__hint">Upload your own <code>.mmd</code>, or start from one of the examples below it.</p>
       </div>
     </header>
     <div class="flow-step__body">
+      <!-- Upload first: a reader who arrives with a model of their own came here
+           for this card, so it leads, with the three things to know about it.
+           The examples follow for a reader who has no model yet. -->
+      <div class="upload-first" id="upload">
+        <h3 class="choices__heading">Upload your model</h3>
+        <ol class="upload-steps">
+          <li>
+            <b>Have a model file.</b> An <code>.eml.mmd</code> or <code>.mmd</code> &mdash; written by hand,
+            by an AI with <a href="../try-it-yourself.html">the prompt on Try It Yourself</a>, or changed
+            with the <a href="../assistant.html">Model Assistant</a>.
+          </li>
+          <li>
+            <b>Choose it, or drop it on the box below.</b> It is read in this tab; nothing is sent
+            anywhere.
+          </li>
+          <li>
+            <b>Read the check.</b> The model is checked as soon as it is read, and the page scrolls to
+            the result. With no errors, step 2 opens; with errors, each one is shown with its line and
+            a fix &mdash; correct the file and choose it again.
+          </li>
+        </ol>
+        <p class="load-error" id="load-error" role="alert" hidden>
+          This page could not load the code that reads a model (a network error). Reload the page to
+          try again.
+        </p>
+        <!-- The upload choice *is* the file picker: a label wrapping the input,
+             so one click both selects this option and opens the dialog. It used
+             to be a button beside a separate dropzone box further down the page,
+             which meant the control a reader arriving with their own model came
+             here to use was a second thing to find. -->
+        <label class="choice choice--upload" id="choice-upload" role="button" aria-pressed="false">
+          <input type="file" id="file">
+          <span class="choice__name">Upload your own model</span>
+          <span class="choice__desc">
+            Any EML or Mermaid ER document. It is read in this tab and never sent anywhere.
+          </span>
+          <span class="dropzone" id="dropzone">
+            <span class="dropzone__button">
+              <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12 16V4m0 0-5 5m5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>
+              Choose a file
+            </span>
+            <span class="dropzone__sub">or drop one here</span>
+            <span class="dropzone__hint">.eml.mmd &middot; .mmd &middot; .md &middot; .txt</span>
+          </span>
+        </label>
+      </div>
+
+      <h3 class="choices__heading">Or start from an example</h3>
+      <p class="choices__sub">
+        No model of your own yet? Each of these is a complete model that checks clean. The CRM is
+        loaded until you choose another, or a file of your own.
+      </p>
       <div class="choices">
         <button type="button" class="choice" id="choice-crm" aria-pressed="true">
           <span class="choice__name">Use the CRM example</span>
@@ -289,23 +341,6 @@
           <span class="choice__desc">A construction enterprise in 194 entities: business development and bidding, contracts and change orders, project controls, field execution, quality and HSE, procurement and logistics, workforce and equipment, commissioning and handover, and the general ledger through to cash and tax. 65 state machines, 1 saga, 1 rule, 2 hooks, 34 roles, 842 access restrictions and 1196 <code>%%report</code> directives.</span>
           <span class="choice__meta">html/models/construction-enterprise-management.mmd</span>
         </button>
-        <!-- The upload choice *is* the file picker: a label wrapping the input,
-             so one click both selects this option and opens the dialog. It used
-             to be a button beside a separate dropzone box further down the page,
-             which meant the control a reader arriving with their own model came
-             here to use was a second thing to find. -->
-        <label class="choice choice--upload" id="choice-upload" role="button" aria-pressed="false">
-          <input type="file" id="file" accept=".mmd,.md,.txt,text/plain">
-          <span class="choice__name">Upload your own</span>
-          <span class="choice__desc">
-            Any EML or Mermaid ER document. It is read in this tab and never uploaded anywhere.
-          </span>
-          <span class="dropzone" id="dropzone">
-            <b>Choose a file</b>
-            <span class="dropzone__sub">or drop one here</span>
-            <span class="dropzone__hint">.mmd &middot; .eml.mmd &middot; .md</span>
-          </span>
-        </label>
       </div>
 
       <div class="model-summary" id="model-summary" hidden></div>
@@ -627,6 +662,28 @@ bun run wasm serve ./crm</code></pre>
 
   <script src="../assets/js/main.js"></script>
   <script src="../assets/js/guide.js"></script>
-  <script type="module" src="../assets/js/run-in-browser.js"></script>
+  <script>
+    /* The upload card works before run-in-browser.js does. That module loads
+       about 2.7MB of generator and checker first, and until it runs nothing is
+       listening: a file chosen in those seconds was silently ignored, and a file
+       dropped on the card opened in the tab instead. Hold the file here; the
+       module reads it the moment it starts (`__ribPending`). */
+    (function () {
+      var card = document.getElementById("choice-upload");
+      if (!card) return;
+      function early() { return !window.__ribReady; }
+      ["dragenter", "dragover"].forEach(function (type) {
+        card.addEventListener(type, function (event) { if (early()) event.preventDefault(); });
+      });
+      card.addEventListener("drop", function (event) {
+        if (!early()) return;
+        event.preventDefault();
+        var file = event.dataTransfer && event.dataTransfer.files[0];
+        if (file) window.__ribPending = file;
+      });
+    })();
+  </script>
+  <script type="module" src="../assets/js/run-in-browser.js"
+          onerror="document.getElementById('load-error').hidden = false"></script>
 </body>
 </html>
