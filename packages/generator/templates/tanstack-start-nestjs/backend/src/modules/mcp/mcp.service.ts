@@ -188,8 +188,12 @@ export class McpService {
 
     const [, action, entity] = parts;
 
-    if (requestState) {
-      const state = verifyState(requestState);
+    // Strip any MCP sentinel keys from args before they reach BusService columns
+    const { requestState: argsState, ...cleanArgs } = args as Record<string, unknown> & { requestState?: string };
+    const effectiveState = requestState || argsState;
+
+    if (effectiveState) {
+      const state = verifyState(effectiveState);
       if (!state) {
         return {
           resultType: "error",
@@ -209,17 +213,17 @@ export class McpService {
     try {
       switch (action) {
         case "create":
-          return await this.handleCreate(entity, args);
+          return await this.handleCreate(entity, cleanArgs);
         case "read":
-          return await this.handleRead(entity, args);
+          return await this.handleRead(entity, cleanArgs);
         case "update":
-          return await this.handleUpdate(entity, args);
+          return await this.handleUpdate(entity, cleanArgs);
         case "delete":
-          return await this.handleDelete(entity, args);
+          return await this.handleDelete(entity, cleanArgs);
         case "list":
-          return await this.handleList(entity, args);
+          return await this.handleList(entity, cleanArgs);
         case "transition":
-          return await this.handleTransition(entity, args, userId);
+          return await this.handleTransition(entity, cleanArgs, userId);
         default:
           return {
             resultType: "error",
@@ -228,7 +232,7 @@ export class McpService {
       }
     } catch (err: any) {
       if (err.status === 400 || err.statusCode === 400) {
-        return this.buildInputRequired(entity, action, args, err);
+        return this.buildInputRequired(entity, action, cleanArgs, err);
       }
       if (err.status === 409 || err.statusCode === 409) {
         return {
