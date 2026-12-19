@@ -518,6 +518,7 @@ program
     "Do not copy reporting/ into reporting/platform/: the report image fetches it at REPORT_REF instead"
   )
   .option("--with-mobile", "Include the phone app: mobile/ (its agent, a compose overlay, a local launcher) and the .env secrets it needs")
+  .option("--with-headless", "Include the MCP 2026-07-28 headless server module (POST /api/mcp)")
   .option(
     "--records-per-entity <count>",
     "Records the bulk-seed E2E suite creates per entity",
@@ -822,6 +823,7 @@ program
         skipTests: options.tests === false,
         chat: options.withChat === true,
         mobile: options.withMobile === true,
+        headless: options.withHeadless === true,
         vendorReporting: options.vendorReporting !== false,
         recordsPerEntity: Number(options.recordsPerEntity) || 1000,
         databaseUrl: options.databaseUrl,

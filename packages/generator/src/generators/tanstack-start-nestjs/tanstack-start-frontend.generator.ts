@@ -545,6 +545,12 @@ export class TanStackStartFrontendGenerator extends BaseGenerator {
     // copy of common/language/field-compute.ts, beside the field logic it imports.
     const fieldCompute = await this.component("../../common/field-compute.ts");
     await fs.writeFile(path.join(outputDir, "src/lib/field-compute.ts"), fieldCompute);
+    // Application Dictionary → JSON Schema: the WebMCP registration reads this.
+    const mcpSchema = await this.component("../../common/mcp-schema.ts");
+    await fs.writeFile(path.join(outputDir, "src/lib/mcp-schema.ts"), mcpSchema);
+    // WebMCP progressive enhancement — registers entity forms as agent-callable tools.
+    const webmcpContent = await this.component("src/lib/webmcp.ts");
+    await fs.writeFile(path.join(outputDir, "src/lib/webmcp.ts"), webmcpContent);
     // Every table's lifecycle — Draft, the flow, Final — written by the same call
     // that writes the backend's, so the screen and the API agree about a record.
     await fs.writeFile(

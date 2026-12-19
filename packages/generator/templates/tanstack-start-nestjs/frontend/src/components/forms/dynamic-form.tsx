@@ -1214,6 +1214,30 @@ export function DynamicForm({
     }
   }, [fields, mode, parentField]);
 
+  // WebMCP progressive enhancement — register form as an agent-callable tool
+  useEffect(() => {
+    let toolName: string | null = null;
+    (async () => {
+      const { registerFormTool } = await import("@/lib/webmcp");
+      toolName = await registerFormTool({
+        entity: tableName.replace(/^bus_/, ""),
+        onFill: (fieldName, value) => {
+          form.setFieldValue(fieldName as never, value as never);
+        },
+        onSubmit: async () => {
+          await form.handleSubmit();
+        },
+      });
+    })();
+    return () => {
+      if (toolName) {
+        import("@/lib/webmcp").then(({ unregisterFormTool }) => {
+          unregisterFormTool(tableName.replace(/^bus_/, ""));
+        });
+      }
+    };
+  }, [tableName]);
+
   const isLoading = externalFields ? false : fieldsLoading;
 
   const groupedFields = useMemo(() => {
