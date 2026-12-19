@@ -121,6 +121,8 @@ export interface FullStackGeneratorOptions {
   compiledReports?: CompiledReport[];
   /** `%%config` — the application's own settings, over the seeded defaults. */
   modelConfig?: Record<string, string>;
+  /** Include the MCP 2026-07-28 headless server module (POST /mcp). */
+  headless?: boolean;
   /** Records the bulk-seed suite creates per entity (default 1000). */
   recordsPerEntity?: number;
   /**
@@ -214,6 +216,7 @@ export class FullStackGenerator {
       compiledRbac: this.options.compiledRbac,
       compiledReports: this.options.compiledReports,
       modelConfig: this.options.modelConfig,
+      headless: this.options.headless,
       ...aiConfig,
       ...this.options.tanstackStartNestjs?.backend,
     };

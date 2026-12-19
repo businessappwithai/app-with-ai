@@ -252,6 +252,23 @@ export class BusController {
   }
 
   /**
+   * JSON Schema 2020-12 for an entity, derived from the Application Dictionary.
+   * GET /bus/:entity/schema
+   */
+  @Get(':entity/schema')
+  @ApiOperation({ summary: 'JSON Schema 2020-12 for an entity' })
+  @ApiParam({ name: 'entity', description: 'Entity name' })
+  @ApiResponse({ status: 200, description: 'Returns JSON Schema derived from Application Dictionary' })
+  async getEntitySchema(@Param('entity') entity: string) {
+    const { metadataToJsonSchema } = await import('../../common/mcp-schema');
+    const metadata = await this.busService.getEntityMetadata(entity);
+    return metadataToJsonSchema(entity, metadata.columns, {
+      basePath: '/api/bus',
+      windowHelp: metadata.table.description || metadata.window?.name,
+    });
+  }
+
+  /**
    * Get fields configuration for forms (ordered by seq_no)
    * GET /bus/:entity/fields/form
    */

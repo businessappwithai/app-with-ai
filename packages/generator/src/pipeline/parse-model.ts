@@ -89,6 +89,8 @@ export interface GenerationSettings {
   chat?: boolean;
   /** Include the phone app (mobile/: its agent, compose overlay, local launcher). Off by default. */
   mobile?: boolean;
+  /** Include the MCP 2026-07-28 headless server module (POST /mcp). Off by default. */
+  headless?: boolean;
   /**
    * Copy this repository's `reporting/` into `reporting/platform/`, so the report image builds from
    * local source. On by default. Off, the project's `reporting/Dockerfile` fetches the same directory

@@ -199,6 +199,8 @@ export interface NestJsBackendOptions {
   compiledReports?: CompiledReport[];
   /** `%%config` — the application's own settings, over the seeded defaults. */
   modelConfig?: Record<string, string>;
+  /** Include the MCP 2026-07-28 headless server module (POST /mcp). */
+  headless?: boolean;
 }
 
 /**
@@ -263,6 +265,11 @@ export class NestJsBackendGenerator extends BaseGenerator {
     // Generate audit module (static files)
     await this.generateAuditModule(outputDir);
     await this.generateTriggersModule(outputDir, entities);
+
+    // MCP 2026-07-28 headless server module (behind --with-headless)
+    if (this.options.headless) {
+      await this.generateMcpModule(outputDir);
+    }
 
     // Generate the notifications module (static files) — the bell's backend
     await this.generateNotificationsModule(outputDir);
@@ -373,6 +380,10 @@ export class NestJsBackendGenerator extends BaseGenerator {
       "test/modules/jobs",
       "test/trigger",
     ];
+
+    if (this.options.headless) {
+      dirs.push("src/modules/mcp");
+    }
 
     for (const dir of dirs) {
       await fs.mkdir(path.join(outputDir, dir), { recursive: true });
@@ -527,6 +538,7 @@ export class NestJsBackendGenerator extends BaseGenerator {
       // look at — derived by the same function the browser stack writes into
       // `model.json`, so the two builds cannot disagree about who sees what.
       access,
+      headless: !!this.options.headless,
       now: new Date().toISOString(),
     };
   }
@@ -2037,6 +2049,13 @@ export async function executeCustomValidateHooks(
       path.join(outputDir, "src/common/cascade-lookups.ts")
     );
 
+    // Application Dictionary → JSON Schema 2020-12: the schema endpoint and the
+    // MCP tools/list both read this, and the front end's WebMCP registration too.
+    await fs.copyFile(
+      path.join(this.resolvedTemplateDir, "../../common/mcp-schema.ts"),
+      path.join(outputDir, "src/common/mcp-schema.ts")
+    );
+
     // Seed default AnkaReport layouts for every entity into sys_report_designs.
     const reportDesignsSeedContent = await this.renderTemplate(
       "../../common/seeds/report-designs.ts.hbs",
@@ -2873,6 +2892,32 @@ export async function seed(db: Kysely<any>): Promise<void> {
         console.warn(
           `Notifications module file not found, skipping: ${file} — ${(e as Error).message}`
         );
+      }
+    }
+  }
+
+  /**
+   * Copy static MCP 2026-07-28 module files from templates.
+   */
+  private async generateMcpModule(outputDir: string): Promise<void> {
+    const mcpTemplateDir = path.join(
+      resolveTemplateDir("tanstack-start-nestjs/backend"),
+      "src/modules/mcp"
+    );
+    const mcpOutputDir = path.join(outputDir, "src/modules/mcp");
+
+    const mcpFiles = [
+      "mcp.module.ts",
+      "mcp.controller.ts",
+      "mcp.service.ts",
+      "mcp-state.ts",
+    ];
+
+    for (const file of mcpFiles) {
+      try {
+        await fs.copyFile(path.join(mcpTemplateDir, file), path.join(mcpOutputDir, file));
+      } catch (e) {
+        console.warn(`MCP module file not found, skipping: ${file} — ${(e as Error).message}`);
       }
     }
   }
