@@ -1,6 +1,6 @@
 import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { ExternalLink, FilePlus2, FileX2, History, Home, MessageSquare, Pencil, Star } from "lucide-react";
+import { ChevronDown, ExternalLink, FilePlus2, FileX2, History, Home, MessageSquare, Pencil, Star } from "lucide-react";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ReportPrintModal } from "@/components/reports/ReportPrintModal";
 import { toast } from "sonner";
@@ -524,6 +524,7 @@ function auditActionLabel(action: string): string {
 }
 
 function EntityAuditTrail({ entityType, recordId }: { entityType: string; recordId: string }) {
+  const [isOpen, setIsOpen] = React.useState(false);
   const [expanded, setExpanded] = React.useState<string | null>(null);
 
   /*
@@ -566,7 +567,11 @@ function EntityAuditTrail({ entityType, recordId }: { entityType: string; record
 
   return (
     <div className="px-6 py-4 border-t border-border bg-muted/10">
-      <div className="flex items-center justify-between mb-3">
+      <button
+        type="button"
+        onClick={() => setIsOpen((o) => !o)}
+        className="flex items-center justify-between w-full text-left"
+      >
         <div className="flex items-center gap-2">
           <History className="h-4 w-4 text-muted-foreground" />
           <span className="text-sm font-semibold">Audit Trail</span>
@@ -574,11 +579,14 @@ function EntityAuditTrail({ entityType, recordId }: { entityType: string; record
             {data?.meta?.total ?? events.length}
           </span>
         </div>
-      </div>
+        <ChevronDown
+          className={`h-4 w-4 text-muted-foreground transition-transform ${isOpen ? "rotate-180" : ""}`}
+        />
+      </button>
 
-      <ol className="relative border-l border-border ml-1.5 space-y-0">
+      {isOpen && <ol className="relative border-l border-border ml-1.5 space-y-0 mt-3">
         {events.map((event) => {
-          const isOpen = expanded === event.id;
+          const isEventOpen = expanded === event.id;
           const changedFields = event.changed_fields ?? [];
           const hasDetail =
             changedFields.length > 0 || event.before_value || event.after_value;
@@ -617,15 +625,15 @@ function EntityAuditTrail({ entityType, recordId }: { entityType: string; record
                 {hasDetail && (
                   <button
                     type="button"
-                    onClick={() => setExpanded(isOpen ? null : event.id)}
+                    onClick={() => setExpanded(isEventOpen ? null : event.id)}
                     className="text-[11px] text-primary hover:underline shrink-0"
                   >
-                    {isOpen ? "Less" : "Details"}
+                    {isEventOpen ? "Less" : "Details"}
                   </button>
                 )}
               </div>
 
-              {isOpen && (event.before_value || event.after_value) && (
+              {isEventOpen && (event.before_value || event.after_value) && (
                 <div className="mt-2 grid grid-cols-2 gap-3 text-xs">
                   <div>
                     <p className="font-semibold text-muted-foreground mb-1">Before</p>
@@ -644,7 +652,7 @@ function EntityAuditTrail({ entityType, recordId }: { entityType: string; record
             </li>
           );
         })}
-      </ol>
+      </ol>}
     </div>
   );
 }
