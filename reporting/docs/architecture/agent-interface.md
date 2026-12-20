@@ -1,6 +1,6 @@
 # The agent interface for the Enterprise Reporting platform
 
-**Status:** architecture proposal, not yet implemented · **Scope:** `reporting/`, and how a generated
+**Status:** architecture proposal; phase P1 implemented (§12.1) · **Scope:** `reporting/`, and how a generated
 project turns it on · **Date:** 2026-12-20
 
 This document sets out how to give the Enterprise Reporting platform the agent-facing interface that
@@ -774,6 +774,39 @@ The checks for every phase follow `reporting/CLAUDE.md`: `bun run typecheck` (`b
 `bun test src`, then Playwright against `vite dev` on :4050. Phase 6 adds the generator's own checks
 (`bun run type-check`, the five `--check` artifact comparisons, because the flag's wiring reaches the
 pipeline) and a generated application built and run.
+
+### 12.1 P1 — delivered
+
+| Piece | Where |
+|---|---|
+| Services: the guards, ownership and domain checks REST ran inline, now thrown from one place | `src/lib/services/{reports,charts,dashboards,queries,jobs,service-call,visibility}.ts` |
+| Throwing guards beside the returning ones, with the same messages | `assertPermission`, `assertAnyPermission`, `assertOwnerOrAdmin` in `permissions/resource-guard.ts` |
+| 26 capabilities: reports, charts, dashboards and widgets, saved queries, jobs | `src/lib/agent/capabilities/*`, `registry.ts` |
+| `dispatch`: lookup (refused reads as unknown), validate, caller enums, confirmation, handler, redaction | `src/lib/agent/dispatch.ts` |
+| JSON Schema 2020-12 per capability, narrowed to the caller | `src/lib/agent/json-schema.ts`; `GET /api/agent/schema` and `/api/agent/schema/:name` |
+| `monitoring_rule` permission on every monitoring route | `src/routes/api/monitoring/rules*.ts` |
+
+Verified with two builds, HEAD and P1, against one seeded PostgreSQL database and the same scripted
+sequence of REST requests:
+
+- **Audit rows:** byte-identical.
+- **REST steps:** 71 of 81 answers are identical. The other ten are the intended changes: the
+  `monitoring_rule` refusals and the new schema endpoints.
+- **Refusal bodies:** where a refusal is now thrown rather than built by hand, the body also carries
+  `category` and `ref`. Status, code and message are unchanged.
+- **`query.save` with a real data source:** the administrator is offered that data source's id in an
+  `enum`. The analyst, who holds no role on it, is offered none (`not: {}`).
+
+Changed on purpose beyond the REST routes:
+
+- **Report server functions** now go through the services. `deleteReport` there let any signed-in user
+  delete any report.
+- **`executeSql` and `batchExecuteSql`** now ask `decideQueryRun`.
+- **`server-fns/charts.ts` and `server-fns/dashboards.ts` were deleted.** Nothing imported them, and
+  they checked only that a session existed.
+
+Found and left for a later phase, because fixing it changes REST behaviour: `GET /api/queries/:id` has
+no `query:view` check, and its PUT and DELETE test the role name rather than the grant.
 
 ---
 

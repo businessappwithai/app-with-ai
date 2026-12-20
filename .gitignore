@@ -27,6 +27,10 @@ coverage/
 # The hospital logic E2E suite is bun:test files (`*.test.ts`), which the blanket
 # `*.test.ts` above dropped the same way: run.ts landed and the 300 tests did not.
 !tests/hospital-logic-e2e/**/*.test.ts
+# The reporting platform's unit tests (`bun run test` there runs `bun test src`). The blanket
+# `*.test.ts` above dropped every one of them when the platform was brought into this
+# repository, so `bun test src` there found no test files at all.
+!reporting/src/**/__tests__/*.test.ts
 # The rule and workflow editors' own suite lives in scripts/, and its specs were
 # never committed for the same reason: `bun run test:e2e:rules-workflows` found
 # a config and no tests.

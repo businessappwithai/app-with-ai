@@ -2,11 +2,9 @@ import { createFileRoute } from "@tanstack/react-router";
 import { serverFailure } from "@/lib/errors/app-error";
 import { withApiHandler } from "@/lib/http/with-api-handler";
 import { json } from "@/lib/server/response";
-import {
-  refuseWithoutPermission,
-} from "@/lib/permissions/resource-guard";
+import { refuseWithoutPermission } from "@/lib/permissions/resource-guard";
 import { auth } from "@/lib/auth/config";
-import { getDb } from "@/lib/db/config";
+import { createDashboard, listDashboards } from "@/lib/services/dashboards";
 
 async function getSession(request: Request) {
   return auth(request);
@@ -32,32 +30,8 @@ export const Route = createFileRoute("/api/dashboards/")({
           const page = parseInt(searchParams.get("page") || "0", 10);
           const pageSize = parseInt(searchParams.get("pageSize") || "20", 10);
 
-          const db = getDb();
-
-          const dashboards = await db
-            .selectFrom("dashboard_layouts")
-            .selectAll()
-            .orderBy("created_at", "desc")
-            // A tie-breaker: rows seeded together share a timestamp, and without one the order of equal rows
-            // is not stable between pages, so offset pagination skips some and repeats others.
-            .orderBy("id", "desc")
-            .limit(pageSize)
-            .offset(page * pageSize)
-            .execute();
-
-          const countResult = await db
-            .selectFrom("dashboard_layouts")
-            .select(db.fn.count<number>("id").as("count"))
-            .executeTakeFirstOrThrow();
-          const total = Number(countResult.count);
-
-          return json({
-            success: true,
-            data: {
-              items: dashboards,
-              meta: { total, page, pageSize, totalPages: Math.ceil(total / pageSize) },
-            },
-          });
+          const data = await listDashboards({ actor: session.user }, { page, pageSize });
+          return json({ success: true, data });
         } catch (error) {
           throw serverFailure(error, "Failed to fetch dashboards");
         }
@@ -86,43 +60,24 @@ export const Route = createFileRoute("/api/dashboards/")({
           };
 
           // Accept both layout and layoutConfig from clients
-          const resolvedLayout = body.layout ?? body.layoutConfig;
-
-          if (!body.name || !resolvedLayout) {
+          const layout = body.layout ?? body.layoutConfig;
+          if (!body.name || !layout) {
             return json(
               { success: false, error: { message: "Missing required fields" } },
               { status: 400 }
             );
           }
 
-          const resolvedIsPublic = body.is_public ?? body.isPublic ?? false;
-
-          const { randomUUID } = await import("node:crypto");
-          const db = getDb();
-          const id = randomUUID();
-          const now = new Date().toISOString();
-
-          await db
-            .insertInto("dashboard_layouts")
-            .values({
-              id,
-              name: body.name,
-              description: body.description || null,
-              layout_config: JSON.stringify(resolvedLayout),
-              is_public: resolvedIsPublic,
-              created_by: session.user.id,
-              created_at: now,
-              updated_at: now,
-            })
-            .executeTakeFirstOrThrow();
-
-          return json(
+          const data = await createDashboard(
+            { actor: session.user },
             {
-              success: true,
-              data: { id },
-            },
-            { status: 201 }
+              name: body.name,
+              description: body.description,
+              layout,
+              isPublic: body.is_public ?? body.isPublic ?? false,
+            }
           );
+          return json({ success: true, data }, { status: 201 });
         } catch (error) {
           throw serverFailure(error, "Failed to create dashboard");
         }

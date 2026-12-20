@@ -22,6 +22,7 @@
 
 import type { SessionUser } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/permissions/permissions";
+import { appError } from "@/lib/errors/app-error";
 import { json } from "@/lib/server/response";
 import type { ResourceType } from "@/types/database";
 
@@ -38,7 +39,18 @@ const NOUN: Partial<Record<ResourceType, string>> = {
   setting: "settings",
   filter: "filters",
   job: "jobs",
+  monitoring_rule: "monitoring rules",
 };
+
+/** The words a refusal of `<resource>:<action>` uses, the same on every surface. */
+export function permissionRefusal(resource: ResourceType, action: string): string {
+  return `You do not have permission to ${action} ${NOUN[resource] ?? resource}`;
+}
+
+/** The words a refusal to change someone else's row uses. */
+export function ownershipRefusal(resource: ResourceType): string {
+  return `Only the owner or an administrator can change this ${resource}`;
+}
 
 function forbidden(message: string): Response {
   return json({ success: false, error: { code: "FORBIDDEN", message } }, { status: 403 });
@@ -61,8 +73,7 @@ export function refuseWithoutPermission(
   action: ResourceAction
 ): Response | null {
   if (hasPermission(user.permissions ?? [], resource, action, user.roles ?? [])) return null;
-  const verb = action === "view" ? "view" : action;
-  return forbidden(`You do not have permission to ${verb} ${NOUN[resource] ?? resource}`);
+  return forbidden(permissionRefusal(resource, action));
 }
 
 /** A 403 unless the caller owns the row or is an administrator. */
@@ -71,6 +82,50 @@ export function refuseUnlessOwnerOrAdmin(
   createdBy: string | null | undefined,
   resource: ResourceType
 ): Response | null {
-  if (isAdminUser(user) || (createdBy != null && createdBy === user.id)) return null;
-  return forbidden(`Only the owner or an administrator can change this ${resource}`);
+  if (isOwnerOrAdmin(user, createdBy)) return null;
+  return forbidden(ownershipRefusal(resource));
+}
+
+function isOwnerOrAdmin(user: Actor, createdBy: string | null | undefined): boolean {
+  return isAdminUser(user) || (createdBy != null && createdBy === user.id);
+}
+
+/*
+ * The same two questions, for code that is not a route: the services in `src/lib/services/`,
+ * which REST routes, server functions and agent capabilities all call. They throw the
+ * platform's error (`withApiHandler` and `serverFailure` answer it as the route's own 403
+ * would), so a caller cannot forget to return the refusal.
+ */
+
+/** Throws FORBIDDEN unless the caller's role grants `<resource>:<action>`. */
+export function assertPermission(
+  user: Pick<Actor, "roles" | "permissions">,
+  resource: ResourceType,
+  action: string
+): void {
+  if (hasPermission(user.permissions ?? [], resource, action, user.roles ?? [])) return;
+  throw appError("FORBIDDEN", { message: permissionRefusal(resource, action) });
+}
+
+/** Throws FORBIDDEN unless the caller's role grants at least one of `actions` on `resource`. */
+export function assertAnyPermission(
+  user: Pick<Actor, "roles" | "permissions">,
+  resource: ResourceType,
+  actions: readonly string[],
+  refusal: string
+): void {
+  const granted = actions.some((action) =>
+    hasPermission(user.permissions ?? [], resource, action, user.roles ?? [])
+  );
+  if (!granted) throw appError("FORBIDDEN", { message: refusal });
+}
+
+/** Throws FORBIDDEN unless the caller owns the row or is an administrator. */
+export function assertOwnerOrAdmin(
+  user: Actor,
+  createdBy: string | null | undefined,
+  resource: ResourceType
+): void {
+  if (isOwnerOrAdmin(user, createdBy)) return;
+  throw appError("FORBIDDEN", { message: ownershipRefusal(resource) });
 }

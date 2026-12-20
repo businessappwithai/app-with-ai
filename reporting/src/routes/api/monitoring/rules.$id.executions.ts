@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { withApiHandler } from "@/lib/http/with-api-handler";
 import { json } from "@/lib/server/response";
+import { isAdminUser, refuseWithoutPermission } from "@/lib/permissions/resource-guard";
 import { readSessionToken, verifySession } from "@/lib/auth/session";
 import { getDb } from "@/lib/db/config";
 
@@ -28,6 +29,8 @@ export const Route = createFileRoute("/api/monitoring/rules/$id/executions")({
         try {
           const session = await getSession(request);
           if (!session?.user) return json({ error: "Unauthorized" }, { status: 401 });
+          const denied = refuseWithoutPermission(session.user, "monitoring_rule", "view");
+          if (denied) return denied;
 
           const { id } = params;
           const url = new URL(request.url);
@@ -38,7 +41,7 @@ export const Route = createFileRoute("/api/monitoring/rules/$id/executions")({
           );
 
           const db = getDb();
-          const isAdmin = session.user.roles.some((r: string) => r.toLowerCase().includes("admin"));
+          const isAdmin = isAdminUser(session.user);
 
           const rule = (await (db as any)
             .selectFrom("monitoring_rules")
