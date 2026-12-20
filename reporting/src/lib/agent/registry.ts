@@ -7,13 +7,16 @@
  */
 
 import type { SessionUser } from "@/lib/auth/session";
-import { hasPermission } from "@/lib/permissions/permissions";
 import { chartCapabilities } from "./capabilities/charts";
 import { dashboardCapabilities } from "./capabilities/dashboards";
 import { jobCapabilities } from "./capabilities/jobs";
 import { queryCapabilities } from "./capabilities/queries";
+import { recordCapabilitiesFor, RECORD_PREFIX } from "./capabilities/records";
 import { reportCapabilities } from "./capabilities/reports";
+import { isPermitted } from "./permitted";
 import type { AnyCapability } from "./types";
+
+export { isPermitted };
 
 /** A capability name: lower-case segments separated by dots, each starting with a letter. */
 export const CAPABILITY_NAME = /^[a-z][a-zA-Z0-9]*(\.[a-z][a-zA-Z0-9]*)+$/;
@@ -42,14 +45,6 @@ export const CAPABILITIES: readonly AnyCapability[] = [
 
 const BY_NAME = indexByName(CAPABILITIES);
 
-/** Whether the caller's roles grant what the capability needs. */
-export function isPermitted(capability: AnyCapability, actor: Pick<SessionUser, "permissions" | "roles">): boolean {
-  const { resource, actions } = capability.permission;
-  return actions.some((action) =>
-    hasPermission(actor.permissions ?? [], resource, action, actor.roles ?? [])
-  );
-}
-
 /**
  * The capability of that name, if the caller may use it. A name that exists and a name the
  * caller is refused are answered alike, so the list of what others can do is not discoverable
@@ -66,4 +61,26 @@ export function capabilityFor(
 /** The capabilities this caller may use, in registry order. */
 export function capabilitiesFor(actor: Pick<SessionUser, "permissions" | "roles">): AnyCapability[] {
   return CAPABILITIES.filter((capability) => isPermitted(capability, actor));
+}
+
+/**
+ * Every capability this caller may use, the data-driven `record.*` ones included. The static
+ * list is code; the record capabilities are derived from the entities the caller can reach at
+ * this moment, so an agent surface asks this and not `capabilitiesFor` when it lists tools.
+ */
+export async function listCapabilities(actor: SessionUser): Promise<AnyCapability[]> {
+  return [...capabilitiesFor(actor), ...(await recordCapabilitiesFor(actor))];
+}
+
+/**
+ * The capability of that name, if the caller may use it, static or derived. A `record.*` name is
+ * matched against the caller's own list, so an entity they cannot reach is answered as one that
+ * does not exist.
+ */
+export async function resolveCapability(
+  name: string,
+  actor: SessionUser
+): Promise<AnyCapability | undefined> {
+  if (!name.startsWith(RECORD_PREFIX)) return capabilityFor(name, actor);
+  return (await recordCapabilitiesFor(actor)).find((capability) => capability.name === name);
 }

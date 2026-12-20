@@ -18,7 +18,7 @@
 
 import { appError } from "@/lib/errors/app-error";
 import { callerEnumsFor } from "./json-schema";
-import { capabilityFor } from "./registry";
+import { resolveCapability } from "./registry";
 import type { AnyCapability, CallerEnums, CapabilityContext } from "./types";
 
 /** The most input problems reported at once; the rest are found on the next attempt. */
@@ -106,7 +106,7 @@ export async function dispatch(
   context: CapabilityContext,
   options: DispatchOptions = {}
 ): Promise<DispatchOutcome> {
-  const capability = capabilityFor(name, context.actor);
+  const capability = await resolveCapability(name, context.actor);
   if (!capability) notFound(name);
 
   const parsed = await capability.input.safeParseAsync(rawInput ?? {});

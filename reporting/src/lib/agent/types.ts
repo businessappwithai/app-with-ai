@@ -66,6 +66,11 @@ export interface Capability<I extends z.ZodType = z.ZodType, O = unknown> {
   confirm: boolean;
   /** It may take longer than a request should wait; the MCP surface runs it as a task. */
   longRunning: boolean;
+  /**
+   * The JSON Schema of what the capability returns, when that depends on data rather than code:
+   * a `record.*` capability returns rows of an entity whose columns the ingest learned.
+   */
+  outputSchema?: () => Promise<Record<string, unknown>>;
   /** This caller's allowed values for fields whose choices depend on who is asking. */
   callerEnums?: (actor: SessionUser) => Promise<CallerEnums>;
   handler: (input: z.output<I>, context: CapabilityContext) => Promise<O>;

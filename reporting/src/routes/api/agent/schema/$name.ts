@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { describeCapability } from "@/lib/agent/json-schema";
-import { capabilityFor } from "@/lib/agent/registry";
+import { resolveCapability } from "@/lib/agent/registry";
 import { serverFailure } from "@/lib/errors/app-error";
 import { withApiHandler } from "@/lib/http/with-api-handler";
 import { json } from "@/lib/server/response";
@@ -27,7 +27,7 @@ export const Route = createFileRoute("/api/agent/schema/$name")({
             );
           }
 
-          const capability = capabilityFor(params.name, session.user);
+          const capability = await resolveCapability(params.name, session.user);
           if (!capability) {
             return json(
               {

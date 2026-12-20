@@ -38,6 +38,8 @@ export interface CapabilityDescription {
   description: string;
   annotations: CapabilityAnnotations;
   inputSchema: JsonSchema;
+  /** What a call returns, for capabilities whose result shape is data (`record.*`). */
+  outputSchema?: JsonSchema;
 }
 
 function annotationsOf(capability: AnyCapability): CapabilityAnnotations {
@@ -114,11 +116,13 @@ export async function describeCapability(
     await callerEnumsFor(capability, actor),
     capability.name
   );
+  const outputSchema = capability.outputSchema ? await capability.outputSchema() : undefined;
   return {
     name: capability.name,
     title: capability.title,
     description: capability.description,
     annotations: annotationsOf(capability),
+    ...(outputSchema !== undefined && { outputSchema }),
     inputSchema: {
       ...schema,
       $schema: JSON_SCHEMA_DIALECT,

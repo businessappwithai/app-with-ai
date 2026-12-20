@@ -276,14 +276,31 @@ export async function deleteDsEntityPermission(permissionId: string): Promise<vo
   await db.deleteFrom("ds_entity_permissions").where("id", "=", permissionId).execute();
 }
 
+/** What a statement does to an entity — the four levels a grant can name, minus `all`. */
+export type EntityOperation = Exclude<DsEntityPermissionLevel, "all">;
+
+/**
+ * Whether a grant at `level` covers `operation`: `all` covers every one, and any other level
+ * covers only itself. (An `update` grant is not a read grant.)
+ */
+export function grantCovers(level: DsEntityPermissionLevel, operation: EntityOperation): boolean {
+  return level === "all" || level === operation;
+}
+
 /**
  * Check if a user has access to specific entities in a data source.
  * Returns detailed access check results for each entity.
+ *
+ * With no `operation` an entity is accessible when the user holds any grant on it — what the SQL
+ * paths have always asked, because they judge a statement by the tables it names. With one, only a
+ * grant that covers that operation counts (`grantCovers`), which is what a record read or write
+ * through an agent needs: a role that may insert is not thereby a role that may read.
  */
 export async function checkEntityAccess(
   userId: string,
   dataSourceId: string,
-  entities: ParsedSqlEntity[]
+  entities: ParsedSqlEntity[],
+  operation?: EntityOperation
 ): Promise<AccessCheckDetail[]> {
   const db = getDb();
 
@@ -350,6 +367,9 @@ export async function checkEntityAccess(
     }
 
     const matchingPerms = permissions.filter((p) => {
+      if (operation && !grantCovers(p.permission_level as DsEntityPermissionLevel, operation)) {
+        return false;
+      }
       const nameMatch = p.entity_name.toLowerCase() === entity.name.toLowerCase();
       const schemaMatch = entity.schema
         ? p.entity_schema?.toLowerCase() === entity.schema.toLowerCase()

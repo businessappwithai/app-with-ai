@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { capabilitiesFor } from "@/lib/agent/registry";
+import { listCapabilities } from "@/lib/agent/registry";
 import { serverFailure } from "@/lib/errors/app-error";
 import { withApiHandler } from "@/lib/http/with-api-handler";
 import { json } from "@/lib/server/response";
@@ -23,7 +23,7 @@ export const Route = createFileRoute("/api/agent/schema/")({
             );
           }
 
-          const items = capabilitiesFor(session.user).map((capability) => ({
+          const items = (await listCapabilities(session.user)).map((capability) => ({
             name: capability.name,
             title: capability.title,
             description: capability.description,
