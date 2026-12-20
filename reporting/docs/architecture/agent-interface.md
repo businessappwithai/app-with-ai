@@ -32,6 +32,14 @@ permission, its side-effect class and its handler. Five surfaces read that regis
 | Voice form copilot | a person speaking to an open form | existing ASR/TTS stack + CopilotKit actions |
 | Source-ingestion agents | background jobs reading a mailbox, a webhook, a file drop | in-process registry calls, run as an agent account |
 
+Most capabilities are fixed: the platform's own forms. One family is **derived**. The platform
+already ingests every data source's structure into `metadata_entity_header` / `metadata_entity_field`,
+alongside `schema_table_instructions` / `schema_field_instructions` and the knowledge graph (§3.4). That
+store is the platform's counterpart to the generated application's Application Dictionary. The registry
+reads it to offer one `record.*` capability per active entity, and its schemas are built from the field
+rows the way `metadataToJsonSchema` builds them from `sys_column` (§5.2). Agents and voice can then work
+with the *data* in a source, not only with reports about it, inside the limits of §4.5.
+
 Four rules hold across all five:
 
 1. **Every call goes through the guards the REST routes already use**: `refuseWithoutPermission`,
@@ -95,7 +103,8 @@ templates and should be fixed there whatever happens to this proposal.
 | Scheduled job | `src/routes/_authed/jobs/index.tsx` (already has a CopilotKit action, `CREATE_JOB_ACTION`) | `POST /api/jobs` (`src/lib/jobs/job-input.ts`) |
 | Monitoring rule | `src/routes/_authed/monitoring/` | `/api/monitoring/rules` |
 | Email template | `src/routes/_authed/email-templates/` | `/api/email-templates` |
-| Metadata entity and field | `src/components/metadata/forms/*`, `crud/RecordEditor.tsx` (TanStack Form) | `/api/metadata/entities/**` |
+| Metadata entity and field | `src/components/metadata/forms/*` (TanStack Form) | `/api/metadata/entities/**` |
+| A record in a data-source entity | `src/components/metadata/crud/{EntityBrowser,RecordList,RecordEditor}.tsx` | **nothing yet**: `RecordEditor` posts to `/api/data-sources/:id/entities/:entityId/records/:recordId`, a route that does not exist, and no page mounts these components (§3.4) |
 | Data source, user, role, permission | `src/routes/_authed/{data-sources,users.tsx,roles.tsx,permissions.tsx}` | admin routes (**excluded from agents**, §4.4) |
 
 ### 3.2 Building blocks already present
@@ -125,6 +134,53 @@ templates and should be fixed there whatever happens to this proposal.
   and audit call inside the handler. An agent surface needs these as callable services first (§4.2).
 - The `Database` interface in `src/lib/db/kysely-db.ts` lacks seven tables that `bootstrap.ts` creates,
   `notifications` among them (recorded in `reporting/CLAUDE.md`). New tables here go into both.
+
+### 3.4 What the platform already knows about a data source: the ingest
+
+Every data source the platform holds goes through an ingest that records its structure, and an
+administrator can enrich what was recorded. This is the closest thing the platform has to the generated
+application's Application Dictionary, and it is what the agent layer is built on.
+
+| Path | Writes | Triggered by |
+|---|---|---|
+| **Inspect**: `POST /api/data-sources/:id/inspect` (`src/routes/api/data-sources/$id/inspect.ts`) | One `metadata_entity_header` per table and view (`is_active = false`, `is_hidden = true` until an administrator turns it on), one `metadata_entity_field` per column, and `data_sources.is_inspected` / `last_inspected_at` | The data-source screen. **Creates only**: an entity already present is skipped, so a column added later is never recorded by this path |
+| **Sync**: `SyncService.syncDataSource` (`src/lib/metadata/sync-service.ts`) | The same two tables, creating **and** updating | `src/server-fns/sql.ts` and `GET /api/sql/schema/:dataSourceId` (the SQL editor's schema load) |
+| **Knowledge graph**: `src/lib/graph/sync.ts`, `scripts/sync-knowledge-graph.ts` | Apache AGE nodes `DataSource`, `Table`, `Column`, edges `HAS_TABLE`, `HAS_COLUMN`, `FK_REFERENCES`, plus `Report`/`Chart`/`Dashboard` `BUILT_ON` | Boot or on demand. Read back by `getGraphContext` / `formatGraphContext` (`src/lib/graph/rag.ts`) for NL context |
+| **Schema instructions**: `src/server-fns/schema-instructions.ts`, `components/admin/schema-instructions/*` | `schema_table_instructions` (description, `llm_instructions`, `example_queries`, `business_domain`) and `schema_field_instructions` (description, `llm_instructions`, `example_values`, `constraints`, `business_meaning`) | An administrator, by hand |
+| **Schema cache and embeddings**: `ds_schema_cache`, `src/lib/mastra/rag-store.ts` (`nl_schema_embeddings`) | Introspected schema, sample data, embeddings for NL retrieval | The NL query path |
+
+What a field row holds after ingest is `field_name`, `data_type` (with length, e.g. `character
+varying(255)`), `is_nullable`, `is_primary_key`, `is_foreign_key` with `foreign_key_table` and
+`foreign_key_column`, and `default_value`. An administrator can add `description`, `is_display_field`,
+`is_searchable`, `display_order`, `section_name` and `relationship_ui_type` (`FieldMetadataForm.tsx`).
+`DataService` (`src/lib/metadata/data-service.ts`) can already list, get, search, create, update and
+delete rows of an entity through `getConnection`, and audit-logs its writes.
+
+**What the ingest does not capture**, and an agent-facing schema needs:
+
+- **Enumerated values.** `ColumnSchema` (`src/types/api.ts`) has no enum or check-constraint member. A
+  status column becomes free text.
+- **Column comments.** `ColumnSchema.comment` exists, but inspect does not copy it into
+  `metadata_entity_field.description`.
+- **Unique constraints.** `IndexInfo.unique` is introspected and then dropped, so the schema cannot say
+  "must be unique", and idempotency cannot use it as a natural key.
+- **For a generated application, its own dictionary.** `scripts/seed-reporting-pack.ts` registers the
+  application's database as a data source and seeds queries, reports, charts, dashboards and
+  `ds_entity_permissions`. It writes **no** metadata or instruction rows. So the platform knows
+  `bus_invoice.status` as `character varying(50)`, though the application declares its values
+  (`sys_ref_list`), its label, its help text, its display value (`sys_column.is_identifier`) and its form
+  layout.
+
+**Findings in the record path**, each a precondition for §4.5:
+
+| # | Finding | Consequence |
+|---|---|---|
+| R1 | No route serves `/api/data-sources/:id/entities/:entityId/records/**`, and no page mounts `RecordEditor`, `RecordList` or `EntityBrowser` | Record create, update and delete exist only as service methods with no caller |
+| R2 | `DataService.createRecord` / `updateRecord` / `deleteRecord` take a user id only for the audit row and check no access | The first route to call them would let any signed-in user write any table of any data source |
+| R3 | `checkEntityAccess(userId, dataSourceId, entities)` (`src/lib/permissions/ds-rbac.ts`) takes no operation, though `DsEntityPermissionLevel` is `select | insert | update | delete | all` | There is no way to ask "may this user **insert** into this table" today |
+| R4 | `createRecord` checks only that non-nullable fields are present, then inserts the body as given | Unknown keys reach the SQL as column names, types are not coerced, and primary keys and audit columns can be supplied by the caller |
+| R5 | Inspect recognises an administrator by `roles.some(r => r.includes("admin"))` and never updates an existing entity | The name-based admin check is the one `reporting/CLAUDE.md` warns against, and inspect and sync disagree about a schema that changed |
+| R6 | The pack seeder writes no metadata or instructions | A generated application's data source has the weakest dictionary of any source, while the richest one is generated beside it |
 
 ---
 
@@ -250,6 +306,10 @@ call `dispatch` too.
 | `job.schedule` / `job.runNow` / `job.status` | write / read | schedule ✔ | runNow ✔ | `job:create` or `job:execute` (as `POST /api/jobs`), `job:view` |
 | `monitoring.rule.*` | write | ✔ | | owner-scoped, as `/api/monitoring/rules` is today (see below) |
 | `email_template.*` | write | ✔ | | `authorizeTemplates` (`src/lib/email/template-api.ts`) |
+| `entity.list` / `entity.describe` | read | | | `metadata_entity:view` + `select` on the table (`checkEntityAccess`) |
+| `record.<source>.<entity>.list` / `.get` / `.search` | read | | | `metadata_entity:view` + `select` on that table, column restrictions applied |
+| `record.<source>.<entity>.create` / `.update` | write | ✔ by default | | `insert` / `update` on that table (operation-aware check, §4.5). **External sources only** |
+| `record.<source>.<entity>.delete` | destructive | ✔ | | `delete` on that table. **External sources only**, off unless the data source allows it |
 
 **Excluded by default** (no capability, so no surface offers them): users, roles, permissions,
 data-source create and edit, SMTP and other settings, log levels. They carry credentials,
@@ -270,9 +330,49 @@ Two routes have no role check to inherit, and they need one before they become c
 - **NL questions.** These are gated by the `nl_query` grant and by `executeNlQueryPipeline`'s
   read-only and entity checks, and `question.ask` calls that pipeline unchanged.
 
+### 4.5 Record capabilities, derived from the ingest
+
+The `record.*` capabilities are not written by hand. `src/lib/agent/capabilities/records.ts` derives
+them on each `tools/list` from the entities that are **active and not hidden** (`EntityService`, the
+same filter the metadata browser uses), for the data sources the caller may reach. Their schemas come
+from the field rows (§5.2). Their names use the entity's stable id, not its display name, so a rename
+does not break an agent.
+
+**Reading** goes through `DataService.listRecords` / `getRecord` / `searchRecords`, after
+`checkEntityAccess` for `select` and with that check's column restrictions removing columns from the
+answer. Lists are paged at the database, as every list in this platform must be.
+
+**Writing** depends on what the data source is:
+
+- **A generated application's database: no writes from this platform, ever.** That database has
+  rules, a record lifecycle, field logic, optimistic locking and workflows, and all of them are
+  enforced by the application's API, not by its tables. An `INSERT` from here would bypass every one
+  of them: a record saved straight into `active` with no rules run, a `version` never incremented, a
+  workflow never started. The capability is not offered. Instead, `server/discover`'s `instructions`
+  and the entity's `entity.describe` answer name the application's own MCP endpoint (`/api/mcp`, from
+  `--with-headless`) as the place to create or change such a record. The pack seeder marks the data
+  source as a generated application (§11), which is how the registry knows.
+- **Any other data source: off unless enabled per source.** A new `data_sources.agent_writes` setting
+  (`none` by default, `insert_update`, or `all`) is changed by an administrator only. When it is on:
+  - access is an **operation-aware** check: `checkEntityAccess` gains an `operation` argument and
+    answers `insert`, `update` or `delete` against `ds_entity_permissions` (R3). It stays the one
+    implementation, as `reporting/CLAUDE.md` requires;
+  - the body is the schema's output, never the request: keys outside the schema are refused, values
+    are coerced to the column types, and primary keys, generated columns and audit columns are
+    read-only (R4);
+  - `confirm: true` by default, so a person or the review queue says yes before the row is written;
+  - the record routes that `RecordEditor` expects (R1) are added at the same time and call the same
+    service, so the screen and the agent share one write path.
+
+This keeps the original brief, agents keying in details read from email, in the product that owns the
+data. For a generated application, the ingestion agent of §9 targets the application's MCP server and
+uses this platform only for its dictionary and its reports.
+
 ---
 
 ## 5. Layer A: the form contract (Standard Schema → JSON Schema 2020-12)
+
+### 5.1 The platform's own forms
 
 - Capability inputs are written with `zod/v4`, from the installed `zod@3.25.x`. They reuse the field
   rules already in `src/lib/schemas/*`, and add `.meta({ title, description })` per field so a person
@@ -290,6 +390,57 @@ Two routes have no role check to inherit, and they need one before they become c
 - Standard Schema is the validation interface (`~standard.validate`). The MCP server, the WebMCP
   handler, the voice copilot and the ingestion validator all call that one interface, not Zod
   directly. Swapping the validation library later then changes one module.
+
+### 5.2 Data-source entities, from the ingested dictionary
+
+`src/lib/agent/entity-schema.ts` builds a Zod schema per entity from its `metadata_entity_field` rows
+and the `schema_field_instructions` rows for the same table and field. JSON Schema is then derived
+from that Zod schema exactly as in §5.1. Building a schema, not a JSON document, means the same object
+validates the record (§4.5) and describes it to a model.
+
+| Ingested `data_type` (pg / mysql / mssql) | Schema |
+|---|---|
+| `uuid`, `uniqueidentifier` | `string`, `format: uuid` |
+| `smallint`, `integer`, `bigint`, `int`, `tinyint` (not `tinyint(1)`) | `integer` |
+| `numeric`, `decimal`, `real`, `double precision`, `float`, `money` | `number` |
+| `boolean`, `tinyint(1)`, `bit` | `boolean` |
+| `date` | `string`, `format: date` |
+| `timestamp…`, `datetime…`, `datetimeoffset` | `string`, `format: date-time` |
+| `character varying(n)`, `varchar(n)`, `nvarchar(n)`, `char(n)` | `string`, `maxLength: n` |
+| `text`, `ntext`, others | `string` |
+| `json`, `jsonb` | `object` |
+
+On top of the type:
+
+| From | Becomes |
+|---|---|
+| `is_nullable = false` and no `default_value` | `required` (on create) |
+| `is_primary_key`, a generated default (`nextval(…)`, `gen_random_uuid()`, `now()`), audit-named columns | `readOnly`, never `required` |
+| `is_foreign_key` + `foreign_key_table` | `format: uuid` or the key's type, `description` naming the parent, and an `x-lookup` hint: resolve by the parent's `is_display_field` columns through `record.<parent>.search`, never by guessing an id |
+| `metadata_entity_field.description`, else `schema_field_instructions.description` / `business_meaning` | `description` |
+| `schema_field_instructions.example_values` | `examples` |
+| `schema_field_instructions.constraints`, when it parses as a list or a range | `enum`, or `minimum` / `maximum` |
+| `display_order`, `section_name` | property order, and `x-section` for the voice copilot's read-back |
+| `schema_table_instructions.description` / `business_domain` | the schema's `description` |
+
+`llm_instructions` is **not** copied into the schema. It is guidance written for the NL→SQL model, and
+a field-filling model reading it as instructions would be exactly the injection surface §9.6 closes.
+
+**Making the dictionary richer, where it is thin.** Two changes to the ingest itself, both small:
+
+1. Introspection records enum values (pg `pg_enum` / a single-column `CHECK … IN (…)`, mysql `ENUM(…)`),
+   unique indexes and column comments, and inspect and sync both copy them into the field row. Inspect
+   then updates an existing entity the way sync does, so the two paths stop disagreeing (R5).
+2. **A generated application brings its own dictionary.** `buildReportingPack`
+   (`packages/generator/src/reporting/pack.ts`) gains a `dictionary` section derived from the parsed
+   model by the same functions the manual uses (`manualDictionary`, `identifierColumnNames`): per table,
+   the label, help and display-value columns. Per column, the label, help, `%%enum` values and whether it
+   is the state field. `seed-reporting-pack.ts` writes it into `metadata_entity_header` /
+   `metadata_entity_field` (description, `is_display_field`, `display_order`, `section_name`) and into
+   `schema_field_instructions` (`example_values`, `constraints` holding the enum). It marks the entities
+   active and not hidden for the tables the pack's roles may read. The same pack then improves NL query,
+   the knowledge graph and the agent schemas at once, and it is derived once, as `reporting/CLAUDE.md`
+   requires of everything in the pack.
 
 ---
 
@@ -478,6 +629,12 @@ The platform's forms are configuration, not business records, so the useful jobs
 | "How many open tickets did we close last week?" by email | `question.ask` → `report.export` → reply with the file |
 | "Alert me when refunds exceed 5 % of orders" | `monitoring.rule.create` |
 | A signed webhook from the generated application ("a new region was added") | `dashboard.widget.create` with a known template |
+| A supplier's emailed price list, for an external purchasing database | `record.<source>.<price_list>.create`, one item per line, each through the review queue unless the definition's thresholds allow it |
+| An emailed purchase order, for a **generated** application | the application's own `create_<entity>` over its `/api/mcp`. This platform supplies the dictionary, through `entity.describe`, that the extraction prompt is built from |
+
+For record targets, the extraction schema **is** the entity's §5.2 schema. The dictionary the ingest
+built tells the model what each field means, which values are allowed and how a reference is resolved,
+and the same schema then validates the result.
 
 ### 9.2 Tables
 
@@ -485,7 +642,7 @@ Each table is added to both `bootstrap.ts` and the `Database` interface.
 
 | Table | Holds |
 |---|---|
-| `agent_definitions` | name, owner, `agent_user_id` (its agent account), `source_kind` (`imap`, `webhook`, `file`), encrypted `source_config` (`src/lib/security/encryption.ts`, as for data sources), **`target_capability`** (one, fixed), `allowed_senders`, `auto_threshold`, `review_threshold`, `active` |
+| `agent_definitions` | name, owner, `agent_user_id` (its agent account), `source_kind` (`imap`, `webhook`, `file`), encrypted `source_config` (`src/lib/security/encryption.ts`, as for data sources), **`target_capability`** (one, fixed: a platform capability, a `record.*` capability, or a generated application's tool by name with that application's MCP endpoint), `allowed_senders`, `auto_threshold`, `review_threshold`, `active` |
 | `agent_runs` | one per poll or delivery: started, finished, counts, status; `job_execution_id` |
 | `agent_run_items` | one per source item: `source_ref` (Message-ID, delivery id, file hash), `provenance` (the quoted spans each value came from), `extracted_json`, `verdicts_json`, `decision` (`auto`, `review`, `rejected`), `idempotency_key`, `result_ref`, `reviewed_by` |
 
@@ -592,6 +749,8 @@ automatically. What the generator has to add is configuration, all of it under `
 | Write `MCP_STATE_SECRET` into `.env` once, never replacing an existing value | the `.env` writer, following the `--with-mobile` rule in `generators/tanstack-start-nestjs/mobile.ts` |
 | `/report/api/mcp` routed by the gateway | the subpath build (`templates/tanstack-start-nestjs/reporting/subpath-overlay.ts`), and `intelligence/src/deploy` when chat is on |
 | An agent account per `%%rbac` role that should have one | `scripts/seed-reporting-pack.ts` (optional, off by default) |
+| The model's dictionary in the pack (§5.2): labels, help, enums, display values, sections | `packages/generator/src/reporting/pack.ts` (`buildReportingPack`), written into the metadata and instruction tables by `scripts/seed-reporting-pack.ts`. Not behind the flag: NL query benefits whether or not agents are on |
+| The data source marked as a generated application, with its MCP endpoint | `upsertDataSource` in `scripts/seed-reporting-pack.ts`, so §4.5 refuses record writes to it and points agents at the application |
 | Document the endpoint | `templates/tanstack-start-nestjs/reporting/README.md.hbs` |
 | Test it | generated suite `30-reporting-mcp`: `tools/list` per role matches what `reporting/reporting-pack.json` grants, an MRTR round trip, a confirmation leg, and refusal parity with REST (a role refused `GET /api/reports/:id/data` is refused `report_run`) |
 
@@ -604,10 +763,11 @@ The `GenerationSettings.headless` flag already exists, so no new generator input
 | Phase | Delivers | Done when |
 |---|---|---|
 | P1 | Service extraction (§4.2), capability types, registry, `dispatch`, JSON Schema endpoint | REST behaviour unchanged (existing Playwright specs green). Unit tests: schema per capability, sensitive paths removed, per-caller enums |
+| P1b | The ingest made complete (§5.2: enums, uniques, comments, inspect updates), the pack's `dictionary` section and its seeding, entity schemas, read-only `record.*` capabilities, operation-aware `checkEntityAccess` | Unit tests: the type mapping per client type, required/readOnly derivation, `llm_instructions` never in a schema. The pack test (`reporting/__tests__/published-models.test.ts`) asserts the dictionary for every published model. On the CRM model, `bus_opportunity.stage`'s schema lists the model's stages |
 | P2 | `/api/mcp`: discover, list, call, full MRTR, confirmation, idempotency, agent accounts | Unit tests: state sign/verify/expiry/replay, merge-and-revalidate, role filtering, refusal parity. The shared conformance probes pass against both `/api/mcp` (generated) and `/report/api/mcp` |
 | P3 | Tasks over `job_executions` | Export and NL tasks go from queued → completed via `tasks/get`. A second poller does not run a task twice |
 | P4 | WebMCP `useAgentForm`, voice form copilot on reports, charts, jobs, saved queries | Playwright: adapter fills land in form state and the save persists them. The voice path is tested with recorded audio through `/api/voice/transcribe` |
-| P5 | Ingestion: IMAP and webhook sources, worker, review queue | A seeded mailbox produces one scheduled job per request. Redelivery creates nothing. An injected instruction is ignored. A below-threshold item waits for review |
+| P5 | Ingestion: IMAP and webhook sources, worker, review queue. Record writes for external sources (§4.5) and the record routes `RecordEditor` expects | A seeded mailbox produces one scheduled job per request. Redelivery creates nothing. An injected instruction is ignored. A below-threshold item waits for review. A record write to a generated application's data source is refused, and one to an external source without `agent_writes` is refused |
 | P6 | Generator wiring (§11) and generated suite 30 | `appwithai generate … --with-headless` on the CRM model, run under compose, gives 30-reporting-mcp green |
 
 The checks for every phase follow `reporting/CLAUDE.md`: `bun run typecheck` (`bun check`),
@@ -653,3 +813,22 @@ document.
    with `sys_workflow_runs` / `sys_trigger_runs` as the task store.
 6. **Actor on transitions.** `handleTransition` records the actor's name as `"MCP Agent"`. Use the
    user's own name so `sys_record_transitions` reads correctly.
+
+## Appendix B: follow-ups for the platform's own ingest and record path
+
+These are R1–R6 from §3.4, listed for whoever picks up P1b. The first two are only safe because nothing
+calls the record methods yet.
+
+1. **(Security) No access check in `DataService` writes** (R2). Add the operation-aware entity check
+   before any route calls them.
+2. **`checkEntityAccess` has no operation** (R3). Add one, answered from `DsEntityPermissionLevel`.
+3. **Record routes missing, components unmounted** (R1). Add them with 1 and 2, or remove the
+   components.
+4. **Bodies inserted as given** (R4). Validate against the entity schema (§5.2) and write only its
+   output.
+5. **Inspect creates but never updates, and checks admin by name** (R5). Share sync's upsert, and use
+   `isAdminUser`.
+6. **Enums, uniques and comments are introspected or available but dropped** (§3.4). Carry them into
+   the field rows.
+7. **The pack carries no dictionary** (R6). Add it (§5.2), so a generated application's data source
+   starts with labels, help and enums.
