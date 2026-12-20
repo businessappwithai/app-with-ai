@@ -809,6 +809,8 @@ export interface MetadataEntityField {
   display_order?: number | null;
   section_name?: string | null; // Group fields into visual sections
   relationship_ui_type?: "dropdown" | "popup" | "tab" | null; // FK UI configuration
+  enum_values?: string | null; // JSON array of the values the column is restricted to
+  is_unique?: boolean | null; // one unique index covers this column alone
   created_at: string;
   updated_at: string;
 }

@@ -8,6 +8,11 @@ import type {
   TableInfo,
   ViewInfo,
 } from "@/types/api";
+import {
+  markUniqueColumns,
+  parseMySqlEnum,
+  parsePostgresCheckValues,
+} from "./introspect-details";
 
 // external data source connections have unknown schema
 type AnyKysely = Kysely<any>;
@@ -87,7 +92,7 @@ async function introspectPostgres(
       return {
         name: t.table_name,
         schema: t.table_schema,
-        columns,
+        columns: markUniqueColumns(columns, indexes),
         primaryKey,
         foreignKeys,
         indexes,
@@ -129,6 +134,8 @@ async function getPostgresColumns(
     ORDER BY ordinal_position
   `.execute(connection);
 
+  const details = await getPostgresColumnDetails(connection, schema, table);
+
   return (
     rows as Array<{
       column_name: string;
@@ -137,14 +144,87 @@ async function getPostgresColumns(
       column_default: string | null;
       character_maximum_length: number | null;
     }>
-  ).map((c) => ({
-    name: c.column_name,
-    type: c.character_maximum_length
-      ? `${c.data_type}(${c.character_maximum_length})`
-      : c.data_type,
-    nullable: c.is_nullable === "YES",
-    defaultValue: c.column_default,
-  }));
+  ).map((c) => {
+    const extra = details.get(c.column_name);
+    const column: ColumnSchema = {
+      name: c.column_name,
+      type: c.character_maximum_length
+        ? `${c.data_type}(${c.character_maximum_length})`
+        : c.data_type,
+      nullable: c.is_nullable === "YES",
+      defaultValue: c.column_default,
+    };
+    if (extra?.comment) column.comment = extra.comment;
+    if (extra?.enumValues) column.enumValues = extra.enumValues;
+    return column;
+  });
+}
+
+interface PostgresColumnDetail {
+  comment?: string;
+  enumValues?: string[];
+}
+
+/**
+ * What `information_schema.columns` does not carry: the column's comment, the labels of an enum
+ * type, and the values a single-column CHECK restricts it to. An enum type's labels win over a
+ * CHECK on the same column, since the type is what the database actually enforces first.
+ */
+async function getPostgresColumnDetails(
+  connection: AnyKysely,
+  schema: string,
+  table: string
+): Promise<Map<string, PostgresColumnDetail>> {
+  const { rows: catalogue } = await kyselySql`
+    SELECT
+      a.attname::text AS column_name,
+      col_description(a.attrelid, a.attnum) AS comment,
+      (
+        SELECT array_agg(e.enumlabel::text ORDER BY e.enumsortorder)
+        FROM pg_enum e
+        WHERE e.enumtypid = a.atttypid
+      ) AS enum_labels
+    FROM pg_attribute a
+    JOIN pg_class c ON c.oid = a.attrelid
+    JOIN pg_namespace n ON n.oid = c.relnamespace
+    WHERE n.nspname = ${schema}
+    AND c.relname = ${table}
+    AND a.attnum > 0
+    AND NOT a.attisdropped
+  `.execute(connection);
+
+  const { rows: checks } = await kyselySql`
+    SELECT
+      a.attname::text AS column_name,
+      pg_get_constraintdef(con.oid) AS definition
+    FROM pg_constraint con
+    JOIN pg_class c ON c.oid = con.conrelid
+    JOIN pg_namespace n ON n.oid = c.relnamespace
+    JOIN pg_attribute a ON a.attrelid = con.conrelid AND a.attnum = con.conkey[1]
+    WHERE con.contype = 'c'
+    AND array_length(con.conkey, 1) = 1
+    AND n.nspname = ${schema}
+    AND c.relname = ${table}
+  `.execute(connection);
+
+  const details = new Map<string, PostgresColumnDetail>();
+  for (const row of catalogue as Array<{
+    column_name: string;
+    comment: string | null;
+    enum_labels: string[] | null;
+  }>) {
+    const detail: PostgresColumnDetail = {};
+    if (row.comment?.trim()) detail.comment = row.comment.trim();
+    if (row.enum_labels && row.enum_labels.length > 0) detail.enumValues = row.enum_labels;
+    details.set(row.column_name, detail);
+  }
+  for (const row of checks as Array<{ column_name: string; definition: string }>) {
+    const detail = details.get(row.column_name);
+    if (!detail || detail.enumValues) continue;
+    const values = parsePostgresCheckValues(row.definition, row.column_name);
+    if (values) detail.enumValues = values;
+  }
+  return details;
 }
 
 async function getPostgresPrimaryKey(
@@ -204,7 +284,8 @@ async function getPostgresIndexes(
     SELECT
       i.relname as index_name,
       ix.indisunique as is_unique,
-      array_agg(a.attname ORDER BY array_position(ix.indkey, a.attnum)) as columns
+      (ix.indpred IS NOT NULL OR ix.indexprs IS NOT NULL) as partial,
+      array_agg(a.attname::text ORDER BY array_position(ix.indkey, a.attnum)) as columns
     FROM pg_index ix
     JOIN pg_class t ON t.oid = ix.indrelid
     JOIN pg_class i ON i.oid = ix.indexrelid
@@ -213,16 +294,17 @@ async function getPostgresIndexes(
     WHERE n.nspname = ${schema}
     AND t.relname = ${table}
     AND NOT ix.indisprimary
-    GROUP BY i.relname, ix.indisunique
+    GROUP BY i.relname, ix.indisunique, ix.indpred IS NOT NULL OR ix.indexprs IS NOT NULL
   `.execute(connection);
 
-  return (rows as Array<{ index_name: string; is_unique: boolean; columns: string[] }>).map(
-    (r) => ({
-      name: r.index_name,
-      columns: r.columns,
-      unique: r.is_unique,
-    })
-  );
+  return (
+    rows as Array<{ index_name: string; is_unique: boolean; partial: boolean; columns: string[] }>
+  ).map((r) => ({
+    name: r.index_name,
+    columns: r.columns,
+    unique: r.is_unique,
+    partial: r.partial,
+  }));
 }
 
 async function introspectMySQL(
@@ -249,9 +331,11 @@ async function introspectMySQL(
   const tableInfos: TableInfo[] = await Promise.all(
     (tables as Array<{ table_name: string }>).map(async (t) => {
       const columns = await getMySQLColumns(connection, t.table_name);
+      const indexes = await getMySQLUniqueColumns(connection, t.table_name);
       return {
         name: t.table_name,
-        columns,
+        columns: markUniqueColumns(columns, indexes),
+        indexes,
       };
     })
   );
@@ -269,6 +353,18 @@ async function introspectMySQL(
 
 async function getMySQLColumns(connection: AnyKysely, table: string): Promise<ColumnSchema[]> {
   const { rows } = await kyselySql`DESCRIBE ${kyselySql.raw(table)}`.execute(connection);
+  const { rows: commentRows } = await kyselySql`
+    SELECT column_name AS column_name, column_comment AS column_comment
+    FROM information_schema.columns
+    WHERE table_schema = DATABASE() AND table_name = ${table}
+  `.execute(connection);
+  const comments = new Map(
+    (commentRows as Array<{ column_name: string; column_comment: string }>).map((r) => [
+      r.column_name,
+      r.column_comment,
+    ])
+  );
+
   return (
     rows as Array<{
       Field: string;
@@ -277,13 +373,41 @@ async function getMySQLColumns(connection: AnyKysely, table: string): Promise<Co
       Default: string | null;
       Key: string;
     }>
-  ).map((c) => ({
-    name: c.Field,
-    type: c.Type,
-    nullable: c.Null === "YES",
-    defaultValue: c.Default,
-    isPrimaryKey: c.Key === "PRI",
-  }));
+  ).map((c) => {
+    const column: ColumnSchema = {
+      name: c.Field,
+      type: c.Type,
+      nullable: c.Null === "YES",
+      defaultValue: c.Default,
+      isPrimaryKey: c.Key === "PRI",
+    };
+    const enumValues = parseMySqlEnum(c.Type);
+    if (enumValues) column.enumValues = enumValues;
+    const comment = comments.get(c.Field)?.trim();
+    if (comment) column.comment = comment;
+    return column;
+  });
+}
+
+/**
+ * Columns that a single-column, non-partial unique index covers. MySQL's `DESCRIBE` marks `UNI`
+ * on the first column of a composite unique index too, so the answer comes from
+ * `information_schema.statistics`, counting the columns of each unique index.
+ */
+async function getMySQLUniqueColumns(connection: AnyKysely, table: string): Promise<IndexInfo[]> {
+  const { rows } = await kyselySql`
+    SELECT index_name AS index_name, column_name AS column_name, seq_in_index AS seq
+    FROM information_schema.statistics
+    WHERE table_schema = DATABASE() AND table_name = ${table}
+    AND non_unique = 0 AND index_name <> 'PRIMARY'
+    ORDER BY index_name, seq_in_index
+  `.execute(connection);
+  const byIndex = new Map<string, string[]>();
+  for (const r of rows as Array<{ index_name: string; column_name: string | null }>) {
+    if (!r.column_name) continue;
+    byIndex.set(r.index_name, [...(byIndex.get(r.index_name) ?? []), r.column_name]);
+  }
+  return [...byIndex].map(([name, columns]) => ({ name, columns, unique: true }));
 }
 
 async function introspectSQLite(

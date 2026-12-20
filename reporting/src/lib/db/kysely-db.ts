@@ -519,6 +519,10 @@ export interface MetadataEntityFieldTable {
   display_order: number | null;
   section_name: string | null;
   relationship_ui_type: "dropdown" | "popup" | "tab" | null;
+  /** JSON array of the values the column is restricted to; null when it takes any value. */
+  enum_values: string | null;
+  /** One unique index covers this column alone. */
+  is_unique: boolean | null;
   created_at: string;
   updated_at: string;
 }

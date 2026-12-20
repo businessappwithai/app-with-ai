@@ -8,7 +8,8 @@ import { getDb } from "@/lib/db/config";
 import { getConnection } from "@/lib/db/connection-manager";
 import { introspectSchema } from "@/lib/sql/schema-introspection";
 import type { SchemaInfo } from "@/types/api";
-import { randomUUID } from "node:crypto";
+import { isAdminUser } from "@/lib/permissions/resource-guard";
+import { SyncService } from "@/lib/metadata/sync-service";
 
 async function getSession(request: Request) {
   const cookie = request.headers.get("cookie") || "";
@@ -42,8 +43,7 @@ export const Route = createFileRoute("/api/data-sources/$id/inspect")({
           }
 
           // Allow owner or admins to inspect
-          const userRoles: string[] = session.user.roles || [];
-          const isAdmin = userRoles.some((r) => r.toLowerCase().includes("admin"));
+          const isAdmin = isAdminUser(session.user);
           const isOwner = dataSource.created_by === session.user.id;
 
           if (!isAdmin && !isOwner) {
@@ -74,79 +74,15 @@ export const Route = createFileRoute("/api/data-sources/$id/inspect")({
             throw error;
           }
 
-          let entitiesCreated = 0;
-          const now = new Date().toISOString();
-
-          // Create metadata entities for each table and view
-          const tables = schema.tables || [];
-          const views = schema.views || [];
-          const allEntities = [
-            ...tables.map((t: any) => ({ ...t, entity_type: "table" })),
-            ...views.map((v: any) => ({ ...v, entity_type: "view" })),
-          ];
-
-          for (const entity of allEntities) {
-            // Check if entity already exists
-            const existing = await db
-              .selectFrom("metadata_entity_header")
-              .select("id")
-              .where("data_source_id", "=", params.id)
-              .where("entity_name", "=", entity.name)
-              .where((eb) =>
-                entity.schema
-                  ? eb("entity_schema", "=", entity.schema)
-                  : eb("entity_schema", "is", null)
-              )
-              .executeTakeFirst();
-
-            if (!existing) {
-              const headerId = randomUUID();
-
-              // Create entity header
-              await db
-                .insertInto("metadata_entity_header")
-                .values({
-                  id: headerId,
-                  data_source_id: params.id,
-                  entity_name: entity.name,
-                  entity_schema: entity.schema || null,
-                  entity_type: entity.entity_type,
-                  schema_metadata: JSON.stringify(entity),
-                  is_active: false,
-                  is_hidden: true,
-                  created_by: session.user.id,
-                  created_at: now,
-                  updated_at: now,
-                })
-                .execute();
-
-              // Create field entries for columns
-              const columns = entity.columns || [];
-              for (const col of columns) {
-                await db
-                  .insertInto("metadata_entity_field")
-                  .values({
-                    id: randomUUID(),
-                    entity_header_id: headerId,
-                    field_name: col.name,
-                    data_type: col.type,
-                    is_nullable: col.nullable !== false,
-                    is_primary_key: col.isPrimaryKey || false,
-                    is_foreign_key: col.isForeignKey || false,
-                    foreign_key_table: col.foreignKeyTable || null,
-                    foreign_key_column: col.foreignKeyColumn || null,
-                    default_value: col.defaultValue || null,
-                    is_display_field: false,
-                    is_searchable: true,
-                    created_at: now,
-                    updated_at: now,
-                  })
-                  .execute();
-              }
-
-              entitiesCreated++;
-            }
+          const applied = await db.transaction().execute((trx) =>
+            SyncService.applySchema(trx as never, params.id, schema, session.user.id)
+          );
+          if (applied.errors.length > 0) {
+            getLogger("datasource").event("datasource.inspect.failed", {
+              errorCode: "ENTITY_SYNC",
+            });
           }
+          const totalEntities = schema.tables.length + schema.views.length;
 
           // Mark as inspected with timestamp
           const inspectedAt = new Date().toISOString();
@@ -163,9 +99,11 @@ export const Route = createFileRoute("/api/data-sources/$id/inspect")({
           return json({
             success: true,
             data: {
-              entities_count: entitiesCreated,
-              total_entities: allEntities.length,
-              message: `Schema inspection completed. ${entitiesCreated} new entities imported.`,
+              entities_count: applied.entitiesCreated,
+              entities_updated: applied.entitiesUpdated,
+              total_entities: totalEntities,
+              errors: applied.errors,
+              message: `Schema inspection completed. ${applied.entitiesCreated} new and ${applied.entitiesUpdated} existing entities read.`,
             },
           });
         } catch (error) {

@@ -505,6 +505,8 @@ export async function bootstrapSchema(db: Kysely<Database>): Promise<void> {
       display_order INT,
       section_name VARCHAR(255),
       relationship_ui_type VARCHAR(50),
+      enum_values TEXT,
+      is_unique BOOLEAN DEFAULT FALSE,
       created_at VARCHAR(255) DEFAULT CURRENT_TIMESTAMP,
       updated_at VARCHAR(255) DEFAULT CURRENT_TIMESTAMP,
       UNIQUE (entity_header_id, field_name)
@@ -737,6 +739,10 @@ export async function bootstrapSchema(db: Kysely<Database>): Promise<void> {
     // Record links — see src/lib/reporting/record-link.ts. JSON, nullable: a
     // report without one is the normal case.
     sql`ALTER TABLE report_definitions ADD COLUMN IF NOT EXISTS record_link_config TEXT`,
+    // The values a column is restricted to (JSON array: an enum type, ENUM(...) or a CHECK list)
+    // and whether one unique index covers it alone — both read from the database by the ingest.
+    sql`ALTER TABLE metadata_entity_field ADD COLUMN IF NOT EXISTS enum_values TEXT`,
+    sql`ALTER TABLE metadata_entity_field ADD COLUMN IF NOT EXISTS is_unique BOOLEAN DEFAULT FALSE`,
   ];
 
   // Indexes — separate statements because PostgreSQL doesn't support inline index creation

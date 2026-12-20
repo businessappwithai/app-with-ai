@@ -145,6 +145,11 @@ export interface ColumnSchema {
   defaultValue?: SerializableValue;
   isPrimaryKey?: boolean;
   comment?: string;
+  /** The closed set of values the database itself enforces: an enum type, an `ENUM(…)`, or a
+   *  single-column `CHECK (col IN (…))`. Absent for a column that takes any value. */
+  enumValues?: string[];
+  /** True when one unique constraint or unique index (not partial) covers this column alone. */
+  isUnique?: boolean;
 }
 
 export interface ForeignKeyInfo {
@@ -157,6 +162,8 @@ export interface IndexInfo {
   name: string;
   columns: string[];
   unique: boolean;
+  /** A partial index (`WHERE …`) or an expression index is unique only over the rows or values it covers, so it makes no column unique. */
+  partial?: boolean;
 }
 
 // Data Source Types
