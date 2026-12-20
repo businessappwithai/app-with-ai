@@ -212,7 +212,14 @@ export async function setDashboardVisibility(
 
 export async function deleteDashboard(call: ServiceCall, id: string): Promise<void> {
   await dashboardToChange(call, id, "delete");
-  await getDb().deleteFrom("dashboard_layouts").where("id", "=", id).execute();
+  // `dashboard_widgets.dashboard_id` has no foreign key, so deleting only the layout left every one
+  // of its widgets behind, unreachable and counted by nothing. They go with it, together.
+  await getDb()
+    .transaction()
+    .execute(async (trx) => {
+      await trx.deleteFrom("dashboard_widgets").where("dashboard_id", "=", id).execute();
+      await trx.deleteFrom("dashboard_layouts").where("id", "=", id).execute();
+    });
   await audit(call, { action: "delete", resourceType: "dashboard", resourceId: id });
 }
 
