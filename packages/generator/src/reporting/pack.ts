@@ -43,11 +43,12 @@
  */
 
 import type { Entity, EntityAttribute } from "@appwithai/core/types";
-import { isComputedAttribute } from "@appwithai/core/types";
+import { identifierColumnNames, isComputedAttribute } from "@appwithai/core/types";
 import { tableNameFor } from "../naming/tables";
 import type { ParsedModel } from "../pipeline/parse-model";
 import { type DerivedAccess, deriveAccess } from "../rbac/roles";
 import type { CompiledWorkflow } from "../workflows";
+import { stateFieldOf } from "../../../../common/language/state-field";
 
 // --- The pack ----------------------------------------------------------------
 
@@ -164,6 +165,42 @@ export interface AccessSpec {
   entityTotal: number;
 }
 
+/**
+ * What the model says about one column — the words and the closed vocabulary the database itself
+ * cannot know. The platform's ingest learns types, keys and nullability from the live database;
+ * this is the layer on top, seeded beside it so an agent reading an entity is told the same thing
+ * the application's own forms say.
+ */
+export interface DictionaryColumnSpec {
+  name: string;
+  label: string;
+  /** `%%field <E>.<c> help:`. Absent when the model gives none; never invented. */
+  description?: string;
+  /**
+   * The values the column may hold: its `%%enum`, or — on an entity's state field — the values
+   * its lifecycle moves through (`lifecycleValues`, which include `draft` and `error`).
+   */
+  enumValues?: string[];
+  /** The column is the entity's lifecycle (state) field. */
+  isState: boolean;
+  /** One of the columns whose values, joined, name a record (`identifierColumnNames`). */
+  isDisplay: boolean;
+  /** Position on the form: `%%section` rows in order, then the rest in declaration order. */
+  order: number;
+  /** The `%%section` the column sits in. */
+  section?: string;
+}
+
+export interface DictionaryTableSpec {
+  table: string;
+  label: string;
+  /** `%%entity <E> help:`. */
+  description?: string;
+  /** The columns that name a record, in order. */
+  displayColumns: string[];
+  columns: DictionaryColumnSpec[];
+}
+
 export interface ReportingPack {
   application: {
     name: string;
@@ -180,6 +217,8 @@ export interface ReportingPack {
   dashboards: DashboardSpec[];
   /** Roles to create on the reporting side, mirroring the model's `%%rbac`. */
   access: AccessSpec;
+  /** What the model says about each table and column, for the platform's entity dictionary. */
+  dictionary: { tables: DictionaryTableSpec[] };
 }
 
 export interface BuildPackOptions {
@@ -1038,6 +1077,71 @@ function deriveAccessSpec(model: ParsedModel, options: BuildPackOptions): Access
   };
 }
 
+// --- The dictionary ----------------------------------------------------------
+
+/** The order a form lays an entity's columns out: `%%section` rows first, the rest after. */
+function formOrder(e: Entity): { order: Map<string, number>; section: Map<string, string> } {
+  const order = new Map<string, number>();
+  const section = new Map<string, string>();
+  for (const s of e.formSections ?? []) {
+    for (const row of s.rows) {
+      for (const name of row) {
+        if (order.has(name)) continue;
+        order.set(name, order.size + 1);
+        section.set(name, s.name);
+      }
+    }
+  }
+  for (const a of e.attributes) {
+    if (!order.has(a.name)) order.set(a.name, order.size + 1);
+  }
+  return { order, section };
+}
+
+function deriveDictionary(model: ParsedModel): DictionaryTableSpec[] {
+  return model.entities.map((e) => {
+    const business = businessColumns(e);
+    const names = new Set(business.map((a) => a.name));
+    const state = stateFieldOf(names);
+    const machine = state ? model.workflows.find((w) => w.entity === e.name) : undefined;
+    const display = new Set(
+      identifierColumnNames(e.attributes, e.primaryKey, e.name, e.identifierColumns).filter((n) =>
+        names.has(n)
+      )
+    );
+    const { order, section } = formOrder(e);
+
+    const columns = business.map((a): DictionaryColumnSpec => {
+      const declared =
+        a.enumValues ?? (a.enumRef ? model.enums.find((en) => en.name === a.enumRef)?.values : []);
+      const isState = a.name === state;
+      const values = isState && machine ? machine.lifecycleValues : declared;
+      const description = a.description?.trim();
+      const group = section.get(a.name);
+      return {
+        name: a.name,
+        label: labelOf(a.name),
+        ...(description ? { description } : {}),
+        ...(values && values.length > 0 ? { enumValues: [...values] } : {}),
+        isState,
+        isDisplay: display.has(a.name),
+        order: order.get(a.name) ?? 0,
+        ...(group ? { section: group } : {}),
+      };
+    });
+    columns.sort((x, y) => x.order - y.order);
+
+    const description = e.description?.trim();
+    return {
+      table: tableNameFor(e),
+      label: titleOf(e),
+      ...(description ? { description: description.replace(/\s+/g, " ") } : {}),
+      displayColumns: [...display],
+      columns,
+    };
+  });
+}
+
 // --- Entry point -------------------------------------------------------------
 
 /** Turn a parsed model into the reporting layer derived from it. */
@@ -1084,5 +1188,6 @@ export function buildReportingPack(model: ParsedModel, options: BuildPackOptions
     charts: ctx.charts,
     dashboards,
     access: deriveAccessSpec(model, options),
+    dictionary: { tables: deriveDictionary(model) },
   };
 }

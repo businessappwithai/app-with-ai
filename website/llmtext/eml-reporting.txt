@@ -41,6 +41,7 @@ model declares, and a model that declares less gets a smaller pack:
 | A `%%report` | The author's own question, listed first and placed at the top of the dashboard |
 | A `%%dashboard` | A dashboard of the named role's own reports, one tile each in the order listed, beside the overview (§7.2.4) |
 | `%%rbac … .read` | One reporting role per declared role, reading exactly the tables those lines admit |
+| `%%entity … help:`, `%%field … help:` and `%%enum` | The **dictionary** — each entity's description, display columns and state column, and each column's description and allowed values. Seeded beside the ingested schema so the agent interface can offer enums and descriptions |
 | `%%entity … help:` and `%%field … help:` | The name and description of every report, chart and query |
 
 The overview dashboard takes up to four authored charts, then one tile for each

@@ -1798,7 +1798,8 @@ var appwithai_language_default = {
         reports: "Report definitions over those queries.",
         charts: "Chart definitions (bar, line, pie, area) over those queries.",
         dashboards: "The overview dashboard - up to four authored charts first, then one tile for each of the six most central entities - plus one dashboard per %%dashboard, each carrying the role it is for.",
-        access: "One reporting role per declared %%rbac role, plus the administrator, each with the bus_ tables it may read."
+        access: "One reporting role per declared %%rbac role, plus the administrator, each with the bus_ tables it may read.",
+        dictionary: "Per entity: label, description (the entity help), display columns, and per column the label, description (the field help), enum values (the %%enum, or the state machine's lifecycle values on the state field), section and order. Seeded into the platform's entity metadata without overwriting an administrator's edits."
       },
       derivedFrom: [
         {
@@ -33352,6 +33353,61 @@ function deriveAccessSpec(model, options) {
     reportPassword: REPORT_PASSWORD
   };
 }
+function formOrder(e) {
+  const order = new Map;
+  const section = new Map;
+  for (const s of e.formSections ?? []) {
+    for (const row of s.rows) {
+      for (const name of row) {
+        if (order.has(name))
+          continue;
+        order.set(name, order.size + 1);
+        section.set(name, s.name);
+      }
+    }
+  }
+  for (const a of e.attributes) {
+    if (!order.has(a.name))
+      order.set(a.name, order.size + 1);
+  }
+  return { order, section };
+}
+function deriveDictionary(model) {
+  return model.entities.map((e) => {
+    const business = businessColumns(e);
+    const names = new Set(business.map((a) => a.name));
+    const state = stateFieldOf(names);
+    const machine = state ? model.workflows.find((w) => w.entity === e.name) : undefined;
+    const display = new Set(identifierColumnNames(e.attributes, e.primaryKey, e.name, e.identifierColumns).filter((n) => names.has(n)));
+    const { order, section } = formOrder(e);
+    const columns = business.map((a) => {
+      const declared = a.enumValues ?? (a.enumRef ? model.enums.find((en) => en.name === a.enumRef)?.values : []);
+      const isState = a.name === state;
+      const values = isState && machine ? machine.lifecycleValues : declared;
+      const description = a.description?.trim();
+      const group = section.get(a.name);
+      return {
+        name: a.name,
+        label: labelOf(a.name),
+        ...description ? { description } : {},
+        ...values && values.length > 0 ? { enumValues: [...values] } : {},
+        isState,
+        isDisplay: display.has(a.name),
+        order: order.get(a.name) ?? 0,
+        ...group ? { section: group } : {}
+      };
+    });
+    columns.sort((x, y) => x.order - y.order);
+    const description = e.description?.trim();
+    return {
+      table: tableNameFor(e),
+      label: titleOf(e),
+      ...description ? { description: description.replace(/\s+/g, " ") } : {},
+      displayColumns: [...display],
+      columns
+    };
+  });
+}
 function buildReportingPack(model, options) {
   if (model.entities.length === 0) {
     throw new Error("Cannot derive a reporting pack: the model declares no entities.");
@@ -33382,7 +33438,8 @@ function buildReportingPack(model, options) {
     reports: ctx.reports,
     charts: ctx.charts,
     dashboards,
-    access: deriveAccessSpec(model, options)
+    access: deriveAccessSpec(model, options),
+    dictionary: { tables: deriveDictionary(model) }
   };
 }
 

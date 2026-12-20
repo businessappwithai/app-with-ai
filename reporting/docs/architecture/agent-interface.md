@@ -1,6 +1,6 @@
 # The agent interface for the Enterprise Reporting platform
 
-**Status:** architecture proposal; phase P1 implemented (§12.1) · **Scope:** `reporting/`, and how a generated
+**Status:** architecture proposal; phases P1 and P1b implemented (§12.1, §12.2) · **Scope:** `reporting/`, and how a generated
 project turns it on · **Date:** 2026-12-20
 
 This document sets out how to give the Enterprise Reporting platform the agent-facing interface that
@@ -807,6 +807,45 @@ Changed on purpose beyond the REST routes:
 
 Found and left for a later phase, because fixing it changes REST behaviour: `GET /api/queries/:id` has
 no `query:view` check, and its PUT and DELETE test the role name rather than the grant.
+
+### 12.2 P1b — delivered
+
+| Piece | Where |
+|---|---|
+| Ingest completed: enum labels and single-column CHECK lists, column comments, single-column unique indexes (composite and partial ones are not marked), partial/expression flag on indexes | `src/lib/sql/introspect-details.ts`, `schema-introspection.ts`; `metadata_entity_field.enum_values`, `is_unique` |
+| One writer for tables and views, refreshing database-declared facts and keeping an administrator's edits | `SyncService.applySchema`; used by `syncDataSource` and `POST /api/data-sources/:id/inspect` |
+| Operation-aware access: an optional 4th argument to `checkEntityAccess`; callers without it behave as before | `permissions/ds-rbac.ts` (`grantCovers`) |
+| Entity schemas (JSON Schema 2020-12 with `x-lookup`, `x-unique`, `x-section`, `readOnly`, `required`) | `src/lib/agent/entity-schema.ts` |
+| Read-only `record.<entity>.list` and `.get` (views get `.list` only), derived per caller | `src/lib/services/records.ts`, `src/lib/agent/capabilities/records.ts`, `registry.ts` |
+| Pack `dictionary` section, derived from the model | `packages/generator/src/reporting/pack.ts` (`deriveDictionary`) |
+| Dictionary seeding that never overwrites an administrator's text and never touches `llm_instructions` | `src/lib/metadata/dictionary-seed.ts`, `scripts/seed-reporting-pack.ts` |
+
+Verified:
+
+- **Unit tests:** 130 in `reporting/` pass. The generator pack tests cover all 14 published models.
+- **CRM, end to end:** the generated model was seeded twice. The first run ingested 62 entities and
+  offered 17, with 220 fields; the second run changed nothing. `bus_opportunity.stage` lists the
+  model's stages, plus the lifecycle values `draft` and `error`. `account_id` carries
+  `x-lookup {entity: bus_account}`.
+- **Per role:** the number of tools equals twice the pack's tables for that role (Support Agent: 5
+  tables, 10 tools), and a table outside the role's grants is `NOT_FOUND`, not empty.
+
+Deviations from the design above:
+
+- **Permission.** Record reads need `nl_query:execute`, not `metadata_entity:view`. The seeded
+  reporting roles hold `nl_query:*` and none of them held `metadata_entity:view`, so the planned
+  permission would have offered them nothing.
+- **`search` is part of `list`.** `list` takes a `search` text and escapes `LIKE` per dialect, so the
+  set is `list` and `get`.
+- **Column restrictions are an allow-list.** A grant's `column_restrictions` names the columns that
+  may be read; sorting by another column is refused.
+- **Row filters are not supported.** A grant carrying a row filter hides the entity from agents, as
+  the safe default, until a later phase evaluates them.
+- **The state column is listed as `required`** in the record schema. That is harmless for reads. It
+  must become `readOnly` before P5 adds writes.
+
+Known gaps: SQL Server enums, uniques and comments are not ingested; the MySQL path is written and
+unit-tested but not run against a live server.
 
 ---
 

@@ -28,6 +28,14 @@ import { audit, type Page, type PageRequest, pageOf, type ServiceCall } from "./
 
 const NOT_AVAILABLE = "That record type is not available";
 
+/**
+ * The role grant that reads records. Reading an entity's rows is what a natural-language question
+ * over the same data source does, under the same data-source grants, so it takes the grant that
+ * lets a role ask one (`nl_query`) rather than `metadata_entity:view`, which is the grant to edit
+ * the dictionary's screens and which none of the pack's reporting roles holds.
+ */
+export const RECORD_READ = { resource: "nl_query", action: "execute" } as const;
+
 export interface RecordListRequest extends PageRequest {
   /** Matched, case-insensitively where the database allows, against the text columns. */
   search?: string;
@@ -73,7 +81,7 @@ function accessSubject(name: string) {
 }
 
 async function loadTarget(call: ServiceCall, entityId: string): Promise<Target> {
-  assertPermission(call.actor, "metadata_entity", "view");
+  assertPermission(call.actor, RECORD_READ.resource, RECORD_READ.action);
 
   const entity = await EntityService.getById(entityId);
   if (!entity || !entity.is_active || entity.is_hidden) {

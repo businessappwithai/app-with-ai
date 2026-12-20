@@ -62,6 +62,8 @@ import bcrypt from "bcryptjs";
 import { sql } from "kysely";
 import { getDb } from "@/lib/db/config";
 import { introspectAndCacheSchema } from "@/lib/mastra/schema-store";
+import { applyPackDictionary, type PackDictionaryTable } from "@/lib/metadata/dictionary-seed";
+import { SyncService } from "@/lib/metadata/sync-service";
 import { encrypt } from "@/lib/security/encryption";
 import type { DataSource } from "@/types/database";
 
@@ -125,6 +127,8 @@ interface ReportingPack {
   /** Absent in a pack built before roles were derived; treated as none. */
   /** `reportPassword` is what every seeded reporting account signs in with. */
   access?: { roles: AccessRoleSpec[]; scoped: boolean; reportPassword?: string };
+  /** What the model says about each table and column. Absent in a pack built before it. */
+  dictionary?: { tables: PackDictionaryTable[] };
 }
 
 // nine of this schema's tables are absent from the Database interface
@@ -1002,6 +1006,21 @@ async function main(): Promise<number> {
 
   const accounts = await upsertAccess(db, pack, dataSource.id, ownerId);
   log(`reporting roles: ${accounts}`);
+
+  // The entity dictionary: the ingest reads the application's database, then the model's words
+  // are laid over it. Without this the platform holds no entity for the application at all, so an
+  // agent has nothing to read records from and no description of what a column means.
+  const ingest = await SyncService.syncDataSource(dataSource.id, ownerId);
+  if (ingest.errors.length > 0) {
+    throw new Error(`entity ingest failed: ${ingest.errors.join("; ")}`);
+  }
+  log(`entities ingested: ${ingest.entitiesCreated} new, ${ingest.entitiesUpdated} refreshed`);
+  const dictionary = await applyPackDictionary(db, dataSource.id, pack.dictionary?.tables ?? []);
+  log(
+    `entity dictionary: ${dictionary.entities} entities offered, ${dictionary.fieldsUpdated} fields, ` +
+      `${dictionary.instructionsWritten} instructions` +
+      (dictionary.missing.length > 0 ? `, not found in the database: ${dictionary.missing.join(", ")}` : "")
+  );
 
   const adminPassword = process.env.SEED_ADMIN_PASSWORD;
   if (adminPassword) {

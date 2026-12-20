@@ -20,6 +20,7 @@
 import { z } from "zod/v4";
 import type { SessionUser } from "@/lib/auth/session";
 import * as records from "@/lib/services/records";
+import { RECORD_READ } from "@/lib/services/records";
 import { usableDataSourceIds } from "../caller-enums";
 import { buildEntitySchema, loadEntityDictionary } from "../entity-schema";
 import { defineCapability, type AnyCapability } from "../types";
@@ -28,7 +29,7 @@ import { isPermitted } from "../permitted";
 
 export const RECORD_PREFIX = "record.";
 
-const RECORD_PERMISSION = { resource: "metadata_entity", actions: ["view"] } as const;
+const RECORD_PERMISSION = { resource: RECORD_READ.resource, actions: [RECORD_READ.action] } as const;
 
 /** `bus_opportunity` → `busOpportunity`; always starts with a letter. */
 export function entitySlug(name: string): string {
