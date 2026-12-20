@@ -18314,6 +18314,9 @@ class NestJsBackendGenerator extends BaseGenerator {
     await this.generateBusEntities(outputDir, context);
     await this.generateAuditModule(outputDir);
     await this.generateTriggersModule(outputDir, entities);
+    if (this.options.headless) {
+      await this.generateMcpModule(outputDir);
+    }
     await this.generateNotificationsModule(outputDir);
     await this.generateClientLogsModule(outputDir);
     await this.generateLoggingModule(outputDir, context);
@@ -18380,6 +18383,9 @@ class NestJsBackendGenerator extends BaseGenerator {
       "test/modules/jobs",
       "test/trigger"
     ];
+    if (this.options.headless) {
+      dirs.push("src/modules/mcp");
+    }
     for (const dir of dirs) {
       await mkdir(join(outputDir, dir), { recursive: true });
     }
@@ -18475,6 +18481,7 @@ class NestJsBackendGenerator extends BaseGenerator {
       hasRbac: hasRbacRules(rbac),
       modelConfig: this.options.modelConfig ?? {},
       access,
+      headless: !!this.options.headless,
       now: new Date().toISOString()
     };
   }
@@ -19389,6 +19396,7 @@ export async function executeCustomValidateHooks(
     await copyFile(join(this.resolvedTemplateDir, "../../common/field-values.ts"), join(outputDir, "src/common/field-values.ts"));
     await copyFile(join(this.resolvedTemplateDir, "../../common/field-compute.ts"), join(outputDir, "src/common/field-compute.ts"));
     await copyFile(join(this.resolvedTemplateDir, "../../common/cascade-lookups.ts"), join(outputDir, "src/common/cascade-lookups.ts"));
+    await copyFile(join(this.resolvedTemplateDir, "../../common/mcp-schema.ts"), join(outputDir, "src/common/mcp-schema.ts"));
     const reportDesignsSeedContent = await this.renderTemplate("../../common/seeds/report-designs.ts.hbs", context);
     await writeFile(join(outputDir, "seeds/06_report_designs.ts"), reportDesignsSeedContent);
     const systemConfigContent = await this.renderTemplate("../../common/seeds/system-config.ts.hbs", context);
@@ -19945,6 +19953,23 @@ export async function seed(db: Kysely<any>): Promise<void> {
       }
     }
   }
+  async generateMcpModule(outputDir) {
+    const mcpTemplateDir = join(resolveTemplateDir("tanstack-start-nestjs/backend"), "src/modules/mcp");
+    const mcpOutputDir = join(outputDir, "src/modules/mcp");
+    const mcpFiles = [
+      "mcp.module.ts",
+      "mcp.controller.ts",
+      "mcp.service.ts",
+      "mcp-state.ts"
+    ];
+    for (const file of mcpFiles) {
+      try {
+        await copyFile(join(mcpTemplateDir, file), join(mcpOutputDir, file));
+      } catch (e) {
+        console.warn(`MCP module file not found, skipping: ${file} — ${e.message}`);
+      }
+    }
+  }
   async generateAuditModule(outputDir) {
     const auditTemplateDir = join(resolveTemplateDir("tanstack-start-nestjs/backend"), "src/modules/audit");
     const auditOutputDir = join(outputDir, "src/modules/audit");
@@ -20479,6 +20504,10 @@ class TanStackStartFrontendGenerator extends BaseGenerator {
     await writeFile(join(outputDir, "src/lib/field-values.ts"), fieldValues);
     const fieldCompute = await this.component("../../common/field-compute.ts");
     await writeFile(join(outputDir, "src/lib/field-compute.ts"), fieldCompute);
+    const mcpSchema = await this.component("../../common/mcp-schema.ts");
+    await writeFile(join(outputDir, "src/lib/mcp-schema.ts"), mcpSchema);
+    const webmcpContent = await this.component("src/lib/webmcp.ts");
+    await writeFile(join(outputDir, "src/lib/webmcp.ts"), webmcpContent);
     await writeFile(join(outputDir, "src/lib/lifecycle.ts"), renderLifecycleModule(context.entities ?? [], this.options.compiledWorkflows ?? []));
     try {
       const collectionsContent = await this.component("src/lib/sys-collections.ts");
@@ -21641,6 +21670,7 @@ class FullStackGenerator {
       compiledRbac: this.options.compiledRbac,
       compiledReports: this.options.compiledReports,
       modelConfig: this.options.modelConfig,
+      headless: this.options.headless,
       ...aiConfig,
       ...this.options.tanstackStartNestjs?.backend
     };
@@ -26914,6 +26944,7 @@ function buildGeneratorOptions(model, settings) {
     skipBackend: !!settings.skipBackend,
     skipTests: !!settings.skipTests,
     chat: !!settings.chat,
+    headless: !!settings.headless,
     vendorReporting: settings.vendorReporting !== false,
     skipCliScaffold: settings.skipCliScaffold ?? GENERATION_DEFAULTS.skipCliScaffold,
     recordsPerEntity: settings.recordsPerEntity ?? GENERATION_DEFAULTS.recordsPerEntity,
