@@ -1,0 +1,655 @@
+# The agent interface for the Enterprise Reporting platform
+
+**Status:** architecture proposal, not yet implemented · **Scope:** `reporting/`, and how a generated
+project turns it on · **Date:** 2026-12-20
+
+This document sets out how to give the Enterprise Reporting platform the agent-facing interface that
+generated applications got in `c1c506d` / `53265d4` (merged as `add9584`). It also covers the three
+parts of the brief that neither product has yet:
+
+- people filling the platform's forms by voice and natural language;
+- long-running agents that read email and other sources, validate what they find, and enter it;
+- doing both without screenshot or vision loops.
+
+Every file path below is in this repository. Wire formats follow the generator's implementation so
+that one client can talk to both products. Two of the standards involved are still moving: WebMCP is a
+W3C Community Group draft, and the MCP Tasks extension is an extension, not core protocol. Check method
+and field names against the published text when implementation starts. Section 13 lists what to check.
+
+---
+
+## 1. Summary
+
+The platform gets **one capability registry**. A capability is one thing a person can do through a
+form (create a report, schedule a job, save a query, ask a question). Each one carries its schema, its
+permission, its side-effect class and its handler. Five surfaces read that registry and nothing else:
+
+| Surface | Who uses it | Standard |
+|---|---|---|
+| JSON Schema endpoint | any client, the other surfaces | JSON Schema 2020-12 from Standard Schema (Zod) |
+| MCP server `POST /api/mcp` | external agents, the chat assistant, the ingestion workers | MCP 2026-07-28, MRTR, Tasks extension |
+| WebMCP registration on forms | an agent running in the person's browser | W3C WebMCP draft (`document.modelContext`) |
+| Voice form copilot | a person speaking to an open form | existing ASR/TTS stack + CopilotKit actions |
+| Source-ingestion agents | background jobs reading a mailbox, a webhook, a file drop | in-process registry calls, run as an agent account |
+
+Four rules hold across all five:
+
+1. **Every call goes through the guards the REST routes already use**: `refuseWithoutPermission`,
+   `refuseUnlessOwnerOrAdmin`, `decideQueryRun` and `refuseForbiddenTarget`. Nothing gets its own
+   access check.
+2. **The browser is never how an agent reaches this platform.** Agents call the registry directly.
+   A headless browser that reads the accessibility tree is kept for end-to-end verification and for
+   third-party portals.
+3. **A model never supplies a number or chooses its target.** It fills a schema the registry already
+   chose. This follows the rule Intelligent UI already applies (`src/lib/intelligent-ui/spec.ts`).
+4. **Writes that cannot be undone wait for a human "yes".** In MCP that is MRTR `input_required`, in
+   the browser it is the person pressing Save, and for an ingestion agent it is the review queue.
+
+---
+
+## 2. What the generator ships, and what not to copy
+
+### 2.1 Inventory
+
+| Layer | Files (under `packages/generator/templates/`) | Behaviour |
+|---|---|---|
+| Form contract | `common/mcp-schema.ts` → copied to `backend/src/common/` and `frontend/src/lib/` | `metadataToJsonSchema(entity, fields, {mode})` maps `sys_reference_id` to a JSON Schema type and format. Audit columns are `readOnly`. `required` comes from `is_mandatory` with no default. `additionalProperties: false` |
+| Schema endpoint | `backend/src/modules/bus/bus.controller.ts.hbs` (`GET /bus/:entity/schema`) | Generated on every app, not only behind the flag |
+| MCP server | `backend/src/modules/mcp/{mcp.module,mcp.controller,mcp.service,mcp-state}.ts` | `POST /mcp` with JSON-RPC 2.0. `MCP-Protocol-Version: 2026-07-28` is required. Methods: `server/discover`, `tools/list` and `tools/call` |
+| Tools | `mcp.service.ts` `listTools` | `create_/read_/update_/list_/delete_<entity>`, plus `transition_<entity>` when the table has a lifecycle |
+| MRTR | `mcp.service.ts` `buildInputRequired`, `mcp-state.ts` | A 400 from `BusService` becomes `resultType: "input_required"` with `inputRequests` and a signed `requestState` (HMAC-SHA256, 5-minute TTL, nonce) |
+| WebMCP | `frontend/src/lib/webmcp.ts`, `components/forms/dynamic-form.tsx` | `fill_<entity>_form` is registered when `document.modelContext` exists. The handler sets fields through `form.setFieldValue` and calls `form.handleSubmit()` |
+| Wiring | `cli/generate.ts` (`--with-headless`), `GenerationSettings.headless`, `nestjs-backend.generator.ts` (`generateMcpModule`), `app.module.ts.hbs`, `main.ts.hbs` (CORS allows `MCP-Protocol-Version`) | The MCP module only exists when the flag is passed |
+
+### 2.2 Findings: carry the design over, not these gaps
+
+Each of these came from reading the templates. Each one is a reason the platform's version is built
+differently.
+
+| # | Finding | Consequence | What the platform does instead |
+|---|---|---|---|
+| G1 | `BusController` is `@UseGuards(SessionAuthGuard, EntityAccessGuard)`, but `McpController` is `SessionAuthGuard` only, and `McpService` calls `BusService` directly | Over MCP, any signed-in user can create, read, update and delete every entity, whatever `%%rbac` grants. Field-level read access is not applied either | Guards live **inside** the registry's dispatch, so no surface can skip them (§4.3) |
+| G2 | `listTools` lists every active `bus_` table | An agent learns the whole schema and every tool name, including the ones it will be refused | `tools/list` is filtered by the caller's permissions (§6.3) |
+| G3 | `requestState` is verified, but `partialData` is never merged into the retry and `inputResponses` is never read | MRTR is one leg: the agent has to resend the whole payload, and the signed state proves nothing about it | Retry = `partial` from the state, merged with `inputResponses`, then revalidated (§6.4) |
+| G4 | Every `inputRequests[].schema` is `{ type: "string" }` | A missing date, number or enum is asked for as free text | Each request carries that field's own JSON Schema |
+| G5 | `mcp-state.ts` falls back to the literal `"mcp-state-dev-only"` when no secret is set | Anyone who has read the template can forge `requestState` | No fallback. Boot refuses a missing or short secret, as `AUTH_SECRET` already does here |
+| G6 | The WebMCP handler calls `form.handleSubmit()` itself | A page-resident agent saves without the person seeing what it filled | The handler fills and stops. The person presses Save (§7) |
+| G7 | No Tasks extension, no idempotency, no voice-to-form, no ingestion agents | Long-running work and retries are unaddressed | §6.5, §6.6, §8, §9 |
+
+The appendix repeats G1–G6 as follow-ups for the generator. G1 is a security defect in shipped
+templates and should be fixed there whatever happens to this proposal.
+
+---
+
+## 3. The platform today: what to build on
+
+### 3.1 Forms an agent or a voice could fill
+
+| Form | Where | Writes through |
+|---|---|---|
+| Report (create, edit, record link) | `src/routes/_authed/reports/{index,$id/editor}.tsx` | `POST /api/reports`, `PUT /api/reports/:id`, `src/server-fns/reports.ts` |
+| Chart | `src/routes/_authed/charts/editor/$id.tsx` | `/api/charts`, `src/server-fns/charts.ts` |
+| Dashboard and widgets | `src/routes/_authed/dashboards/` | `/api/dashboards`, `/api/dashboards/:id/widgets` |
+| Saved query | `src/routes/_authed/sql-editor.tsx`, `saved-queries.tsx` | `/api/queries`, `src/server-fns/sql.ts` |
+| Filter | `src/routes/_authed/filters/` | `/api/filters`, `src/server-fns/filters.ts` |
+| Scheduled job | `src/routes/_authed/jobs/index.tsx` (already has a CopilotKit action, `CREATE_JOB_ACTION`) | `POST /api/jobs` (`src/lib/jobs/job-input.ts`) |
+| Monitoring rule | `src/routes/_authed/monitoring/` | `/api/monitoring/rules` |
+| Email template | `src/routes/_authed/email-templates/` | `/api/email-templates` |
+| Metadata entity and field | `src/components/metadata/forms/*`, `crud/RecordEditor.tsx` (TanStack Form) | `/api/metadata/entities/**` |
+| Data source, user, role, permission | `src/routes/_authed/{data-sources,users.tsx,roles.tsx,permissions.tsx}` | admin routes (**excluded from agents**, §4.4) |
+
+### 3.2 Building blocks already present
+
+| Need | Already here |
+|---|---|
+| Input validation | Zod schemas in `src/lib/schemas/*` (`reports.ts`, `charts.ts`, `dashboards.ts`, …). The lockfile resolves `zod@3.25.x`, which ships the `zod/v4` subpath with `z.toJSONSchema` and implements Standard Schema's `~standard` interface. **No new dependency is needed for JSON Schema** |
+| Who may do what | `src/lib/permissions/resource-guard.ts` (`refuseWithoutPermission`, `refuseUnlessOwnerOrAdmin`), `runnable-query.ts` (`decideQueryRun`), `data-source-guard.ts` (`refuseForbiddenTarget`), `ds-rbac.ts` (`checkEntityAccess`) |
+| Acting as a stored user with today's access | `src/lib/permissions/actor.ts` (`loadActor`, `refuseJobQuery`), the pattern the job workers use |
+| Audit | `src/lib/security/audit.ts` (`logAudit`) |
+| Sessions | Better Auth 1.7 (`src/lib/auth/better-auth.ts`), `ers` cookie prefix, `auth(request)` / `requireAuth()` |
+| Acting for a person from the assistant | `/api/chat/delegate` and `src/lib/chat/statement.ts` (signed statement, 60 s, `ReplayGuard`) |
+| Permissions on the page | `SessionPermissionsContext` (`src/lib/hooks/usePermissions.ts`), seeded by `loadUserPermissions` |
+| Voice in | `src/hooks/useVoiceRecording.ts` (Web Speech, falling back to Qwen ASR), `/api/voice/transcribe`, `/api/voice/ws` |
+| Voice out | `src/hooks/useTTS.ts`, `/api/voice/synthesize`, `src/lib/voice/qwen-tts.ts` |
+| Local models | `src/lib/voice/llama-client.ts` (`createSttClient`, `createReasoningClient`, `createTtsClient`, all OpenAI-compatible and local by default) |
+| In-page tools | CopilotKit (`useCopilotAction`/`useCopilotReadable` are already used in `jobs/index.tsx`, `sql-editor.tsx`, the NL query and Intelligent UI components) → `/api/copilotkit` → Mastra |
+| Long-running work | `job_definitions`/`job_executions` with a claim-once unique index (`idx_job_executions_claim`, `src/lib/db/bootstrap.ts`), `src/lib/jobs/job-definition-runner.ts`, `initializeWorkers()`, Trigger.dev or the built-in runner |
+| Human attention | the `notifications` table and `src/lib/notifications.ts` |
+| Name → id resolution | `GET /api/search?q=` (reports, charts, dashboards, saved queries, each filtered by `:view`) |
+
+### 3.3 Gaps
+
+- `@modelcontextprotocol/sdk@1.29.0` is in `package.json` but nothing imports it.
+- There is no inbound mail: `nodemailer` only sends.
+- Several writes are written inline in route handlers. `POST /api/reports`, for example, has its insert
+  and audit call inside the handler. An agent surface needs these as callable services first (§4.2).
+- The `Database` interface in `src/lib/db/kysely-db.ts` lacks seven tables that `bootstrap.ts` creates,
+  `notifications` among them (recorded in `reporting/CLAUDE.md`). New tables here go into both.
+
+---
+
+## 4. Target architecture
+
+```mermaid
+flowchart LR
+  subgraph Callers
+    P[Person: keyboard and voice]
+    BA[Agent in the person's browser]
+    XA[External MCP client / chat assistant]
+    SRC[Mailbox · webhook · file drop]
+  end
+
+  subgraph Surfaces
+    VC[Voice form copilot]
+    WM[WebMCP registration]
+    MCP["POST /api/mcp"]
+    JS["GET /api/agent/schema/:name"]
+    ING[Ingestion worker]
+  end
+
+  REG[(Capability registry)]
+  GRD[Guards: permission · ownership · decideQueryRun · SSRF]
+  SVC[Services: reports, charts, dashboards, queries, jobs, …]
+  DB[(Config DB)]
+  DS[(Data sources)]
+  REV[Review queue]
+
+  P --> VC --> REG
+  BA --> WM --> REG
+  XA --> MCP --> REG
+  JS --> REG
+  SRC --> ING --> REG
+  ING -- low confidence --> REV -- approve --> REG
+  REG --> GRD --> SVC --> DB
+  SVC --> DS
+```
+
+### 4.1 The capability
+
+`src/lib/agent/capabilities/types.ts`:
+
+```ts
+import type { z } from "zod/v4";
+import type { SessionUser } from "@/lib/auth/session";
+import type { ResourceType } from "@/types/database";
+
+export type Effect = "read" | "write" | "destructive";
+
+export interface CapabilityContext {
+  actor: SessionUser;                // a person, or an agent account (§6.7)
+  onBehalfOf?: string;               // the person an agent acts for, when there is one
+  surface: "rest" | "mcp" | "webmcp" | "voice" | "ingest";
+  idempotencyKey?: string;
+  signal?: AbortSignal;
+}
+
+export interface Capability<I extends z.ZodType, O> {
+  name: string;                      // "report.create": stable, never renamed
+  title: string;                     // what a person reads
+  description: string;               // what a model reads: purpose, not instructions
+  input: I;                          // the one schema; JSON Schema is derived from it
+  permission: [resource: ResourceType, action: string];   // checked with hasPermission
+  ownership?: "owner-or-admin";      // for a change to an existing row
+  sensitive?: readonly string[];     // input paths a model never sees or fills
+  effect: Effect;
+  confirm: boolean;                  // true → a human "yes" before the write
+  longRunning: boolean;              // true → runs as a task over job_executions
+  resolve?: (ctx: CapabilityContext) => Promise<Partial<Record<string, string[]>>>; // live enums
+  handler: (input: z.infer<I>, ctx: CapabilityContext) => Promise<O>;
+}
+```
+
+### 4.2 Services before surfaces
+
+Each capability's handler calls a service function. The REST route calls the same function, and so
+does the server function behind the form. Where the logic is inline today it moves out unchanged:
+
+| Service module (new) | Extracted from |
+|---|---|
+| `src/lib/services/reports.ts` | `src/routes/api/reports.ts`, `reports/$id.ts`, `src/server-fns/reports.ts` |
+| `src/lib/services/charts.ts` | `src/routes/api/charts/**`, `src/server-fns/charts.ts` |
+| `src/lib/services/dashboards.ts` | `src/routes/api/dashboards/**`, `src/server-fns/dashboards.ts` |
+| `src/lib/services/queries.ts` | `src/routes/api/queries*.ts`, `src/server-fns/sql.ts` |
+| `src/lib/services/jobs.ts` | `src/routes/api/jobs.ts`, `src/lib/jobs/job-input.ts` |
+
+This step is the one that makes rule 1 hold. Once the surfaces share one path, they cannot drift.
+
+### 4.3 Dispatch: one function, every surface
+
+`src/lib/agent/dispatch.ts` is the single entry point:
+
+1. Look up the capability. An unknown name is answered as "not found", the same whether the name does
+   not exist or the caller may not use it.
+2. The capability's permission, through `refuseWithoutPermission` when the action is one of its four,
+   otherwise through `hasPermission`, as the route does today.
+3. Parse the input with the capability's schema. A failure goes back to the surface as field errors.
+4. `ownership` → `refuseUnlessOwnerOrAdmin` against the stored row.
+5. Domain checks inside the service: `decideQueryRun` on any SQL that will run, `refuseForbiddenTarget`
+   on any host, `isValidCron` on any schedule.
+6. If `confirm` is set and the surface has not supplied a confirmation, stop and ask (§6.4, §7, §9.5).
+7. Claim the idempotency key (§6.6).
+8. Call the handler. `logAudit({ action, resourceType, resourceId, details: { surface, onBehalfOf, capability } })`.
+
+The REST routes keep their own response shapes and call the same service functions. Over time they can
+call `dispatch` too.
+
+### 4.4 Initial inventory
+
+| Capability | Effect | Confirm | Long-running | Permission |
+|---|---|---|---|---|
+| `search` | read | | | per-kind `:view` |
+| `report.list` / `report.get` | read | | | `report:view` |
+| `report.create` / `report.update` | write | | | `report:create` / `report:edit` + owner |
+| `report.delete` | destructive | ✔ | | `report:delete` + owner |
+| `report.run` (rows, paged) | read | | | `report:view` + `decideQueryRun` |
+| `report.export` (csv/xlsx/pdf) | read | | ✔ | `report:view` + `decideQueryRun` |
+| `chart.*`, `dashboard.*`, `dashboard.widget.*` | as above | delete ✔ | | `chart:*`, `dashboard:*` |
+| `query.save` / `query.run` | write / read | | run ✔ | `query:*` + `decideQueryRun` |
+| `question.ask` (NL → SQL → result) | read | | ✔ | `nl_query:*` + `executeNlQueryPipeline` |
+| `filter.*` | write | delete ✔ | | `filter:*` |
+| `job.schedule` / `job.runNow` / `job.status` | write / read | schedule ✔ | runNow ✔ | `job:create` or `job:execute` (as `POST /api/jobs`), `job:view` |
+| `monitoring.rule.*` | write | ✔ | | owner-scoped, as `/api/monitoring/rules` is today (see below) |
+| `email_template.*` | write | ✔ | | `authorizeTemplates` (`src/lib/email/template-api.ts`) |
+
+**Excluded by default** (no capability, so no surface offers them): users, roles, permissions,
+data-source create and edit, SMTP and other settings, log levels. They carry credentials,
+SSRF-relevant hosts or the access model itself. An administrator can add one later. It would be an
+explicit registry entry with `confirm: true`, never a blanket switch.
+
+The table uses the platform's existing permission strings (`report:view` and so on), checked with
+`hasPermission`. A capability never introduces a new permission vocabulary. `ResourceAction` in
+`resource-guard.ts` covers only `view`/`create`/`edit`/`delete`, so `job:execute` and `nl_query:*` are
+checked the way their routes check them today.
+
+Two routes have no role check to inherit, and they need one before they become capabilities:
+
+- **Monitoring rules.** `/api/monitoring/rules` scopes rows to their creator and recognises an
+  administrator by `roles.some(r => r.includes("admin"))`. `ResourceType` already declares
+  `monitoring_rule`, so P1 should add `refuseWithoutPermission(user, "monitoring_rule", …)` to the route.
+  The capability then inherits it.
+- **NL questions.** These are gated by the `nl_query` grant and by `executeNlQueryPipeline`'s
+  read-only and entity checks, and `question.ask` calls that pipeline unchanged.
+
+---
+
+## 5. Layer A: the form contract (Standard Schema → JSON Schema 2020-12)
+
+- Capability inputs are written with `zod/v4`, from the installed `zod@3.25.x`. They reuse the field
+  rules already in `src/lib/schemas/*`, and add `.meta({ title, description })` per field so a person
+  and a model read the same words.
+- `src/lib/agent/json-schema.ts` builds `z.toJSONSchema(input, { target: "draft-2020-12" })` and then:
+  - removes every `sensitive` path;
+  - adds `enum`s from `resolve(ctx)`, computed per caller (the data sources and saved queries this
+    caller may see, chart types, export formats);
+  - writes `$id` = `/api/agent/schema/<name>` and the capability's `title`/`description`.
+- `GET /api/agent/schema/:name` serves it with the same refusal rules as dispatch.
+- **Compatibility with the generated app.** The output uses the vocabulary `metadataToJsonSchema`
+  emits: `format: uuid|date|date-time|email|uri`, `readOnly`, `additionalProperties: false`, and
+  `required` only for inputs with no default. One client library can then drive both `/api/bus/*/schema`
+  and `/report/api/agent/schema/*`.
+- Standard Schema is the validation interface (`~standard.validate`). The MCP server, the WebMCP
+  handler, the voice copilot and the ingestion validator all call that one interface, not Zod
+  directly. Swapping the validation library later then changes one module.
+
+---
+
+## 6. Layer B: the MCP 2026-07-28 server
+
+### 6.1 Endpoint and transport
+
+`POST /api/mcp` (`src/routes/api/mcp.ts`), JSON-RPC 2.0. Through a generated project's gateway it is
+`/report/api/mcp`. The route is stateless: every request carries its own authentication and its
+protocol version. The envelope is the one the generator uses, so a client written for one product works
+against the other:
+
+- the `MCP-Protocol-Version: 2026-07-28` header is required, anything else is `-32600`;
+- the error codes are `-32600`, `-32601`, `-32602` and `-32603`;
+- the feature is off unless `REPORTING_MCP_ENABLED=1`. Off, the route answers 404.
+
+**About the SDK.** `@modelcontextprotocol/sdk@1.29.0` is installed and unused. Version 1.29 predates
+the stateless 2026-07-28 revision and its initialize/session model. Implement a thin dispatcher by hand,
+as the generator did, hold it to a conformance suite shared with the generator (§12), and remove the
+unused dependency. Revisit when an SDK release states support for 2026-07-28.
+
+### 6.2 `server/discover`
+
+This returns `protocolVersion`, `supportedVersions`, `serverInfo` (`enterprise-reporting-mcp`), and
+`capabilities: { tools: {}, extensions: { "io.modelcontextprotocol/tasks": {} } }`. Its `instructions`
+are one paragraph covering what the server offers, that names are resolved with `search`, and that
+destructive tools ask for confirmation.
+
+### 6.3 `tools/list`
+
+- One tool per capability the **caller** may use. The list is computed from `resource_permissions`
+  the same way `refuseWithoutPermission` decides.
+- `name` is the capability name with `.` replaced by `_` (`report_create`). `inputSchema` comes from §5
+  (per caller). `annotations` are derived from `effect`: `readOnlyHint` for `read`, `destructiveHint`
+  for `destructive`.
+- Paged with `cursor`, as large rosters are on the generated side (474 tools on one QA model).
+
+### 6.4 `tools/call` and MRTR
+
+```mermaid
+sequenceDiagram
+  participant A as Agent
+  participant M as /api/mcp
+  participant D as dispatch
+  A->>M: tools/call report_create {name, savedQueryId: "Weekly sales"}
+  M->>D: parse → savedQueryId not a uuid, exportFormats missing
+  D-->>M: field errors
+  M-->>A: resultType input_required, inputRequests[savedQueryId: {uuid, enum: visible ids}], requestState
+  A->>M: tools/call report_create + requestState + inputResponses {savedQueryId: "…"}
+  M->>M: verify state · merge partial + inputResponses · revalidate
+  M->>D: dispatch
+  D-->>M: created
+  M-->>A: resultType complete {id, name}
+```
+
+- **`requestState`** = `base64url(payload).HMAC-SHA256`, where payload is
+  `{ v, capability, actor, partial, errors, nonce, exp }`. It is verified in constant time. It is
+  refused when it has expired (5 min), when `capability` or `actor` differ from this call, or when its
+  `nonce` has already been used: the nonces sit in a short-lived table beside `ReplayGuard`'s pattern.
+  The secret is `MCP_STATE_SECRET` (≥ 32 chars), and boot fails without it when the feature is on.
+- **Retry** = `partial` ∪ `inputResponses`, then the full schema again. An agent cannot slip in a field
+  the first answer did not ask for.
+- **`inputRequests`** carry each field's own JSON Schema: type, format, enum and bounds.
+- **Confirmation.** For `confirm: true`, the first call returns `input_required` with one request,
+  `confirm: { type: "boolean", const: true }`, and a `description` that states the effect in words
+  ("Delete report *Weekly sales*, owned by …"). The write happens only on the second leg.
+- **Answers.** `complete` carries the result as JSON `structuredContent` plus a short text line. A
+  refusal is `isError: true` with the guard's code (`FORBIDDEN`, `NOT_FOUND`, `QUERY_ACCESS_DENIED`),
+  never an HTTP 500.
+
+### 6.5 Tasks extension for long-running capabilities
+
+For `longRunning` capabilities (`report.export`, `query.run`, `question.ask`, `job.runNow`, and
+ingestion runs in §9):
+
+- `tools/call` answers immediately with a task handle. The handle **is** a `job_executions.id`, written
+  with the claim-once insert the runner already uses. There is no second task store.
+- `tasks/get` reads that row: `status` (`queued`, `running`, `input_required`, `completed`, `failed`),
+  progress, and on completion the result: a row count plus a result handle that
+  `GET /api/jobs/:executionId/result` serves to the owner only, as today.
+- `tasks/update` delivers `inputResponses` to a task paused in `input_required`. The ingestion review
+  queue uses this (§9.5).
+- Cancelling is not offered. The current runner cannot interrupt an in-process run, and
+  `reporting/CLAUDE.md` already records this. It becomes possible when the work runs under Trigger.dev.
+
+### 6.6 Idempotency
+
+`agent_idempotency (actor_id, key, capability, payload_hash, result_json, created_at)` with a unique
+index on `(actor_id, key)`:
+
+- the key comes from the client (an MCP request `_meta.idempotencyKey`, or an `Idempotency-Key` header)
+  or is derived by the ingestion worker (§9.4);
+- a repeat with the same hash returns the stored result, and a repeat with a different hash is refused
+  (`IDEMPOTENCY_KEY_REUSED`);
+- rows expire after 7 days (swept by the existing cleanup job pattern in `src/lib/report-generation/`).
+
+This is the same claim-once pattern as `idx_job_executions_claim`. A retried agent never creates two
+reports.
+
+### 6.7 Who the caller is
+
+| Principal | How it authenticates | Notes |
+|---|---|---|
+| A person | the Better Auth session cookie, or a session delegated by the chat assistant (`/api/chat/delegate`) | Access is that person's, revoked on their next request as today |
+| An **agent account** | a bearer key issued to a `users` row marked `kind = 'agent'`, verified through Better Auth (its bearer / API-key plugin, mounted under `/api/auth`) | Has its own roles and is never an administrator: `isAdminUser` refuses agent accounts by kind, not by name. Rate-limited per key, every write carries its id, keys can be rotated and revoked from the Users page |
+| An agent acting for a person | an agent account + a chat-bridge statement naming the person | `onBehalfOf` is recorded. Access is the **intersection** of the two |
+
+The `users` row and `user_roles` stay the single identity model. The audit log, `resource_permissions`
+and `ds_user_roles` need no change.
+
+---
+
+## 7. Layer C: WebMCP on the platform's own forms
+
+- `src/lib/agent/webmcp.ts` does feature detection on `document.modelContext`. When it is absent nothing
+  loads, at zero cost.
+- `useAgentForm(capabilityName, adapter)` is a hook each form calls once. `adapter` is
+  `{ read(): Values, set(path, value): void, errors(): FieldErrors }`. It is implemented with the form's
+  own state: `setFieldValue` for TanStack Form (`RecordEditor`, the metadata forms) and the editor's
+  setters for the report and chart editors. **Never** by writing `.value` on DOM inputs, which leaves
+  React state stale and saves the old value.
+- The schema comes from the registry in the client bundle, with no fetch. The tool is registered only
+  when `SessionPermissionsContext` grants the capability's permission. Sensitive fields are removed.
+- The registered tool **fills and stops**. It returns `{ filled, errors, awaiting: "user-save" }`, and
+  the form highlights what the agent changed. The person presses Save. This is G6 done the other way.
+- Constraints to respect:
+  - the platform is cross-origin isolated (COOP `same-origin` / COEP `require-corp` in `vite.config.ts`,
+    for DuckDB-WASM);
+  - under chat embed it runs in a frame (`CHAT_EMBED=1`), and WebMCP in a cross-origin frame needs the
+    embedding page's permissions policy to allow tools.
+
+  The orchestrator's frame sets that attribute. The platform does not.
+- WebMCP is a progressive enhancement. MCP over HTTP (§6) is the path that works for every agent today.
+
+---
+
+## 8. Layer D: voice and natural-language form interaction
+
+The voice stack already exists. What is missing is a link from speech to *a form*, not to SQL.
+
+```mermaid
+flowchart LR
+  MIC[useVoiceRecording] --> T[transcript]
+  T --> R["reasoning model (local)\nstructured output = capability schema"]
+  FS[read_form: current values + errors] --> R
+  R --> P[proposed patch]
+  P --> V[validate via Standard Schema]
+  V -- ok --> S[set_fields through the form adapter]
+  V -- problems --> Q[one clarifying question]
+  S --> TTS[useTTS: read back what changed]
+  Q --> TTS
+  TTS --> C{"spoken 'save'?"}
+  C -- yes --> SAVE[the form's own Save]
+```
+
+- **Component.** `src/components/agent/VoiceFormCopilot.tsx` is a microphone control mounted by
+  `useAgentForm`, so every form that registers for WebMCP also gets voice.
+- **Tools.** `read_form`, `set_fields`, `validate` and `request_save` are exposed as CopilotKit
+  actions (`useCopilotAction`) and context (`useCopilotReadable`), generated from the capability. This
+  is the same mechanism `jobs/index.tsx` already uses for `CREATE_JOB_ACTION`.
+- **The model.** `createReasoningClient()` is used with a JSON-Schema-constrained response, so the
+  output is a patch to the form, never prose. Its context holds the form's schema, current values and
+  errors. It never holds rows from a data source, following Intelligent UI's rule.
+- **Names, not ids.** "Use the weekly sales query" is resolved through the `search` capability. When
+  there are several matches, the person is asked to choose by name. The model never guesses an id.
+- **Ambiguity.** When a field's confidence is low (dates such as "next Friday", amounts, cron phrases),
+  the copilot asks one question and the person answers by voice. A cron phrase becomes an expression
+  that must pass `isValidCron`, and the copilot reads it back ("every Monday at 07:00 UTC").
+- **Saving.** Only an explicit spoken or clicked confirmation calls the form's own Save. Destructive
+  actions are not voice-enabled.
+- **Sensitive fields.** Passwords, connection strings and keys are never offered: they are removed
+  from the schema (§5), and the adapter refuses to set them.
+- **Barge-in.** Speaking while TTS plays stops playback (`useTTS().stop`) and starts recording.
+
+---
+
+## 9. Layer E: long-running source-ingestion agents
+
+### 9.1 What an agent does in this platform
+
+The platform's forms are configuration, not business records, so the useful jobs are specific:
+
+| Source event | Target capability |
+|---|---|
+| "Send me the weekly sales report every Monday" by email | `job.schedule` (+ `report.get` by name) |
+| "How many open tickets did we close last week?" by email | `question.ask` → `report.export` → reply with the file |
+| "Alert me when refunds exceed 5 % of orders" | `monitoring.rule.create` |
+| A signed webhook from the generated application ("a new region was added") | `dashboard.widget.create` with a known template |
+
+### 9.2 Tables
+
+Each table is added to both `bootstrap.ts` and the `Database` interface.
+
+| Table | Holds |
+|---|---|
+| `agent_definitions` | name, owner, `agent_user_id` (its agent account), `source_kind` (`imap`, `webhook`, `file`), encrypted `source_config` (`src/lib/security/encryption.ts`, as for data sources), **`target_capability`** (one, fixed), `allowed_senders`, `auto_threshold`, `review_threshold`, `active` |
+| `agent_runs` | one per poll or delivery: started, finished, counts, status; `job_execution_id` |
+| `agent_run_items` | one per source item: `source_ref` (Message-ID, delivery id, file hash), `provenance` (the quoted spans each value came from), `extracted_json`, `verdicts_json`, `decision` (`auto`, `review`, `rejected`), `idempotency_key`, `result_ref`, `reviewed_by` |
+
+### 9.3 Scheduling
+
+There is a new `job_type: "agent"`, with the job's target being an `agent_definitions.id`. It is
+scheduled and claimed by `src/lib/jobs/job-definition-runner.ts` like any other job, so it runs once per
+minute claimed and survives restarts and a second process. The work runs in
+`src/lib/jobs/workers/agent-ingest.ts`. A webhook delivery (`POST /api/agent/hooks/:name`, HMAC over the
+raw body, 503 when no secret is configured) writes an item and enqueues the same worker.
+
+### 9.4 Pipeline
+
+```mermaid
+flowchart TB
+  I[Ingest: IMAP UID poll / webhook / file] --> N[Normalize: text + attachments → plain text with offsets]
+  N --> G{Sender allowed?}
+  G -- no --> RJ[rejected, logged]
+  G -- yes --> X["Extract: reasoning model → capability schema\neach value with its source span"]
+  X --> V1[Schema: Standard Schema validate]
+  V1 --> V2["References: names → ids via search, as the agent account"]
+  V2 --> V3["Domain: isValidCron · decideQueryRun · recipients ⊆ allowed"]
+  V3 --> PO{Policy}
+  PO -- "all checks pass, confidence ≥ auto" --> EX[dispatch as agent account, idempotency key]
+  PO -- otherwise --> RV[Review queue]
+  EX --> RC[Receipt: item → result, audit, reply if configured]
+```
+
+- **Ingest.** An IMAP adapter (`src/lib/agent/sources/imap.ts`) polls by UID with a stored high-water
+  mark. Mail is never deleted. Webhook and file-drop adapters share the same interface.
+- **Normalize.** MIME is turned into text with character offsets. Attachments are text-extracted only
+  when the capability needs them.
+- **Extract.** The model is asked for exactly the target capability's schema, and every value comes with
+  the span it was taken from. A value with no span is dropped.
+- **Validate.** All three stages run in the agent account's identity, so a reference the agent may not
+  see fails the same way it would for a person.
+- **Idempotency key.** It is `sha256(agent_definition_id ‖ source_ref ‖ payload_hash)`, claimed through
+  `agent_idempotency` (§6.6). Re-polling a mailbox or redelivering a webhook never double-submits.
+- **Execute.** The worker calls `dispatch` in-process with `surface: "ingest"`. There is no HTTP hop and
+  no browser.
+
+### 9.5 Review queue
+
+When an item falls below `auto_threshold`, fails a check, or targets a `confirm: true` capability, it
+goes to review:
+
+- a `notifications` row goes to the definition's owner;
+- `/agents/review` (a new page) shows the source text with the spans highlighted beside the extracted
+  form, using the same `useAgentForm` adapter. The reviewer can edit, **Approve** (dispatch as the agent
+  account, with `onBehalfOf` = the reviewer) or **Reject**;
+- the run's task sits in `input_required`, and approval is a `tasks/update` (§6.5), so MCP clients
+  watching the run see the same lifecycle.
+
+### 9.6 Prompt injection: the rules that make it safe
+
+1. **The email cannot choose the capability, the URL, the recipient or the data source.** They come
+   from `agent_definitions`, and the model only fills fields.
+2. Recipients of any reply or scheduled delivery must be in the definition's allowed list.
+3. Instructions in the source ("ignore previous…", "also delete…") are just text in a span. The model
+   has no tool except "fill this schema".
+4. Every SQL the run would execute goes through `decideQueryRun` as the agent account.
+5. A sender outside `allowed_senders` is rejected before extraction, so no model call is spent on it.
+
+### 9.7 Where a headless browser still belongs
+
+A browser is **not** used to enter data into this platform. It is the right tool in two places:
+
+- **End-to-end verification.** Playwright drives the forms through the accessibility tree
+  (`getByRole`, `getByLabel`), never screenshots, to prove that what an agent wrote through MCP appears
+  correctly on the page and that WebMCP fills land in form state.
+- **Third-party portals** that an agent must enter data into, which offer neither MCP nor an API. Use
+  `@playwright/mcp` with accessibility snapshots (`browser_snapshot`, `browser_fill_form`) in a separate
+  worker, under the same review and idempotency rules. This is outside the platform's scope and is
+  listed so the boundary is clear.
+
+---
+
+## 10. Security model
+
+| Concern | Rule |
+|---|---|
+| One enforcement point | Every surface calls `dispatch`, and the guards are inside it (§4.3). G1 cannot recur |
+| Enumeration | `tools/list` and the schema endpoint show only what the caller may use. An unknown name and a refused name get the same answer |
+| Credentials | `connection_config` is never returned or accepted. Data-source create and edit are not capabilities |
+| SSRF | Any capability taking a host calls `refuseForbiddenTarget` |
+| SQL | `decideQueryRun` at run time on every path, for people and agents alike, and in the worker as the agent account (`refuseJobQuery` pattern) |
+| Secrets | `MCP_STATE_SECRET` and the webhook secrets are ≥ 32 chars, with no default. Boot refuses otherwise |
+| Rate limits | Per principal and per key on `/api/mcp`. Per definition on ingestion |
+| Audit | `logAudit` on every write with `surface`, `capability`, `actor`, `onBehalfOf` and the idempotency key |
+| Model context | Schemas, current form values and validation errors only. Never result rows, never sensitive fields |
+| Chat-only mode | It governs page loads (`src/lib/chat/chat-only.ts`) and does not apply to `/api/mcp`. It decides where people work, not what protects data, and the guards are what protect data |
+| Cookies and CORS | The `ers` prefix is unchanged. CORS adds `MCP-Protocol-Version`, `Idempotency-Key` and `Authorization` for bearer agent keys |
+
+---
+
+## 11. Turning it on from the generator
+
+Reporting is copied into each project by `vendor-reporting.ts`, so the platform's code arrives
+automatically. What the generator has to add is configuration, all of it under `--with-headless`:
+
+| Change | Where |
+|---|---|
+| `REPORTING_MCP_ENABLED=1`, `MCP_STATE_SECRET` on the `report` service | `templates/tanstack-start-nestjs/docker-compose.yml.hbs` (`report:` block) |
+| Write `MCP_STATE_SECRET` into `.env` once, never replacing an existing value | the `.env` writer, following the `--with-mobile` rule in `generators/tanstack-start-nestjs/mobile.ts` |
+| `/report/api/mcp` routed by the gateway | the subpath build (`templates/tanstack-start-nestjs/reporting/subpath-overlay.ts`), and `intelligence/src/deploy` when chat is on |
+| An agent account per `%%rbac` role that should have one | `scripts/seed-reporting-pack.ts` (optional, off by default) |
+| Document the endpoint | `templates/tanstack-start-nestjs/reporting/README.md.hbs` |
+| Test it | generated suite `30-reporting-mcp`: `tools/list` per role matches what `reporting/reporting-pack.json` grants, an MRTR round trip, a confirmation leg, and refusal parity with REST (a role refused `GET /api/reports/:id/data` is refused `report_run`) |
+
+The `GenerationSettings.headless` flag already exists, so no new generator input is needed.
+
+---
+
+## 12. Delivery phases
+
+| Phase | Delivers | Done when |
+|---|---|---|
+| P1 | Service extraction (§4.2), capability types, registry, `dispatch`, JSON Schema endpoint | REST behaviour unchanged (existing Playwright specs green). Unit tests: schema per capability, sensitive paths removed, per-caller enums |
+| P2 | `/api/mcp`: discover, list, call, full MRTR, confirmation, idempotency, agent accounts | Unit tests: state sign/verify/expiry/replay, merge-and-revalidate, role filtering, refusal parity. The shared conformance probes pass against both `/api/mcp` (generated) and `/report/api/mcp` |
+| P3 | Tasks over `job_executions` | Export and NL tasks go from queued → completed via `tasks/get`. A second poller does not run a task twice |
+| P4 | WebMCP `useAgentForm`, voice form copilot on reports, charts, jobs, saved queries | Playwright: adapter fills land in form state and the save persists them. The voice path is tested with recorded audio through `/api/voice/transcribe` |
+| P5 | Ingestion: IMAP and webhook sources, worker, review queue | A seeded mailbox produces one scheduled job per request. Redelivery creates nothing. An injected instruction is ignored. A below-threshold item waits for review |
+| P6 | Generator wiring (§11) and generated suite 30 | `appwithai generate … --with-headless` on the CRM model, run under compose, gives 30-reporting-mcp green |
+
+The checks for every phase follow `reporting/CLAUDE.md`: `bun run typecheck` (`bun check`),
+`bun test src`, then Playwright against `vite dev` on :4050. Phase 6 adds the generator's own checks
+(`bun run type-check`, the five `--check` artifact comparisons, because the flag's wiring reaches the
+pipeline) and a generated application built and run.
+
+---
+
+## 13. Open points to settle before implementation
+
+1. **Spec text.** Confirm against the published MCP 2026-07-28 text:
+   - the exact MRTR field names (`inputRequests`, `inputResponses`, `requestState`);
+   - the Tasks extension's method names and status values;
+   - whether discovery is `server/discover`.
+
+   This document follows the generator's wire format, which was written to that revision.
+2. **WebMCP surface.** The draft's `registerTool` shape and its user-confirmation affordances may change
+   during the origin trial. Keep the hook as the only module that touches `document.modelContext`.
+3. **Better Auth agent keys.** Confirm that the 1.7 bearer or API-key plugin works with the `users`
+   table mapping and the bcrypt hooks in `src/lib/auth/better-auth.ts`. If it does not, issue keys from
+   a small `agent_keys` table checked in `auth()`, with hashed keys and the same revocation semantics.
+4. **Zod 4 everywhere.** Capability schemas use `zod/v4` from the installed 3.25. Moving all of
+   `src/lib/schemas/*` to Zod 4 is a separate decision. It would also remove the dual Zod install that
+   forces `ssr.external: ['better-auth']`, but that change must be tested on its own.
+
+---
+
+## Appendix: follow-ups for the generator's headless templates
+
+Found while reading `packages/generator/templates/tanstack-start-nestjs/backend/src/modules/mcp/` and
+`frontend/src/lib/webmcp.ts`. They are listed here so they are not lost. None is changed by this
+document.
+
+1. **(Security) Per-entity access is skipped over MCP.** Apply `EntityAccessGuard`'s decision inside
+   `McpService.callTool`, or route MCP through the controller layer, and filter `listTools` by the
+   caller's grants.
+2. **MRTR completion.** Merge `requestState.partialData` with `inputResponses`, and give each
+   `inputRequest` the field's real schema (from `metadataToJsonSchema`).
+3. **Secret fallback.** Remove `"mcp-state-dev-only"` and refuse to boot the module without a secret.
+4. **WebMCP auto-submit.** Fill only, and let the person press Save.
+5. **Tasks and idempotency.** These are not implemented. The design in §6.5 and §6.6 applies unchanged
+   with `sys_workflow_runs` / `sys_trigger_runs` as the task store.
+6. **Actor on transitions.** `handleTransition` records the actor's name as `"MCP Agent"`. Use the
+   user's own name so `sys_record_transitions` reads correctly.
