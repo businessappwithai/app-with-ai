@@ -599,6 +599,24 @@ never fired, and the only two creators (assistant actions) posted a body the rou
 - `mock.module` in `bun:test` is **process-wide**. The runner takes its collaborators as arguments so
   its test needs none; a mock in one file silently replaces the module for every other.
 
+### Agent-filled forms — WebMCP and voice (`src/lib/agent/form-*.ts`, `src/hooks/useAgentForm.ts`)
+
+The chart editor, the report create dialog and editor, the SQL editor's save-query dialog and the New job
+dialog can be filled by a browser's agent (WebMCP, when `navigator.modelContext` exists) and by voice. A form
+calls `useAgentForm(capability, { fields, read, set })` once, with setters over its own state — never DOM
+values. The tool **fills and stops**; the person presses Save, and only a spoken "save" or a click calls the
+form's own button.
+
+- The schema comes from `/api/agent/schema/:name` (narrowed for the caller); a caller without the capability
+  gets 404 and no tool is registered.
+- `/api/agent/forms/:name/check` validates a patch against the capability's own zod input and never repeats a
+  refused value; `/interpret` turns an utterance into a patch with the reasoning model (503 `AI_UNAVAILABLE`
+  with none) and resolves names to ids by a permission-checked search. Ids a model puts in a reference field
+  are dropped.
+- A form is offered only if its capability is a plain write (`isFormCapability`). To wire a new form, pick the
+  capability's fields in the adapter; held values (a record's `id`) count for validation but are never asked for.
+- `e2e/agent-forms.spec.ts` installs a stand-in `navigator.modelContext` because Chromium has none.
+
 ### Other Subsystems
 
 - **DuckDB WASM** (`src/lib/duckdb/`, `DuckDBProvider` in the root layout): in-browser SQL over query results, gated by `NEXT_PUBLIC_WASM_ENABLED`; progressive loading in `src/lib/wasm/`

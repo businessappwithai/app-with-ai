@@ -1,9 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Edit, Eye, FileText, MoreHorizontal, Plus, Trash } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
+import { AgentFormPanel } from "@/components/agent/AgentFormPanel";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -60,6 +61,7 @@ function ReportsContent() {
   const [newReportName, setNewReportName] = useState("");
   const [newReportDescription, setNewReportDescription] = useState("");
   const [selectedQueryId, setSelectedQueryId] = useState("");
+  const createButtonRef = useRef<HTMLButtonElement>(null);
 
   const { data: reports, isLoading } = useQuery<ReportDefinition[]>({
     queryKey: ["reports"],
@@ -228,6 +230,23 @@ function ReportsContent() {
                 <DialogTitle>Create Report</DialogTitle>
                 <DialogDescription>Create a new report from a saved query.</DialogDescription>
               </DialogHeader>
+              <AgentFormPanel
+                capability="report.create"
+                adapter={{
+                  fields: ["name", "description", "savedQueryId"],
+                  read: () => ({
+                    name: newReportName,
+                    description: newReportDescription,
+                    savedQueryId: selectedQueryId || undefined,
+                  }),
+                  set: (field, value) => {
+                    if (field === "name") setNewReportName(String(value));
+                    else if (field === "description") setNewReportDescription(value === null ? "" : String(value));
+                    else if (field === "savedQueryId") setSelectedQueryId(value === null ? "" : String(value));
+                  },
+                }}
+                requestSave={() => createButtonRef.current?.click()}
+              />
               <div className="space-y-4 py-4">
                 <div className="space-y-2">
                   <Label htmlFor="name">Name</Label>
@@ -268,6 +287,7 @@ function ReportsContent() {
                   Cancel
                 </Button>
                 <Button
+                  ref={createButtonRef}
                   onClick={() => createMutation.mutate()}
                   disabled={!newReportName || createMutation.isPending}
                 >

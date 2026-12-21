@@ -145,6 +145,8 @@ import { Route as ApiMonitoringRulesIdExecutionsRouteImport } from './routes/api
 import { Route as ApiMetadataEntitiesIdFieldsRouteImport } from './routes/api/metadata/entities/$id/fields'
 import { Route as ApiDataSourcesIdRolesRoleIdRouteImport } from './routes/api/data-sources/$id/roles/$roleId'
 import { Route as ApiDashboardsIdWidgetsWidgetIdRouteImport } from './routes/api/dashboards/$id/widgets/$widgetId'
+import { Route as ApiAgentFormsNameInterpretRouteImport } from './routes/api/agent/forms/$name/interpret'
+import { Route as ApiAgentFormsNameCheckRouteImport } from './routes/api/agent/forms/$name/check'
 import { Route as ApiAdminAgentsKeysKeyIdRouteImport } from './routes/api/admin/agents/keys/$keyId'
 import { Route as ApiAdminAgentsUserIdKeysRouteImport } from './routes/api/admin/agents/$userId/keys'
 import { Route as ApiMetadataEntitiesIdFieldsBatchRouteImport } from './routes/api/metadata/entities/$id/fields/batch'
@@ -854,6 +856,17 @@ const ApiDashboardsIdWidgetsWidgetIdRoute =
     path: '/$widgetId',
     getParentRoute: () => ApiDashboardsIdWidgetsRoute,
   } as any)
+const ApiAgentFormsNameInterpretRoute =
+  ApiAgentFormsNameInterpretRouteImport.update({
+    id: '/api/agent/forms/$name/interpret',
+    path: '/api/agent/forms/$name/interpret',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiAgentFormsNameCheckRoute = ApiAgentFormsNameCheckRouteImport.update({
+  id: '/api/agent/forms/$name/check',
+  path: '/api/agent/forms/$name/check',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiAdminAgentsKeysKeyIdRoute = ApiAdminAgentsKeysKeyIdRouteImport.update({
   id: '/api/admin/agents/keys/$keyId',
   path: '/api/admin/agents/keys/$keyId',
@@ -1010,6 +1023,8 @@ export interface FileRoutesByFullPath {
   '/api/agent/schema/': typeof ApiAgentSchemaIndexRoute
   '/api/admin/agents/$userId/keys': typeof ApiAdminAgentsUserIdKeysRoute
   '/api/admin/agents/keys/$keyId': typeof ApiAdminAgentsKeysKeyIdRoute
+  '/api/agent/forms/$name/check': typeof ApiAgentFormsNameCheckRoute
+  '/api/agent/forms/$name/interpret': typeof ApiAgentFormsNameInterpretRoute
   '/api/dashboards/$id/widgets/$widgetId': typeof ApiDashboardsIdWidgetsWidgetIdRoute
   '/api/data-sources/$id/roles/$roleId': typeof ApiDataSourcesIdRolesRoleIdRoute
   '/api/metadata/entities/$id/fields': typeof ApiMetadataEntitiesIdFieldsRouteWithChildren
@@ -1151,6 +1166,8 @@ export interface FileRoutesByTo {
   '/api/agent/schema': typeof ApiAgentSchemaIndexRoute
   '/api/admin/agents/$userId/keys': typeof ApiAdminAgentsUserIdKeysRoute
   '/api/admin/agents/keys/$keyId': typeof ApiAdminAgentsKeysKeyIdRoute
+  '/api/agent/forms/$name/check': typeof ApiAgentFormsNameCheckRoute
+  '/api/agent/forms/$name/interpret': typeof ApiAgentFormsNameInterpretRoute
   '/api/dashboards/$id/widgets/$widgetId': typeof ApiDashboardsIdWidgetsWidgetIdRoute
   '/api/data-sources/$id/roles/$roleId': typeof ApiDataSourcesIdRolesRoleIdRoute
   '/api/metadata/entities/$id/fields': typeof ApiMetadataEntitiesIdFieldsRouteWithChildren
@@ -1294,6 +1311,8 @@ export interface FileRoutesById {
   '/api/agent/schema/': typeof ApiAgentSchemaIndexRoute
   '/api/admin/agents/$userId/keys': typeof ApiAdminAgentsUserIdKeysRoute
   '/api/admin/agents/keys/$keyId': typeof ApiAdminAgentsKeysKeyIdRoute
+  '/api/agent/forms/$name/check': typeof ApiAgentFormsNameCheckRoute
+  '/api/agent/forms/$name/interpret': typeof ApiAgentFormsNameInterpretRoute
   '/api/dashboards/$id/widgets/$widgetId': typeof ApiDashboardsIdWidgetsWidgetIdRoute
   '/api/data-sources/$id/roles/$roleId': typeof ApiDataSourcesIdRolesRoleIdRoute
   '/api/metadata/entities/$id/fields': typeof ApiMetadataEntitiesIdFieldsRouteWithChildren
@@ -1437,6 +1456,8 @@ export interface FileRouteTypes {
     | '/api/agent/schema/'
     | '/api/admin/agents/$userId/keys'
     | '/api/admin/agents/keys/$keyId'
+    | '/api/agent/forms/$name/check'
+    | '/api/agent/forms/$name/interpret'
     | '/api/dashboards/$id/widgets/$widgetId'
     | '/api/data-sources/$id/roles/$roleId'
     | '/api/metadata/entities/$id/fields'
@@ -1578,6 +1599,8 @@ export interface FileRouteTypes {
     | '/api/agent/schema'
     | '/api/admin/agents/$userId/keys'
     | '/api/admin/agents/keys/$keyId'
+    | '/api/agent/forms/$name/check'
+    | '/api/agent/forms/$name/interpret'
     | '/api/dashboards/$id/widgets/$widgetId'
     | '/api/data-sources/$id/roles/$roleId'
     | '/api/metadata/entities/$id/fields'
@@ -1720,6 +1743,8 @@ export interface FileRouteTypes {
     | '/api/agent/schema/'
     | '/api/admin/agents/$userId/keys'
     | '/api/admin/agents/keys/$keyId'
+    | '/api/agent/forms/$name/check'
+    | '/api/agent/forms/$name/interpret'
     | '/api/dashboards/$id/widgets/$widgetId'
     | '/api/data-sources/$id/roles/$roleId'
     | '/api/metadata/entities/$id/fields'
@@ -1798,6 +1823,8 @@ export interface RootRouteChildren {
   ApiAgentSchemaIndexRoute: typeof ApiAgentSchemaIndexRoute
   ApiAdminAgentsUserIdKeysRoute: typeof ApiAdminAgentsUserIdKeysRoute
   ApiAdminAgentsKeysKeyIdRoute: typeof ApiAdminAgentsKeysKeyIdRoute
+  ApiAgentFormsNameCheckRoute: typeof ApiAgentFormsNameCheckRoute
+  ApiAgentFormsNameInterpretRoute: typeof ApiAgentFormsNameInterpretRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -2754,6 +2781,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiDashboardsIdWidgetsWidgetIdRouteImport
       parentRoute: typeof ApiDashboardsIdWidgetsRoute
     }
+    '/api/agent/forms/$name/interpret': {
+      id: '/api/agent/forms/$name/interpret'
+      path: '/api/agent/forms/$name/interpret'
+      fullPath: '/api/agent/forms/$name/interpret'
+      preLoaderRoute: typeof ApiAgentFormsNameInterpretRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/agent/forms/$name/check': {
+      id: '/api/agent/forms/$name/check'
+      path: '/api/agent/forms/$name/check'
+      fullPath: '/api/agent/forms/$name/check'
+      preLoaderRoute: typeof ApiAgentFormsNameCheckRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/admin/agents/keys/$keyId': {
       id: '/api/admin/agents/keys/$keyId'
       path: '/api/admin/agents/keys/$keyId'
@@ -3216,6 +3257,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAgentSchemaIndexRoute: ApiAgentSchemaIndexRoute,
   ApiAdminAgentsUserIdKeysRoute: ApiAdminAgentsUserIdKeysRoute,
   ApiAdminAgentsKeysKeyIdRoute: ApiAdminAgentsKeysKeyIdRoute,
+  ApiAgentFormsNameCheckRoute: ApiAgentFormsNameCheckRoute,
+  ApiAgentFormsNameInterpretRoute: ApiAgentFormsNameInterpretRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

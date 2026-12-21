@@ -1,6 +1,6 @@
 # The agent interface for the Enterprise Reporting platform
 
-**Status:** architecture proposal; phases P1, P1b, P2 and P3 implemented (§12.1 to §12.4) · **Scope:** `reporting/`, and how a generated
+**Status:** architecture proposal; phases P1, P1b, P2, P3 and P4 implemented (§12.1 to §12.5) · **Scope:** `reporting/`, and how a generated
 project turns it on · **Date:** 2026-12-20
 
 This document sets out how to give the Enterprise Reporting platform the agent-facing interface that
@@ -559,12 +559,15 @@ and `ds_user_roles` need no change.
 - `src/lib/agent/webmcp.ts` does feature detection on `document.modelContext`. When it is absent nothing
   loads, at zero cost.
 - `useAgentForm(capabilityName, adapter)` is a hook each form calls once. `adapter` is
-  `{ read(): Values, set(path, value): void, errors(): FieldErrors }`. It is implemented with the form's
+  `{ fields, read(): Values, set(field, value): void }` as built (§12.5; there is no `errors()`, the
+  server checks the patch). It is implemented with the form's
   own state: `setFieldValue` for TanStack Form (`RecordEditor`, the metadata forms) and the editor's
   setters for the report and chart editors. **Never** by writing `.value` on DOM inputs, which leaves
   React state stale and saves the old value.
-- The schema comes from the registry in the client bundle, with no fetch. The tool is registered only
-  when `SessionPermissionsContext` grants the capability's permission. Sensitive fields are removed.
+- The schema comes from `GET /api/agent/schema/:name`, as narrowed for the caller, not from the
+  registry in the client bundle: the registry imports server code (§12.5). The tool is registered only
+  when that endpoint answers, which it does only for a caller who may use the capability. Sensitive
+  fields are removed.
 - The registered tool **fills and stops**. It returns `{ filled, errors, awaiting: "user-save" }`, and
   the form highlights what the agent changed. The person presses Save. This is G6 done the other way.
 - Constraints to respect:
@@ -597,15 +600,16 @@ flowchart LR
   C -- yes --> SAVE[the form's own Save]
 ```
 
-- **Component.** `src/components/agent/VoiceFormCopilot.tsx` is a microphone control mounted by
-  `useAgentForm`, so every form that registers for WebMCP also gets voice.
-- **Tools.** `read_form`, `set_fields`, `validate` and `request_save` are exposed as CopilotKit
-  actions (`useCopilotAction`) and context (`useCopilotReadable`), generated from the capability. This
-  is the same mechanism `jobs/index.tsx` already uses for `CREATE_JOB_ACTION`.
+- **Component.** `src/components/agent/VoiceFormCopilot.tsx` is a microphone control mounted beside
+  each form's Save button, on the same adapter as the WebMCP tool.
+- **Tools.** As built, the copilot calls two server routes, `/api/agent/forms/:name/interpret` and
+  `/check` (§12.5), rather than CopilotKit actions. `read_form` is the adapter's `read`, `set_fields` its
+  `set`, `validate` the `/check` route, and `request_save` a click on the form's own Save button.
 - **The model.** `createReasoningClient()` is used with a JSON-Schema-constrained response, so the
   output is a patch to the form, never prose. Its context holds the form's schema, current values and
   errors. It never holds rows from a data source, following Intelligent UI's rule.
-- **Names, not ids.** "Use the weekly sales query" is resolved through the `search` capability. When
+- **Names, not ids.** "Use the weekly sales query" is resolved by a permission-checked name search in the interpret route (the `search` capability is not
+  called; §12.5). When
   there are several matches, the person is asked to choose by name. The model never guesses an id.
 - **Ambiguity.** When a field's confidence is low (dates such as "next Friday", amounts, cron phrases),
   the copilot asks one question and the person answers by voice. A cron phrase becomes an expression
@@ -957,6 +961,64 @@ How it holds to the "done when":
 - `tasks/update` and `tasks/list` are not offered.
 - Exports need `job:create` or `job:execute`, which the seeded Sales Manager role does not hold.
 
+### 12.5 P4 — delivered
+
+Four forms can be filled by a browser's agent through WebMCP and by voice: the chart editor, the report
+create dialog and report editor, the SQL editor's save-query dialog, and a **New job** dialog (the jobs
+page had no form, so one was added). Each form calls `useAgentForm` once with an adapter over its own
+state; nothing writes DOM values.
+
+| Piece | Where |
+|---|---|
+| WebMCP registration, feature-detected on `navigator.modelContext` or `document.modelContext` | `src/lib/agent/webmcp.ts` |
+| Hook: fetches the caller's schema, registers `chart_create`, `report_update`, `job_schedule` … , `fill`, `interpret` | `src/hooks/useAgentForm.ts` |
+| Patch check: merge with held values, validate through the capability's own zod input and the caller's enums, never echo a refused value | `src/lib/agent/form-patch.ts`, `POST /api/agent/forms/:name/check` |
+| Utterance to patch: reasoning model with a JSON-Schema-constrained answer, names resolved by search, model-supplied ids dropped, one clarifying question | `src/lib/agent/form-interpret.ts`, `name-resolution.ts`, `form-model.ts`, `POST …/interpret` |
+| Microphone, read-back, barge-in, spoken "save" | `src/components/agent/VoiceFormCopilot.tsx` |
+| "Filled in for you. Nothing is saved yet." | `AgentFilledNotice.tsx` |
+| Cron read-back | `src/lib/jobs/describe-cron.ts` |
+
+**Behaviour.** The tool fills and stops: it returns `{ filled, errors, missing, awaiting: "user-save" }`
+and the person presses Save. A field the capability refuses, or a key that is not a field, is reported and
+not applied, and one bad field does not hold back the others. A caller whose role lacks the capability
+gets 404 from the schema and check routes, so no tool is registered. Only a spoken "save" or a click calls
+the form's own Save button. Destructive capabilities are not forms and are not offered.
+
+**Checks run.**
+
+- `bun test src`: all pass, including `form-patch`, `form-interpret` and `describe-cron` tests. The
+  interpreter is tested with injected model and name-search collaborators.
+- `e2e/agent-forms.spec.ts` against `vite dev` on the seeded CRM pack, 5 of 5. Chromium has no WebMCP, so
+  the test installs a `navigator.modelContext` host that keeps registered tools and then calls
+  `execute` as an agent would. It shows: fills land in the inputs of the chart editor, the report dialog
+  and the New job dialog; nothing is saved by a fill; `chart_type: "donut"` and a non-field key are
+  refused and not applied; the form's own Save persists the values (checked through the API); the tool is
+  gone when the dialog closes; the check route never repeats a refused value; a read capability (`report.list`) is 404.
+- As the `nlquery` account (no chart or job permissions), schema and check for `chart.create` and
+  `job.schedule` answer 404.
+- `/interpret` with no reasoning model reachable answers 503 `AI_UNAVAILABLE`.
+
+**Not verified here, stated plainly.**
+
+- **The recorded-audio path through `/api/voice/transcribe` was not run.** No speech-to-text, reasoning or
+  text-to-speech server exists in this environment. The "Done when" for the voice half is therefore not met
+  by a run; it is covered only by the unit tests of the interpreter. It needs the local models and a
+  recorded clip.
+- The SQL editor's save dialog is covered by unit tests of the capability and the typecheck, not by
+  Playwright; the editor needs typed SQL in Monaco first.
+- The WebMCP wire shape is unchecked against a real browser host (open point 2).
+
+**Deviations from §7 and §8, stated plainly.**
+
+- The schema is fetched from `/api/agent/schema/:name`, not bundled, because the registry imports server code.
+- Validation and interpretation are server routes, so the adapter is `{ fields, read, set }` with no `errors()`.
+- Names are resolved by a permission-checked search in the interpret route, not by calling the `search` capability.
+- The copilot calls those routes directly rather than CopilotKit actions.
+- On the SQL editor the copilot offers name and description only; the data source and the SQL stay the
+  editor's own and are validated but never filled.
+- A New job dialog was added, and `GET /api/jobs/targets` takes an optional `id`.
+- Dashboards, filters, monitoring rules and email-template forms are not wired.
+
 ---
 
 ## 13. Open points to settle before implementation
@@ -967,7 +1029,8 @@ How it holds to the "done when":
    - whether discovery is `server/discover`.
 
    This document follows the generator's wire format, which was written to that revision.
-2. **WebMCP surface.** The draft's `registerTool` shape and its user-confirmation affordances may change
+2. **WebMCP surface.** *Still open after P4:* the tool shape is written to this document and was only
+   exercised against a stand-in host (§12.5). The draft's `registerTool` shape and its user-confirmation affordances may change
    during the origin trial. Keep the hook as the only module that touches `document.modelContext`.
 3. **Better Auth agent keys.** *Settled in P2:* keys are issued from a small `agent_keys` table, not
    the Better Auth plugin, so a key's lifecycle does not depend on the library's user mapping and its
