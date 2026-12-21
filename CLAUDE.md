@@ -1110,6 +1110,21 @@ Things to keep true:
 
 Held by `templates/__tests__/chat-bridge.test.ts`.
 
+**The application's MCP server (`POST /api/mcp`) is a second door onto the same records, and asks the
+same `%%rbac` question.** The decision lives in `modules/auth/entity-access.policy.ts.hbs`
+(`EntityAccessPolicy`): `EntityAccessGuard` is an adapter that reads the entity and operation off the
+URL, and `mcp.service.ts` asks the policy per tool call — the MCP route names no entity in its path,
+so a guard alone let every role read every entity through it. `tools/list` is the caller's (an entity
+tool only for an operation their roles allow); a refused entity and a missing record answer the same
+`NOT_FOUND`; `update_`/`transition_` require `version`; `list_` runs `BusService.list` +
+`parseFilters` + `TransitionService.awaitingFilters`, the same code as `GET /bus/:entity`; the route
+answers 200, not Nest's POST default 201. `session_me`, `catalog_entities`, `catalog_admin_pages` and
+`app_info` are `/me`, `/sys/tables`, `/me/permissions` (both via `MeService`) and `/sys/app-info`.
+`MCP_STATE_SECRET` (32+) has no fallback: without it, production answers 503. `--with-chat` implies
+`--with-headless`, because the assistant is moving to reach both products through MCP only
+(`intelligence/docs/mcp-only-migration-plan.md`). Held by `templates/__tests__/mcp-entity-access.test.ts`
+and generated suite `31-app-mcp`, which compares every MCP answer with the REST answer for the same account.
+
 **Generating with the assistant: `--with-chat`.** `intelligence/` is the one source of the assistant. A project
 generated with `--with-chat` (`GenerationSettings.chat`; off by default, and off leaves the output as it was)
 gets, from `generators/tanstack-start-nestjs/vendor-assistant.ts`:

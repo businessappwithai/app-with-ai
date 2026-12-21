@@ -42,9 +42,11 @@ describe("the API serves the definition and never stores the value", () => {
 
   it("refuses to filter or sort by a computed column, on the list endpoint", () => {
     expect(service).toContain("code: 'COMPUTED_FIELD_NOT_QUERYABLE'");
-    expect(read(`${BACKEND}/modules/bus/bus.controller.ts.hbs`)).toContain(
-      "await this.busService.assertQueryable(entity, ["
-    );
+    // BusService.list is the one reading of a list request — GET /bus/:entity and the MCP
+    // server's list_<entity> both call it — so the check is there, before findAll.
+    const list = service.slice(service.indexOf("  async list("), service.indexOf("  async findAll("));
+    expect(list).toContain("await this.assertQueryable(entity, [");
+    expect(read(`${BACKEND}/modules/bus/bus.controller.ts.hbs`)).toContain("this.busService.list(entity,");
   });
 
   it("names the refusal in the error catalogue and the log spec, or it would leave as FORBIDDEN", () => {

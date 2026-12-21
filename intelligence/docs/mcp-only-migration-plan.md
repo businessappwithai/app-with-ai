@@ -120,6 +120,16 @@ entity is the name without `bus_`. `products.ts` maps `bus_account` ↔ `account
 
 ### Phase 1: make the generated app's MCP a faithful, guarded surface (templates first)
 
+> **Status: done** (2026-12-21). Verified on a freshly generated CRM: suite `31-app-mcp` 19/19, and the
+> full generated suite 2406/0 on a fresh database. The re-run on the same database found suite 31
+> writing a constant into a unique column and MCP answering a unique violation as a 500; both are
+> fixed (salted values, `mapDatabaseError` in `refusal()`), and the two re-runs after the fix are
+> recorded in the commit that follows this one. Two departures from the text below: the session
+> tools are `session_me`, `catalog_entities`, `catalog_admin_pages`, `app_info` as planned, but
+> `_meta.confirm` was not added (this server has no confirm leg; the assistant's own card is the
+> confirmation), and a missing `MCP_STATE_SECRET` in production makes `/api/mcp` answer 503 rather
+> than stop the backend starting. The route also answered HTTP 201 (Nest's POST default); it is 200 now.
+
 All of these are in `packages/generator/templates/tanstack-start-nestjs/backend/src/`.
 
 1. **Extract the guard's decision** into `modules/auth/entity-access.policy.ts.hbs`

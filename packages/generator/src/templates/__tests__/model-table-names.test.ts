@@ -39,9 +39,9 @@ describe("bare entity names that already end in s", () => {
   for (const [label, path, owner] of [
     ["the bus service", "backend/src/modules/bus/bus.service.ts.hbs", "BusService"],
     [
-      "the entity-access guard",
-      "backend/src/modules/auth/guards/entity-access.guard.ts.hbs",
-      "EntityAccessGuard",
+      "the entity-access policy (the guard's and the MCP server's decision)",
+      "backend/src/modules/auth/entity-access.policy.ts.hbs",
+      "EntityAccessPolicy",
     ],
   ] as const) {
     it(`${label} lists the model's tables and checks them before singularizing`, () => {

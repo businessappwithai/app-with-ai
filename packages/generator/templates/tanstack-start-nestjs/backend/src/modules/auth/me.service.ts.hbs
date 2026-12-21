@@ -1,0 +1,127 @@
+/**
+ * Who the caller is, and which windows their roles open — one derivation.
+ *
+ * GET /api/me and GET /api/me/permissions answer from here, and so does the MCP
+ * server's `session_me` / `catalog_admin_pages`: an assistant that reads the
+ * person through MCP sees exactly what the front end sees.
+ *
+ * The windows come from the caller's Better Auth sysUserId → sys_user_roles →
+ * sys_role → sys_access → sys_window.
+ *
+ * Generated: {{now}}
+ */
+
+import { Injectable } from '@nestjs/common';
+import { DatabaseService } from '../../database/database.service';
+import { CapabilityService, type Capabilities, type CapabilitiesView } from './capability.service';
+
+export interface PermissionWindow {
+  sys_window_id: string;
+  name: string;
+  route: string;
+  icon: string | null;
+  category: 'admin' | 'business';
+  is_read_only: boolean;
+}
+
+export interface Permissions {
+  role: string;
+  isMaster: boolean;
+  access: CapabilitiesView | null;
+  windows: PermissionWindow[];
+}
+
+@Injectable()
+export class MeService {
+  constructor(
+    private readonly db: DatabaseService,
+    private readonly capabilities: CapabilityService,
+  ) {}
+
+  /**
+   * What the caller's roles grant and what is restricted at all — so the front
+   * end draws a record's action buttons from where the record is, without a
+   * request per record. The server still decides every press.
+   */
+  async access(user: any, capabilities?: Capabilities): Promise<CapabilitiesView | null> {
+    try {
+      const held = capabilities ?? (await this.capabilities.forUser(user ?? {}));
+      return await this.capabilities.view(held);
+    } catch {
+      return null;
+    }
+  }
+
+  async permissions(user: any, capabilities?: Capabilities): Promise<Permissions> {
+    let sysUserId = user?.sysUserId as string | undefined;
+
+    // Fallback: resolve sysUserId from email when the better-auth user has no sysUserId linked yet
+    if (!sysUserId && user?.email) {
+      const sysUser = await this.db.kysely
+        .selectFrom('sys_user')
+        .select('sys_user_id')
+        .where('email', '=', user.email as string)
+        .where('is_active', '=', true)
+        .executeTakeFirst();
+      sysUserId = sysUser?.sys_user_id;
+    }
+
+    if (!sysUserId) {
+      return { role: user?.role ?? 'user', isMaster: false, windows: [], access: await this.access(user, capabilities) };
+    }
+
+    const roles = await this.db.kysely
+      .selectFrom('sys_user_roles as ur')
+      .innerJoin('sys_role as r', 'r.sys_role_id', 'ur.sys_role_id')
+      .select(['r.sys_role_id', 'r.name as role_name', 'r.is_master_role'])
+      .where('ur.sys_user_id', '=', sysUserId)
+      .where('ur.is_active', '=', true)
+      .execute();
+
+    if (roles.length === 0) {
+      return { role: user?.role ?? 'user', isMaster: false, windows: [], access: await this.access(user, capabilities) };
+    }
+
+    const roleIds = roles.map((r: any) => r.sys_role_id);
+    const isMaster = roles.some((r: any) => r.is_master_role);
+    const primaryRole = (roles[0] as any).role_name;
+
+    const windows = await this.db.kysely
+      .selectFrom('sys_access as a')
+      .innerJoin('sys_window as w', 'w.sys_window_id', 'a.sys_window_id')
+      .select([
+        'w.sys_window_id',
+        'w.name',
+        // `description` is where the seed writes the window's route
+        // (`/admin/audit`). The column is named for what it was before windows
+        // had routes; the alias is what every reader actually wants.
+        'w.description as route',
+        'w.icon',
+        'w.entity_type',
+        'a.is_read_only',
+      ])
+      .where('a.sys_role_id', 'in', roleIds)
+      .where('a.is_exclude', '=', false)
+      .where('w.is_active', '=', true)
+      .orderBy('w.name')
+      .execute();
+
+    return {
+      role: primaryRole,
+      isMaster,
+      access: await this.access(user, capabilities),
+      windows: windows.map((w: any) => ({
+        sys_window_id: w.sys_window_id,
+        name: w.name,
+        route: w.route,
+        // A lucide icon id, or a `data:` URI for one that was uploaded. The
+        // dashboard used to carry a hard-coded name-to-icon map instead, and
+        // used it as a gate: a window the dictionary granted but the map did
+        // not name was silently missing from the dashboard.
+        icon: w.icon ?? null,
+        category: w.entity_type === 'S' ? 'admin' : 'business',
+        is_read_only: w.is_read_only,
+      })),
+    };
+  }
+}

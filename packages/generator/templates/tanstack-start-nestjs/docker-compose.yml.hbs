@@ -192,6 +192,12 @@ services:
       # 429 either way, but a ceiling it never reaches keeps a run short.
       THROTTLE_LIMIT: ${THROTTLE_LIMIT:-100000}
       PORT: {{project.backendPort}}
+      # <headless>
+      # The application's MCP 2026-07-28 server, POST /api/mcp. It signs the requestState of a
+      # multi-round-trip call with this, and answers 503 in production without one of 32+
+      # characters. The generator wrote it into `.env`, shared with the `report` service.
+      MCP_STATE_SECRET: ${MCP_STATE_SECRET:?MCP_STATE_SECRET is required (the generator writes one into .env)}
+      # </headless>
       # Tracing: off until a collector is named. With `--profile observability`, set this to
       # http://otel-collector:4318 and open Jaeger on http://localhost:16686.
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
