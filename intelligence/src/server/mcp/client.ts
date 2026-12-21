@@ -65,6 +65,8 @@ interface RpcBody {
     isError?: boolean;
     structuredContent?: Record<string, unknown>;
     content?: Array<{ type?: string; text?: string; data?: unknown }>;
+    /** With `input_required`: each field the product refused, and why. */
+    inputRequests?: Array<{ name?: string; description?: string }>;
   };
   error?: { code?: number; message?: string };
 }
@@ -90,7 +92,15 @@ export class McpClient {
       .join(" ");
 
     if (result.resultType === "input_required") {
-      throw new ProductError(400, text || "The product needs more than was sent.", "INPUT_REQUIRED");
+      // The summary line alone ("please correct the following fields") names none of them.
+      const fields = (result.inputRequests ?? [])
+        .filter((request) => typeof request.name === "string" && request.name !== "")
+        .map((request) =>
+          request.name === "_form" ? String(request.description ?? "") : `${request.name}: ${String(request.description ?? "required")}`
+        )
+        .filter(Boolean);
+      const summary = text || "The product needs more than was sent.";
+      throw new ProductError(400, fields.length > 0 ? `${summary}: ${fields.join("; ")}` : summary, "INPUT_REQUIRED");
     }
     if (result.isError === true || result.resultType === "error") {
       const code = typeof result.structuredContent?.code === "string" ? result.structuredContent.code : undefined;

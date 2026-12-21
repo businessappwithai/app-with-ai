@@ -140,7 +140,7 @@ describe("proposed changes", () => {
   test("system-managed fields cannot be proposed", async () => {
     const r = rig();
     const tools = r.toolsFor("tok-sales", "sales.manager@crm.example.com");
-    for (const changes of [{ stage: "won" }, { version: 9 }, { created_by: "x" }, { id: "z" }]) {
+    for (const changes of [{ doc_status: "final" }, { version: 9 }, { created_by: "x" }, { id: "z" }]) {
       const result = await call(tools, "propose_update", { object: "bus_opportunity", id: "o1", title: "x", changes });
       expect(result.available).toBe(false);
     }
@@ -165,7 +165,14 @@ describe("proposed changes", () => {
     writes.length = 0;
     const admin = r.toolsFor("tok-admin", "admin@admin.com");
     expect((await call(admin, "propose_create", { object: "bus_nothing", title: "x", fields: { name: "y" } })).available).toBe(false);
-    expect((await call(admin, "propose_create", { object: "bus_account", title: "account", fields: { stage: "won" } })).available).toBe(false);
+    // The system's own columns are never proposed.
+    for (const fields of [{ id: "x" }, { version: 3 }, { doc_status: "final" }, { created_by: "x" }, { updated_at: "x" }]) {
+      expect((await call(admin, "propose_create", { object: "bus_account", title: "account", fields })).available).toBe(false);
+    }
+    // An ordinary required status (an account's active / on hold / churned) is a field like any other.
+    // On a record type with a status machine the application refuses it itself, on confirmation.
+    const withStatus = await call(admin, "propose_create", { object: "bus_account", title: "account", fields: { name: "Initech", status: "active" } });
+    expect(withStatus.proposal.summary).toBe("Create a new account: name → Initech, status → active.");
     const { proposal } = await call(admin, "propose_create", { object: "bus_opportunity", title: "deal", fields: { name: "y" } });
     const refused = await r.post("tok-admin", `/api/actions/${proposal.id}/confirm`);
     expect(refused.status).toBe(422);

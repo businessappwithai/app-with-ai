@@ -111,6 +111,21 @@ describe("what an answer becomes", () => {
     expect([error.status, error.code]).toEqual([400, "INPUT_REQUIRED"]);
   });
 
+  test("a validation refusal names the fields the product refused, and why", async () => {
+    answer({
+      resultType: "input_required",
+      content: [{ type: "text", text: "Validation failed — please correct the following fields" }],
+      inputRequests: [
+        { name: "tier", description: "tier is required" },
+        { name: "_form", description: "The website must be a URL" },
+      ],
+    });
+    const error = await refusal(client.call("create_bus_account", {}));
+    expect(error.message).toBe(
+      "Validation failed — please correct the following fields: tier: tier is required; The website must be a URL"
+    );
+  });
+
   test("a result type the assistant does not use is a fault, not data", async () => {
     answer({ resultType: "task", task: { id: "t1" } });
     expect((await refusal(client.call("report_export", {}))).status).toBe(502);

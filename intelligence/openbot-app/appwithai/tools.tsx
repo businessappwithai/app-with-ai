@@ -145,16 +145,29 @@ function Renderers() {
 }
 
 /**
+ * The server reads the switches at most this long ago (its per-person cache), so asking at the
+ * same pace shows a switch flipped while the chat is open as soon as the server knows it.
+ */
+const SESSION_CHECK_MS = 15_000;
+
+/**
  * Renews the embed cookie while the chat is open (the session answer re-issues it), and says so
- * when an administrator has switched the assistant off.
+ * when an administrator has switched the assistant off — or back on.
  */
 function SessionKeeper() {
   const [off, setOff] = useState(false);
   useEffect(() => {
-    const refresh = () => void loadSession().then((session) => setOff(session !== null && !session.enabled));
+    const refresh = () => {
+      if (document.visibilityState === "hidden") return;
+      void loadSession().then((session) => setOff(session !== null && !session.enabled));
+    };
     refresh();
-    const timer = setInterval(refresh, 4 * 60 * 1000);
-    return () => clearInterval(timer);
+    const timer = setInterval(refresh, SESSION_CHECK_MS);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", refresh);
+    };
   }, []);
   if (!off) return null;
   return (

@@ -358,7 +358,7 @@ export function buildTools(ctx: ToolContext) {
     defineTool({
       name: "propose_update",
       description:
-        "Propose changing some fields of one record. This does NOT make the change: the person sees a card and confirms it themselves. Field values are plain text, numbers, true/false or null. Status fields cannot be set this way; use propose_move.",
+        "Propose changing some fields of one record. This does NOT make the change: the person sees a card and confirms it themselves. Field values are plain text, numbers, true/false or null. If the record type has action buttons (its skill lists them), its status moves only by button: use propose_move. Any other status is an ordinary field.",
       parameters: z.object({
         object: z.string(),
         id: z.string(),
@@ -380,7 +380,7 @@ export function buildTools(ctx: ToolContext) {
     defineTool({
       name: "propose_create",
       description:
-        "Propose creating a new record. This does NOT create it: the person sees a card and confirms it themselves. Call read_skill for the record type first, to learn its fields. Field values are plain text, numbers, true/false or null; leave out the status, which the record starts in by itself.",
+        "Propose creating a new record. This does NOT create it: the person sees a card and confirms it themselves. Call read_skill for the record type first, to learn its fields, and give every required one. Field values are plain text, numbers, true/false or null. If the record type has action buttons (its skill lists them), leave out its status: the record starts in its first one by itself. Any other status is an ordinary field: give it when it is required.",
       parameters: z.object({
         object: z.string().describe("The record type's table, as search_records or find_pages names it"),
         title: z.string().describe("What a record of this type is called, in the singular"),
@@ -403,15 +403,19 @@ export function buildTools(ctx: ToolContext) {
 }
 
 /**
- * The fields a proposal may name: at most twelve, none of them the system's. Identity, ownership and
- * audit columns are the application's; the lifecycle column moves by button.
+ * The fields a proposal may name: at most twelve, none of them the system's. Identity, version and
+ * audit columns are the application's. A column called status, state or stage is NOT refused here:
+ * only on a record type with a status machine is it the lifecycle, and there the application itself
+ * refuses a write to it (STATE_FIELD_SYSTEM_MANAGED) and starts a new record in its first state.
+ * Elsewhere it is an ordinary field, often a required one (an account's active / on hold / churned),
+ * and refusing it here made such a record impossible to create.
  */
 function cleanFields(fields: Record<string, Scalar>): Record<string, Scalar> {
   const entries = Object.entries(fields);
   if (entries.length === 0 || entries.length > 12) throw new NotAvailable();
   const clean: Record<string, Scalar> = {};
   for (const [field, value] of entries) {
-    if (!isSafeName(field) || ["id", "version", "doc_status", "status", "state", "stage"].includes(field) || field.endsWith("_by") || field.endsWith("_at")) {
+    if (!isSafeName(field) || ["id", "version", "doc_status"].includes(field) || field.endsWith("_by") || field.endsWith("_at")) {
       throw new NotAvailable();
     }
     if (typeof value === "string" && value.length > 500) throw new NotAvailable();

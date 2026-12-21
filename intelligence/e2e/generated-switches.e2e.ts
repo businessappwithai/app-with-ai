@@ -87,7 +87,8 @@ try {
   });
   await run.step(agent, "a signed-in person who opens the chat is told it is switched off, and gets no tickets", "s07-switched-off", async () => {
     await agent.goto(`${base}/chat/`);
-    await agent.getByRole("alert").filter({ hasText: "The assistant is switched off" }).waitFor({ timeout: 30000 });
+    // The assistant reads the switches at most 15 s late and the open chat asks every 15 s.
+    await agent.getByRole("alert").filter({ hasText: "The assistant is switched off" }).waitFor({ timeout: 45000 });
     const ticket = await agent.request.post(`${base}/chat/api/tickets`, { data: { product: "app", kind: "page", object: "bus_account", title: "x" } });
     if (ticket.status() !== 403) throw new Error(`a ticket request answered ${ticket.status()} while switched off`);
   });
