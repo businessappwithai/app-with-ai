@@ -158,6 +158,9 @@ async function proxy(request: Request, upstream: string, url: URL): Promise<Resp
 
 Bun.serve({
   port: MOBILE_PORT,
+  // The agent server answers through the model, which can take longer than Bun's
+  // 10-second default; a closed socket mid-answer reads as a network failure.
+  idleTimeout: 255,
   async fetch(request) {
     const url = new URL(request.url);
     try {

@@ -2,41 +2,70 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-## Bun 1.4.5, and only Bun 1.4.5
+## Bun 1.5.0, and only Bun 1.5.0
 
-**Every repository in this project uses Bun 1.4.5 and no other version** —
+**Every repository in this project uses Bun 1.5.0 and no other version** —
 `app-with-ai-tanstack`, `app-and-report-with-ai-rust` (the orchestrator),
 `enterprise_reporting_tanstack` and `businessappwithai.github.io`. That is the
-rule for every runtime, install, build, test, type-check and lint, in CI, in
-Docker images and locally. There are no exceptions: the WASM build and the
-`appwithai-wasm` CLI run on 1.4.5 too.
+rule for every runtime, install, build, test, type-check, lint and format, in CI,
+in Docker images and locally. There are no exceptions: the WASM build and the
+`appwithai-wasm` CLI run on 1.5.0 too.
 
-- **Never use another Bun.** Not 1.3, not 1.4.0–1.4.3, not a newer release. Bun's
+**Why 1.5.0.** It was published on 2026-12-18 (npm, `bun.sh/install`, GitHub
+releases and `oven/bun:1.5.0`, `-alpine` and `-slim` all answer), and checked
+before it was written anywhere, as the move to a new Bun always has to be
+(`curl -sI https://hub.docker.com/v2/repositories/oven/bun/tags/<v>`): the pin
+was once 1.4.6, which was never published, and every CI job failed at
+`setup-bun`. The move from 1.4.5 changed no lockfile resolution but
+`@types/bun`/`bun-types` (now `^1.5.0`), and the committed bundles by a few
+lines each.
+
+- **Never use another Bun.** Not 1.3, not 1.4, not a newer release. Bun's
   bundler output depends on the exact version, so a committed bundle built on
-  another one is byte-wrong for CI; and a Bun older than 1.4.3 has no type
-  checker behind `bun check` at all.
-- **The linter is `bun check`, and only `bun check`.** Every `lint` and
-  `type-check` script runs it; no repository carries Biome, ESLint, Prettier or
-  any other linter or formatter, and none runs `tsc` as its static check. Style
-  is kept by hand.
-- **No `package.json` may have a script named `check`.** On 1.4.5 as on every
-  earlier Bun, `bun check` in a directory whose manifest has a `check` script
-  runs that script instead of the type checker, silently. Measured in the
-  orchestrator: its `lint` (`bun check`) ran the whole `check` chain, which ran
-  `lint` again. Name an aggregate script `check:all`.
+  another one is byte-wrong for CI.
+- **The static checks are Bun's own: `bun check`, `bun lint` and `bun fmt`.**
+  `bun check` is the type checker (TypeScript 7.1 since 1.5); `bun lint` the
+  linter and `bun fmt` the formatter, both built into Bun 1.5. Their settings are
+  the `[lint]` and `[fmt]` sections of each project's `bunfig.toml`. No repository
+  carries Biome, ESLint, Prettier or any other linter or formatter as a
+  dependency, and none runs `tsc` as its static check.
+- **A `lint` script runs `bun lint --no-script`, and a fail on more warnings than
+  its `--max-warnings` ceiling.** The ceiling is the count when the linter came
+  in; lower it when a change removes warnings, never raise it. An error always
+  fails.
+- **Formatting is held on what a change touches.** `format:check` is
+  `bun fmt --check --changed=origin/main` over the code files a branch changed,
+  so style converges file by file rather than in one commit that rewrites the
+  tree. `bun run format` fixes them.
+- **No `package.json` may have a script named `check`, `fmt` or `compile`, and a
+  script named `lint` must call `bun lint --no-script`.** Bun runs a package
+  script of the same name in place of its built-in command, silently. Measured in
+  the orchestrator: its `lint` (`bun check`) ran the whole `check` chain, which ran
+  `lint` again. Name an aggregate script `check:all`; `--no-script` runs the
+  built-in whatever the manifest holds.
 - **Never use npm, pnpm or yarn** as the package manager.
-- **Pin it exactly** wherever a version is stated: `BUN_VERSION: "1.4.5"` in CI,
-  `bun-version: 1.4.5` in a `setup-bun` step, `oven/bun:1.4.5` in Dockerfiles,
-  `"bun": ">=1.4.5"` in `engines`, `1.4.5` in `.bun-version`. Moving to a
+- **Pin it exactly** wherever a version is stated: `BUN_VERSION: "1.5.0"` in CI,
+  `bun-version: 1.5.0` in a `setup-bun` step, `oven/bun:1.5.0` in Dockerfiles,
+  `"bun": ">=1.5.0"` in `engines`, `1.5.0` in `.bun-version`. Moving to a
   different Bun is one deliberate change made in all four repositories together,
   never in one alone.
+- **What 1.5 changed that this project depends on.** `Bun.build` and `bun build`
+  build for production by default (every bundle here now states
+  `process.env.NODE_ENV` as `"production"`); `Bun.serve()` is in production mode
+  unless `--hot` or `--watch`, and its 10-second idle timeout now runs before the
+  first request too, so every server that waits on a model sets
+  `idleTimeout: 255`; `--frozen-lockfile` names the dependency that moved; an
+  async `.resolves`, `.rejects` or `toThrow` in `bun test` must be awaited; and in
+  a script, `A=1 cmd` sets `A` for that one command.
 - **What a generated application runs on is a separate question.** The browser
   (WASM) application the generator writes is Bun-free by design — its overlay
   swaps bun for node — and that is about the *output*, not the toolchain that
   produced it.
 
 **Here:** CI (`.github/workflows/ci.yml`), `Dockerfile` and `Dockerfile.mastra`
-pin 1.4.5, and `package.json` asks for `>=1.4.5`. `bun run typecheck` and `bun run lint` are both `bun check`.
+pin 1.5.0, and `package.json` asks for `>=1.5.0`. `bun run typecheck` is `bun check`;
+`bun run lint` is `bun lint` and `bun run format:check` is `bun fmt --check` on the
+files a change touches, both configured in `bunfig.toml` and both CI steps.
 
 **Cloud sessions are pinned too.** `.bun-version` is the single statement of the
 version, and the `SessionStart` hook in `.claude/settings.json`
@@ -55,9 +84,10 @@ bun --bun vite dev            # dev server at http://localhost:4050
 bun --bun vite build          # production build
 bun run start                 # serve it — listens on :3000, PORT overrides
 
-# Code quality — bun check is the whole static check and the linter (no other linter, no formatter)
+# Code quality — Bun's own type checker, linter and formatter (Bun 1.5), set in bunfig.toml
 bun run typecheck             # bun check — Bun's own type checker
-bun run lint                  # the same bun check
+bun run lint                  # bun lint — fails on an error, or past its --max-warnings ceiling
+bun run format:check          # bun fmt --check on the code files this branch changed
 bun run test                  # bun test src — the unit tests (CI runs this too)
 bun run precommit             # typecheck, then the unit tests
 
@@ -93,7 +123,7 @@ bun run test:setup && playwright test       # setup test data then run all
 
 ### Framework and Runtime
 
-TanStack Start v1 (`@tanstack/react-start` ^1.167.65) with file-based routing. Requires Bun ≥ 1.4.5 (CI and both Dockerfiles pin 1.4.5). React 19, Vite 7, Tailwind 3, shadcn/ui over Radix. There is no linter or formatter — see **`bun run precommit`** below.
+TanStack Start v1 (`@tanstack/react-start` ^1.167.65) with file-based routing. Requires Bun ≥ 1.5.0 (CI and both Dockerfiles pin 1.5.0). React 19, Vite 7, Tailwind 3, shadcn/ui over Radix. There is no linter or formatter — see **`bun run precommit`** below.
 
 **The dev server and the production server are on different ports.** `vite dev`
 listens on **4050**; `bun run start` serves the build on **3000**, and `PORT`
@@ -964,14 +994,15 @@ resolve (TS2882), as newer TypeScript does by default, so the fourteen
 `import "….css"` lines failed until `vite/client`'s declarations were
 referenced. Do not delete that file to make an error go away elsewhere.
 
-**There is no linter and no formatter.** Biome was removed outright — its config,
-its dependency, its scripts, its CI steps and its suppression comments — and Bun
-has neither tool, so nothing checks style or layout. The type-checker is the
-whole static check. That was a choice, and it has a cost worth knowing: the
-rules Biome enforced as errors (`noArrayIndexKey`, `useConst`, `useTemplate`,
-`noImplicitAnyLet`) are no longer enforced by anything, and code is formatted by
-whoever's editor last touched it. Keep the existing style — 2 spaces, double
-quotes, semicolons, ES5 trailing commas, 100 columns — by hand.
+**The linter and the formatter are Bun's own.** Biome was removed outright — its
+config, its dependency, its scripts, its CI steps and its suppression comments —
+and since Bun 1.5 `bun lint` and `bun fmt` fill the gap with no dependency at all.
+Both are set in `bunfig.toml`: `[lint]` runs Bun's default rules (the four `e2e/*.js`
+diagnostics hold TypeScript under a `.js` name and are not linted), and the `lint`
+script fails on any error or on more warnings than its `--max-warnings` ceiling,
+which is the count when the linter came in and only comes down. `[fmt]` is the
+existing style — 2 spaces, double quotes, semicolons, ES5 trailing commas, 100
+columns — held by `format:check` on the code files a change touches.
 
 The suppression comments kept their reasons. `// biome-ignore lint/…: <reason>`
 became `// <reason>` — why an `any`, an index key or a `dangerouslySetInnerHTML`
@@ -1009,8 +1040,8 @@ Playwright suite**: that needs a dev server on 4050, a PostgreSQL config
 database and a cached signed-in session, and `playwright.config.ts` has its
 `webServer` commented out, so it starts nothing itself.
 
-Bun is pinned to `1.4.5` there and in `Dockerfile` and `Dockerfile.mastra`;
-`package.json` asks for `>=1.4.5`, the first release with `bun check`.
+Bun is pinned to `1.5.0` there and in `Dockerfile` and `Dockerfile.mastra`;
+`package.json` asks for `>=1.5.0`, the first release with `bun check`.
 
 ## Stale documentation
 

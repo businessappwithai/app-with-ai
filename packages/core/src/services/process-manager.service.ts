@@ -148,7 +148,7 @@ export class ProcessManagerService {
         console.log(`[${projectDir}] Dependencies installed successfully`);
       } catch (error) {
         console.error(`[${projectDir}] Failed to install dependencies:`, error);
-        throw new Error("Failed to install dependencies");
+        throw new Error("Failed to install dependencies", { cause: error });
       }
     }
   }

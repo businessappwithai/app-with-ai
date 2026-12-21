@@ -40,18 +40,31 @@ function isLocal(url: string): boolean {
   return url.includes("localhost") || url.includes("127.0.0.1");
 }
 
-const NL2SQL_BASE = _base(process.env.AI_NL2SQL_BASE_URL, process.env.LLAMA_REASONING_URL, "http://localhost:8080");
+const NL2SQL_BASE = _base(
+  process.env.AI_NL2SQL_BASE_URL,
+  process.env.LLAMA_REASONING_URL,
+  "http://localhost:8080"
+);
 const NL2SQL_MODEL = process.env.AI_NL2SQL_MODEL ?? process.env.LLAMA_REASONING_MODEL ?? "qwen3.6";
-const NL2SQL_API_KEY = process.env.AI_NL2SQL_API_KEY ?? process.env.LLAMA_REASONING_API_KEY ?? "none";
+const NL2SQL_API_KEY =
+  process.env.AI_NL2SQL_API_KEY ?? process.env.LLAMA_REASONING_API_KEY ?? "none";
 
-const STT_BASE = _base(process.env.AI_STT_BASE_URL, process.env.LLAMA_STT_URL, "http://localhost:8081");
+const STT_BASE = _base(
+  process.env.AI_STT_BASE_URL,
+  process.env.LLAMA_STT_URL,
+  "http://localhost:8081"
+);
 const STT_MODEL = process.env.AI_STT_MODEL ?? process.env.LLAMA_STT_MODEL ?? "Qwen3-ASR";
 const STT_API_KEY = process.env.AI_STT_API_KEY ?? process.env.LLAMA_STT_API_KEY ?? "none";
 // Treat any HTTP (non-HTTPS) URL as a local/internal service that may support
 // the whisper.cpp /inference endpoint in addition to /v1/audio/transcriptions
 const STT_IS_LOCAL = isLocal(STT_BASE) || STT_BASE.startsWith("http://");
 
-const TTS_BASE = _base(process.env.AI_TTS_BASE_URL, process.env.LLAMA_TTS_URL, "http://localhost:8083");
+const TTS_BASE = _base(
+  process.env.AI_TTS_BASE_URL,
+  process.env.LLAMA_TTS_URL,
+  "http://localhost:8083"
+);
 const TTS_MODEL = process.env.AI_TTS_MODEL ?? process.env.LLAMA_TTS_MODEL ?? "Qwen3-TTS";
 const TTS_API_KEY = process.env.AI_TTS_API_KEY ?? process.env.LLAMA_TTS_API_KEY ?? "none";
 
@@ -60,7 +73,8 @@ const EMB_BASE = _base(
   process.env.LLAMA_EMBEDDING_URL ?? process.env.LLAMA_REASONING_URL,
   "http://localhost:8080"
 );
-const EMB_MODEL = process.env.AI_EMBEDDING_MODEL ?? process.env.LLAMA_EMBEDDING_MODEL ?? "embedding";
+const EMB_MODEL =
+  process.env.AI_EMBEDDING_MODEL ?? process.env.LLAMA_EMBEDDING_MODEL ?? "embedding";
 
 const PORT = parseInt(process.env.MASTRA_PORT || "4111", 10);
 
@@ -123,6 +137,9 @@ async function proxyToLlama(body: unknown): Promise<Response> {
 
 const server = Bun.serve({
   port: PORT,
+  // A completion from the local model can take far longer than Bun's 10-second default,
+  // which would close the socket mid-answer. 255 is the most Bun allows.
+  idleTimeout: 255,
   async fetch(req) {
     const url = new URL(req.url);
     const path = url.pathname;
@@ -151,12 +168,12 @@ const server = Bun.serve({
             llamaUrl: NL2SQL_BASE,
             model: NL2SQL_MODEL,
           },
-          { headers: corsHeaders },
+          { headers: corsHeaders }
         );
       } catch {
         return Response.json(
           { status: "degraded", agent: "sql-agent", llama: "unreachable", llamaUrl: NL2SQL_BASE },
-          { status: 503, headers: corsHeaders },
+          { status: 503, headers: corsHeaders }
         );
       }
     }
@@ -185,7 +202,7 @@ const server = Bun.serve({
       } catch (error) {
         return Response.json(
           { error: { message: `Llama.cpp connection failed: ${error}`, type: "server_error" } },
-          { status: 502, headers: corsHeaders },
+          { status: 502, headers: corsHeaders }
         );
       }
     }
@@ -199,7 +216,7 @@ const server = Bun.serve({
       } catch {
         return Response.json(
           { data: [{ id: NL2SQL_MODEL, object: "model", owned_by: "local" }] },
-          { headers: corsHeaders },
+          { headers: corsHeaders }
         );
       }
     }
@@ -211,12 +228,13 @@ const server = Bun.serve({
 
         const schemaText =
           schema?.schemaText ||
-          (schema?.tables
+          schema?.tables
             ?.map(
               (t: { name: string; columns?: { name: string; type: string }[] }) =>
-                `${t.name}: ${t.columns?.map((c) => `${c.name} (${c.type})`).join(", ")}`,
+                `${t.name}: ${t.columns?.map((c) => `${c.name} (${c.type})`).join(", ")}`
             )
-            .join("\n") || "No schema available");
+            .join("\n") ||
+          "No schema available";
 
         const prompt = `Based on the following database schema, generate a SQL query for the user's question.
 
@@ -244,7 +262,7 @@ Respond with ONLY a JSON object in this exact format:
         if (!llamaRes.ok) {
           return Response.json(
             { sql: "", explanation: "LLM failed to generate SQL", warnings: ["LLM error"] },
-            { status: 502, headers: corsHeaders },
+            { status: 502, headers: corsHeaders }
           );
         }
 
@@ -263,7 +281,7 @@ Respond with ONLY a JSON object in this exact format:
                 warnings: parsed.warnings || [],
                 confidence: 0.8,
               },
-              { headers: corsHeaders },
+              { headers: corsHeaders }
             );
           }
         } catch {}
@@ -275,12 +293,12 @@ Respond with ONLY a JSON object in this exact format:
             explanation: "SQL generated from natural language query",
             warnings: ["Could not parse structured response — raw SQL returned"],
           },
-          { headers: corsHeaders },
+          { headers: corsHeaders }
         );
       } catch (error) {
         return Response.json(
           { sql: "", explanation: `Error: ${error}`, warnings: ["Agent error"] },
-          { status: 500, headers: corsHeaders },
+          { status: 500, headers: corsHeaders }
         );
       }
     }
@@ -290,9 +308,15 @@ Respond with ONLY a JSON object in this exact format:
       try {
         const { sql } = await req.json();
         const isValid = sql && sql.trim().length > 0;
-        return Response.json({ isValid, errors: isValid ? [] : ["Empty SQL"] }, { headers: corsHeaders });
+        return Response.json(
+          { isValid, errors: isValid ? [] : ["Empty SQL"] },
+          { headers: corsHeaders }
+        );
       } catch {
-        return Response.json({ isValid: false, errors: ["Validation error"] }, { headers: corsHeaders });
+        return Response.json(
+          { isValid: false, errors: ["Validation error"] },
+          { headers: corsHeaders }
+        );
       }
     }
 
@@ -322,7 +346,7 @@ Respond with ONLY a JSON object in this exact format:
       } catch (error) {
         return Response.json(
           { error: `TTS proxy failed: ${error}` },
-          { status: 502, headers: corsHeaders },
+          { status: 502, headers: corsHeaders }
         );
       }
     }
@@ -346,7 +370,9 @@ Respond with ONLY a JSON object in this exact format:
             if (!newForm.has("model")) newForm.append("model", STT_MODEL);
             sttRes = await fetch(`${STT_BASE}/audio/transcriptions`, {
               method: "POST",
-              headers: { ...(STT_API_KEY !== "none" ? { Authorization: `Bearer ${STT_API_KEY}` } : {}) },
+              headers: {
+                ...(STT_API_KEY !== "none" ? { Authorization: `Bearer ${STT_API_KEY}` } : {}),
+              },
               body: newForm,
             });
           }
@@ -355,7 +381,9 @@ Respond with ONLY a JSON object in this exact format:
           if (!newForm.has("model")) newForm.append("model", STT_MODEL);
           sttRes = await fetch(`${STT_BASE}/audio/transcriptions`, {
             method: "POST",
-            headers: { ...(STT_API_KEY !== "none" ? { Authorization: `Bearer ${STT_API_KEY}` } : {}) },
+            headers: {
+              ...(STT_API_KEY !== "none" ? { Authorization: `Bearer ${STT_API_KEY}` } : {}),
+            },
             body: newForm,
           });
         }
@@ -371,7 +399,7 @@ Respond with ONLY a JSON object in this exact format:
       } catch (error) {
         return Response.json(
           { error: `STT proxy failed: ${error}` },
-          { status: 502, headers: corsHeaders },
+          { status: 502, headers: corsHeaders }
         );
       }
     }
@@ -399,7 +427,7 @@ Respond with ONLY a JSON object in this exact format:
       } catch (error) {
         return Response.json(
           { error: { message: `Embedding proxy failed: ${error}`, type: "server_error" } },
-          { status: 502, headers: corsHeaders },
+          { status: 502, headers: corsHeaders }
         );
       }
     }
@@ -417,7 +445,7 @@ Respond with ONLY a JSON object in this exact format:
           schemaText,
           allowedTableNames,
           rbacSnapshot,
-        } = await req.json() as {
+        } = (await req.json()) as {
           nlRequest: string;
           userId: string;
           dataSourceId: string;
@@ -462,7 +490,10 @@ Respond with ONLY a JSON object in this exact format:
     // ── RBAC-filtered schema for a user+datasource pair ───────────────────────
     if (path === "/api/rbac-schema" && req.method === "POST") {
       try {
-        const { userId, dataSourceId } = await req.json() as { userId: string; dataSourceId: string };
+        const { userId, dataSourceId } = (await req.json()) as {
+          userId: string;
+          dataSourceId: string;
+        };
         if (!userId || !dataSourceId) {
           return Response.json(
             { error: "userId and dataSourceId are required" },
@@ -484,7 +515,7 @@ Respond with ONLY a JSON object in this exact format:
     if (path === "/api/validate-monitoring-rule" && req.method === "POST") {
       try {
         const { sql, metricColumn, thresholdOperator, thresholdValue } =
-          await req.json() as Record<string, unknown>;
+          (await req.json()) as Record<string, unknown>;
 
         const errors: string[] = [];
         if (!sql || typeof sql !== "string" || !sql.trim()) {
@@ -497,7 +528,11 @@ Respond with ONLY a JSON object in this exact format:
         if (!thresholdOperator || !validOperators.includes(thresholdOperator as string)) {
           errors.push(`thresholdOperator must be one of: ${validOperators.join(", ")}`);
         }
-        if (thresholdValue === undefined || thresholdValue === null || typeof thresholdValue !== "number") {
+        if (
+          thresholdValue === undefined ||
+          thresholdValue === null ||
+          typeof thresholdValue !== "number"
+        ) {
           errors.push("thresholdValue must be a number");
         }
 
@@ -529,11 +564,15 @@ console.log(`[Mastra Agent] Server running at http://localhost:${PORT}`);
 console.log(`[Mastra Agent] LLM backend: ${NL2SQL_BASE} (model: ${NL2SQL_MODEL})`);
 console.log(`[Mastra Agent] Endpoints:`);
 console.log(`  GET  /health                         — Health check`);
-console.log(`  POST /v1/chat/completions             — OpenAI-compatible chat (proxied to llama.cpp)`);
+console.log(
+  `  POST /v1/chat/completions             — OpenAI-compatible chat (proxied to llama.cpp)`
+);
 console.log(`  GET  /v1/models                       — Models list`);
 console.log(`  POST /api/nl-to-sql                   — NL to SQL translation`);
 console.log(`  POST /api/validate-sql                — SQL validation`);
-console.log(`  POST /v1/embeddings                   — Embedding generation (proxied to llama.cpp)`);
+console.log(
+  `  POST /v1/embeddings                   — Embedding generation (proxied to llama.cpp)`
+);
 console.log(`  POST /api/build-monitoring-pipeline   — Supervisor agent: full monitoring pipeline`);
 console.log(`  POST /api/rbac-schema                 — RBAC-filtered schema`);
 console.log(`  POST /api/validate-monitoring-rule    — Monitoring rule dry-run validation`);

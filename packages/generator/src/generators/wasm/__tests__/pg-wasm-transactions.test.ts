@@ -25,7 +25,13 @@ const FIXTURE = join(import.meta.dirname, "fixtures/exercise-pg-transactions.cjs
 
 describe("pg-wasm transactions", () => {
   const out = JSON.parse(
-    execFileSync("node", [FIXTURE, DRIVER], { encoding: "utf8", timeout: 60_000 })
+    // In memory: the driver's default is `./pgdata` in the working directory, which
+    // outlives the run, so a second run found the first one's table and failed.
+    execFileSync("node", [FIXTURE, DRIVER], {
+      encoding: "utf8",
+      timeout: 60_000,
+      env: { ...process.env, PGLITE_DATA_DIR: "memory://" },
+    })
       .trim()
       .split("\n")
       .pop()!

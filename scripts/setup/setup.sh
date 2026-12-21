@@ -56,8 +56,8 @@ else
     exit 1
 fi
 
-# Check Bun version (exactly 1.4.4, and no other)
-REQUIRED_BUN_VERSION="1.4.4"
+# Check Bun version (exactly 1.5.0, and no other)
+REQUIRED_BUN_VERSION="1.5.0"
 if [ "$BUN_VERSION" = "$REQUIRED_BUN_VERSION" ]; then
     print_success "Bun version is $REQUIRED_BUN_VERSION"
 else

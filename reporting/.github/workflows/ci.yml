@@ -12,8 +12,8 @@
 #
 #   checks   `bun run typecheck`, which is `bun check` — Bun's own type
 #            checker, reading tsconfig.json and reporting what tsc
-#            does. `bun run lint` runs the same `bun check`: Biome was removed, so
-#            the type-checker is the whole static check.
+#            does. `bun run lint` is `bun lint`, the linter built into Bun 1.5,
+#            and runs as its own step.
 #   test     The unit tests, `bun run test` (`bun test src`). No database and
 #            no secrets: they stub what they touch, and bunfig.toml preloads a
 #            throwaway AUTH_SECRET. They were not run here at all until three
@@ -54,10 +54,10 @@ permissions:
   contents: read
 
 # The version these steps were verified against, including the
-# `--frozen-lockfile` install. package.json asks for `>=1.4.5`; CI pins an exact
+# `--frozen-lockfile` install. package.json asks for `>=1.5.0`; CI pins an exact
 # one so a runner and a developer's tree agree. The Dockerfiles pin the same.
 env:
-  BUN_VERSION: "1.4.5"
+  BUN_VERSION: "1.5.0"
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
@@ -71,6 +71,9 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
+        with:
+          # The format check compares against main, so it needs main's history.
+          fetch-depth: 0
 
       - uses: oven-sh/setup-bun@v2
         with:
@@ -83,6 +86,17 @@ jobs:
 
       - name: Type-check
         run: bun run typecheck
+
+      # `bun lint`, built into Bun 1.5 (rules and ignores in bunfig.toml). Fails on an
+      # error, or on more warnings than the ceiling in the `lint` script.
+      - name: Lint
+        run: bun run lint
+
+      # `bun fmt`, built into Bun 1.5, held on the files a change touches.
+      - name: Formatting of the code this change touches
+        run: |
+          git fetch --no-tags origin main
+          bun run format:check
 
   test:
     name: Unit tests

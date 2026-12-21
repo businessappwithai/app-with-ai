@@ -6202,8 +6202,6 @@ ZodNaN.create = (params) => {
     ...processCreateParams(params)
   });
 };
-var BRAND = Symbol("zod_brand");
-
 class ZodBranded extends ZodType {
   _parse(input) {
     const { ctx } = this._processInputParams(input);
@@ -7239,7 +7237,7 @@ var OBSCURE_ALIASES = {
   "digits-last-4": "904",
   "digits-first-last4": "944",
   "digits-first-last-4": "944",
-  last4: "A04",
+  "last4": "A04",
   "last-4": "A04",
   "all-last4": "A04",
   "all-last-4": "A04",
@@ -15228,7 +15226,7 @@ main().catch((error) => {
           document.documentElement.style.colorScheme = dark ? "dark" : "light";
         } catch (e) {}
       })();
-    </script>
+    <\/script>
     <link rel="stylesheet" href="./styles.css" />
   </head>
   <body>
@@ -15247,7 +15245,7 @@ main().catch((error) => {
 
     <div id="app" hidden></div>
 
-    <script type="module" src="./boot.js"></script>
+    <script type="module" src="./boot.js"><\/script>
   </body>
 </html>
 `,
@@ -34414,7 +34412,7 @@ ${processSection}
 // node_modules/.bun/@faker-js+faker@10.6.0/node_modules/@faker-js/faker/dist/base-BpJm8uRb.js
 var e = class extends Error {
 };
-var t = Symbol(`FakerLocaleProxy`);
+var t = /* @__PURE__ */ Symbol(`FakerLocaleProxy`);
 var n = () => {
   throw new e(`You cannot edit the locale data on the faker instance`);
 };
@@ -34507,14 +34505,14 @@ var _ = class {
     return e ^= this.states[this.index] >>> 11, e ^= e << 7 & 2636928640, e ^= e << 15 & 4022730752, e ^= e >>> 18, ++this.index >= 624 && (this.states = g(this.states), this.index = 0), e >>> 0;
   }
   nextF32() {
-    return this.nextU32() * 0.00000000023283064365386963;
+    return this.nextU32() * 2.3283064365386963e-10;
   }
   nextU53() {
     let e = this.nextU32() >>> 5, t = this.nextU32() >>> 6;
     return e * 67108864 + t;
   }
   nextF53() {
-    return this.nextU53() * 0.00000000000000011102230246251565;
+    return this.nextU53() * 1.1102230246251565e-16;
   }
   seed(e) {
     this.states = g(p(e)), this.index = 0;

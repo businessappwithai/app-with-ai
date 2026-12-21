@@ -51,7 +51,6 @@ export const analyzeDomainStep = createStep({
       approvedRelationships: analysis?.relationships || [],
     };
   },
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
 } as unknown as StepParams<
   "analyze-domain",
   z.ZodObject<any>,
@@ -73,7 +72,6 @@ export const generateMermaidStep = createStep({
     );
     return result;
   },
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
 } as unknown as StepParams<
   "generate-mermaid",
   z.ZodObject<any>,

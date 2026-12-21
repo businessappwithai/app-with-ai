@@ -16,7 +16,9 @@
     "db:sample": "bun src/lib/db/sample-data/seed.ts",
     "jobs:worker": "bun src/lib/jobs/worker-runner.ts",
     "typecheck": "bun check",
-    "lint": "bun check",
+    "lint": "bun lint --no-script --max-warnings=692",
+    "format": "bun fmt --no-script --changed=origin/main '**/*.{ts,tsx,mts,js,mjs,cjs,jsx}'",
+    "format:check": "bun fmt --no-script --check --changed=origin/main '**/*.{ts,tsx,mts,js,mjs,cjs,jsx}'",
     "test:setup": "bun tests/setup-data.ts",
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui",
@@ -118,7 +120,7 @@
   "devDependencies": {
     "@playwright/test": "^1.58.0",
     "@types/bcryptjs": "^2.4.6",
-    "@types/bun": "^1.4.3",
+    "@types/bun": "^1.5.0",
     "@types/mailparser": "^3.9.0",
     "@types/nodemailer": "^7.0.9",
     "@types/pg": "^8.11.10",
@@ -135,7 +137,7 @@
     "vite": "^7.0.0"
   },
   "engines": {
-    "bun": ">=1.4.5"
+    "bun": ">=1.5.0"
   },
   "trustedDependencies": [
     "esbuild",

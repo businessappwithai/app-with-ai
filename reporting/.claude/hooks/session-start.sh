@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # SessionStart hook for Claude Code cloud sessions.
 #
-# This project runs on exactly one Bun (see CLAUDE.md, "Bun 1.4.4, and only Bun 1.4.4")
+# This project runs on exactly one Bun (see CLAUDE.md, "Bun 1.5.0, and only Bun 1.5.0")
 # and the cloud image ships whichever Bun it was built with. A Bun older than 1.4.3
 # has no type checker behind `bun check`, and a different Bun builds different bundle
 # bytes, so a session on the wrong Bun can report a check that never ran.

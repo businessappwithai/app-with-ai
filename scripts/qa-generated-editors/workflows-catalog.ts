@@ -59,9 +59,7 @@ export type Expectation =
   | { runStatus: "success" | "error" };
 
 export type Act =
-  | { create: Record<string, unknown> }
-  | { update: Record<string, unknown> }
-  | { delete: true };
+  { create: Record<string, unknown> } | { update: Record<string, unknown> } | { delete: true };
 
 export interface Scenario {
   label: string;
@@ -251,12 +249,6 @@ const CAMP = (x: Record<string, unknown> = {}) => ({
   end_date: "2031-02-01",
   budgeted_cost: 100,
   actual_cost: 50,
-  ...x,
-});
-const ACT = (x: Record<string, unknown> = {}) => ({
-  activity_type: "call",
-  status: "planned",
-  priority: "low",
   ...x,
 });
 const PROD = (x: Record<string, unknown> = {}) => ({

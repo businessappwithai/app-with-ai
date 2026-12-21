@@ -284,9 +284,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
         const routes = await discoverRoutes();
         const pattern = (args as any).pattern?.toLowerCase() || "";
         const matches = routes.routes.filter(
-          (r) =>
-            r.path.toLowerCase().includes(pattern) ||
-            r.name.toLowerCase().includes(pattern)
+          (r) => r.path.toLowerCase().includes(pattern) || r.name.toLowerCase().includes(pattern)
         );
         return {
           content: [
@@ -311,9 +309,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
         const pattern = (args as any).pattern?.toLowerCase() || "";
         const feature = (args as any).feature?.toLowerCase();
         let results = components.components.filter(
-          (c) =>
-            c.name.toLowerCase().includes(pattern) ||
-            c.path.toLowerCase().includes(pattern)
+          (c) => c.name.toLowerCase().includes(pattern) || c.path.toLowerCase().includes(pattern)
         );
         if (feature) {
           results = results.filter((c) => c.feature?.toLowerCase().includes(feature));
@@ -341,9 +337,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
         const serverFns = await discoverServerFunctions();
         const pattern = (args as any).pattern?.toLowerCase() || "";
         const matches = serverFns.functions.filter(
-          (f) =>
-            f.name.toLowerCase().includes(pattern) ||
-            f.file.toLowerCase().includes(pattern)
+          (f) => f.name.toLowerCase().includes(pattern) || f.file.toLowerCase().includes(pattern)
         );
         return {
           content: [
@@ -437,8 +431,8 @@ function getProjectStructure() {
       "src/components": "React components organized by feature",
       "src/lib": "Shared libraries (db, auth, permissions, etc)",
       "src/types": "TypeScript type definitions",
-      "e2e": "Playwright E2E tests",
-      "docs": "Project documentation",
+      e2e: "Playwright E2E tests",
+      docs: "Project documentation",
     },
     keyFeatures: [
       "Natural Language Query (NL→SQL) with OpenAI",
@@ -557,7 +551,7 @@ function getConfiguration() {
 
   const config: any = {
     runtime: {
-      bun: ">=1.4.5",
+      bun: ">=1.5.0",
     },
     framework: {
       "tanstack-start": "1.167+",
@@ -570,7 +564,7 @@ function getConfiguration() {
       orm: "Kysely 0.29.0",
     },
     tools: {
-      checks: "bun check, Bun 1.4.5 — also the linter (no other linter or formatter)",
+      checks: "bun check, Bun 1.5.0, with bun lint and bun fmt",
       language: "TypeScript (strict)",
     },
   };

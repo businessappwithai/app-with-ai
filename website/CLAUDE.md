@@ -29,50 +29,76 @@
 
 This is the **AppWithAI** marketing website — a static site promoting an AI-powered business application generator. The site is built by **Docusaurus** and deployed to GitHub Pages by GitHub Actions — see **Docusaurus** below.
 
-## Bun 1.4.5, and only Bun 1.4.5
+## Bun 1.5.0, and only Bun 1.5.0
 
-**Every repository in this project uses Bun 1.4.5 and no other version** —
+**Every repository in this project uses Bun 1.5.0 and no other version** —
 `app-with-ai-tanstack`, `app-and-report-with-ai-rust` (the orchestrator),
 `enterprise_reporting_tanstack` and `businessappwithai.github.io`. That is the
-rule for every runtime, install, build, test, type-check and lint, in CI, in
-Docker images and locally. There are no exceptions: the WASM build and the
-`appwithai-wasm` CLI run on 1.4.5 too.
+rule for every runtime, install, build, test, type-check, lint and format, in CI,
+in Docker images and locally. There are no exceptions: the WASM build and the
+`appwithai-wasm` CLI run on 1.5.0 too.
 
-- **Never use another Bun.** Not 1.3, not 1.4.0–1.4.3, not a newer release. Bun's
+**Why 1.5.0.** It was published on 2026-12-18 (npm, `bun.sh/install`, GitHub
+releases and `oven/bun:1.5.0`, `-alpine` and `-slim` all answer), and checked
+before it was written anywhere, as the move to a new Bun always has to be
+(`curl -sI https://hub.docker.com/v2/repositories/oven/bun/tags/<v>`): the pin
+was once 1.4.6, which was never published, and every CI job failed at
+`setup-bun`. The move from 1.4.5 changed no lockfile resolution but
+`@types/bun`/`bun-types` (now `^1.5.0`), and the committed bundles by a few
+lines each.
+
+- **Never use another Bun.** Not 1.3, not 1.4, not a newer release. Bun's
   bundler output depends on the exact version, so a committed bundle built on
-  another one is byte-wrong for CI; and a Bun older than 1.4.3 has no type
-  checker behind `bun check` at all.
-- **The linter is `bun check`, and only `bun check`.** Every `lint` and
-  `type-check` script runs it; no repository carries Biome, ESLint, Prettier or
-  any other linter or formatter, and none runs `tsc` as its static check. Style
-  is kept by hand.
-- **No `package.json` may have a script named `check`.** On 1.4.5 as on every
-  earlier Bun, `bun check` in a directory whose manifest has a `check` script
-  runs that script instead of the type checker, silently. Measured in the
-  orchestrator: its `lint` (`bun check`) ran the whole `check` chain, which ran
-  `lint` again. Name an aggregate script `check:all`.
+  another one is byte-wrong for CI.
+- **The static checks are Bun's own: `bun check`, `bun lint` and `bun fmt`.**
+  `bun check` is the type checker (TypeScript 7.1 since 1.5); `bun lint` the
+  linter and `bun fmt` the formatter, both built into Bun 1.5. Their settings are
+  the `[lint]` and `[fmt]` sections of each project's `bunfig.toml`. No repository
+  carries Biome, ESLint, Prettier or any other linter or formatter as a
+  dependency, and none runs `tsc` as its static check.
+- **A `lint` script runs `bun lint --no-script`, and a fail on more warnings than
+  its `--max-warnings` ceiling.** The ceiling is the count when the linter came
+  in; lower it when a change removes warnings, never raise it. An error always
+  fails.
+- **Formatting is held on what a change touches.** `format:check` is
+  `bun fmt --check --changed=origin/main` over the code files a branch changed,
+  so style converges file by file rather than in one commit that rewrites the
+  tree. `bun run format` fixes them.
+- **No `package.json` may have a script named `check`, `fmt` or `compile`, and a
+  script named `lint` must call `bun lint --no-script`.** Bun runs a package
+  script of the same name in place of its built-in command, silently. Measured in
+  the orchestrator: its `lint` (`bun check`) ran the whole `check` chain, which ran
+  `lint` again. Name an aggregate script `check:all`; `--no-script` runs the
+  built-in whatever the manifest holds.
 - **Never use npm, pnpm or yarn** as the package manager.
-- **Pin it exactly** wherever a version is stated: `BUN_VERSION: "1.4.5"` in CI,
-  `bun-version: 1.4.5` in a `setup-bun` step, `oven/bun:1.4.5` in Dockerfiles,
-  `"bun": ">=1.4.5"` in `engines`, `1.4.5` in `.bun-version`. Moving to a
+- **Pin it exactly** wherever a version is stated: `BUN_VERSION: "1.5.0"` in CI,
+  `bun-version: 1.5.0` in a `setup-bun` step, `oven/bun:1.5.0` in Dockerfiles,
+  `"bun": ">=1.5.0"` in `engines`, `1.5.0` in `.bun-version`. Moving to a
   different Bun is one deliberate change made in all four repositories together,
   never in one alone.
+- **What 1.5 changed that this project depends on.** `Bun.build` and `bun build`
+  build for production by default (every bundle here now states
+  `process.env.NODE_ENV` as `"production"`); `Bun.serve()` is in production mode
+  unless `--hot` or `--watch`, and its 10-second idle timeout now runs before the
+  first request too, so every server that waits on a model sets
+  `idleTimeout: 255`; `--frozen-lockfile` names the dependency that moved; an
+  async `.resolves`, `.rejects` or `toThrow` in `bun test` must be awaited; and in
+  a script, `A=1 cmd` sets `A` for that one command.
 - **What a generated application runs on is a separate question.** The browser
   (WASM) application the generator writes is Bun-free by design — its overlay
   swaps bun for node — and that is about the *output*, not the toolchain that
   produced it.
 
-**Here:** Bun 1.4.5 installs Docusaurus (`bun install --frozen-lockfile --ignore-scripts`,
+**Here:** Bun 1.5.0 installs Docusaurus (`bun install --frozen-lockfile --ignore-scripts`,
 `bun.lock`) and runs the build (`bun run build`); `.bun-version`, `engines` in
-`package.json` and `bun-version: 1.4.5` in both workflows pin it. The site's own
+`package.json` and `bun-version: 1.5.0` in both workflows pin it. The site's own
 checks under `scripts/` stay Node-only with no dependencies. Everything it vendors — `guide/checker.js`,
 `guide/fixer.js`, `assets/js/appwithai-*.js`, `viewers/eml-model.js`,
-`assets/vendor/stack-templates.json` — is built upstream on Bun 1.4.5. Re-vendor
+`assets/vendor/stack-templates.json` — is built upstream on Bun 1.5.0. Re-vendor
 those files from upstream rather than rebuilding them, and never rebuild one
-with any other Bun. The bundles built on 1.4.3 and on 1.4.5 are byte-identical
-(every upstream `--check` passed unchanged on 1.4.5), so the move to 1.4.5 needed
-no re-vendoring. The site has no linter; were one ever added, it would be
-`bun check`.
+with any other Bun. The move to 1.5.0 rebuilt every one of them upstream, so it
+is a re-vendoring. The site has no linter; were one ever added, it would be
+`bun lint`.
 
 ## Repository Structure
 
@@ -189,7 +215,7 @@ businessappwithai.github.io/
 
 ## Technology Stack
 
-**Docusaurus 3.10 (`@docusaurus/core`, React 19), installed with Bun 1.4.5, over pages
+**Docusaurus 3.10 (`@docusaurus/core`, React 19), installed with Bun 1.5.0, over pages
 that are still hand-written HTML.**
 
 - HTML5 (semantic markup) — every page is a complete document, where it has always been
@@ -235,7 +261,7 @@ Five things to keep true:
 ### Local Development
 
 ```bash
-bun install          # once — Bun 1.4.5
+bun install          # once — Bun 1.5.0
 bun run build        # Docusaurus → build/
 bun run serve        # serve build/ at http://localhost:3000
 node scripts/check-build.mjs   # the build serves the site unchanged
@@ -1707,7 +1733,7 @@ every assertion rather than only failures.
 Trigger: push to main touching website/ only (or manual dispatch)
 Runner:  ubuntu-latest
 Steps:
-  1. actions/checkout@v4, Bun 1.4.5, Node 22
+  1. actions/checkout@v4, Bun 1.5.0, Node 22
   2. bun scripts/sync-common.ts            (the guide's models and the generator bundles)
   3. bun install + bun run build in website/, then scripts/check-build.mjs
   4. actions/configure-pages@v5, actions/upload-pages-artifact@v3  (uploads website/build)

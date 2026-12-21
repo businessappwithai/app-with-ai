@@ -182,9 +182,21 @@ function applyFix(lines: string[], issue: Issue): FixResult {
     case "EML606":
       return fixUniqueField(lines, issue, base);
     case "EML661":
-      return deleteDirectiveLine(lines, issue, base, "config", "Removed the secret; set it in the environment instead.");
+      return deleteDirectiveLine(
+        lines,
+        issue,
+        base,
+        "config",
+        "Removed the secret; set it in the environment instead."
+      );
     case "EML662":
-      return deleteDirectiveLine(lines, issue, base, "config", "Deleted the earlier setting; the later one already won.");
+      return deleteDirectiveLine(
+        lines,
+        issue,
+        base,
+        "config",
+        "Deleted the earlier setting; the later one already won."
+      );
     default:
       base.description = `No auto-fix strategy for ${issue.code}.`;
       return base;
@@ -213,7 +225,11 @@ function deleteDirectiveLine(
   description: string
 ): FixResult {
   const index = issue.line ? issue.line - 1 : -1;
-  if (index < 0 || index >= lines.length || !new RegExp(`^\\s*%%${keyword}\\b`).test(lines[index] ?? "")) {
+  if (
+    index < 0 ||
+    index >= lines.length ||
+    !new RegExp(`^\\s*%%${keyword}\\b`).test(lines[index] ?? "")
+  ) {
     base.description = `${issue.code}: line ${issue.line ?? "?"} is not a %%${keyword} directive.`;
     return base;
   }
@@ -276,7 +292,9 @@ function fixUniqueField(lines: string[], issue: Issue, base: FixResult): FixResu
   } else {
     lines.splice(index, 1);
     base.changes.push({ lineNo: index + 1, before, after: "", action: "delete" });
-    base.description = wanted ? "The unique index is already declared; deleted the line." : "unique: false says nothing; deleted the line.";
+    base.description = wanted
+      ? "The unique index is already declared; deleted the line."
+      : "unique: false says nothing; deleted the line.";
   }
   base.applied = true;
   return base;
@@ -336,7 +354,10 @@ function fixUnplacedColumns(lines: string[], issue: Issue, base: FixResult): Fix
     base.description = "Could not read the unplaced columns from the issue message.";
     return base;
   }
-  const columns = match[2].split(",").map((column) => column.trim()).filter(Boolean);
+  const columns = match[2]
+    .split(",")
+    .map((column) => column.trim())
+    .filter(Boolean);
   const added: string[][] = [];
   for (let i = 0; i < columns.length; i += 2) added.push(columns.slice(i, i + 2));
   return rewriteRows(
@@ -457,7 +478,9 @@ function fixRetiredMove(lines: string[], issue: Issue, base: FixResult): FixResu
   base.applied = true;
   base.description =
     `Removed ${name} (${removed.length} lines); an action button makes this move now.` +
-    (rewritten ? ` Rewrote ${rewritten} help line${rewritten === 1 ? "" : "s"} on the <state>_at columns.` : "");
+    (rewritten
+      ? ` Rewrote ${rewritten} help line${rewritten === 1 ? "" : "s"} on the <state>_at columns.`
+      : "");
   base.changes = removed.map((before, offset) => ({
     lineNo: span.start + offset + 1,
     before,
@@ -1005,7 +1028,8 @@ function processErrorFile(errorFilePath: string, dryRun: boolean): FixSummary {
     errorData = JSON.parse(readFileSync(errorFilePath, "utf8")) as ErrorFile;
   } catch (e) {
     throw new Error(
-      `Cannot parse error file "${errorFilePath}": ${e instanceof Error ? e.message : String(e)}`
+      `Cannot parse error file "${errorFilePath}": ${e instanceof Error ? e.message : String(e)}`,
+      { cause: e }
     );
   }
 

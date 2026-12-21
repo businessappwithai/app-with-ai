@@ -4,14 +4,16 @@
   "private": true,
   "type": "module",
   "engines": {
-    "bun": ">=1.4.5"
+    "bun": ">=1.5.0"
   },
   "scripts": {
     "dev": "bun --bun vite dev",
     "build": "bun --bun vite build",
     "start": "bun server.ts",
     "type-check": "bun scripts/require-bun.ts && bun check",
-    "lint": "bun scripts/require-bun.ts && bun check",
+    "lint": "bun scripts/require-bun.ts && bun lint --no-script --max-warnings=42",
+    "format": "bun fmt --no-script --changed=origin/main '**/*.{ts,tsx,mts,js,mjs,cjs,jsx}'",
+    "format:check": "bun fmt --no-script --check --changed=origin/main '**/*.{ts,tsx,mts,js,mjs,cjs,jsx}'",
     "test": "bun test",
     "check:all": "bun run type-check && bun run test",
     "check:openbot-operations": "bun scripts/openbot-operations.ts --check"
@@ -29,7 +31,7 @@
     "zod": "^3.23.8"
   },
   "devDependencies": {
-    "@types/bun": "^1.4.3",
+    "@types/bun": "^1.5.0",
     "@types/pg": "^8.11.10",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",

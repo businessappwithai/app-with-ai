@@ -3435,7 +3435,7 @@ var OBSCURE_ALIASES = {
   "digits-last-4": "904",
   "digits-first-last4": "944",
   "digits-first-last-4": "944",
-  last4: "A04",
+  "last4": "A04",
   "last-4": "A04",
   "all-last4": "A04",
   "all-last-4": "A04",
@@ -11268,8 +11268,6 @@ ZodNaN.create = (params) => {
     ...processCreateParams(params)
   });
 };
-var BRAND = Symbol("zod_brand");
-
 class ZodBranded extends ZodType {
   _parse(input) {
     const { ctx } = this._processInputParams(input);

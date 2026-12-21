@@ -1112,7 +1112,9 @@ export class NestJsBackendGenerator extends BaseGenerator {
       const hasMachine = (this.options.compiledWorkflows ?? []).some(
         (workflow) => workflow.entity === busEntity.name || workflow.entity === busEntity.className
       );
-      const columns: string[] = (busEntity.attributes ?? []).map((a: any) => a.columnName ?? a.name);
+      const columns: string[] = (busEntity.attributes ?? []).map(
+        (a: any) => a.columnName ?? a.name
+      );
       const stateField = hasMachine ? stateFieldOf(columns) : undefined;
       let jdmContent = await this.renderTemplate("src/modules/rules/jdm/entity.jdm.json.hbs", {
         ...busEntity,
@@ -2579,7 +2581,7 @@ export async function seed(db: Kysely<any>): Promise<void> {
       console.warn(".prettierrc template not found, skipping");
     }
 
-    // bunfig.toml — bun path alias config
+    // bunfig.toml — the path alias, and the rules `bun lint` reads
     try {
       const bunfigContent = await this.renderTemplate("bunfig.toml.hbs", context);
       await fs.writeFile(path.join(outputDir, "bunfig.toml"), bunfigContent);
@@ -2590,7 +2592,6 @@ export async function seed(db: Kysely<any>): Promise<void> {
     // Static NestJS boilerplate config files (not project-specific)
     const staticConfigFiles = [
       "tsconfig.build.json",
-      "eslint.config.mjs",
       "test/jest-e2e.json",
       "test/app.e2e-spec.ts",
       "run-app.sh",
@@ -2639,7 +2640,6 @@ export async function seed(db: Kysely<any>): Promise<void> {
     } catch {
       await fs.writeFile(envPath, envContent);
     }
-
 
     // Database module
     const dbModuleContent = await this.renderTemplate(
@@ -2807,10 +2807,7 @@ export async function seed(db: Kysely<any>): Promise<void> {
   /**
    * Copy the logging module (static): the administrator-only log-level routes.
    */
-  private async generateLoggingModule(
-    outputDir: string,
-    context: any
-  ): Promise<void> {
+  private async generateLoggingModule(outputDir: string, context: any): Promise<void> {
     const backend = resolveTemplateDir("tanstack-start-nestjs/backend");
     const outDir = path.join(outputDir, "src/modules/logging");
     await fs.mkdir(outDir, { recursive: true });
@@ -2906,12 +2903,7 @@ export async function seed(db: Kysely<any>): Promise<void> {
     );
     const mcpOutputDir = path.join(outputDir, "src/modules/mcp");
 
-    const mcpFiles = [
-      "mcp.module.ts",
-      "mcp.controller.ts",
-      "mcp.service.ts",
-      "mcp-state.ts",
-    ];
+    const mcpFiles = ["mcp.module.ts", "mcp.controller.ts", "mcp.service.ts", "mcp-state.ts"];
 
     for (const file of mcpFiles) {
       try {
@@ -2995,7 +2987,10 @@ export async function seed(db: Kysely<any>): Promise<void> {
           ` * Each stub starts the workflow named like the handler; replace the body to\n` +
           ` * do anything else. Generated once and then left alone.\n */\n\n` +
           `import type { TriggerContext } from "../trigger.types";\n\n`;
-        await fs.writeFile(file, header + handlers.map((t) => this.renderTriggerHandler(t)).join("\n"));
+        await fs.writeFile(
+          file,
+          header + handlers.map((t) => this.renderTriggerHandler(t)).join("\n")
+        );
         continue;
       }
       const missing = handlers.filter(
@@ -3031,7 +3026,9 @@ export async function seed(db: Kysely<any>): Promise<void> {
     const modules = [...new Set(triggers.map((t) => t.entity))].sort();
     const imports = modules
       .map((entity) => {
-        const names = [...new Set(triggers.filter((t) => t.entity === entity).map((t) => t.handler))];
+        const names = [
+          ...new Set(triggers.filter((t) => t.entity === entity).map((t) => t.handler)),
+        ];
         return `import { ${names.join(", ")} } from "./${entity}";`;
       })
       .join("\n");
@@ -3193,9 +3190,7 @@ export async function seed(db: Kysely<any>): Promise<void> {
       try {
         await fs.copyFile(path.join(templateDir, file), path.join(outDir, file));
       } catch (e) {
-        console.warn(
-          `Model-sync file not found, skipping: ${file} — ${(e as Error).message}`
-        );
+        console.warn(`Model-sync file not found, skipping: ${file} — ${(e as Error).message}`);
       }
     }
   }

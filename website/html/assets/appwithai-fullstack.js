@@ -63,17 +63,19 @@ var __toCommonJS = (from) => {
 };
 var __moduleCache;
 var __commonJS = (cb, mod) => () => (mod || cb((mod = { exports: {} }).exports, mod), mod.exports);
-var __returnValue = (v) => v;
-function __exportSetter(name, newValue) {
-  this[name] = __returnValue.bind(null, newValue);
-}
+var __commonJSRetry = (cb, mod) => () => {
+  try {
+    return mod || cb((mod = { exports: {} }).exports, mod), mod.exports;
+  } catch (e) {
+    throw mod = 0, e;
+  }
+};
 var __export = (target, all) => {
   for (var name in all)
     __defProp(target, name, {
       get: all[name],
       enumerable: true,
-      configurable: true,
-      set: __exportSetter.bind(all, name)
+      configurable: true
     });
 };
 var __esm = (fn, res, err) => () => {
@@ -632,7 +634,7 @@ var require_block_helper_missing = __commonJS(function(exports, module) {
 var require_each = __commonJS(function(exports, module) {
   exports.__esModule = true;
   function _interopRequireDefault(obj) {
-    return obj && obj.__esModule ? obj : { default: obj };
+    return obj && obj.__esModule ? obj : { "default": obj };
   }
   var _utils = require_utils();
   var _exception = require_exception();
@@ -713,7 +715,7 @@ var require_each = __commonJS(function(exports, module) {
 var require_helper_missing = __commonJS(function(exports, module) {
   exports.__esModule = true;
   function _interopRequireDefault(obj) {
-    return obj && obj.__esModule ? obj : { default: obj };
+    return obj && obj.__esModule ? obj : { "default": obj };
   }
   var _exception = require_exception();
   var _exception2 = _interopRequireDefault(_exception);
@@ -733,7 +735,7 @@ var require_helper_missing = __commonJS(function(exports, module) {
 var require_if = __commonJS(function(exports, module) {
   exports.__esModule = true;
   function _interopRequireDefault(obj) {
-    return obj && obj.__esModule ? obj : { default: obj };
+    return obj && obj.__esModule ? obj : { "default": obj };
   }
   var _utils = require_utils();
   var _exception = require_exception();
@@ -806,7 +808,7 @@ var require_lookup = __commonJS(function(exports, module) {
 var require_with = __commonJS(function(exports, module) {
   exports.__esModule = true;
   function _interopRequireDefault(obj) {
-    return obj && obj.__esModule ? obj : { default: obj };
+    return obj && obj.__esModule ? obj : { "default": obj };
   }
   var _utils = require_utils();
   var _exception = require_exception();
@@ -844,7 +846,7 @@ var require_helpers = __commonJS(function(exports) {
   exports.registerDefaultHelpers = registerDefaultHelpers;
   exports.moveHelperToHooks = moveHelperToHooks;
   function _interopRequireDefault(obj) {
-    return obj && obj.__esModule ? obj : { default: obj };
+    return obj && obj.__esModule ? obj : { "default": obj };
   }
   var _helpersBlockHelperMissing = require_block_helper_missing();
   var _helpersBlockHelperMissing2 = _interopRequireDefault(_helpersBlockHelperMissing);
@@ -908,7 +910,7 @@ var require_decorators = __commonJS(function(exports) {
   exports.__esModule = true;
   exports.registerDefaultDecorators = registerDefaultDecorators;
   function _interopRequireDefault(obj) {
-    return obj && obj.__esModule ? obj : { default: obj };
+    return obj && obj.__esModule ? obj : { "default": obj };
   }
   var _decoratorsInline = require_inline();
   var _decoratorsInline2 = _interopRequireDefault(_decoratorsInline);
@@ -960,12 +962,12 @@ var require_proto_access = __commonJS(function(exports) {
   exports.resultIsAllowed = resultIsAllowed;
   exports.resetLoggedProperties = resetLoggedProperties;
   function _interopRequireDefault(obj) {
-    return obj && obj.__esModule ? obj : { default: obj };
+    return obj && obj.__esModule ? obj : { "default": obj };
   }
   var _utils = require_utils();
   var _logger = require_logger();
   var _logger2 = _interopRequireDefault(_logger);
-  var loggedProperties = Object.create(null);
+  var loggedProperties = /* @__PURE__ */ Object.create(null);
   function createProtoAccessControl(runtimeOptions) {
     var propertyWhiteList = Object.create(null);
     propertyWhiteList["__proto__"] = false;
@@ -1025,7 +1027,7 @@ var require_base = __commonJS(function(exports) {
   exports.__esModule = true;
   exports.HandlebarsEnvironment = HandlebarsEnvironment;
   function _interopRequireDefault(obj) {
-    return obj && obj.__esModule ? obj : { default: obj };
+    return obj && obj.__esModule ? obj : { "default": obj };
   }
   var _utils = require_utils();
   var _exception = require_exception();
@@ -1153,7 +1155,7 @@ var require_runtime = __commonJS(function(exports) {
   exports.invokePartial = invokePartial;
   exports.noop = noop;
   function _interopRequireDefault(obj) {
-    return obj && obj.__esModule ? obj : { default: obj };
+    return obj && obj.__esModule ? obj : { "default": obj };
   }
   function _interopRequireWildcard(obj) {
     if (obj && obj.__esModule) {
@@ -1486,7 +1488,7 @@ var require_no_conflict = __commonJS(function(exports, module) {
 var require_handlebars_runtime = __commonJS(function(exports, module) {
   exports.__esModule = true;
   function _interopRequireDefault(obj) {
-    return obj && obj.__esModule ? obj : { default: obj };
+    return obj && obj.__esModule ? obj : { "default": obj };
   }
   function _interopRequireWildcard(obj) {
     if (obj && obj.__esModule) {
@@ -1563,7 +1565,7 @@ var require_parser = __commonJS(function(exports, module) {
     var parser = {
       trace: function trace() {},
       yy: {},
-      symbols_: { error: 2, root: 3, program: 4, EOF: 5, program_repetition0: 6, statement: 7, mustache: 8, block: 9, rawBlock: 10, partial: 11, partialBlock: 12, content: 13, COMMENT: 14, CONTENT: 15, openRawBlock: 16, rawBlock_repetition0: 17, END_RAW_BLOCK: 18, OPEN_RAW_BLOCK: 19, helperName: 20, openRawBlock_repetition0: 21, openRawBlock_option0: 22, CLOSE_RAW_BLOCK: 23, openBlock: 24, block_option0: 25, closeBlock: 26, openInverse: 27, block_option1: 28, OPEN_BLOCK: 29, openBlock_repetition0: 30, openBlock_option0: 31, openBlock_option1: 32, CLOSE: 33, OPEN_INVERSE: 34, openInverse_repetition0: 35, openInverse_option0: 36, openInverse_option1: 37, openInverseChain: 38, OPEN_INVERSE_CHAIN: 39, openInverseChain_repetition0: 40, openInverseChain_option0: 41, openInverseChain_option1: 42, inverseAndProgram: 43, INVERSE: 44, inverseChain: 45, inverseChain_option0: 46, OPEN_ENDBLOCK: 47, OPEN: 48, mustache_repetition0: 49, mustache_option0: 50, OPEN_UNESCAPED: 51, mustache_repetition1: 52, mustache_option1: 53, CLOSE_UNESCAPED: 54, OPEN_PARTIAL: 55, partialName: 56, partial_repetition0: 57, partial_option0: 58, openPartialBlock: 59, OPEN_PARTIAL_BLOCK: 60, openPartialBlock_repetition0: 61, openPartialBlock_option0: 62, param: 63, sexpr: 64, OPEN_SEXPR: 65, sexpr_repetition0: 66, sexpr_option0: 67, CLOSE_SEXPR: 68, hash: 69, hash_repetition_plus0: 70, hashSegment: 71, ID: 72, EQUALS: 73, blockParams: 74, OPEN_BLOCK_PARAMS: 75, blockParams_repetition_plus0: 76, CLOSE_BLOCK_PARAMS: 77, path: 78, dataName: 79, STRING: 80, NUMBER: 81, BOOLEAN: 82, UNDEFINED: 83, NULL: 84, DATA: 85, pathSegments: 86, SEP: 87, $accept: 0, $end: 1 },
+      symbols_: { "error": 2, "root": 3, "program": 4, "EOF": 5, "program_repetition0": 6, "statement": 7, "mustache": 8, "block": 9, "rawBlock": 10, "partial": 11, "partialBlock": 12, "content": 13, "COMMENT": 14, "CONTENT": 15, "openRawBlock": 16, "rawBlock_repetition0": 17, "END_RAW_BLOCK": 18, "OPEN_RAW_BLOCK": 19, "helperName": 20, "openRawBlock_repetition0": 21, "openRawBlock_option0": 22, "CLOSE_RAW_BLOCK": 23, "openBlock": 24, "block_option0": 25, "closeBlock": 26, "openInverse": 27, "block_option1": 28, "OPEN_BLOCK": 29, "openBlock_repetition0": 30, "openBlock_option0": 31, "openBlock_option1": 32, "CLOSE": 33, "OPEN_INVERSE": 34, "openInverse_repetition0": 35, "openInverse_option0": 36, "openInverse_option1": 37, "openInverseChain": 38, "OPEN_INVERSE_CHAIN": 39, "openInverseChain_repetition0": 40, "openInverseChain_option0": 41, "openInverseChain_option1": 42, "inverseAndProgram": 43, "INVERSE": 44, "inverseChain": 45, "inverseChain_option0": 46, "OPEN_ENDBLOCK": 47, "OPEN": 48, "mustache_repetition0": 49, "mustache_option0": 50, "OPEN_UNESCAPED": 51, "mustache_repetition1": 52, "mustache_option1": 53, "CLOSE_UNESCAPED": 54, "OPEN_PARTIAL": 55, "partialName": 56, "partial_repetition0": 57, "partial_option0": 58, "openPartialBlock": 59, "OPEN_PARTIAL_BLOCK": 60, "openPartialBlock_repetition0": 61, "openPartialBlock_option0": 62, "param": 63, "sexpr": 64, "OPEN_SEXPR": 65, "sexpr_repetition0": 66, "sexpr_option0": 67, "CLOSE_SEXPR": 68, "hash": 69, "hash_repetition_plus0": 70, "hashSegment": 71, "ID": 72, "EQUALS": 73, "blockParams": 74, "OPEN_BLOCK_PARAMS": 75, "blockParams_repetition_plus0": 76, "CLOSE_BLOCK_PARAMS": 77, "path": 78, "dataName": 79, "STRING": 80, "NUMBER": 81, "BOOLEAN": 82, "UNDEFINED": 83, "NULL": 84, "DATA": 85, "pathSegments": 86, "SEP": 87, "$accept": 0, "$end": 1 },
       terminals_: { 2: "error", 5: "EOF", 14: "COMMENT", 15: "CONTENT", 18: "END_RAW_BLOCK", 19: "OPEN_RAW_BLOCK", 23: "CLOSE_RAW_BLOCK", 29: "OPEN_BLOCK", 33: "CLOSE", 34: "OPEN_INVERSE", 39: "OPEN_INVERSE_CHAIN", 44: "INVERSE", 47: "OPEN_ENDBLOCK", 48: "OPEN", 51: "OPEN_UNESCAPED", 54: "CLOSE_UNESCAPED", 55: "OPEN_PARTIAL", 60: "OPEN_PARTIAL_BLOCK", 65: "OPEN_SEXPR", 68: "CLOSE_SEXPR", 72: "ID", 73: "EQUALS", 75: "OPEN_BLOCK_PARAMS", 77: "CLOSE_BLOCK_PARAMS", 80: "STRING", 81: "NUMBER", 82: "BOOLEAN", 83: "UNDEFINED", 84: "NULL", 85: "DATA", 87: "SEP" },
       productions_: [0, [3, 2], [4, 1], [7, 1], [7, 1], [7, 1], [7, 1], [7, 1], [7, 1], [7, 1], [13, 1], [10, 3], [16, 5], [9, 4], [9, 4], [24, 6], [27, 6], [38, 6], [43, 2], [45, 3], [45, 1], [26, 3], [8, 5], [8, 5], [11, 5], [12, 3], [59, 5], [63, 1], [63, 1], [64, 5], [69, 1], [71, 3], [74, 3], [20, 1], [20, 1], [20, 1], [20, 1], [20, 1], [20, 1], [20, 1], [56, 1], [56, 1], [79, 2], [78, 1], [86, 3], [86, 1], [6, 0], [6, 2], [17, 0], [17, 2], [21, 0], [21, 2], [22, 0], [22, 1], [25, 0], [25, 1], [28, 0], [28, 1], [30, 0], [30, 2], [31, 0], [31, 1], [32, 0], [32, 1], [35, 0], [35, 2], [36, 0], [36, 1], [37, 0], [37, 1], [40, 0], [40, 2], [41, 0], [41, 1], [42, 0], [42, 1], [46, 0], [46, 1], [49, 0], [49, 2], [50, 0], [50, 1], [52, 0], [52, 2], [53, 0], [53, 1], [57, 0], [57, 2], [58, 0], [58, 1], [61, 0], [61, 2], [62, 0], [62, 1], [66, 0], [66, 2], [67, 0], [67, 1], [70, 1], [70, 2], [76, 1], [76, 2]],
       performAction: function anonymous(yytext, yyleng, yylineno, yy, yystate, $$, _$) {
@@ -2265,7 +2267,7 @@ Expecting ` + expected.join(", ") + ", got '" + (this.terminals_[symbol] || symb
         }
       };
       lexer.rules = [/^(?:[^\x00]*?(?=(\{\{)))/, /^(?:[^\x00]+)/, /^(?:[^\x00]{2,}?(?=(\{\{|\\\{\{|\\\\\{\{|$)))/, /^(?:\{\{\{\{(?=[^\/]))/, /^(?:\{\{\{\{\/[^\s!"#%-,\.\/;->@\[-\^`\{-~]+(?=[=}\s\/.])\}\}\}\})/, /^(?:[^\x00]+?(?=(\{\{\{\{)))/, /^(?:[\s\S]*?--(~)?\}\})/, /^(?:\()/, /^(?:\))/, /^(?:\{\{\{\{)/, /^(?:\}\}\}\})/, /^(?:\{\{(~)?>)/, /^(?:\{\{(~)?#>)/, /^(?:\{\{(~)?#\*?)/, /^(?:\{\{(~)?\/)/, /^(?:\{\{(~)?\^\s*(~)?\}\})/, /^(?:\{\{(~)?\s*else\s*(~)?\}\})/, /^(?:\{\{(~)?\^)/, /^(?:\{\{(~)?\s*else\b)/, /^(?:\{\{(~)?\{)/, /^(?:\{\{(~)?&)/, /^(?:\{\{(~)?!--)/, /^(?:\{\{(~)?![\s\S]*?\}\})/, /^(?:\{\{(~)?\*?)/, /^(?:=)/, /^(?:\.\.)/, /^(?:\.(?=([=~}\s\/.)|])))/, /^(?:[\/.])/, /^(?:\s+)/, /^(?:\}(~)?\}\})/, /^(?:(~)?\}\})/, /^(?:"(\\["]|[^"])*")/, /^(?:'(\\[']|[^'])*')/, /^(?:@)/, /^(?:true(?=([~}\s)])))/, /^(?:false(?=([~}\s)])))/, /^(?:undefined(?=([~}\s)])))/, /^(?:null(?=([~}\s)])))/, /^(?:-?[0-9]+(?:\.[0-9]+)?(?=([~}\s)])))/, /^(?:as\s+\|)/, /^(?:\|)/, /^(?:([^\s!"#%-,\.\/;->@\[-\^`\{-~]+(?=([=~}\s\/.)|]))))/, /^(?:\[(\\\]|[^\]])*\])/, /^(?:.)/, /^(?:$)/];
-      lexer.conditions = { mu: { rules: [7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44], inclusive: false }, emu: { rules: [2], inclusive: false }, com: { rules: [6], inclusive: false }, raw: { rules: [3, 4, 5], inclusive: false }, INITIAL: { rules: [0, 1, 44], inclusive: true } };
+      lexer.conditions = { "mu": { "rules": [7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44], "inclusive": false }, "emu": { "rules": [2], "inclusive": false }, "com": { "rules": [6], "inclusive": false }, "raw": { "rules": [3, 4, 5], "inclusive": false }, "INITIAL": { "rules": [0, 1, 44], "inclusive": true } };
       return lexer;
     }();
     parser.lexer = lexer;
@@ -2284,7 +2286,7 @@ Expecting ` + expected.join(", ") + ", got '" + (this.terminals_[symbol] || symb
 var require_visitor = __commonJS(function(exports, module) {
   exports.__esModule = true;
   function _interopRequireDefault(obj) {
-    return obj && obj.__esModule ? obj : { default: obj };
+    return obj && obj.__esModule ? obj : { "default": obj };
   }
   var _exception = require_exception();
   var _exception2 = _interopRequireDefault(_exception);
@@ -2389,7 +2391,7 @@ var require_visitor = __commonJS(function(exports, module) {
 var require_whitespace_control = __commonJS(function(exports, module) {
   exports.__esModule = true;
   function _interopRequireDefault(obj) {
-    return obj && obj.__esModule ? obj : { default: obj };
+    return obj && obj.__esModule ? obj : { "default": obj };
   }
   var _visitor = require_visitor();
   var _visitor2 = _interopRequireDefault(_visitor);
@@ -2545,7 +2547,7 @@ var require_helpers2 = __commonJS(function(exports) {
   exports.prepareProgram = prepareProgram;
   exports.preparePartialBlock = preparePartialBlock;
   function _interopRequireDefault(obj) {
-    return obj && obj.__esModule ? obj : { default: obj };
+    return obj && obj.__esModule ? obj : { "default": obj };
   }
   var _exception = require_exception();
   var _exception2 = _interopRequireDefault(_exception);
@@ -2737,7 +2739,7 @@ var require_base2 = __commonJS(function(exports) {
     }
   }
   function _interopRequireDefault(obj) {
-    return obj && obj.__esModule ? obj : { default: obj };
+    return obj && obj.__esModule ? obj : { "default": obj };
   }
   var _parser = require_parser();
   var _parser2 = _interopRequireDefault(_parser);
@@ -2822,7 +2824,7 @@ var require_compiler = __commonJS(function(exports) {
   exports.precompile = precompile;
   exports.compile = compile;
   function _interopRequireDefault(obj) {
-    return obj && obj.__esModule ? obj : { default: obj };
+    return obj && obj.__esModule ? obj : { "default": obj };
   }
   var _exception = require_exception();
   var _exception2 = _interopRequireDefault(_exception);
@@ -2865,9 +2867,9 @@ var require_compiler = __commonJS(function(exports) {
         helperMissing: true,
         blockHelperMissing: true,
         each: true,
-        if: true,
+        "if": true,
         unless: true,
-        with: true,
+        "with": true,
         log: true,
         lookup: true
       }, options.knownHelpers);
@@ -3233,7 +3235,7 @@ var require_compiler = __commonJS(function(exports) {
 });
 
 // node_modules/.bun/source-map@0.6.1/node_modules/source-map/lib/base64.js
-var require_base64 = __commonJS(function(exports) {
+var require_base64 = __commonJSRetry(function(exports) {
   var intToCharMap = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/".split("");
   exports.encode = function(number) {
     if (0 <= number && number < intToCharMap.length) {
@@ -3272,7 +3274,7 @@ var require_base64 = __commonJS(function(exports) {
 });
 
 // node_modules/.bun/source-map@0.6.1/node_modules/source-map/lib/base64-vlq.js
-var require_base64_vlq = __commonJS(function(exports) {
+var require_base64_vlq = __commonJSRetry(function(exports) {
   var base64 = require_base64();
   var VLQ_BASE_SHIFT = 5;
   var VLQ_BASE = 1 << VLQ_BASE_SHIFT;
@@ -3324,7 +3326,7 @@ var require_base64_vlq = __commonJS(function(exports) {
 });
 
 // node_modules/.bun/source-map@0.6.1/node_modules/source-map/lib/util.js
-var require_util = __commonJS(function(exports) {
+var require_util = __commonJSRetry(function(exports) {
   function getArg(aArgs, aName, aDefaultValue) {
     if (aName in aArgs) {
       return aArgs[aName];
@@ -3623,7 +3625,7 @@ var require_util = __commonJS(function(exports) {
 });
 
 // node_modules/.bun/source-map@0.6.1/node_modules/source-map/lib/array-set.js
-var require_array_set = __commonJS(function(exports) {
+var require_array_set = __commonJSRetry(function(exports) {
   var util = require_util();
   var has = Object.prototype.hasOwnProperty;
   var hasNativeMap = typeof Map !== "undefined";
@@ -3691,7 +3693,7 @@ var require_array_set = __commonJS(function(exports) {
 });
 
 // node_modules/.bun/source-map@0.6.1/node_modules/source-map/lib/mapping-list.js
-var require_mapping_list = __commonJS(function(exports) {
+var require_mapping_list = __commonJSRetry(function(exports) {
   var util = require_util();
   function generatedPositionAfter(mappingA, mappingB) {
     var lineA = mappingA.generatedLine;
@@ -3728,7 +3730,7 @@ var require_mapping_list = __commonJS(function(exports) {
 });
 
 // node_modules/.bun/source-map@0.6.1/node_modules/source-map/lib/source-map-generator.js
-var require_source_map_generator = __commonJS(function(exports) {
+var require_source_map_generator = __commonJSRetry(function(exports) {
   var base64VLQ = require_base64_vlq();
   var util = require_util();
   var ArraySet = require_array_set().ArraySet;
@@ -3998,7 +4000,7 @@ var require_source_map_generator = __commonJS(function(exports) {
 });
 
 // node_modules/.bun/source-map@0.6.1/node_modules/source-map/lib/binary-search.js
-var require_binary_search = __commonJS(function(exports) {
+var require_binary_search = __commonJSRetry(function(exports) {
   exports.GREATEST_LOWER_BOUND = 1;
   exports.LEAST_UPPER_BOUND = 2;
   function recursiveSearch(aLow, aHigh, aNeedle, aHaystack, aCompare, aBias) {
@@ -4045,7 +4047,7 @@ var require_binary_search = __commonJS(function(exports) {
 });
 
 // node_modules/.bun/source-map@0.6.1/node_modules/source-map/lib/quick-sort.js
-var require_quick_sort = __commonJS(function(exports) {
+var require_quick_sort = __commonJSRetry(function(exports) {
   function swap(ary, x, y) {
     var temp = ary[x];
     ary[x] = ary[y];
@@ -4078,7 +4080,7 @@ var require_quick_sort = __commonJS(function(exports) {
 });
 
 // node_modules/.bun/source-map@0.6.1/node_modules/source-map/lib/source-map-consumer.js
-var require_source_map_consumer = __commonJS(function(exports) {
+var require_source_map_consumer = __commonJSRetry(function(exports) {
   var util = require_util();
   var binarySearch = require_binary_search();
   var ArraySet = require_array_set().ArraySet;
@@ -4647,7 +4649,7 @@ var require_source_map_consumer = __commonJS(function(exports) {
 });
 
 // node_modules/.bun/source-map@0.6.1/node_modules/source-map/lib/source-node.js
-var require_source_node = __commonJS(function(exports) {
+var require_source_node = __commonJSRetry(function(exports) {
   var SourceMapGenerator = require_source_map_generator().SourceMapGenerator;
   var util = require_util();
   var REGEX_NEWLINE = /(\r?\n)/;
@@ -4901,7 +4903,7 @@ var require_source_node = __commonJS(function(exports) {
 });
 
 // node_modules/.bun/source-map@0.6.1/node_modules/source-map/source-map.js
-var require_source_map = __commonJS(function(exports) {
+var require_source_map = __commonJSRetry(function(exports) {
   exports.SourceMapGenerator = require_source_map_generator().SourceMapGenerator;
   exports.SourceMapConsumer = require_source_map_consumer().SourceMapConsumer;
   exports.SourceNode = require_source_node().SourceNode;
@@ -5044,7 +5046,7 @@ var require_code_gen = __commonJS(function(exports, module) {
 var require_javascript_compiler = __commonJS(function(exports, module) {
   exports.__esModule = true;
   function _interopRequireDefault(obj) {
-    return obj && obj.__esModule ? obj : { default: obj };
+    return obj && obj.__esModule ? obj : { "default": obj };
   }
   var _base = require_base();
   var _exception = require_exception();
@@ -5812,7 +5814,7 @@ var require_javascript_compiler = __commonJS(function(exports, module) {
 var require_handlebars = __commonJS(function(exports, module) {
   exports.__esModule = true;
   function _interopRequireDefault(obj) {
-    return obj && obj.__esModule ? obj : { default: obj };
+    return obj && obj.__esModule ? obj : { "default": obj };
   }
   var _handlebarsRuntime = require_handlebars_runtime();
   var _handlebarsRuntime2 = _interopRequireDefault(_handlebarsRuntime);
@@ -12685,8 +12687,6 @@ ZodNaN.create = (params) => {
     ...processCreateParams(params)
   });
 };
-var BRAND = Symbol("zod_brand");
-
 class ZodBranded extends ZodType {
   _parse(input) {
     const { ctx } = this._processInputParams(input);
@@ -16181,7 +16181,7 @@ class CliExecutor {
       const err = error;
       console.error(`  ❌ Command failed: ${fullCommand}`);
       console.error(`  Error: ${err.message}`);
-      throw new Error(`Failed to execute: ${fullCommand}`);
+      throw new Error(`Failed to execute: ${fullCommand}`, { cause: error });
     }
   }
   static async executeAsync(command, args, options = {}) {
@@ -16266,8 +16266,8 @@ ${stderr}`);
   static async copyDirectory(src, dest) {
     try {
       await undefined(src, dest, { recursive: true });
-    } catch (_error) {
-      throw new Error(`Failed to copy directory from ${src} to ${dest}`);
+    } catch (error) {
+      throw new Error(`Failed to copy directory from ${src} to ${dest}`, { cause: error });
     }
   }
 }
@@ -19824,7 +19824,6 @@ export async function seed(db: Kysely<any>): Promise<void> {
     }
     const staticConfigFiles = [
       "tsconfig.build.json",
-      "eslint.config.mjs",
       "test/jest-e2e.json",
       "test/app.e2e-spec.ts",
       "run-app.sh"
@@ -20003,12 +20002,7 @@ export async function seed(db: Kysely<any>): Promise<void> {
   async generateMcpModule(outputDir) {
     const mcpTemplateDir = join(resolveTemplateDir("tanstack-start-nestjs/backend"), "src/modules/mcp");
     const mcpOutputDir = join(outputDir, "src/modules/mcp");
-    const mcpFiles = [
-      "mcp.module.ts",
-      "mcp.controller.ts",
-      "mcp.service.ts",
-      "mcp-state.ts"
-    ];
+    const mcpFiles = ["mcp.module.ts", "mcp.controller.ts", "mcp.service.ts", "mcp-state.ts"];
     for (const file of mcpFiles) {
       try {
         await copyFile(join(mcpTemplateDir, file), join(mcpOutputDir, file));
@@ -20101,7 +20095,9 @@ export async function seed(db: Kysely<any>): Promise<void> {
   renderTriggerRegistry(triggers, entities) {
     const modules = [...new Set(triggers.map((t) => t.entity))].sort();
     const imports = modules.map((entity) => {
-      const names = [...new Set(triggers.filter((t) => t.entity === entity).map((t) => t.handler))];
+      const names = [
+        ...new Set(triggers.filter((t) => t.entity === entity).map((t) => t.handler))
+      ];
       return `import { ${names.join(", ")} } from "./${entity}";`;
     }).join(`
 `);
@@ -21885,7 +21881,10 @@ reporting/password_list.txt
       { template: "docker-start.sh.hbs", output: "docker-start.sh", executable: true },
       { template: "start.sh.hbs", output: "start.sh", executable: true },
       { template: "stop.sh.hbs", output: "stop.sh", executable: true },
-      { template: "observability/otel-collector.yaml.hbs", output: "observability/otel-collector.yaml" }
+      {
+        template: "observability/otel-collector.yaml.hbs",
+        output: "observability/otel-collector.yaml"
+      }
     ];
     const certsDir = join(outputDir, "docker", "ca-certificates");
     await mkdir(certsDir, { recursive: true });
@@ -21981,7 +21980,10 @@ reporting/password_list.txt
       { template: "reporting/README.md.hbs", output: "reporting/README.md" }
     ];
     if (this.options.chat) {
-      templates.push({ template: "reporting/subpath-overlay.ts", output: "reporting/subpath-overlay.ts" });
+      templates.push({
+        template: "reporting/subpath-overlay.ts",
+        output: "reporting/subpath-overlay.ts"
+      });
     }
     for (const file of templates) {
       try {
@@ -22139,7 +22141,7 @@ and explains what to set before the first start.
 
 ### Prerequisites
 
-- **Bun.js 1.4.5** (REQUIRED runtime — exact version)
+- **Bun.js 1.5.0** (REQUIRED runtime — exact version)
 - PostgreSQL 14+
 
 ### Installation
@@ -22326,7 +22328,7 @@ var OBSCURE_ALIASES = {
   "digits-last-4": "904",
   "digits-first-last4": "944",
   "digits-first-last-4": "944",
-  last4: "A04",
+  "last4": "A04",
   "last-4": "A04",
   "all-last4": "A04",
   "all-last-4": "A04",
@@ -24378,6 +24380,9 @@ async function proxy(request: Request, upstream: string, url: URL): Promise<Resp
 
 Bun.serve({
   port: MOBILE_PORT,
+  // The agent server answers through the model, which can take longer than Bun's
+  // 10-second default; a closed socket mid-answer reads as a network failure.
+  idleTimeout: 255,
   async fetch(request) {
     const url = new URL(request.url);
     try {

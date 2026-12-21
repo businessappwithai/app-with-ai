@@ -70,7 +70,7 @@ function stepNodeTypes() {
   return loadLanguageDefinition().workflowConstructs.stepNodes.types;
 }
 var LANGUAGE_DEFINITION_PATH, cached = null;
-var init_language = __esm(() => {
+var init_index = __esm(() => {
   init_node_fs();
   init_node_path();
   init_node_url();
@@ -2180,7 +2180,7 @@ function readBoolean(raw) {
 }
 
 // common/language/cli/src/parser.ts
-init_language();
+init_index();
 
 // common/language/cli/src/model.ts
 function emptyModel() {
@@ -2847,7 +2847,7 @@ function applyFieldEnumRefs(model) {
 }
 
 // common/language/checker.ts
-init_language();
+init_index();
 
 // common/language/cron.ts
 var MONTH_NAMES = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
@@ -3205,7 +3205,7 @@ var OBSCURE_ALIASES = {
   "digits-last-4": "904",
   "digits-first-last4": "944",
   "digits-first-last-4": "944",
-  last4: "A04",
+  "last4": "A04",
   "last-4": "A04",
   "all-last4": "A04",
   "all-last-4": "A04",
@@ -6950,7 +6950,7 @@ var AUTO_FIXABLE_CODES = new Set([
 if (false) {}
 
 // common/language/browser/checker.entry.ts
-init_language();
+init_index();
 setLanguageDefinition(appwithai_language_default);
 var LANGUAGE_VERSION = appwithai_language_default.language.version;
 var AUTO_FIXABLE = [...AUTO_FIXABLE_CODES].sort();

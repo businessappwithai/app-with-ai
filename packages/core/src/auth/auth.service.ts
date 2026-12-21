@@ -51,7 +51,6 @@ export class AuthService implements IAuthService {
    */
   async login(credentials: LoginCredentials): Promise<AuthSession> {
     // Better Auth API returns a dynamic response object — cast to access data
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const result = (await this.auth.api.signInEmail({
       body: credentials,
     })) as any; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -72,7 +71,6 @@ export class AuthService implements IAuthService {
    */
   async register(data: RegisterData): Promise<AuthSession> {
     // Better Auth API returns a dynamic response object — cast to access data
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const result = (await this.auth.api.signUpEmail({
       body: {
         email: data.email,
@@ -103,7 +101,6 @@ export class AuthService implements IAuthService {
    */
   async registerPending(data: RegisterData): Promise<{ userId: string; email: string }> {
     // Better Auth API returns a dynamic response object — cast to access data
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const result = (await this.auth.api.signUpEmail({
       body: {
         email: data.email,
@@ -155,7 +152,6 @@ export class AuthService implements IAuthService {
    */
   async getSession(sessionToken: string): Promise<AuthSession | null> {
     // Better Auth API returns a dynamic response object — cast to access data
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const result = (await this.auth.api.getSession({
       headers: {
         authorization: `Bearer ${sessionToken}`,

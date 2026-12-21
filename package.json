@@ -17,7 +17,9 @@
     "start": "bun --filter @appwithai/web start",
     "start:mastra": "bun --filter @appwithai/ai start",
     "type-check": "bun scripts/require-bun.ts && bun check",
-    "lint": "bun scripts/require-bun.ts && bun check",
+    "lint": "bun scripts/require-bun.ts && bun lint --no-script --max-warnings=208",
+    "format": "bun fmt --no-script --changed=origin/main '**/*.{ts,tsx,mts,js,mjs,cjs,jsx}'",
+    "format:check": "bun scripts/require-bun.ts && bun fmt --no-script --check --changed=origin/main '**/*.{ts,tsx,mts,js,mjs,cjs,jsx}'",
     "type-check:language": "bun scripts/require-bun.ts && bun check -p tsconfig.language.json",
     "clean": "rm -rf node_modules packages/*/node_modules packages/*/dist",
     "convert": "bun --filter @appwithai/ai convert",
@@ -61,7 +63,7 @@
     "@testing-library/jest-dom": "^6.9.1",
     "@testing-library/react": "^16.3.2",
     "@testing-library/user-event": "^14.6.1",
-    "@types/bun": "^1.4.3",
+    "@types/bun": "^1.5.0",
     "@types/node": "^22.10.2",
     "@types/pg": "^8.16.0",
     "@webcontainer/api": "1.6.4",
@@ -73,7 +75,7 @@
     "typescript": "^7.0.2"
   },
   "engines": {
-    "bun": ">=1.4.5"
+    "bun": ">=1.5.0"
   },
   "preferredRuntime": "bun",
   "dependencies": {
