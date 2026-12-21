@@ -617,6 +617,20 @@ form's own button.
   capability's fields in the adapter; held values (a record's `id`) count for validation but are never asked for.
 - `e2e/agent-forms.spec.ts` installs a stand-in `navigator.modelContext` because Chromium has none.
 
+### Record writes and ingestion agents (`src/lib/services/record-writes.ts`, `src/lib/agent/ingest/`)
+
+- **Writes are off until an administrator turns them on, per data source** (`data_sources.agent_writes`: `none`,
+  `insert_update`, `all`). A generated application's database (`is_generated_application`, set by the seeder on every
+  run) is never written from here whatever the flag says; its own `/api/mcp` is the way in, because its rules, lifecycle
+  and locking live there. `record.<entity>.create|update|delete` and the record routes share one service.
+- **An ingestion agent** (`agent_definitions`) binds a mailbox (IMAP, polled by a `job_definitions` row of type `agent`)
+  or a webhook (`POST /api/agent/hooks/:name`, `x-signature-256: sha256=<hmac of the raw body>`, 503 without a 32+ character
+  secret) to ONE write capability, run as an agent account. What a message may not choose (`fixedInput`, reference ids,
+  the capability) is never offered to the model and is applied last. A value is kept only if the words it came from are
+  in the message. Below `auto_threshold`, invalid, or no model: it waits in `/agents/review`. Same message again: nothing.
+- Never return `source_config` (encrypted mailbox password or webhook secret). Never log message text.
+- `AGENT_HOOK_RATE_LIMIT_PER_MINUTE` (default 60) limits deliveries per agent.
+
 ### Other Subsystems
 
 - **DuckDB WASM** (`src/lib/duckdb/`, `DuckDBProvider` in the root layout): in-browser SQL over query results, gated by `NEXT_PUBLIC_WASM_ENABLED`; progressive loading in `src/lib/wasm/`

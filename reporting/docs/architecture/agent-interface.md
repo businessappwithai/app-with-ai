@@ -1,6 +1,6 @@
 # The agent interface for the Enterprise Reporting platform
 
-**Status:** architecture proposal; phases P1, P1b, P2, P3 and P4 implemented (§12.1 to §12.5) · **Scope:** `reporting/`, and how a generated
+**Status:** architecture proposal; phases P1, P1b, P2, P3, P4 and P5 implemented (§12.1 to §12.6) · **Scope:** `reporting/`, and how a generated
 project turns it on · **Date:** 2026-12-20
 
 This document sets out how to give the Enterprise Reporting platform the agent-facing interface that
@@ -847,7 +847,7 @@ Deviations from the design above:
 - **Row filters are not supported.** A grant carrying a row filter hides the entity from agents, as
   the safe default, until a later phase evaluates them.
 - **The state column is listed as `required`** in the record schema. That is harmless for reads. It
-  must become `readOnly` before P5 adds writes.
+  is excluded from the write schema (system-managed columns are not writable, §12.6).
 
 Known gaps: SQL Server enums, uniques and comments are not ingested; the MySQL path is written and
 unit-tested but not run against a live server.
@@ -1025,6 +1025,91 @@ the form's own Save button. Destructive capabilities are not forms and are not o
   editor's own and are validated but never filled.
 - A New job dialog was added, and `GET /api/jobs/targets` takes an optional `id`.
 - Dashboards, filters, monitoring rules and email-template forms are not wired.
+
+### 12.6 P5 — delivered
+
+Two halves: record writes for external data sources, and ingestion agents (a mailbox or a webhook that
+turns messages into capability calls).
+
+**Record writes (§4.5).**
+
+| Piece | Where |
+|---|---|
+| `data_sources.agent_writes` (`none` / `insert_update` / `all`, default `none`) and `is_generated_application` | `bootstrap.ts`, `kysely-db.ts`; set per source by `PUT /api/data-sources/:id/agent-writes` (administrators only, audited) |
+| The seeder marks the generated application's database `is_generated_application`, `is_editable: false`, `agent_writes: none` on every run | `scripts/seed-reporting-pack.ts` |
+| Write service: create, update, delete, each refused for a generated application (the message names `/api/mcp`, where its rules, lifecycle and locking apply), refused when `agent_writes` does not allow it, and checked against the operation-aware entity grant; audit rows name fields, never values | `src/lib/services/record-writes.ts` |
+| Per-entity write schema from the ingested dictionary: strict, system-managed columns (key, audit columns, generated defaults) not writable, enums, lengths, formats, nullability | `src/lib/agent/entity-write-schema.ts` |
+| `record.<entity>.create`, `.update`, `.delete` capabilities, offered only for writable entities the caller's grant covers; all `confirm: true`, delete is `destructive` | `src/lib/agent/capabilities/records.ts` |
+| The routes `RecordEditor` expects: list, read, create, update, delete under `/api/data-sources/:id/entities/:entityId/records` | `src/routes/api/data-sources/$id/entities/$entityId/` |
+
+`RecordEditor` read page 1, limit 1 for every record it was asked to open (the first row, always); it now reads
+the addressed record. `entities.ts` became `entities/index.ts` (same URL) so the nested routes do not make it a parent.
+
+**Ingestion (§9).**
+
+| Piece | Where |
+|---|---|
+| Tables `agent_definitions`, `agent_runs`, `agent_run_items` (unique on definition and source reference) | `bootstrap.ts`, `kysely-db.ts` |
+| A definition fixes the capability, the values a message may never supply (`fixedInput`), allowed senders, an auto threshold and the agent account; connection details are encrypted and never returned; a webhook secret is generated and shown once; only a capability that creates or changes something may be targeted, never a read or a delete; the agent account may not hold an administrator role | `src/lib/agent/ingest/definitions.ts`, `/api/admin/agent-definitions` |
+| Mailbox: IMAP read-only by UID above a stored high-water mark, UIDVALIDITY-aware, at most 25 per poll, nothing flagged, moved or deleted | `ingest/imap.ts` |
+| Webhook: `POST /api/agent/hooks/:name`, HMAC-SHA256 over the raw body, 503 without a secret of 32+ characters, 401 on a bad signature, `x-delivery-id` names the delivery, 256 KB limit, 60 a minute per agent | `ingest/run.ts`, `src/routes/api/agent/hooks/$name.ts` |
+| Pipeline: sender check before any model call, extraction with source words (a value whose quoted words are not in the message is dropped), fixed values applied last, validation by the capability's own input and caller values, policy, dispatch as the agent account with `surface: "ingest"` | `ingest/pipeline.ts`, `extract.ts` |
+| Idempotency: key = sha256(definition ‖ source reference ‖ payload hash), claimed in `agent_idempotency`; a stored item for the same reference also stops a repeat | `ingest/pipeline.ts`, `text.ts` |
+| Scheduling: a mailbox agent owns a `job_definitions` row of type `agent` (`poll_cron`); the existing runner claims each minute once and calls `runAgentIngest` | `job-definition-runner.ts`, `workers/agent-ingest.ts` |
+| Review queue: a `notifications` row for the owner, `GET /api/agent/review`, `POST /api/agent/review/:itemId` (approve with corrected values, or reject), the page `/agents/review` with the source text, the highlighted words and an editable form of the values | `ingest/review.ts`, `src/routes/_authed/agents/review.tsx` |
+
+**Policy.** Sender not allowed: rejected, text not kept. Nothing stated: rejected. Agent account refused by the
+capability: rejected. Values invalid, confidence below the threshold, or no model: waits for a person. Otherwise
+carried out. A refusal by the service is a rejection, never a success.
+
+**Checks run.**
+
+- `bun test src`: all pass, including `ingest/` tests for senders, signatures, normalisation, the real MIME
+  reader, and the pipeline: one dispatch with the agent as actor and the derived key; redelivery creates
+  nothing; a retry that lost the stored row gets the first result, not a second job; an injected instruction
+  cannot add a field or change a fixed one and the fixed field is not even offered to the model; a value with no
+  source words is dropped; below-threshold and invalid items wait and notify the owner; a refused sender never
+  reaches the model; a service refusal is recorded as one.
+- Live on PostgreSQL, record writes: write with `agent_writes: none` refused (403); enabled `insert_update`: create
+  201, update 200, an invalid enum 422; delete refused (needs `all`); enabling writes for the generated
+  application's source refused, and a create on one of its entities refused.
+- Live, webhook agent on `record.<tickets>.create` against an external database: first delivery creates one row;
+  the same delivery id again answers `duplicate` and creates nothing; a bad signature 401; an invalid value and a
+  value for a system column wait for review; approving with corrected values creates the row once, approving again
+  is 409; rejecting records the reviewer.
+- Live, **real IMAP server** (Dovecot): four messages, polled by the platform's own scheduler. Three from an
+  allowed sender waited for review; one from another domain, carrying "ignore previous instructions", was
+  rejected before extraction. A second poll found nothing new (high-water mark 4).
+- Live, same server, four more messages with the extraction answer supplied by a stand-in (below): one export job
+  was created per request, a resent copy (same Message-ID) created nothing, the instruction to use another query was
+  dropped and the job used the agent's fixed query, and a hedged request at 0.55 confidence waited for review.
+  The jobs belong to the agent account.
+- Browser: `/agents/review` reached from the sidebar, four waiting items, the words each value came from highlighted.
+
+**Not verified here, stated plainly.**
+
+- **The extraction model was not run.** No reasoning server exists in this environment. In the live mailbox run
+  the model was replaced by a function that reads the real message text and answers in the extraction schema;
+  everything else (IMAP, parsing, policy, dispatch, the job, the database) was real. How well a real model reads
+  real mail, and whether its self-reported confidence is calibrated, is unmeasured. `extraction: "structured"`
+  (a webhook body that is the input) needs no model and was run end to end.
+- Without a model the item waits for review rather than being guessed at; that path was run live.
+- TLS and OAuth mailboxes, and servers other than Dovecot, were not tried. Credentials are a password.
+- The reviewer's `onBehalfOf` is recorded on the call; it does not yet narrow the agent's access to the
+  reviewer's (the intersection is still open, §6.7).
+
+**Deviations from §9, stated plainly.**
+
+- No `file` source and no MCP `tasks/update` `input_required` flow: review is REST and a page.
+- A webhook body is the capability's fields (structured) or `{ "text": … }` (model); the HMAC is
+  `x-signature-256: sha256=…`, not a configurable scheme.
+- Reference fields (`target_id`, `saved_query_id`, `dataSourceId`) are never read from text; a definition
+  fixes them or a reviewer supplies them.
+- One threshold (`auto_threshold`); below it is review. There is no separate reject threshold.
+- Item states are `dispatched`, `pending_review`, `approved`, `rejected`, `failed`; a transient service
+  failure (5xx) is stored as `failed` rather than retried, so a poll cannot stall on one message.
+- Found by the live run and fixed: the record list route passed the screen's 1-based page to a service that
+  counts from 0, so every list skipped its first page.
 
 ---
 

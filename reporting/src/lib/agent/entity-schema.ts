@@ -126,7 +126,7 @@ export function isTextColumn(dataType: string): boolean {
 }
 
 /** Parse a stored JSON array of strings; anything else is not a list. */
-function parseStringList(text: string | null): string[] | null {
+export function parseStringList(text: string | null): string[] | null {
   if (!text) return null;
   try {
     const parsed: unknown = JSON.parse(text);

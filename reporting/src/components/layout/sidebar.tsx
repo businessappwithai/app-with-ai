@@ -8,6 +8,7 @@ import {
   FileText,
   Filter,
   Home,
+  Inbox,
   Layers,
   LayoutDashboard,
   SquareTerminal,
@@ -46,6 +47,7 @@ const mainNavItems = [
   },
   { href: "/filters", label: "Filters", icon: Filter, permissionKey: "filter" as const },
   { href: "/jobs", label: "Jobs", icon: Play, permissionKey: "job" as const },
+  { href: "/agents/review", label: "Agent review", icon: Inbox, permissionKey: "user" as const },
   {
     href: "/monitoring",
     label: "Monitoring",

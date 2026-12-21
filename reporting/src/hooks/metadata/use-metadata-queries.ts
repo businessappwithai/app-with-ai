@@ -175,6 +175,24 @@ export function useDatasourceEntities(
 /**
  * Fetch entity records with pagination (for CRUD)
  */
+/** One record by primary key, as the record routes serve it (the columns the caller may read). */
+export function useEntityRecord(dataSourceId: string, entityId: string, recordId?: string | number) {
+  return useQuery({
+    queryKey: ["entity-record", dataSourceId, entityId, recordId],
+    queryFn: async () => {
+      const response = await fetch(
+        `/api/data-sources/${dataSourceId}/entities/${entityId}/records/${encodeURIComponent(String(recordId))}`
+      );
+      if (!response.ok) {
+        const error: ApiResponse<never> = await response.json();
+        throw new Error(error.error?.message || "Failed to fetch the record");
+      }
+      return ((await response.json()) as ApiResponse<Record<string, unknown>>).data;
+    },
+    enabled: !!dataSourceId && !!entityId && recordId !== undefined && recordId !== "",
+  });
+}
+
 export function useEntityRecords(
   dataSourceId: string,
   entityId: string,

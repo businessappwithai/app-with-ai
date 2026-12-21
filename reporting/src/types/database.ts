@@ -41,6 +41,8 @@ export interface DataSource {
   is_active: boolean;
   is_deleted?: boolean | null;
   is_editable?: boolean | null;
+  agent_writes?: "none" | "insert_update" | "all";
+  is_generated_application?: boolean;
   is_inspected?: boolean | null;
   last_inspected_at?: string | null;
   created_by?: string | null;

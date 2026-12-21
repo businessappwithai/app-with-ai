@@ -76,7 +76,7 @@ export function likePattern(term: string, clientType: string): string {
  * (schema left empty) must match here too. Passing the introspected schema (`public`) would
  * refuse every such grant — found by running it against a real PostgreSQL.
  */
-function accessSubject(name: string) {
+export function accessSubject(name: string) {
   return { name, type: "table" as const };
 }
 
@@ -126,7 +126,7 @@ async function loadTarget(call: ServiceCall, entityId: string): Promise<Target> 
   return { entity, dataSource, columns, primaryKey: keys.length === 1 ? (keys[0] ?? null) : null };
 }
 
-function tableRef(entity: MetadataEntityWithFields): string {
+export function tableRef(entity: MetadataEntityWithFields): string {
   return entity.entity_schema ? `${entity.entity_schema}.${entity.entity_name}` : entity.entity_name;
 }
 

@@ -16,6 +16,10 @@ export interface Database {
   agent_keys: AgentKeysTable;
   mcp_state_nonces: McpStateNoncesTable;
   agent_idempotency: AgentIdempotencyTable;
+  agent_definitions: AgentDefinitionsTable;
+  agent_runs: AgentRunsTable;
+  notifications: NotificationsTable;
+  agent_run_items: AgentRunItemsTable;
   roles: RolesTable;
   user_roles: UserRolesTable;
   data_sources: DataSourcesTable;
@@ -74,6 +78,87 @@ export interface McpStateNoncesTable {
   nonce: string;
   /** Epoch milliseconds. A BIGINT arrives from the driver as a string. */
   expires_at: string | number;
+}
+
+export interface NotificationsTable {
+  id: string;
+  user_id: string;
+  type: string;
+  title: string;
+  message: string;
+  metadata: string | null;
+  is_read: Generated<boolean>;
+  created_at: Generated<string>;
+  updated_at: Generated<string>;
+}
+
+export type AgentSourceKind = "imap" | "webhook";
+export type AgentExtraction = "model" | "structured";
+export type AgentItemDecision = "auto" | "review" | "rejected";
+export type AgentItemStatus = "dispatched" | "pending_review" | "approved" | "rejected" | "failed";
+
+export interface AgentDefinitionsTable {
+  id: string;
+  name: string;
+  owner_id: string;
+  agent_user_id: string;
+  source_kind: AgentSourceKind;
+  /** AES-256-GCM of a JSON object; never returned by any route. */
+  source_config: string;
+  extraction: Generated<AgentExtraction>;
+  target_capability: string;
+  /** JSON object of the values the source may never supply. */
+  fixed_input: Generated<string>;
+  /** JSON array of addresses or `@domain` entries (mailbox sources). */
+  allowed_senders: Generated<string>;
+  auto_threshold: Generated<string | number>;
+  poll_cron: string | null;
+  job_definition_id: string | null;
+  is_active: Generated<boolean>;
+  mailbox_uid_validity: string | null;
+  last_uid: Generated<string | number>;
+  last_run_at: string | null;
+  last_error: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface AgentRunsTable {
+  id: string;
+  definition_id: string;
+  trigger: "schedule" | "webhook" | "manual";
+  status: "running" | "completed" | "failed";
+  started_at: string;
+  finished_at: string | null;
+  received: Generated<number>;
+  dispatched: Generated<number>;
+  queued: Generated<number>;
+  rejected: Generated<number>;
+  duplicates: Generated<number>;
+  error: string | null;
+}
+
+export interface AgentRunItemsTable {
+  id: string;
+  run_id: string;
+  definition_id: string;
+  source_ref: string;
+  payload_hash: string;
+  sender: string | null;
+  subject: string | null;
+  source_text: Generated<string>;
+  extracted_json: string | null;
+  provenance_json: string | null;
+  verdicts_json: string | null;
+  confidence: string | number | null;
+  decision: AgentItemDecision;
+  status: AgentItemStatus;
+  reason: string | null;
+  idempotency_key: string;
+  result_json: string | null;
+  reviewed_by: string | null;
+  reviewed_at: string | null;
+  created_at: string;
 }
 
 export interface AgentIdempotencyTable {
@@ -160,6 +245,9 @@ export interface UserRolesTable {
   assigned_at: string;
 }
 
+/** What the platform may write into a data source's records. */
+export type AgentWritesMode = "none" | "insert_update" | "all";
+
 export interface DataSourcesTable {
   id: string;
   name: string;
@@ -168,6 +256,10 @@ export interface DataSourcesTable {
   connection_config: string; // Encrypted JSON
   is_active: boolean;
   is_editable: boolean | null;
+  /** `none` (default), `insert_update` or `all`: which writes the platform will make here. */
+  agent_writes: Generated<AgentWritesMode>;
+  /** The database of a generated application: never written from here, whatever else is set. */
+  is_generated_application: Generated<boolean>;
   is_inspected: boolean | null;
   last_inspected_at: string | null;
   is_deleted: boolean | null;

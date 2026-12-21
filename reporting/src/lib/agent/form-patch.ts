@@ -42,6 +42,8 @@ export interface PatchCheck {
 
 /** A form fills a capability that creates or changes something and can be done at once. */
 export function isFormCapability(capability: AnyCapability): boolean {
+  // A `record.*` write takes its columns nested under `values`; no form is drawn for one.
+  if (capability.name.startsWith("record.")) return false;
   return capability.effect === "write" && !capability.longRunning;
 }
 

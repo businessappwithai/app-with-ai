@@ -15,7 +15,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { useEntity, useEntityRecords } from "@/hooks/metadata/use-metadata-queries";
+import { useEntity, useEntityRecord } from "@/hooks/metadata/use-metadata-queries";
 import type { MetadataEntityWithFields } from "@/types/database";
 import { RelationshipPicker } from "../RelationshipPicker";
 import { getLogger } from "@/lib/logging/logger";
@@ -41,16 +41,15 @@ export function RecordEditor({
   const { data: entityData, isLoading: isLoadingEntity } = useEntity(entityId);
   const entity = entityData?.data as MetadataEntityWithFields;
 
-  // Fetch record if editing
-  const { data: recordsData, isLoading: isLoadingRecord } = useEntityRecords(
+  // The record being edited, by its key. (This used to ask for page 1 with a limit of 1, which
+  // is the first record of the table whichever one was opened.)
+  const { data: recordData, isLoading: isLoadingRecord } = useEntityRecord(
     dataSourceId,
     entityId,
-    recordId ? { page: 1, limit: 1 } : { page: 1, limit: 0 }
+    recordId
   );
 
-  const record = recordId
-    ? (recordsData?.data?.records?.[0] as Record<string, unknown> | undefined)
-    : undefined;
+  const record = recordId ? (recordData as Record<string, unknown> | undefined) : undefined;
 
   // Build initial default values from record or empty object
   const defaultValues: Record<string, unknown> = record || {};

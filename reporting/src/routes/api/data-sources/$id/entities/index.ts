@@ -13,7 +13,7 @@ async function getSession(request: Request) {
   return verifySession(token);
 }
 
-export const Route = createFileRoute("/api/data-sources/$id/entities")({
+export const Route = createFileRoute("/api/data-sources/$id/entities/")({
   server: {
     handlers: {
       GET: withApiHandler("/api/data-sources/$id/entities", async ({ request, params }: { request: Request; params: { id: string } }) => {

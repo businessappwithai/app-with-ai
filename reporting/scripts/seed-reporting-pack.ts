@@ -359,6 +359,13 @@ async function upsertDataSource(db: Db, pack: ReportingPack, ownerId: string): P
     // Encrypted with the platform's own routine, so its own decrypt reads it.
     connection_config: encrypt(JSON.stringify(config)),
     is_active: true,
+    // The generated application's own API is the only way in: its rules, lifecycle and
+    // optimistic locking are enforced there and not by its tables, so this platform never
+    // writes to it, whatever `agent_writes` says. Set on every run, so a database registered
+    // before the flag existed is marked too.
+    is_generated_application: true,
+    is_editable: false,
+    agent_writes: "none" as const,
     updated_at: stamp,
   };
 
@@ -370,7 +377,6 @@ async function upsertDataSource(db: Db, pack: ReportingPack, ownerId: string): P
       .values({
         id: randomUUID(),
         ...values,
-        is_editable: true,
         is_deleted: false,
         deleted_at: null,
         deleted_by: null,

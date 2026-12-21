@@ -13,16 +13,20 @@
  * name in different data sources never share a tool, and a rename does not turn one entity's
  * tool into another's. It is resolved by matching the caller's own list, never by parsing.
  *
- * These read only. A generated application's database gets no record writes from this platform;
- * writes to external sources are a later phase and will bring their own review step.
+ * Three more per table, `.create`, `.update` and `.delete`, only where a write is possible right
+ * now: the data source has `agent_writes` on and is not a generated application's database (whose
+ * own API is the only way in), and the caller holds an insert, update or delete grant on the
+ * table. Every one asks for confirmation, and none exists for a view.
  */
 
 import { z } from "zod/v4";
 import type { SessionUser } from "@/lib/auth/session";
 import * as records from "@/lib/services/records";
 import { RECORD_READ } from "@/lib/services/records";
+import * as recordWrites from "@/lib/services/record-writes";
 import { usableDataSourceIds } from "../caller-enums";
-import { buildEntitySchema, loadEntityDictionary } from "../entity-schema";
+import { buildEntitySchema, type EntityDictionary, loadEntityDictionary } from "../entity-schema";
+import { buildWriteSchema } from "../entity-write-schema";
 import { defineCapability, type AnyCapability } from "../types";
 import { MAX_AGENT_PAGE_SIZE, pageInput, rowId, serviceCall } from "./common";
 import { isPermitted } from "../permitted";
@@ -102,10 +106,84 @@ function capabilitiesOf(entity: records.OfferedEntity): AnyCapability[] {
   return [list, get];
 }
 
+function writeCapabilitiesOf(
+  entity: records.OfferedEntity,
+  operations: readonly recordWrites.WriteOperation[],
+  dictionary: EntityDictionary
+): AnyCapability[] {
+  const stem = recordStem(entity);
+  const common = {
+    permission: RECORD_PERMISSION,
+    confirm: true,
+    longRunning: false,
+    outputSchema: async () => buildEntitySchema(dictionary),
+  };
+  const found: AnyCapability[] = [];
+
+  if (operations.includes("insert")) {
+    found.push(
+      defineCapability({
+        ...common,
+        name: `${stem}.create`,
+        title: `Add a ${entity.name}`,
+        description: `Add one record to ${where(entity)}. \`values\` carries the columns to set; columns the database fills itself are not accepted. It is checked against the table's dictionary and the caller is asked to confirm before it is written.`,
+        effect: "write",
+        input: z.strictObject({ values: buildWriteSchema(dictionary, "create") }),
+        handler: (input, context) =>
+          recordWrites.createRecord(serviceCall(context, `${stem}.create`), entity.id, input.values),
+      })
+    );
+  }
+  if (operations.includes("update")) {
+    found.push(
+      defineCapability({
+        ...common,
+        name: `${stem}.update`,
+        title: `Change a ${entity.name}`,
+        description: `Change columns of one record of ${where(entity)}, found by its primary key. Only the columns named in \`values\` change. The caller is asked to confirm before it is written.`,
+        effect: "write",
+        input: z.strictObject({
+          id: rowId(entity.name),
+          values: buildWriteSchema(dictionary, "update"),
+        }),
+        handler: (input, context) =>
+          recordWrites.updateRecord(
+            serviceCall(context, `${stem}.update`),
+            entity.id,
+            input.id,
+            input.values
+          ),
+      })
+    );
+  }
+  if (operations.includes("delete")) {
+    found.push(
+      defineCapability({
+        ...common,
+        name: `${stem}.delete`,
+        title: `Delete a ${entity.name}`,
+        description: `Delete one record of ${where(entity)}, found by its primary key. It cannot be undone. The caller is asked to confirm first.`,
+        effect: "destructive",
+        input: z.strictObject({ id: rowId(entity.name) }),
+        handler: (input, context) =>
+          recordWrites.deleteRecord(serviceCall(context, `${stem}.delete`), entity.id, input.id),
+      })
+    );
+  }
+  return found;
+}
+
 /** The `record.*` capabilities this caller is offered right now, entity by entity. */
 export async function recordCapabilitiesFor(actor: SessionUser): Promise<AnyCapability[]> {
   if (!isPermitted({ permission: RECORD_PERMISSION }, actor)) return [];
 
-  const offered = await records.offeredEntities(actor, await usableDataSourceIds(actor));
-  return offered.flatMap(capabilitiesOf);
+  const dataSourceIds = await usableDataSourceIds(actor);
+  const offered = await records.offeredEntities(actor, dataSourceIds);
+  const capabilities = offered.flatMap(capabilitiesOf);
+
+  for (const { entity, operations } of await recordWrites.writableEntities(actor, dataSourceIds)) {
+    const dictionary = await loadEntityDictionary(entity.id);
+    if (dictionary) capabilities.push(...writeCapabilitiesOf(entity, operations, dictionary));
+  }
+  return capabilities;
 }
