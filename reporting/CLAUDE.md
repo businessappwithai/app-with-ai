@@ -589,6 +589,10 @@ never fired, and the only two creators (assistant actions) posted a body the rou
   that executes SQL gates on `validateQueryAccess`" rule did not reach, because they have no session.
   A creator who has since lost a table, or been deactivated, gets a failed execution and no file. Do not
   run stored SQL in a worker without it.
+- **Agent tasks:** over MCP, `job.runNow`, `report.export` and `query.export` start a `job_executions` row
+  (`src/lib/services/tasks.ts`, `execution_metadata.trigger = "task"`, `scheduled_for = "task:<id>"`) and
+  `tasks/get` reads it. Permission and `decideQueryRun` are checked before the row is written; at most
+  four active tasks per caller; a queued row over 10 minutes or a running one over 1 hour reads as failed.
 - **Results:** `GET /api/jobs/:executionId/result` serves the file to the job's owner or an
   administrator only, and only from inside `JOB_OUTPUT_DIR` (`output-dir.ts`; the stored path is a text
   column, so it is checked, not trusted). There is no Cancel: an in-process run cannot be interrupted.

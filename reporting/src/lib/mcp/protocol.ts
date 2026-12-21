@@ -26,6 +26,7 @@ import type { DispatchOptions, DispatchOutcome, InputIssue } from "@/lib/agent/d
 import type { CapabilityDescription, JsonSchema } from "@/lib/agent/json-schema";
 import type { AnyCapability, CapabilityContext } from "@/lib/agent/types";
 import { classify, ServerFunctionError } from "@/lib/errors/app-error";
+import { POLL_INTERVAL_MS, type TaskView } from "@/lib/services/tasks";
 import {
   isValidIdempotencyKey,
   payloadHash,
@@ -64,6 +65,8 @@ export interface McpDeps {
   ): Promise<DispatchOutcome>;
   nonces: NonceStore;
   idempotency: IdempotencyStore;
+  /** A task by its handle, for the caller who started it. Throws `NOT_FOUND` for any other. */
+  getTask(caller: SessionUser, taskId: string): Promise<TaskView>;
   now(): number;
 }
 
@@ -149,7 +152,42 @@ function toolFailure(code: string, message: string, details?: unknown) {
   };
 }
 
+function isTaskView(value: unknown): value is TaskView {
+  return (
+    isRecord(value) && typeof value.taskId === "string" && typeof value.status === "string"
+  );
+}
+
+/** A task as the Tasks extension describes it: the call's answer, and `tasks/get`'s. */
+export function taskEnvelope(task: TaskView) {
+  const finished = task.status === "completed" || task.status === "failed";
+  return {
+    resultType: "task" as const,
+    task: {
+      taskId: task.taskId,
+      status: task.status,
+      statusMessage: task.statusMessage,
+      createdAt: task.createdAt,
+      startedAt: task.startedAt,
+      completedAt: task.completedAt,
+      pollIntervalMs: POLL_INTERVAL_MS,
+    },
+    content: [{ type: "text", text: task.statusMessage }],
+    ...(finished && {
+      structuredContent: {
+        jobId: task.jobId,
+        rowCount: task.rowCount,
+        durationMs: task.durationMs,
+        hasResult: task.hasResult,
+        resultPath: task.resultPath,
+      },
+    }),
+  };
+}
+
 function completed(capability: AnyCapability, result: unknown) {
+  // A long-running capability answers with the handle of the work it started, not its result.
+  if (capability.longRunning && isTaskView(result)) return taskEnvelope(result);
   const structured = isRecord(result) ? result : { result };
   return {
     resultType: "complete" as const,
@@ -515,11 +553,31 @@ async function answerRefusal(
   );
 }
 
+async function getTaskStatus(
+  id: RpcId,
+  params: Record<string, unknown>,
+  request: McpRequest,
+  deps: McpDeps
+): Promise<McpResponse> {
+  if (typeof params.taskId !== "string" || params.taskId === "") {
+    return rpcError(id, RPC.invalidParams, "Missing required parameter: taskId");
+  }
+  try {
+    return rpcResult(id, taskEnvelope(await deps.getTask(request.caller, params.taskId)));
+  } catch (error) {
+    // A task that does not exist and one that belongs to someone else are answered alike.
+    if (error instanceof ServerFunctionError && classify(error).status === 404) {
+      return rpcError(id, RPC.invalidParams, "No such task");
+    }
+    throw error;
+  }
+}
+
 function discover(id: RpcId) {
   return rpcResult(id, {
     protocolVersion: PROTOCOL_VERSION,
     supportedVersions: [PROTOCOL_VERSION],
-    capabilities: { tools: {} },
+    capabilities: { tools: {}, tasks: {} },
     serverInfo: { name: SERVER_NAME, version: SERVER_VERSION },
     instructions: INSTRUCTIONS,
   });
@@ -553,6 +611,10 @@ export async function handleMcp(request: McpRequest, deps: McpDeps): Promise<Mcp
       return listTools(id, params, request, deps);
     case "tools/call":
       return callTool(id, params, request, deps);
+    case "tasks/get":
+      return getTaskStatus(id, params, request, deps);
+    case "tasks/cancel":
+      return rpcError(id, RPC.methodNotFound, "Cancelling a task is not offered: a run cannot be interrupted");
     default:
       return rpcError(id, RPC.methodNotFound, `Method not found: ${body.method}`);
   }

@@ -3,6 +3,7 @@
 import { dispatch } from "@/lib/agent/dispatch";
 import { describeCapability } from "@/lib/agent/json-schema";
 import { listCapabilities } from "@/lib/agent/registry";
+import { getTask } from "@/lib/services/tasks";
 import { databaseIdempotencyStore } from "./idempotency";
 import type { McpDeps } from "./protocol";
 import { limitFromEnv, RateLimiter } from "./rate-limit";
@@ -16,6 +17,7 @@ export function realMcpDeps(secret: string): McpDeps {
     dispatch,
     nonces: databaseNonceStore,
     idempotency: databaseIdempotencyStore,
+    getTask: (caller, taskId) => getTask({ actor: caller, origin: { surface: "mcp", capability: "tasks.get" } }, taskId),
     now: () => Date.now(),
   };
 }

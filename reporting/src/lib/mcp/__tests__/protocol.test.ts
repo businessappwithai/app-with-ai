@@ -23,6 +23,7 @@ import {
 import type { DispatchOptions, DispatchOutcome } from "@/lib/agent/dispatch";
 import type { SessionUser } from "@/lib/auth/session";
 import { appError } from "@/lib/errors/app-error";
+import type { TaskView } from "@/lib/services/tasks";
 import {
   type ClaimOutcome,
   type IdempotencyRequest,
@@ -46,7 +47,30 @@ let now = 1_800_000_000_000;
 interface Handled {
   created: Array<{ name: string; kind: string }>;
   deleted: string[];
+  exports: string[];
   contexts: CapabilityContext[];
+}
+
+/** The tasks the stand-in service knows, by handle, with the caller each belongs to. */
+const tasks = new Map<string, { owner: string; view: TaskView }>();
+
+function startedTask(taskId: string, owner: string): TaskView {
+  const view: TaskView = {
+    taskId,
+    capability: "widget.export",
+    status: "queued",
+    statusMessage: "Waiting to start.",
+    jobId: "job-1",
+    createdAt: "2026-12-21T10:00:00.000Z",
+    startedAt: null,
+    completedAt: null,
+    rowCount: null,
+    durationMs: null,
+    hasResult: false,
+    resultPath: null,
+  };
+  tasks.set(taskId, { owner, view });
+  return view;
 }
 let handled: Handled;
 let failNext: Error | undefined;
@@ -88,6 +112,21 @@ function makeCapabilities(): AnyCapability[] {
         }
         handled.created.push({ name: input.name, kind: input.kind });
         return { id: `w${handled.created.length}` };
+      },
+    }),
+    defineCapability({
+      name: "widget.export",
+      title: "Export widgets",
+      description: "Export the widgets to a file; takes a while.",
+      input: z.object({ format: z.enum(["csv", "xlsx"]).default("csv") }).strict(),
+      permission: { resource: "report", actions: ["create"] },
+      effect: "write",
+      confirm: false,
+      longRunning: true,
+      handler: async (input, context) => {
+        handled.contexts.push(context);
+        handled.exports.push(input.format);
+        return startedTask(`task-${handled.exports.length}`, context.actor.id);
       },
     }),
     defineCapability({
@@ -197,6 +236,11 @@ function deps(): McpDeps {
     dispatch: stubDispatch,
     nonces,
     idempotency,
+    getTask: async (caller, taskId) => {
+      const task = tasks.get(taskId);
+      if (!task || task.owner !== caller.id) throw appError("NOT_FOUND", { message: "No such task" });
+      return task.view;
+    },
     now: () => now,
   };
 }
@@ -228,7 +272,8 @@ const call = (name: string, args: unknown, caller: SessionUser = administrator, 
   rpc("tools/call", { name, arguments: args }, caller, { header });
 
 beforeEach(() => {
-  handled = { created: [], deleted: [], contexts: [] };
+  handled = { created: [], deleted: [], exports: [], contexts: [] };
+  tasks.clear();
   failNext = undefined;
   nonces = new MemoryNonces();
   idempotency = new MemoryIdempotency();
@@ -278,7 +323,7 @@ describe("tools/list", () => {
     const viewerTools = (await rpc("tools/list", {}, viewer)).body.result.tools.map(
       (tool: { name: string }) => tool.name
     );
-    expect(adminTools).toEqual(["widget_list", "widget_create", "widget_delete"]);
+    expect(adminTools).toEqual(["widget_list", "widget_create", "widget_export", "widget_delete"]);
     expect(viewerTools).toEqual(["widget_list"]);
   });
 
@@ -658,3 +703,84 @@ describe("path helpers", () => {
 function defineCaller(id: string): SessionUser {
   return { id, email: `${id}@platform.invalid`, name: id, roles: ["Viewer"], permissions: ["report:view"] };
 }
+
+describe("tasks", () => {
+  test("discover says the server offers tasks", async () => {
+    const { body } = await rpc("server/discover", undefined);
+    expect(body.result.capabilities.tasks).toEqual({});
+  });
+
+  test("a long-running tool answers at once with a handle, not a result", async () => {
+    const { body } = await call("widget_export", { format: "xlsx" });
+    expect(body.result.resultType).toBe("task");
+    expect(body.result.task.taskId).toBe("task-1");
+    expect(body.result.task.status).toBe("queued");
+    expect(body.result.task.pollIntervalMs).toBeGreaterThan(0);
+    expect(body.result.structuredContent).toBeUndefined();
+    expect(handled.exports).toEqual(["xlsx"]);
+  });
+
+  test("the tool's annotation says it is long running", async () => {
+    const tools = (await rpc("tools/list", {})).body.result.tools as Array<any>;
+    expect(tools.find((tool) => tool.name === "widget_export")._meta.longRunning).toBe(true);
+    expect(tools.find((tool) => tool.name === "widget_create")._meta.longRunning).toBe(false);
+  });
+
+  test("a retry with the same idempotency key returns the same handle and starts nothing", async () => {
+    const first = (await call("widget_export", {}, administrator, "export-1")).body.result;
+    const retry = (await call("widget_export", {}, administrator, "export-1")).body.result;
+    expect(retry.task.taskId).toBe(first.task.taskId);
+    expect(retry._meta).toEqual({ idempotentReplay: true });
+    expect(handled.exports).toHaveLength(1);
+  });
+
+  test("tasks/get reports the state, and a finished task carries its result", async () => {
+    const started = (await call("widget_export", {})).body.result;
+    const queued = (await rpc("tasks/get", { taskId: started.task.taskId })).body.result;
+    expect(queued.resultType).toBe("task");
+    expect(queued.task.status).toBe("queued");
+    expect(queued.structuredContent).toBeUndefined();
+
+    const entry = tasks.get(started.task.taskId);
+    if (!entry) throw new Error("task missing");
+    Object.assign(entry.view, {
+      status: "completed",
+      statusMessage: "Done.",
+      completedAt: "2026-12-21T10:00:05.000Z",
+      rowCount: 42,
+      durationMs: 1500,
+      hasResult: true,
+      resultPath: `/api/jobs/${started.task.taskId}/result`,
+    });
+    const done = (await rpc("tasks/get", { taskId: started.task.taskId })).body.result;
+    expect(done.task.status).toBe("completed");
+    expect(done.structuredContent).toEqual({
+      jobId: "job-1",
+      rowCount: 42,
+      durationMs: 1500,
+      hasResult: true,
+      resultPath: `/api/jobs/${started.task.taskId}/result`,
+    });
+  });
+
+  test("a task that belongs to someone else, and one that does not exist, are answered alike", async () => {
+    const started = (await call("widget_export", {})).body.result;
+    const stranger: SessionUser = { ...administrator, id: "someone-else" };
+    const foreign = (await rpc("tasks/get", { taskId: started.task.taskId }, stranger)).body;
+    const missing = (await rpc("tasks/get", { taskId: "no-such-task" }, stranger)).body;
+    expect(foreign.error.code).toBe(-32602);
+    expect(foreign.error).toEqual(missing.error);
+  });
+
+  test("tasks/get needs a taskId, and cancelling is not offered", async () => {
+    expect((await rpc("tasks/get", {})).body.error.code).toBe(-32602);
+    const cancel = (await rpc("tasks/cancel", { taskId: "task-1" })).body.error;
+    expect(cancel.code).toBe(-32601);
+    expect(cancel.message).toContain("not offered");
+  });
+
+  test("a read tool never answers with a task, even if its result looks like one", async () => {
+    const { body } = await call("widget_list", {});
+    expect(body.result.resultType).toBe("complete");
+  });
+});

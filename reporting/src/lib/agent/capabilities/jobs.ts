@@ -1,3 +1,4 @@
+import * as tasks from "@/lib/services/tasks";
 import { z } from "zod/v4";
 import { isValidCron } from "@/lib/jobs/cron";
 import { JOB_FORMATS, JOB_TYPES } from "@/lib/jobs/job-vocabulary";
@@ -64,5 +65,19 @@ export const jobCapabilities = [
     longRunning: false,
     handler: (input, context) =>
       jobs.listJobExecutions(serviceCall(context, "job.executions"), input.id),
+  }),
+
+  defineCapability({
+    name: "job.runNow",
+    title: "Run a job now",
+    description:
+      "Start a job definition immediately, as its owner, and return a task handle. The run takes longer than a request should wait: ask `tasks/get` with the handle until it is completed or failed. The caller must own the job (an administrator may run any), and at most four tasks may be waiting or running at once.",
+    input: z.strictObject({ id: rowId("job") }),
+    permission: { resource: "job", actions: jobs.JOB_CREATE_ACTIONS },
+    ownership: "owner-or-admin",
+    effect: "write",
+    confirm: true,
+    longRunning: true,
+    handler: (input, context) => tasks.runJobNow(serviceCall(context, "job.runNow"), input.id),
   }),
 ];

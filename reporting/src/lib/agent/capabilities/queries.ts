@@ -1,3 +1,6 @@
+import { JOB_CREATE_ACTIONS } from "@/lib/services/jobs";
+import * as tasks from "@/lib/services/tasks";
+import { JOB_FORMATS } from "@/lib/jobs/job-vocabulary";
 import { z } from "zod/v4";
 import * as queries from "@/lib/services/queries";
 import { usableDataSourceIds } from "../caller-enums";
@@ -69,5 +72,26 @@ export const queryCapabilities = [
     longRunning: false,
     handler: (input, context) =>
       queries.runSavedQuery(serviceCall(context, "query.run"), input.id),
+  }),
+
+  defineCapability({
+    name: "query.export",
+    title: "Export a saved query to a file",
+    description:
+      "Export a saved query's rows to a csv, xlsx or pdf file and return a task handle. The file is made as the caller, who must be able to read every table the query names; ask `tasks/get` with the handle until it is completed, then download the file from the path it gives.",
+    input: z.strictObject({
+      id: rowId("saved query"),
+      format: z.enum(JOB_FORMATS).default("csv").describe("The file's format."),
+    }),
+    permission: { resource: "job", actions: JOB_CREATE_ACTIONS },
+    effect: "write",
+    confirm: true,
+    longRunning: true,
+    handler: (input, context) =>
+      tasks.startExport(serviceCall(context, "query.export"), {
+        kind: "export",
+        targetId: input.id,
+        format: input.format,
+      }),
   }),
 ];

@@ -1,3 +1,6 @@
+import { JOB_CREATE_ACTIONS } from "@/lib/services/jobs";
+import * as tasks from "@/lib/services/tasks";
+import { JOB_FORMATS } from "@/lib/jobs/job-vocabulary";
 import { z } from "zod/v4";
 import * as reports from "@/lib/services/reports";
 import { defineCapability } from "../types";
@@ -101,5 +104,26 @@ export const reportCapabilities = [
       await reports.deleteReport(serviceCall(context, "report.delete"), input.id);
       return { id: input.id, deleted: true };
     },
+  }),
+
+  defineCapability({
+    name: "report.export",
+    title: "Export a report to a file",
+    description:
+      "Render a report to a csv, xlsx or pdf file and return a task handle. The file is made as the caller, who must be able to run the report's query now; ask `tasks/get` with the handle until it is completed, then download the file from the path it gives.",
+    input: z.strictObject({
+      id: rowId("report"),
+      format: z.enum(JOB_FORMATS).default("csv").describe("The file's format."),
+    }),
+    permission: { resource: "job", actions: JOB_CREATE_ACTIONS },
+    effect: "write",
+    confirm: true,
+    longRunning: true,
+    handler: (input, context) =>
+      tasks.startExport(serviceCall(context, "report.export"), {
+        kind: "report",
+        targetId: input.id,
+        format: input.format,
+      }),
   }),
 ];

@@ -1,6 +1,6 @@
 # The agent interface for the Enterprise Reporting platform
 
-**Status:** architecture proposal; phases P1, P1b and P2 implemented (§12.1 to §12.3) · **Scope:** `reporting/`, and how a generated
+**Status:** architecture proposal; phases P1, P1b, P2 and P3 implemented (§12.1 to §12.4) · **Scope:** `reporting/`, and how a generated
 project turns it on · **Date:** 2026-12-20
 
 This document sets out how to give the Enterprise Reporting platform the agent-facing interface that
@@ -513,18 +513,19 @@ sequenceDiagram
 
 ### 6.5 Tasks extension for long-running capabilities
 
-For `longRunning` capabilities (`report.export`, `query.run`, `question.ask`, `job.runNow`, and
-ingestion runs in §9):
+For `longRunning` capabilities (`report.export`, `query.export`, `job.runNow`; `question.ask` and
+ingestion runs in §9 are not built yet):
 
 - `tools/call` answers immediately with a task handle. The handle **is** a `job_executions.id`, written
   with the claim-once insert the runner already uses. There is no second task store.
-- `tasks/get` reads that row: `status` (`queued`, `running`, `input_required`, `completed`, `failed`),
-  progress, and on completion the result: a row count plus a result handle that
-  `GET /api/jobs/:executionId/result` serves to the owner only, as today.
+- `tasks/get` reads that row: `status` (`queued`, `running`, `completed`, `failed`; `input_required`
+  arrives with P5), and on completion the result: a row count plus a result handle that
+  `GET /api/jobs/:executionId/result` serves to the owner (or an administrator) only, as today.
 - `tasks/update` delivers `inputResponses` to a task paused in `input_required`. The ingestion review
-  queue uses this (§9.5).
+  queue uses this (§9.5). Not offered before P5.
 - Cancelling is not offered. The current runner cannot interrupt an in-process run, and
-  `reporting/CLAUDE.md` already records this. It becomes possible when the work runs under Trigger.dev.
+  `reporting/CLAUDE.md` already records this. `tasks/cancel` answers `-32601` saying so. It becomes
+  possible when the work runs under Trigger.dev.
 
 ### 6.6 Idempotency
 
@@ -897,10 +898,64 @@ tools, because entity access comes from `ds_user_roles`.
 - The confirmation text is generic: the capability's title, whether it changes or removes data, and the
   arguments (truncated). Per-capability wording is not written.
 - No CORS handling. The callers are agents and the gateway's own pages, not browsers on another origin.
-- Tasks stay P3: no capability is `longRunning` yet.
+- Tasks were P3 and are delivered in §12.4.
 - The shared conformance probes against the generated application's `/api/mcp` are not run. The
   generated `/api/mcp` has the gaps listed in §2.2, so the probes have to be written for the subset both
   servers honour; that belongs with P6.
+
+### 12.4 P3 — delivered
+
+Tasks over `job_executions`. The service is `src/lib/services/tasks.ts`; the protocol side is
+`tasks/get` in `src/lib/mcp/protocol.ts`; `src/lib/mcp/request-auth.ts` lets the result route accept an
+agent's bearer key as well as a session cookie.
+
+| Capability | What starts |
+|---|---|
+| `job.runNow` | An existing job definition, run now in the job's own format |
+| `report.export` | A one-off inactive job definition for the report (`csv`, `xlsx` or `pdf`), then a run of it |
+| `query.export` | The same, for a saved query |
+
+All three are `longRunning`, `effect: write` and `confirm: true` (the registry requires confirmation of
+anything that is not a read). Calling one answers `resultType: "task"` with `taskId`, `status`,
+`createdAt`, `pollIntervalMs`; `tasks/get` answers the same envelope, and once finished adds
+`structuredContent` with `jobId`, `rowCount`, `durationMs`, `hasResult` and `resultPath`.
+
+How it holds to the "done when":
+
+- **Claim once.** The row is inserted with `scheduled_for = "task:<id>"` against the unique index on
+  `(job_definition_id, scheduled_for)`, so a task is one row and one run. The scheduled-job poller keys
+  its claims on a minute, so it cannot pick up a task row.
+- **Access is checked before a row exists.** Permission (`job:create` or `job:execute`, plus
+  `report:view` / `query:view`) and `decideQueryRun` on the target's SQL run as the definition's owner
+  first; a refusal writes nothing. The workers re-check at run time (`refuseJobQuery`), as for every job.
+- **Ownership.** The owner is stored in the execution's metadata. `tasks/get` answers the owner or an
+  administrator; anyone else gets the same `-32602 "No such task"` as for an id that does not exist.
+- **Limits.** At most four active tasks per caller (`RATE_LIMITED`). A task queued over ten minutes or
+  running over an hour is reported `failed` ("interrupted"), because the work is in-process and a
+  restart loses it.
+
+**Verified live** on the CRM model, on PostgreSQL, as an agent with the Sales Manager role plus
+`job:execute`, `job:view` and `query:view`:
+
+- `report_export` (csv): confirmation, then a queued handle, then `completed` with 4 rows; the file
+  downloads with the agent's key (200, `text/csv`) and answers 401 with no credentials.
+- `query_export` (xlsx): completed, 1 row, 6 549 bytes, correct spreadsheet content type.
+- Repeating the final leg with the same `Idempotency-Key` returned the same task id, marked
+  `idempotentReplay`, and started nothing.
+- `job_schedule` then `job_runNow`: completed; the job's executions list shows one run with trigger `task`.
+- A second agent asking for the first's task gets the same `-32602` as for a missing id and `403` on
+  the file; an administrator can read it; `tasks/cancel` answers `-32601`.
+
+**Deviations from §6.5, stated plainly.**
+
+- Natural-language question tasks are not built. There is no `question.ask` capability yet and it needs
+  the local model endpoint.
+- Tasks run in-process. A lost process shows as a stale task reported `failed`, not as a resumed run.
+- Wire names (`resultType: "task"`, `tasks/get`, the status values) follow this document and are not yet
+  checked against the published text (open point 1).
+- Each export creates an inactive job definition. They are not cleaned up yet.
+- `tasks/update` and `tasks/list` are not offered.
+- Exports need `job:create` or `job:execute`, which the seeded Sales Manager role does not hold.
 
 ---
 
@@ -936,7 +991,7 @@ document.
    `inputRequest` the field's real schema (from `metadataToJsonSchema`).
 3. **Secret fallback.** Remove `"mcp-state-dev-only"` and refuse to boot the module without a secret.
 4. **WebMCP auto-submit.** Fill only, and let the person press Save.
-5. **Tasks and idempotency.** These are not implemented. The design in §6.5 and §6.6 applies unchanged
+5. **Tasks and idempotency.** Not implemented in the generator's templates. The design in §6.5 and §6.6 applies unchanged
    with `sys_workflow_runs` / `sys_trigger_runs` as the task store.
 6. **Actor on transitions.** `handleTransition` records the actor's name as `"MCP Agent"`. Use the
    user's own name so `sys_record_transitions` reads correctly.
