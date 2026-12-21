@@ -1,0 +1,135 @@
+diff --git a/app/src/lib/copilot/provider.tsx b/app/src/lib/copilot/provider.tsx
+index 91b1533..8197c6a 100644
+--- a/app/src/lib/copilot/provider.tsx
++++ b/app/src/lib/copilot/provider.tsx
+@@ -1,4 +1,5 @@
+ import { CopilotKitProvider } from "@copilotkit/react-core/v2";
++import { AppWithAiTools } from "@/appwithai/tools";
+ import {
+   deviceTimeZone,
+   PERSON_TIME_ZONE_PROP,
+@@ -111,7 +112,8 @@ export function CopilotProvider({ children }: { children: ReactNode }) {
+           `bot-creator` skill, so most runs are not offered these four tools at all.
+         */}
+         <BotTools />
+-        {children}
++        {/* AppWithAI: the assistant's own tools, and the pages they open. */}
++        <AppWithAiTools>{children}</AppWithAiTools>
+       </ActiveBotProvider>
+     </CopilotKitProvider>
+   );
+diff --git a/app/src/lib/navigation.ts b/app/src/lib/navigation.ts
+index 6511491..434baea 100644
+--- a/app/src/lib/navigation.ts
++++ b/app/src/lib/navigation.ts
+@@ -7,6 +7,7 @@ import {
+   IconSitemap,
+   IconUsersGroup,
+ } from "@tabler/icons-react";
++import { inScopeNavigation } from "@/appwithai/scope";
+ import { useQuery } from "@tanstack/react-query";
+ import { OpenBotLogo } from "@/components/edition/openbot-logo";
+ import { currentUserQueryOptions } from "@/lib/auth/queries";
+@@ -180,7 +181,8 @@ export function navigationFor(
+   role: string | undefined,
+   edition: "team" | "personal" = "team",
+ ): readonly NavigationItem[] {
+-  const offered = NAVIGATION.filter(
++  // AppWithAI: only what is about the application and its reports (appwithai/scope.ts).
++  const offered = NAVIGATION.filter(inScopeNavigation).filter(
+     (item) =>
+       item.kind === "dialog" || !item.memoryOnly || offersMemory({ edition }),
+   )
+diff --git a/app/src/main.tsx b/app/src/main.tsx
+index 01c04a2..2fcb155 100644
+--- a/app/src/main.tsx
++++ b/app/src/main.tsx
+@@ -1,3 +1,5 @@
++// AppWithAI: first, so every request below is moved under the base path.
++import "./appwithai/boot";
+ import { QueryClientProvider } from "@tanstack/react-query";
+ import { RouterProvider } from "@tanstack/react-router";
+ import { StrictMode } from "react";
+diff --git a/app/src/router.tsx b/app/src/router.tsx
+index 3e30e90..188bdc2 100644
+--- a/app/src/router.tsx
++++ b/app/src/router.tsx
+@@ -6,6 +6,8 @@ import { routeTree } from "./routeTree.gen";
+ 
+ export const router = createRouter({
+   routeTree,
++  // AppWithAI: the prefix this build is served under (intelligence/openbot-app).
++  basepath: import.meta.env.BASE_URL.replace(/\/+$/, "") || "/",
+   context: {} as RouterContext,
+   /*
+    * The router's own search parsing, minus the numbers it cannot render back: see
+diff --git a/app/src/routes/_authed.tsx b/app/src/routes/_authed.tsx
+index c35e9d0..78f2eba 100644
+--- a/app/src/routes/_authed.tsx
++++ b/app/src/routes/_authed.tsx
+@@ -1,4 +1,5 @@
+ import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
++import { inScopePath } from "@/appwithai/scope";
+ import type { ReactNode } from "react";
+ import { BotLookProvider } from "../components/agents/bot-look";
+ import { OpenFromApp } from "../components/desktop/open-from-app";
+@@ -40,6 +41,8 @@ export const Route = createFileRoute("/_authed")({
+       }
+       throw redirect({ to: "/sign" });
+     }
++    // AppWithAI: every other address leads away from the application and its reports.
++    if (!inScopePath(location.pathname)) throw redirect({ to: "/" });
+     /*
+      * Somebody who has not finished onboarding goes there and nowhere else. Here rather than in
+      * `_app`, so admin and settings are behind the same gate; checked against the destination so
+diff --git a/app/src/routes/_authed/_app/index.tsx b/app/src/routes/_authed/_app/index.tsx
+index f549ad9..14af84c 100644
+--- a/app/src/routes/_authed/_app/index.tsx
++++ b/app/src/routes/_authed/_app/index.tsx
+@@ -391,7 +391,8 @@ function RouteComponent() {
+          * somebody shared another Bot, so the rest are one "All Bots" away. Every state below
+          * reserves the same two rows, so the composer above it does not move when the list settles.
+          */}
+-        <div className="mt-10 w-full max-w-2xl">
++        {/* AppWithAI: one assistant, so no Bots to explore. */}
++        <div className="mt-10 w-full max-w-2xl" hidden>
+           {loading || capabilities.isPending ? (
+             <>
+               <h2 className="font-semibold text-base">Explore Bots</h2>
+diff --git a/app/src/routes/sign.tsx b/app/src/routes/sign.tsx
+index e369b68..c8df6c3 100644
+--- a/app/src/routes/sign.tsx
++++ b/app/src/routes/sign.tsx
+@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
+ import { createFileRoute, redirect } from "@tanstack/react-router";
+ import { motion, useReducedMotion } from "motion/react";
+ import { useState } from "react";
++import { PasswordSignIn } from "@/appwithai/password-sign-in";
+ import AgentOrb from "@/components/agents/orb/agent-orb";
+ import { ProviderLogo } from "@/components/auth/provider-logo";
+ import { Button } from "@/components/ui/button";
+@@ -210,9 +211,8 @@ function SignScreen() {
+           {providers.length > 0 && !options?.ssoRequired ? (
+             providerButtons
+           ) : options?.sso || options?.ssoRequired ? null : (
+-            <p className="text-center text-sm text-muted-foreground">
+-              Sign-in isn't set up yet. An admin has to set it up first.
+-            </p>
++            // AppWithAI: the application's own account (intelligence/openbot-app).
++            <PasswordSignIn />
+           )}
+           {/*
+            * The way in for a company that runs its own identity provider.
+diff --git a/app/vite.config.ts b/app/vite.config.ts
+index 51ebed7..c0730f3 100644
+--- a/app/vite.config.ts
++++ b/app/vite.config.ts
+@@ -221,6 +221,8 @@ export const routeBuildRollupOutputOptions = {
+ };
+ 
+ export default defineConfig({
++  // AppWithAI: served under a prefix of another application's origin (intelligence/openbot-app).
++  base: process.env.OPENBOT_BASE ?? "/",
+   plugins: [
+     thisMachineOnly(loadEnv("", path.resolve(__dirname, ".."), "")),
+     announceServerPort(apiPort.port),

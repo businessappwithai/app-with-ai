@@ -7,7 +7,7 @@
  *   CHROMIUM_PATH=… bun e2e/generated-switches.e2e.ts
  */
 import type { Page } from "playwright";
-import { ask, base, BAD, createRun, launch, newContext, sessionCookie, signInViaApi, signInViaChat } from "./lib";
+import { ask, askBox, BAD, base, createRun, launch, newContext, opened, sessionCookie, shownFrame, signInViaApi, signInViaChat } from "./lib";
 
 const AGENT = { email: process.env.ROLE_EMAIL ?? "support.agent@my-app.example.com", password: process.env.ROLE_PASSWORD ?? "admin123" };
 const ADMIN = { email: process.env.ADMIN_EMAIL ?? "admin@admin.com", password: process.env.ADMIN_PASSWORD ?? "admin123" };
@@ -53,7 +53,7 @@ try {
     await signInViaApi(agent, AGENT.email, AGENT.password);
     await agent.goto(`${base}/bus_account`);
     await agent.waitForURL(/\/chat\//, { timeout: 60000 });
-    await agent.getByPlaceholder("Ask for a record, a page or a report…").waitFor({ timeout: 30000 });
+    await askBox(agent).waitFor({ timeout: 30000 });
   });
   await run.step(agent, "the application's API refuses that person a direct call (403 CHAT_ONLY), while the administrator is exempt", "s03-direct-refused", async () => {
     // Without the embed cookie and the bridge header: what a script or another browser tab would send.
@@ -64,8 +64,8 @@ try {
   });
   await run.step(agent, "through the assistant the same person still works: the list opens in the frame", "s04-works-in-chat", async () => {
     await ask(agent, "Open the list of accounts.");
-    await agent.getByText("Opened: ").first().waitFor({ timeout: 240000 });
-    const frame = agent.frameLocator("iframe");
+    await opened(agent).waitFor({ timeout: 240000 });
+    const frame = shownFrame(agent);
     await frame.getByText(/account/i).first().waitFor({ timeout: 90000 });
     const text = (await frame.locator("body").innerText()).trim();
     for (const bad of BAD) if (text.includes(bad)) throw new Error(`the frame shows "${bad}"`);
@@ -87,7 +87,7 @@ try {
   });
   await run.step(agent, "a signed-in person who opens the chat is told it is switched off, and gets no tickets", "s07-switched-off", async () => {
     await agent.goto(`${base}/chat/`);
-    await agent.getByRole("heading", { name: "The assistant is switched off" }).waitFor({ timeout: 30000 });
+    await agent.getByRole("alert").filter({ hasText: "The assistant is switched off" }).waitFor({ timeout: 30000 });
     const ticket = await agent.request.post(`${base}/chat/api/tickets`, { data: { product: "app", kind: "page", object: "bus_account", title: "x" } });
     if (ticket.status() !== 403) throw new Error(`a ticket request answered ${ticket.status()} while switched off`);
   });

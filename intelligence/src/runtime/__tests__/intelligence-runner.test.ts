@@ -11,7 +11,7 @@ import { loadConfig } from "../../server/config";
 import { SECRET, startFakeApp, startFakeModel, startFakeReport } from "../../server/__tests__/fakes";
 import { MemoryTicketStore, TicketService } from "../../server/tickets";
 import type { Intelligence } from "../../interface/types";
-import { IntelligenceRunner } from "../intelligence-runner";
+import { IntelligenceRunner, RUN_FAILED_MESSAGE } from "../intelligence-runner";
 
 const app = startFakeApp();
 const report = startFakeReport();
@@ -129,4 +129,33 @@ describe("the Intelligence runner", () => {
     await runner.settle();
     expect(failures.length).toBe(1);
   });
+});
+
+describe("a run that fails", () => {
+  test("tells the person it could not answer, in a sentence of its own, never the model call's error", async () => {
+    const failing = startFakeModel([{ fail: 500 }]);
+    try {
+      const runner = new IntelligenceRunner(createMemoryIntelligence(), { retryDelaysMs: [] });
+      const handle = createAssistant({
+        config: loadConfig({
+          CHAT_BRIDGE_SECRET: SECRET,
+          APP_API_URL: `http://127.0.0.1:${app.port}`,
+          REPORT_URL: `http://127.0.0.1:${report.server.port}`,
+          AI_BASE_URL: `http://127.0.0.1:${failing.server.port}/v1`,
+          AI_MODEL: "fake",
+          PUBLIC_ORIGIN: "http://localhost",
+        }),
+        audit: new MemoryAuditLog(),
+        runner,
+        tickets: new TicketService(new MemoryTicketStore(), 60),
+      });
+      const text = await (await post(handle, "tok-agent", "/agent/default/run", ask("t-fails"))).text();
+      await runner.settle();
+      expect(text).toContain("RUN_ERROR");
+      expect(text).toContain(RUN_FAILED_MESSAGE);
+      expect(text).not.toMatch(/attempts|Internal Server Error|127\.0\.0\.1/i);
+    } finally {
+      failing.server.stop(true);
+    }
+  }, 30000);
 });

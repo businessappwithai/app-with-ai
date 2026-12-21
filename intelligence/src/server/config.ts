@@ -48,7 +48,7 @@ export interface AssistantConfig {
   /** The generated application's `assistant-skills/` folder, mounted read-only; null when there is none. */
   skillsDir: string | null;
   /** Requests per minute: by signed-in person, and by address when there is no session. 0 = off. */
-  rateLimits: { perUser: number; perAddress: number; modelPerUser: number };
+  rateLimits: { perUser: number; perAddress: number; modelPerUser: number; interfacePerUser: number };
   /**
    * The Buzz relay that keeps threads, finished runs and memory (intelligence.md). Null when it is
    * not configured, and the assistant keeps them in memory instead. All four are required together:
@@ -98,6 +98,10 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
       perUser: Number(env.CHAT_RATE_PER_USER ?? 240),
       perAddress: Number(env.CHAT_RATE_PER_ADDRESS ?? 60),
       modelPerUser: Number(env.CHAT_RATE_MODEL_PER_USER ?? 20),
+      // OpenBot's screens poll their own reads (the conversation list, the approvals inbox) every few
+      // seconds. Those are answered from this service's memory and reach no product, so they have a
+      // budget of their own and never use up the one a conversation turn needs.
+      interfacePerUser: Number(env.CHAT_RATE_INTERFACE_PER_USER ?? 1200),
     },
     buzz: buzzSettings(env),
   };

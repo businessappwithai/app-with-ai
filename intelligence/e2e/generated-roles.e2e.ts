@@ -7,7 +7,7 @@
  *
  * The Support Agent reads 5 of the CRM's 17 entities (`%%rbac`); Opportunity is not one of them.
  */
-import { ask, base, BAD, createRun, idle, launch, newContext, saidUnavailable, signInViaChat } from "./lib";
+import { ask, BAD, base, createRun, idle, launch, newContext, opened, saidUnavailable, shownFrame, signInViaChat, workspace } from "./lib";
 
 const EMAIL = process.env.ROLE_EMAIL ?? "support.agent@my-app.example.com";
 const PASSWORD = process.env.ROLE_PASSWORD ?? "admin123";
@@ -35,14 +35,14 @@ try {
   await run.step(page, "ask for opportunities: nothing opens, and the assistant says it is not available to this person", "r03-refused", async () => {
     await ask(page, "Open the list of opportunities.");
     await idle(page);
-    if ((await page.locator("iframe").count()) !== 0) throw new Error("a page opened for a role that may not read it");
-    const chat = await page.locator("body").innerText();
+    if ((await workspace(page).locator("iframe").count()) !== 0) throw new Error("a page opened for a role that may not read it");
+    const chat = await page.locator("main").innerText();
     if (!saidUnavailable(chat)) throw new Error("the assistant did not say it was unavailable");
   });
   await run.step(page, "ask for accounts: the real list opens in the frame for the same person", "r04-allowed", async () => {
     await ask(page, "Open the list of accounts.");
-    await page.getByText("Opened: ").first().waitFor({ timeout: 240000 });
-    const frame = page.frameLocator("iframe");
+    await opened(page).waitFor({ timeout: 240000 });
+    const frame = shownFrame(page);
     await frame.getByText(/account/i).first().waitFor({ timeout: 90000 });
     const text = (await frame.locator("body").innerText()).trim();
     for (const bad of BAD) if (text.includes(bad)) throw new Error(`the frame shows "${bad}"`);

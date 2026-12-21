@@ -5,7 +5,8 @@
  * Answering a missing one with the page (a 200) makes a stale page load HTML as a script and hides
  * the real error. Every other path is the single-page app's entry, never cached, framed by nothing.
  */
-import { existsSync, statSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { join, normalize, sep } from "node:path";
 
 /** Framing is for this origin's own pages only; nothing is cached that names a person. */
@@ -16,6 +17,30 @@ export const PAGE_HEADERS = {
   "x-frame-options": "DENY",
   "referrer-policy": "no-referrer",
 };
+
+/**
+ * The page's own inline scripts, allowed by their hashes and nothing else. OpenBot's `index.html`
+ * sets the theme before the first paint with one; `script-src 'self'` alone refuses it.
+ */
+export function inlineScriptHashes(html: string): string[] {
+  const hashes: string[] = [];
+  for (const match of html.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/g)) {
+    hashes.push(`'sha256-${createHash("sha256").update(match[1] ?? "").digest("base64")}'`);
+  }
+  return hashes;
+}
+
+export function pageHeaders(html: string): Record<string, string> {
+  const hashes = inlineScriptHashes(html);
+  if (hashes.length === 0) return PAGE_HEADERS;
+  return {
+    ...PAGE_HEADERS,
+    "content-security-policy": PAGE_HEADERS["content-security-policy"].replace(
+      "script-src 'self'",
+      `script-src 'self' ${hashes.join(" ")}`
+    ),
+  };
+}
 
 export function createClientServer(clientDir: string) {
   const assetsRoot = join(normalize(clientDir), "assets") + sep;
@@ -31,8 +56,9 @@ export function createClientServer(clientDir: string) {
     }
     const index = join(clientDir, "index.html");
     if (!existsSync(index)) return new Response("The client has not been built.", { status: 503 });
-    return new Response(Bun.file(index), {
-      headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", ...PAGE_HEADERS },
+    const html = readFileSync(index, "utf8");
+    return new Response(html, {
+      headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", ...pageHeaders(html) },
     });
   };
 }

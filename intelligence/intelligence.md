@@ -352,20 +352,33 @@ Not done: writes do not honour `Idempotency-Key` yet.
 Phase 7 showed that OpenBot's client chats over CopilotKit's local mode, so no Intelligence gateway is built. See
 `docs/phase-7-findings.md`.
 
-### 13. Our features in OpenBot's UI
+### 13. Our features in OpenBot's UI — done
 
-- `open_record`, `open_page` and `open_report` keep the ticket flow, shown as an OpenBot component that frames
-  `/chat/open/<ticket>`.
-- `propose_move` and `propose_update` appear in OpenBot's approvals view, and are confirmed through
-  `/api/actions/<id>/confirm` by the person.
-- Proposals move into `chatdb`, so they survive a restart and work across replicas.
+OpenBot's own app, not a copy: `scripts/build-openbot.ts` builds it at the pin with a 20-line patch
+(`openbot-app/overlay.patch`: base path, router basepath, our boot shim, our tool renderers in its
+CopilotKit provider, our sign-in form, the navigation filter, the signed-in gate, the hidden Explore
+Bots card) and our files in `openbot-app/appwithai/`.
 
-### 14. Cut-over
+- `open_record`, `open_page` and `open_report` keep the ticket flow: an "Opened: …" line, and the page
+  in a panel beside the conversation that frames `/chat/open/<ticket>`.
+- `propose_move`, `propose_update` and the new `propose_create` draw a card with Confirm and Decline in
+  the conversation, confirmed through `/api/actions/<id>/confirm` by the person. (OpenBot's approvals
+  view belongs to its Bot computers, which this deployment does not have.)
+- Stored turns are read from our store (`GET /api/copilotkit/threads/:id/messages`), not CopilotKit
+  Intelligence, which is not MIT-licensed and is not used.
+- Scope: one Bot, conversations and Memory only; every message is answered from the two products or
+  with one sentence saying the assistant only works with them.
+- Still open: proposals in `chatdb`, for a restart and more than one replica.
 
-- `/chat/` serves OpenBot's built app (`docker/openbot-app.Dockerfile`).
-- `src/client/` is deleted.
-- OpenBot's and Buzz's licences ship as a NOTICE.
-- Updated alongside: `README.md`, the repository's `CLAUDE.md`, `chat-smoke.sh` and the CI job.
+### 14. Cut-over — done
+
+- `/chat/` serves OpenBot's built app (`dist/client`, built by `bun run build`; the Dockerfile installs
+  git for it).
+- `src/client/`, `index.html` and `vite.config.ts` are deleted, and React, Vite and
+  `@copilotkit/react-core` are no longer this package's dependencies (OpenBot's own lockfile has them).
+- OpenBot's and CopilotKit's licences ship as `NOTICE`.
+- Updated alongside: `README.md`, the repository's `CLAUDE.md`, the E2E scripts (`e2e/`, now driving
+  OpenBot's screens, plus `generated-create.e2e.ts`).
 
 ## Rules that do not change
 

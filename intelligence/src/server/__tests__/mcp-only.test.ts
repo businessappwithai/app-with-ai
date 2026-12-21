@@ -28,6 +28,7 @@ import { SECRET, productRequests, startFakeApp, startFakeReport, writes } from "
 
 const root = resolve(import.meta.dir, "../../..");
 const sources = [...new Bun.Glob("src/**/*.{ts,tsx}").scanSync({ cwd: root })]
+  .concat([...new Bun.Glob("openbot-app/appwithai/**/*.{ts,tsx}").scanSync({ cwd: root })])
   .concat(["server.ts"])
   .filter((path) => !/(^|\/)__tests__\//.test(path) && !/\.test\.tsx?$/.test(path));
 
@@ -38,6 +39,7 @@ describe("the assistant reaches product data only through MCP", () => {
   test("there are sources to read (a glob that matched nothing would pass everything)", () => {
     expect(sources.length).toBeGreaterThan(20);
     expect(sources).toContain("src/server/products.ts");
+    expect(sources).toContain("openbot-app/appwithai/api.ts");
   });
 
   test("no source names a product's REST data route", () => {
@@ -59,12 +61,18 @@ describe("the assistant reaches product data only through MCP", () => {
       /\/api\/chat\/delegate/, // the reporting session's delegation
     ];
     const notProducts = new Set(["src/providers/buzz/relay.ts"]);
+    // The browser's own calls, from our files inside OpenBot: to this assistant, never a product.
+    const ownServer = /^`\$\{BASE\}\/(api\/(session|tickets|actions|auth)\b|open\/)/;
     const strays: string[] = [];
     for (const path of sources) {
       const text = readFileSync(join(root, path), "utf8");
       for (const match of text.matchAll(/\bfetch\(\s*([^,)]*)/g)) {
         const target = match[1]!.trim();
-        if (notProducts.has(path) || path.startsWith("src/client/")) continue;
+        if (notProducts.has(path)) continue;
+        if (path.startsWith("openbot-app/")) {
+          if (!ownServer.test(target)) strays.push(`${path}: fetch(${target}`);
+          continue;
+        }
         if (!allowed.some((pattern) => pattern.test(target))) {
           strays.push(`${relative(root, join(root, path))}: fetch(${target}`);
         }

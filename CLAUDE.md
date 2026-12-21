@@ -1148,6 +1148,27 @@ from the project. One origin at http://localhost:4080 — `/` the application, `
 **The front end's dev server peaks near 14 GB** and is killed on a 16 GB machine; run a production build
 (`cd frontend && bun run build && bun run start`) when anything else is running.
 
+**The assistant's web interface is CopilotKit's OpenBot app (MIT), built, not copied.** `bun run build` in
+`intelligence/` (`scripts/build-openbot.ts`) fetches OpenBot at the commit pinned in `deps.json` into the
+git-ignored `.checkouts/openbot`, applies `openbot-app/overlay.patch` (20 lines), adds our files from
+`openbot-app/appwithai/` (base-path shim, password sign-in, tool renderers, proposal card, ticketed page
+panel, scope), type-checks them against OpenBot's types with `bun check`, and builds into `dist/client` — so
+the build needs git and the network once, and the Dockerfile installs git. There is no `src/client/` and no
+React or Vite in the package's own manifest. Things to keep true:
+
+- **Every message stays with the two products.** One Bot; `scope.ts` hides Bots, Agents, Routines, Skills,
+  Connections, Settings, attachments, voice and computers and sends their addresses home; the system prompt
+  answers anything else with `OUT_OF_SCOPE_REPLY` and no tool call. Opening an OpenBot screen in the overlay
+  means adding its path to `PATHS_IN_SCOPE` (the home composer goes through `/start/<id>`, which is why it is there).
+- **No CopilotKit Intelligence** (not MIT): stored turns come from our store (`GET /api/copilotkit/threads/:id/messages`),
+  read marks are remembered per person (`markConversationRead`; without them OpenBot re-marked twice a second).
+- **A failed run says `RUN_FAILED_MESSAGE`**, never the model call's error: OpenBot prints a run error verbatim.
+- `propose_create` creates through the application's MCP `create_<entity>` after Confirm, like the other proposals.
+
+Held by `openbot-app/__tests__/` (the base-path rule, the scope lists, the patch applying at the pin),
+`src/openbot/__tests__/api.test.ts`, `src/server/__tests__/openbot-page.test.ts` and `mcp-only.test.ts` (which
+reads `openbot-app/appwithai/` too), and `e2e/client.e2e.ts` (offline) plus the live `e2e/generated*.e2e.ts`.
+
 ### The mobile app's side of a generated application — `--with-mobile`
 
 `appwithai generate … --with-mobile` (`GenerationSettings.mobile`; off by default, and off leaves the output

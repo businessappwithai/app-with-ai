@@ -28,7 +28,7 @@ import {
 import { ActionStore, execute } from "./actions";
 import type { Intelligence } from "../interface/types";
 import type { Server } from "bun";
-import { createOpenBotApi } from "../openbot/api";
+import { createOpenBotApi, DEPLOYMENT, PUBLIC_DEPLOYMENT_PATH } from "../openbot/api";
 import { CONVERSATION_EVENTS_PATH, createConversationEvents, type Connection } from "../openbot/events";
 import { createMemoryIntelligence } from "../providers/memory";
 import { IntelligenceRunner } from "../runtime/intelligence-runner";
@@ -264,7 +264,8 @@ export function createAssistant(deps: AssistantDeps) {
     if (path === "/healthz") return json({ ok: true });
 
     // Everything without a session — and sign-in attempts — is limited by network address.
-    if (path === "/switches" || path.startsWith("/open/") || path.startsWith("/api/auth/")) {
+    const publicDeployment = path === PUBLIC_DEPLOYMENT_PATH && request.method === "GET";
+    if (path === "/switches" || path.startsWith("/open/") || path.startsWith("/api/auth/") || publicDeployment) {
       const verdict = limiter.check(`ip:${clientAddress(request)}`, perMinute(config.rateLimits.perAddress));
       if (!verdict.ok) return tooMany(verdict.retryAfterSeconds);
     }
@@ -274,6 +275,9 @@ export function createAssistant(deps: AssistantDeps) {
       const known = await knownSwitches();
       return known ? json({ known: true, ...known }) : json({ known: false }, 503);
     }
+
+    // OpenBot's sign-in screen reads what the deployment offers before anybody has signed in.
+    if (publicDeployment) return json(DEPLOYMENT);
 
     if (path.startsWith("/api/auth/")) {
       return passAuthThrough(request, path.slice("/api/auth/".length), url.search);
@@ -315,7 +319,10 @@ export function createAssistant(deps: AssistantDeps) {
         const verdict = limiter.check(`ip:${clientAddress(request)}`, perMinute(config.rateLimits.perAddress));
         return verdict.ok ? json({ error: "Not signed in" }, 401) : tooMany(verdict.retryAfterSeconds);
       }
-      const user = limiter.check(`user:${caller.person.email}`, perMinute(config.rateLimits.perUser));
+      const interfaceRead = path.startsWith("/api/v2/") && (request.method === "GET" || request.method === "HEAD");
+      const user = interfaceRead
+        ? limiter.check(`interface:${caller.person.email}`, perMinute(config.rateLimits.interfacePerUser))
+        : limiter.check(`user:${caller.person.email}`, perMinute(config.rateLimits.perUser));
       if (!user.ok) return tooMany(user.retryAfterSeconds);
 
       if (path === "/api/session") {
@@ -358,7 +365,7 @@ export function createAssistant(deps: AssistantDeps) {
         }
         const action = actions.take(decision[1] as string, caller.person.email);
         if (!action) return json({ error: "That change is no longer waiting. Ask again." }, 404);
-        const target = `${action.change.object}:${action.change.id}`;
+        const target = action.change.kind === "create" ? `${action.change.object}:new` : `${action.change.object}:${action.change.id}`;
         if (decision[2] === "decline") {
           await audit.record({ user: caller.person.email, tool: `decline_${action.change.kind}`, target, outcome: "ok" }).catch(() => undefined);
           return json({ ok: true, message: "Declined." });
@@ -381,12 +388,26 @@ export function createAssistant(deps: AssistantDeps) {
       if (path.startsWith("/api/v2/")) {
         if (request.method !== "GET" && request.method !== "HEAD") {
           const origin = request.headers.get("origin");
-          const hasBody = request.method === "POST" || request.method === "PUT" || request.method === "PATCH";
+          // A body must be JSON; a write with none (`mark-read`) needs no content type.
+          const length = request.headers.get("content-length");
+          const hasBody = request.body !== null && length !== "0";
           if (origin !== config.publicOrigin || (hasBody && !request.headers.get("content-type")?.includes("application/json"))) {
             return json({ error: "Refused" }, 403);
           }
         }
         return openbot(request, path, caller.person);
+      }
+
+      // A conversation's earlier turns, which OpenBot's app reads when it opens one. Answered from
+      // this service's own store, the person's own threads only: CopilotKit's hosted thread store is
+      // not used here.
+      const stored = /^\/api\/copilotkit\/threads\/([^/]+)\/messages$/.exec(path);
+      if (stored && request.method === "GET") {
+        const threadId = decodeURIComponent(stored[1] as string);
+        const owner = caller.person.email.toLowerCase();
+        const thread = await intelligence.threads.get(owner, threadId);
+        if (!thread) return json({ error: "Not found" }, 404);
+        return json({ messages: await intelligence.threads.messages(owner, threadId) });
       }
 
       if (path.startsWith("/api/copilotkit")) {

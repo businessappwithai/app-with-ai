@@ -1,6 +1,10 @@
 # The assistant: the chat front door to the generated application and the
-# reporting platform. Built for its URL prefix; see vite.config.ts.
+# reporting platform. Its web interface is CopilotKit's OpenBot (MIT), fetched at
+# the commit pinned in deps.json, patched by openbot-app/ and built for the URL
+# prefix by scripts/build-openbot.ts, which needs git.
 FROM oven/bun:1.4.5 AS build
+RUN apt-get update && apt-get install -y --no-install-recommends git ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
 WORKDIR /srv
 COPY package.json bun.lock ./
 RUN bun install --frozen-lockfile --ignore-scripts
@@ -19,7 +23,7 @@ ENV NODE_ENV=production \
 COPY --from=build /srv/node_modules ./node_modules
 COPY --from=build /srv/dist ./dist
 COPY --from=build /srv/src ./src
-COPY --from=build /srv/server.ts /srv/package.json ./
+COPY --from=build /srv/server.ts /srv/package.json /srv/NOTICE ./
 ARG CHAT_BASE_PATH=/chat
 ENV CHAT_BASE_PATH=${CHAT_BASE_PATH}
 EXPOSE 4200

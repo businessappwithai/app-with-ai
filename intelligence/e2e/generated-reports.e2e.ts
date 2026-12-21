@@ -10,7 +10,7 @@
  * in 14 days" reads `bus_opportunity` and `bus_user`.
  */
 import type { Page } from "playwright";
-import { ask, base, BAD, createRun, idle, launch, newContext, saidUnavailable, signInViaChat } from "./lib";
+import { ask, BAD, base, createRun, idle, launch, newContext, opened, saidUnavailable, shownFrame, signInViaChat, workspace } from "./lib";
 
 const ADMIN = { email: process.env.ADMIN_EMAIL ?? "admin@admin.com", password: process.env.ADMIN_PASSWORD ?? "admin123" };
 const AGENT = { email: process.env.ROLE_EMAIL ?? "support.agent@my-app.example.com", password: process.env.ROLE_PASSWORD ?? "admin123" };
@@ -31,10 +31,10 @@ const rows = (page: Page, id: string) => page.request.get(`${base}/report/api/re
 
 async function openedReport(page: Page, title: string) {
   await ask(page, `Open the report called "${title}".`);
-  await page.getByText("Opened: ").first().waitFor({ timeout: 240000 });
-  const src = (await page.locator("iframe").first().getAttribute("src")) ?? "";
+  await opened(page).waitFor({ timeout: 240000 });
+  const src = (await workspace(page).locator("iframe").first().getAttribute("src")) ?? "";
   if (!/\/chat\/open\/[A-Za-z0-9_-]{20,}/.test(src)) throw new Error(`iframe src is not a ticket: ${src}`);
-  const frame = page.frameLocator("iframe");
+  const frame = shownFrame(page);
   await frame.getByText(title).first().waitFor({ timeout: 120000 });
   const text = (await frame.locator("body").innerText()).trim();
   for (const bad of [...BAD, "Sign in", "Access denied"]) if (text.includes(bad)) throw new Error(`the frame shows "${bad}"`);
@@ -69,7 +69,7 @@ try {
     if (direct.status() === 200) throw new Error("the platform ran a report on tables this role may not read");
     await ask(agent, `Run the report called "${REFUSED}" and tell me its first row.`);
     await idle(agent);
-    const chat = await agent.locator("body").innerText();
+    const chat = await agent.locator("main").innerText();
     if (!saidUnavailable(chat)) throw new Error("the assistant did not say it could not run it");
   });
 } finally {

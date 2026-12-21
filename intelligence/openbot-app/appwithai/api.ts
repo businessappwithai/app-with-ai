@@ -1,5 +1,14 @@
-/** The assistant's own API, under whatever prefix the page was built for. */
-export const BASE = import.meta.env.BASE_URL.replace(/\/+$/, "");
+/**
+ * The assistant's own endpoints that OpenBot's API has no word for: the session's switches, tickets
+ * for framed pages, and the person's press on a proposal. Each is under the base path already, so the
+ * shim in `boot.ts` leaves it alone.
+ *
+ * Nothing here reads a record: data reaches the conversation through the runtime's tools, which reach
+ * the products through MCP only (`src/server/mcp/client.ts`).
+ */
+import { basePrefix } from "./base";
+
+export const BASE = basePrefix(import.meta.env.BASE_URL);
 
 export interface Intent {
   product: "app" | "report";
@@ -16,42 +25,14 @@ export interface Session {
   appName: string;
 }
 
-export type SessionState =
-  | { status: "loading" }
-  | { status: "signedOut" }
-  | { status: "unreachable" }
-  | { status: "signedIn"; session: Session };
-
-export async function loadSession(): Promise<SessionState> {
+/** Null when nobody is signed in or the application is not answering; OpenBot's own gate says which. */
+export async function loadSession(): Promise<Session | null> {
   try {
     const response = await fetch(`${BASE}/api/session`, { credentials: "same-origin" });
-    if (response.status === 401) return { status: "signedOut" };
-    if (!response.ok) return { status: "unreachable" };
-    return { status: "signedIn", session: (await response.json()) as Session };
+    return response.ok ? ((await response.json()) as Session) : null;
   } catch {
-    return { status: "unreachable" };
+    return null;
   }
-}
-
-export async function signIn(email: string, password: string): Promise<string | null> {
-  const response = await fetch(`${BASE}/api/auth/sign-in/email`, {
-    method: "POST",
-    credentials: "same-origin",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ email, password }),
-  });
-  if (response.ok) return null;
-  if (response.status === 429) return "Too many attempts. Wait a minute and try again.";
-  return "That e-mail address and password do not match an account.";
-}
-
-export async function signOut(): Promise<void> {
-  await fetch(`${BASE}/api/auth/sign-out`, {
-    method: "POST",
-    credentials: "same-origin",
-    headers: { "content-type": "application/json" },
-    body: "{}",
-  }).catch(() => undefined);
 }
 
 /** Exchange an intent for a single-use ticket. Null when it is not available to this person. */
@@ -87,5 +68,22 @@ export async function decide(id: string, verb: "confirm" | "decline"): Promise<D
     return { ok: response.ok, message: body.message ?? body.error ?? (response.ok ? "Done." : "Refused.") };
   } catch {
     return { ok: false, message: "The assistant could not be reached." };
+  }
+}
+
+/** The application's own sign-in, through the assistant's proxy. Null on success, else what to say. */
+export async function signIn(email: string, password: string): Promise<string | null> {
+  try {
+    const response = await fetch(`${BASE}/api/auth/sign-in/email`, {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ email, password }),
+    });
+    if (response.ok) return null;
+    if (response.status === 429) return "Too many attempts. Wait a minute and try again.";
+    return "That e-mail address and password do not match an account.";
+  } catch {
+    return "The application is not answering. Try again in a moment.";
   }
 }

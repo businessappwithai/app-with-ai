@@ -184,6 +184,13 @@ export class AppClient {
     await this.mcp.call(entityToolName("transition", table), { id, event, version });
   }
 
+  /** Create one record. The application's create guard, rules and workflows answer as for the form. */
+  async create(table: string, data: Record<string, unknown>): Promise<{ id: string | null }> {
+    const body = await this.mcp.call(entityToolName("create", table), { data });
+    const record = body?.data ?? body;
+    return { id: typeof record?.id === "string" ? record.id : null };
+  }
+
   /** Save some fields, naming the version the record was read at. */
   async update(table: string, id: string, data: Record<string, unknown>, version: number): Promise<void> {
     await this.mcp.call(entityToolName("update", table), { id, data, version });

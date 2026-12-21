@@ -145,13 +145,19 @@ export function startFakeApp(switches: { chatEnabled?: boolean; chatOnlyMode?: b
         if (name === "catalog_admin_pages") {
           return complete({ pages: user.master ? [{ label: "Users", route: "/admin/users" }] : [] });
         }
-        const match = /^(list|read|actions|transition|update)_([a-z_]+)$/.exec(name);
+        const match = /^(list|read|actions|transition|update|create)_([a-z_]+)$/.exec(name);
         if (!match) return NOT_AVAILABLE;
         const [, action, entity = ""] = match;
         const table = `bus_${entity}`;
         // A refused entity and a missing record are the same answer, as on the real server.
         if (!user.reads.includes(table)) return NOT_AVAILABLE;
         const rows = RECORDS[table] ?? [];
+        if (action === "create") {
+          // As a %%rbac line would: the sales manager may create accounts, nobody here anything else.
+          if (table !== "bus_account" || !user.roles.includes("sales_manager")) return refused("FORBIDDEN", "FORBIDDEN");
+          writes.push({ tool: name, args, user: user.email });
+          return complete({ id: "a-new" });
+        }
         if (action === "list") {
           const search = String(args.search ?? "").toLowerCase();
           const found = rows.filter((row) => JSON.stringify(row).toLowerCase().includes(search));

@@ -55,6 +55,14 @@ const messageIdOf = (event: BaseEvent): string | undefined => {
   return typeof id === "string" ? id : undefined;
 };
 
+/**
+ * What a person reads when a run fails. The interface shows a run error's message as it is, and the
+ * runtime's message names the model call that failed ("Failed after 3 attempts. Last error: …"),
+ * which is neither something the person can act on nor something to show them. The real message
+ * goes to the log.
+ */
+export const RUN_FAILED_MESSAGE = "The assistant could not answer just now. Try again in a moment.";
+
 export class IntelligenceRunner extends AgentRunner {
   private readonly live = new Map<string, LiveRun>();
   private readonly pending = new Set<Promise<void>>();
@@ -130,6 +138,13 @@ export class IntelligenceRunner extends AgentRunner {
     const parentRunId = history.length > 0 ? history[history.length - 1]!.runId : null;
     const events: BaseEvent[] = [];
     const emit = (event: BaseEvent) => {
+      if (event.type === EventType.RUN_ERROR) {
+        const failed = event as BaseEvent & { message?: string };
+        if (failed.message !== RUN_FAILED_MESSAGE) {
+          log.event("assistant.run.failed", { threadId: request.threadId, runId: request.input.runId, error: String(failed.message ?? "") });
+          event = { ...failed, message: RUN_FAILED_MESSAGE } as BaseEvent;
+        }
+      }
       events.push(event);
       subject.next(event);
     };

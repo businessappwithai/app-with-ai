@@ -7,7 +7,7 @@
  *   CHROMIUM_PATH=… bun e2e/generated-charts.e2e.ts
  */
 import type { Page } from "playwright";
-import { ask, base, BAD, createRun, idle, launch, newContext, saidUnavailable, signInViaChat } from "./lib";
+import { ask, BAD, base, createRun, idle, launch, newContext, opened, openPages, saidUnavailable, shownFrame, signInViaChat, workspace } from "./lib";
 
 const ADMIN = { email: process.env.ADMIN_EMAIL ?? "admin@admin.com", password: process.env.ADMIN_PASSWORD ?? "admin123" };
 const AGENT = { email: process.env.ROLE_EMAIL ?? "support.agent@my-app.example.com", password: process.env.ROLE_PASSWORD ?? "admin123" };
@@ -29,10 +29,10 @@ const chartData = (page: Page, id: string) => page.request.get(`${base}/report/a
 
 /** Ask in plain words and wait for the framed viewer: a ticket link, real content, no error page. */
 async function openedInFrame(page: Page, prompt: string, expect: RegExp | string) {
-  const before = await page.locator("iframe").count();
+  const before = await workspace(page).locator("iframe").count();
   await ask(page, prompt);
-  await page.getByText("Opened: ").nth(before).waitFor({ timeout: 240000 });
-  const frame = page.frameLocator("section.frame:not([hidden]) iframe");
+  await opened(page, before).waitFor({ timeout: 240000 });
+  const frame = shownFrame(page);
   await frame.getByText(expect).first().waitFor({ timeout: 120000 });
   const text = (await frame.locator("body").innerText()).trim();
   for (const bad of [...BAD, "Sign in", "Access denied"]) if (text.includes(bad)) throw new Error(`the frame shows "${bad}"`);
@@ -82,11 +82,11 @@ try {
     if (id !== restrictedId) throw new Error("the two sessions see different charts");
     const direct = await chartData(agent, id);
     if (direct.status() === 200) throw new Error("the platform returned data for tables this role may not read");
-    const tabsBefore = await agent.locator("section.frame").count();
+    const tabsBefore = await openPages(agent).count();
     await ask(agent, `Open the chart (not the report) called "${CHART_ALL}".`);
     await idle(agent);
-    if ((await agent.locator("section.frame").count()) !== tabsBefore) throw new Error("a tab opened for a chart this person may not see");
-    const chat = await agent.locator("body").innerText();
+    if ((await openPages(agent).count()) !== tabsBefore) throw new Error("a tab opened for a chart this person may not see");
+    const chat = await agent.locator("main").innerText();
     if (!saidUnavailable(chat)) throw new Error("the assistant did not say it was unavailable");
     if (/Opened: Open pipeline value by stage/.test(chat)) throw new Error("the assistant says it opened the refused chart");
   });

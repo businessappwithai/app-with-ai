@@ -2,9 +2,10 @@
 
 A chat workspace through which a signed-in person reaches the generated
 application (`/app`) and the reporting platform (`/report`) by asking for
-things, and works on the real pages inside the chat. Built on the open-source
-CopilotKit packages (1.87.0) and nothing else from CopilotKit: no Intelligence,
-no cloud, no licence key, telemetry off.
+things, and works on the real pages inside the chat. Its web interface is
+[OpenBot](https://github.com/CopilotKit/OpenBot)'s web app (MIT), and its server
+the open-source CopilotKit runtime (1.88.0, MIT) — nothing else from CopilotKit:
+no Intelligence, no cloud, no licence key, telemetry off. See `NOTICE`.
 
 **Status.** The service runs, is tested, and is wired into the orchestrator behind
 `./start.sh --with-chat`. It has been run against a real generated application
@@ -30,6 +31,32 @@ Intelligence interface on Buzz).
 - **Every tool call is audited** (tool, target, outcome — never contents).
 - **Conversations belong to whoever started them** (CopilotKit's `identifyUser`).
 
+## The web interface: OpenBot's app
+
+`bun run build` (`scripts/build-openbot.ts`) fetches OpenBot at the commit pinned in `deps.json` into
+`.checkouts/openbot` (git-ignored), applies `openbot-app/overlay.patch` (8 files, 20 lines), copies our
+own files from `openbot-app/appwithai/` beside OpenBot's, runs OpenBot's own `bun install
+--frozen-lockfile`, type-checks our files against OpenBot's types (`bun check`), and builds it for the
+base path (`CHAT_BASE_PATH`) into `dist/client`. It needs git and the network once.
+
+| Ours, inside OpenBot | What it does |
+|---|---|
+| `base.ts`, `boot.ts` | OpenBot is written for the root of its origin; its `/api/...` requests and socket are moved under `/chat` |
+| `password-sign-in.tsx` | Sign in on OpenBot's screen with the application's own e-mail and password (its Better Auth) |
+| `tools.tsx` | The tool lines, the "Opened: …" line that opens a page, the proposal card (Confirm / Decline), the switched-off banner |
+| `workspace.tsx` | The opened pages beside the conversation, each a ticketed frame (`/chat/open/<ticket>`) |
+| `scope.ts` | Only conversations with the one assistant, and Memory. Bots, Agents, Routines, Skills, Connections, Settings, attachments, voice and computers are hidden, and their addresses go home |
+
+The server answers the part of OpenBot's API those screens use (`src/openbot/`); the rest is quiet
+or 501. Conversations, their turns and read marks are kept by this service, listed in OpenBot's
+sidebar and reopened from it. Every message goes to the one assistant, whose tools reach only the
+generated application and the reporting platform, through their MCP servers; anything else gets
+one sentence saying so.
+
+The assistant can open pages, records, reports and charts, run reports, and propose moving a record
+(an action button), changing a record found by a search, or creating one. A proposal is written only
+when the person presses Confirm.
+
 ## Skills
 
 `CHAT_SKILLS_DIR` names the generated application's `assistant-skills/` folder (one Markdown file per
@@ -49,8 +76,9 @@ provided.
 ```bash
 bun install                 # Bun 1.4.5
 bun run check:all           # type-check (bun check) and tests
-bun run build
+bun run build               # fetches and builds OpenBot's app (git and network, once)
 bun scripts/preview.ts      # http://localhost:4300/chat/ with stand-in products and model
+bun e2e/client.e2e.ts       # drives that preview in Chromium (CHROMIUM_PATH if needed)
 ```
 
 `scripts/preview.ts` signs any e-mail and password in as the Support Agent and

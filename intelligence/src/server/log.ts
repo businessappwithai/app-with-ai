@@ -14,6 +14,7 @@ export type Level = "debug" | "info" | "warn" | "error";
 export const EVENTS = {
   "assistant.started": { level: "info", message: "Assistant listening" },
   "assistant.run.record_failed": { level: "error", message: "A finished run could not be recorded" },
+  "assistant.run.failed": { level: "warn", message: "A run ended in an error; the person was told it could not answer" },
 } as const satisfies Record<string, { level: Level; message: string }>;
 
 export type EventId = keyof typeof EVENTS;

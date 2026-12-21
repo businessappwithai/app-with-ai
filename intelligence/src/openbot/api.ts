@@ -42,6 +42,8 @@ const QUIET = new Set([
   "announceComponents",
   "getApprovalPreferences",
   "getApprovalSettings",
+  "getBotDelegation",
+  "getBotLifecycle",
   "getModelCatalogue",
   "getPersonBrowser",
   "getPreferences",
@@ -60,7 +62,7 @@ const QUIET = new Set([
   "listQuestions",
   "listReactions",
   "listTasks",
-  "markConversationRead",
+  "listVoiceSessions",
   "recordAppError",
   "recordNudgeEvent",
   "recordProductEvent",
@@ -96,6 +98,31 @@ function find(method: string, path: string): { operation: OpenBotOperation; para
 
 const oneLine = (text: string, max = 280) => text.replace(/\s+/g, " ").trim().slice(0, max);
 
+/**
+ * What this deployment offers, which the app reads to decide what to draw. Answered before anybody
+ * has signed in too (the sign-in screen reads it), so it names nothing about anybody: no generative
+ * UI, no voice, no SSO, no social providers (sign-in is the application's own account), one built-in
+ * Bot. Nothing here claims an entitlement the deployment does not have.
+ */
+export const DEPLOYMENT = {
+  edition: "team",
+  localEvaluation: false,
+  generativeUi: false,
+  selfHostBanner: false,
+  transcription: false,
+  voice: false,
+  durableHistory: true,
+  authProviders: [],
+  ssoConfigured: false,
+  ssoRequired: false,
+  builtInBots: true,
+  isolatedBots: false,
+  botComputers: false,
+} as const;
+
+/** The one address the app reads before a session exists. */
+export const PUBLIC_DEPLOYMENT_PATH = "/api/v2/organizations/default/deployment";
+
 export function createOpenBotApi(options: OpenBotOptions) {
   const { intelligence, bot } = options;
 
@@ -123,7 +150,23 @@ export function createOpenBotApi(options: OpenBotOptions) {
     isolationOffReason: null,
   });
 
-  const conversationOf = (thread: ThreadSummary) => ({
+  /*
+   * When each person last read each conversation. OpenBot marks a conversation read whenever it shows
+   * one it believes unread, and believes it unread while lastReadAt is behind lastMessageAt, so an
+   * answer that never remembers the mark is asked to mark it again on every refetch (about twice a
+   * second, measured). Kept beside the threads, in memory, and bounded.
+   */
+  const readAt = new Map<string, string>();
+  const READ_MARKS_KEPT = 10_000;
+  const readKey = (owner: string, id: string) => `${owner}\u0000${id}`;
+  const markRead = (owner: string, id: string, at: string) => {
+    const key = readKey(owner, id);
+    readAt.delete(key);
+    readAt.set(key, at);
+    if (readAt.size > READ_MARKS_KEPT) readAt.delete(readAt.keys().next().value!);
+  };
+
+  const conversationOf = (thread: ThreadSummary, owner: string) => ({
     id: thread.id,
     name: thread.name ?? "New conversation",
     botIds: [thread.agentId],
@@ -136,7 +179,7 @@ export function createOpenBotApi(options: OpenBotOptions) {
     lastMessageBotId: thread.lastMessage && thread.lastMessage.by !== "person" ? thread.lastMessage.by.agentId : null,
     createdAt: thread.createdAt,
     pinned: thread.pinned,
-    lastReadAt: null,
+    lastReadAt: readAt.get(readKey(owner, thread.id)) ?? null,
     canRename: true,
     task: false,
     work: [],
@@ -179,21 +222,7 @@ export function createOpenBotApi(options: OpenBotOptions) {
 
   const handlers: Record<string, Handler> = {
     async getDeployment() {
-      return ok({
-        edition: "team",
-        localEvaluation: false,
-        generativeUi: false,
-        selfHostBanner: false,
-        transcription: false,
-        voice: false,
-        durableHistory: true,
-        authProviders: [],
-        ssoConfigured: false,
-        ssoRequired: false,
-        builtInBots: true,
-        isolatedBots: false,
-        botComputers: false,
-      });
+      return ok(DEPLOYMENT);
     },
     async listOrganizations() {
       return ok({
@@ -232,7 +261,7 @@ export function createOpenBotApi(options: OpenBotOptions) {
 
     async listConversations({ owner }) {
       const threads = await intelligence.threads.list(owner);
-      return ok({ conversations: threads.map(conversationOf), nextCursor: null });
+      return ok({ conversations: threads.map((thread) => conversationOf(thread, owner)), nextCursor: null });
     },
     async createConversation({ owner, body }) {
       const botIds: unknown = body?.botIds;
@@ -242,7 +271,7 @@ export function createOpenBotApi(options: OpenBotOptions) {
       for (let attempt = 0; attempt < 3; attempt += 1) {
         try {
           const thread = await intelligence.threads.create(owner, { threadId: crypto.randomUUID(), agentId: bot.id });
-          const conversation = conversationOf(thread);
+          const conversation = conversationOf(thread, owner);
           return ok({ conversation: { id: conversation.id, name: conversation.name, botIds: conversation.botIds, threadId: conversation.threadId, active: true, lastMessageAt: null } }, 201);
         } catch (error) {
           if (!(error instanceof ThreadExistsError)) throw error;
@@ -253,7 +282,7 @@ export function createOpenBotApi(options: OpenBotOptions) {
     async getConversation({ owner, params }) {
       const thread = await intelligence.threads.get(owner, params[1]!);
       if (!thread) return problem(404, "CONVERSATION_NOT_FOUND", "There is no such conversation.");
-      const c = conversationOf(thread);
+      const c = conversationOf(thread, owner);
       return ok({ conversation: { id: c.id, name: c.name, botIds: c.botIds, threadId: c.threadId, active: c.active, lastMessageAt: c.lastMessageAt } });
     },
     async updateConversation({ owner, params, body }) {
@@ -261,7 +290,7 @@ export function createOpenBotApi(options: OpenBotOptions) {
       if (body && "title" in body) changes.name = typeof body.title === "string" && body.title.trim() ? body.title.trim().slice(0, 200) : null;
       if (body && typeof body.pinned === "boolean") changes.pinned = body.pinned;
       const thread = await intelligence.threads.update(owner, params[1]!, changes);
-      return thread ? ok(conversationOf(thread)) : problem(404, "CONVERSATION_NOT_FOUND", "There is no such conversation.");
+      return thread ? ok(conversationOf(thread, owner)) : problem(404, "CONVERSATION_NOT_FOUND", "There is no such conversation.");
     },
     async deleteConversation({ owner, params }) {
       return (await intelligence.threads.delete(owner, params[1]!)) ? ok(null, 204) : problem(404, "CONVERSATION_NOT_FOUND", "There is no such conversation.");
@@ -285,6 +314,14 @@ export function createOpenBotApi(options: OpenBotOptions) {
     },
     async createConversationThread() {
       return ok({ threadId: crypto.randomUUID() }, 201);
+    },
+    async markConversationRead({ owner, params }) {
+      const thread = await intelligence.threads.get(owner, params[1]!);
+      if (!thread) return problem(404, "CONVERSATION_NOT_FOUND", "There is no such conversation.");
+      const last = thread.lastMessage?.at ?? thread.lastRunAt ?? null;
+      const now = new Date().toISOString();
+      markRead(owner, thread.id, last && last > now ? last : now);
+      return ok(null, 204);
     },
     async getConversationThread({ owner, params }) {
       const thread = await intelligence.threads.get(owner, params[1]!);
@@ -361,6 +398,6 @@ export const OPENBOT_IMPLEMENTED = [
   "getDeployment", "listOrganizations", "getPerson", "listBots", "getBot", "routeConversationMessage",
   "listConversations", "createConversation", "getConversation", "updateConversation", "deleteConversation",
   "listConversationMessages", "recordConversationActivity", "createConversationThread", "getConversationThread",
-  "listMemories", "createMemory", "updateMemory", "deleteMemory",
+  "listMemories", "createMemory", "updateMemory", "deleteMemory", "markConversationRead",
 ] as const;
 export const OPENBOT_QUIET = QUIET;

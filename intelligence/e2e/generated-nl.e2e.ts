@@ -8,7 +8,7 @@
  *
  *   CHROMIUM_PATH=… bun e2e/generated-nl.e2e.ts
  */
-import { ask, BAD, createRun, idle, launch, newContext, signInViaChat } from "./lib";
+import { ask, BAD, createRun, idle, launch, newContext, opened, shownFrame, signInViaChat } from "./lib";
 
 const ADMIN = { email: process.env.ADMIN_EMAIL ?? "admin@admin.com", password: process.env.ADMIN_PASSWORD ?? "admin123" };
 const run = createRun("");
@@ -21,15 +21,15 @@ try {
   await run.step(page, "ask the assistant a question in plain words: it runs a report as this person and answers from the rows", "n01-answer-from-report", async () => {
     await ask(page, "Which accounts are at risk right now? Use the reports to find out, and tell me their names.");
     await idle(page);
-    const chat = await page.locator("body").innerText();
+    const chat = await page.locator("main").innerText();
     if (!/Running the report/i.test(chat)) throw new Error("no report was run");
     if (!/Account 2/.test(chat)) throw new Error("the answer does not name the account the report returns (Account 2)");
   });
 
   await run.step(page, "ask for the platform's natural-language query page: its real screen opens in the frame", "n02-nl-page", async () => {
     await ask(page, "Open the page where I can ask a question about the data in plain English.");
-    await page.getByText("Opened: ").first().waitFor({ timeout: 240000 });
-    const frame = page.frameLocator("section.frame:not([hidden]) iframe");
+    await opened(page).waitFor({ timeout: 240000 });
+    const frame = shownFrame(page);
     await frame.getByText("Natural Language Query").first().waitFor({ timeout: 120000 });
     await frame.getByPlaceholder("Ask about your data...").waitFor({ timeout: 60000 });
     const text = (await frame.locator("body").innerText()).trim();
@@ -38,7 +38,7 @@ try {
   });
 
   await run.step(page, "ask that page a question in plain English: its AI writes the SQL, runs it, and the answer appears", "n03-nl-answer", async () => {
-    const frame = page.frameLocator("section.frame:not([hidden]) iframe");
+    const frame = shownFrame(page);
     const box = frame.getByPlaceholder("Ask about your data...");
     await box.fill("How many accounts are there in each tier?");
     await frame.getByRole("button", { name: "Send" }).click();
@@ -58,7 +58,7 @@ try {
     await page.waitForTimeout(3000);
   });
   await run.step(page, "close the platform's NL sidebar: the whole result is on screen, counts included", "n04-nl-result-full", async () => {
-    const frame = page.frameLocator("section.frame:not([hidden]) iframe");
+    const frame = shownFrame(page);
     await frame.getByRole("button", { name: "Close", exact: true }).click();
     await page.waitForTimeout(1500);
     // With the sidebar open, it overlays the right half of the frame and covers the count column; closed, the

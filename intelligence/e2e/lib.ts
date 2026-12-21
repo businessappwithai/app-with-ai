@@ -40,22 +40,41 @@ export function createRun(prefix: string) {
   return { step, results, finish };
 }
 
-export const askBox = (page: Page) => page.getByPlaceholder("Ask for a record, a page or a report…");
-/** The send button reads "Stop" while a turn runs and "Send message" when the chat is idle. */
-export const idle = (page: Page) => page.locator('[data-testid="copilot-send-button"][aria-label="Send message"]').waitFor({ timeout: 240000 });
+/** OpenBot's composer: a rich-text box named "Message", on home and in a conversation alike. */
+export const askBox = (page: Page) => page.getByRole("textbox", { name: "Message" });
+/** OpenBot shows "Stop the Bot" while a turn runs, and its send button when the chat is idle. */
+export const idle = (page: Page) =>
+  page.locator('[data-slot="composer-stop"]').waitFor({ state: "detached", timeout: 240000 });
 export async function ask(page: Page, text: string) {
   await idle(page);
+  await askBox(page).click();
   await askBox(page).fill(text);
   await askBox(page).press("Enter");
+  // The turn has started once Stop shows (a first message from home first opens its conversation).
+  await page.locator('[data-slot="composer-stop"]').waitFor({ timeout: 30000 }).catch(() => undefined);
 }
 
-/** Sign in on the assistant's own form (which posts to the application's Better Auth). */
+/** The opened pages beside the conversation, and the one being shown. */
+export const workspace = (page: Page) => page.locator('[data-appwithai="workspace"]');
+export const openPages = (page: Page) => workspace(page).locator("section");
+export const shownFrame = (page: Page) => page.frameLocator('[data-appwithai="workspace"] section:not([hidden]) iframe');
+/** The n-th "Opened: …" line the conversation has drawn. */
+export const opened = (page: Page, n = 0) => page.locator('[data-appwithai="opened"]').nth(n);
+
+/** Sign in on OpenBot's sign-in screen, which posts to the application's Better Auth. */
 export async function signInViaChat(page: Page, email: string, password: string) {
-  await page.goto(`${base}/chat/`);
+  await page.goto(`${base}/chat/sign`);
   await page.getByLabel("E-mail").fill(email);
   await page.getByLabel("Password").fill(password);
   await page.getByRole("button", { name: "Sign in" }).click();
   await askBox(page).waitFor({ timeout: 30000 });
+}
+
+/** Sign out from OpenBot's account menu, at the foot of the sidebar; it returns to the sign-in screen. */
+export async function signOutViaChat(page: Page) {
+  await page.locator('[data-sidebar="footer"] [data-sidebar="menu-button"]').last().click();
+  await page.getByRole("menuitem", { name: "Sign out" }).click();
+  await page.getByRole("heading", { name: /Sign in/ }).waitFor({ timeout: 15000 });
 }
 
 /**

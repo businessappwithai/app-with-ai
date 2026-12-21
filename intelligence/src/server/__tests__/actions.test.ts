@@ -146,6 +146,32 @@ describe("proposed changes", () => {
     }
   });
 
+  test("a new record is proposed, and created only when the person confirms", async () => {
+    const r = rig();
+    writes.length = 0;
+    const tools = r.toolsFor("tok-sales", "sales.manager@crm.example.com");
+    const proposed = await call(tools, "propose_create", { object: "bus_account", title: "account", fields: { name: "Globex", industry: "Retail" } });
+    expect(proposed.awaitingConfirmation).toBe(true);
+    expect(proposed.proposal.summary).toBe("Create a new account: name → Globex, industry → Retail.");
+    expect(writes).toHaveLength(0);
+    const confirmed = await r.post("tok-sales", `/api/actions/${proposed.proposal.id}/confirm`);
+    expect(confirmed.status).toBe(200);
+    expect(writes).toEqual([{ tool: "create_account", args: { data: { name: "Globex", industry: "Retail" } }, user: "sales.manager@crm.example.com" }]);
+    expect((await r.audit.recent(10)).map((e) => e.tool)).toContain("confirm_create");
+  });
+
+  test("a create is proposed only for a record type the person can see, and the application has the last word", async () => {
+    const r = rig();
+    writes.length = 0;
+    const admin = r.toolsFor("tok-admin", "admin@admin.com");
+    expect((await call(admin, "propose_create", { object: "bus_nothing", title: "x", fields: { name: "y" } })).available).toBe(false);
+    expect((await call(admin, "propose_create", { object: "bus_account", title: "account", fields: { stage: "won" } })).available).toBe(false);
+    const { proposal } = await call(admin, "propose_create", { object: "bus_opportunity", title: "deal", fields: { name: "y" } });
+    const refused = await r.post("tok-admin", `/api/actions/${proposal.id}/confirm`);
+    expect(refused.status).toBe(422);
+    expect(writes).toHaveLength(0);
+  });
+
   test("an expired proposal is gone", () => {
     let now = 0;
     const store = new ActionStore(300, () => now);

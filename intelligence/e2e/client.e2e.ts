@@ -1,6 +1,6 @@
 #!/usr/bin/env bun
 /**
- * Browser E2E for the assistant's own client (Chromium, via Playwright).
+ * Browser E2E for the assistant's web interface, OpenBot's app with our overlay (Chromium, via Playwright).
  *
  *   bun run build && bun e2e/client.e2e.ts
  *
@@ -10,6 +10,7 @@
  * a dependency of this project. Exit code 1 when any step fails.
  */
 import { chromium, type Page } from "playwright";
+import { askBox, opened, signOutViaChat, workspace } from "./lib";
 import { mkdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 
@@ -47,9 +48,16 @@ async function step(page: Page, name: string, shot: string, body: () => Promise<
 }
 
 const ask = async (page: Page, text: string) => {
-  const input = page.getByPlaceholder("Ask for a record, a page or a report…");
-  await input.fill(text);
-  await input.press("Enter");
+  await askBox(page).click();
+  await askBox(page).fill(text);
+  await askBox(page).press("Enter");
+};
+const signIn = async (page: Page, port: number) => {
+  await page.goto(`http://localhost:${port}/chat/sign`);
+  await page.getByLabel("E-mail").fill("support.agent@crm.example.com");
+  await page.getByLabel("Password").fill("anything");
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await askBox(page).waitFor({ timeout: 15000 });
 };
 
 // CHROMIUM_PATH overrides the browser Playwright would look for (a container with another build installed).
@@ -67,36 +75,38 @@ try {
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto("http://localhost:4301/chat/");
 
-  await step(page, "signed out: the sign-in form is shown", "01-sign-in", async () => {
-    await page.getByRole("heading", { name: "Sign in" }).waitFor();
+  await step(page, "signed out: OpenBot's sign-in screen is shown", "01-sign-in", async () => {
+    await page.getByRole("heading", { name: /Sign in/ }).waitFor();
   });
-  await step(page, "sign in: the chat opens with a greeting for the person", "02-signed-in", async () => {
+  await step(page, "sign in: OpenBot opens on its home, with only conversations and Memory", "02-signed-in", async () => {
     await page.getByLabel("E-mail").fill("support.agent@crm.example.com");
     await page.getByLabel("Password").fill("anything");
     await page.getByRole("button", { name: "Sign in" }).click();
-    await page.getByText("Hello Support Agent").waitFor({ timeout: 15000 });
+    await askBox(page).waitFor({ timeout: 15000 });
+    for (const gone of ["Bots", "Agents", "Routines", "Skills", "Connections"]) {
+      if ((await page.getByRole("link", { name: gone, exact: true }).count()) !== 0) throw new Error(`the sidebar offers ${gone}`);
+    }
   });
   await step(page, "ask: tool chips show, then the record opens in a framed tab", "03-record-open", async () => {
     await ask(page, "Open the Acme account");
-    await page.getByText("Opened: ").first().waitFor({ timeout: 30000 });
-    const frame = page.frameLocator("iframe");
+    await opened(page).waitFor({ timeout: 30000 });
+    const frame = page.frameLocator('[data-appwithai="workspace"] section:not([hidden]) iframe');
     await frame.getByText("Account — Acme Corporation").waitFor({ timeout: 15000 });
   });
   await step(page, "the framed page's address is a ticket redemption, not a page address in the chat", "04-no-address", async () => {
     const html = await page.content();
     if (/\/app\/bus_account/.test(html.replace(/<iframe[^>]*>/g, ""))) throw new Error("a page address is in the chat DOM");
-    const src = (await page.locator("iframe").first().getAttribute("src")) ?? "";
+    const src = (await workspace(page).locator("iframe").first().getAttribute("src")) ?? "";
     if (!/\/chat\/open\/[A-Za-z0-9_-]{20,}/.test(src)) throw new Error(`iframe src is not a ticket: ${src}`);
   });
   await step(page, "closing the tab empties the workspace", "05-tab-closed", async () => {
     await page.getByRole("button", { name: /^Close / }).first().click();
-    await page.locator("iframe").first().waitFor({ state: "detached", timeout: 5000 });
+    await workspace(page).locator("iframe").first().waitFor({ state: "detached", timeout: 5000 });
     // A conversation that went well never shows the "could not answer" alert.
     if ((await page.getByRole("alert").count()) !== 0) throw new Error("an error alert is shown after a successful conversation");
   });
-  await step(page, "sign out returns to the sign-in form", "06-signed-out", async () => {
-    await page.getByRole("button", { name: "Sign out" }).click();
-    await page.getByRole("heading", { name: "Sign in" }).waitFor({ timeout: 10000 });
+  await step(page, "sign out, from OpenBot's account menu, returns to the sign-in screen", "06-signed-out", async () => {
+    await signOutViaChat(page);
   });
   first.kill();
 
@@ -105,11 +115,7 @@ try {
   servers.push(second);
   const context2 = await browser.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 });
   const page2 = await context2.newPage();
-  await page2.goto("http://localhost:4302/chat/");
-  await page2.getByLabel("E-mail").fill("support.agent@crm.example.com");
-  await page2.getByLabel("Password").fill("anything");
-  await page2.getByRole("button", { name: "Sign in" }).click();
-  await page2.getByText("Hello Support Agent").waitFor({ timeout: 15000 });
+  await signIn(page2, 4302);
   await step(page2, "propose: a card waits, with Confirm and Decline, and nothing has changed", "07-proposal", async () => {
     await ask(page2, "Change Acme's industry to Retail");
     await page2.getByRole("group", { name: "Proposed change" }).waitFor({ timeout: 30000 });
@@ -127,23 +133,19 @@ try {
   const third = await start(4303, "model-down");
   servers.push(third);
   const page3 = await (await browser.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 })).newPage();
-  await page3.goto("http://localhost:4303/chat/");
-  await page3.getByLabel("E-mail").fill("support.agent@crm.example.com");
-  await page3.getByLabel("Password").fill("anything");
-  await page3.getByRole("button", { name: "Sign in" }).click();
-  await page3.getByText("Hello Support Agent").waitFor({ timeout: 15000 });
-  await step(page3, "model down: the chat says the assistant could not answer, and offers another try", "09-model-down", async () => {
+  await signIn(page3, 4303);
+  await step(page3, "model down: the conversation says the assistant could not answer, in its own words", "09-model-down", async () => {
     await ask(page3, "Open the Acme account");
-    const alert = page3.getByRole("alert");
-    await alert.waitFor({ timeout: 30000 });
-    const text = (await alert.innerText()).toLowerCase();
-    if (!/could(n't| not)/.test(text)) throw new Error(`the alert does not say it could not answer: ${text.slice(0, 120)}`);
-    // A message of its own: no stack, no address, no model name.
-    if (/500|http|127\.0\.0\.1|localhost|fake/.test(text)) throw new Error(`the alert leaks internals: ${text.slice(0, 120)}`);
+    const said = page3.locator("main").getByText("The assistant could not answer just now");
+    await said.waitFor({ timeout: 60000 });
+    const text = (await page3.locator("main").innerText()).toLowerCase();
+    // A message of its own: no stack, no address, no model name, no retry count.
+    if (/attempts|internal server error|http|127\.0\.0\.1|localhost|fake/.test(text)) throw new Error(`the page leaks internals: ${text.slice(0, 200)}`);
   });
-  await step(page3, "model down: Dismiss clears the alert", "10-dismissed", async () => {
-    await page3.getByRole("button", { name: "Dismiss" }).click();
-    await page3.getByRole("alert").waitFor({ state: "detached", timeout: 5000 });
+  await step(page3, "model down: the composer is ready for another try", "10-try-again", async () => {
+    await page3.locator('[data-slot="composer-stop"]').waitFor({ state: "detached", timeout: 30000 });
+    await askBox(page3).click();
+    await askBox(page3).fill("Again, please");
   });
   third.kill();
 
