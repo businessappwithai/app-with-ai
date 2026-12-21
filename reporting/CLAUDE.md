@@ -631,6 +631,16 @@ form's own button.
 - Never return `source_config` (encrypted mailbox password or webhook secret). Never log message text.
 - `AGENT_HOOK_RATE_LIMIT_PER_MINUTE` (default 60) limits deliveries per agent.
 
+### The MCP server in a generated project — `--with-headless`
+
+`appwithai generate … --with-headless` switches the platform's `POST /api/mcp` on in the project it writes: `REPORTING_MCP_ENABLED=1`,
+`MCP_STATE_SECRET` (written into the project's `.env` once, never replaced when 32+ characters; compose refuses to start without it) and
+`MCP_RATE_LIMIT_PER_MINUTE` on the `report` service. The platform's code is not touched by the flag. Agent keys are issued by the
+administrator (`POST /api/admin/agents`) or, off by default, by the seeder (`SEED_AGENT_ACCOUNTS=1`, keys to `AGENT_KEYS_FILE`).
+The generated suite `30-reporting-mcp` (`bun run test:mcp` in the project's `tests/`) holds the server to `reporting-pack.json`; a change
+to the capabilities, the roles the seeder writes or the record tools' naming (`record_<slug><id>_list`) can break it, and it is the place to
+look first. A declined confirmation spends its `requestState`: it cannot be answered yes afterwards.
+
 ### Other Subsystems
 
 - **DuckDB WASM** (`src/lib/duckdb/`, `DuckDBProvider` in the root layout): in-browser SQL over query results, gated by `NEXT_PUBLIC_WASM_ENABLED`; progressive loading in `src/lib/wasm/`

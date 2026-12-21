@@ -128,6 +128,46 @@ openssl rand -hex 32   # REPORT_ENCRYPTION_KEY (64 hex characters)
 openssl rand -base64 32  # REPORT_AUTH_SECRET
 ```
 
+# <headless>
+## The reporting platform over MCP (`--with-headless`)
+
+This project was generated with `--with-headless`, so the platform also speaks the Model Context
+Protocol (version `2026-07-28`) for agents:
+
+```
+POST http://localhost:3100/api/mcp          (behind the chat gateway: /report/api/mcp)
+MCP-Protocol-Version: 2026-07-28
+Authorization: Bearer ersk_…                 (an agent key; a signed-in administrator's session also works)
+```
+
+It is the same set of capabilities the platform's own screens call — reports, charts, dashboards,
+saved queries, jobs, and a read-only `record_*` tool per table the platform has ingested — so a tool is
+listed to an agent only if the agent's role holds the permission, and a read is refused on the same
+grounds as the screen refuses it: a table the role's `%%rbac` does not admit. Anything that changes or
+deletes data answers `input_required` first and runs only when the agent sends `confirm: true`.
+
+**An agent account is not a person.** Create one per role, as the reporting administrator:
+
+```sh
+curl -b cookies.txt -H 'content-type: application/json' \
+  -d '{"name":"<a name>","roleIds":["<role id from GET /api/admin/roles>"],"keyName":"default"}' \
+  http://localhost:3100/api/admin/agents
+```
+
+The answer carries the key **once**. An agent may not hold the Administrator role (it is refused),
+and its keys can be revoked at `DELETE /api/admin/agents/keys/<key id>`. Keys are stored as SHA-256
+hashes, so a lost key is replaced, not recovered.
+
+| Variable | Meaning |
+|---|---|
+| `REPORTING_MCP_ENABLED` | `1` on the `report` service; anything else answers 404 |
+| `MCP_STATE_SECRET` | 32+ characters, written into `.env` by the generator and never replaced. Signs the `requestState` of a multi-round-trip call |
+| `MCP_RATE_LIMIT_PER_MINUTE` | Calls per agent per minute (default 120); beyond it, 429 with `Retry-After` |
+
+The generated suite `tests/suites/30-reporting-mcp.test.ts` holds all of this to the pack:
+`docker compose run --rm e2e` runs it with the others.
+
+# </headless>
 ## Running without it
 
 The reporting application is part of `docker compose up`. To leave it out, name

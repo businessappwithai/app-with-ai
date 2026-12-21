@@ -338,6 +338,8 @@ async function planCall(
 
   if (state.asked.includes("confirm")) {
     if (answers.confirm !== true) {
+      // A "no" is final: the handle is spent, so the same state cannot be answered "yes" afterwards.
+      await deps.nonces.claim(state.nonce, state.exp);
       return {
         response: toolFailure("CONFIRMATION_DECLINED", `${capability.title} was not confirmed, so it did not run.`),
       };

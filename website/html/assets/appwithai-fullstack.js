@@ -8813,6 +8813,10 @@ init_node_path();
 // packages/generator/src/generators/full-stack.generator.ts
 init_memory_fs();
 
+// packages/generator/src/generators/tanstack-start-nestjs/headless-reporting.ts
+init_memory_fs();
+init_node_path();
+
 // packages/generator/src/generators/tanstack-start-nestjs/vendor-assistant.ts
 init_memory_fs();
 init_node_path();
@@ -8913,6 +8917,48 @@ async function writeAssistant(outputDir, templatesDir) {
     await writeFile(backendEnv, chatBackendEnv(await readFile(backendEnv, "utf8"), secret));
   }
   return { files };
+}
+
+// packages/generator/src/generators/tanstack-start-nestjs/headless-reporting.ts
+var MCP_STATE_SECRET_MIN_LENGTH = 32;
+function envValue2(text, name) {
+  const match = new RegExp(`^${name}=(.*)$`, "m").exec(text);
+  return match ? (match[1] ?? "").trim() : null;
+}
+function headlessEnv(existing, secret = newSecret()) {
+  const held = envValue2(existing, "MCP_STATE_SECRET");
+  if (held !== null && held.length >= MCP_STATE_SECRET_MIN_LENGTH)
+    return existing;
+  if (held !== null) {
+    return existing.replace(/^MCP_STATE_SECRET=.*$/m, `MCP_STATE_SECRET=${secret}`);
+  }
+  const lead = existing && !existing.endsWith(`
+`) ? `
+` : "";
+  const header = existing.includes("--with-headless") ? "" : `# Written by the generator for the reporting platform's MCP server (--with-headless).
+` + `# Signs the requestState of a multi-round-trip call; keep it stable, and never commit this file.
+`;
+  return `${existing}${lead}${header}MCP_STATE_SECRET=${secret}
+`;
+}
+async function readIfPresent(file) {
+  try {
+    return await readFile(file, "utf8");
+  } catch {
+    return "";
+  }
+}
+async function writeHeadlessReporting(outputDir) {
+  const envPath = join(outputDir, ".env");
+  const current = await readIfPresent(envPath);
+  const next = headlessEnv(current);
+  if (next === current)
+    return { changed: false };
+  await writeFile(envPath, next);
+  return { changed: true };
+}
+function selectHeadless(content, headless) {
+  return headless ? content.replace(/^[ \t]*# <\/?headless>\n/gm, "") : content.replace(/^[ \t]*# <headless>\n[\s\S]*?^[ \t]*# <\/headless>\n/gm, "");
 }
 
 // packages/generator/src/generators/tanstack-start-nestjs/vendor-reporting.ts
@@ -21241,6 +21287,7 @@ var SHARED_SUITES = [
   "18-write-benchmark.test.ts",
   "11-performance-budget.test.ts"
 ];
+var HEADLESS_SUITES = ["30-reporting-mcp.test.ts"];
 var ROOT_FILES2 = [
   "package.json",
   "tsconfig.json",
@@ -21414,6 +21461,7 @@ class BunE2ETestGenerator extends BaseGenerator {
       transforms: this.transforms(),
       stateMachines: this.stateMachines(entities),
       hasReporting: this.options.reportingPack !== undefined,
+      hasMcp: this.options.headless === true && this.options.reportingPack !== undefined,
       ...this.accessContext(entities),
       now: new Date().toISOString()
     };
@@ -21579,6 +21627,14 @@ class BunE2ETestGenerator extends BaseGenerator {
       const content = await this.renderTemplate(`suites/${file}.hbs`, context);
       await promises.writeFile(node_path_default.join(testsDir, "suites", file), content);
     }
+    for (const file of HEADLESS_SUITES) {
+      const target = node_path_default.join(testsDir, "suites", file);
+      if (context.hasMcp === true) {
+        await promises.writeFile(target, await this.renderTemplate(`suites/${file}.hbs`, context));
+      } else {
+        await promises.rm(target, { force: true });
+      }
+    }
   }
   async writePerEntitySuites(testsDir, entities, context) {
     for (const entity of entities) {
@@ -21714,7 +21770,8 @@ class FullStackGenerator {
         compiledRbac: this.options.compiledRbac,
         compiledReports: this.options.compiledReports,
         compiledRules: this.options.compiledRules,
-        reportingPack: this.options.reportingPack
+        reportingPack: this.options.reportingPack,
+        headless: this.options.headless
       });
       await testGenerator.generate(entities, relationships, outputDir);
     }
@@ -21808,6 +21865,12 @@ reporting/password_list.txt
     await writeFile(join(outputDir, ".gitignore"), gitignore);
     await this.writeContainerFiles(outputDir);
     await this.writeReportingFiles(outputDir);
+    if (this.options.headless === true && this.options.reportingPack) {
+      const { changed } = await writeHeadlessReporting(outputDir);
+      if (changed) {
+        console.log("\uD83D\uDD11 Reporting MCP: MCP_STATE_SECRET written to .env (POST /api/mcp, REPORTING_MCP_ENABLED=1)");
+      }
+    }
     if (this.options.chat)
       await this.writeAssistantFiles(outputDir);
     await this.writePasswordList(outputDir);
@@ -21833,8 +21896,8 @@ reporting/password_list.txt
     const frontendPort = this.options.frontendPort ?? DEFAULT_FRONTEND_PORT;
     const projectId = this.options.projectName.toLowerCase().replace(/[^a-z0-9]+/g, "-");
     const projectSnake = this.options.projectName.toLowerCase().replace(/[^a-z0-9]+/g, "_");
-    const render = (content) => (this.options.skipTests ? content.replace(/\n  # <e2e>[\s\S]*?# <\/e2e>\n/, `
-`) : content.replace(/\n  # <\/?e2e>/g, "")).replace(/\{\{project\.name \| replace '-' '_'\}\}/g, projectSnake).replace(/\{\{project\.name\}\}/g, this.options.projectName).replace(/\{\{project\.id\}\}/g, projectId).replace(/\{\{project\.backendPort\}\}/g, String(backendPort)).replace(/\{\{project\.frontendPort\}\}/g, String(frontendPort));
+    const render = (content) => selectHeadless(this.options.skipTests ? content.replace(/\n  # <e2e>[\s\S]*?# <\/e2e>\n/, `
+`) : content.replace(/\n  # <\/?e2e>/g, ""), this.options.headless === true && this.options.reportingPack !== undefined).replace(/\{\{project\.name \| replace '-' '_'\}\}/g, projectSnake).replace(/\{\{project\.name\}\}/g, this.options.projectName).replace(/\{\{project\.id\}\}/g, projectId).replace(/\{\{project\.backendPort\}\}/g, String(backendPort)).replace(/\{\{project\.frontendPort\}\}/g, String(frontendPort));
     for (const file of files) {
       try {
         const templateDir = await this.findTemplatesDir();
@@ -21936,6 +21999,7 @@ reporting/password_list.txt
   }
   renderReportingTemplate(content, pack) {
     content = this.options.chat ? content.replace(/^# <\/?chat>\n/gm, "") : content.replace(/^# <chat>\n[\s\S]*?^# <\/chat>\n/gm, "");
+    content = selectHeadless(content, this.options.headless === true);
     const projectId = this.options.projectName.toLowerCase().replace(/[^a-z0-9]+/g, "-");
     const projectSnake = this.options.projectName.toLowerCase().replace(/[^a-z0-9]+/g, "_");
     const frontendPort = this.options.frontendPort ?? DEFAULT_FRONTEND_PORT;
@@ -24519,7 +24583,7 @@ function renderMobileAgent(model, projectName) {
 `);
   return files;
 }
-var envValue2 = (text, name) => new RegExp(`^${name}=(.*)$`, "m").exec(text)?.[1]?.trim() ?? null;
+var envValue3 = (text, name) => new RegExp(`^${name}=(.*)$`, "m").exec(text)?.[1]?.trim() ?? null;
 function backendOrigins(options) {
   return [
     `http://localhost:${options.frontendPort}`,
@@ -24531,14 +24595,14 @@ function backendOrigins(options) {
 function mobileEnv(existing, options, secrets) {
   let text = existing;
   const lines = [];
-  const compose = envValue2(text, "COMPOSE_FILE");
+  const compose = envValue3(text, "COMPOSE_FILE");
   if (compose === null)
     lines.push(`COMPOSE_FILE=docker-compose.yml:${MOBILE_OVERLAY}`);
   else if (!compose.split(":").includes(MOBILE_OVERLAY)) {
     text = text.replace(/^COMPOSE_FILE=.*$/m, `COMPOSE_FILE=${compose}:${MOBILE_OVERLAY}`);
   }
   const add = (name, value, comment) => {
-    if (envValue2(text, name) !== null)
+    if (envValue3(text, name) !== null)
       return;
     if (comment)
       lines.push(`# ${comment}`);
@@ -24564,7 +24628,7 @@ function mobileEnv(existing, options, secrets) {
 }
 function mobileBackendEnv(existing, secrets) {
   let text = existing;
-  const cors = envValue2(text, "CORS_ORIGIN");
+  const cors = envValue3(text, "CORS_ORIGIN");
   if (cors === null)
     text += `${text && !text.endsWith(`
 `) ? `
@@ -24577,7 +24641,7 @@ function mobileBackendEnv(existing, secrets) {
     ["MOBILE_BRIDGE_SECRET", secrets.mobileBridge],
     ["CHAT_BRIDGE_SECRET", secrets.chatBridge]
   ]) {
-    const held = envValue2(text, name);
+    const held = envValue3(text, name);
     if (held === "")
       text = text.replace(new RegExp(`^${name}=.*$`, "m"), `${name}=${value}`);
     else if (held === null)
@@ -24759,11 +24823,11 @@ async function writeMobile(outputDir, model, options) {
   const current = await exists4(envPath) ? await readFile(envPath, "utf8") : "";
   const backendEnv = join(outputDir, "backend", ".env");
   const backendText = await exists4(backendEnv) ? await readFile(backendEnv, "utf8") : null;
-  const either = (name) => envValue2(current, name) || (backendText === null ? "" : envValue2(backendText, name) ?? "");
+  const either = (name) => envValue3(current, name) || (backendText === null ? "" : envValue3(backendText, name) ?? "");
   const secrets = {
     mobileBridge: either("MOBILE_BRIDGE_SECRET") || newSecret(),
     chatBridge: either("CHAT_BRIDGE_SECRET") || newSecret(),
-    tenantId: envValue2(current, "APPWITHAI_TENANT_ID") || globalThis.crypto.randomUUID()
+    tenantId: envValue3(current, "APPWITHAI_TENANT_ID") || globalThis.crypto.randomUUID()
   };
   const next = mobileEnv(current, options, secrets);
   if (next !== current)

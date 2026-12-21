@@ -1,6 +1,6 @@
 # The agent interface for the Enterprise Reporting platform
 
-**Status:** architecture proposal; phases P1, P1b, P2, P3, P4 and P5 implemented (§12.1 to §12.6) · **Scope:** `reporting/`, and how a generated
+**Status:** architecture proposal; phases P1, P1b, P2, P3, P4, P5 and P6 implemented (§12.1 to §12.7) · **Scope:** `reporting/`, and how a generated
 project turns it on · **Date:** 2026-12-20
 
 This document sets out how to give the Enterprise Reporting platform the agent-facing interface that
@@ -757,7 +757,7 @@ automatically. What the generator has to add is configuration, all of it under `
 | The model's dictionary in the pack (§5.2): labels, help, enums, display values, sections | `packages/generator/src/reporting/pack.ts` (`buildReportingPack`), written into the metadata and instruction tables by `scripts/seed-reporting-pack.ts`. Not behind the flag: NL query benefits whether or not agents are on |
 | The data source marked as a generated application, with its MCP endpoint | `upsertDataSource` in `scripts/seed-reporting-pack.ts`, so §4.5 refuses record writes to it and points agents at the application |
 | Document the endpoint | `templates/tanstack-start-nestjs/reporting/README.md.hbs` |
-| Test it | generated suite `30-reporting-mcp`: `tools/list` per role matches what `reporting/reporting-pack.json` grants, an MRTR round trip, a confirmation leg, and refusal parity with REST (a role refused `GET /api/reports/:id/data` is refused `report_run`) |
+| Test it | generated suite `30-reporting-mcp`: `tools/list` per role matches what `reporting/reporting-pack.json` grants, an MRTR round trip, a confirmation leg, and refusal parity with REST (a role refused `GET /api/charts/:id/data` is refused `chart_show`; the platform offers no report-run tool, a report is exported by `report_export`, which needs the `job` permission the seeded reporting roles do not hold) |
 
 The `GenerationSettings.headless` flag already exists, so no new generator input is needed.
 
@@ -1110,6 +1110,54 @@ carried out. A refusal by the service is a rejection, never a success.
   failure (5xx) is stored as `failed` rather than retried, so a poll cannot stall on one message.
 - Found by the live run and fixed: the record list route passed the screen's 1-based page to a service that
   counts from 0, so every list skipped its first page.
+
+### 12.7 P6 — delivered
+
+`appwithai generate … --with-headless` now turns on the platform's MCP server in the project it writes, and the
+generated suite `30-reporting-mcp` holds it to the pack. Nothing was added to the platform's code: the platform
+arrives through `vendor-reporting.ts` as before, and the flag changes configuration only.
+
+| What | Where |
+|---|---|
+| `REPORTING_MCP_ENABLED: "1"`, `MCP_STATE_SECRET` (required: compose refuses to start without it) and `MCP_RATE_LIMIT_PER_MINUTE` on `report` | `# <headless>` block in `templates/tanstack-start-nestjs/docker-compose.yml.hbs`, kept or removed by `selectHeadless` (`generators/tanstack-start-nestjs/headless-reporting.ts`) |
+| `MCP_STATE_SECRET` in the project's `.env`, once | `writeHeadlessReporting`: a value of 32+ characters is never replaced, an absent, empty or short one is written, the other lines are untouched |
+| `/report/api/mcp` through the chat gateway | already passed through by the `/report/` prefix; `intelligence/deploy/gateway.nginx.conf` gains an exact location for it with buffering off. The subpath overlay needs nothing: it rewrites `base`/`basepath`, and `/api/*` is a server route |
+| An agent account per scoped role | `scripts/seed-reporting-pack.ts`, **off** unless `SEED_AGENT_ACCOUNTS=1` and `AGENT_KEYS_FILE` is set; the keys go to that file (mode 0600, role name to key) because a key is shown once. A second run issues nothing |
+| The endpoint documented | a `# <headless>` section in `reporting/README.md.hbs` |
+| Suite 30 | `templates/tanstack-start-nestjs/tests/suites/30-reporting-mcp.test.ts.hbs`, written only with the flag and a pack (a regeneration without it removes it); `bun run test:mcp` |
+
+The dictionary in the pack (§5.2) and the `is_generated_application` marking were delivered in P1b and P5 and are not behind the flag.
+
+**What suite 30 asserts**, each against the platform as the compose file starts it:
+
+- `server/discover` names the protocol version; no credential, a key that is not one, and a bearer that is not a key are 401; another protocol version is 400.
+- An agent account cannot hold a role that carries `*:*`.
+- For up to four scoped roles: an agent created for the role is offered tools whose effect is `read`, each named for a resource the platform role holds, with a tool for every `:view` it holds, and a write tool called by name answers as an unknown tool. The `record_*` tools offered are exactly the ingested tables the pack's own list admits the role to (the expectation is the pack read off disk, never a second derivation).
+- Refusal parity: for sampled charts on both sides of a role's table list, `chart_show` answers rows exactly when `GET /api/charts/:id/data` does, and both agree with the pack.
+- A call missing its fields answers `input_required` naming each of them and writes nothing; the answers lead to a confirmation; declining runs nothing and spends the handle; a second yes on a spent handle is refused; a yes creates the chart; `chart_delete` asks first and removes it only on a yes.
+
+**Found by writing it, and fixed.** Declining a confirmation returned `CONFIRMATION_DECLINED` without spending the `requestState`, so the same handle could then be answered `confirm: true` and run. It claims the nonce now (`protocol.ts`, covered by a new unit test). The suite created a stray chart before the fix, which is how it was seen.
+
+**Verified.**
+
+- CRM model generated with `--with-headless`: `docker compose config` valid, generated `tests/` type-checks (`bun check`, 89 files).
+- Built with docker compose (backend, report, e2e images), started with `postgres`, `electric`, `backend`, `report`, `report-seeder`; the seeder exited 0 (193 queries, 179 reports, 140 charts, 71 dashboards, 9 roles, 17 entities offered). `docker compose run --rm --no-deps e2e test:mcp`: **6/6, twice**. `test:reporting` (suites 28 and 30): 2/2 suites, 6/6 each.
+- The same suite against a local `vite dev` platform, three times, and with the seeded agent keys (8 keys for the 8 scoped roles; a second seeder run issued none).
+- A mutated pack (one table removed from one role) makes tests 4 and 5 fail naming the role and the table, so the suite does not pass without comparing.
+- Generated without the flag: no MCP line in compose or README, no suite 30, no `test:mcp`, no `MCP_STATE_SECRET`, and the same `package.json` shape.
+
+**Not verified.**
+
+- The frontend image and `e2e-ui` were not built or run; suite 30 needs neither, and the `e2e` service was run with `--no-deps` for that reason.
+- The chat gateway (`--with-chat --with-headless`) was not started; the nginx location is written, not exercised. `scripts/gateway.ts` relays any `/report/*` path unchanged.
+- The compose build ran against a proxy that re-signs TLS and a Docker Hub that rate-limits anonymous pulls (429 on several images, retried). The QA copy's Dockerfiles were patched to trust the proxy's CA; the generator's own Dockerfiles were not changed.
+- No external MCP client (an assistant product) was pointed at the endpoint; the suite is a hand-written JSON-RPC client.
+
+**Deviations from §11, stated plainly.**
+
+- No `report_run` tool exists (§11 named one): the read of a chart is `chart_show`, so parity is held on charts. Reports are read by the screens and exported by `report_export`.
+- The data source's MCP endpoint (§11 row "marked as a generated application, with its MCP endpoint") is not stored: the marking is, the generated application's own `/api/mcp` is reached by the agent at the address the application is deployed at, which the platform does not know.
+- Agent accounts for a role are created by the seeder only when asked; the default project holds no agent key.
 
 ---
 

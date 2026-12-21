@@ -49,7 +49,7 @@
  */
 
 import { randomUUID } from "node:crypto";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 /*
  * The same bcryptjs the platform's own sign-in uses.
  *
@@ -957,6 +957,66 @@ async function upsertAccess(
   return seeded;
 }
 
+// --- Agent accounts ------------------------------------------------------------
+
+/**
+ * One agent account per scoped reporting role, for the MCP server (`POST /api/mcp`). Off unless
+ * `SEED_AGENT_ACCOUNTS=1`: an agent key is a credential, and a project that did not ask for one
+ * should not hold one.
+ *
+ * A key is shown once and stored only as a hash, so the keys go to `AGENT_KEYS_FILE` (mode 0600),
+ * a JSON object of role name to key. A run finds an account by its name, never makes a second, and
+ * issues a new key only when the file holds none for it (and revokes nothing: the old key may be
+ * in use). An administrator role is never given an agent: `createAgentAccount` refuses it, and the
+ * administrator's tools are the person's own.
+ */
+async function seedAgentAccounts(db: Db, pack: ReportingPack, ownerId: string): Promise<number> {
+  if (process.env.SEED_AGENT_ACCOUNTS !== "1") return 0;
+  const keysFile = process.env.AGENT_KEYS_FILE;
+  if (!keysFile) {
+    throw new Error("SEED_AGENT_ACCOUNTS=1 needs AGENT_KEYS_FILE, the file the keys are written to");
+  }
+  const { createAgentAccount, issueKey } = await import("@/lib/mcp/agent-keys");
+
+  const held: Record<string, string> = existsSync(keysFile)
+    ? JSON.parse(readFileSync(keysFile, "utf8"))
+    : {};
+  let accounts = 0;
+  for (const role of (pack.access?.roles ?? []).filter((candidate) => !candidate.isAdmin)) {
+    const roleRow = await db
+      .selectFrom("roles")
+      .select("id")
+      .where("name", "=", role.name)
+      .executeTakeFirst();
+    if (!roleRow) continue;
+    const name = `${pack.application.name} · ${role.declaredAs} agent`;
+    const existing = await db
+      .selectFrom("users")
+      .select("id")
+      .where("display_name", "=", name)
+      .where("kind", "=", "agent")
+      .executeTakeFirst();
+    if (existing) {
+      if (!held[role.name]) {
+        const issued = await issueKey(existing.id as string, "seeded", ownerId);
+        held[role.name] = issued.key;
+        accounts++;
+      }
+      continue;
+    }
+    const created = await createAgentAccount({
+      name,
+      roleIds: [roleRow.id as string],
+      keyName: "seeded",
+      createdBy: ownerId,
+    });
+    held[role.name] = created.key;
+    accounts++;
+  }
+  writeFileSync(keysFile, `${JSON.stringify(held, null, 2)}\n`, { mode: 0o600 });
+  return accounts;
+}
+
 // --- Entry point -------------------------------------------------------------
 
 async function main(): Promise<number> {
@@ -1012,6 +1072,9 @@ async function main(): Promise<number> {
 
   const accounts = await upsertAccess(db, pack, dataSource.id, ownerId);
   log(`reporting roles: ${accounts}`);
+
+  const agents = await seedAgentAccounts(db, pack, ownerId);
+  if (process.env.SEED_AGENT_ACCOUNTS === "1") log(`agent accounts: ${agents} keys issued`);
 
   // The entity dictionary: the ingest reads the application's database, then the model's words
   // are laid over it. Without this the platform holds no entity for the application at all, so an

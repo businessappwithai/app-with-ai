@@ -582,6 +582,23 @@ describe("confirmation", () => {
     expect(handled.deleted).toEqual([]);
   });
 
+  test("a no is final: the same state cannot be answered yes afterwards", async () => {
+    const first = (await call("widget_delete", { id: "w9" })).body.result;
+    const declined = await rpc("tools/call", {
+      name: "widget_delete",
+      requestState: first.requestState,
+      inputResponses: { confirm: false },
+    });
+    expect(declined.body.result.structuredContent.code).toBe("CONFIRMATION_DECLINED");
+    const retried = await rpc("tools/call", {
+      name: "widget_delete",
+      requestState: first.requestState,
+      inputResponses: { confirm: true },
+    });
+    expect(retried.body.result.structuredContent.code).toBe("MCP_REQUEST_STATE_INVALID");
+    expect(handled.deleted).toEqual([]);
+  });
+
   test("the confirmation is for the arguments that were shown, not whatever is sent after", async () => {
     const first = (await call("widget_delete", { id: "w9" })).body.result;
     await rpc("tools/call", {
