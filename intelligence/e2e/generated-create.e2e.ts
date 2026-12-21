@@ -21,14 +21,23 @@ async function created(page: Page): Promise<Record<string, unknown> | null> {
   return rows.find((row) => row.name === NAME) ?? null;
 }
 
+/** A real person in the CRM to own the account: the model declares owner_id required. */
+async function anOwner(page: Page): Promise<{ id: string; label: string }> {
+  const response = await page.request.get(`${base}/api/bus/bus_user?limit=1`);
+  const row = ((await response.json()) as { data?: Array<{ id: string; _label?: string }> }).data?.[0];
+  if (!row?._label) throw new Error("the application lists no user to own the account");
+  return { id: row.id, label: row._label };
+}
+
 const browser = await launch();
 try {
   const page = await (await newContext(browser)).newPage();
   await signInViaChat(page, ADMIN.email, ADMIN.password);
+  const owner = await anOwner(page);
   await run.step(page, "ask for a new account: a card proposes it, and the application does not have it yet", "c01-proposed", async () => {
     await ask(
       page,
-      `Create a new account named "${NAME}", account type customer, website example.net, owned by me (the Administrator user). Propose it for me to confirm.`
+      `Create a new account named "${NAME}", account type customer, website example.net, owned by the user ${owner.label}. Propose it for me to confirm.`
     );
     await page.getByRole("group", { name: "Proposed change" }).last().waitFor({ timeout: 300000 });
     const card = await page.getByRole("group", { name: "Proposed change" }).last().innerText();
@@ -41,6 +50,7 @@ try {
     const row = await created(page);
     if (!row) throw new Error("the application has no such account");
     if (row.account_type !== "customer") throw new Error(`account_type is ${String(row.account_type)}`);
+    if (row.owner_id !== owner.id) throw new Error(`owner_id is ${String(row.owner_id)}, not ${owner.label}'s`);
   });
 } finally {
   await browser.close();

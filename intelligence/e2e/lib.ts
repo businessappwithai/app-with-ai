@@ -42,9 +42,21 @@ export function createRun(prefix: string) {
 
 /** OpenBot's composer: a rich-text box named "Message", on home and in a conversation alike. */
 export const askBox = (page: Page) => page.getByRole("textbox", { name: "Message" });
-/** OpenBot shows "Stop the Bot" while a turn runs, and its send button when the chat is idle. */
-export const idle = (page: Page) =>
-  page.locator('[data-slot="composer-stop"]').waitFor({ state: "detached", timeout: 240000 });
+/**
+ * The turn is over: OpenBot shows "Stop the Bot" while a turn runs, and then reveals the answer's
+ * text a little at a time after the stream has ended, so also wait until the conversation's text
+ * has stopped changing.
+ */
+export async function idle(page: Page) {
+  await page.locator('[data-slot="composer-stop"]').waitFor({ state: "detached", timeout: 240000 });
+  let last = "";
+  for (let i = 0; i < 60; i += 1) {
+    const now = await page.locator("main").innerText().catch(() => "");
+    if (now === last) return;
+    last = now;
+    await page.waitForTimeout(1000);
+  }
+}
 export async function ask(page: Page, text: string) {
   await idle(page);
   await askBox(page).click();

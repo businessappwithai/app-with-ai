@@ -338,7 +338,11 @@ export function createAssistant(deps: AssistantDeps) {
         );
       }
 
-      if (!caller.switches.enabled) return json({ error: "The assistant is switched off." }, 403);
+      // Switched off stops the assistant: no turn runs, nothing is written, no page opens and no
+      // change is confirmed. OpenBot's own screens still read the person's own threads and memory
+      // from this service's store (no product is asked), so they draw, and they say it is off
+      // rather than failing at the gate with nothing on screen.
+      if (!caller.switches.enabled && !interfaceRead) return json({ error: "The assistant is switched off." }, 403);
 
       if (path === "/api/tickets" && request.method === "POST") {
         const intent = (await request.json().catch(() => null)) as Intent | null;

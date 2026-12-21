@@ -207,6 +207,17 @@ describe("administrator control", () => {
     });
     expect(ticket.status).toBe(403);
     expect((await call("/api/copilotkit/info")).status).toBe(403);
+    expect((await call("/api/copilotkit", { method: "POST", body: "{}" })).status).toBe(403);
+    // OpenBot's screens still read the person's own store, so they draw and say it is off.
+    const bots = await call("/api/v2/organizations/default/bots?limit=100");
+    expect(bots.status).toBe(200);
+    expect((await call("/api/v2/organizations/default/conversations")).status).toBe(200);
+    // Nothing is written while it is off.
+    const write = await call("/api/v2/organizations/default/conversations", {
+      method: "POST",
+      body: JSON.stringify({ botId: "default" }),
+    });
+    expect(write.status).toBe(403);
     offApp.stop(true);
   });
 

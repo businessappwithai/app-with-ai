@@ -22,7 +22,7 @@ try {
     await ask(page, "Which accounts are at risk right now? Use the reports to find out, and tell me their names.");
     await idle(page);
     const chat = await page.locator("main").innerText();
-    if (!/Running the report/i.test(chat)) throw new Error("no report was run");
+    if (!/Ran the report|Running the report/i.test(chat)) throw new Error("no report was run");
     if (!/Account 2/.test(chat)) throw new Error("the answer does not name the account the report returns (Account 2)");
   });
 

@@ -44,6 +44,13 @@ export default defineConfig(({ mode }) => ({
   },
   optimizeDeps: {
     include: ['react', 'react-dom'],
+    // An optional driver, loaded with require() only when a data source names it, and not a
+    // dependency of this package. Unresolvable, it failed Vite's dependency scan, and a failed scan
+    // skips pre-bundling altogether: each page's dependencies were then found on its first visit,
+    // Vite re-bundled and reloaded in the middle of it, and the page briefly ran two copies of React
+    // ("Cannot read properties of null (reading 'useMemo')"). The NL query page opened from the chat
+    // assistant hit it on every fresh dev server.
+    exclude: ['mssql'],
   },
   server: {
     port: 4050,
