@@ -37,6 +37,8 @@ export interface CallOrigin {
   capability: string;
   /** The person an agent account acted for, when it acted for one. */
   onBehalfOf?: string;
+  /** The idempotency key the call carried, so an audit row can be tied to its retries. */
+  idempotencyKey?: string;
 }
 
 export interface ServiceCall {

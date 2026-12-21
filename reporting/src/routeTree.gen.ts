@@ -16,6 +16,7 @@ import { Route as ApiSearchRouteImport } from './routes/api/search'
 import { Route as ApiReportsRouteImport } from './routes/api/reports'
 import { Route as ApiQueriesRouteImport } from './routes/api/queries'
 import { Route as ApiNotificationsRouteImport } from './routes/api/notifications'
+import { Route as ApiMcpRouteImport } from './routes/api/mcp'
 import { Route as ApiJobsRouteImport } from './routes/api/jobs'
 import { Route as ApiHealthRouteImport } from './routes/api/health'
 import { Route as ApiFiltersRouteImport } from './routes/api/filters'
@@ -100,6 +101,7 @@ import { Route as AuthedSettingsDesignSystemRouteImport } from './routes/_authed
 import { Route as AuthedMonitoringCreateRouteImport } from './routes/_authed/monitoring/create'
 import { Route as ApiAgentSchemaIndexRouteImport } from './routes/api/agent/schema/index'
 import { Route as ApiAdminLogLevelsIndexRouteImport } from './routes/api/admin/log-levels/index'
+import { Route as ApiAdminAgentsIndexRouteImport } from './routes/api/admin/agents/index'
 import { Route as AuthedSettingsEmailIndexRouteImport } from './routes/_authed/settings/email/index'
 import { Route as AuthedReportsGenerateIndexRouteImport } from './routes/_authed/reports/generate/index'
 import { Route as AuthedMetadataEntitiesIndexRouteImport } from './routes/_authed/metadata/entities/index'
@@ -143,6 +145,8 @@ import { Route as ApiMonitoringRulesIdExecutionsRouteImport } from './routes/api
 import { Route as ApiMetadataEntitiesIdFieldsRouteImport } from './routes/api/metadata/entities/$id/fields'
 import { Route as ApiDataSourcesIdRolesRoleIdRouteImport } from './routes/api/data-sources/$id/roles/$roleId'
 import { Route as ApiDashboardsIdWidgetsWidgetIdRouteImport } from './routes/api/dashboards/$id/widgets/$widgetId'
+import { Route as ApiAdminAgentsKeysKeyIdRouteImport } from './routes/api/admin/agents/keys/$keyId'
+import { Route as ApiAdminAgentsUserIdKeysRouteImport } from './routes/api/admin/agents/$userId/keys'
 import { Route as ApiMetadataEntitiesIdFieldsBatchRouteImport } from './routes/api/metadata/entities/$id/fields/batch'
 import { Route as ApiMetadataEntitiesIdFieldsFieldIdRouteImport } from './routes/api/metadata/entities/$id/fields/$fieldId'
 
@@ -178,6 +182,11 @@ const ApiQueriesRoute = ApiQueriesRouteImport.update({
 const ApiNotificationsRoute = ApiNotificationsRouteImport.update({
   id: '/api/notifications',
   path: '/api/notifications',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiMcpRoute = ApiMcpRouteImport.update({
+  id: '/api/mcp',
+  path: '/api/mcp',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiJobsRoute = ApiJobsRouteImport.update({
@@ -604,6 +613,11 @@ const ApiAdminLogLevelsIndexRoute = ApiAdminLogLevelsIndexRouteImport.update({
   path: '/api/admin/log-levels/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiAdminAgentsIndexRoute = ApiAdminAgentsIndexRouteImport.update({
+  id: '/api/admin/agents/',
+  path: '/api/admin/agents/',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AuthedSettingsEmailIndexRoute =
   AuthedSettingsEmailIndexRouteImport.update({
     id: '/settings/email/',
@@ -840,6 +854,17 @@ const ApiDashboardsIdWidgetsWidgetIdRoute =
     path: '/$widgetId',
     getParentRoute: () => ApiDashboardsIdWidgetsRoute,
   } as any)
+const ApiAdminAgentsKeysKeyIdRoute = ApiAdminAgentsKeysKeyIdRouteImport.update({
+  id: '/api/admin/agents/keys/$keyId',
+  path: '/api/admin/agents/keys/$keyId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiAdminAgentsUserIdKeysRoute =
+  ApiAdminAgentsUserIdKeysRouteImport.update({
+    id: '/api/admin/agents/$userId/keys',
+    path: '/api/admin/agents/$userId/keys',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiMetadataEntitiesIdFieldsBatchRoute =
   ApiMetadataEntitiesIdFieldsBatchRouteImport.update({
     id: '/batch',
@@ -870,6 +895,7 @@ export interface FileRoutesByFullPath {
   '/api/filters': typeof ApiFiltersRoute
   '/api/health': typeof ApiHealthRoute
   '/api/jobs': typeof ApiJobsRouteWithChildren
+  '/api/mcp': typeof ApiMcpRoute
   '/api/notifications': typeof ApiNotificationsRoute
   '/api/queries': typeof ApiQueriesRouteWithChildren
   '/api/reports': typeof ApiReportsRouteWithChildren
@@ -979,8 +1005,11 @@ export interface FileRoutesByFullPath {
   '/metadata/entities/': typeof AuthedMetadataEntitiesIndexRoute
   '/reports/generate/': typeof AuthedReportsGenerateIndexRoute
   '/settings/email/': typeof AuthedSettingsEmailIndexRoute
+  '/api/admin/agents/': typeof ApiAdminAgentsIndexRoute
   '/api/admin/log-levels/': typeof ApiAdminLogLevelsIndexRoute
   '/api/agent/schema/': typeof ApiAgentSchemaIndexRoute
+  '/api/admin/agents/$userId/keys': typeof ApiAdminAgentsUserIdKeysRoute
+  '/api/admin/agents/keys/$keyId': typeof ApiAdminAgentsKeysKeyIdRoute
   '/api/dashboards/$id/widgets/$widgetId': typeof ApiDashboardsIdWidgetsWidgetIdRoute
   '/api/data-sources/$id/roles/$roleId': typeof ApiDataSourcesIdRolesRoleIdRoute
   '/api/metadata/entities/$id/fields': typeof ApiMetadataEntitiesIdFieldsRouteWithChildren
@@ -1007,6 +1036,7 @@ export interface FileRoutesByTo {
   '/api/filters': typeof ApiFiltersRoute
   '/api/health': typeof ApiHealthRoute
   '/api/jobs': typeof ApiJobsRouteWithChildren
+  '/api/mcp': typeof ApiMcpRoute
   '/api/notifications': typeof ApiNotificationsRoute
   '/api/queries': typeof ApiQueriesRouteWithChildren
   '/api/reports': typeof ApiReportsRouteWithChildren
@@ -1116,8 +1146,11 @@ export interface FileRoutesByTo {
   '/metadata/entities': typeof AuthedMetadataEntitiesIndexRoute
   '/reports/generate': typeof AuthedReportsGenerateIndexRoute
   '/settings/email': typeof AuthedSettingsEmailIndexRoute
+  '/api/admin/agents': typeof ApiAdminAgentsIndexRoute
   '/api/admin/log-levels': typeof ApiAdminLogLevelsIndexRoute
   '/api/agent/schema': typeof ApiAgentSchemaIndexRoute
+  '/api/admin/agents/$userId/keys': typeof ApiAdminAgentsUserIdKeysRoute
+  '/api/admin/agents/keys/$keyId': typeof ApiAdminAgentsKeysKeyIdRoute
   '/api/dashboards/$id/widgets/$widgetId': typeof ApiDashboardsIdWidgetsWidgetIdRoute
   '/api/data-sources/$id/roles/$roleId': typeof ApiDataSourcesIdRolesRoleIdRoute
   '/api/metadata/entities/$id/fields': typeof ApiMetadataEntitiesIdFieldsRouteWithChildren
@@ -1146,6 +1179,7 @@ export interface FileRoutesById {
   '/api/filters': typeof ApiFiltersRoute
   '/api/health': typeof ApiHealthRoute
   '/api/jobs': typeof ApiJobsRouteWithChildren
+  '/api/mcp': typeof ApiMcpRoute
   '/api/notifications': typeof ApiNotificationsRoute
   '/api/queries': typeof ApiQueriesRouteWithChildren
   '/api/reports': typeof ApiReportsRouteWithChildren
@@ -1255,8 +1289,11 @@ export interface FileRoutesById {
   '/_authed/metadata/entities/': typeof AuthedMetadataEntitiesIndexRoute
   '/_authed/reports/generate/': typeof AuthedReportsGenerateIndexRoute
   '/_authed/settings/email/': typeof AuthedSettingsEmailIndexRoute
+  '/api/admin/agents/': typeof ApiAdminAgentsIndexRoute
   '/api/admin/log-levels/': typeof ApiAdminLogLevelsIndexRoute
   '/api/agent/schema/': typeof ApiAgentSchemaIndexRoute
+  '/api/admin/agents/$userId/keys': typeof ApiAdminAgentsUserIdKeysRoute
+  '/api/admin/agents/keys/$keyId': typeof ApiAdminAgentsKeysKeyIdRoute
   '/api/dashboards/$id/widgets/$widgetId': typeof ApiDashboardsIdWidgetsWidgetIdRoute
   '/api/data-sources/$id/roles/$roleId': typeof ApiDataSourcesIdRolesRoleIdRoute
   '/api/metadata/entities/$id/fields': typeof ApiMetadataEntitiesIdFieldsRouteWithChildren
@@ -1285,6 +1322,7 @@ export interface FileRouteTypes {
     | '/api/filters'
     | '/api/health'
     | '/api/jobs'
+    | '/api/mcp'
     | '/api/notifications'
     | '/api/queries'
     | '/api/reports'
@@ -1394,8 +1432,11 @@ export interface FileRouteTypes {
     | '/metadata/entities/'
     | '/reports/generate/'
     | '/settings/email/'
+    | '/api/admin/agents/'
     | '/api/admin/log-levels/'
     | '/api/agent/schema/'
+    | '/api/admin/agents/$userId/keys'
+    | '/api/admin/agents/keys/$keyId'
     | '/api/dashboards/$id/widgets/$widgetId'
     | '/api/data-sources/$id/roles/$roleId'
     | '/api/metadata/entities/$id/fields'
@@ -1422,6 +1463,7 @@ export interface FileRouteTypes {
     | '/api/filters'
     | '/api/health'
     | '/api/jobs'
+    | '/api/mcp'
     | '/api/notifications'
     | '/api/queries'
     | '/api/reports'
@@ -1531,8 +1573,11 @@ export interface FileRouteTypes {
     | '/metadata/entities'
     | '/reports/generate'
     | '/settings/email'
+    | '/api/admin/agents'
     | '/api/admin/log-levels'
     | '/api/agent/schema'
+    | '/api/admin/agents/$userId/keys'
+    | '/api/admin/agents/keys/$keyId'
     | '/api/dashboards/$id/widgets/$widgetId'
     | '/api/data-sources/$id/roles/$roleId'
     | '/api/metadata/entities/$id/fields'
@@ -1560,6 +1605,7 @@ export interface FileRouteTypes {
     | '/api/filters'
     | '/api/health'
     | '/api/jobs'
+    | '/api/mcp'
     | '/api/notifications'
     | '/api/queries'
     | '/api/reports'
@@ -1669,8 +1715,11 @@ export interface FileRouteTypes {
     | '/_authed/metadata/entities/'
     | '/_authed/reports/generate/'
     | '/_authed/settings/email/'
+    | '/api/admin/agents/'
     | '/api/admin/log-levels/'
     | '/api/agent/schema/'
+    | '/api/admin/agents/$userId/keys'
+    | '/api/admin/agents/keys/$keyId'
     | '/api/dashboards/$id/widgets/$widgetId'
     | '/api/data-sources/$id/roles/$roleId'
     | '/api/metadata/entities/$id/fields'
@@ -1688,6 +1737,7 @@ export interface RootRouteChildren {
   ApiFiltersRoute: typeof ApiFiltersRoute
   ApiHealthRoute: typeof ApiHealthRoute
   ApiJobsRoute: typeof ApiJobsRouteWithChildren
+  ApiMcpRoute: typeof ApiMcpRoute
   ApiNotificationsRoute: typeof ApiNotificationsRoute
   ApiQueriesRoute: typeof ApiQueriesRouteWithChildren
   ApiReportsRoute: typeof ApiReportsRouteWithChildren
@@ -1743,8 +1793,11 @@ export interface RootRouteChildren {
   ApiAgentSchemaNameRoute: typeof ApiAgentSchemaNameRoute
   ApiReportGenerationArtifactsIdRoute: typeof ApiReportGenerationArtifactsIdRoute
   ApiSqlSchemaDataSourceIdRoute: typeof ApiSqlSchemaDataSourceIdRoute
+  ApiAdminAgentsIndexRoute: typeof ApiAdminAgentsIndexRoute
   ApiAdminLogLevelsIndexRoute: typeof ApiAdminLogLevelsIndexRoute
   ApiAgentSchemaIndexRoute: typeof ApiAgentSchemaIndexRoute
+  ApiAdminAgentsUserIdKeysRoute: typeof ApiAdminAgentsUserIdKeysRoute
+  ApiAdminAgentsKeysKeyIdRoute: typeof ApiAdminAgentsKeysKeyIdRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -1796,6 +1849,13 @@ declare module '@tanstack/react-router' {
       path: '/api/notifications'
       fullPath: '/api/notifications'
       preLoaderRoute: typeof ApiNotificationsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/mcp': {
+      id: '/api/mcp'
+      path: '/api/mcp'
+      fullPath: '/api/mcp'
+      preLoaderRoute: typeof ApiMcpRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/jobs': {
@@ -2386,6 +2446,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAdminLogLevelsIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/admin/agents/': {
+      id: '/api/admin/agents/'
+      path: '/api/admin/agents'
+      fullPath: '/api/admin/agents/'
+      preLoaderRoute: typeof ApiAdminAgentsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_authed/settings/email/': {
       id: '/_authed/settings/email/'
       path: '/settings/email'
@@ -2686,6 +2753,20 @@ declare module '@tanstack/react-router' {
       fullPath: '/api/dashboards/$id/widgets/$widgetId'
       preLoaderRoute: typeof ApiDashboardsIdWidgetsWidgetIdRouteImport
       parentRoute: typeof ApiDashboardsIdWidgetsRoute
+    }
+    '/api/admin/agents/keys/$keyId': {
+      id: '/api/admin/agents/keys/$keyId'
+      path: '/api/admin/agents/keys/$keyId'
+      fullPath: '/api/admin/agents/keys/$keyId'
+      preLoaderRoute: typeof ApiAdminAgentsKeysKeyIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/admin/agents/$userId/keys': {
+      id: '/api/admin/agents/$userId/keys'
+      path: '/api/admin/agents/$userId/keys'
+      fullPath: '/api/admin/agents/$userId/keys'
+      preLoaderRoute: typeof ApiAdminAgentsUserIdKeysRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/api/metadata/entities/$id/fields/batch': {
       id: '/api/metadata/entities/$id/fields/batch'
@@ -3073,6 +3154,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiFiltersRoute: ApiFiltersRoute,
   ApiHealthRoute: ApiHealthRoute,
   ApiJobsRoute: ApiJobsRouteWithChildren,
+  ApiMcpRoute: ApiMcpRoute,
   ApiNotificationsRoute: ApiNotificationsRoute,
   ApiQueriesRoute: ApiQueriesRouteWithChildren,
   ApiReportsRoute: ApiReportsRouteWithChildren,
@@ -3129,8 +3211,11 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAgentSchemaNameRoute: ApiAgentSchemaNameRoute,
   ApiReportGenerationArtifactsIdRoute: ApiReportGenerationArtifactsIdRoute,
   ApiSqlSchemaDataSourceIdRoute: ApiSqlSchemaDataSourceIdRoute,
+  ApiAdminAgentsIndexRoute: ApiAdminAgentsIndexRoute,
   ApiAdminLogLevelsIndexRoute: ApiAdminLogLevelsIndexRoute,
   ApiAgentSchemaIndexRoute: ApiAgentSchemaIndexRoute,
+  ApiAdminAgentsUserIdKeysRoute: ApiAdminAgentsUserIdKeysRoute,
+  ApiAdminAgentsKeysKeyIdRoute: ApiAdminAgentsKeysKeyIdRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

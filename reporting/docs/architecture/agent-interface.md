@@ -1,6 +1,6 @@
 # The agent interface for the Enterprise Reporting platform
 
-**Status:** architecture proposal; phases P1 and P1b implemented (§12.1, §12.2) · **Scope:** `reporting/`, and how a generated
+**Status:** architecture proposal; phases P1, P1b and P2 implemented (§12.1 to §12.3) · **Scope:** `reporting/`, and how a generated
 project turns it on · **Date:** 2026-12-20
 
 This document sets out how to give the Enterprise Reporting platform the agent-facing interface that
@@ -545,7 +545,7 @@ reports.
 | Principal | How it authenticates | Notes |
 |---|---|---|
 | A person | the Better Auth session cookie, or a session delegated by the chat assistant (`/api/chat/delegate`) | Access is that person's, revoked on their next request as today |
-| An **agent account** | a bearer key issued to a `users` row marked `kind = 'agent'`, verified through Better Auth (its bearer / API-key plugin, mounted under `/api/auth`) | Has its own roles and is never an administrator: `isAdminUser` refuses agent accounts by kind, not by name. Rate-limited per key, every write carries its id, keys can be rotated and revoked from the Users page |
+| An **agent account** | a bearer key (`Authorization: Bearer ersk_…`) issued to a `users` row marked `kind = 'agent'`, checked against the `agent_keys` table (SHA-256 of the key; the key is shown once) | Has its own roles and is never an administrator: `isAdminUser` refuses agent accounts by kind, not by name, and creation refuses a role that would make it one. Rate-limited per principal, every write carries its id, keys can be issued and revoked through `/api/admin/agents` (§12.3; no screen yet) |
 | An agent acting for a person | an agent account + a chat-bridge statement naming the person | `onBehalfOf` is recorded. Access is the **intersection** of the two |
 
 The `users` row and `user_roles` stay the single identity model. The audit log, `resource_permissions`
@@ -847,6 +847,61 @@ Deviations from the design above:
 Known gaps: SQL Server enums, uniques and comments are not ingested; the MySQL path is written and
 unit-tested but not run against a live server.
 
+### 12.3 P2 — delivered
+
+`POST /api/mcp` (`/report/api/mcp` through a generated project's gateway). Off unless
+`REPORTING_MCP_ENABLED=1` (otherwise 404); with it on, `MCP_STATE_SECRET` of at least 32 characters is
+required and there is no default (otherwise 503). Code is in `src/lib/mcp/`, the route in
+`src/routes/api/mcp.ts`.
+
+| Piece | What it does |
+|---|---|
+| `protocol.ts` | `server/discover`, `tools/list` (50 per page, opaque cursor), `tools/call`. Every collaborator is injected, so the exchange is tested without a database |
+| Refusal parity | A tool the caller may not use and one that does not exist are answered with the same `NOT_FOUND`, apart from the name |
+| MRTR | A call that fails validation answers `input_required` with one request per field, each carrying that field's own JSON Schema. The retry merges `inputResponses` into what was sent and validates from the top. An answer for a field that was not asked about is refused (`-32602`). An unrecognised argument is an error, not a question |
+| `state.ts`, `state-store.ts` | `requestState` is `base64url(payload).HMAC-SHA256`, five minutes, bound to the capability and the caller, at most six legs, and single use (a nonce row claimed by one `INSERT`) |
+| Confirmation | A capability with `confirm: true` does not run on its first leg. It answers a `confirm` request whose schema is `{type: "boolean", const: true}`; anything but `true` is `CONFIRMATION_DECLINED` |
+| `idempotency.ts` | A write may carry `Idempotency-Key` (or `_meta.idempotencyKey`). Same key and request: the stored result, marked `_meta.idempotentReplay`. Same key, different request: `IDEMPOTENCY_KEY_REUSED`. Still running: `IDEMPOTENCY_IN_PROGRESS`. A refused or failed call frees the key. The claim comes before the state claim, so a retried final leg gets its result rather than a "state used" refusal |
+| `agent-keys.ts` | Agent accounts and keys (§6.7). Roles are matched to the data-source roles by name, as a delegated sign-in matches them, so an agent reads exactly the entities its role grants |
+| `rate-limit.ts` | Fixed window per principal, `MCP_RATE_LIMIT_PER_MINUTE` (default 120), 429 with `Retry-After`. Counted in-process |
+| `/api/admin/agents` | Administrators only, audited, never returns a hash: list, create an account with its first key, issue a key (`/:userId/keys`), revoke (`/keys/:keyId`) |
+
+**Verified live** on the CRM model (62 entities ingested, 17 offered, 220 fields), on PostgreSQL:
+
+- An administrator session lists 50 tools on the first page and more behind the cursor. An agent holding
+  the Sales Manager role lists 33: 7 for reports, charts and dashboards and 26 record tools; none of the
+  write tools. It reads real `bus_account` rows through `record.busAccount….list`.
+- `chart.create` with only a name asks for `chart_type` (its schema is the ten chart types) and
+  `chart_config`; the answers lead to a confirmation; `confirm: false` is declined; `confirm: true`
+  creates the chart. Repeating the final leg with the same `Idempotency-Key` returns the same id with
+  `idempotentReplay`; the same key with another payload is refused; a used `requestState` is refused.
+  `chart.delete` is declined, then confirmed, and the chart is gone afterwards.
+- An agent created with the Administrator role is refused (403); an unknown role is refused (422); a
+  revoked key answers 401 on its next request; 45 calls in a minute against a limit of 40 gave 10 × 429;
+  an agent key cannot reach `/api/admin/agents`.
+- Flag off: 404. Flag on with no secret: 503.
+
+Found by that run and fixed: role ids are not UUIDs on this platform (`admin-role-id`, bare hex), so the
+create route's `uuid()` check refused every role; and an agent with `user_roles` only saw no record
+tools, because entity access comes from `ds_user_roles`.
+
+**Deviations from §6, stated plainly.**
+
+- `onBehalfOf` (the intersection of an agent's and a person's access) is not built. The context field
+  exists and nothing reads it. It belongs with the chat-bridge statement and is left to a later phase.
+- Keys come from the platform's own `agent_keys` table, not the Better Auth plugin (open point 3).
+- There is no Users-page screen for keys. The routes above are the interface until a screen is built.
+- An agent's data-source roles are assigned when the account is created. A data-source role added later
+  does not reach an existing agent; issue a new account, or extend this with a re-sync as the chat
+  delegation does on every sign-in.
+- The confirmation text is generic: the capability's title, whether it changes or removes data, and the
+  arguments (truncated). Per-capability wording is not written.
+- No CORS handling. The callers are agents and the gateway's own pages, not browsers on another origin.
+- Tasks stay P3: no capability is `longRunning` yet.
+- The shared conformance probes against the generated application's `/api/mcp` are not run. The
+  generated `/api/mcp` has the gaps listed in §2.2, so the probes have to be written for the subset both
+  servers honour; that belongs with P6.
+
 ---
 
 ## 13. Open points to settle before implementation
@@ -859,9 +914,9 @@ unit-tested but not run against a live server.
    This document follows the generator's wire format, which was written to that revision.
 2. **WebMCP surface.** The draft's `registerTool` shape and its user-confirmation affordances may change
    during the origin trial. Keep the hook as the only module that touches `document.modelContext`.
-3. **Better Auth agent keys.** Confirm that the 1.7 bearer or API-key plugin works with the `users`
-   table mapping and the bcrypt hooks in `src/lib/auth/better-auth.ts`. If it does not, issue keys from
-   a small `agent_keys` table checked in `auth()`, with hashed keys and the same revocation semantics.
+3. **Better Auth agent keys.** *Settled in P2:* keys are issued from a small `agent_keys` table, not
+   the Better Auth plugin, so a key's lifecycle does not depend on the library's user mapping and its
+   bcrypt hooks (§12.3).
 4. **Zod 4 everywhere.** Capability schemas use `zod/v4` from the installed 3.25. Moving all of
    `src/lib/schemas/*` to Zod 4 is a separate decision. It would also remove the dual Zod install that
    forces `ssr.external: ['better-auth']`, but that change must be tested on its own.

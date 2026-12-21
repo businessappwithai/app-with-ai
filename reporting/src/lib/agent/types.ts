@@ -31,6 +31,8 @@ export interface CapabilityContext {
   surface: Exclude<CallSurface, "rest">;
   /** The person an agent account acts for, when it acts for one. */
   onBehalfOf?: string;
+  /** The key the caller sent so that a retry of this write returns its result, not a second one. */
+  idempotencyKey?: string;
 }
 
 /**

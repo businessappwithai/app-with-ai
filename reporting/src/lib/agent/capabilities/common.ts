@@ -39,6 +39,7 @@ export function serviceCall(context: CapabilityContext, capability: string): Ser
       surface: context.surface,
       capability,
       ...(context.onBehalfOf !== undefined && { onBehalfOf: context.onBehalfOf }),
+      ...(context.idempotencyKey !== undefined && { idempotencyKey: context.idempotencyKey }),
     },
   };
 }

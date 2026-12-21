@@ -686,6 +686,9 @@ LLAMA_TTS_URL=http://localhost:8083        # Text-to-speech
 
 **Optional:**
 ```
+REPORTING_MCP_ENABLED=     # 1 turns on POST /api/mcp (the MCP 2026-07-28 server); anything else: 404
+MCP_STATE_SECRET=          # 32+ characters; signs requestState. No default: enabled without it answers 503
+MCP_RATE_LIMIT_PER_MINUTE= # calls per principal per minute on /api/mcp (default 120)
 BETTER_AUTH_URL=           # Better Auth baseURL; falls back to APP_URL, then http://localhost:4050
 APP_URL=http://localhost:4050
 CORS_ORIGIN=               # comma-separated; appended to Better Auth's trustedOrigins

@@ -26,7 +26,7 @@ import { appError } from "@/lib/errors/app-error";
 import { json } from "@/lib/server/response";
 import type { ResourceType } from "@/types/database";
 
-type Actor = Pick<SessionUser, "id" | "roles" | "permissions">;
+type Actor = Pick<SessionUser, "id" | "roles" | "permissions" | "kind">;
 
 export type ResourceAction = "view" | "create" | "edit" | "delete";
 
@@ -57,7 +57,9 @@ function forbidden(message: string): Response {
 }
 
 /** An administrator by role name or by wildcard permission. */
-export function isAdminUser(user: Pick<Actor, "roles" | "permissions">): boolean {
+export function isAdminUser(user: Pick<Actor, "roles" | "permissions" | "kind">): boolean {
+  // An agent account is refused by what it is, not by what its roles are called.
+  if (user.kind === "agent") return false;
   const perms = user.permissions ?? [];
   return (
     (user.roles ?? []).some((r) => r.toLowerCase().includes("admin")) ||

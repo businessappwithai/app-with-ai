@@ -743,6 +743,43 @@ export async function bootstrapSchema(db: Kysely<Database>): Promise<void> {
     // and whether one unique index covers it alone — both read from the database by the ingest.
     sql`ALTER TABLE metadata_entity_field ADD COLUMN IF NOT EXISTS enum_values TEXT`,
     sql`ALTER TABLE metadata_entity_field ADD COLUMN IF NOT EXISTS is_unique BOOLEAN DEFAULT FALSE`,
+    // Who an account is: a person, or an agent account that authenticates with a bearer key
+    // (`agent_keys`) and is never an administrator. Existing rows are people.
+    sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS kind VARCHAR(20) NOT NULL DEFAULT 'person'`,
+    // An agent account's keys. Only the SHA-256 of a key is kept: a key is 256 random bits, so a
+    // fast hash is enough and the key itself cannot be read back. `prefix` is the part shown on
+    // screen to tell keys apart.
+    sql`CREATE TABLE IF NOT EXISTS agent_keys (
+      id VARCHAR(255) PRIMARY KEY,
+      user_id VARCHAR(255) NOT NULL,
+      name VARCHAR(255) NOT NULL,
+      prefix VARCHAR(32) NOT NULL,
+      key_hash VARCHAR(64) NOT NULL UNIQUE,
+      created_by VARCHAR(255),
+      created_at VARCHAR(255) NOT NULL,
+      last_used_at VARCHAR(255),
+      expires_at VARCHAR(255),
+      revoked_at VARCHAR(255)
+    )`,
+    sql`CREATE INDEX IF NOT EXISTS idx_agent_keys_user ON agent_keys(user_id)`,
+    // MCP round-trip state handles already used. A `requestState` is accepted once: the row is
+    // the claim, and `expires_at` lets a sweep drop it after the handle could no longer verify.
+    sql`CREATE TABLE IF NOT EXISTS mcp_state_nonces (
+      nonce VARCHAR(64) PRIMARY KEY,
+      expires_at BIGINT NOT NULL
+    )`,
+    // One row per (caller, idempotency key). The unique key makes "claim this write" one INSERT,
+    // so a retried agent cannot create a second report. `result_json` is NULL while the first
+    // attempt is still running.
+    sql`CREATE TABLE IF NOT EXISTS agent_idempotency (
+      actor_id VARCHAR(255) NOT NULL,
+      idem_key VARCHAR(255) NOT NULL,
+      capability VARCHAR(255) NOT NULL,
+      payload_hash VARCHAR(64) NOT NULL,
+      result_json TEXT,
+      created_at BIGINT NOT NULL,
+      PRIMARY KEY (actor_id, idem_key)
+    )`,
   ];
 
   // Indexes — separate statements because PostgreSQL doesn't support inline index creation

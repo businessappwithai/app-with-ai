@@ -13,6 +13,9 @@ import { getLogger } from "@/lib/logging/logger";
 
 export interface Database {
   users: UsersTable;
+  agent_keys: AgentKeysTable;
+  mcp_state_nonces: McpStateNoncesTable;
+  agent_idempotency: AgentIdempotencyTable;
   roles: RolesTable;
   user_roles: UserRolesTable;
   data_sources: DataSourcesTable;
@@ -54,6 +57,34 @@ export interface Database {
   auth_verifications: AuthVerificationsTable;
 }
 
+export interface AgentKeysTable {
+  id: string;
+  user_id: string;
+  name: string;
+  prefix: string;
+  key_hash: string;
+  created_by: string | null;
+  created_at: string;
+  last_used_at: string | null;
+  expires_at: string | null;
+  revoked_at: string | null;
+}
+
+export interface McpStateNoncesTable {
+  nonce: string;
+  /** Epoch milliseconds. A BIGINT arrives from the driver as a string. */
+  expires_at: string | number;
+}
+
+export interface AgentIdempotencyTable {
+  actor_id: string;
+  idem_key: string;
+  capability: string;
+  payload_hash: string;
+  result_json: string | null;
+  created_at: string | number;
+}
+
 export interface UsersTable {
   id: string;
   email: string;
@@ -72,6 +103,8 @@ export interface UsersTable {
    * admin screen) predates the column and must not have to know about it.
    */
   email_verified: Generated<boolean>;
+  /** `person` or `agent`. An agent account signs in with a bearer key and is never an administrator. */
+  kind: Generated<string>;
   is_active: boolean;
   created_at: string;
   updated_at: string;
