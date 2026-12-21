@@ -80,7 +80,8 @@ try {
     await ask(page, "Open the account named Account 1.");
     await page.getByText("Opened: ").nth(1).waitFor({ timeout: 240000 });
     const frame = page.frameLocator("section.frame:not([hidden]) iframe");
-    await frame.getByText("ACC-0001").first().waitFor({ timeout: 90000 });
+    // The seed names the number ACC-0001 or ACC-<initials>-0001, by model version.
+    await frame.getByText(/^ACC-([A-Z]+-)?0001$/).first().waitFor({ timeout: 90000 });
     const text = (await frame.locator("body").innerText()).trim();
     for (const bad of BAD) if (text.includes(bad)) throw new Error(`the frame shows "${bad}"`);
     await page.waitForTimeout(2000);
