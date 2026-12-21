@@ -12,6 +12,10 @@
  *   - a write waits for `confirm: true`; declining runs nothing; a used `requestState` is refused
  *   - refusal parity with REST: for each sampled chart, a role is refused `chart_show` exactly when
  *     it is refused `GET /api/charts/:id/data`, and both agree with the pack's own table list
+ *   - the two reads the chat assistant needs, through a person's own session cookie (what the
+ *     assistant's delegated session is): `report_preview` is refused exactly when
+ *     `GET /api/reports/:id/data` is and returns its first rows, at most 50; `catalog_search`
+ *     returns what `GET /api/search` does
  *
  * Every agent account is created through the administrator's API and its key is revoked at the end;
  * an agent account itself cannot be deleted there, so one run leaves its (keyless) accounts behind,
@@ -80,8 +84,8 @@ async function callWithKey(
   return { status: response.status, body: text ? (JSON.parse(text) as RpcBody) : {} };
 }
 
-/** One JSON-RPC call as the signed-in administrator (the session cookie stands for a person). */
-async function callAsAdmin(
+/** One JSON-RPC call as a signed-in person (the session cookie stands for them). */
+async function callAsSession(
   session: ReportSession,
   method: string,
   params: Record<string, unknown> = {}
@@ -148,7 +152,7 @@ describe("reporting platform over MCP", () => {
   const issued: string[] = [];
   const agents = new Map<string, { key: string; keyId: string }>();
 
-  const asAdmin: Caller = (method, params) => callAsAdmin(admin, method, params);
+  const asAdmin: Caller = (method, params) => callAsSession(admin, method, params);
 
   /** Create an agent account for a platform role, once per role per run. */
   async function agentFor(role: PackRole): Promise<{ key: string; keyId: string }> {
@@ -273,6 +277,13 @@ describe("reporting platform over MCP", () => {
         if (tool._meta?.effect !== "read") wrong.push(`${role.declaredAs}: ${tool.name} is a ${tool._meta?.effect}`);
         // A tool's name starts with the resource it acts on (report_list, chart_show, dashboard_get).
         const resource = tool.name.split("_")[0]!;
+        // Search spans four kinds and is offered to a role that may view any one of them.
+        if (resource === "catalog") {
+          if (!["report", "chart", "dashboard", "query"].some((kind) => granted.has(kind))) {
+            wrong.push(`${role.declaredAs}: ${tool.name} is offered without a view permission on anything it searches`);
+          }
+          continue;
+        }
         // `record_*` is gated by the data source's table grants, checked below, not by a role permission.
         if (resource !== "record" && !granted.has(resource)) {
           wrong.push(`${role.declaredAs}: ${tool.name} is offered without a ${resource}:* permission`);
@@ -345,6 +356,104 @@ describe("reporting platform over MCP", () => {
       }
     }
     expect(compared).toBeGreaterThan(0);
+    expect(wrong).toEqual([]);
+  }, SUITE_MS);
+
+  it("previews a report exactly when REST serves its rows, through the person's own session", async () => {
+    if (!live || !pack) return;
+    const queryOf = new Map(pack.queries.map((query) => [query.key, query]));
+    const reports = await admin.list("/reports");
+    const scoped = pack.access.roles.filter((role) => !role.isAdmin);
+    const wrong: string[] = [];
+    let compared = 0;
+    let answered = 0;
+    for (const role of spread(scoped, ROLE_LIMIT)) {
+      const account = reportAccount(role);
+      const person = await signInToReports(account.email, account.password);
+      const asPerson: Caller = (method, params) => callAsSession(person, method, params);
+      const tools = new Set((await listTools(asPerson)).map((tool) => tool.name));
+      if (!tools.has("report_preview")) {
+        wrong.push(`${role.declaredAs}: holds report:view and was not offered report_preview`);
+        continue;
+      }
+      const allowed = pack.reports.filter((report) => {
+        const query = queryOf.get(report.queryKey);
+        return query ? roleCanRun(role, query) : false;
+      });
+      const denied = pack.reports.filter((report) => {
+        const query = queryOf.get(report.queryKey);
+        return query ? !roleCanRun(role, query) : false;
+      });
+      for (const [report, expectOk] of [
+        ...spread(allowed, CHARTS_PER_SIDE).map((report) => [report, true] as const),
+        ...spread(denied, CHARTS_PER_SIDE).map((report) => [report, false] as const),
+      ]) {
+        const row = reports.find((candidate) => candidate.name === report.name);
+        if (!row) continue;
+        const rest = await person.get<{ rows: unknown[]; totalRows: number }>(`/reports/${row.id}/data?pageSize=5`);
+        const viaMcp = await asPerson("tools/call", { name: "report_preview", arguments: { id: row.id, rows: 5 } });
+        const result = viaMcp.body.result ?? {};
+        const content = result.structuredContent as { rows?: unknown[]; totalRows?: number } | undefined;
+        const mcpOk = viaMcp.status === 200 && result.isError !== true && Array.isArray(content?.rows);
+        compared++;
+        if (rest.ok !== mcpOk) {
+          wrong.push(`${role.declaredAs} → ${report.name}: REST ${rest.status}, MCP ${mcpOk ? "answered" : "refused"}`);
+        }
+        if (mcpOk !== expectOk) {
+          wrong.push(`${role.declaredAs} → ${report.name}: expected ${expectOk ? "rows" : "a refusal"} from the pack's tables`);
+        }
+        if (mcpOk && rest.ok) {
+          answered++;
+          if (content!.rows!.length > 5) wrong.push(`${report.name}: asked for 5 rows, got ${content!.rows!.length}`);
+          if (content!.totalRows !== rest.data?.totalRows) {
+            wrong.push(`${report.name}: MCP counts ${content!.totalRows} rows, REST ${rest.data?.totalRows}`);
+          }
+        }
+      }
+    }
+    expect(compared).toBeGreaterThan(0);
+    expect(answered).toBeGreaterThan(0);
+    // The cap is the tool's own: more than 50 is refused, not silently trimmed.
+    const first = reports[0];
+    if (first) {
+      const tooMany = await asAdmin("tools/call", { name: "report_preview", arguments: { id: first.id, rows: 51 } });
+      expect(tooMany.body.result?.resultType === "complete").toBe(false);
+    }
+    expect(wrong).toEqual([]);
+  }, SUITE_MS);
+
+  it("searches the catalogue as GET /api/search does, per role", async () => {
+    if (!live || !pack) return;
+    // Words from the seeded reports' names, so each search finds something.
+    const words = [...new Set(pack.reports.map((report) => report.name.split(/\s+/)[0]!.toLowerCase()))].slice(0, 3);
+    expect(words.length).toBeGreaterThan(0);
+    const wrong: string[] = [];
+    let found = 0;
+    const roles = [pack.access.roles.find((role) => role.isAdmin), ...spread(pack.access.roles.filter((role) => !role.isAdmin), ROLE_LIMIT)];
+    for (const role of roles) {
+      if (!role) continue;
+      const account = reportAccount(role);
+      const person = role.isAdmin ? admin : await signInToReports(account.email, account.password);
+      for (const q of words) {
+        const rest = await person.http.get<{ items?: Array<{ kind: string; id: string }> }>(
+          `/api/search?q=${encodeURIComponent(q)}&limit=20`,
+          { absolute: true, allowFailure: true, headers: { Origin: reportConfig.origin } }
+        );
+        const viaMcp = await callAsSession(person, "tools/call", { name: "catalog_search", arguments: { q, limit: 20 } });
+        const items = (viaMcp.body.result?.structuredContent?.items ?? []) as Array<{ kind: string; id: string }>;
+        const key = (list: Array<{ kind: string; id: string }>) => list.map((item) => `${item.kind}:${item.id}`).sort();
+        found += items.length;
+        if (JSON.stringify(key(items)) !== JSON.stringify(key(rest.data?.items ?? []))) {
+          wrong.push(`${role.declaredAs} "${q}": MCP ${items.length} matches, REST ${rest.data?.items?.length ?? rest.status}`);
+        }
+        // Never SQL: a match is a kind, an id, a name and a description.
+        for (const item of items) {
+          const extra = Object.keys(item).filter((field) => !["kind", "id", "name", "description"].includes(field));
+          if (extra.length) wrong.push(`${role.declaredAs}: a match carries ${extra.join(", ")}`);
+        }
+      }
+    }
+    expect(found).toBeGreaterThan(0);
     expect(wrong).toEqual([]);
   }, SUITE_MS);
 

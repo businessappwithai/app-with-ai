@@ -7,6 +7,7 @@
  */
 
 import type { SessionUser } from "@/lib/auth/session";
+import { catalogCapabilities } from "./capabilities/catalog";
 import { chartCapabilities } from "./capabilities/charts";
 import { dashboardCapabilities } from "./capabilities/dashboards";
 import { jobCapabilities } from "./capabilities/jobs";
@@ -36,6 +37,7 @@ function indexByName(capabilities: readonly AnyCapability[]): ReadonlyMap<string
 }
 
 export const CAPABILITIES: readonly AnyCapability[] = [
+  ...catalogCapabilities,
   ...reportCapabilities,
   ...chartCapabilities,
   ...dashboardCapabilities,

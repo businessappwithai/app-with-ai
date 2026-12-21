@@ -28,6 +28,13 @@ describe("the deploy bundle", () => {
     expect(compose).toMatch(/CHAT_BRIDGE_SECRET: "?\$\{CHAT_BRIDGE_SECRET:\?/);
     expect(compose.match(/CHAT_BRIDGE_SECRET: \$\{CHAT_BRIDGE_SECRET:-\}/g)?.length).toBe(2);
   });
+  test("both products' MCP servers are switched on, with one required state secret", () => {
+    const doc = Bun.YAML.parse(compose) as { services: Record<string, { environment?: Record<string, string> }> };
+    expect(doc.services.report!.environment!.REPORTING_MCP_ENABLED).toBe("1");
+    for (const service of ["backend", "report"]) {
+      expect(doc.services[service]!.environment!.MCP_STATE_SECRET).toContain("${MCP_STATE_SECRET:?");
+    }
+  });
   test("the gateway routes the three prefixes without stripping them, and upgrades WebSockets", () => {
     for (const prefix of ["/chat/", "/report/", "/"]) expect(gateway).toContain(`location ${prefix} {`);
     expect(gateway).not.toMatch(/proxy_pass [^;]*\/;/);
@@ -58,6 +65,21 @@ describe("install-into", () => {
     expect(first).toMatch(/^CHAT_BRIDGE_SECRET=.{40,}$/m);
     expect(install(dir).wroteSecret).toBe(false);
     expect(readFileSync(join(dir, ".env"), "utf8")).toBe(first);
+  });
+  test("writes one MCP state secret, keeps a good one, and replaces one too short to sign", () => {
+    const dir = project();
+    install(dir);
+    const first = readFileSync(join(dir, ".env"), "utf8");
+    expect(first).toMatch(/^MCP_STATE_SECRET=.{32,}$/m);
+    install(dir);
+    expect(readFileSync(join(dir, ".env"), "utf8")).toBe(first);
+
+    const short = project();
+    writeFileSync(join(short, ".env"), "MCP_STATE_SECRET=short\n");
+    install(short);
+    const env = readFileSync(join(short, ".env"), "utf8");
+    expect(env.match(/^MCP_STATE_SECRET=/gm)?.length).toBe(1);
+    expect(env).toMatch(/^MCP_STATE_SECRET=.{32,}$/m);
   });
   test("refuses a directory that is not a generated project", () => {
     expect(() => install(mkdtempSync(join(tmpdir(), "nope-")))).toThrow(/not a generated project/);

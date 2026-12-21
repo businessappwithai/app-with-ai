@@ -641,6 +641,12 @@ The generated suite `30-reporting-mcp` (`bun run test:mcp` in the project's `tes
 to the capabilities, the roles the seeder writes or the record tools' naming (`record_<slug><id>_list`) can break it, and it is the place to
 look first. A declined confirmation spends its `requestState`: it cannot be answered yes afterwards.
 
+**The chat assistant reaches this platform through `/api/mcp` only** (`intelligence/docs/mcp-only-migration-plan.md`), on the
+person's delegated session cookie, never an agent key. Its two reads beyond the definitions are `catalog.search` (what
+`GET /api/search` returns, from `lib/services/catalog.ts`) and `report.preview` (a report's first rows, at most 50, from
+`lib/services/report-data.ts`, which `GET /api/reports/:id/data` calls too). A capability spanning several kinds names the
+other grants that admit it in `alsoPermittedBy`; the handler still asks per kind.
+
 ### Other Subsystems
 
 - **DuckDB WASM** (`src/lib/duckdb/`, `DuckDBProvider` in the root layout): in-browser SQL over query results, gated by `NEXT_PUBLIC_WASM_ENABLED`; progressive loading in `src/lib/wasm/`
