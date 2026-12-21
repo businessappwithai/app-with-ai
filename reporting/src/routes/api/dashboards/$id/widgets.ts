@@ -1,16 +1,25 @@
-import { randomUUID } from "node:crypto";
 import { createFileRoute } from "@tanstack/react-router";
 import { serverFailure } from "@/lib/errors/app-error";
 import { withApiHandler } from "@/lib/http/with-api-handler";
 import { json } from "@/lib/server/response";
+import { refuseWithoutPermission } from "@/lib/permissions/resource-guard";
 import {
-  refuseWithoutPermission,
-  refuseUnlessOwnerOrAdmin,
-} from "@/lib/permissions/resource-guard";
+  type AddWidgetFields,
+  addWidget,
+  assertDashboardChangeable,
+  listWidgets,
+} from "@/lib/services/dashboards";
 
 async function getSession(request: Request) {
   const { auth } = await import("@/lib/auth/config");
   return auth(request);
+}
+
+function notAuthenticated(): Response {
+  return json(
+    { success: false, error: { code: "UNAUTHORIZED", message: "Not authenticated" } },
+    { status: 401 }
+  );
 }
 
 export const Route = createFileRoute("/api/dashboards/$id/widgets")({
@@ -19,41 +28,13 @@ export const Route = createFileRoute("/api/dashboards/$id/widgets")({
       GET: withApiHandler("/api/dashboards/$id/widgets", async ({ request, params }) => {
         try {
           const session = await getSession(request);
-          if (!session?.user) {
-            return json(
-              { success: false, error: { code: "UNAUTHORIZED", message: "Not authenticated" } },
-              { status: 401 }
-            );
-          }
+          if (!session?.user) return notAuthenticated();
 
           const denied = refuseWithoutPermission(session.user, "dashboard", "view");
           if (denied) return denied;
 
-          const { id } = params;
-          const { getDb } = await import("@/lib/db/config");
-          const db = getDb();
-
-          // Verify dashboard exists
-          const dashboard = await db
-            .selectFrom("dashboard_layouts")
-            .select("id")
-            .where("id", "=", id)
-            .executeTakeFirst();
-
-          if (!dashboard) {
-            return json(
-              { success: false, error: { code: "NOT_FOUND", message: "Dashboard not found" } },
-              { status: 404 }
-            );
-          }
-
-          const widgets = await db
-            .selectFrom("dashboard_widgets")
-            .selectAll()
-            .where("dashboard_id", "=", id)
-            .execute();
-
-          return json({ success: true, data: { items: widgets } });
+          const data = await listWidgets({ actor: session.user }, params.id);
+          return json({ success: true, data });
         } catch (error) {
           throw serverFailure(error, "Failed to fetch dashboard widgets");
         }
@@ -62,86 +43,22 @@ export const Route = createFileRoute("/api/dashboards/$id/widgets")({
       POST: withApiHandler("/api/dashboards/$id/widgets", async ({ request, params }) => {
         try {
           const session = await getSession(request);
-          if (!session?.user) {
-            return json(
-              { success: false, error: { code: "UNAUTHORIZED", message: "Not authenticated" } },
-              { status: 401 }
-            );
-          }
+          if (!session?.user) return notAuthenticated();
 
           const denied = refuseWithoutPermission(session.user, "dashboard", "edit");
           if (denied) return denied;
 
-          const { getDb: getParentDb } = await import("@/lib/db/config");
-          const parent = await getParentDb()
-            .selectFrom("dashboard_layouts")
-            .select("created_by")
-            .where("id", "=", params.id)
-            .executeTakeFirst();
-          if (!parent) {
-            return json(
-              { success: false, error: { code: "NOT_FOUND", message: "Dashboard not found" } },
-              { status: 404 }
-            );
-          }
-          const notYours = refuseUnlessOwnerOrAdmin(session.user, parent.created_by, "dashboard");
-          if (notYours) return notYours;
+          const call = { actor: session.user };
+          await assertDashboardChangeable(call, params.id);
 
-          const { id } = params;
-          const { getDb } = await import("@/lib/db/config");
-          const db = getDb();
-
-          // Verify dashboard exists
-          const dashboard = await db
-            .selectFrom("dashboard_layouts")
-            .select("id")
-            .where("id", "=", id)
-            .executeTakeFirst();
-
-          if (!dashboard) {
-            return json(
-              { success: false, error: { code: "NOT_FOUND", message: "Dashboard not found" } },
-              { status: 404 }
-            );
-          }
-
-          const body = await request.json();
-          const { widgetType, reportId, chartId, positionConfig, widgetConfig } = body;
-
-          if (!widgetType) {
-            return json(
-              {
-                success: false,
-                error: { code: "VALIDATION_ERROR", message: "widgetType is required" },
-              },
-              { status: 400 }
-            );
-          }
-
-          const now = new Date().toISOString();
-          const widgetId = randomUUID();
-
-          await db
-            .insertInto("dashboard_widgets")
-            .values({
-              id: widgetId,
-              dashboard_id: id,
-              widget_type: widgetType,
-              report_id: reportId ?? null,
-              chart_id: chartId ?? null,
-              position_config: JSON.stringify(positionConfig ?? {}),
-              widget_config: widgetConfig ? JSON.stringify(widgetConfig) : null,
-              created_at: now,
-              updated_at: now,
-            })
-            .execute();
-
-          const widget = await db
-            .selectFrom("dashboard_widgets")
-            .selectAll()
-            .where("id", "=", widgetId)
-            .executeTakeFirst();
-
+          const body = (await request.json()) as Partial<AddWidgetFields>;
+          const widget = await addWidget(call, params.id, {
+            widgetType: body.widgetType,
+            reportId: body.reportId,
+            chartId: body.chartId,
+            positionConfig: body.positionConfig,
+            widgetConfig: body.widgetConfig,
+          });
           return json({ success: true, data: widget }, { status: 201 });
         } catch (error) {
           throw serverFailure(error, "Failed to add widget");

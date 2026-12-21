@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { ArrowLeft, Eye, Save } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { ChartAppearance } from "@/components/charts/editor/chart-appearance";
 import { ChartAxisConfig } from "@/components/charts/editor/chart-axis-config";
@@ -10,7 +10,10 @@ import { ChartDataSource } from "@/components/charts/editor/chart-data-source";
 import { ChartPreviewPanel } from "@/components/charts/editor/chart-preview-panel";
 import { ChartReusableFilters } from "@/components/charts/editor/chart-reusable-filters";
 import { ChartTypeSelector } from "@/components/charts/editor/chart-type-selector";
+import { AgentFilledNotice } from "@/components/agent/AgentFilledNotice";
+import { VoiceFormCopilot } from "@/components/agent/VoiceFormCopilot";
 import { Button } from "@/components/ui/button";
+import { useAgentForm } from "@/hooks/useAgentForm";
 import { PageHeader } from "@/components/layout/page-header";
 import type {
   ChartConfig,
@@ -206,6 +209,7 @@ function ChartEditorContent() {
     },
     onSuccess: (data) => {
       toast.success("Chart saved successfully");
+      agentForm.clearChanged();
       queryClient.invalidateQueries({ queryKey: ["charts"] });
       queryClient.invalidateQueries({ queryKey: ["chart"] });
       if (chartId === "new") {
@@ -214,6 +218,29 @@ function ChartEditorContent() {
     },
     onError: (error: Error) => {
       toast.error(error.message);
+    },
+  });
+
+  // An agent or a voice fills this form through its own setters; the person presses Save.
+  const saveButtonRef = useRef<HTMLButtonElement>(null);
+  const agentForm = useAgentForm(chartId === "new" ? "chart.create" : "chart.update", {
+    fields: ["name", "description", "chart_type", "saved_query_id", "chart_config", "data_mapping"],
+    read: () => ({
+      ...(chartId !== "new" && { id: chartId }),
+      name: chartName,
+      description: chartDescription,
+      chart_type: chartType,
+      saved_query_id: selectedQueryId || undefined,
+      chart_config: chartConfig,
+      data_mapping: dataMapping,
+    }),
+    set: (field, value) => {
+      if (field === "name") setChartName(String(value));
+      else if (field === "description") setChartDescription(value === null ? "" : String(value));
+      else if (field === "chart_type") setChartType(value as ChartType);
+      else if (field === "saved_query_id") setSelectedQueryId(value === null ? "" : String(value));
+      else if (field === "chart_config") setChartConfig((prev) => ({ ...prev, ...(value as ChartConfig) }));
+      else if (field === "data_mapping") setDataMapping((prev) => ({ ...prev, ...(value as DataMapping) }));
     },
   });
 
@@ -363,12 +390,25 @@ function ChartEditorContent() {
                 <Eye className="mr-2 h-4 w-4" />
                 {showPreview ? "Hide" : "Show"} Preview
               </Button>
-              <Button onClick={() => saveMutation.mutate()} disabled={saveMutation.isPending}>
+              {agentForm.available && (
+                <VoiceFormCopilot
+                  interpret={agentForm.interpret}
+                  fill={agentForm.fill}
+                  requestSave={() => saveButtonRef.current?.click()}
+                />
+              )}
+              <Button
+                ref={saveButtonRef}
+                onClick={() => saveMutation.mutate()}
+                disabled={saveMutation.isPending}
+              >
                 <Save className="mr-2 h-4 w-4" />
                 {saveMutation.isPending ? "Saving..." : "Save Chart"}
               </Button>
             </div>
           </div>
+
+          <AgentFilledNotice fields={agentForm.changed} onDismiss={agentForm.clearChanged} />
 
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
             <div className="space-y-6">

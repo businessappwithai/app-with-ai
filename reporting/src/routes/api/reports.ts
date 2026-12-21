@@ -1,12 +1,10 @@
-import { randomUUID } from "node:crypto";
 import { createFileRoute } from "@tanstack/react-router";
 import { serverFailure } from "@/lib/errors/app-error";
 import { withApiHandler } from "@/lib/http/with-api-handler";
 import { json } from "@/lib/server/response";
-import {
-  refuseWithoutPermission,
-} from "@/lib/permissions/resource-guard";
+import { refuseWithoutPermission } from "@/lib/permissions/resource-guard";
 import { createReportSchema } from "@/lib/schemas/reports";
+import { createReport, listReports } from "@/lib/services/reports";
 
 async function getSession(request: Request) {
   const { auth } = await import("@/lib/auth/config");
@@ -33,33 +31,8 @@ export const Route = createFileRoute("/api/reports")({
           const page = parseInt(searchParams.get("page") || "0", 10);
           const pageSize = parseInt(searchParams.get("pageSize") || "20", 10);
 
-          const { getDb } = await import("@/lib/db/config");
-          const db = getDb();
-
-          const reports = await db
-            .selectFrom("report_definitions")
-            .selectAll()
-            .orderBy("created_at", "desc")
-            // A tie-breaker: rows seeded together share a timestamp, and without one the order of equal rows
-            // is not stable between pages, so offset pagination skips some and repeats others.
-            .orderBy("id", "desc")
-            .limit(pageSize)
-            .offset(page * pageSize)
-            .execute();
-
-          const countResult = await db
-            .selectFrom("report_definitions")
-            .select(db.fn.count<number>("id").as("count"))
-            .executeTakeFirstOrThrow();
-          const total = Number(countResult.count);
-
-          return json({
-            success: true,
-            data: {
-              items: reports,
-              meta: { total, page, pageSize, totalPages: Math.ceil(total / pageSize) },
-            },
-          });
+          const data = await listReports({ actor: session.user }, { page, pageSize });
+          return json({ success: true, data });
         } catch (error) {
           throw serverFailure(error, "Failed to fetch reports");
         }
@@ -95,62 +68,7 @@ export const Route = createFileRoute("/api/reports")({
             );
           }
 
-          const {
-            name,
-            description,
-            savedQueryId,
-            columnConfig,
-            filterConfig,
-            sortConfig,
-            paginationConfig,
-            exportFormats,
-          } = result.data;
-
-          const { getDb } = await import("@/lib/db/config");
-          const { logAudit } = await import("@/lib/security/audit");
-          const db = getDb();
-          const id = randomUUID();
-          const now = new Date().toISOString();
-
-          await db
-            .insertInto("report_definitions")
-            .values({
-              id,
-              name,
-              description: description ?? null,
-              saved_query_id: savedQueryId ?? null,
-              column_config: JSON.stringify(columnConfig || []),
-              filter_config: filterConfig ? JSON.stringify(filterConfig) : null,
-              sort_config: sortConfig ? JSON.stringify(sortConfig) : null,
-              pagination_config: paginationConfig ? JSON.stringify(paginationConfig) : null,
-              export_formats: exportFormats
-                ? JSON.stringify(exportFormats)
-                : '["csv","xlsx","pdf"]',
-              color_theme: null,
-              is_public: false,
-              is_deleted: false,
-              deleted_at: null,
-              deleted_by: null,
-              created_by: session.user.id,
-              created_at: now,
-              updated_at: now,
-            })
-            .execute();
-
-          await logAudit({
-            userId: session.user.id,
-            action: "create",
-            resourceType: "report",
-            resourceId: id,
-            details: { name },
-          });
-
-          const report = await db
-            .selectFrom("report_definitions")
-            .selectAll()
-            .where("id", "=", id)
-            .executeTakeFirst();
-
+          const report = await createReport({ actor: session.user }, result.data);
           return json({ success: true, data: report }, { status: 201 });
         } catch (error) {
           throw serverFailure(error, "Failed to create report");

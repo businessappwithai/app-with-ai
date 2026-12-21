@@ -29,6 +29,7 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { formatDateTime } from "@/lib/utils";
 import type { JobDefinition, JobExecution } from "@/types/database";
+import { NewJobDialog } from "@/components/jobs/new-job-dialog";
 import { PageHeader } from "@/components/layout/page-header";
 
 import { CopilotKit } from "@copilotkit/react-core";
@@ -158,10 +159,13 @@ function JobsContent() {
             title="Background Jobs"
             description="Scheduled jobs run a report or saved query on a UTC cron schedule, as the person who created them, and save the result as a file."
           />
-          <Button variant="outline" onClick={() => refetchStatus()}>
-            <RefreshCw className="h-4 w-4 mr-2" />
-            Refresh
-          </Button>
+          <div className="flex items-center gap-2">
+            <NewJobDialog />
+            <Button variant="outline" onClick={() => refetchStatus()}>
+              <RefreshCw className="h-4 w-4 mr-2" />
+              Refresh
+            </Button>
+          </div>
         </div>
 
         <div className="grid gap-4 md:grid-cols-5">

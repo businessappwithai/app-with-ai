@@ -27,6 +27,7 @@ import {
 } from "@/components/reporting/report-filter-builder";
 import { RecordLinkEditor } from "@/components/reporting/record-link-editor";
 import { SortableColumnRow } from "@/components/reporting/sortable-column-row";
+import { AgentFormPanel } from "@/components/agent/AgentFormPanel";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -58,6 +59,7 @@ function ReportEditorPage() {
   const { data: permissions } = usePermissions();
   const queryClient = useQueryClient();
 
+  const saveButtonRef = useRef<HTMLButtonElement>(null);
   const [reportName, setReportName] = useState("");
   const [reportDescription, setReportDescription] = useState("");
   const [columns, setColumns] = useState<ColumnDefinition[]>([]);
@@ -405,12 +407,47 @@ function ReportEditorPage() {
             <Eye className="h-4 w-4 mr-2" />
             {saveDraftMutation.isPending ? "Saving..." : "Preview"}
           </Button>
-          <Button onClick={() => saveMutation.mutate()} disabled={saveMutation.isPending}>
+          <Button
+            ref={saveButtonRef}
+            onClick={() => saveMutation.mutate()}
+            disabled={saveMutation.isPending}
+          >
             <Save className="h-4 w-4 mr-2" />
             {saveMutation.isPending ? "Saving..." : "Save"}
           </Button>
         </div>
       </div>
+
+      <AgentFormPanel
+        capability="report.update"
+        adapter={{
+          fields: ["name", "description", "savedQueryId", "exportFormats"],
+          read: () => ({
+            id: reportId,
+            name: reportName,
+            description: reportDescription,
+            savedQueryId: selectedQueryId || undefined,
+            // The capability lists formats; the editor keeps a switch per format (and html, which
+            // the capability does not offer and an agent therefore never changes).
+            exportFormats: (["csv", "xlsx", "pdf"] as const).filter((f) => exportFormats[f]),
+          }),
+          set: (field, value) => {
+            if (field === "name") setReportName(String(value));
+            else if (field === "description") setReportDescription(value === null ? "" : String(value));
+            else if (field === "savedQueryId") setSelectedQueryId(value === null ? "" : String(value));
+            else if (field === "exportFormats" && Array.isArray(value)) {
+              setExportFormats((prev) => ({
+                ...prev,
+                csv: value.includes("csv"),
+                xlsx: value.includes("xlsx"),
+                pdf: value.includes("pdf"),
+              }));
+            }
+            setHasUnsavedChanges(true);
+          },
+        }}
+        requestSave={() => saveButtonRef.current?.click()}
+      />
 
       <Tabs defaultValue="general">
         <TabsList>

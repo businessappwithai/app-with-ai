@@ -589,11 +589,57 @@ never fired, and the only two creators (assistant actions) posted a body the rou
   that executes SQL gates on `validateQueryAccess`" rule did not reach, because they have no session.
   A creator who has since lost a table, or been deactivated, gets a failed execution and no file. Do not
   run stored SQL in a worker without it.
+- **Agent tasks:** over MCP, `job.runNow`, `report.export` and `query.export` start a `job_executions` row
+  (`src/lib/services/tasks.ts`, `execution_metadata.trigger = "task"`, `scheduled_for = "task:<id>"`) and
+  `tasks/get` reads it. Permission and `decideQueryRun` are checked before the row is written; at most
+  four active tasks per caller; a queued row over 10 minutes or a running one over 1 hour reads as failed.
 - **Results:** `GET /api/jobs/:executionId/result` serves the file to the job's owner or an
   administrator only, and only from inside `JOB_OUTPUT_DIR` (`output-dir.ts`; the stored path is a text
   column, so it is checked, not trusted). There is no Cancel: an in-process run cannot be interrupted.
 - `mock.module` in `bun:test` is **process-wide**. The runner takes its collaborators as arguments so
   its test needs none; a mock in one file silently replaces the module for every other.
+
+### Agent-filled forms — WebMCP and voice (`src/lib/agent/form-*.ts`, `src/hooks/useAgentForm.ts`)
+
+The chart editor, the report create dialog and editor, the SQL editor's save-query dialog and the New job
+dialog can be filled by a browser's agent (WebMCP, when `navigator.modelContext` exists) and by voice. A form
+calls `useAgentForm(capability, { fields, read, set })` once, with setters over its own state — never DOM
+values. The tool **fills and stops**; the person presses Save, and only a spoken "save" or a click calls the
+form's own button.
+
+- The schema comes from `/api/agent/schema/:name` (narrowed for the caller); a caller without the capability
+  gets 404 and no tool is registered.
+- `/api/agent/forms/:name/check` validates a patch against the capability's own zod input and never repeats a
+  refused value; `/interpret` turns an utterance into a patch with the reasoning model (503 `AI_UNAVAILABLE`
+  with none) and resolves names to ids by a permission-checked search. Ids a model puts in a reference field
+  are dropped.
+- A form is offered only if its capability is a plain write (`isFormCapability`). To wire a new form, pick the
+  capability's fields in the adapter; held values (a record's `id`) count for validation but are never asked for.
+- `e2e/agent-forms.spec.ts` installs a stand-in `navigator.modelContext` because Chromium has none.
+
+### Record writes and ingestion agents (`src/lib/services/record-writes.ts`, `src/lib/agent/ingest/`)
+
+- **Writes are off until an administrator turns them on, per data source** (`data_sources.agent_writes`: `none`,
+  `insert_update`, `all`). A generated application's database (`is_generated_application`, set by the seeder on every
+  run) is never written from here whatever the flag says; its own `/api/mcp` is the way in, because its rules, lifecycle
+  and locking live there. `record.<entity>.create|update|delete` and the record routes share one service.
+- **An ingestion agent** (`agent_definitions`) binds a mailbox (IMAP, polled by a `job_definitions` row of type `agent`)
+  or a webhook (`POST /api/agent/hooks/:name`, `x-signature-256: sha256=<hmac of the raw body>`, 503 without a 32+ character
+  secret) to ONE write capability, run as an agent account. What a message may not choose (`fixedInput`, reference ids,
+  the capability) is never offered to the model and is applied last. A value is kept only if the words it came from are
+  in the message. Below `auto_threshold`, invalid, or no model: it waits in `/agents/review`. Same message again: nothing.
+- Never return `source_config` (encrypted mailbox password or webhook secret). Never log message text.
+- `AGENT_HOOK_RATE_LIMIT_PER_MINUTE` (default 60) limits deliveries per agent.
+
+### The MCP server in a generated project — `--with-headless`
+
+`appwithai generate … --with-headless` switches the platform's `POST /api/mcp` on in the project it writes: `REPORTING_MCP_ENABLED=1`,
+`MCP_STATE_SECRET` (written into the project's `.env` once, never replaced when 32+ characters; compose refuses to start without it) and
+`MCP_RATE_LIMIT_PER_MINUTE` on the `report` service. The platform's code is not touched by the flag. Agent keys are issued by the
+administrator (`POST /api/admin/agents`) or, off by default, by the seeder (`SEED_AGENT_ACCOUNTS=1`, keys to `AGENT_KEYS_FILE`).
+The generated suite `30-reporting-mcp` (`bun run test:mcp` in the project's `tests/`) holds the server to `reporting-pack.json`; a change
+to the capabilities, the roles the seeder writes or the record tools' naming (`record_<slug><id>_list`) can break it, and it is the place to
+look first. A declined confirmation spends its `requestState`: it cannot be answered yes afterwards.
 
 ### Other Subsystems
 
@@ -686,6 +732,9 @@ LLAMA_TTS_URL=http://localhost:8083        # Text-to-speech
 
 **Optional:**
 ```
+REPORTING_MCP_ENABLED=     # 1 turns on POST /api/mcp (the MCP 2026-07-28 server); anything else: 404
+MCP_STATE_SECRET=          # 32+ characters; signs requestState. No default: enabled without it answers 503
+MCP_RATE_LIMIT_PER_MINUTE= # calls per principal per minute on /api/mcp (default 120)
 BETTER_AUTH_URL=           # Better Auth baseURL; falls back to APP_URL, then http://localhost:4050
 APP_URL=http://localhost:4050
 CORS_ORIGIN=               # comma-separated; appended to Better Auth's trustedOrigins

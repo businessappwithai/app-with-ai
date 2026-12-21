@@ -5,11 +5,11 @@
  * metadata_entity_header and metadata_entity_field records.
  */
 
-import type { Kysely } from "kysely";
+import { type Kysely, sql } from "kysely";
 import { getDb } from "@/lib/db/config";
 import { getConnection } from "@/lib/db/connection-manager";
 import { introspectSchema } from "@/lib/sql/schema-introspection";
-import type { TableInfo } from "@/types/api";
+import type { SchemaInfo, TableInfo } from "@/types/api";
 import type { MetadataEntityField } from "@/types/database";
 
 // metadata tables not in main schema
@@ -33,12 +33,6 @@ export class SyncService {
     fieldsUpdated: number;
     errors: string[];
   }> {
-    let entitiesCreated = 0;
-    let entitiesUpdated = 0;
-    let fieldsCreated = 0;
-    let fieldsUpdated = 0;
-    const errors: string[] = [];
-
     const db = getDb() as AnyDB;
 
     const dataSource = await db
@@ -70,89 +64,15 @@ export class SyncService {
       dataSource.client_type as "pg" | "mysql" | "sqlite3" | "mssql"
     );
 
-    await db.transaction().execute(async (trx: AnyDB) => {
-      for (const tableInfo of introspectionResult.schema.tables) {
-        try {
-          const now = new Date().toISOString();
-
-          let existingEntityQuery = trx
-            .selectFrom("metadata_entity_header")
-            .selectAll()
-            .where("data_source_id", "=", dataSourceId)
-            .where("entity_name", "=", tableInfo.name);
-
-          if (tableInfo.schema) {
-            existingEntityQuery = existingEntityQuery.where("entity_schema", "=", tableInfo.schema);
-          }
-
-          const existingEntity = await existingEntityQuery.executeTakeFirst();
-
-          const schemaMetadata = JSON.stringify({
-            tableName: tableInfo.name,
-            schema: tableInfo.schema,
-            entityType: "table",
-            primaryKey: tableInfo.primaryKey,
-            foreignKeys: tableInfo.foreignKeys || [],
-            indexes: tableInfo.indexes || [],
-            columns: tableInfo.columns || [],
-          });
-
-          if (existingEntity) {
-            await trx
-              .updateTable("metadata_entity_header")
-              .set({ schema_metadata: schemaMetadata, last_introspected_at: now, updated_at: now })
-              .where("id", "=", existingEntity.id)
-              .execute();
-
-            const fieldResult = await SyncService.syncFields(
-              trx,
-              existingEntity.id,
-              tableInfo,
-              userId
-            );
-
-            entitiesUpdated++;
-            fieldsCreated += fieldResult.created;
-            fieldsUpdated += fieldResult.updated;
-          } else {
-            const newEntityId = crypto.randomUUID();
-            await trx
-              .insertInto("metadata_entity_header")
-              .values({
-                id: newEntityId,
-                data_source_id: dataSourceId,
-                entity_name: tableInfo.name,
-                entity_schema: tableInfo.schema || null,
-                entity_type: "table",
-                schema_metadata: schemaMetadata,
-                last_introspected_at: now,
-                is_active: false,
-                is_hidden: true,
-                created_by: userId ?? null,
-                updated_at: now,
-                created_at: now,
-              })
-              .execute();
-
-            const fieldResult = await SyncService.syncFields(
-              trx,
-              newEntityId,
-              tableInfo,
-              userId,
-              true
-            );
-
-            entitiesCreated++;
-            fieldsCreated += fieldResult.created;
-            fieldsUpdated += fieldResult.updated;
-          }
-        } catch (error) {
-          errors.push(`Error syncing entity ${tableInfo.name}: ${error}`);
-        }
-      }
+    const applied = await db.transaction().execute(async (trx: AnyDB) => {
+      const result = await SyncService.applySchema(
+        trx,
+        dataSourceId,
+        introspectionResult.schema,
+        userId
+      );
 
       if (userId) {
-        const now = new Date().toISOString();
         await trx
           .insertInto("audit_log")
           .values({
@@ -163,23 +83,140 @@ export class SyncService {
             resource_id: dataSourceId,
             details: JSON.stringify({
               operation: "sync_datasource",
-              entitiesCreated,
-              entitiesUpdated,
-              fieldsCreated,
-              fieldsUpdated,
-              errors,
+              ...result,
               table_count: introspectionResult.schema.tables.length,
+              view_count: introspectionResult.schema.views.length,
             }),
             ip_address: null,
             user_agent: null,
-            created_at: now,
+            created_at: new Date().toISOString(),
           })
           .execute();
       }
+      return result;
     });
+
+    return applied;
+  }
+
+  /**
+   * Write an introspected schema into `metadata_entity_header` / `metadata_entity_field`: the one
+   * writer behind both Sync and Inspect. Tables and views alike; an entity or field that exists is
+   * updated in place, one that does not is created hidden and inactive.
+   *
+   * What the database declares (type, nullability, keys, enum values, uniqueness, default) is
+   * refreshed on every run. What a person wrote — an entity's or a field's description, display
+   * flag, order, section — is never overwritten: a column comment fills a description only while
+   * it is empty.
+   */
+  static async applySchema(
+    trx: AnyDB,
+    dataSourceId: string,
+    schema: SchemaInfo,
+    userId?: string
+  ): Promise<{
+    entitiesCreated: number;
+    entitiesUpdated: number;
+    fieldsCreated: number;
+    fieldsUpdated: number;
+    errors: string[];
+  }> {
+    let entitiesCreated = 0;
+    let entitiesUpdated = 0;
+    let fieldsCreated = 0;
+    let fieldsUpdated = 0;
+    const errors: string[] = [];
+
+    const entities: Array<{ info: TableInfo; entityType: "table" | "view"; definition?: string }> =
+      [
+        ...schema.tables.map((info) => ({ info, entityType: "table" as const })),
+        ...schema.views.map((v) => ({
+          info: { name: v.name, schema: v.schema, columns: v.columns } satisfies TableInfo,
+          entityType: "view" as const,
+          definition: v.definition,
+        })),
+      ];
+
+    for (const { info, entityType, definition } of entities) {
+      // One savepoint per entity: a failure on one table is reported and the rest still land
+      // (Kysely cannot nest `transaction()` on a transaction, so the savepoint is raw SQL).
+      try {
+        await sql`SAVEPOINT sync_entity`.execute(trx);
+        await (async (sp: AnyDB) => {
+          const now = new Date().toISOString();
+          const existing = await sp
+            .selectFrom("metadata_entity_header")
+            .select("id")
+            .where("data_source_id", "=", dataSourceId)
+            .where("entity_name", "=", info.name)
+            .where((eb: any) =>
+              info.schema
+                ? eb("entity_schema", "=", info.schema)
+                : eb("entity_schema", "is", null)
+            )
+            .executeTakeFirst();
+
+          const schemaMetadata = JSON.stringify({
+            tableName: info.name,
+            schema: info.schema,
+            entityType,
+            primaryKey: info.primaryKey,
+            foreignKeys: info.foreignKeys || [],
+            indexes: info.indexes || [],
+            columns: info.columns || [],
+            ...(definition ? { definition } : {}),
+          });
+
+          if (existing) {
+            await sp
+              .updateTable("metadata_entity_header")
+              .set({
+                entity_type: entityType,
+                schema_metadata: schemaMetadata,
+                last_introspected_at: now,
+                updated_at: now,
+              })
+              .where("id", "=", existing.id)
+              .execute();
+            const fieldResult = await SyncService.syncFields(sp, existing.id, info);
+            entitiesUpdated++;
+            fieldsCreated += fieldResult.created;
+            fieldsUpdated += fieldResult.updated;
+          } else {
+            const headerId = crypto.randomUUID();
+            await sp
+              .insertInto("metadata_entity_header")
+              .values({
+                id: headerId,
+                data_source_id: dataSourceId,
+                entity_name: info.name,
+                entity_schema: info.schema || null,
+                entity_type: entityType,
+                schema_metadata: schemaMetadata,
+                last_introspected_at: now,
+                is_active: false,
+                is_hidden: true,
+                created_by: userId ?? null,
+                updated_at: now,
+                created_at: now,
+              })
+              .execute();
+            const fieldResult = await SyncService.syncFields(sp, headerId, info, true);
+            entitiesCreated++;
+            fieldsCreated += fieldResult.created;
+            fieldsUpdated += fieldResult.updated;
+          }
+        })(trx);
+        await sql`RELEASE SAVEPOINT sync_entity`.execute(trx);
+      } catch (error) {
+        await sql`ROLLBACK TO SAVEPOINT sync_entity`.execute(trx);
+        errors.push(`Error syncing entity ${info.name}: ${error}`);
+      }
+    }
 
     return { entitiesCreated, entitiesUpdated, fieldsCreated, fieldsUpdated, errors };
   }
+
 
   /**
    * Sync fields for an entity
@@ -188,7 +225,6 @@ export class SyncService {
     trx: AnyDB,
     entityHeaderId: string,
     tableInfo: TableInfo,
-    _userId?: string,
     isNewEntity = false
   ): Promise<{ created: number; updated: number }> {
     let created = 0;
@@ -218,7 +254,7 @@ export class SyncService {
         field_name: column.name,
         data_type: column.type || "unknown",
         is_nullable: column.nullable ?? true,
-        is_primary_key: tableInfo.primaryKey?.includes(column.name) ?? false,
+        is_primary_key: (tableInfo.primaryKey?.includes(column.name) ?? false) || !!column.isPrimaryKey,
         is_foreign_key: !!fkInfo,
         foreign_key_table: fkInfo?.referencedTable ?? null,
         foreign_key_column: fkInfo?.referencedColumn ?? null,
@@ -226,12 +262,21 @@ export class SyncService {
           column.defaultValue !== undefined && column.defaultValue !== null
             ? String(column.defaultValue)
             : null,
+        enum_values:
+          column.enumValues && column.enumValues.length > 0
+            ? JSON.stringify(column.enumValues)
+            : null,
+        is_unique: column.isUnique ?? false,
       };
 
       if (existingField) {
+        // A comment in the database describes a column until a person writes their own words.
+        const description = existingField.description?.trim()
+          ? existingField.description
+          : (column.comment ?? existingField.description ?? null);
         await trx
           .updateTable("metadata_entity_field")
-          .set({ ...fieldData, updated_at: now })
+          .set({ ...fieldData, description, updated_at: now })
           .where("id", "=", existingField.id)
           .execute();
         updated++;
@@ -241,7 +286,7 @@ export class SyncService {
           .values({
             id: crypto.randomUUID(),
             ...fieldData,
-            description: null,
+            description: column.comment ?? null,
             is_display_field: false,
             is_searchable: true,
             display_order: null,

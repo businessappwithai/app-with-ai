@@ -41,6 +41,8 @@ export interface DataSource {
   is_active: boolean;
   is_deleted?: boolean | null;
   is_editable?: boolean | null;
+  agent_writes?: "none" | "insert_update" | "all";
+  is_generated_application?: boolean;
   is_inspected?: boolean | null;
   last_inspected_at?: string | null;
   created_by?: string | null;
@@ -809,6 +811,8 @@ export interface MetadataEntityField {
   display_order?: number | null;
   section_name?: string | null; // Group fields into visual sections
   relationship_ui_type?: "dropdown" | "popup" | "tab" | null; // FK UI configuration
+  enum_values?: string | null; // JSON array of the values the column is restricted to
+  is_unique?: boolean | null; // one unique index covers this column alone
   created_at: string;
   updated_at: string;
 }

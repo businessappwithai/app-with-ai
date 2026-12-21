@@ -2,7 +2,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { SchemaInfo } from "@/types/api";
 import { createFileRoute } from "@tanstack/react-router";
 import { ChevronDown, RefreshCw } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { AgentFormPanel } from "@/components/agent/AgentFormPanel";
 import { useLogger } from "@/hooks/useLogger";
 import {
   Select,
@@ -57,6 +58,7 @@ function SQLEditorContent() {
   const [queryName, setQueryName] = useState("");
   const [queryDescription, setQueryDescription] = useState("");
   const [editingQueryId, setEditingQueryId] = useState<string | null>(null);
+  const saveQueryButtonRef = useRef<HTMLButtonElement>(null);
 
   // Load query from URL parameter
   useEffect(() => {
@@ -794,6 +796,31 @@ RULES:
               <h2 className="text-xl font-bold mb-4">
                 {editingQueryId ? "Update Query" : "Save Query"}
               </h2>
+              {!editingQueryId && (
+                <div className="mb-4">
+                  {/*
+                    Name and description only. The statement and its data source are what the
+                    editor holds; they are validated with the rest and never filled from here.
+                  */}
+                  <AgentFormPanel
+                    capability="query.save"
+                    adapter={{
+                      fields: ["name", "description"],
+                      read: () => ({
+                        name: queryName,
+                        description: queryDescription,
+                        dataSourceId: selectedDataSource,
+                        sqlContent,
+                      }),
+                      set: (field, value) => {
+                        if (field === "name") setQueryName(String(value));
+                        else if (field === "description") setQueryDescription(value === null ? "" : String(value));
+                      },
+                    }}
+                    requestSave={() => saveQueryButtonRef.current?.click()}
+                  />
+                </div>
+              )}
               <div className="space-y-4">
                 <div>
                   <label htmlFor="queryName" className="block text-sm font-medium mb-1">
@@ -849,6 +876,7 @@ RULES:
                   Cancel
                 </button>
                 <button
+                  ref={saveQueryButtonRef}
                   type="button"
                   onClick={handleSaveQuery}
                   disabled={saveQueryMutation.isPending || !queryName.trim()}

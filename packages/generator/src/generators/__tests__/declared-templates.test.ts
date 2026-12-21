@@ -93,6 +93,10 @@ const OUTPUT_ONLY_PATHS = new Set([
   // `templates/common/cascade-lookups.ts`: which lookups wait for another, with a circular
   // wait broken; the bus service applies it to the metadata the form is drawn from.
   "src/common/cascade-lookups.ts",
+  // `templates/common/mcp-schema.ts`: Application Dictionary → JSON Schema 2020-12, copied to
+  // the backend (the schema endpoint, the MCP tools/list) and the front end (WebMCP).
+  "src/common/mcp-schema.ts",
+  "src/lib/mcp-schema.ts",
   // Every table's lifecycle, rendered by `renderLifecycle` from the compiled
   // state machines like `state-fields.ts`, around the fixed half in
   // `lifecycle-module.ts`; the front end's copy comes from the same call.

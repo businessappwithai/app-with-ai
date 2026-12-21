@@ -1,0 +1,425 @@
+/**
+ * The Enterprise Reporting platform's MCP server (`POST /api/mcp`, MCP 2026-07-28), held to the
+ * pack the model produced.
+ *
+ * Written only for a project generated with `--with-headless`. It checks what an agent can rely on:
+ *
+ *   - the protocol's own refusals: no credential, a key that is not one, a wrong protocol version
+ *   - an agent account cannot hold the administrator role
+ *   - `tools/list` for an agent of each scoped role offers exactly the read tools its platform role
+ *     grants, read from the role's own permissions, never a second list kept here
+ *   - a call that cannot run yet answers `input_required` field by field, and the answers complete it
+ *   - a write waits for `confirm: true`; declining runs nothing; a used `requestState` is refused
+ *   - refusal parity with REST: for each sampled chart, a role is refused `chart_show` exactly when
+ *     it is refused `GET /api/charts/:id/data`, and both agree with the pack's own table list
+ *
+ * Every agent account is created through the administrator's API and its key is revoked at the end;
+ * an agent account itself cannot be deleted there, so one run leaves its (keyless) accounts behind,
+ * named `e2e-mcp <token> <role>`.
+ *
+ * Generated: {{now}}
+ * Project: {{project.name}}
+ */
+
+import { afterAll, beforeAll, describe, expect, it } from "../harness/testing.ts";
+import {
+  reportAccount,
+  reportConfig,
+  reportingPack,
+  reportingReachable,
+  roleCanRun,
+  signInToReports,
+  waitForSeededPlatform,
+  type NamedRow,
+  type PackRole,
+  type ReportSession,
+} from "../harness/index.ts";
+
+const pack = reportingPack;
+const PROTOCOL = "2026-07-28";
+const ROLE_LIMIT = Number(process.env.E2E_MCP_ROLE_LIMIT ?? 4);
+const CHARTS_PER_SIDE = Number(process.env.E2E_MCP_CHARTS_PER_SIDE ?? 4);
+const SUITE_MS = 10 * 60_000;
+const TOKEN = process.env.E2E_RUN_TOKEN ?? Date.now().toString(36);
+
+interface RpcBody {
+  jsonrpc?: string;
+  id?: unknown;
+  result?: Record<string, any>;
+  error?: { code: number; message: string };
+}
+
+interface RpcAnswer {
+  status: number;
+  body: RpcBody;
+}
+
+interface Tool {
+  name: string;
+  _meta?: { effect?: string; confirm?: boolean };
+}
+
+/** One JSON-RPC call with an agent key. */
+async function callWithKey(
+  key: string | null,
+  method: string,
+  params: Record<string, unknown> = {},
+  headers: Record<string, string> = {}
+): Promise<RpcAnswer> {
+  const response = await fetch(`${reportConfig.baseUrl}/api/mcp`, {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      "mcp-protocol-version": PROTOCOL,
+      ...(key !== null && { authorization: `Bearer ${key}` }),
+      ...headers,
+    },
+    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
+  });
+  const text = await response.text();
+  return { status: response.status, body: text ? (JSON.parse(text) as RpcBody) : {} };
+}
+
+/** One JSON-RPC call as the signed-in administrator (the session cookie stands for a person). */
+async function callAsAdmin(
+  session: ReportSession,
+  method: string,
+  params: Record<string, unknown> = {}
+): Promise<RpcAnswer> {
+  const response = await session.http.post<RpcBody>(
+    "/api/mcp",
+    { jsonrpc: "2.0", id: 1, method, params },
+    {
+      absolute: true,
+      allowFailure: true,
+      headers: { Origin: reportConfig.origin, "MCP-Protocol-Version": PROTOCOL },
+    }
+  );
+  return { status: response.status, body: (response.data ?? {}) as RpcBody };
+}
+
+type Caller = (method: string, params?: Record<string, unknown>) => Promise<RpcAnswer>;
+
+/** Every tool a caller is offered, following `nextCursor`. */
+async function listTools(call: Caller): Promise<Tool[]> {
+  const tools: Tool[] = [];
+  let cursor: string | undefined;
+  for (let page = 0; page < 50; page++) {
+    const answer = await call("tools/list", cursor ? { cursor } : {});
+    expect(answer.status).toBe(200);
+    tools.push(...((answer.body.result?.tools ?? []) as Tool[]));
+    cursor = answer.body.result?.nextCursor as string | undefined;
+    if (!cursor) return tools;
+  }
+  throw new Error("tools/list never ended");
+}
+
+/** `bus_opportunity` → `busOpportunity`: how the platform words a table in a record tool's name. */
+function slugOf(table: string): string {
+  const words = table.split(/[^A-Za-z0-9]+/).filter(Boolean);
+  const camel = words
+    .map((word, index) => (index === 0 ? word.charAt(0).toLowerCase() : word.charAt(0).toUpperCase()) + word.slice(1))
+    .join("");
+  return /^[a-z]/.test(camel) ? camel : `e${camel}`;
+}
+
+/** The entities a caller can read records of, by slug, from its `record_<slug><id>_list` tools. */
+function recordSlugs(tools: Tool[]): Set<string> {
+  const slugs = new Set<string>();
+  for (const tool of tools) {
+    const match = /^record_(.+?)[0-9a-f]{8}_list$/.exec(tool.name);
+    if (match) slugs.add(match[1]!);
+  }
+  return slugs;
+}
+
+/** An evenly spread sample, so a large pack is covered end to end rather than at its head. */
+function spread<T>(items: T[], count: number): T[] {
+  if (items.length <= count) return items;
+  const step = items.length / count;
+  return Array.from({ length: count }, (_, index) => items[Math.floor(index * step)]!);
+}
+
+describe("reporting platform over MCP", () => {
+  let live = false;
+  let admin: ReportSession;
+  let charts: NamedRow[] = [];
+  let platformRoles: Array<{ id: string; name: string; permissions: string }> = [];
+  const issued: string[] = [];
+  const agents = new Map<string, { key: string; keyId: string }>();
+
+  const asAdmin: Caller = (method, params) => callAsAdmin(admin, method, params);
+
+  /** Create an agent account for a platform role, once per role per run. */
+  async function agentFor(role: PackRole): Promise<{ key: string; keyId: string }> {
+    const held = agents.get(role.name);
+    if (held) return held;
+    const platformRole = platformRoles.find((row) => row.name === role.name);
+    if (!platformRole) throw new Error(`The platform has no role "${role.name}"`);
+    const created = await admin.http.post<{ data?: { key: string; keyId: string } }>(
+      "/api/admin/agents",
+      { name: `e2e-mcp ${TOKEN} ${role.declaredAs}`, roleIds: [platformRole.id], keyName: `e2e ${TOKEN}` },
+      { absolute: true, headers: { Origin: reportConfig.origin } }
+    );
+    const data = created.data?.data;
+    if (!data?.key) throw new Error(`No agent key came back for ${role.name}: ${created.raw.slice(0, 200)}`);
+    agents.set(role.name, data);
+    issued.push(data.keyId);
+    return data;
+  }
+
+  beforeAll(async () => {
+    if (!pack) return;
+    live = await reportingReachable();
+    if (!live) return;
+    const adminRole = pack.access.roles.find((role) => role.isAdmin) ?? pack.access.roles[0]!;
+    const account = reportAccount(adminRole);
+    admin = await signInToReports(account.email, account.password);
+    await waitForSeededPlatform(admin);
+    charts = await admin.list("/charts");
+    const roles = await admin.get<Array<{ id: string; name: string; permissions: string }>>("/admin/roles");
+    platformRoles = roles.data ?? [];
+    // The MCP server is off unless the platform was started with REPORTING_MCP_ENABLED=1, which is
+    // what --with-headless writes into the compose file. A 404 here is that wiring missing.
+    const discovered = await asAdmin("server/discover");
+    if (discovered.status === 404) {
+      throw new Error(
+        "POST /api/mcp answered 404: the report service was not started with REPORTING_MCP_ENABLED=1 " +
+          "(--with-headless writes it, and MCP_STATE_SECRET, into docker-compose.yml and .env)"
+      );
+    }
+  }, { timeout: SUITE_MS });
+
+  afterAll(async () => {
+    if (!live) return;
+    for (const keyId of issued) {
+      await admin.http.delete(`/api/admin/agents/keys/${keyId}`, {
+        absolute: true,
+        allowFailure: true,
+        headers: { Origin: reportConfig.origin },
+      });
+    }
+  }, { timeout: SUITE_MS });
+
+  it("answers server/discover with the version it requires", async () => {
+    if (!live) return;
+    const answer = await asAdmin("server/discover");
+    expect(answer.status).toBe(200);
+    expect(answer.body.result?.protocolVersion).toBe(PROTOCOL);
+    expect(answer.body.result?.supportedVersions).toEqual([PROTOCOL]);
+    expect(answer.body.result?.capabilities?.tools).toBeDefined();
+  });
+
+  it("refuses no credential, a key that is not one, and another protocol version", async () => {
+    if (!live) return;
+    expect((await callWithKey(null, "tools/list")).status).toBe(401);
+    expect((await callWithKey("ersk_not-a-key-that-was-ever-issued", "tools/list")).status).toBe(401);
+    // A bearer header that is not a key is never read as "no header, use the cookie".
+    expect((await callWithKey("plain-token", "tools/list")).status).toBe(401);
+    // The version is read before anything else: another one is a 400, whoever is asking.
+    const stale = await admin.http.post(
+      "/api/mcp",
+      { jsonrpc: "2.0", id: 1, method: "tools/list", params: {} },
+      {
+        absolute: true,
+        allowFailure: true,
+        headers: { Origin: reportConfig.origin, "MCP-Protocol-Version": "2025-03-26" },
+      }
+    );
+    expect(stale.status).toBe(400);
+  });
+
+  it("will not make an administrator of an agent", async () => {
+    if (!live) return;
+    const privileged = platformRoles.filter((row) => {
+      try {
+        return (JSON.parse(row.permissions) as string[]).includes("*:*");
+      } catch {
+        return false;
+      }
+    });
+    expect(privileged.length).toBeGreaterThan(0);
+    for (const role of privileged) {
+      const refused = await admin.http.post(
+        "/api/admin/agents",
+        { name: `e2e-mcp ${TOKEN} must-not-exist`, roleIds: [role.id] },
+        { absolute: true, allowFailure: true, headers: { Origin: reportConfig.origin } }
+      );
+      expect(refused.status).toBe(403);
+    }
+  });
+
+  it("offers each scoped role the read tools its platform role grants, and nothing else", async () => {
+    if (!live || !pack) return;
+    const everything = await listTools(asAdmin);
+    expect(everything.length).toBeGreaterThan(0);
+    const known = new Set(everything.map((tool) => tool.name));
+    // What the platform has ingested of the application, as an administrator sees it.
+    const ingested = recordSlugs(everything);
+    let withRecords = 0;
+
+    const scoped = pack.access.roles.filter((role) => !role.isAdmin);
+    const wrong: string[] = [];
+    for (const role of spread(scoped, ROLE_LIMIT)) {
+      const { key } = await agentFor(role);
+      const offered = await listTools((method, params) => callWithKey(key, method, params));
+      const platformRole = platformRoles.find((row) => row.name === role.name)!;
+      const granted = new Set(
+        (JSON.parse(platformRole.permissions) as string[]).map((entry) => entry.split(":")[0]!)
+      );
+      for (const tool of offered) {
+        if (!known.has(tool.name)) wrong.push(`${role.declaredAs}: ${tool.name} is not in the platform's own catalogue`);
+        // The seeded reporting roles hold view permissions only: nothing that writes may be offered.
+        if (tool._meta?.effect !== "read") wrong.push(`${role.declaredAs}: ${tool.name} is a ${tool._meta?.effect}`);
+        // A tool's name starts with the resource it acts on (report_list, chart_show, dashboard_get).
+        const resource = tool.name.split("_")[0]!;
+        // `record_*` is gated by the data source's table grants, checked below, not by a role permission.
+        if (resource !== "record" && !granted.has(resource)) {
+          wrong.push(`${role.declaredAs}: ${tool.name} is offered without a ${resource}:* permission`);
+        }
+      }
+      // Records: exactly the ingested tables the pack's own list admits the role to, no more.
+      const expected = new Set(role.tables.map(slugOf).filter((slug) => ingested.has(slug)));
+      const got = recordSlugs(offered);
+      if (got.size > 0) withRecords++;
+      for (const slug of got) if (!expected.has(slug)) wrong.push(`${role.declaredAs}: may read records of ${slug}, which the pack does not grant`);
+      for (const slug of expected) if (!got.has(slug)) wrong.push(`${role.declaredAs}: the pack grants ${slug} and no record tool offers it`);
+      // Each resource the role may view has at least one tool to read it with.
+      for (const resource of ["report", "chart", "dashboard"]) {
+        if (granted.has(resource) && !offered.some((tool) => tool.name.startsWith(`${resource}_`))) {
+          wrong.push(`${role.declaredAs}: holds ${resource}:view and was offered no ${resource}_ tool`);
+        }
+      }
+      // Calling a tool that exists but is not the caller's is the same answer as one that does not exist.
+      const hidden = await callWithKey(key, "tools/call", { name: "chart_delete", arguments: { id: "x" } });
+      if (hidden.body.result?.structuredContent?.code !== "NOT_FOUND") {
+        wrong.push(`${role.declaredAs}: chart_delete was not answered as an unknown tool`);
+      }
+    }
+    // At least one sampled role reads records, or the comparison above compared nothing.
+    if (ingested.size > 0) expect(withRecords).toBeGreaterThan(0);
+    expect(wrong).toEqual([]);
+  }, SUITE_MS);
+
+  it("is refused a chart exactly when the platform's REST API refuses it, and the pack agrees", async () => {
+    if (!live || !pack) return;
+    const queryOf = new Map(pack.queries.map((query) => [query.key, query]));
+    const scoped = pack.access.roles.filter((role) => !role.isAdmin);
+    // The narrowest and widest roles first: they are the ones that disagree.
+    const chosen: PackRole[] = [...scoped]
+      .sort((a, b) => (a.tables.length || 1e9) - (b.tables.length || 1e9))
+      .filter((_, index, all) => index < Math.ceil(ROLE_LIMIT / 2) || index >= all.length - Math.floor(ROLE_LIMIT / 2))
+      .slice(0, ROLE_LIMIT);
+
+    const wrong: string[] = [];
+    let compared = 0;
+    for (const role of chosen) {
+      const { key } = await agentFor(role);
+      const account = reportAccount(role);
+      const person = await signInToReports(account.email, account.password);
+      const allowed = pack.charts.filter((chart) => {
+        const query = queryOf.get(chart.queryKey);
+        return query ? roleCanRun(role, query) : false;
+      });
+      const denied = pack.charts.filter((chart) => {
+        const query = queryOf.get(chart.queryKey);
+        return query ? !roleCanRun(role, query) : false;
+      });
+      for (const [chart, expectOk] of [
+        ...spread(allowed, CHARTS_PER_SIDE).map((chart) => [chart, true] as const),
+        ...spread(denied, CHARTS_PER_SIDE).map((chart) => [chart, false] as const),
+      ]) {
+        const row = charts.find((candidate) => candidate.name === chart.name);
+        if (!row) continue;
+        const rest = await person.get(`/charts/${row.id}/data`);
+        const viaMcp = await callWithKey(key, "tools/call", { name: "chart_show", arguments: { id: row.id } });
+        const result = viaMcp.body.result ?? {};
+        const mcpOk = viaMcp.status === 200 && result.isError !== true && Array.isArray(result.structuredContent?.rows);
+        compared++;
+        if (rest.ok !== mcpOk) {
+          wrong.push(`${role.declaredAs} → ${chart.name}: REST ${rest.status}, MCP ${mcpOk ? "answered" : "refused"}`);
+        }
+        if (mcpOk !== expectOk) {
+          wrong.push(`${role.declaredAs} → ${chart.name}: expected ${expectOk ? "rows" : "a refusal"} from the pack's tables`);
+        }
+      }
+    }
+    expect(compared).toBeGreaterThan(0);
+    expect(wrong).toEqual([]);
+  }, SUITE_MS);
+
+  it("asks for what is missing, field by field, and finishes the call from the answers", async () => {
+    if (!live) return;
+    const name = `e2e-mcp chart ${TOKEN}`;
+    const first = await asAdmin("tools/call", { name: "chart_create", arguments: { name } });
+    const asked = first.body.result!;
+    expect(asked.resultType).toBe("input_required");
+    expect(typeof asked.requestState).toBe("string");
+    const missing = (asked.inputRequests as Array<{ name: string }>).map((request) => request.name).sort();
+    expect(missing).toEqual(["chart_config", "chart_type"]);
+    // Nothing has been written by a call that is still asking.
+    expect((await admin.list("/charts")).some((chart) => chart.name === name)).toBe(false);
+
+    // The answers complete it, and a write then waits for a yes before it runs.
+    const filled = await asAdmin("tools/call", {
+      name: "chart_create",
+      arguments: { name },
+      requestState: asked.requestState,
+      inputResponses: { chart_type: "bar", chart_config: {} },
+    });
+    const confirm = filled.body.result!;
+    expect(confirm.resultType).toBe("input_required");
+    expect((confirm.inputRequests as Array<{ name: string }>).map((request) => request.name)).toEqual(["confirm"]);
+    expect((await admin.list("/charts")).some((chart) => chart.name === name)).toBe(false);
+
+    // Declined: nothing runs.
+    const declined = await asAdmin("tools/call", {
+      name: "chart_create",
+      arguments: { name },
+      requestState: confirm.requestState,
+      inputResponses: { confirm: false },
+    });
+    expect(declined.body.result?.isError).toBe(true);
+    expect(declined.body.result?.structuredContent?.code).toBe("CONFIRMATION_DECLINED");
+    expect((await admin.list("/charts")).some((chart) => chart.name === name)).toBe(false);
+    // The state of a declined leg is spent: it cannot be answered a second time.
+    const replay = await asAdmin("tools/call", {
+      name: "chart_create",
+      arguments: { name },
+      requestState: confirm.requestState,
+      inputResponses: { confirm: true },
+    });
+    expect(replay.body.result?.isError).toBe(true);
+    expect(replay.body.result?.structuredContent?.code).toBe("MCP_REQUEST_STATE_INVALID");
+
+    // Start again and say yes.
+    const again = await asAdmin("tools/call", {
+      name: "chart_create",
+      arguments: { name, chart_type: "bar", chart_config: {} },
+    });
+    expect(again.body.result?.resultType).toBe("input_required");
+    const done = await asAdmin("tools/call", {
+      name: "chart_create",
+      arguments: { name, chart_type: "bar", chart_config: {} },
+      requestState: again.body.result!.requestState,
+      inputResponses: { confirm: true },
+    });
+    expect(done.body.result?.resultType).toBe("complete");
+    const id = done.body.result?.structuredContent?.id as string;
+    expect(typeof id).toBe("string");
+    expect((await admin.list("/charts")).some((chart) => chart.id === id)).toBe(true);
+
+    // A destructive call asks too, and the chart goes only on a yes.
+    const removal = await asAdmin("tools/call", { name: "chart_delete", arguments: { id } });
+    expect(removal.body.result?.resultType).toBe("input_required");
+    expect((await admin.list("/charts")).some((chart) => chart.id === id)).toBe(true);
+    const removed = await asAdmin("tools/call", {
+      name: "chart_delete",
+      arguments: { id },
+      requestState: removal.body.result!.requestState,
+      inputResponses: { confirm: true },
+    });
+    expect(removed.body.result?.resultType).toBe("complete");
+    expect((await admin.list("/charts")).some((chart) => chart.id === id)).toBe(false);
+  }, SUITE_MS);
+});

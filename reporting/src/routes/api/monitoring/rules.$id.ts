@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { withApiHandler } from "@/lib/http/with-api-handler";
 import { json } from "@/lib/server/response";
+import { isAdminUser, refuseWithoutPermission } from "@/lib/permissions/resource-guard";
 import { readSessionToken, verifySession } from "@/lib/auth/session";
 import { getDb } from "@/lib/db/config";
 import {
@@ -53,9 +54,11 @@ export const Route = createFileRoute("/api/monitoring/rules/$id")({
         try {
           const session = await getSession(request);
           if (!session?.user) return json({ error: "Unauthorized" }, { status: 401 });
+          const denied = refuseWithoutPermission(session.user, "monitoring_rule", "view");
+          if (denied) return denied;
           const { id } = params;
           const db = getDb();
-          const isAdmin = session.user.roles.some((r: string) => r.toLowerCase().includes("admin"));
+          const isAdmin = isAdminUser(session.user);
 
           const rule = (await (db as any)
             .selectFrom("monitoring_rules")
@@ -76,9 +79,11 @@ export const Route = createFileRoute("/api/monitoring/rules/$id")({
         try {
           const session = await getSession(request);
           if (!session?.user) return json({ error: "Unauthorized" }, { status: 401 });
+          const denied = refuseWithoutPermission(session.user, "monitoring_rule", "edit");
+          if (denied) return denied;
           const { id } = params;
           const db = getDb();
-          const isAdmin = session.user.roles.some((r: string) => r.toLowerCase().includes("admin"));
+          const isAdmin = isAdminUser(session.user);
 
           const existing = (await (db as any)
             .selectFrom("monitoring_rules")
@@ -155,9 +160,11 @@ export const Route = createFileRoute("/api/monitoring/rules/$id")({
         try {
           const session = await getSession(request);
           if (!session?.user) return json({ error: "Unauthorized" }, { status: 401 });
+          const denied = refuseWithoutPermission(session.user, "monitoring_rule", "delete");
+          if (denied) return denied;
           const { id } = params;
           const db = getDb();
-          const isAdmin = session.user.roles.some((r: string) => r.toLowerCase().includes("admin"));
+          const isAdmin = isAdminUser(session.user);
 
           const rule = (await (db as any)
             .selectFrom("monitoring_rules")
@@ -192,11 +199,13 @@ export const Route = createFileRoute("/api/monitoring/rules/$id")({
         try {
           const session = await getSession(request);
           if (!session?.user) return json({ error: "Unauthorized" }, { status: 401 });
+          const denied = refuseWithoutPermission(session.user, "monitoring_rule", "edit");
+          if (denied) return denied;
           const { id } = params;
           const url = new URL(request.url);
           const action = url.searchParams.get("action");
           const db = getDb();
-          const isAdmin = session.user.roles.some((r: string) => r.toLowerCase().includes("admin"));
+          const isAdmin = isAdminUser(session.user);
 
           const rule = (await (db as any)
             .selectFrom("monitoring_rules")

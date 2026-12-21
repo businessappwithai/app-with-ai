@@ -3,7 +3,7 @@ import path from "node:path";
 import { createFileRoute } from "@tanstack/react-router";
 import { recordFailure } from "@/lib/logging/request-context";
 import { withApiHandler } from "@/lib/http/with-api-handler";
-import { auth } from "@/lib/auth/config";
+import { callerOf } from "@/lib/mcp/request-auth";
 import { getDb } from "@/lib/db/config";
 import { contentTypeFor, resolveOutputFile } from "@/lib/jobs/output-dir";
 import {
@@ -25,9 +25,9 @@ export const Route = createFileRoute("/api/jobs/$id/result")({
       // or an administrator - not to anyone who may merely view jobs.
       GET: withApiHandler("/api/jobs/$id/result", async ({ request, params }) => {
         try {
-          const session = await auth(request);
-          if (!session?.user) return fail(401, "UNAUTHORIZED", "Not authenticated");
-          const denied = refuseWithoutPermission(session.user, "job", "view");
+          const caller = await callerOf(request);
+          if (!caller) return fail(401, "UNAUTHORIZED", "Not authenticated");
+          const denied = refuseWithoutPermission(caller, "job", "view");
           if (denied) return denied;
 
           const db = getDb();
@@ -39,7 +39,7 @@ export const Route = createFileRoute("/api/jobs/$id/result")({
             .executeTakeFirst();
           if (!execution) return fail(404, "NOT_FOUND", "Job execution not found");
 
-          const notYours = refuseUnlessOwnerOrAdmin(session.user, execution.created_by, "job");
+          const notYours = refuseUnlessOwnerOrAdmin(caller, execution.created_by, "job");
           if (notYours) return notYours;
 
           if (!execution.result_location) {
@@ -56,7 +56,7 @@ export const Route = createFileRoute("/api/jobs/$id/result")({
           }
 
           await logAudit({
-            userId: session.user.id,
+            userId: caller.id,
             action: "export",
             resourceType: "job",
             resourceId: execution.id,

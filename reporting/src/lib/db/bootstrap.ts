@@ -505,6 +505,8 @@ export async function bootstrapSchema(db: Kysely<Database>): Promise<void> {
       display_order INT,
       section_name VARCHAR(255),
       relationship_ui_type VARCHAR(50),
+      enum_values TEXT,
+      is_unique BOOLEAN DEFAULT FALSE,
       created_at VARCHAR(255) DEFAULT CURRENT_TIMESTAMP,
       updated_at VARCHAR(255) DEFAULT CURRENT_TIMESTAMP,
       UNIQUE (entity_header_id, field_name)
@@ -737,6 +739,120 @@ export async function bootstrapSchema(db: Kysely<Database>): Promise<void> {
     // Record links — see src/lib/reporting/record-link.ts. JSON, nullable: a
     // report without one is the normal case.
     sql`ALTER TABLE report_definitions ADD COLUMN IF NOT EXISTS record_link_config TEXT`,
+    // The values a column is restricted to (JSON array: an enum type, ENUM(...) or a CHECK list)
+    // and whether one unique index covers it alone — both read from the database by the ingest.
+    sql`ALTER TABLE metadata_entity_field ADD COLUMN IF NOT EXISTS enum_values TEXT`,
+    sql`ALTER TABLE metadata_entity_field ADD COLUMN IF NOT EXISTS is_unique BOOLEAN DEFAULT FALSE`,
+    // Who an account is: a person, or an agent account that authenticates with a bearer key
+    // (`agent_keys`) and is never an administrator. Existing rows are people.
+    sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS kind VARCHAR(20) NOT NULL DEFAULT 'person'`,
+    // Whether records may be written through this platform (record screen and agents): 'none',
+    // 'insert_update' or 'all'. Off until an administrator turns it on, one source at a time.
+    sql`ALTER TABLE data_sources ADD COLUMN IF NOT EXISTS agent_writes VARCHAR(20) NOT NULL DEFAULT 'none'`,
+    // Set by the pack seeder: this database belongs to a generated application, whose own API is
+    // the only way in (its rules, lifecycle and locking are enforced there, not by its tables).
+    sql`ALTER TABLE data_sources ADD COLUMN IF NOT EXISTS is_generated_application BOOLEAN NOT NULL DEFAULT FALSE`,
+    // An agent account's keys. Only the SHA-256 of a key is kept: a key is 256 random bits, so a
+    // fast hash is enough and the key itself cannot be read back. `prefix` is the part shown on
+    // screen to tell keys apart.
+    sql`CREATE TABLE IF NOT EXISTS agent_keys (
+      id VARCHAR(255) PRIMARY KEY,
+      user_id VARCHAR(255) NOT NULL,
+      name VARCHAR(255) NOT NULL,
+      prefix VARCHAR(32) NOT NULL,
+      key_hash VARCHAR(64) NOT NULL UNIQUE,
+      created_by VARCHAR(255),
+      created_at VARCHAR(255) NOT NULL,
+      last_used_at VARCHAR(255),
+      expires_at VARCHAR(255),
+      revoked_at VARCHAR(255)
+    )`,
+    sql`CREATE INDEX IF NOT EXISTS idx_agent_keys_user ON agent_keys(user_id)`,
+    // MCP round-trip state handles already used. A `requestState` is accepted once: the row is
+    // the claim, and `expires_at` lets a sweep drop it after the handle could no longer verify.
+    sql`CREATE TABLE IF NOT EXISTS mcp_state_nonces (
+      nonce VARCHAR(64) PRIMARY KEY,
+      expires_at BIGINT NOT NULL
+    )`,
+    // One row per (caller, idempotency key). The unique key makes "claim this write" one INSERT,
+    // so a retried agent cannot create a second report. `result_json` is NULL while the first
+    // attempt is still running.
+    sql`CREATE TABLE IF NOT EXISTS agent_idempotency (
+      actor_id VARCHAR(255) NOT NULL,
+      idem_key VARCHAR(255) NOT NULL,
+      capability VARCHAR(255) NOT NULL,
+      payload_hash VARCHAR(64) NOT NULL,
+      result_json TEXT,
+      created_at BIGINT NOT NULL,
+      PRIMARY KEY (actor_id, idem_key)
+    )`,
+    // Ingestion agents (report §9). A definition fixes everything a message must not choose: the
+    // capability it may call, the values it may never supply (`fixed_input`) and who may write to
+    // it. `source_config` is encrypted (mailbox password, webhook secret) and never returned.
+    sql`CREATE TABLE IF NOT EXISTS agent_definitions (
+      id VARCHAR(255) PRIMARY KEY,
+      name VARCHAR(120) NOT NULL UNIQUE,
+      owner_id VARCHAR(255) NOT NULL,
+      agent_user_id VARCHAR(255) NOT NULL,
+      source_kind VARCHAR(20) NOT NULL,
+      source_config TEXT NOT NULL,
+      extraction VARCHAR(20) NOT NULL DEFAULT 'model',
+      target_capability VARCHAR(255) NOT NULL,
+      fixed_input TEXT NOT NULL DEFAULT '{}',
+      allowed_senders TEXT NOT NULL DEFAULT '[]',
+      auto_threshold NUMERIC(4,3) NOT NULL DEFAULT 0.9,
+      poll_cron VARCHAR(100),
+      job_definition_id VARCHAR(255),
+      is_active BOOLEAN NOT NULL DEFAULT TRUE,
+      mailbox_uid_validity VARCHAR(40),
+      last_uid BIGINT NOT NULL DEFAULT 0,
+      last_run_at VARCHAR(40),
+      last_error TEXT,
+      created_at VARCHAR(40) NOT NULL,
+      updated_at VARCHAR(40) NOT NULL
+    )`,
+    sql`CREATE TABLE IF NOT EXISTS agent_runs (
+      id VARCHAR(255) PRIMARY KEY,
+      definition_id VARCHAR(255) NOT NULL,
+      trigger VARCHAR(20) NOT NULL,
+      status VARCHAR(20) NOT NULL,
+      started_at VARCHAR(40) NOT NULL,
+      finished_at VARCHAR(40),
+      received INTEGER NOT NULL DEFAULT 0,
+      dispatched INTEGER NOT NULL DEFAULT 0,
+      queued INTEGER NOT NULL DEFAULT 0,
+      rejected INTEGER NOT NULL DEFAULT 0,
+      duplicates INTEGER NOT NULL DEFAULT 0,
+      error TEXT
+    )`,
+    // One row per source item. (definition_id, source_ref) is unique: a redelivered message or a
+    // webhook retry finds its row and creates nothing. `source_text` is the normalised text the
+    // spans in `provenance` index into, kept so a reviewer sees what the agent read.
+    sql`CREATE TABLE IF NOT EXISTS agent_run_items (
+      id VARCHAR(255) PRIMARY KEY,
+      run_id VARCHAR(255) NOT NULL,
+      definition_id VARCHAR(255) NOT NULL,
+      source_ref VARCHAR(512) NOT NULL,
+      payload_hash VARCHAR(64) NOT NULL,
+      sender VARCHAR(320),
+      subject VARCHAR(500),
+      source_text TEXT NOT NULL DEFAULT '',
+      extracted_json TEXT,
+      provenance_json TEXT,
+      verdicts_json TEXT,
+      confidence NUMERIC(4,3),
+      decision VARCHAR(20) NOT NULL,
+      status VARCHAR(20) NOT NULL,
+      reason TEXT,
+      idempotency_key VARCHAR(64) NOT NULL,
+      result_json TEXT,
+      reviewed_by VARCHAR(255),
+      reviewed_at VARCHAR(40),
+      created_at VARCHAR(40) NOT NULL,
+      UNIQUE (definition_id, source_ref)
+    )`,
+    sql`CREATE INDEX IF NOT EXISTS idx_agent_items_status ON agent_run_items (status, created_at)`,
+    sql`CREATE INDEX IF NOT EXISTS idx_agent_items_run ON agent_run_items (run_id)`,
   ];
 
   // Indexes — separate statements because PostgreSQL doesn't support inline index creation

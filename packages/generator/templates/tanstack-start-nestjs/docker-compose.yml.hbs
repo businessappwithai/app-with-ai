@@ -339,6 +339,15 @@ services:
       # published port, or from the end-to-end container, was refused as "Invalid origin".
       CORS_ORIGIN: ${REPORT_CORS_ORIGIN:-http://localhost:${REPORT_PORT:-3100},http://report:3000}
       BETTER_AUTH_URL: ${REPORT_BASE_URL:-http://localhost:${REPORT_PORT:-3100}}
+      # <headless>
+      # The platform's MCP 2026-07-28 server, POST /api/mcp (/report/api/mcp behind the gateway).
+      # It answers 404 unless REPORTING_MCP_ENABLED=1, and 503 without a state secret of 32+
+      # characters. The generator wrote one into `.env`; it signs the requestState of a multi-round-trip
+      # call, so keep it stable. Agents sign in with keys an administrator issues (reporting/README.md).
+      REPORTING_MCP_ENABLED: "1"
+      MCP_STATE_SECRET: ${MCP_STATE_SECRET:?MCP_STATE_SECRET is required (the generator writes one into .env)}
+      MCP_RATE_LIMIT_PER_MINUTE: ${MCP_RATE_LIMIT_PER_MINUTE:-120}
+      # </headless>
     # `restart: unless-stopped` above is the whole dependency story, and there
     # is deliberately no `depends_on` for the database: the platform bootstraps
     # its own schema on the first request, so it may start first and be

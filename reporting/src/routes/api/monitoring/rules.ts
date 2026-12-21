@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { getLogger } from "@/lib/logging/logger";
 import { withApiHandler } from "@/lib/http/with-api-handler";
 import { json } from "@/lib/server/response";
+import { isAdminUser, refuseWithoutPermission } from "@/lib/permissions/resource-guard";
 import { readSessionToken, verifySession } from "@/lib/auth/session";
 import { getDb } from "@/lib/db/config";
 import { resolveRBACContext } from "@/lib/monitoring/rbac-workflow-context";
@@ -57,6 +58,8 @@ export const Route = createFileRoute("/api/monitoring/rules")({
         try {
           const session = await getSession(request);
           if (!session?.user) return json({ error: "Unauthorized" }, { status: 401 });
+          const denied = refuseWithoutPermission(session.user, "monitoring_rule", "view");
+          if (denied) return denied;
 
           const url = new URL(request.url);
           const page = Math.max(0, parseInt(url.searchParams.get("page") ?? "0", 10));
@@ -65,7 +68,7 @@ export const Route = createFileRoute("/api/monitoring/rules")({
             Math.max(1, parseInt(url.searchParams.get("pageSize") ?? "20", 10))
           );
           const statusFilter = url.searchParams.get("status") ?? "active";
-          const isAdmin = session.user.roles.some((r: string) => r.toLowerCase().includes("admin"));
+          const isAdmin = isAdminUser(session.user);
           const db = getDb();
 
           let query = (db as any)
@@ -137,6 +140,8 @@ export const Route = createFileRoute("/api/monitoring/rules")({
         try {
           const session = await getSession(request);
           if (!session?.user) return json({ error: "Unauthorized" }, { status: 401 });
+          const denied = refuseWithoutPermission(session.user, "monitoring_rule", "create");
+          if (denied) return denied;
 
           const body = (await request.json()) as {
             name: string;

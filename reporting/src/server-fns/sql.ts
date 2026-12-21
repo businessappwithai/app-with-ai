@@ -12,6 +12,8 @@ import { getConnection } from "@/lib/db/connection-manager";
 import { logAudit } from "@/lib/security/audit";
 import { validateSQLWithAllowlist } from "@/lib/sql/antlr-validator";
 import { isReadOnlyQuery } from "@/lib/sql/validator";
+import { decideQueryRun } from "@/lib/permissions/runnable-query";
+import { appError } from "@/lib/errors/app-error";
 import { executeSqlSchema, validateSqlSchema, introspectSchemaSchema } from "@/lib/schemas/sql";
 import { withErrorHandler, NotFoundError } from "@/lib/server-fns/with-error-handler";
 import { getLogger } from "@/lib/logging/logger";
@@ -117,6 +119,14 @@ export const batchExecuteSql = createServerFn({
 
             if (!isReadOnlyQuery(sql)) {
               throw new Error("Only SELECT queries are allowed");
+            }
+
+            // May this caller read every table the statement names, on this data source?
+            // `/api/sql/execute` has asked since the SQL editor was secured; these two
+            // server functions ran any read-only statement for anyone signed in.
+            const batchDecision = await decideQueryRun(session.user, sql, dataSourceId);
+            if (!batchDecision.ok) {
+              throw appError("FORBIDDEN", { message: batchDecision.message });
             }
 
             const antlrValidation = validateSQLWithAllowlist(sql);
@@ -231,6 +241,11 @@ export const executeSql = createServerFn({
 
         if (!isReadOnlyQuery(sql)) {
           throw new Error("Only SELECT queries are allowed in the SQL editor");
+        }
+
+        const decision = await decideQueryRun(session.user, sql, dataSourceId);
+        if (!decision.ok) {
+          throw appError("FORBIDDEN", { message: decision.message });
         }
 
         // ANTLR validation: keyword allowlist enforcement (D11)

@@ -1802,7 +1802,8 @@ var appwithai_language_default = {
         reports: "Report definitions over those queries.",
         charts: "Chart definitions (bar, line, pie, area) over those queries.",
         dashboards: "The overview dashboard - up to four authored charts first, then one tile for each of the six most central entities - plus one dashboard per %%dashboard, each carrying the role it is for.",
-        access: "One reporting role per declared %%rbac role, plus the administrator, each with the bus_ tables it may read."
+        access: "One reporting role per declared %%rbac role, plus the administrator, each with the bus_ tables it may read.",
+        dictionary: "Per entity: label, description (the entity help), display columns, and per column the label, description (the field help), enum values (the %%enum, or the state machine's lifecycle values on the state field), section and order. Seeded into the platform's entity metadata without overwriting an administrator's edits."
       },
       derivedFrom: [
         {

@@ -75,5 +75,90 @@ describe("the published models' reporting packs", () => {
       if (counts) expect(checked).toBeGreaterThan(0);
       expect(missing).toEqual([]);
     });
+
+    /* The dictionary is what the platform's entity ingest is told the model says about each
+       table: the words, the display columns and the closed vocabularies a database cannot know. */
+    it(`${file} carries a dictionary that states what the model says, table by table`, () => {
+      const model = parseModel(readFileSync(resolve(ROOT, file), "utf8"));
+      const options = { projectName: "published", name: "Published", description: "A published model" };
+      const pack = buildReportingPack(model, options);
+      const { tables } = pack.dictionary;
+
+      // One table per entity, named as the application names it, and nothing twice.
+      expect(tables.map((t) => t.table)).toEqual(model.entities.map((e) => tableNameFor(e)));
+
+      // Plain data, and the same every time: the zip and the browser build serialise it.
+      expect(JSON.parse(JSON.stringify(pack.dictionary))).toEqual(pack.dictionary);
+      expect(buildReportingPack(model, options).dictionary).toEqual(pack.dictionary);
+
+      for (const entity of model.entities) {
+        const spec = tables.find((t) => t.table === tableNameFor(entity));
+        expect(spec).toBeDefined();
+        if (!spec) continue;
+        const attributes = new Map(entity.attributes.map((a) => [a.name, a]));
+
+        // Only columns the entity declares, never its key, an audit column or a computed one.
+        for (const column of spec.columns) {
+          const attribute = attributes.get(column.name);
+          expect(attribute, `${spec.table}.${column.name}`).toBeDefined();
+          expect(column.name).not.toBe(entity.primaryKey);
+          expect(column.label.length).toBeGreaterThan(0);
+
+          // The model's own words, trimmed — absent rather than invented when there are none.
+          const help = attribute?.description?.trim();
+          expect(column.description).toBe(help || undefined);
+
+          // A closed vocabulary is the model's: its %%enum, or on the state field the lifecycle.
+          const declared =
+            attribute?.enumValues ??
+            model.enums.find((en) => en.name === attribute?.enumRef)?.values ??
+            [];
+          if (declared.length > 0) {
+            expect(column.enumValues, `${spec.table}.${column.name}`).toBeDefined();
+            for (const value of declared) expect(column.enumValues).toContain(value);
+            if (!column.isState) expect(column.enumValues).toEqual(declared);
+          } else if (!column.isState) {
+            expect(column.enumValues).toBeUndefined();
+          }
+        }
+
+        // Display columns are columns of the table, and `isDisplay` says the same thing.
+        const names = new Set(spec.columns.map((c) => c.name));
+        for (const name of spec.displayColumns) expect(names.has(name)).toBe(true);
+        expect(spec.columns.filter((c) => c.isDisplay).map((c) => c.name).sort()).toEqual(
+          [...spec.displayColumns].sort()
+        );
+        expect(spec.columns.filter((c) => c.isState).length).toBeLessThanOrEqual(1);
+
+        // The form order is a sequence with no repeats.
+        const order = spec.columns.map((c) => c.order);
+        expect(new Set(order).size).toBe(order.length);
+        expect([...order].sort((a, b) => a - b)).toEqual(order);
+
+        expect(spec.description).toBe(
+          entity.description?.trim() ? entity.description.trim().replace(/\s+/g, " ") : undefined
+        );
+      }
+    });
   }
+
+  it("the CRM's opportunity stage lists the stages the model declares", () => {
+    const model = parseModel(readFileSync(resolve(ROOT, "common/language/examples/crm.eml.mmd"), "utf8"));
+    const pack = buildReportingPack(model, { projectName: "crm", name: "CRM", description: "d" });
+    const opportunity = pack.dictionary.tables.find((t) => t.table === "bus_opportunity");
+    const stage = opportunity?.columns.find((c) => c.name === "stage");
+    expect(stage?.isState).toBe(true);
+    expect(stage?.enumValues).toEqual(
+      expect.arrayContaining([
+        "prospecting",
+        "qualification",
+        "needs_analysis",
+        "proposal",
+        "negotiation",
+        "closed_won",
+        "closed_lost",
+      ])
+    );
+    expect(opportunity?.displayColumns).toEqual(["name"]);
+  });
 });

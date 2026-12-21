@@ -9,6 +9,7 @@
  */
 
 import * as fs from "node:fs/promises";
+import { selectHeadless, writeHeadlessReporting } from "./tanstack-start-nestjs/headless-reporting";
 import { writeAssistant } from "./tanstack-start-nestjs/vendor-assistant";
 import {
   findReportingSource,
@@ -281,6 +282,7 @@ export class FullStackGenerator {
         compiledRules: this.options.compiledRules,
         // The reporting suites hold the platform to this pack.
         reportingPack: this.options.reportingPack,
+        headless: this.options.headless,
       });
       await testGenerator.generate(entities, relationships, outputDir);
     }
@@ -396,6 +398,14 @@ reporting/password_list.txt
 
     // The reporting application this project ships beside itself.
     await this.writeReportingFiles(outputDir);
+    // The compose file names MCP_STATE_SECRET as required once the MCP server is on, so the secret
+    // is written beside it, once.
+    if (this.options.headless === true && this.options.reportingPack) {
+      const { changed } = await writeHeadlessReporting(outputDir);
+      if (changed) {
+        console.log("🔑 Reporting MCP: MCP_STATE_SECRET written to .env (POST /api/mcp, REPORTING_MCP_ENABLED=1)");
+      }
+    }
     if (this.options.chat) await this.writeAssistantFiles(outputDir);
 
     // The file the sign-in screens read at runtime to list seeded accounts.
@@ -452,9 +462,11 @@ reporting/password_list.txt
 
     const render = (content: string): string =>
       // The `e2e` service builds the `tests/` project, which `skipTests` leaves out.
-      (this.options.skipTests
-        ? content.replace(/\n  # <e2e>[\s\S]*?# <\/e2e>\n/, "\n")
-        : content.replace(/\n  # <\/?e2e>/g, "")
+      selectHeadless(
+        this.options.skipTests
+          ? content.replace(/\n  # <e2e>[\s\S]*?# <\/e2e>\n/, "\n")
+          : content.replace(/\n  # <\/?e2e>/g, ""),
+        this.options.headless === true && this.options.reportingPack !== undefined
       )
         .replace(/\{\{project\.name \| replace '-' '_'\}\}/g, projectSnake)
         .replace(/\{\{project\.name\}\}/g, this.options.projectName)
@@ -641,6 +653,8 @@ reporting/password_list.txt
     content = this.options.chat
       ? content.replace(/^# <\/?chat>\n/gm, "")
       : content.replace(/^# <chat>\n[\s\S]*?^# <\/chat>\n/gm, "");
+    // `# <headless>` … `# </headless>`: the MCP section of the README, only with --with-headless.
+    content = selectHeadless(content, this.options.headless === true);
     const projectId = this.options.projectName.toLowerCase().replace(/[^a-z0-9]+/g, "-");
     const projectSnake = this.options.projectName.toLowerCase().replace(/[^a-z0-9]+/g, "_");
     const frontendPort = this.options.frontendPort ?? DEFAULT_FRONTEND_PORT;

@@ -25,6 +25,11 @@ export interface SessionUser {
   name: string;
   roles: string[];
   permissions: string[];
+  /**
+   * `agent` for an account that authenticates with a bearer key (`lib/mcp/agent-keys.ts`). Absent
+   * means a person. An agent is never an administrator, whatever its roles say.
+   */
+  kind?: "person" | "agent";
 }
 
 export interface Session {

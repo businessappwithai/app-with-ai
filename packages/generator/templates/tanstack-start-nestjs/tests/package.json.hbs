@@ -23,7 +23,8 @@
     "test:status": "node run.ts --only status-flows",
     "test:reporting": "node run.ts --only reporting",
     "test:together": "node run.ts --only together",
-    "test:ui": "playwright test -c ui/playwright.config.ts",
+{{#if hasMcp}}    "test:mcp": "node run.ts --only reporting-mcp",
+{{/if}}    "test:ui": "playwright test -c ui/playwright.config.ts",
     "test:users": "node --test suites/08-users-roles.test.ts",
     "test:watch": "node --test --watch suites",
     "typecheck": "tsc --noEmit"

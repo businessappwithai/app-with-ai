@@ -7592,7 +7592,8 @@ var appwithai_language_default = {
         reports: "Report definitions over those queries.",
         charts: "Chart definitions (bar, line, pie, area) over those queries.",
         dashboards: "The overview dashboard - up to four authored charts first, then one tile for each of the six most central entities - plus one dashboard per %%dashboard, each carrying the role it is for.",
-        access: "One reporting role per declared %%rbac role, plus the administrator, each with the bus_ tables it may read."
+        access: "One reporting role per declared %%rbac role, plus the administrator, each with the bus_ tables it may read.",
+        dictionary: "Per entity: label, description (the entity help), display columns, and per column the label, description (the field help), enum values (the %%enum, or the state machine's lifecycle values on the state field), section and order. Seeded into the platform's entity metadata without overwriting an administrator's edits."
       },
       derivedFrom: [
         {
@@ -8812,6 +8813,10 @@ init_node_path();
 // packages/generator/src/generators/full-stack.generator.ts
 init_memory_fs();
 
+// packages/generator/src/generators/tanstack-start-nestjs/headless-reporting.ts
+init_memory_fs();
+init_node_path();
+
 // packages/generator/src/generators/tanstack-start-nestjs/vendor-assistant.ts
 init_memory_fs();
 init_node_path();
@@ -8912,6 +8917,48 @@ async function writeAssistant(outputDir, templatesDir) {
     await writeFile(backendEnv, chatBackendEnv(await readFile(backendEnv, "utf8"), secret));
   }
   return { files };
+}
+
+// packages/generator/src/generators/tanstack-start-nestjs/headless-reporting.ts
+var MCP_STATE_SECRET_MIN_LENGTH = 32;
+function envValue2(text, name) {
+  const match = new RegExp(`^${name}=(.*)$`, "m").exec(text);
+  return match ? (match[1] ?? "").trim() : null;
+}
+function headlessEnv(existing, secret = newSecret()) {
+  const held = envValue2(existing, "MCP_STATE_SECRET");
+  if (held !== null && held.length >= MCP_STATE_SECRET_MIN_LENGTH)
+    return existing;
+  if (held !== null) {
+    return existing.replace(/^MCP_STATE_SECRET=.*$/m, `MCP_STATE_SECRET=${secret}`);
+  }
+  const lead = existing && !existing.endsWith(`
+`) ? `
+` : "";
+  const header = existing.includes("--with-headless") ? "" : `# Written by the generator for the reporting platform's MCP server (--with-headless).
+` + `# Signs the requestState of a multi-round-trip call; keep it stable, and never commit this file.
+`;
+  return `${existing}${lead}${header}MCP_STATE_SECRET=${secret}
+`;
+}
+async function readIfPresent(file) {
+  try {
+    return await readFile(file, "utf8");
+  } catch {
+    return "";
+  }
+}
+async function writeHeadlessReporting(outputDir) {
+  const envPath = join(outputDir, ".env");
+  const current = await readIfPresent(envPath);
+  const next = headlessEnv(current);
+  if (next === current)
+    return { changed: false };
+  await writeFile(envPath, next);
+  return { changed: true };
+}
+function selectHeadless(content, headless) {
+  return headless ? content.replace(/^[ \t]*# <\/?headless>\n/gm, "") : content.replace(/^[ \t]*# <headless>\n[\s\S]*?^[ \t]*# <\/headless>\n/gm, "");
 }
 
 // packages/generator/src/generators/tanstack-start-nestjs/vendor-reporting.ts
@@ -18314,6 +18361,9 @@ class NestJsBackendGenerator extends BaseGenerator {
     await this.generateBusEntities(outputDir, context);
     await this.generateAuditModule(outputDir);
     await this.generateTriggersModule(outputDir, entities);
+    if (this.options.headless) {
+      await this.generateMcpModule(outputDir);
+    }
     await this.generateNotificationsModule(outputDir);
     await this.generateClientLogsModule(outputDir);
     await this.generateLoggingModule(outputDir, context);
@@ -18380,6 +18430,9 @@ class NestJsBackendGenerator extends BaseGenerator {
       "test/modules/jobs",
       "test/trigger"
     ];
+    if (this.options.headless) {
+      dirs.push("src/modules/mcp");
+    }
     for (const dir of dirs) {
       await mkdir(join(outputDir, dir), { recursive: true });
     }
@@ -18475,6 +18528,7 @@ class NestJsBackendGenerator extends BaseGenerator {
       hasRbac: hasRbacRules(rbac),
       modelConfig: this.options.modelConfig ?? {},
       access,
+      headless: !!this.options.headless,
       now: new Date().toISOString()
     };
   }
@@ -19389,6 +19443,7 @@ export async function executeCustomValidateHooks(
     await copyFile(join(this.resolvedTemplateDir, "../../common/field-values.ts"), join(outputDir, "src/common/field-values.ts"));
     await copyFile(join(this.resolvedTemplateDir, "../../common/field-compute.ts"), join(outputDir, "src/common/field-compute.ts"));
     await copyFile(join(this.resolvedTemplateDir, "../../common/cascade-lookups.ts"), join(outputDir, "src/common/cascade-lookups.ts"));
+    await copyFile(join(this.resolvedTemplateDir, "../../common/mcp-schema.ts"), join(outputDir, "src/common/mcp-schema.ts"));
     const reportDesignsSeedContent = await this.renderTemplate("../../common/seeds/report-designs.ts.hbs", context);
     await writeFile(join(outputDir, "seeds/06_report_designs.ts"), reportDesignsSeedContent);
     const systemConfigContent = await this.renderTemplate("../../common/seeds/system-config.ts.hbs", context);
@@ -19945,6 +20000,23 @@ export async function seed(db: Kysely<any>): Promise<void> {
       }
     }
   }
+  async generateMcpModule(outputDir) {
+    const mcpTemplateDir = join(resolveTemplateDir("tanstack-start-nestjs/backend"), "src/modules/mcp");
+    const mcpOutputDir = join(outputDir, "src/modules/mcp");
+    const mcpFiles = [
+      "mcp.module.ts",
+      "mcp.controller.ts",
+      "mcp.service.ts",
+      "mcp-state.ts"
+    ];
+    for (const file of mcpFiles) {
+      try {
+        await copyFile(join(mcpTemplateDir, file), join(mcpOutputDir, file));
+      } catch (e) {
+        console.warn(`MCP module file not found, skipping: ${file} — ${e.message}`);
+      }
+    }
+  }
   async generateAuditModule(outputDir) {
     const auditTemplateDir = join(resolveTemplateDir("tanstack-start-nestjs/backend"), "src/modules/audit");
     const auditOutputDir = join(outputDir, "src/modules/audit");
@@ -20479,6 +20551,10 @@ class TanStackStartFrontendGenerator extends BaseGenerator {
     await writeFile(join(outputDir, "src/lib/field-values.ts"), fieldValues);
     const fieldCompute = await this.component("../../common/field-compute.ts");
     await writeFile(join(outputDir, "src/lib/field-compute.ts"), fieldCompute);
+    const mcpSchema = await this.component("../../common/mcp-schema.ts");
+    await writeFile(join(outputDir, "src/lib/mcp-schema.ts"), mcpSchema);
+    const webmcpContent = await this.component("src/lib/webmcp.ts");
+    await writeFile(join(outputDir, "src/lib/webmcp.ts"), webmcpContent);
     await writeFile(join(outputDir, "src/lib/lifecycle.ts"), renderLifecycleModule(context.entities ?? [], this.options.compiledWorkflows ?? []));
     try {
       const collectionsContent = await this.component("src/lib/sys-collections.ts");
@@ -21211,6 +21287,7 @@ var SHARED_SUITES = [
   "18-write-benchmark.test.ts",
   "11-performance-budget.test.ts"
 ];
+var HEADLESS_SUITES = ["30-reporting-mcp.test.ts"];
 var ROOT_FILES2 = [
   "package.json",
   "tsconfig.json",
@@ -21384,6 +21461,7 @@ class BunE2ETestGenerator extends BaseGenerator {
       transforms: this.transforms(),
       stateMachines: this.stateMachines(entities),
       hasReporting: this.options.reportingPack !== undefined,
+      hasMcp: this.options.headless === true && this.options.reportingPack !== undefined,
       ...this.accessContext(entities),
       now: new Date().toISOString()
     };
@@ -21549,6 +21627,14 @@ class BunE2ETestGenerator extends BaseGenerator {
       const content = await this.renderTemplate(`suites/${file}.hbs`, context);
       await promises.writeFile(node_path_default.join(testsDir, "suites", file), content);
     }
+    for (const file of HEADLESS_SUITES) {
+      const target = node_path_default.join(testsDir, "suites", file);
+      if (context.hasMcp === true) {
+        await promises.writeFile(target, await this.renderTemplate(`suites/${file}.hbs`, context));
+      } else {
+        await promises.rm(target, { force: true });
+      }
+    }
   }
   async writePerEntitySuites(testsDir, entities, context) {
     for (const entity of entities) {
@@ -21641,6 +21727,7 @@ class FullStackGenerator {
       compiledRbac: this.options.compiledRbac,
       compiledReports: this.options.compiledReports,
       modelConfig: this.options.modelConfig,
+      headless: this.options.headless,
       ...aiConfig,
       ...this.options.tanstackStartNestjs?.backend
     };
@@ -21683,7 +21770,8 @@ class FullStackGenerator {
         compiledRbac: this.options.compiledRbac,
         compiledReports: this.options.compiledReports,
         compiledRules: this.options.compiledRules,
-        reportingPack: this.options.reportingPack
+        reportingPack: this.options.reportingPack,
+        headless: this.options.headless
       });
       await testGenerator.generate(entities, relationships, outputDir);
     }
@@ -21777,6 +21865,12 @@ reporting/password_list.txt
     await writeFile(join(outputDir, ".gitignore"), gitignore);
     await this.writeContainerFiles(outputDir);
     await this.writeReportingFiles(outputDir);
+    if (this.options.headless === true && this.options.reportingPack) {
+      const { changed } = await writeHeadlessReporting(outputDir);
+      if (changed) {
+        console.log("\uD83D\uDD11 Reporting MCP: MCP_STATE_SECRET written to .env (POST /api/mcp, REPORTING_MCP_ENABLED=1)");
+      }
+    }
     if (this.options.chat)
       await this.writeAssistantFiles(outputDir);
     await this.writePasswordList(outputDir);
@@ -21802,8 +21896,8 @@ reporting/password_list.txt
     const frontendPort = this.options.frontendPort ?? DEFAULT_FRONTEND_PORT;
     const projectId = this.options.projectName.toLowerCase().replace(/[^a-z0-9]+/g, "-");
     const projectSnake = this.options.projectName.toLowerCase().replace(/[^a-z0-9]+/g, "_");
-    const render = (content) => (this.options.skipTests ? content.replace(/\n  # <e2e>[\s\S]*?# <\/e2e>\n/, `
-`) : content.replace(/\n  # <\/?e2e>/g, "")).replace(/\{\{project\.name \| replace '-' '_'\}\}/g, projectSnake).replace(/\{\{project\.name\}\}/g, this.options.projectName).replace(/\{\{project\.id\}\}/g, projectId).replace(/\{\{project\.backendPort\}\}/g, String(backendPort)).replace(/\{\{project\.frontendPort\}\}/g, String(frontendPort));
+    const render = (content) => selectHeadless(this.options.skipTests ? content.replace(/\n  # <e2e>[\s\S]*?# <\/e2e>\n/, `
+`) : content.replace(/\n  # <\/?e2e>/g, ""), this.options.headless === true && this.options.reportingPack !== undefined).replace(/\{\{project\.name \| replace '-' '_'\}\}/g, projectSnake).replace(/\{\{project\.name\}\}/g, this.options.projectName).replace(/\{\{project\.id\}\}/g, projectId).replace(/\{\{project\.backendPort\}\}/g, String(backendPort)).replace(/\{\{project\.frontendPort\}\}/g, String(frontendPort));
     for (const file of files) {
       try {
         const templateDir = await this.findTemplatesDir();
@@ -21905,6 +21999,7 @@ reporting/password_list.txt
   }
   renderReportingTemplate(content, pack) {
     content = this.options.chat ? content.replace(/^# <\/?chat>\n/gm, "") : content.replace(/^# <chat>\n[\s\S]*?^# <\/chat>\n/gm, "");
+    content = selectHeadless(content, this.options.headless === true);
     const projectId = this.options.projectName.toLowerCase().replace(/[^a-z0-9]+/g, "-");
     const projectSnake = this.options.projectName.toLowerCase().replace(/[^a-z0-9]+/g, "_");
     const frontendPort = this.options.frontendPort ?? DEFAULT_FRONTEND_PORT;
@@ -23211,6 +23306,61 @@ function deriveAccessSpec(model, options) {
     reportPassword: REPORT_PASSWORD
   };
 }
+function formOrder(e) {
+  const order = new Map;
+  const section = new Map;
+  for (const s of e.formSections ?? []) {
+    for (const row of s.rows) {
+      for (const name of row) {
+        if (order.has(name))
+          continue;
+        order.set(name, order.size + 1);
+        section.set(name, s.name);
+      }
+    }
+  }
+  for (const a of e.attributes) {
+    if (!order.has(a.name))
+      order.set(a.name, order.size + 1);
+  }
+  return { order, section };
+}
+function deriveDictionary(model) {
+  return model.entities.map((e) => {
+    const business = businessColumns(e);
+    const names = new Set(business.map((a) => a.name));
+    const state = stateFieldOf(names);
+    const machine = state ? model.workflows.find((w) => w.entity === e.name) : undefined;
+    const display = new Set(identifierColumnNames(e.attributes, e.primaryKey, e.name, e.identifierColumns).filter((n) => names.has(n)));
+    const { order, section } = formOrder(e);
+    const columns = business.map((a) => {
+      const declared = a.enumValues ?? (a.enumRef ? model.enums.find((en) => en.name === a.enumRef)?.values : []);
+      const isState = a.name === state;
+      const values = isState && machine ? machine.lifecycleValues : declared;
+      const description = a.description?.trim();
+      const group = section.get(a.name);
+      return {
+        name: a.name,
+        label: labelOf(a.name),
+        ...description ? { description } : {},
+        ...values && values.length > 0 ? { enumValues: [...values] } : {},
+        isState,
+        isDisplay: display.has(a.name),
+        order: order.get(a.name) ?? 0,
+        ...group ? { section: group } : {}
+      };
+    });
+    columns.sort((x, y) => x.order - y.order);
+    const description = e.description?.trim();
+    return {
+      table: tableNameFor(e),
+      label: titleOf(e),
+      ...description ? { description: description.replace(/\s+/g, " ") } : {},
+      displayColumns: [...display],
+      columns
+    };
+  });
+}
 function buildReportingPack(model, options) {
   if (model.entities.length === 0) {
     throw new Error("Cannot derive a reporting pack: the model declares no entities.");
@@ -23241,7 +23391,8 @@ function buildReportingPack(model, options) {
     reports: ctx.reports,
     charts: ctx.charts,
     dashboards,
-    access: deriveAccessSpec(model, options)
+    access: deriveAccessSpec(model, options),
+    dictionary: { tables: deriveDictionary(model) }
   };
 }
 
@@ -24432,7 +24583,7 @@ function renderMobileAgent(model, projectName) {
 `);
   return files;
 }
-var envValue2 = (text, name) => new RegExp(`^${name}=(.*)$`, "m").exec(text)?.[1]?.trim() ?? null;
+var envValue3 = (text, name) => new RegExp(`^${name}=(.*)$`, "m").exec(text)?.[1]?.trim() ?? null;
 function backendOrigins(options) {
   return [
     `http://localhost:${options.frontendPort}`,
@@ -24444,14 +24595,14 @@ function backendOrigins(options) {
 function mobileEnv(existing, options, secrets) {
   let text = existing;
   const lines = [];
-  const compose = envValue2(text, "COMPOSE_FILE");
+  const compose = envValue3(text, "COMPOSE_FILE");
   if (compose === null)
     lines.push(`COMPOSE_FILE=docker-compose.yml:${MOBILE_OVERLAY}`);
   else if (!compose.split(":").includes(MOBILE_OVERLAY)) {
     text = text.replace(/^COMPOSE_FILE=.*$/m, `COMPOSE_FILE=${compose}:${MOBILE_OVERLAY}`);
   }
   const add = (name, value, comment) => {
-    if (envValue2(text, name) !== null)
+    if (envValue3(text, name) !== null)
       return;
     if (comment)
       lines.push(`# ${comment}`);
@@ -24477,7 +24628,7 @@ function mobileEnv(existing, options, secrets) {
 }
 function mobileBackendEnv(existing, secrets) {
   let text = existing;
-  const cors = envValue2(text, "CORS_ORIGIN");
+  const cors = envValue3(text, "CORS_ORIGIN");
   if (cors === null)
     text += `${text && !text.endsWith(`
 `) ? `
@@ -24490,7 +24641,7 @@ function mobileBackendEnv(existing, secrets) {
     ["MOBILE_BRIDGE_SECRET", secrets.mobileBridge],
     ["CHAT_BRIDGE_SECRET", secrets.chatBridge]
   ]) {
-    const held = envValue2(text, name);
+    const held = envValue3(text, name);
     if (held === "")
       text = text.replace(new RegExp(`^${name}=.*$`, "m"), `${name}=${value}`);
     else if (held === null)
@@ -24672,11 +24823,11 @@ async function writeMobile(outputDir, model, options) {
   const current = await exists4(envPath) ? await readFile(envPath, "utf8") : "";
   const backendEnv = join(outputDir, "backend", ".env");
   const backendText = await exists4(backendEnv) ? await readFile(backendEnv, "utf8") : null;
-  const either = (name) => envValue2(current, name) || (backendText === null ? "" : envValue2(backendText, name) ?? "");
+  const either = (name) => envValue3(current, name) || (backendText === null ? "" : envValue3(backendText, name) ?? "");
   const secrets = {
     mobileBridge: either("MOBILE_BRIDGE_SECRET") || newSecret(),
     chatBridge: either("CHAT_BRIDGE_SECRET") || newSecret(),
-    tenantId: envValue2(current, "APPWITHAI_TENANT_ID") || globalThis.crypto.randomUUID()
+    tenantId: envValue3(current, "APPWITHAI_TENANT_ID") || globalThis.crypto.randomUUID()
   };
   const next = mobileEnv(current, options, secrets);
   if (next !== current)
@@ -26914,6 +27065,7 @@ function buildGeneratorOptions(model, settings) {
     skipBackend: !!settings.skipBackend,
     skipTests: !!settings.skipTests,
     chat: !!settings.chat,
+    headless: !!settings.headless,
     vendorReporting: settings.vendorReporting !== false,
     skipCliScaffold: settings.skipCliScaffold ?? GENERATION_DEFAULTS.skipCliScaffold,
     recordsPerEntity: settings.recordsPerEntity ?? GENERATION_DEFAULTS.recordsPerEntity,

@@ -7,7 +7,7 @@
  * This loop is what makes a definition a job. It runs in both modes - neither backend schedules
  * these - and its rules are:
  *
- *   - UTC, five-field cron (`cron.ts`); only the types with a worker (`report`, `export`) - rows
+ *   - UTC, five-field cron (`cron.ts`); only the types with a worker (`report`, `export`, and `agent`, an ingestion agent's mailbox poll) - rows
  *     of other types, such as `monitoring:evaluate`, belong to whatever wrote them.
  *   - Each (job, minute) is claimed with one INSERT guarded by a unique index, so a restart
  *     mid-minute, the 20-second polling, or a second process cannot run it twice.
@@ -22,6 +22,7 @@ import { getDb } from "@/lib/db/config";
 import { cronMatches } from "./cron";
 import { processExportJob } from "./workers/export-worker";
 import { processReportJob } from "./workers/report-worker";
+import { runAgentIngest } from "./workers/agent-ingest";
 import type { JobResult } from "./types";
 import { getLogger } from "@/lib/logging/logger";
 
@@ -51,6 +52,8 @@ export interface JobRunnerDeps {
   ): Promise<void>;
   runReport(job: JobDefinitionRow, userId: string, format: string): Promise<JobResult>;
   runExport(job: JobDefinitionRow, userId: string, format: string): Promise<JobResult>;
+  /** A mailbox poll for an ingestion agent; the job's target is the agent's id. */
+  runAgent(job: JobDefinitionRow): Promise<JobResult>;
 }
 
 export interface RunSummary {
@@ -105,9 +108,11 @@ export async function runDueJobDefinitions(
           }
           const format = formatOf(job);
           const result =
-            job.job_type === "report"
-              ? await deps.runReport(job, job.created_by, format)
-              : await deps.runExport(job, job.created_by, format);
+            job.job_type === "agent"
+              ? await deps.runAgent(job)
+              : job.job_type === "report"
+                ? await deps.runReport(job, job.created_by, format)
+                : await deps.runExport(job, job.created_by, format);
           await deps.finish(
             executionId,
             result.success
@@ -140,7 +145,7 @@ const databaseDeps: JobRunnerDeps = {
       .where("is_active", "=", true)
       .where((eb) => eb.or([eb("is_deleted", "is", null), eb("is_deleted", "=", false)]))
       .where("schedule_cron", "is not", null)
-      .where("job_type", "in", ["report", "export"])
+      .where("job_type", "in", ["report", "export", "agent"])
       .execute();
   },
 
@@ -202,6 +207,8 @@ const databaseDeps: JobRunnerDeps = {
       userId,
       format: format as "csv" | "xlsx" | "pdf",
     }),
+
+  runAgent: (job) => runAgentIngest(job.target_id),
 
   runExport: (job, userId, format) =>
     processExportJob({

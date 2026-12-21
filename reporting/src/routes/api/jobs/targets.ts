@@ -37,6 +37,8 @@ export const Route = createFileRoute("/api/jobs/targets")({
             return fail(400, "INVALID_INPUT", `type must be one of: ${JOB_TYPES.join(", ")}`);
           }
           const search = (params.get("search") ?? "").trim().slice(0, 100);
+          // One target by id, so a form that was filled with an id can show its name.
+          const id = (params.get("id") ?? "").trim().slice(0, 255);
 
           // The targets are reports or saved queries, so seeing them takes that permission too.
           const notAllowed = refuseWithoutPermission(
@@ -53,6 +55,7 @@ export const Route = createFileRoute("/api/jobs/targets")({
                   .selectFrom("report_definitions")
                   .select(["id", "name"])
                   .where("saved_query_id", "is not", null)
+                  .$if(id !== "", (qb) => qb.where("id", "=", id))
                   .$if(search !== "", (qb) =>
                     qb.where(sql<boolean>`name ILIKE ${likePattern(search)} ESCAPE '\\'`)
                   )
@@ -63,6 +66,7 @@ export const Route = createFileRoute("/api/jobs/targets")({
                   .selectFrom("saved_queries")
                   .select(["id", "name"])
                   .where((eb) => eb.or([eb("is_deleted", "is", null), eb("is_deleted", "=", false)]))
+                  .$if(id !== "", (qb) => qb.where("id", "=", id))
                   .$if(search !== "", (qb) =>
                     qb.where(sql<boolean>`name ILIKE ${likePattern(search)} ESCAPE '\\'`)
                   )

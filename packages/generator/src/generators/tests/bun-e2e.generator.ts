@@ -109,6 +109,11 @@ export interface BunE2ETestGeneratorOptions {
    * is the artefact the seeder loaded rather than a second derivation.
    */
   reportingPack?: ReportingPack;
+  /**
+   * Generated with `--with-headless`: the platform's MCP server is on, and suite 30 holds it to the
+   * pack. Without a reporting pack there is no platform to ask, so the suite is not written.
+   */
+  headless?: boolean;
   /** The administrator address the bootstrap creates. */
   adminEmail?: string;
 }
@@ -208,6 +213,9 @@ const SHARED_SUITES = [
   "18-write-benchmark.test.ts",
   "11-performance-budget.test.ts",
 ];
+
+/** Written only with `--with-headless` and a reporting pack: the platform's MCP server. */
+const HEADLESS_SUITES = ["30-reporting-mcp.test.ts"];
 
 /** Root-level files. */
 const ROOT_FILES = [
@@ -463,6 +471,7 @@ export class BunE2ETestGenerator extends BaseGenerator {
       transforms: this.transforms(),
       stateMachines: this.stateMachines(entities),
       hasReporting: this.options.reportingPack !== undefined,
+      hasMcp: this.options.headless === true && this.options.reportingPack !== undefined,
       ...this.accessContext(entities),
       now: new Date().toISOString(),
     };
@@ -725,6 +734,15 @@ export class BunE2ETestGenerator extends BaseGenerator {
     for (const file of SHARED_SUITES) {
       const content = await this.renderTemplate(`suites/${file}.hbs`, context);
       await fs.writeFile(path.join(testsDir, "suites", file), content);
+    }
+    for (const file of HEADLESS_SUITES) {
+      const target = path.join(testsDir, "suites", file);
+      if (context.hasMcp === true) {
+        await fs.writeFile(target, await this.renderTemplate(`suites/${file}.hbs`, context));
+      } else {
+        // A regeneration without the flag must not leave the suite of the one before it.
+        await fs.rm(target, { force: true });
+      }
     }
   }
 
