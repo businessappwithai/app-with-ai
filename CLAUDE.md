@@ -1151,8 +1151,8 @@ from the project. One origin at http://localhost:4080 — `/` the application, `
 **The assistant's web interface is CopilotKit's OpenBot app (MIT), built, not copied.** `bun run build` in
 `intelligence/` (`scripts/build-openbot.ts`) fetches OpenBot at the commit pinned in `deps.json` into the
 git-ignored `.checkouts/openbot`, applies `openbot-app/overlay.patch` (20 lines), adds our files from
-`openbot-app/appwithai/` (base-path shim, password sign-in, tool renderers, proposal card, ticketed page
-panel, scope), type-checks them against OpenBot's types with `bun check`, and builds into `dist/client` — so
+`openbot-app/appwithai/` (base-path shim, password sign-in, tool renderers, proposal card, ticketed pages
+drawn inline in the conversation, scope), type-checks them against OpenBot's types with `bun check`, and builds into `dist/client` — so
 the build needs git and the network once, and the Dockerfile installs git. There is no `src/client/` and no
 React or Vite in the package's own manifest. Things to keep true:
 
@@ -1163,7 +1163,11 @@ React or Vite in the package's own manifest. Things to keep true:
 - **No CopilotKit Intelligence** (not MIT): stored turns come from our store (`GET /api/copilotkit/threads/:id/messages`),
   read marks are remembered per person (`markConversationRead`; without them OpenBot re-marked twice a second).
 - **A failed run says `RUN_FAILED_MESSAGE`**, never the model call's error: OpenBot prints a run error verbatim.
-- `propose_create` creates through the application's MCP `create_<entity>` after Confirm, like the other proposals.
+- **The chat finds the place; the person works there.** An opened list, record, report or chart is drawn in
+  the conversation (`workspace.tsx`), editable in place. To change a record the assistant searches and calls
+  `open_record`; to add one, `open_new_record` opens the application's empty New form (`?new=1`, read by
+  `ad-list-shell.tsx`). The `propose_*` tools remain for when the person asks the assistant to make the change;
+  `propose_create` creates through the application's MCP `create_<entity>` after Confirm.
 
 Held by `openbot-app/__tests__/` (the base-path rule, the scope lists, the patch applying at the pin),
 `src/openbot/__tests__/api.test.ts`, `src/server/__tests__/openbot-page.test.ts` and `mcp-only.test.ts` (which

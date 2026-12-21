@@ -57,11 +57,14 @@ export async function resolveIntent(
         await clients.app.record(intent.object, intent.id);
         return withEmbed(`${config.appBasePath}/${intent.object}/${intent.id}`);
       }
-      if (intent.kind === "page") {
+      if (intent.kind === "page" || intent.kind === "new") {
         if (!isSafeName(intent.object)) throw new NotAvailable();
         const entities = await clients.app.entities();
         if (!entities.some((entity) => entity.table === intent.object)) throw new NotAvailable();
-        return withEmbed(`${config.appBasePath}/${intent.object}`);
+        // `new`: the record type's window on an empty New form. Whether this person may create one
+        // is the application's to say when they save, with the same guard as every other save.
+        const page = `${config.appBasePath}/${intent.object}`;
+        return withEmbed(intent.kind === "new" ? `${page}?new=1` : page);
       }
       if (intent.kind === "admin") {
         const pages = await clients.app.adminPages();

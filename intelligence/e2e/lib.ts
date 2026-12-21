@@ -66,12 +66,13 @@ export async function ask(page: Page, text: string) {
   await page.locator('[data-slot="composer-stop"]').waitFor({ timeout: 30000 }).catch(() => undefined);
 }
 
-/** The opened pages beside the conversation, and the one being shown. */
-export const workspace = (page: Page) => page.locator('[data-appwithai="workspace"]');
-export const openPages = (page: Page) => workspace(page).locator("section");
-export const shownFrame = (page: Page) => page.frameLocator('[data-appwithai="workspace"] section:not([hidden]) iframe');
-/** The n-th "Opened: …" line the conversation has drawn. */
-export const opened = (page: Page, n = 0) => page.locator('[data-appwithai="opened"]').nth(n);
+/** The pages the conversation has opened, each a card in the transcript under its reply. */
+export const workspace = (page: Page) => page.locator("main");
+export const openPages = (page: Page) => page.locator('[data-appwithai="opened"]');
+/** The latest page opened in the conversation. */
+export const shownFrame = (page: Page) => openPages(page).last().locator("iframe").contentFrame();
+/** The n-th page the conversation has opened. */
+export const opened = (page: Page, n = 0) => openPages(page).nth(n);
 
 /** Sign in on OpenBot's sign-in screen, which posts to the application's Better Auth. */
 export async function signInViaChat(page: Page, email: string, password: string) {

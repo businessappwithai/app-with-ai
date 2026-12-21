@@ -44,7 +44,7 @@ base path (`CHAT_BASE_PATH`) into `dist/client`. It needs git and the network on
 | `base.ts`, `boot.ts` | OpenBot is written for the root of its origin; its `/api/...` requests and socket are moved under `/chat` |
 | `password-sign-in.tsx` | Sign in on OpenBot's screen with the application's own e-mail and password (its Better Auth) |
 | `tools.tsx` | The tool lines, the "Opened: …" line that opens a page, the proposal card (Confirm / Decline), the switched-off banner |
-| `workspace.tsx` | The opened pages beside the conversation, each a ticketed frame (`/chat/open/<ticket>`) |
+| `workspace.tsx` | An opened page, drawn in the conversation under the reply that opened it — the application's real list or form (editable there, saved with the application's own checks) or the reporting platform's report, chart or dashboard — as a ticketed frame (`/chat/open/<ticket>`); Expand grows it in place, so nothing typed is lost |
 | `scope.ts` | Only conversations with the one assistant, and Memory. Bots, Agents, Routines, Skills, Connections, Settings, attachments, voice and computers are hidden, and their addresses go home |
 
 The server answers the part of OpenBot's API those screens use (`src/openbot/`); the rest is quiet

@@ -4,19 +4,20 @@
  * Every tool runs on the server (`src/server/tools.ts`); these only draw them. Mounted inside
  * OpenBot's `CopilotProvider` by the overlay, beside its own renderers.
  *
- * - `open_page`, `open_record`, `open_report` leave a line that opens the page beside the
- *   conversation (`workspace.tsx`). The result carries an intent, never an address.
+ * - `open_page`, `open_record`, `open_new_record`, `open_report` draw the real page inside the
+ *   conversation, where the person works in it (`workspace.tsx`). The result carries an intent,
+ *   never an address.
  * - `propose_move`, `propose_update`, `propose_create` leave a card with Confirm and Decline. Nothing is written until
  *   the person presses Confirm, which calls the assistant, not the model.
  * - The reading tools leave one line each, in words rather than tool names.
  */
 import { useRenderTool } from "@copilotkit/react-core/v2";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { z } from "zod";
 import { ToolLine } from "@/components/channels/tool-line";
 import { Button } from "@/components/ui/button";
 import { decide, type Decision, type Intent, loadSession } from "./api";
-import { useWorkspace, WorkspaceProvider } from "./workspace";
+import { InlinePage } from "./workspace";
 
 const anything = z.object({ title: z.string().optional() }).passthrough();
 
@@ -33,7 +34,7 @@ export const READ_TOOL_LABELS: Record<string, [done: string, running: string]> =
   recall_memory: ["Remembered", "Remembering"],
 };
 
-export const OPEN_TOOLS = ["open_record", "open_page", "open_report"] as const;
+export const OPEN_TOOLS = ["open_record", "open_new_record", "open_page", "open_report"] as const;
 export const PROPOSAL_TOOLS = ["propose_move", "propose_update", "propose_create"] as const;
 
 function parseResult(result: unknown): any {
@@ -45,28 +46,12 @@ function parseResult(result: unknown): any {
   }
 }
 
-/** The line a completed "open" tool leaves. Opens the page once, then offers it again. */
+/** What a completed "open" tool leaves: the page itself, in the conversation. */
 function Opened({ result }: { result: unknown }) {
-  const workspace = useWorkspace();
   const parsed = parseResult(result);
   const intent: Intent | null = parsed?.available === true ? parsed.opened : null;
-  const done = useRef(false);
-
-  useEffect(() => {
-    if (intent && !done.current) {
-      done.current = true;
-      workspace.open(intent);
-    }
-  }, [intent, workspace]);
-
   if (!intent) return <ToolLine label="Opened" attempted="Open" refused detail="Not available to you" />;
-  return (
-    <div className="py-1" data-appwithai="opened">
-      <Button size="sm" variant="outline" onClick={() => workspace.open(intent)}>
-        Opened: {intent.title}
-      </Button>
-    </div>
-  );
+  return <InlinePage intent={intent} />;
 }
 
 /** A change the assistant proposes. It runs only when this card's Confirm is pressed. */
@@ -179,10 +164,10 @@ function SessionKeeper() {
 
 export function AppWithAiTools({ children }: { children?: ReactNode }) {
   return (
-    <WorkspaceProvider>
+    <>
       <Renderers />
       <SessionKeeper />
       {children}
-    </WorkspaceProvider>
+    </>
   );
 }

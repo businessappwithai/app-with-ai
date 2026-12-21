@@ -159,6 +159,17 @@ export interface EntityMetadata {
   };
 }
 
+/**
+ * What a read serves beside a record's columns and a write must not try to store: every key that
+ * starts with `_` — the record's display label (`_label`) and the names of who created and last
+ * changed it (`_created_by_name`, `_updated_by_name`). A form hands back whatever it was given, so
+ * once a person had saved a record, the next save of it sent `_updated_by_name` back, the database
+ * refused a column that does not exist, and the record could never be saved from its form again.
+ */
+export function withoutServedValues(data: Record<string, any>): Record<string, any> {
+  return Object.fromEntries(Object.entries(data).filter(([key]) => !key.startsWith("_")));
+}
+
 @Injectable()
 export class BusService {
   private readonly log = getLogger('entity');
@@ -608,7 +619,7 @@ export class BusService {
     this.assertTabAllows(metadata, 'create');
     // `_label` is served, never stored: a form hands back whatever it was given.
     // So is a computed field's value: it has no column (common/field-compute.ts).
-    const { _label: _servedLabel, ...served } = data;
+    const served = withoutServedValues(data);
     const writable = this.withoutComputed(metadata, served);
     const dataWithDefaults = { ...writable };
 
@@ -757,7 +768,7 @@ export class BusService {
     const tableName = this.getTableName(entity);
     await this.verifyEntity(entity);
 
-    const { _label: _servedLabel, ...served } = data;
+    const served = withoutServedValues(data);
     const updateMetadata = await this.getEntityMetadata(entity);
     this.assertTabAllows(updateMetadata, 'update');
     const writable = this.withoutComputed(updateMetadata, served);

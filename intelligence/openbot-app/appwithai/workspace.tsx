@@ -1,174 +1,168 @@
 /**
- * The pages the assistant opened, beside the conversation: one tab per page, each an iframe on a
- * single-use ticket.
+ * A page the assistant opened, drawn inside the conversation under the reply that opened it: the
+ * application's real list or form, or the reporting platform's real report, chart or dashboard. The
+ * person works in it there — edits and saves a record with the application's own checks, rules and
+ * permissions, filters a report, presses a record's action buttons — without leaving the chat.
  *
  * The frame is never given an address. It asks for a ticket for the intent and loads
  * `/chat/open/<ticket>`; the server answers that with a redirect to the page, after checking the
  * person may see it. A ticket works once, so reloading means asking for another — and being checked
- * again.
+ * again. A card asks only once it is scrolled into view, so reopening a long conversation does not
+ * open every page it ever showed.
  *
- * Drawn as a panel over the right half of OpenBot's screen, so OpenBot's own layout is not edited.
+ * Expand grows the same card, where it is, to fill the conversation's whole height and width, and
+ * scrolls it to the top. It is a change of size on the same element, so the page is not reloaded and
+ * nothing typed into it is lost. (Not a fixed overlay over the window: OpenBot's conversation column
+ * is a transformed, isolated size container, which clips and buries a fixed descendant; and moving the
+ * frame anywhere else in the page reloads it.)
  */
-import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { BASE, type Intent, intentKey, ticketFor } from "./api";
 
-interface WorkspaceValue {
-  pages: Intent[];
-  active: string | null;
-  open: (intent: Intent) => void;
-  close: (key: string) => void;
-  show: (key: string) => void;
-  hide: () => void;
-  visible: boolean;
-}
+/** The frame's height in the conversation; the person can drag it taller or shorter. */
+const INLINE_HEIGHT = "min(38rem, 70vh)";
 
-const PANEL_WIDTH = "min(56rem, 55vw)";
+type FrameState = { ticket: string } | "waiting" | "loading" | "unavailable" | "closed";
 
-const WorkspaceContext = createContext<WorkspaceValue | null>(null);
-
-export function useWorkspace(): WorkspaceValue {
-  const value = useContext(WorkspaceContext);
-  if (!value) throw new Error("useWorkspace outside WorkspaceProvider");
-  return value;
-}
-
-export function WorkspaceProvider({ children }: { children: ReactNode }) {
-  const [pages, setPages] = useState<Intent[]>([]);
-  const [active, setActive] = useState<string | null>(null);
-  const [visible, setVisible] = useState(false);
-
-  const open = useCallback((intent: Intent) => {
-    const key = intentKey(intent);
-    setPages((current) => (current.some((page) => intentKey(page) === key) ? current : [...current, intent]));
-    setActive(key);
-    setVisible(true);
-  }, []);
-
-  const close = useCallback((key: string) => {
-    setPages((current) => {
-      const next = current.filter((page) => intentKey(page) !== key);
-      setActive((was) => (was === key ? (next.length ? intentKey(next[next.length - 1] as Intent) : null) : was));
-      if (next.length === 0) setVisible(false);
-      return next;
-    });
-  }, []);
-
-  const show = useCallback((key: string) => {
-    setActive(key);
-    setVisible(true);
-  }, []);
-
-  // The conversation keeps its width beside the panel rather than going under it.
-  const shown = visible && pages.length > 0;
-  useEffect(() => {
-    const root = document.getElementById("root");
-    if (!root) return;
-    root.style.paddingRight = shown ? PANEL_WIDTH : "";
-    return () => {
-      root.style.paddingRight = "";
-    };
-  }, [shown]);
-
-  const value = useMemo(
-    () => ({ pages, active, open, close, show, hide: () => setVisible(false), visible }),
-    [pages, active, open, close, show, visible]
-  );
-  return (
-    <WorkspaceContext.Provider value={value}>
-      {children}
-      <Workspace />
-    </WorkspaceContext.Provider>
-  );
-}
-
-function AppFrame({ intent, hidden }: { intent: Intent; hidden: boolean }) {
+export function InlinePage({ intent }: { intent: Intent }) {
+  const card = useRef<HTMLElement>(null);
+  const [state, setState] = useState<FrameState>("waiting");
   const [attempt, setAttempt] = useState(0);
-  const [state, setState] = useState<{ ticket: string } | "loading" | "unavailable">("loading");
+  const [expanded, setExpanded] = useState(false);
+
+  // Not before it is on screen: a conversation reopened from the sidebar redraws every card it had.
+  useEffect(() => {
+    if (state !== "waiting") return;
+    const element = card.current;
+    if (!element) return;
+    const observer = new IntersectionObserver((entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) {
+        observer.disconnect();
+        setState("loading");
+      }
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [state]);
+
+  // The transcript parses the tool's result on every render, so the intent is a new object each
+  // time; what it names is what counts.
+  const key = intentKey(intent);
+  const latest = useRef(intent);
+  latest.current = intent;
 
   useEffect(() => {
+    if (state !== "loading") return;
     let cancelled = false;
-    setState("loading");
-    void ticketFor(intent).then((ticket) => {
+    void ticketFor(latest.current).then((ticket) => {
       if (!cancelled) setState(ticket ? { ticket } : "unavailable");
     });
     return () => {
       cancelled = true;
     };
-    // `attempt` is the reload button.
-  }, [intent, attempt]);
+    // `attempt` is the Reload button.
+  }, [key, state, attempt]);
+
+  // Expanded: as tall as the conversation's visible area, scrolled to its top.
+  const [expandedHeight, setExpandedHeight] = useState<number | null>(null);
+  useEffect(() => {
+    if (!expanded || !card.current) return;
+    const scroller = card.current.closest<HTMLElement>('[data-slot="message-scroller-viewport"]');
+    const measure = () => setExpandedHeight(Math.max(320, (scroller?.clientHeight ?? window.innerHeight) - 80));
+    measure();
+    card.current.scrollIntoView({ block: "start" });
+    window.addEventListener("resize", measure);
+    return () => window.removeEventListener("resize", measure);
+  }, [expanded]);
+
+  useEffect(() => {
+    if (!expanded) return;
+    const leave = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setExpanded(false);
+    };
+    window.addEventListener("keydown", leave);
+    return () => window.removeEventListener("keydown", leave);
+  }, [expanded]);
+
+  const reload = () => {
+    setState("loading");
+    setAttempt((n) => n + 1);
+  };
 
   return (
-    <section className="flex min-h-0 flex-1 flex-col" hidden={hidden} aria-label={intent.title}>
-      <div className="flex items-center gap-2 border-b px-3 py-1.5 text-xs text-muted-foreground">
-        <span>{intent.product === "report" ? "Reporting" : "Application"}</span>
-        <span className="flex-1" />
-        <Button size="sm" variant="ghost" onClick={() => setAttempt((n) => n + 1)}>
-          Reload
-        </Button>
-      </div>
-      {state === "loading" && <p className="p-4 text-sm text-muted-foreground">Opening…</p>}
-      {state === "unavailable" && (
-        <p className="p-4 text-sm text-muted-foreground">This page is not available to you, or it no longer exists.</p>
-      )}
-      {typeof state === "object" && (
-        <iframe
-          key={state.ticket}
-          title={intent.title}
-          src={`${BASE}/open/${state.ticket}`}
-          referrerPolicy="no-referrer"
-          className="min-h-0 w-full flex-1 border-0 bg-white"
-        />
+    <section
+      ref={card}
+      aria-label={intent.title}
+      data-appwithai="opened"
+      data-expanded={expanded}
+      className={
+        expanded
+          ? "my-2 flex flex-col overflow-hidden rounded-xl border bg-card shadow-lg"
+          : "my-2 flex flex-col overflow-hidden rounded-xl border bg-card"
+      }
+      // Wider than the text column when expanded, as far as the conversation area allows.
+      style={
+        expanded
+          ? { marginInline: "min(0px, calc((768px - 100cqw) / 2))", height: expandedHeight ?? undefined, scrollMarginTop: "4rem" }
+          : undefined
+      }
+    >
+      <header className="flex items-center gap-2 border-b px-3 py-1.5 text-sm">
+        <span className="text-xs text-muted-foreground">
+          {intent.product === "report" ? "Reporting" : "Application"}
+        </span>
+        <span className="min-w-0 flex-1 truncate font-medium">{intent.title}</span>
+        {state === "closed" ? (
+          <Button size="sm" variant="ghost" onClick={reload}>
+            Show
+          </Button>
+        ) : (
+          <>
+            <Button size="sm" variant="ghost" onClick={reload} disabled={state === "waiting"}>
+              Reload
+            </Button>
+            <Button size="sm" variant="ghost" onClick={() => setExpanded((was) => !was)}>
+              {expanded ? "Shrink" : "Expand"}
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              aria-label={`Close ${intent.title}`}
+              onClick={() => {
+                setExpanded(false);
+                setState("closed");
+              }}
+            >
+              ×
+            </Button>
+          </>
+        )}
+      </header>
+      {state === "closed" ? null : (
+        <div
+          className={expanded ? "min-h-0 flex-1" : "resize-y overflow-hidden"}
+          style={expanded ? undefined : { height: INLINE_HEIGHT, minHeight: "12rem" }}
+        >
+          {(state === "waiting" || state === "loading") && (
+            <p className="p-4 text-sm text-muted-foreground">Opening…</p>
+          )}
+          {state === "unavailable" && (
+            <p className="p-4 text-sm text-muted-foreground">
+              This page is not available to you, or it no longer exists.
+            </p>
+          )}
+          {typeof state === "object" && (
+            <iframe
+              key={state.ticket}
+              title={intent.title}
+              src={`${BASE}/open/${state.ticket}`}
+              referrerPolicy="no-referrer"
+              className="h-full w-full border-0 bg-white"
+            />
+          )}
+        </div>
       )}
     </section>
-  );
-}
-
-function Workspace() {
-  const { pages, active, close, show, hide, visible } = useWorkspace();
-  if (pages.length === 0) return null;
-  return (
-    <aside
-      className="fixed inset-y-0 right-0 z-40 flex flex-col border-l bg-background"
-      style={{ width: PANEL_WIDTH }}
-      hidden={!visible}
-      aria-label="Opened pages"
-      data-appwithai="workspace"
-    >
-      <div className="flex items-center gap-1 overflow-x-auto border-b px-2 py-1.5" role="tablist">
-        {pages.map((page) => {
-          const key = intentKey(page);
-          return (
-            <div key={key} className="flex items-center rounded-md data-[active=true]:bg-muted" data-active={key === active}>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={key === active}
-                className="max-w-48 truncate px-2 py-1 text-sm"
-                onClick={() => show(key)}
-              >
-                {page.title}
-              </button>
-              <button
-                type="button"
-                className="px-1.5 text-muted-foreground hover:text-foreground"
-                aria-label={`Close ${page.title}`}
-                onClick={() => close(key)}
-              >
-                ×
-              </button>
-            </div>
-          );
-        })}
-        <span className="flex-1" />
-        <Button size="sm" variant="ghost" onClick={hide}>
-          Hide
-        </Button>
-      </div>
-      {pages.map((page) => {
-        const key = intentKey(page);
-        return <AppFrame key={key} intent={page} hidden={key !== active} />;
-      })}
-    </aside>
   );
 }

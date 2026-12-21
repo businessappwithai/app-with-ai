@@ -100,6 +100,30 @@ describe("tickets and the embedded page", () => {
     expect((await as("tok-agent", `/open/${body.ticket}`)).status).toBe(404);
   });
 
+  test("a new-record ticket opens the record type's empty New form, and only one the person can see", async () => {
+    // The chat finds the place; the person fills in and saves the application's own form.
+    const { status, body } = await ticketFor("tok-agent", {
+      product: "app",
+      kind: "new",
+      object: "bus_account",
+      title: "New account",
+    });
+    expect(status).toBe(200);
+    const opened = await as("tok-agent", `/open/${body.ticket}`);
+    expect(opened.status).toBe(302);
+    expect(opened.headers.get("location")).toBe("/app/bus_account?new=1&embed=1");
+
+    const refused = await ticketFor("tok-agent", {
+      product: "app",
+      kind: "new",
+      object: "bus_opportunity",
+      title: "New opportunity",
+    });
+    const unknown = await ticketFor("tok-agent", { product: "app", kind: "new", object: "bus_nothing", title: "x" });
+    expect(refused.status).toBe(unknown.status);
+    expect(refused.status).not.toBe(200);
+  });
+
   test("somebody else's ticket is refused, and is spent by the attempt", async () => {
     const { body } = await ticketFor("tok-sales", {
       product: "app",

@@ -10,7 +10,7 @@
  * a dependency of this project. Exit code 1 when any step fails.
  */
 import { chromium, type Page } from "playwright";
-import { askBox, opened, signOutViaChat, workspace } from "./lib";
+import { askBox, opened, shownFrame, signOutViaChat, workspace } from "./lib";
 import { mkdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 
@@ -87,10 +87,10 @@ try {
       if ((await page.getByRole("link", { name: gone, exact: true }).count()) !== 0) throw new Error(`the sidebar offers ${gone}`);
     }
   });
-  await step(page, "ask: tool chips show, then the record opens in a framed tab", "03-record-open", async () => {
+  await step(page, "ask: tool chips show, then the record opens in the conversation", "03-record-open", async () => {
     await ask(page, "Open the Acme account");
     await opened(page).waitFor({ timeout: 30000 });
-    const frame = page.frameLocator('[data-appwithai="workspace"] section:not([hidden]) iframe');
+    const frame = shownFrame(page);
     await frame.getByText("Account — Acme Corporation").waitFor({ timeout: 15000 });
   });
   await step(page, "the framed page's address is a ticket redemption, not a page address in the chat", "04-no-address", async () => {
@@ -99,7 +99,7 @@ try {
     const src = (await workspace(page).locator("iframe").first().getAttribute("src")) ?? "";
     if (!/\/chat\/open\/[A-Za-z0-9_-]{20,}/.test(src)) throw new Error(`iframe src is not a ticket: ${src}`);
   });
-  await step(page, "closing the tab empties the workspace", "05-tab-closed", async () => {
+  await step(page, "closing the page in the conversation unloads it", "05-tab-closed", async () => {
     await page.getByRole("button", { name: /^Close / }).first().click();
     await workspace(page).locator("iframe").first().waitFor({ state: "detached", timeout: 5000 });
     // A conversation that went well never shows the "could not answer" alert.

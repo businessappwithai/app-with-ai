@@ -34,4 +34,11 @@ describe("the assistant answers only from the application and its reports", () =
     expect(SYSTEM_PROMPT).toContain(`make no tool call and reply with exactly: "${OUT_OF_SCOPE_REPLY}"`);
     expect(SYSTEM_PROMPT).toContain("Never answer from your own knowledge");
   });
+
+  test("the chat finds the record and the person works in the application's own form", () => {
+    // Editing goes through search_records then open_record, adding through open_new_record; the
+    // propose_* tools stay for when the person asks the assistant to make the change itself.
+    expect(SYSTEM_PROMPT).toContain("find it with search_records and open it with open_record");
+    expect(SYSTEM_PROMPT).toContain("call open_new_record for its type");
+  });
 });
