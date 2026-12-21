@@ -69,7 +69,11 @@ describe("proposed changes", () => {
     const confirmed = await r.post("tok-sales", `/api/actions/${proposed.proposal.id}/confirm`);
     expect(confirmed.status).toBe(200);
     expect(writes).toHaveLength(1);
-    expect(writes[0]).toMatchObject({ method: "POST", ifMatch: '"1"', user: "sales.manager@crm.example.com", body: { event: "approve" } });
+    expect(writes[0]).toMatchObject({
+      tool: "transition_opportunity",
+      args: { event: "approve", version: 1 },
+      user: "sales.manager@crm.example.com",
+    });
     expect((await r.audit.recent(10)).map((e) => e.tool)).toContain("confirm_move");
   });
 
@@ -109,7 +113,7 @@ describe("proposed changes", () => {
     expect((await r.post("tok-sales", `/api/actions/${proposal.id}/confirm`)).status).toBe(200);
     expect((await r.post("tok-sales", `/api/actions/${proposal.id}/confirm`)).status).toBe(404);
     expect(writes).toHaveLength(1);
-    expect(writes[0]).toMatchObject({ method: "PATCH", body: { industry: "Retail" } });
+    expect(writes[0]).toMatchObject({ tool: "update_account", args: { data: { industry: "Retail" }, version: 1 } });
   });
 
   test("declining writes nothing", async () => {

@@ -90,7 +90,7 @@ await scenario("sales: a move is only proposed, then runs on the person's own co
   need(wrongOrigin.status === 403, `cross-site confirm answered ${wrongOrigin.status}`);
   const done = await as("tok-sales", `/api/actions/${id}/confirm`, { method: "POST", body: "{}" });
   need(done.status === 200, `confirm answered ${done.status}`);
-  need(writes.length === 1 && writes[0]!.ifMatch === '"1"' && writes[0]!.user === SALES, "the move did not run once, as the person, with the read version");
+  need(writes.length === 1 && writes[0]!.args.version === 1 && writes[0]!.user === SALES, "the move did not run once, as the person, with the read version");
   const again = await as("tok-sales", `/api/actions/${id}/confirm`, { method: "POST", body: "{}" });
   need(again.status === 404, "a proposal ran twice");
 });

@@ -55,8 +55,9 @@ open-source runtime, with its built-in agent pointed at the local OpenAI-compati
 | `server.ts` | The entry point |
 | `src/server/app.ts` | Routes under `/chat`, and the runtime with an agent built per request |
 | `src/server/tools.ts` | 13 tools. Navigational: `find_pages`, `open_page`, `open_record`, `open_report`. Informational: `search_records`, `get_record`, `list_my_work`, `search_reports`, `run_report`, `read_skill`. Transactional: `get_record_actions`, `propose_move`, `propose_update` |
-| `src/server/products.ts` | The application and reporting clients |
-| `src/server/registry.ts` | The only place a path is written. The intent registry is built per person from `/api/me/permissions` and the reporting lists, so the model never sees or writes a path |
+| `src/server/products.ts` | The application and reporting clients, both on `McpClient`: every data call is `POST <product>/api/mcp` as the person |
+| `src/server/mcp/client.ts` | The one MCP 2026-07-28 client, and what each answer becomes (`ProductError` with the status its code stands for) |
+| `src/server/registry.ts` | The only place a path is written. The intent registry is built per person from the application's `catalog_admin_pages` and the reporting platform's catalogue, both over MCP, so the model never sees or writes a path |
 | `src/server/tickets.ts` | Single-use tickets, in memory or in PostgreSQL |
 | `src/server/actions.ts` | Proposals and their confirmation |
 | `src/server/audit.ts` | The audit trail |

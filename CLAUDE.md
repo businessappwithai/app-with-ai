@@ -1121,9 +1121,13 @@ tool only for an operation their roles allow); a refused entity and a missing re
 answers 200, not Nest's POST default 201. `session_me`, `catalog_entities`, `catalog_admin_pages` and
 `app_info` are `/me`, `/sys/tables`, `/me/permissions` (both via `MeService`) and `/sys/app-info`.
 `MCP_STATE_SECRET` (32+) has no fallback: without it, production answers 503. `--with-chat` implies
-`--with-headless`, because the assistant is moving to reach both products through MCP only
-(`intelligence/docs/mcp-only-migration-plan.md`). Held by `templates/__tests__/mcp-entity-access.test.ts`
-and generated suite `31-app-mcp`, which compares every MCP answer with the REST answer for the same account.
+`--with-headless`, because **the assistant reaches both products' data through MCP only**
+(`intelligence/docs/mcp-only-migration-plan.md`): `intelligence/src/server/mcp/client.ts` is its one client,
+and only the sign-in proxy, the reporting delegation and the framed pages stay plain HTTP. Held by
+`templates/__tests__/mcp-entity-access.test.ts`, generated suite `31-app-mcp` (every MCP answer against the
+REST answer for the same account), and `intelligence/src/server/__tests__/mcp-only.test.ts`, which fails on
+any REST data path in the assistant's source and on any request to a stand-in product other than `/api/mcp`
+and the delegation.
 
 **Generating with the assistant: `--with-chat`.** `intelligence/` is the one source of the assistant. A project
 generated with `--with-chat` (`GenerationSettings.chat`; off by default, and off leaves the output as it was)

@@ -1,22 +1,21 @@
 /**
- * The two products, reached as the signed-in person and nobody else.
+ * The two products, reached as the signed-in person and nobody else, through their MCP servers only.
  *
  * Nothing here decides access. Every call carries that person's own session,
  * so the generated application's guards and the reporting platform's
  * permission checks give the answer; a refusal from either is passed on as a
  * refusal. There is no service account and no elevated path.
+ *
+ * Every read and write of data is an MCP tool call (`mcp/client.ts`): the application's
+ * `POST /api/mcp` and the reporting platform's `POST <base>/api/mcp`. What stays plain HTTP carries
+ * no data: the browser's sign-in (`app.ts`), the reporting session's delegation (below) and the
+ * pages opened in the frame. `__tests__/mcp-only.test.ts` holds that.
  */
 import type { AssistantConfig } from "./config";
+import { McpClient, ProductError } from "./mcp/client";
 import { signStatement } from "./signing";
 
-export class ProductError extends Error {
-  constructor(
-    readonly status: number,
-    message: string
-  ) {
-    super(message);
-  }
-}
+export { ProductError };
 
 /** The person, as the generated application describes them. */
 export interface Person {
@@ -81,47 +80,39 @@ async function bridgeStatement(config: AssistantConfig): Promise<string> {
   return value;
 }
 
-/** The generated application's API, called with one person's session cookie. */
-export class AppClient {
-  constructor(
-    private readonly config: AssistantConfig,
-    private readonly cookie: string
-  ) {}
+/**
+ * The application's entity tools are named `<action>_<entity>`, the entity being the table without
+ * `bus_` (`list_account` for `bus_account`). Anything that is not a business table has no tool, and
+ * is answered as missing — the same answer the application gives an entity the person may not read.
+ */
+export function entityToolName(action: string, table: string): string {
+  if (!isSafeName(table) || !table.startsWith("bus_") || table.length <= 4) {
+    throw new ProductError(404, "That record or record type is not available.", "NOT_FOUND");
+  }
+  return `${action}_${table.slice(4)}`;
+}
 
-  private async call(path: string, init: RequestInit = {}): Promise<any> {
-    const response = await fetch(`${this.config.appApiUrl}/api${path}`, {
-      ...init,
-      headers: {
-        accept: "application/json",
-        cookie: this.cookie,
-        origin: this.config.publicOrigin,
-        [BRIDGE_HEADER]: await bridgeStatement(this.config),
-        ...(init.body ? { "content-type": "application/json" } : {}),
-        ...(init.headers as Record<string, string> | undefined),
-      },
-    });
-    const body = await readJson(response);
-    if (!response.ok) {
-      const message = body?.message ?? body?.error ?? response.statusText;
-      throw new ProductError(response.status, typeof message === "string" ? message : "Refused");
-    }
-    return body;
+/** The generated application, through its MCP server, as one person (their session cookie). */
+export class AppClient {
+  private readonly mcp: McpClient;
+
+  constructor(config: AssistantConfig, cookie: string) {
+    this.mcp = new McpClient(`${config.appApiUrl}/api/mcp`, async () => ({
+      cookie,
+      origin: config.publicOrigin,
+      [BRIDGE_HEADER]: await bridgeStatement(config),
+    }));
   }
 
   async me(): Promise<Person | null> {
     try {
-      const body = await this.call("/me");
-      const user = body?.data;
+      const user = await this.mcp.call("session_me", {});
       if (!user?.email) return null;
-      const permissions = await this.call("/me/permissions").catch(() => null);
-      const roles: string[] = Array.isArray(user.sysRoles)
-        ? user.sysRoles
-        : permissions?.access?.roles ?? [];
       return {
         email: String(user.email).toLowerCase(),
         name: String(user.name ?? user.email),
-        roles: roles.map(String),
-        isMaster: user.isMaster === true || permissions?.isMaster === true,
+        roles: Array.isArray(user.roles) ? user.roles.map(String) : [],
+        isMaster: user.isMaster === true,
       };
     } catch (error) {
       if (error instanceof ProductError && (error.status === 401 || error.status === 403)) return null;
@@ -130,7 +121,7 @@ export class AppClient {
   }
 
   async switches(): Promise<ChatSwitches> {
-    const info = await this.call("/sys/app-info");
+    const info = await this.mcp.call("app_info", {});
     return {
       // An application generated before the switches existed has neither key;
       // the container being deployed is then the whole decision.
@@ -142,45 +133,47 @@ export class AppClient {
 
   /** The business entities this person may read. The application scopes the list. */
   async entities(): Promise<EntityInfo[]> {
-    const body = await this.call("/sys/tables?prefix=bus_&limit=500");
-    const rows: any[] = Array.isArray(body) ? body : (body?.data ?? []);
+    const body = await this.mcp.call("catalog_entities", {});
+    const rows: any[] = Array.isArray(body?.entities) ? body.entities : [];
     return rows
-      .filter((row) => isSafeName(row?.table_name))
+      .filter((row) => isSafeName(row?.table))
       .map((row) => ({
-        table: row.table_name as string,
-        label: String(row.name ?? row.table_name),
+        table: row.table as string,
+        label: String(row.label ?? row.table),
         description: String(row.description ?? ""),
       }));
   }
 
   async adminPages(): Promise<AdminPage[]> {
-    const body = await this.call("/me/permissions");
-    const windows: any[] = body?.windows ?? [];
-    return windows
-      .filter((w) => w?.category === "admin" && typeof w.route === "string" && w.route.startsWith("/"))
-      .map((w) => ({ label: String(w.name), route: String(w.route) }));
+    const body = await this.mcp.call("catalog_admin_pages", {});
+    const pages: any[] = Array.isArray(body?.pages) ? body.pages : [];
+    return pages
+      .filter((page) => typeof page?.route === "string" && page.route.startsWith("/"))
+      .map((page) => ({ label: String(page.label ?? page.route), route: String(page.route) }));
   }
 
   async list(
     table: string,
     query: { search?: string; awaiting?: boolean; limit?: number }
   ): Promise<{ rows: any[]; total: number }> {
-    const params = new URLSearchParams({ limit: String(Math.min(query.limit ?? 10, 50)) });
-    if (query.search) params.set("search", query.search);
-    if (query.awaiting) params.set("awaiting", "me");
-    const body = await this.call(`/bus/${table}?${params}`);
-    return { rows: body?.data ?? [], total: Number(body?.meta?.total ?? body?.data?.length ?? 0) };
+    const body = await this.mcp.call(entityToolName("list", table), {
+      limit: Math.min(query.limit ?? 10, 50),
+      ...(query.search ? { search: query.search } : {}),
+      ...(query.awaiting ? { awaiting: "me" } : {}),
+    });
+    const rows: any[] = Array.isArray(body?.data) ? body.data : [];
+    return { rows, total: Number(body?.meta?.total ?? rows.length) };
   }
 
   async record(table: string, id: string): Promise<any> {
-    const body = await this.call(`/bus/${table}/${id}`);
+    const body = await this.mcp.call(entityToolName("read", table), { id });
     return body?.data ?? body;
   }
 
   /** The moves this person may press on the record now. */
   async actions(table: string, id: string): Promise<{ event: string; to: string; label: string }[]> {
-    const body = await this.call(`/bus/${table}/${id}/actions`);
-    const rows: any[] = Array.isArray(body) ? body : (body?.data ?? []);
+    const body = await this.mcp.call(entityToolName("actions", table), { id });
+    const rows: any[] = Array.isArray(body?.actions) ? body.actions : [];
     return rows
       .filter((row) => typeof row?.event === "string")
       .map((row) => ({ event: row.event, to: String(row.to ?? ""), label: String(row.label ?? row.event) }));
@@ -188,66 +181,46 @@ export class AppClient {
 
   /** Press an action button, naming the version the record was read at. */
   async move(table: string, id: string, event: string, version: number): Promise<void> {
-    await this.call(`/bus/${table}/${id}/transition`, {
-      method: "POST",
-      headers: { "if-match": `"${version}"` },
-      body: JSON.stringify({ event }),
-    });
+    await this.mcp.call(entityToolName("transition", table), { id, event, version });
   }
 
   /** Save some fields, naming the version the record was read at. */
   async update(table: string, id: string, data: Record<string, unknown>, version: number): Promise<void> {
-    await this.call(`/bus/${table}/${id}`, {
-      method: "PATCH",
-      headers: { "if-match": `"${version}"` },
-      body: JSON.stringify(data),
-    });
+    await this.mcp.call(entityToolName("update", table), { id, data, version });
   }
 }
 
-/** The reporting platform, called with a session delegated for one person. */
-export class ReportClient {
-  constructor(
-    private readonly config: AssistantConfig,
-    private readonly session: ReportSession
-  ) {}
+/** Rows a report preview may return; the platform's own cap. */
+const REPORT_PREVIEW_MAX_ROWS = 50;
 
-  private async call(path: string, init: RequestInit = {}): Promise<any> {
-    const response = await fetch(`${this.config.reportUrl}${this.config.reportBasePath}/api${path}`, {
-      ...init,
-      headers: {
-        accept: "application/json",
-        cookie: this.session.cookie,
-        origin: this.config.publicOrigin,
-        ...(init.body ? { "content-type": "application/json" } : {}),
-      },
-    });
-    const body = await readJson(response);
-    if (!response.ok) {
-      const message = body?.error?.message ?? body?.error ?? body?.message ?? response.statusText;
-      throw new ProductError(response.status, typeof message === "string" ? message : "Refused");
-    }
-    return body;
+/** The reporting platform, through its MCP server, with a session delegated for one person. */
+export class ReportClient {
+  private readonly mcp: McpClient;
+
+  constructor(config: AssistantConfig, session: ReportSession) {
+    this.mcp = new McpClient(`${config.reportUrl}${config.reportBasePath}/api/mcp`, async () => ({
+      cookie: session.cookie,
+      origin: config.publicOrigin,
+    }));
   }
 
   async search(query: string, limit = 10): Promise<any[]> {
-    const params = new URLSearchParams({ q: query, limit: String(limit) });
-    const body = await this.call(`/search?${params}`);
-    return body?.items ?? [];
+    const body = await this.mcp.call("catalog_search", { q: query, limit: Math.min(Math.max(limit, 1), 50) });
+    return Array.isArray(body?.items) ? body.items : [];
   }
 
   async definition(kind: "report" | "chart" | "dashboard", id: string): Promise<any> {
-    const collection = { report: "reports", chart: "charts", dashboard: "dashboards" }[kind];
-    return this.call(`/${collection}/${id}`);
+    return this.mcp.call(`${kind}_get`, { id });
   }
 
-  /** What a chart draws, as this person: the platform answers 403 when its query reads a table their role may not. */
+  /** What a chart draws, as this person: refused when its query reads a table their role may not. */
   async chartData(id: string): Promise<any> {
-    return this.call(`/charts/${id}/data`);
+    return this.mcp.call("chart_show", { id });
   }
 
+  /** A report's first rows, as this person: refused when its query reads a table their role may not. */
   async reportData(id: string, pageSize = 20): Promise<any> {
-    return this.call(`/reports/${id}/data?page=0&pageSize=${pageSize}`);
+    return this.mcp.call("report_preview", { id, rows: Math.min(Math.max(pageSize, 1), REPORT_PREVIEW_MAX_ROWS) });
   }
 }
 

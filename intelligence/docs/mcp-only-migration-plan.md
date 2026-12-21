@@ -198,6 +198,15 @@ All of these are in `packages/generator/templates/tanstack-start-nestjs/backend/
 
 ### Phase 3: hard cutover in `intelligence/`
 
+> **Status: done** (2026-12-21). `src/server/mcp/client.ts` is the one client; `AppClient` and
+> `ReportClient` keep their interfaces and call only `session_me`, `app_info`, `catalog_entities`,
+> `catalog_admin_pages`, `list_/read_/actions_/transition_/update_<entity>`, `catalog_search`,
+> `<kind>_get`, `chart_show` and `report_preview`. The stand-in products in `__tests__/fakes.ts`
+> answer only `POST …/api/mcp` and the two handshakes, so every existing assistant test now runs over
+> MCP (132 pass). `mcp-client.test.ts` holds the client's headers and answer mapping. Step 6 (an
+> `mcp:<tool>` audit target) was **not** done: one assistant tool can make many MCP calls
+> (`search_records` lists every readable entity), and the trail stays one row per assistant tool.
+
 1. Add `src/server/mcp/client.ts`, with the behaviour described above.
 2. **Rewrite the bodies of `AppClient` and `ReportClient`** in `products.ts` over `McpClient`,
    with the same public interface.
@@ -220,6 +229,11 @@ All of these are in `packages/generator/templates/tanstack-start-nestjs/backend/
      now say the assistant reaches both products only through MCP.
 
 ### Phase 4: lock it in
+
+> **Status: done** (2026-12-21). `mcp-only.test.ts` reads `src/` and `server.ts` (not `scripts/`,
+> which is local tooling: the stand-in model, the gateway, the preview server), and also drives a
+> conversation's worth of tools plus a confirmation over the fakes and asserts every request the
+> products saw was `POST …/api/mcp` or the delegation.
 
 - Add a static test, `src/server/__tests__/mcp-only.test.ts`.
   - It reads `src/server/**/*.ts`.
