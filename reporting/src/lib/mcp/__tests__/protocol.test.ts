@@ -343,7 +343,7 @@ describe("tools/list", () => {
   });
 
   test("a long list is paged, and the cursor leads to the rest without repeats", async () => {
-    const many = Array.from({ length: TOOLS_PAGE_SIZE + 7 }, (_, index) =>
+    const many = Array.from({ length: TOOLS_PAGE_SIZE + 8 }, (_, index) =>
       defineCapability({
         ...(CAPABILITIES[0] as AnyCapability),
         name: `bulk.tool${index}`,
@@ -363,10 +363,10 @@ describe("tools/list", () => {
     expect(first.result.tools).toHaveLength(TOOLS_PAGE_SIZE);
     expect(typeof first.result.nextCursor).toBe("string");
     const second = (await ask({ cursor: first.result.nextCursor })).body as any;
-    expect(second.result.tools).toHaveLength(7);
+    expect(second.result.tools).toHaveLength(8);
     expect(second.result.nextCursor).toBeUndefined();
     const names = [...first.result.tools, ...second.result.tools].map((tool: any) => tool.name);
-    expect(new Set(names).size).toBe(TOOLS_PAGE_SIZE + 7);
+    expect(new Set(names).size).toBe(TOOLS_PAGE_SIZE + 8);
     expect(((await ask({ cursor: "!!" })).body as any).error.code).toBe(-32602);
   });
 });

@@ -11,6 +11,7 @@ import { getDb } from "@/lib/db/config";
 import type { ChartDefinitionsTable } from "@/lib/db/kysely-db";
 import { appError, ServerFunctionError } from "@/lib/errors/app-error";
 import { assertOwnerOrAdmin, assertPermission } from "@/lib/permissions/resource-guard";
+import { runSavedQuery } from "./queries";
 import { audit, type Page, type PageRequest, pageOf, type ServiceCall } from "./service-call";
 import { readVisibility } from "./visibility";
 
@@ -92,6 +93,41 @@ export async function getChart(call: ServiceCall, id: string): Promise<ChartRow>
   const chart = await readChart(id);
   if (!chart) throw appError("NOT_FOUND", { message: NOT_FOUND });
   return chart;
+}
+
+/** The most rows `showChart` hands back; `rowCount` always says how many the query returned. */
+export const CHART_SHOW_ROW_LIMIT = 200;
+
+export interface ChartShown {
+  chart: ChartRow;
+  columns: string[];
+  rows: Record<string, unknown>[];
+  rowCount: number;
+  truncated: boolean;
+  /** Where the platform draws this chart for a person. */
+  viewPath: string;
+}
+
+/**
+ * A chart and what it draws: its definition plus the rows of its saved query, run for the caller
+ * through `runSavedQuery` (read-only statement, and every table the caller may read). A chart
+ * with no saved query has no rows.
+ */
+export async function showChart(call: ServiceCall, id: string): Promise<ChartShown> {
+  const chart = await getChart(call, id);
+  const viewPath = `/charts/viewer/${chart.id}`;
+  if (!chart.saved_query_id) {
+    return { chart, columns: [], rows: [], rowCount: 0, truncated: false, viewPath };
+  }
+  const result = await runSavedQuery(call, chart.saved_query_id);
+  return {
+    chart,
+    columns: result.columns,
+    rows: result.rows.slice(0, CHART_SHOW_ROW_LIMIT),
+    rowCount: result.rowCount,
+    truncated: result.rowCount > CHART_SHOW_ROW_LIMIT,
+    viewPath,
+  };
 }
 
 /**

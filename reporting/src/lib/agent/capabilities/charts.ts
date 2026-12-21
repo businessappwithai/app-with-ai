@@ -39,6 +39,18 @@ export const chartCapabilities = [
   }),
 
   defineCapability({
+    name: "chart.show",
+    title: "Show a chart",
+    description: `Show a chart: its definition, the rows its saved query returns for the caller (at most ${charts.CHART_SHOW_ROW_LIMIT}, with the full count) and the path where the platform draws it. Refused when the query names a table the caller may not read.`,
+    input: z.strictObject({ id: rowId("chart") }),
+    permission: { resource: "chart", actions: ["view"] },
+    effect: "read",
+    confirm: false,
+    longRunning: false,
+    handler: (input, context) => charts.showChart(serviceCall(context, "chart.show"), input.id),
+  }),
+
+  defineCapability({
     name: "chart.create",
     title: "Create a chart",
     description:

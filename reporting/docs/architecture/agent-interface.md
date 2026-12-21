@@ -978,6 +978,13 @@ state; nothing writes DOM values.
 | "Filled in for you. Nothing is saved yet." | `AgentFilledNotice.tsx` |
 | Cron read-back | `src/lib/jobs/describe-cron.ts` |
 
+**`chart.show`, added after P4.** A read capability (`chart:view`) that returns a chart's definition, the rows
+its saved query returns for the caller (at most 200, with the full `rowCount`) and `viewPath`, where the platform
+draws it. The data goes through `runSavedQuery`, so the read-only and per-table checks apply as they do to the
+viewer. It does not drive the browser: an agent opens `viewPath`. Run live over `/api/mcp` as a Sales Manager
+agent on the CRM pack, it returned "Quotes per account" (bar, 4 rows), and the viewer at that path drew the same
+four bars.
+
 **Behaviour.** The tool fills and stops: it returns `{ filled, errors, missing, awaiting: "user-save" }`
 and the person presses Save. A field the capability refuses, or a key that is not a field, is reported and
 not applied, and one bad field does not hold back the others. A caller whose role lacks the capability

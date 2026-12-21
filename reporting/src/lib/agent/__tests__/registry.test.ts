@@ -113,6 +113,7 @@ describe("what each seeded role is offered", () => {
       [
         "chart.get",
         "chart.list",
+        "chart.show",
         "dashboard.get",
         "dashboard.list",
         "dashboard.widget.list",
