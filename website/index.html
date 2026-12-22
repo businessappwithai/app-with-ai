@@ -57,7 +57,35 @@
     </div>
   </header>
 
-  <!-- The showcase: what can be built, first thing a visitor sees. -->
+  <!-- Hero Section -->
+  <section class="hero">
+    <div class="container">
+      <div class="hero-content fade-in">
+        <h1>Transform Your Business Domain Into a <span class="text-gradient">Production-Ready Application</span> in Hours, Not Months</h1>
+        <!-- The badge and the credit share one line, under the headline: the
+             headline is the first text on the page. -->
+        <div class="hero-meta">
+          <span class="hero-badge">Open Source · Apache License 2.0 · Powered by Claude, OpenAI, and Ollama</span>
+          <p class="hero-credit">Written by <span class="hero-credit__name">Claude Code</span> · ideated by <span class="hero-credit__name">Pramod Koshy</span></p>
+        </div>
+        <p class="hero-notice">
+          <strong>This is experimental software and is not fully tested.</strong>
+          It is developed in the open and there is plenty still to do &mdash; read the
+          code, run it yourself, and judge it on what it actually produces.
+          <a href="todo.html">Todo &mdash; the road to 1.0.0 &rarr;</a>
+          <a href="https://github.com/businessappwithai/app-with-ai/tree/deploy" target="_blank" rel="noopener noreferrer">Source on GitHub &rarr;</a>
+        </p>
+        <p class="hero-subtitle">Describe your business process in plain English. AppWithAI drives an intelligent multi-agent pipeline — from domain analysis and ERD design to human-in-the-loop review and complete code generation — producing a fully functional, deployable application.</p>
+        <div class="hero-cta">
+          <a href="guide/run-in-browser.html" class="btn btn-accent btn-lg">Run a Live CRM in Your Browser</a>
+          <a href="contact.html" class="btn btn-primary btn-lg">Request a Demo</a>
+          <a href="how-it-works.html" class="btn btn-outline btn-lg">How It Works</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Owning the software, then what can be built with it. -->
   <section class="own-server" aria-labelledby="own-server">
     <h2 id="own-server">Own the software your business runs on</h2>
     <p class="own-server__lede">Write, build and host your business systems on your own server, instead of renting them from a SaaS provider and hoping it stays up.</p>
@@ -80,6 +108,11 @@
       <span>One day at a company that sells and supports its products: the pipeline, quotes, invoices and cases, with reports, a phone app and a chat assistant.</span>
       <img src="showcase-img/crm/home-card.webp" width="1600" height="1000" alt="A generated CRM opportunity screen">
     </a>
+    <a class="showcase-banner" href="showcase/manufacturing/overview.html">
+      <strong>A manufacturing system &rarr;</strong>
+      <span>One day at a maker of pumps and drives: breakdowns, visits, warranty claims, orders and stock, with reports, a phone app and a chat assistant.</span>
+      <img src="showcase-img/manufacturing/home-card.webp" width="800" height="500" alt="A generated list of installed machines">
+    </a>
     <a class="showcase-banner" href="showcase/overview.html">
       <strong>A hospital management system &rarr;</strong>
       <span>A morning at a hospital: the system, its reports, the phone app and the chat assistant, all generated from one description.</span>
@@ -88,7 +121,7 @@
   </div>
 
   <!-- The line this whole project is an argument for. Kept near the
-       top, above the hero, because it frames everything below it. -->
+       top, because it frames everything below it. -->
   <aside class="quote-bar">
     <div class="container">
       <blockquote class="quote-bar__quote" cite="https://x.com/karpathy/status/1617979122625712128">
@@ -102,35 +135,6 @@
       <p class="quote-bar__cta">Don&rsquo;t take my word for it, <a href="try-it-yourself.html" class="btn btn-outline btn-sm">Try it yourself</a> <a href="demo/index.html#tour" class="btn btn-outline btn-sm">How to</a></p>
     </div>
   </aside>
-
-  <!-- Hero Section -->
-  <section class="hero">
-    <div class="container">
-      <div class="hero-content fade-in">
-        <!-- The badge and the credit share one line: the header bar is at its
-             width ceiling (see `.logo::after` in style.css), so the attribution
-             sits on the first line of the hero instead, above the headline. -->
-        <div class="hero-meta">
-          <span class="hero-badge">Open Source · Apache License 2.0 · Powered by Claude, OpenAI, and Ollama</span>
-          <p class="hero-credit">Written by <span class="hero-credit__name">Claude Code</span> · ideated by <span class="hero-credit__name">Pramod Koshy</span></p>
-        </div>
-        <h1>Transform Your Business Domain Into a <span class="text-gradient">Production-Ready Application</span> in Hours, Not Months</h1>
-        <p class="hero-notice">
-          <strong>This is experimental software and is not fully tested.</strong>
-          It is developed in the open and there is plenty still to do &mdash; read the
-          code, run it yourself, and judge it on what it actually produces.
-          <a href="todo.html">Todo &mdash; the road to 1.0.0 &rarr;</a>
-          <a href="https://github.com/businessappwithai/app-with-ai/tree/deploy" target="_blank" rel="noopener noreferrer">Source on GitHub &rarr;</a>
-        </p>
-        <p class="hero-subtitle">Describe your business process in plain English. AppWithAI drives an intelligent multi-agent pipeline — from domain analysis and ERD design to human-in-the-loop review and complete code generation — producing a fully functional, deployable application.</p>
-        <div class="hero-cta">
-          <a href="guide/run-in-browser.html" class="btn btn-accent btn-lg">Run a Live CRM in Your Browser</a>
-          <a href="contact.html" class="btn btn-primary btn-lg">Request a Demo</a>
-          <a href="how-it-works.html" class="btn btn-outline btn-lg">How It Works</a>
-        </div>
-      </div>
-    </div>
-  </section>
 
   <!-- Videos — the argument, in two talks.
        The players are click-to-load facades: nothing is requested from YouTube

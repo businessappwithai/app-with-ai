@@ -1541,20 +1541,20 @@ pre {
 
 .own-server { max-width: 900px; margin: 0 auto; padding: 1.75rem 1rem 0.5rem; text-align: center; color: #cbd5e1; }
 .own-server h2 { margin: 0 0 0.6rem; font-size: 1.9rem; line-height: 1.2; color: #fff; text-wrap: balance; }
-.own-server__lede { font-size: 1.2rem; font-weight: 700; color: #fff; text-wrap: balance; }
+.own-server__lede { text-wrap: balance; }
 .own-server ul { display: grid; gap: 0.6rem; margin: 1rem 0; padding: 0; list-style: none; text-align: left; }
 .own-server li { padding: 0.7rem 1rem; border: 1px solid #33335a; border-radius: 10px; }
 .own-server li strong { color: #fff; }
 .own-server__actions { display: flex; flex-wrap: wrap; gap: 0.75rem; justify-content: center; }
 
 /* The home page's way into the showcase: one card for each story, with a picture of it. */
-.showcase-strip { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; max-width: 1100px; margin: 0 auto; padding: 1rem; }
+.showcase-strip { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; max-width: 1200px; margin: 0 auto; padding: 1rem; }
 .showcase-strip__title { grid-column: 1 / -1; margin: 0; text-align: center; font-weight: 700; color: #fff; font-size: 1.2rem; }
 .showcase-banner { display: flex; flex-direction: column; gap: 0.6rem; padding: 1.1rem 1.25rem; border: 2px solid #818cf8; border-radius: 14px; background: linear-gradient(135deg, rgba(99, 102, 241, 0.28), rgba(168, 85, 247, 0.22)); box-shadow: 0 0 38px rgba(99, 102, 241, 0.35); text-align: left; color: #cbd5e1; }
 .showcase-banner:hover { border-color: #c4b5fd; }
 .showcase-banner strong { font-size: 1.35rem; line-height: 1.25; color: #fff; }
 .showcase-banner img { width: 100%; height: auto; margin-top: auto; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.18); }
-@media (max-width: 700px) {
+@media (max-width: 900px) {
   .showcase-strip { grid-template-columns: 1fr; }
   .showcase-banner img { display: none; }
 }
