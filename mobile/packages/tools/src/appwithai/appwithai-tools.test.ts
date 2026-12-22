@@ -3,6 +3,7 @@ import { AppError, type ToolContext } from "@lap/agent-domain";
 import { TestBusinessCache, TestRemoteAgentStore, fakeSession } from "@lap/agent-domain/testing";
 import { FixedClock, nullLogger } from "@lap/shared-kernel";
 import { DefaultToolRegistry } from "../ToolRegistry.js";
+import { GUIDE_SOURCE, guidePages } from "./guide.js";
 import { APPWITHAI_TOOL_IDS, createAppWithAITools } from "./index.js";
 
 const clock = new FixedClock(new Date("2026-12-03T08:00:00Z"));
@@ -31,6 +32,37 @@ function build() {
 }
 
 const SEARCH = { name: "appwithai.record.search", args: { entity: "Fee Invoice", search: "INV" } };
+
+describe("the guide's pages (ADR-0019)", () => {
+  const session = fakeSession({ subjectId: "sub-ada" });
+  const live = (names: string[]) => ({
+    source: "appwithai-service", retrievedAt: "2026-12-03T08:00:00.000Z", authority: "live_service" as const,
+    data: { entities: names.map((name) => ({ name, description: "" })) },
+  });
+
+  it("offers a page for each record type on the phone, and none when nothing is", async () => {
+    const on = build();
+    on.remote.live = live(["Patient", "Admission"]);
+    expect(await guidePages(on.registry, session, ["appwithai:read"], false))
+      .toEqual({ pages: { source: GUIDE_SOURCE, titles: ["Patient", "Admission"] } });
+
+    const off = build();
+    off.remote.live = live([]);
+    expect(await guidePages(off.registry, session, ["appwithai:read"], false))
+      .toEqual({ pages: { source: GUIDE_SOURCE, titles: [] } });
+  });
+
+  it("keeps the last list offline, and offers no page when it never had one (I-13)", async () => {
+    const seen = build();
+    seen.remote.live = live(["Patient"]);
+    await guidePages(seen.registry, session, ["appwithai:read"], false);
+    expect((await guidePages(seen.registry, session, ["appwithai:read"], true)).pages.titles).toEqual(["Patient"]);
+
+    const never = await guidePages(build().registry, session, ["appwithai:read"], true);
+    expect(never.pages.titles).toEqual([]);
+    expect(never.disclosure).toMatch(/couldn't check which help pages/);
+  });
+});
 
 describe("AppWithAI tools (ADR-0014)", () => {
   it("exposes exactly the declared, versioned tool set (I-11)", () => {

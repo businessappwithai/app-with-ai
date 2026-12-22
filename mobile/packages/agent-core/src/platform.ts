@@ -1,7 +1,7 @@
 import {
   AppError, DEFAULT_EMBEDDING_MODEL,
   type AccessTokenProvider, type FieldCipher,
-  type AgentDefinition, type Embedder, type LanguageModel, type LocalAgentStore,
+  type AgentDefinition, type AgentSession, type Embedder, type LanguageModel, type LocalAgentStore,
   type NativeModelBridge, type NativeSpeechBridge, type RagProfile,
   type RemoteAgentStore, type Tool,
 } from "@lap/agent-domain";
@@ -24,7 +24,9 @@ import {
 import { DefaultRagService, FallbackEmbedder, HashingEmbedder, RemoteEmbedder } from "@lap/rag";
 import { DefaultMemoryManager } from "@lap/memory";
 import { DefaultContextManager, DefaultContextPlanner } from "@lap/context";
-import { DefaultToolRegistry, createAppWithAITools, createShippingTools } from "@lap/tools";
+import {
+  DefaultToolRegistry, ENTITIES_TOOL, createAppWithAITools, createShippingTools, guidePages,
+} from "@lap/tools";
 import { DefaultPolicyEngine, type PolicyPack } from "@lap/policies";
 import { DefaultAgentRuntime, DefaultConversationStateMachine } from "@lap/agent-runtime";
 import { ChatChannelAdapter, VoiceChannelAdapter } from "@lap/channels";
@@ -298,6 +300,11 @@ export async function buildPlatform(options: BuildPlatformOptions): Promise<Plat
         logger,
         clock,
         systemPrompt: definition.systemPrompt,
+        // ADR-0019: a window that is not on the phone has no help page here either.
+        ...(tools.get(ENTITIES_TOOL) === undefined ? {} : {
+          guidePages: (session: AgentSession, offline: boolean) =>
+            guidePages(tools, session, definition.grants, offline),
+        }),
       },
     );
 

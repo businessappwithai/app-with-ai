@@ -395,6 +395,13 @@ export class PGliteKnowledgeRepository implements KnowledgeRepository {
       params.push([...query.sources]);
       sourceFilter = `AND (c.source_code = ANY($${params.length}::text[]) OR c.source_code = '')`;
     }
+    let pageFilter = "";
+    if (query.pages !== undefined) {
+      // ADR-0019: narrowed here, before the limit, so pages that are not on offer never take the
+      // place of ones that are.
+      params.push(query.pages.source, query.pages.titles.map((t) => t.trim().toLowerCase()));
+      pageFilter = `AND (c.source_code <> $${params.length - 1} OR lower(c.title) = ANY($${params.length}::text[]))`;
+    }
     params.push(query.limit ?? 6);
 
     const rows = await this.store.query<{
@@ -405,7 +412,7 @@ export class PGliteKnowledgeRepository implements KnowledgeRepository {
               e.embedding <=> $1 AS distance
          FROM document_embedding e
          JOIN document_chunk c ON c.id = e.chunk_id
-        WHERE c.tenant_id = $2 AND e.model_name = $3 ${sourceFilter}
+        WHERE c.tenant_id = $2 AND e.model_name = $3 ${sourceFilter} ${pageFilter}
         ORDER BY distance ASC
         LIMIT $${params.length}`,
       params,

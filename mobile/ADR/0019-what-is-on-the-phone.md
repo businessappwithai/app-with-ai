@@ -30,6 +30,13 @@ carried around. Roles cannot express it, because they are about the person, not 
 7. **An empty phone says who can fill it.** With nothing switched on, the record-type and report lists
    say that an administrator chooses what is there.
 
+8. **A window that is not on the phone has no help page here.** The generated guide has one page per
+   record type, and the assistant is answered only from the pages of the record types the application
+   lists for this person, which leaves out the index page naming them all. It narrows what is
+   retrieved, before the best pages are chosen. When the list cannot be had, no page is used, and the
+   answer says so. A page is matched by its record type's name: one renamed in the application after
+   it was generated has no page until the application is generated again.
+
 ## Invariants affected
 - I-7, I-8: unchanged, narrowed further by the products.
 - I-9, I-13: a saved copy answers for a lost connection only. What was read before a switch went off
@@ -41,6 +48,10 @@ carried around. Roles cannot express it, because they are about the person, not 
   form that requires one cannot be saved from the phone; the picker says so.
 - An older generated application, without the switch, does not mark the session: the phone then
   offers what the person's roles allow, as before.
+
+- The guide's text is part of the app's own files, so point 8 decides what the assistant shows, not
+  what the files hold. It is documentation of windows and holds no record. A page that is shown may
+  still name another record type, as its form does ("points at Account").
 
 ## Verification
 Connector tests; the generated application's suite 32 and the reporting platform's service tests.

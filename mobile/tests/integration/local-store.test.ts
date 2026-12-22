@@ -180,6 +180,14 @@ describe("vector search", () => {
     expect(hits[0]?.section).toBe("Documentation Cutoff");
     expect(hits[0]?.version).toBe("2026.08.12");
 
+    // ADR-0019: a source held to certain pages gives only those; any other source is untouched.
+    const held = (source: string, titles: string[]) => knowledge.search({
+      tenantId: TENANT_A, agentId: AGENT, text: "documentation cutoff", limit: 3, pages: { source, titles },
+    }, vec(3));
+    expect(await held("shipping_sop", [])).toEqual([]);
+    expect(await held("shipping_sop", ["msc export documentation procedure"])).toHaveLength(1);
+    expect(await held("another_source", [])).toHaveLength(1);
+
     const asContext = await store.vectorSearch({
       table: "document_embedding", queryEmbedding: vec(3), limit: 2, tenantId: TENANT_A,
     });

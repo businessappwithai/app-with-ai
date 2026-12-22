@@ -13,7 +13,17 @@ export interface KnowledgeQuery {
    * sources, it is not itself one, and conflating them silently returns zero results.
    */
   sources?: readonly string[] | undefined;
+  /**
+   * ADR-0019: of this one source, only the pages with these titles (compared without case). Every
+   * other source is unaffected. An empty list means none of its pages.
+   */
+  pages?: KnowledgePages | undefined;
   minScore?: number | undefined;
+}
+
+export interface KnowledgePages {
+  source: string;
+  titles: readonly string[];
 }
 
 /** Part II §133 — every RAG result is provenance-complete. */
