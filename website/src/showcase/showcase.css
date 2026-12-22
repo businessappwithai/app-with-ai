@@ -28,7 +28,7 @@
 .sc .sc-phone img { border: 7px solid #23232f; border-radius: 30px; }
 .sc-see { font-size: 1.08rem; line-height: 1.7; max-width: 46rem; padding-left: 1.3rem; list-style: disc; }
 .sc-see li { margin-bottom: 0.5rem; }
-.sc-why { max-width: 46rem; border-left: 4px solid #6366f1; padding: 0.4rem 0 0.4rem 1rem; font-size: 1.08rem; }
+.sc-why { max-width: 46rem; border-top: 1px solid #33335a; border-bottom: 1px solid #33335a; padding: 0.9rem 0; font-size: 1.08rem; }
 .sc-shortcuts { border: 1px solid #6366f1; border-radius: 12px; background: #11111b; padding: 1.25rem 1.4rem; margin: 1.75rem 0; }
 .sc-shortcuts h2 { font-size: 1.3rem; }
 .sc-shortcuts__links { display: flex; flex-wrap: wrap; gap: 0.8rem; margin: 0; }
@@ -58,3 +58,9 @@
 .sc.sc--overview .sc-menu--wide, .sc.sc--overview .sc-menu--small { display: none; }
 .sc-zoom { color: #a5b4fc; }
 .sc-phone .sc-zoom { display: none; }
+.sc h1, .sc h2 { text-wrap: balance; }
+.sc a:focus-visible, .sc summary:focus-visible, .sc-bar a:focus-visible { outline: 2px solid #a5b4fc; outline-offset: 3px; }
+.sc .sc-chapters a:visited { color: #c4b5fd; }
+@media (max-width: 900px) {
+  .sc-bar nav a, .sc-menu--small summary, .sc-menu--small a, .sc-chapters a { display: flex; align-items: center; min-height: 44px; }
+}
