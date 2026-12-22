@@ -23,7 +23,10 @@ export function PasswordSignIn() {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
     setBusy(true);
-    const refused = await signIn(String(form.get("email") ?? ""), String(form.get("password") ?? ""));
+    const refused = await signIn(
+      String(form.get("email") ?? ""),
+      String(form.get("password") ?? "")
+    );
     setError(refused);
     if (refused === null) {
       // Everything read while signed out is about nobody.
@@ -45,7 +48,13 @@ export function PasswordSignIn() {
       <label className="text-sm" htmlFor="appwithai-password">
         Password
       </label>
-      <Input id="appwithai-password" name="password" type="password" autoComplete="current-password" required />
+      <Input
+        id="appwithai-password"
+        name="password"
+        type="password"
+        autoComplete="current-password"
+        required
+      />
       {error && (
         <p className="text-sm text-destructive" role="alert">
           {error}

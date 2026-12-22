@@ -1,7 +1,7 @@
 import type { DeployInput, OracleCredentials } from "./types";
 import { installPlugins, loadPulumiSdk, type PulumiSdk } from "./sdk";
 
-function makeOracleProgram(input: DeployInput, sdk: PulumiSdk) {
+function makeOracleProgram(input: DeployInput, sdk: PulumiSdk<"oracle">) {
   return async (): Promise<Record<string, unknown>> => {
     const { provider: oci, docker, pulumi } = sdk;
 
@@ -63,37 +63,50 @@ function makeOracleProgram(input: DeployInput, sdk: PulumiSdk) {
 
     // Container Instance
     const envVarArr = Object.entries(input.appEnvVars).map(([name, value]) => ({ name, value }));
-    const ci = new oci.containerengine.ContainerInstance(`${slug}-ci`, {
-      compartmentId,
-      displayName: slug,
-      availabilityDomain: oci.identity.getAvailabilityDomainsOutput({ compartmentId })
-        .availabilityDomains.apply((ads: { name: string }[]) => ads[0]?.name ?? ""),
-      shape: "CI.Standard.E4.Flex",
-      shapeConfig: { ocpus: 1, memoryInGbs: 2 },
-      vnics: [{ subnetId, isPublicIpAssigned: true }],
-      // OCI calls registry credentials image pull secrets, and a BASIC one
-      // carries its username and password base64-encoded.
-      imagePullSecrets: [{
-        registryEndpoint: ocirHost,
-        secretType: "BASIC",
-        username: pulumi.interpolate`${tenancySlug}/${userOcid}`.apply(u =>
-          Buffer.from(u).toString("base64")
-        ),
-        password: authToken.token.apply((t: string | undefined) => Buffer.from(t ?? "").toString("base64")),
-      }],
-      containers: [{
-        imageUrl: image.imageName,
+    const ci = new oci.containerengine.ContainerInstance(
+      `${slug}-ci`,
+      {
+        compartmentId,
         displayName: slug,
-        environmentVariables: Object.fromEntries(envVarArr.map(e => [e.name, e.value])),
-        resourceConfig: { memoryLimitInGbs: 2, vcpusLimit: 1 },
-      }],
-    }, { dependsOn: [image] });
+        availabilityDomain: oci.identity
+          .getAvailabilityDomainsOutput({ compartmentId })
+          .availabilityDomains.apply((ads: { name: string }[]) => ads[0]?.name ?? ""),
+        shape: "CI.Standard.E4.Flex",
+        shapeConfig: { ocpus: 1, memoryInGbs: 2 },
+        vnics: [{ subnetId, isPublicIpAssigned: true }],
+        // OCI calls registry credentials image pull secrets, and a BASIC one
+        // carries its username and password base64-encoded.
+        imagePullSecrets: [
+          {
+            registryEndpoint: ocirHost,
+            secretType: "BASIC",
+            username: pulumi.interpolate`${tenancySlug}/${userOcid}`.apply((u) =>
+              Buffer.from(u).toString("base64")
+            ),
+            password: authToken.token.apply((t: string | undefined) =>
+              Buffer.from(t ?? "").toString("base64")
+            ),
+          },
+        ],
+        containers: [
+          {
+            imageUrl: image.imageName,
+            displayName: slug,
+            environmentVariables: Object.fromEntries(envVarArr.map((e) => [e.name, e.value])),
+            resourceConfig: { memoryLimitInGbs: 2, vcpusLimit: 1 },
+          },
+        ],
+      },
+      { dependsOn: [image] }
+    );
 
     // A container instance's VNIC carries only its id; the public address is
     // read from the VNIC itself.
-    const publicIp = ci.vnics.apply((v: { vnicId: string }[]) => v[0]?.vnicId ?? "").apply((vnicId: string) =>
-      vnicId ? oci.core.getVnicOutput({ vnicId }).publicIpAddress : ""
-    );
+    const publicIp = ci.vnics
+      .apply((v: { vnicId: string }[]) => v[0]?.vnicId ?? "")
+      .apply((vnicId: string) =>
+        vnicId ? oci.core.getVnicOutput({ vnicId }).publicIpAddress : ""
+      );
     return { url: pulumi.interpolate`http://${publicIp}:${input.frontendPort}` };
   };
 }
@@ -114,21 +127,24 @@ export async function deployOracle(
   await fs.writeFile(keyFile, creds.privateKey, "utf-8");
 
   try {
-    const stack = await LocalWorkspace.createOrSelectStack({
-      stackName: input.stackName,
-      projectName: "appwithai",
-      program: makeOracleProgram(input, sdk),
-    }, {
-      envVars: {
-        PULUMI_BACKEND_URL: `file://${input.stateDir}`,
-        PULUMI_CONFIG_PASSPHRASE: process.env.PULUMI_CONFIG_PASSPHRASE ?? "",
-        OCI_CLI_TENANCY: creds.tenancyOcid,
-        OCI_CLI_USER: creds.userOcid,
-        OCI_CLI_FINGERPRINT: creds.fingerprint,
-        OCI_CLI_KEY_FILE: keyFile,
-        OCI_CLI_REGION: creds.region,
+    const stack = await LocalWorkspace.createOrSelectStack(
+      {
+        stackName: input.stackName,
+        projectName: "appwithai",
+        program: makeOracleProgram(input, sdk),
       },
-    });
+      {
+        envVars: {
+          PULUMI_BACKEND_URL: `file://${input.stateDir}`,
+          PULUMI_CONFIG_PASSPHRASE: process.env.PULUMI_CONFIG_PASSPHRASE ?? "",
+          OCI_CLI_TENANCY: creds.tenancyOcid,
+          OCI_CLI_USER: creds.userOcid,
+          OCI_CLI_FINGERPRINT: creds.fingerprint,
+          OCI_CLI_KEY_FILE: keyFile,
+          OCI_CLI_REGION: creds.region,
+        },
+      }
+    );
 
     await stack.setConfig("oci:tenancyOcid", { value: creds.tenancyOcid, secret: true });
     await stack.setConfig("oci:userOcid", { value: creds.userOcid, secret: true });

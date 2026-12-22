@@ -38,7 +38,7 @@ export const Route = createFileRoute("/api/adk/analyze-intent")({
           await logAudit({
             userId: session.user.id,
             action: AUDIT_ACTIONS.ADK.INTENT_RECEIVED,
-            resourceType: "adk_intent" as any,
+            resourceType: "adk_intent",
             details: { dataSourceId: body.dataSourceId, requestLength: body.nlRequest.length },
           });
 

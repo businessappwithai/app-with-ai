@@ -130,6 +130,12 @@ export function RecordList({
     onPaginationChange: setPagination,
     onSortingChange: setSorting,
     getCoreRowModel: getCoreRowModel(),
+    // A row is its primary key where the entity has one; otherwise its position on the page.
+    getRowId: (record, index) => {
+      const keyField = entity.fields.find((f) => f.is_primary_key)?.field_name;
+      const key = keyField ? record[keyField] : undefined;
+      return key === undefined || key === null ? `row-${index}` : String(key);
+    },
     manualPagination: true,
     manualSorting: true,
   });
@@ -214,7 +220,7 @@ export function RecordList({
               <TableBody>
                 {table.getRowModel().rows?.length ? (
                   table.getRowModel().rows.map((row) => (
-                    <TableRow key={(row.original as any).id || JSON.stringify(row.original)}>
+                    <TableRow key={row.id}>
                       {row.getVisibleCells().map((cell) => (
                         <TableCell key={cell.id}>
                           {flexRender(cell.column.columnDef.cell, cell.getContext())}

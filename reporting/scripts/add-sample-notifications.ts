@@ -57,7 +57,7 @@ async function addSampleNotifications() {
   ];
 
   // notifications table not in main schema
-  await (db as any).insertInto("notifications").values(notifications).execute();
+  await db.insertInto("notifications").values(notifications).execute();
 
   console.log("Sample notifications created successfully!");
   console.log(`Created ${notifications.length} notifications for user: ${adminUser.email}`);

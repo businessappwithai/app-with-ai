@@ -1,4 +1,4 @@
-const { chromium } = require('playwright'); const fs=require('fs'); const glob=require('child_process');
+const { chromium } = require('playwright'); const glob=require('child_process');
 const key=process.argv[2]; const S=(process.env.QA_OUT||'./qa-out')+'/'+key+'/';
 const readme=glob.execSync(`cat ${process.env.QA_DIR||'/tmp/qa'}/run/${key}/*/reporting/README.md`).toString();
 const rows=[...readme.matchAll(/^\| `([^`]+)` \| `[^`]+` \| `([^`]+@[^`]+)` \| (\d+) of (\d+)/gm)].map(m=>({role:m[1],email:m[2],n:+m[3],of:+m[4]}));

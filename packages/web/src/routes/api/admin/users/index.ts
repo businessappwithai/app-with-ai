@@ -55,7 +55,7 @@ export const Route = createFileRoute("/api/admin/users/")({
 
           return new Response(
             JSON.stringify({
-              users: users.map((u: any) => ({
+              users: users.map((u) => ({
                 id: u.id,
                 email: u.email,
                 name: u.name,

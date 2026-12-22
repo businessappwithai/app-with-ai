@@ -91,6 +91,8 @@ export interface Capability<I extends z.ZodType = z.ZodType, O = unknown> {
 export type AnyCapability = Capability<z.ZodType, unknown>;
 
 /** Type-check one capability's handler against its own input schema, then erase the types. */
-export function defineCapability<I extends z.ZodType, O>(capability: Capability<I, O>): AnyCapability {
+export function defineCapability<I extends z.ZodType, O>(
+  capability: Capability<I, O>
+): AnyCapability {
   return capability as unknown as AnyCapability;
 }

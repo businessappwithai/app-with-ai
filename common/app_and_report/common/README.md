@@ -149,7 +149,7 @@ that it exited 0 — the WASM run has to have written `backend/pg-wasm/`, which 
 the overlay's own footprint and the difference between the overlay running and
 silently doing nothing.
 
-**Both run on bun 1.4.5**, what app-with-ai-tanstack requires throughout.
+**Both run on bun 1.5.0**, what app-with-ai-tanstack requires throughout.
 `appwithai-wasm` used to be checked on 1.3; upstream dropped 1.3, so that pin
 went with it. CI still runs each in a job of its own so they go side by side.
 `check:cli` and `check:cli:wasm` run one each; the check always prints the bun a
@@ -248,7 +248,7 @@ bun run check:all        # models, types, every stack, both CLIs, and the report
 | | |
 |---|---|
 | `check:models` | Every model in `language/examples/` and `examples/` checks clean, and `html/models/` is still byte-identical to its counterpart |
-| `type-check` | `language/**`, `build/**` and `scripts/**` under the strict config (`tsconfig.language.json`), with `bun check`. There is no linter or formatter |
+| `type-check` | `language/**`, `build/**` and `scripts/**` under the strict config (`tsconfig.language.json`), with `bun check`. `common/` runs no lint or format step |
 | `check:stacks` | All three `--stack` targets actually generate |
 | `check:clis` | Both shipped binaries generate, and wrote what each stage should. `check:cli` / `check:cli:wasm` run one each — CI uses those, one job each |
 | `check:pack` | Every query in every model's reporting pack runs against a **real** generated schema. Skips itself with a message when no PostgreSQL is reachable |

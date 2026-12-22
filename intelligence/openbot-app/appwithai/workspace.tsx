@@ -69,7 +69,8 @@ export function InlinePage({ intent }: { intent: Intent }) {
   useEffect(() => {
     if (!expanded || !card.current) return;
     const scroller = card.current.closest<HTMLElement>('[data-slot="message-scroller-viewport"]');
-    const measure = () => setExpandedHeight(Math.max(320, (scroller?.clientHeight ?? window.innerHeight) - 80));
+    const measure = () =>
+      setExpandedHeight(Math.max(320, (scroller?.clientHeight ?? window.innerHeight) - 80));
     measure();
     card.current.scrollIntoView({ block: "start" });
     window.addEventListener("resize", measure);
@@ -104,7 +105,11 @@ export function InlinePage({ intent }: { intent: Intent }) {
       // Wider than the text column when expanded, as far as the conversation area allows.
       style={
         expanded
-          ? { marginInline: "min(0px, calc((768px - 100cqw) / 2))", height: expandedHeight ?? undefined, scrollMarginTop: "4rem" }
+          ? {
+              marginInline: "min(0px, calc((768px - 100cqw) / 2))",
+              height: expandedHeight ?? undefined,
+              scrollMarginTop: "4rem",
+            }
           : undefined
       }
     >

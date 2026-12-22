@@ -83,7 +83,7 @@ export class McpClient {
   ) {}
 
   /** Call a tool; its structured content, or a ProductError. */
-  async call(name: string, args: Record<string, unknown>): Promise<any> {
+  async call(name: string, args: Record<string, unknown>): Promise<unknown> {
     const body = await this.rpc("tools/call", { name, arguments: args });
     const result = body.result ?? {};
     const text = (result.content ?? [])
@@ -96,18 +96,30 @@ export class McpClient {
       const fields = (result.inputRequests ?? [])
         .filter((request) => typeof request.name === "string" && request.name !== "")
         .map((request) =>
-          request.name === "_form" ? String(request.description ?? "") : `${request.name}: ${String(request.description ?? "required")}`
+          request.name === "_form"
+            ? String(request.description ?? "")
+            : `${request.name}: ${String(request.description ?? "required")}`
         )
         .filter(Boolean);
       const summary = text || "The product needs more than was sent.";
-      throw new ProductError(400, fields.length > 0 ? `${summary}: ${fields.join("; ")}` : summary, "INPUT_REQUIRED");
+      throw new ProductError(
+        400,
+        fields.length > 0 ? `${summary}: ${fields.join("; ")}` : summary,
+        "INPUT_REQUIRED"
+      );
     }
     if (result.isError === true || result.resultType === "error") {
-      const code = typeof result.structuredContent?.code === "string" ? result.structuredContent.code : undefined;
+      const code =
+        typeof result.structuredContent?.code === "string"
+          ? result.structuredContent.code
+          : undefined;
       throw new ProductError(statusOfCode(code), text || code || "Refused", code);
     }
     if (result.resultType !== "complete") {
-      throw new ProductError(502, `The product answered "${String(result.resultType)}", which the assistant does not use.`);
+      throw new ProductError(
+        502,
+        `The product answered "${String(result.resultType)}", which the assistant does not use.`
+      );
     }
     if (result.structuredContent !== undefined) return result.structuredContent;
     // An older server puts the value beside the text instead.
@@ -126,7 +138,7 @@ export class McpClient {
       body: JSON.stringify({ jsonrpc: "2.0", id: this.nextId++, method, params }),
     });
     const text = await response.text();
-    let body: RpcBody = {};
+    let body: RpcBody;
     try {
       body = text ? (JSON.parse(text) as RpcBody) : {};
     } catch {
@@ -141,7 +153,10 @@ export class McpClient {
     if (!response.ok || body.error) {
       // A JSON-RPC error inside a 200 is the server failing the call, not refusing the person.
       const status = response.ok ? 502 : response.status;
-      throw new ProductError(status, body.error?.message ?? response.statusText ?? "The product did not answer");
+      throw new ProductError(
+        status,
+        body.error?.message ?? response.statusText ?? "The product did not answer"
+      );
     }
     return body;
   }

@@ -13,7 +13,7 @@ export interface TypeCheckOptions {
  * Type-check the generated application, after its dependencies exist.
  *
  * Each half's `type-check` script is `bun check`, Bun's own type checker. This
- * replaced a Biome lint that ran here; a generated application has no linter.
+ * replaced a Biome lint that ran here. The backend's `bun lint` reads its bunfig.toml.
  *
  * It runs from the CLI after the install step, never inside the generator. At
  * that point nothing is installed, and the old lint check reported "found
@@ -42,7 +42,9 @@ export async function runTypeChecks(
     else if (result === "skipped")
       console.log(`  ⏭️  ${label} type-check skipped — no dependencies installed in ${dir}/`);
     else
-      console.warn(`  ⚠️  ${label} type-check found errors (run "cd ${dir} && ${pm} run type-check")`);
+      console.warn(
+        `  ⚠️  ${label} type-check found errors (run "cd ${dir} && ${pm} run type-check")`
+      );
   };
 
   if (!options.skipBackend) {

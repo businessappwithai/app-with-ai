@@ -54,7 +54,6 @@ import { Route as AuthedChartsIndexRouteImport } from './routes/_authed/charts/i
 import { Route as ShareReportIdRouteImport } from './routes/share/report/$id'
 import { Route as ShareDashboardIdRouteImport } from './routes/share/dashboard/$id'
 import { Route as ShareChartIdRouteImport } from './routes/share/chart/$id'
-import { Route as ApiVoiceWsRouteImport } from './routes/api/voice/ws'
 import { Route as ApiVoiceTranscribeRouteImport } from './routes/api/voice/transcribe'
 import { Route as ApiVoiceSynthesizeRouteImport } from './routes/api/voice/synthesize'
 import { Route as ApiSqlValidateRouteImport } from './routes/api/sql/validate'
@@ -385,11 +384,6 @@ const ShareDashboardIdRoute = ShareDashboardIdRouteImport.update({
 const ShareChartIdRoute = ShareChartIdRouteImport.update({
   id: '/share/chart/$id',
   path: '/share/chart/$id',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiVoiceWsRoute = ApiVoiceWsRouteImport.update({
-  id: '/api/voice/ws',
-  path: '/api/voice/ws',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiVoiceTranscribeRoute = ApiVoiceTranscribeRouteImport.update({
@@ -1017,7 +1011,6 @@ export interface FileRoutesByFullPath {
   '/api/sql/validate': typeof ApiSqlValidateRoute
   '/api/voice/synthesize': typeof ApiVoiceSynthesizeRoute
   '/api/voice/transcribe': typeof ApiVoiceTranscribeRoute
-  '/api/voice/ws': typeof ApiVoiceWsRoute
   '/share/chart/$id': typeof ShareChartIdRoute
   '/share/dashboard/$id': typeof ShareDashboardIdRoute
   '/share/report/$id': typeof ShareReportIdRoute
@@ -1169,7 +1162,6 @@ export interface FileRoutesByTo {
   '/api/sql/validate': typeof ApiSqlValidateRoute
   '/api/voice/synthesize': typeof ApiVoiceSynthesizeRoute
   '/api/voice/transcribe': typeof ApiVoiceTranscribeRoute
-  '/api/voice/ws': typeof ApiVoiceWsRoute
   '/share/chart/$id': typeof ShareChartIdRoute
   '/share/dashboard/$id': typeof ShareDashboardIdRoute
   '/share/report/$id': typeof ShareReportIdRoute
@@ -1323,7 +1315,6 @@ export interface FileRoutesById {
   '/api/sql/validate': typeof ApiSqlValidateRoute
   '/api/voice/synthesize': typeof ApiVoiceSynthesizeRoute
   '/api/voice/transcribe': typeof ApiVoiceTranscribeRoute
-  '/api/voice/ws': typeof ApiVoiceWsRoute
   '/share/chart/$id': typeof ShareChartIdRoute
   '/share/dashboard/$id': typeof ShareDashboardIdRoute
   '/share/report/$id': typeof ShareReportIdRoute
@@ -1477,7 +1468,6 @@ export interface FileRouteTypes {
     | '/api/sql/validate'
     | '/api/voice/synthesize'
     | '/api/voice/transcribe'
-    | '/api/voice/ws'
     | '/share/chart/$id'
     | '/share/dashboard/$id'
     | '/share/report/$id'
@@ -1629,7 +1619,6 @@ export interface FileRouteTypes {
     | '/api/sql/validate'
     | '/api/voice/synthesize'
     | '/api/voice/transcribe'
-    | '/api/voice/ws'
     | '/share/chart/$id'
     | '/share/dashboard/$id'
     | '/share/report/$id'
@@ -1782,7 +1771,6 @@ export interface FileRouteTypes {
     | '/api/sql/validate'
     | '/api/voice/synthesize'
     | '/api/voice/transcribe'
-    | '/api/voice/ws'
     | '/share/chart/$id'
     | '/share/dashboard/$id'
     | '/share/report/$id'
@@ -1916,7 +1904,6 @@ export interface RootRouteChildren {
   ApiSqlValidateRoute: typeof ApiSqlValidateRoute
   ApiVoiceSynthesizeRoute: typeof ApiVoiceSynthesizeRoute
   ApiVoiceTranscribeRoute: typeof ApiVoiceTranscribeRoute
-  ApiVoiceWsRoute: typeof ApiVoiceWsRoute
   ShareChartIdRoute: typeof ShareChartIdRoute
   ShareDashboardIdRoute: typeof ShareDashboardIdRoute
   ShareReportIdRoute: typeof ShareReportIdRoute
@@ -2260,13 +2247,6 @@ declare module '@tanstack/react-router' {
       path: '/share/chart/$id'
       fullPath: '/share/chart/$id'
       preLoaderRoute: typeof ShareChartIdRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/voice/ws': {
-      id: '/api/voice/ws'
-      path: '/api/voice/ws'
-      fullPath: '/api/voice/ws'
-      preLoaderRoute: typeof ApiVoiceWsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/voice/transcribe': {
@@ -3440,7 +3420,6 @@ const rootRouteChildren: RootRouteChildren = {
   ApiSqlValidateRoute: ApiSqlValidateRoute,
   ApiVoiceSynthesizeRoute: ApiVoiceSynthesizeRoute,
   ApiVoiceTranscribeRoute: ApiVoiceTranscribeRoute,
-  ApiVoiceWsRoute: ApiVoiceWsRoute,
   ShareChartIdRoute: ShareChartIdRoute,
   ShareDashboardIdRoute: ShareDashboardIdRoute,
   ShareReportIdRoute: ShareReportIdRoute,

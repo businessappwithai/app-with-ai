@@ -41,7 +41,7 @@ export class CliExecutor {
       const err = error as Error & { status?: number };
       console.error(`  ❌ Command failed: ${fullCommand}`);
       console.error(`  Error: ${err.message}`);
-      throw new Error(`Failed to execute: ${fullCommand}`);
+      throw new Error(`Failed to execute: ${fullCommand}`, { cause: error });
     }
   }
 
@@ -169,8 +169,8 @@ export class CliExecutor {
   static async copyDirectory(src: string, dest: string): Promise<void> {
     try {
       await fs.cp(src, dest, { recursive: true });
-    } catch (_error) {
-      throw new Error(`Failed to copy directory from ${src} to ${dest}`);
+    } catch (error) {
+      throw new Error(`Failed to copy directory from ${src} to ${dest}`, { cause: error });
     }
   }
 }

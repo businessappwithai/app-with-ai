@@ -1,5 +1,5 @@
 import { ForbiddenException, Inject, Injectable, } from "@nestjs/common";
-import { type Kysely, sql } from "kysely";
+import type { Kysely } from "kysely";
 import { KYSELY_CONNECTION } from "../../database/database.constants";
 import { getLogger } from "../../common/logging/logger.service";
 

@@ -12,7 +12,6 @@ import { getDb } from "@/lib/db/config";
 import { appError } from "@/lib/errors/app-error";
 import { assertPermission } from "@/lib/permissions/resource-guard";
 import { decideQueryRun } from "@/lib/permissions/runnable-query";
-import type { DataSource } from "@/types/database";
 import type { ServiceCall } from "./service-call";
 
 export interface ReportRows {
@@ -32,7 +31,10 @@ export async function reportRows(
 ): Promise<ReportRows> {
   assertPermission(call.actor, "report", "view");
   const page = Math.max(Math.trunc(request.page) || 0, 0);
-  const pageSize = Math.min(Math.max(Math.trunc(request.pageSize) || 50, 1), REPORT_DATA_MAX_PAGE_SIZE);
+  const pageSize = Math.min(
+    Math.max(Math.trunc(request.pageSize) || 50, 1),
+    REPORT_DATA_MAX_PAGE_SIZE
+  );
   const db = getDb();
 
   const report = await db
@@ -59,11 +61,15 @@ export async function reportRows(
     .executeTakeFirst();
   if (!dataSource) throw appError("NOT_FOUND", { message: "Data source not found or inactive" });
 
-  const decision = await decideQueryRun(call.actor, savedQuery.sql_content, savedQuery.data_source_id);
+  const decision = await decideQueryRun(
+    call.actor,
+    savedQuery.sql_content,
+    savedQuery.data_source_id
+  );
   if (!decision.ok) throw appError(decision.code, { message: decision.message });
 
   const { getConnection } = await import("@/lib/db/connection-manager");
-  const connection = await getConnection(dataSource as unknown as DataSource);
+  const connection = await getConnection(dataSource);
   const cleanSql = savedQuery.sql_content.trim().replace(/;$/, "");
 
   let totalRows = 0;

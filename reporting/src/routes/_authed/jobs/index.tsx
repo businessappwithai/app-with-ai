@@ -149,7 +149,7 @@ function JobsContent() {
       defaultOpen={false}
       labels={{
         title: "Job Scheduler AI",
-        initial: "Describe the job you want to schedule and I\'ll help configure it.",
+        initial: "Describe the job you want to schedule and I'll help configure it.",
         placeholder: "e.g. Email a sales report every Monday at 8am…",
       }}
     >
@@ -289,9 +289,7 @@ function JobsContent() {
                           <TableCell className="text-tremor-content">
                             {execution.completed_at ? formatDateTime(execution.completed_at) : "-"}
                           </TableCell>
-                          <TableCell>
-                            {formatDuration(execution.execution_metadata)}
-                          </TableCell>
+                          <TableCell>{formatDuration(execution.execution_metadata)}</TableCell>
                           <TableCell>
                             <DropdownMenu>
                               <DropdownMenuTrigger asChild>

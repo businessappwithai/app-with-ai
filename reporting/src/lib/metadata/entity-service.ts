@@ -5,16 +5,13 @@
  * All operations are transaction-safe and include audit logging.
  */
 
-import { type Kysely, sql } from "kysely";
+import { sql } from "kysely";
 import { getDb } from "@/lib/db/config";
 import type {
   MetadataEntityHeader,
   MetadataEntityListParams,
   MetadataEntityWithFields,
 } from "@/types/database";
-
-// metadata tables not in main schema
-type AnyDB = Kysely<any>;
 
 interface FilterCondition {
   column: string;
@@ -73,7 +70,7 @@ export class EntityQueryBuilder {
   }
 
   private buildQuery(forCount = false) {
-    const db = getDb() as AnyDB;
+    const db = getDb();
     let query = db.selectFrom("metadata_entity_header").selectAll();
 
     for (const f of this.filters) {
@@ -103,12 +100,15 @@ export class EntityQueryBuilder {
   async withCount(): Promise<{ entities: MetadataEntityHeader[]; total: number }> {
     const [entities, countRows] = await Promise.all([
       this.buildQuery().execute(),
-      this.buildQuery(true).clearSelect().select(sql`count(*)`.as("total")).execute(),
+      this.buildQuery(true)
+        .clearSelect()
+        .select(sql<string>`count(*)`.as("total"))
+        .execute(),
     ]);
 
     return {
       entities: entities as MetadataEntityHeader[],
-      total: Number((countRows[0] as any)?.total || 0),
+      total: Number(countRows[0]?.total ?? 0),
     };
   }
 }
@@ -125,10 +125,12 @@ export class EntityService {
 
     if (params.data_source_id) builder.byDataSource(params.data_source_id);
 
+    // Without include_hidden a caller sees only active, visible entities. With it, every entity,
+    // narrowed by is_active only when the caller names it.
     if (params.include_hidden) {
-      // include all
+      if (params.is_active !== undefined) builder.byActive(params.is_active);
     } else {
-      builder.byActive(true).byHidden(false);
+      builder.byActive(params.is_active ?? true).byHidden(false);
     }
 
     if (params.search) builder.search(params.search);
@@ -142,7 +144,7 @@ export class EntityService {
   }
 
   static async getById(id: string): Promise<MetadataEntityWithFields | null> {
-    const db = getDb() as AnyDB;
+    const db = getDb();
     const entity = await db
       .selectFrom("metadata_entity_header")
       .selectAll()
@@ -166,7 +168,7 @@ export class EntityService {
     entityName: string,
     entitySchema?: string
   ): Promise<MetadataEntityWithFields | null> {
-    const db = getDb() as AnyDB;
+    const db = getDb();
     let q = db
       .selectFrom("metadata_entity_header")
       .selectAll()
@@ -191,11 +193,12 @@ export class EntityService {
   static async create(
     data: Omit<MetadataEntityHeader, "id" | "created_at" | "updated_at">
   ): Promise<MetadataEntityHeader> {
-    const db = getDb() as AnyDB;
+    const db = getDb();
     const now = new Date().toISOString();
     const [entity] = await db
       .insertInto("metadata_entity_header")
-      .values({ ...data, updated_at: now, created_at: now })
+      // The column has no default: the id is the application's to give.
+      .values({ ...data, id: crypto.randomUUID(), updated_at: now, created_at: now })
       .returningAll()
       .execute();
 
@@ -207,7 +210,7 @@ export class EntityService {
     data: Partial<Pick<MetadataEntityHeader, "description" | "is_active" | "is_hidden">>,
     userId?: string
   ): Promise<MetadataEntityHeader | null> {
-    const db = getDb() as AnyDB;
+    const db = getDb();
     const now = new Date().toISOString();
     const [entity] = await db
       .updateTable("metadata_entity_header")
@@ -239,7 +242,7 @@ export class EntityService {
   }
 
   static async delete(id: string, userId?: string): Promise<boolean> {
-    const db = getDb() as AnyDB;
+    const db = getDb();
     const result = await db
       .deleteFrom("metadata_entity_header")
       .where("id", "=", id)
@@ -273,7 +276,7 @@ export class EntityService {
     entityName: string,
     entitySchema?: string
   ): Promise<boolean> {
-    const db = getDb() as AnyDB;
+    const db = getDb();
     let q = db
       .selectFrom("metadata_entity_header")
       .select("id")
@@ -287,23 +290,23 @@ export class EntityService {
   }
 
   static async countActive(dataSourceId: string): Promise<number> {
-    const db = getDb() as AnyDB;
+    const db = getDb();
     const [row] = await db
       .selectFrom("metadata_entity_header")
-      .select(sql`count(*)`.as("count"))
+      .select(sql<string>`count(*)`.as("count"))
       .where("data_source_id", "=", dataSourceId)
       .where("is_active", "=", true)
       .where("is_hidden", "=", false)
       .execute();
 
-    return Number((row as any)?.count || 0);
+    return Number(row?.count ?? 0);
   }
 
   static async getStaleEntities(
     dataSourceId: string,
     staleThresholdHours = 24
   ): Promise<MetadataEntityHeader[]> {
-    const db = getDb() as AnyDB;
+    const db = getDb();
     const staleDate = new Date();
     staleDate.setHours(staleDate.getHours() - staleThresholdHours);
 

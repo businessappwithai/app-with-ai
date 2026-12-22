@@ -8,7 +8,10 @@ export function isPermitted(
   capability: Pick<AnyCapability, "permission" | "alsoPermittedBy">,
   actor: Pick<SessionUser, "permissions" | "roles">
 ): boolean {
-  return [capability.permission, ...(capability.alsoPermittedBy ?? [])].some(({ resource, actions }) =>
-    actions.some((action) => hasPermission(actor.permissions ?? [], resource, action, actor.roles ?? []))
+  return [capability.permission, ...(capability.alsoPermittedBy ?? [])].some(
+    ({ resource, actions }) =>
+      actions.some((action) =>
+        hasPermission(actor.permissions ?? [], resource, action, actor.roles ?? [])
+      )
   );
 }

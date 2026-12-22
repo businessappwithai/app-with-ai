@@ -33,7 +33,7 @@ async function fill1(p,second){
   if(MINIMAL && !(await isRequired(e))) continue; // retry: required fields only, as a person leaves optional ones empty
   try{
    if(info.t==='SELECT'){ for(let w=0;w<(second?14:3);w++){ if((await e.evaluate(s=>s.options.length))>1) break; await e.page?.waitForTimeout?.(300); await new Promise(r=>setTimeout(r,300)); } const opts=await e.evaluate(s=>[...s.options].map(o=>o.value).filter(v=>v)); if(opts.length) {await e.selectOption(opts[PICK===0?0:(opts.length>1?1:0)]); n++;} }
-   else if(info.ty==='checkbox'||info.ty==='file'||info.ty==='hidden') {}
+   else if(info.ty==='checkbox'||info.ty==='file'||info.ty==='hidden') { /* left as the form drew it */ }
    else if(info.ty==='date') await e.fill('2026-06-15');
    else if(info.ty==='datetime-local') await e.fill('2026-06-15T10:00');
    else if(info.ty==='number') await e.fill(String(1000+(parseInt(TS,36)%90000)));
@@ -86,7 +86,7 @@ async function fill1(p,second){
        const info=await e.evaluate(x=>({t:x.tagName,ty:x.type,vis:!!x.offsetParent,ro:x.readOnly||x.disabled}));
        if(!info.vis||info.ro||info.ty==='checkbox'||info.ty==='hidden'||info.ty==='file') continue;
        if(await isRequired(e)) continue;
-       try{ if(info.t==='SELECT') await e.selectOption(''); else await e.fill(''); }catch{}
+       try{ if(info.t==='SELECT') await e.selectOption(''); else await e.fill(''); }catch{ /* a control that refuses to clear keeps its value */ }
      }
      CUR=ent; await fill(p);
      await p.getByRole('button',{name:'Create',exact:true}).first().click(); await p.waitForTimeout(3500);

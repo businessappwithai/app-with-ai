@@ -1,3 +1,14 @@
 # Applies to `bun test` only.
 [test]
 preload = ["./src/test-setup.ts"]
+
+# `bun lint` and `bun fmt`, the linter and formatter built into Bun 1.5.
+[lint]
+# e2e/*.js hold TypeScript syntax (`as any`) under a .js name: no runtime parses them, so
+# they are not linted as JavaScript either.
+ignorePatterns = ["**/dist/**", "**/*.gen.ts", "public/**", "e2e/*.js"]
+
+[fmt]
+printWidth = 100
+trailingComma = "es5"
+ignorePatterns = ["**/dist/**", "**/*.gen.ts", "public/**"]

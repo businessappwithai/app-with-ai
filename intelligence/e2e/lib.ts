@@ -11,14 +11,21 @@ export const base = process.env.CHAT_URL ?? "http://localhost:4080";
 export const BAD = ["not answering", "not available", "Not found", "Internal Server Error"];
 
 export const launch = (): Promise<Browser> =>
-  chromium.launch({ ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH, args: ["--no-sandbox"] } : {}) });
+  chromium.launch({
+    ...(process.env.CHROMIUM_PATH
+      ? { executablePath: process.env.CHROMIUM_PATH, args: ["--no-sandbox"] }
+      : {}),
+  });
 
 export const newContext = (browser: Browser): Promise<BrowserContext> =>
   browser.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 });
 
 /** A run: its screenshots land in docs/e2e-screenshots/$SHOTS_DIR (default live)/<prefix>*.png, its steps in `results`. */
 export function createRun(prefix: string) {
-  const shots = join(resolve(import.meta.dir, ".."), `docs/e2e-screenshots/${process.env.SHOTS_DIR ?? "live"}`);
+  const shots = join(
+    resolve(import.meta.dir, ".."),
+    `docs/e2e-screenshots/${process.env.SHOTS_DIR ?? "live"}`
+  );
   mkdirSync(shots, { recursive: true });
   const results: Array<{ ok: boolean; name: string; detail: string }> = [];
   async function step(page: Page, name: string, shot: string, body: () => Promise<void>) {
@@ -27,8 +34,14 @@ export function createRun(prefix: string) {
       await page.screenshot({ path: join(shots, `${prefix}${shot}.png`) });
       results.push({ ok: true, name, detail: `${prefix}${shot}.png` });
     } catch (error) {
-      await page.screenshot({ path: join(shots, `${prefix}${shot}-FAILED.png`) }).catch(() => undefined);
-      results.push({ ok: false, name, detail: (error instanceof Error ? error.message : String(error)).split("\n")[0]! });
+      await page
+        .screenshot({ path: join(shots, `${prefix}${shot}-FAILED.png`) })
+        .catch(() => undefined);
+      results.push({
+        ok: false,
+        name,
+        detail: (error instanceof Error ? error.message : String(error)).split("\n")[0]!,
+      });
     }
     const last = results.at(-1)!;
     console.log(`${last.ok ? "PASS" : "FAIL"}  ${last.name}  ${last.detail}`);
@@ -51,7 +64,10 @@ export async function idle(page: Page) {
   await page.locator('[data-slot="composer-stop"]').waitFor({ state: "detached", timeout: 240000 });
   let last = "";
   for (let i = 0; i < 60; i += 1) {
-    const now = await page.locator("main").innerText().catch(() => "");
+    const now = await page
+      .locator("main")
+      .innerText()
+      .catch(() => "");
     if (now === last) return;
     last = now;
     await page.waitForTimeout(1000);
@@ -63,7 +79,10 @@ export async function ask(page: Page, text: string) {
   await askBox(page).fill(text);
   await askBox(page).press("Enter");
   // The turn has started once Stop shows (a first message from home first opens its conversation).
-  await page.locator('[data-slot="composer-stop"]').waitFor({ timeout: 30000 }).catch(() => undefined);
+  await page
+    .locator('[data-slot="composer-stop"]')
+    .waitFor({ timeout: 30000 })
+    .catch(() => undefined);
 }
 
 /** The pages the conversation has opened, each a card in the transcript under its reply. */
@@ -97,7 +116,10 @@ export async function signOutViaChat(page: Page) {
  * successful sign-in, with chat or without. See docs/qa-report-2026-11-27.md.)
  */
 export async function signInViaApi(page: Page, email: string, password: string) {
-  const response = await page.request.post(`${base}/api/auth/sign-in/email`, { data: { email, password }, headers: { origin: base } });
+  const response = await page.request.post(`${base}/api/auth/sign-in/email`, {
+    data: { email, password },
+    headers: { origin: base },
+  });
   if (!response.ok()) throw new Error(`the application's sign-in answered ${response.status()}`);
 }
 
@@ -111,4 +133,6 @@ export async function sessionCookie(context: BrowserContext): Promise<string> {
 
 /** Whether the chat's text says something is unavailable to the person, in any of the ways a model puts it. */
 export const saidUnavailable = (text: string): boolean =>
-  /(aren't|isn't|is not|are not|not|never|no longer)\s+(\w+\s+){0,3}(available|accessible|permitted|allowed)|can't|cannot|can not|don't have|do not have|no access|unable|not able|couldn't|could not|denied|not permitted|may not/i.test(text);
+  /(aren't|isn't|is not|are not|not|never|no longer)\s+(\w+\s+){0,3}(available|accessible|permitted|allowed)|can't|cannot|can not|don't have|do not have|no access|unable|not able|couldn't|could not|denied|not permitted|may not/i.test(
+    text
+  );

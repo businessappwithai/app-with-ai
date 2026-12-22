@@ -9,7 +9,10 @@ import { verifyStatement } from "../signing";
 
 export const SECRET = "test-secret-test-secret-test-secret-123";
 
-export const USERS: Record<string, { email: string; name: string; roles: string[]; master: boolean; reads: string[] }> = {
+export const USERS: Record<
+  string,
+  { email: string; name: string; roles: string[]; master: boolean; reads: string[] }
+> = {
   "tok-agent": {
     email: "support.agent@crm.example.com",
     name: "Support Agent",
@@ -38,7 +41,9 @@ export const RECORDS: Record<string, Array<Record<string, unknown>>> = {
     { id: "a1", name: "Acme Corporation", industry: "Manufacturing", version: 1 },
     { id: "a2", name: "Globex", industry: "Energy" },
   ],
-  bus_opportunity: [{ id: "o1", name: "Acme renewal", amount: 120000, stage: "negotiation", version: 1 }],
+  bus_opportunity: [
+    { id: "o1", name: "Acme renewal", amount: 120000, stage: "negotiation", version: 1 },
+  ],
   bus_ticket: [{ id: "t1", subject: "Acme cannot sign in", status: "open" }],
 };
 
@@ -49,7 +54,9 @@ const LABELS: Record<string, string> = {
 };
 
 const sessionOf = (request: Request) => {
-  const match = /(?:^|;\s*)crm_app\.session_token=([^;]+)/.exec(request.headers.get("cookie") ?? "");
+  const match = /(?:^|;\s*)crm_app\.session_token=([^;]+)/.exec(
+    request.headers.get("cookie") ?? ""
+  );
   return match ? (USERS[match[1] ?? ""] ?? null) : null;
 };
 
@@ -57,7 +64,7 @@ const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 
 /** Writes the fake application accepted, so a test can see what ran and with which version. */
-export const writes: Array<{ tool: string; args: Record<string, any>; user: string }> = [];
+export const writes: Array<{ tool: string; args: Record<string, unknown>; user: string }> = [];
 
 /**
  * Every request either stand-in product received, as `METHOD path`. The assistant reaches the products'
@@ -88,14 +95,29 @@ const NOT_AVAILABLE = refused("NOT_FOUND", "That record or record type is not av
  */
 async function mcpEnvelope(
   request: Request,
-  tool: (name: string, args: Record<string, any>) => Promise<unknown> | unknown
+  tool: (name: string, args: Record<string, unknown>) => Promise<unknown> | unknown
 ): Promise<Response> {
   if (request.headers.get("mcp-protocol-version") !== PROTOCOL) {
-    return json({ jsonrpc: "2.0", id: null, error: { code: -32600, message: `MCP-Protocol-Version must be ${PROTOCOL}` } }, 400);
+    return json(
+      {
+        jsonrpc: "2.0",
+        id: null,
+        error: { code: -32600, message: `MCP-Protocol-Version must be ${PROTOCOL}` },
+      },
+      400
+    );
   }
-  const rpc = (await request.json()) as { id?: unknown; method?: string; params?: { name?: string; arguments?: Record<string, any> } };
+  const rpc = (await request.json()) as {
+    id?: unknown;
+    method?: string;
+    params?: { name?: string; arguments?: Record<string, unknown> };
+  };
   if (rpc.method !== "tools/call") {
-    return json({ jsonrpc: "2.0", id: rpc.id ?? null, error: { code: -32601, message: "Method not found" } });
+    return json({
+      jsonrpc: "2.0",
+      id: rpc.id ?? null,
+      error: { code: -32601, message: "Method not found" },
+    });
   }
   const result = await tool(String(rpc.params?.name ?? ""), rpc.params?.arguments ?? {});
   return json({ jsonrpc: "2.0", id: rpc.id ?? null, result });
@@ -128,22 +150,35 @@ export function startFakeApp(switches: { chatEnabled?: boolean; chatOnlyMode?: b
           },
         });
       }
-      if (path !== "/api/mcp" || request.method !== "POST") return json({ message: "Not found" }, 404);
+      if (path !== "/api/mcp" || request.method !== "POST")
+        return json({ message: "Not found" }, 404);
       const user = sessionOf(request);
       if (!user) return unauthenticated();
 
       return mcpEnvelope(request, async (name, args) => {
         if (name === "session_me") {
-          return complete({ email: user.email, name: user.name, roles: user.roles, isMaster: user.master });
+          return complete({
+            email: user.email,
+            name: user.name,
+            roles: user.roles,
+            isMaster: user.master,
+          });
         }
         if (name === "app_info") return complete({ name: "CRM", ...switches });
         if (name === "catalog_entities") {
           return complete({
-            entities: user.reads.map((table) => ({ table, entity: table.slice(4), label: LABELS[table], description: "" })),
+            entities: user.reads.map((table) => ({
+              table,
+              entity: table.slice(4),
+              label: LABELS[table],
+              description: "",
+            })),
           });
         }
         if (name === "catalog_admin_pages") {
-          return complete({ pages: user.master ? [{ label: "Users", route: "/admin/users" }] : [] });
+          return complete({
+            pages: user.master ? [{ label: "Users", route: "/admin/users" }] : [],
+          });
         }
         const match = /^(list|read|actions|transition|update|create)_([a-z_]+)$/.exec(name);
         if (!match) return NOT_AVAILABLE;
@@ -154,7 +189,8 @@ export function startFakeApp(switches: { chatEnabled?: boolean; chatOnlyMode?: b
         const rows = RECORDS[table] ?? [];
         if (action === "create") {
           // As a %%rbac line would: the sales manager may create accounts, nobody here anything else.
-          if (table !== "bus_account" || !user.roles.includes("sales_manager")) return refused("FORBIDDEN", "FORBIDDEN");
+          if (table !== "bus_account" || !user.roles.includes("sales_manager"))
+            return refused("FORBIDDEN", "FORBIDDEN");
           writes.push({ tool: name, args, user: user.email });
           return complete({ id: "a-new" });
         }
@@ -170,9 +206,12 @@ export function startFakeApp(switches: { chatEnabled?: boolean; chatOnlyMode?: b
         // Only the sales manager holds the Approve button, as a %%rbac line would give it.
         const mayApprove = table === "bus_opportunity" && user.roles.includes("sales_manager");
         if (action === "actions") {
-          return complete({ actions: mayApprove ? [{ event: "approve", to: "approved", label: "Approve" }] : [] });
+          return complete({
+            actions: mayApprove ? [{ event: "approve", to: "approved", label: "Approve" }] : [],
+          });
         }
-        if (!Number.isInteger(args.version)) return refused("PRECONDITION_REQUIRED", "Name the version you read.");
+        if (!Number.isInteger(args.version))
+          return refused("PRECONDITION_REQUIRED", "Name the version you read.");
         if (action === "transition") {
           if (!mayApprove) return refused("TRANSITION_FORBIDDEN", "TRANSITION_FORBIDDEN");
           if (args.version !== 1) return refused("VERSION_CONFLICT", "VERSION_CONFLICT");
@@ -180,7 +219,8 @@ export function startFakeApp(switches: { chatEnabled?: boolean; chatOnlyMode?: b
           return complete({ id: row.id, stage: "approved" });
         }
         // update
-        if (args.version !== (row.version ?? 1)) return refused("VERSION_CONFLICT", "VERSION_CONFLICT");
+        if (args.version !== (row.version ?? 1))
+          return refused("VERSION_CONFLICT", "VERSION_CONFLICT");
         writes.push({ tool: name, args, user: user.email });
         return complete({ id: row.id });
       });
@@ -205,7 +245,8 @@ export function startFakeReport() {
           expiresAt: Date.now() + 600_000,
         });
       }
-      if (path !== "/report/api/mcp" || request.method !== "POST") return json({ error: "Not found" }, 404);
+      if (path !== "/report/api/mcp" || request.method !== "POST")
+        return json({ error: "Not found" }, 404);
       const cookie = request.headers.get("cookie") ?? "";
       if (!cookie.includes("ers.session_token=for-")) return unauthenticated();
       const agent = cookie.includes("support.agent");
@@ -213,7 +254,9 @@ export function startFakeReport() {
       return mcpEnvelope(request, (name, args) => {
         const id = String(args.id ?? "");
         if (name === "catalog_search") {
-          return complete({ items: [{ kind: "report", id: "r1", name: "Accounts by status", description: null }] });
+          return complete({
+            items: [{ kind: "report", id: "r1", name: "Accounts by status", description: null }],
+          });
         }
         if (name === "report_get" && id === "r1") {
           // The Support Agent's reporting role does not include this report.
@@ -221,11 +264,19 @@ export function startFakeReport() {
         }
         // Definitions are readable by every reporting role; what a chart or report DRAWS is decided by the
         // tables its query reads, as on the real platform: the Support Agent may not read Opportunity.
-        const definitions: Record<string, string[]> = { chart_get: ["c1", "c2"], report_get: ["r2", "r3"], dashboard_get: ["d1"] };
+        const definitions: Record<string, string[]> = {
+          chart_get: ["c1", "c2"],
+          report_get: ["r2", "r3"],
+          dashboard_get: ["d1"],
+        };
         if (definitions[name]?.includes(id)) return complete({ id });
-        if ((name === "chart_show" && ["c1", "c2"].includes(id)) || (name === "report_preview" && ["r1", "r2", "r3"].includes(id))) {
+        if (
+          (name === "chart_show" && ["c1", "c2"].includes(id)) ||
+          (name === "report_preview" && ["r1", "r2", "r3"].includes(id))
+        ) {
           const readsOpportunity = id === "c1" || id === "r2";
-          if (readsOpportunity && agent) return refused("FORBIDDEN", "You don't have permission to access: bus_opportunity");
+          if (readsOpportunity && agent)
+            return refused("FORBIDDEN", "You don't have permission to access: bus_opportunity");
           return complete({ rows: [{ stage: "proposal", value: 3 }], totalRows: 1 });
         }
         return refused("NOT_FOUND", `No capability or row for ${name}`);
@@ -246,7 +297,8 @@ export type ScriptStep =
   | { fail: number };
 
 export function startFakeModel(script: ScriptStep[]) {
-  const requests: any[] = [];
+  // The chat-completion requests the assistant sent, as JSON, for a test to search.
+  const requests: unknown[] = [];
   let turn = 0;
   const server = Bun.serve({
     port: 0,
@@ -276,7 +328,9 @@ export function startFakeModel(script: ScriptStep[]) {
               ],
             }) + chunk({}, "tool_calls")
           : chunk({ role: "assistant", content: step.text }) + chunk({}, "stop");
-      return new Response(`${body}data: [DONE]\n\n`, { headers: { "content-type": "text/event-stream" } });
+      return new Response(`${body}data: [DONE]\n\n`, {
+        headers: { "content-type": "text/event-stream" },
+      });
     },
   });
   return { server, requests };

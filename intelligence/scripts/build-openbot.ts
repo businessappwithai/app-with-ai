@@ -32,7 +32,12 @@ const overlay = join(root, "openbot-app");
 const base = `${(process.env.CHAT_BASE_PATH ?? "/chat").replace(/\/+$/, "")}/`;
 
 function run(command: string[], cwd: string, env: Record<string, string> = {}): string {
-  const result = Bun.spawnSync(command, { cwd, env: { ...process.env, ...env }, stdout: "pipe", stderr: "pipe" });
+  const result = Bun.spawnSync(command, {
+    cwd,
+    env: { ...process.env, ...env },
+    stdout: "pipe",
+    stderr: "pipe",
+  });
   if (result.exitCode !== 0) {
     process.stderr.write(result.stdout);
     process.stderr.write(result.stderr);
@@ -52,7 +57,11 @@ if (!existsSync(join(checkout, ".git"))) {
   run(["git", "init", "-q"], checkout);
   run(["git", "remote", "add", "origin", `https://github.com/${openbot.repository}`], checkout);
 }
-const head = Bun.spawnSync(["git", "rev-parse", "HEAD"], { cwd: checkout, stdout: "pipe", stderr: "ignore" });
+const head = Bun.spawnSync(["git", "rev-parse", "HEAD"], {
+  cwd: checkout,
+  stdout: "pipe",
+  stderr: "ignore",
+});
 if (head.exitCode !== 0 || head.stdout.toString().trim() !== openbot.ref) {
   step(`checking out ${openbot.ref.slice(0, 7)}`);
   run(["git", "fetch", "-q", "--depth", "1", "origin", openbot.ref], checkout);

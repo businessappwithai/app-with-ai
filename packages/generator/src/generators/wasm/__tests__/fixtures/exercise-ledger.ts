@@ -44,7 +44,10 @@ process.env.PGLITE_DATA_DIR = "memory://";
 process.env.PGLITE_QUIET = "true";
 
 const config = { get: <T>(_key: string, fallback?: T) => fallback } as never;
-const db = new Kysely<any>({ dialect: new PostgresDialect({ pool: new Pool({}) }) });
+// The ledger names its own tables; this handle is only the connection it is given.
+const db = new Kysely<Record<string, never>>({
+  dialect: new PostgresDialect({ pool: new Pool({}) }),
+});
 const ledger = new ImmudbService(db, config);
 
 const report: Record<string, unknown> = {};

@@ -15,9 +15,9 @@
  * read or written here.
  */
 
-import type { Kysely } from "kysely";
+import type { KyselyDB } from "@/lib/db/kysely-db";
 
-type AnyDB = Kysely<any>;
+type PlatformDb = KyselyDB;
 
 /** The marker a seeded instruction row carries, so a person's later edit can be told apart. */
 export const SEED_MARKER = "reporting-pack";
@@ -48,7 +48,10 @@ export interface DictionarySeedResult {
 }
 
 /** The existing text when a person (or an earlier run) left some; otherwise the seeded text. */
-export function fillIfEmpty(existing: string | null | undefined, seeded: string | undefined): string | null {
+export function fillIfEmpty(
+  existing: string | null | undefined,
+  seeded: string | undefined
+): string | null {
   if (existing?.trim()) return existing;
   return seeded?.trim() ? seeded : (existing ?? null);
 }
@@ -59,7 +62,7 @@ export function isSeedOwned(updatedBy: string | null | undefined): boolean {
 }
 
 export async function applyPackDictionary(
-  db: AnyDB,
+  db: PlatformDb,
   dataSourceId: string,
   tables: readonly PackDictionaryTable[]
 ): Promise<DictionarySeedResult> {
@@ -71,7 +74,7 @@ export async function applyPackDictionary(
   };
   const stamp = new Date().toISOString();
 
-  await db.transaction().execute(async (trx: AnyDB) => {
+  await db.transaction().execute(async (trx: PlatformDb) => {
     for (const spec of tables) {
       const header = await trx
         .selectFrom("metadata_entity_header")
@@ -101,11 +104,11 @@ export async function applyPackDictionary(
         .selectAll()
         .where("entity_header_id", "=", header.id)
         .execute();
-      const byName = new Map(fields.map((f: any) => [f.field_name as string, f]));
-      const hasDisplay = fields.some((f: any) => f.is_display_field === true);
+      const byName = new Map(fields.map((f) => [f.field_name, f]));
+      const hasDisplay = fields.some((f) => f.is_display_field === true);
 
       for (const column of spec.columns) {
-        const field: any = byName.get(column.name);
+        const field = byName.get(column.name);
         if (!field) continue;
 
         await trx

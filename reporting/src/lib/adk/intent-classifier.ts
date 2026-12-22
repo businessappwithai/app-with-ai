@@ -74,10 +74,7 @@ function normaliseCron(natural?: string, llmCron?: string): string | undefined {
   if (text.includes("every day") || text.includes("daily")) return "0 8 * * *";
 
   // Validate LLM-provided cron — accept if it looks like a 5-field expression
-  if (
-    llmCron &&
-    /^[\d*\/,\-]+ [\d*\/,\-]+ [\d*\/,\-]+ [\d*\/,\-]+ [\d*\/,\-]+$/.test(llmCron.trim())
-  ) {
+  if (llmCron && /^[\d*/,-]+ [\d*/,-]+ [\d*/,-]+ [\d*/,-]+ [\d*/,-]+$/.test(llmCron.trim())) {
     return llmCron.trim();
   }
 
@@ -165,7 +162,7 @@ Respond with a single JSON object containing: intent_type, confidence, metric, d
 
     // Safe parse — .catch() clauses on each field handle bad values gracefully
     parsed = LLMIntentResponse.parse(rawJson);
-  } catch (err) {
+  } catch {
     // Fallback: return ambiguous intent so the pipeline can ask for clarification
     const classificationMs = Date.now() - startMs;
     const fallbackIntent: ADKIntent = {

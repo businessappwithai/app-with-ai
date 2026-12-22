@@ -28,7 +28,9 @@ describe("the capability registry", () => {
 
   test("users, roles, permissions, data sources and settings are not offered", () => {
     const resources = new Set(
-      CAPABILITIES.flatMap((c) => [c.permission, ...(c.alsoPermittedBy ?? [])].map((p) => p.resource))
+      CAPABILITIES.flatMap((c) =>
+        [c.permission, ...(c.alsoPermittedBy ?? [])].map((p) => p.resource)
+      )
     );
     for (const configuration of ["user", "role", "data_source", "setting", "log"] as const) {
       expect(resources.has(configuration)).toBe(false);

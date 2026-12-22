@@ -1,7 +1,7 @@
 import type { DeployInput, GCPCredentials } from "./types";
 import { installPlugins, loadPulumiSdk, type PulumiSdk } from "./sdk";
 
-function makeGCPProgram(input: DeployInput, sdk: PulumiSdk) {
+function makeGCPProgram(input: DeployInput, sdk: PulumiSdk<"gcp">) {
   return async (): Promise<Record<string, unknown>> => {
     const { provider: gcp, docker, pulumi } = sdk;
 
@@ -26,11 +26,15 @@ function makeGCPProgram(input: DeployInput, sdk: PulumiSdk) {
     });
 
     // Artifact Registry repository
-    const registry = new gcp.artifactregistry.Repository(`${slug}-registry`, {
-      repositoryId: slug,
-      format: "DOCKER",
-      location: region,
-    }, { dependsOn: [artifactApi] });
+    const registry = new gcp.artifactregistry.Repository(
+      `${slug}-registry`,
+      {
+        repositoryId: slug,
+        format: "DOCKER",
+        location: region,
+      },
+      { dependsOn: [artifactApi] }
+    );
 
     const imageUrl = pulumi.interpolate`${region}-docker.pkg.dev/${project}/${registry.repositoryId}/${slug}:latest`;
 
@@ -44,20 +48,26 @@ function makeGCPProgram(input: DeployInput, sdk: PulumiSdk) {
     });
 
     // Cloud Run service
-    const service = new gcp.cloudrunv2.Service(`${slug}-svc`, {
-      name: slug,
-      location: region,
-      ingress: "INGRESS_TRAFFIC_ALL",
-      template: {
-        containers: [{
-          image: image.imageName,
-          // Cloud Run v2 takes one port, not a list (ServiceTemplateContainerPorts).
-          ports: { containerPort: input.frontendPort },
-          envs: Object.entries(input.appEnvVars).map(([name, value]) => ({ name, value })),
-          resources: { limits: { cpu: "1000m", memory: "512Mi" } },
-        }],
+    const service = new gcp.cloudrunv2.Service(
+      `${slug}-svc`,
+      {
+        name: slug,
+        location: region,
+        ingress: "INGRESS_TRAFFIC_ALL",
+        template: {
+          containers: [
+            {
+              image: image.imageName,
+              // Cloud Run v2 takes one port, not a list (ServiceTemplateContainerPorts).
+              ports: { containerPort: input.frontendPort },
+              envs: Object.entries(input.appEnvVars).map(([name, value]) => ({ name, value })),
+              resources: { limits: { cpu: "1000m", memory: "512Mi" } },
+            },
+          ],
+        },
       },
-    }, { dependsOn: [image, runApi] });
+      { dependsOn: [image, runApi] }
+    );
 
     // Allow public access
     new gcp.cloudrunv2.ServiceIamBinding(`${slug}-public`, {
@@ -87,20 +97,23 @@ export async function deployGCP(
   await fs.writeFile(credFile, creds.credentials, "utf-8");
 
   try {
-    const stack = await LocalWorkspace.createOrSelectStack({
-      stackName: input.stackName,
-      projectName: "appwithai",
-      program: makeGCPProgram(input, sdk),
-    }, {
-      envVars: {
-        PULUMI_BACKEND_URL: `file://${input.stateDir}`,
-        PULUMI_CONFIG_PASSPHRASE: process.env.PULUMI_CONFIG_PASSPHRASE ?? "",
-        GOOGLE_CREDENTIALS: creds.credentials,
-        GOOGLE_APPLICATION_CREDENTIALS: credFile,
-        GOOGLE_PROJECT: creds.projectId,
-        GCLOUD_PROJECT: creds.projectId,
+    const stack = await LocalWorkspace.createOrSelectStack(
+      {
+        stackName: input.stackName,
+        projectName: "appwithai",
+        program: makeGCPProgram(input, sdk),
       },
-    });
+      {
+        envVars: {
+          PULUMI_BACKEND_URL: `file://${input.stateDir}`,
+          PULUMI_CONFIG_PASSPHRASE: process.env.PULUMI_CONFIG_PASSPHRASE ?? "",
+          GOOGLE_CREDENTIALS: creds.credentials,
+          GOOGLE_APPLICATION_CREDENTIALS: credFile,
+          GOOGLE_PROJECT: creds.projectId,
+          GCLOUD_PROJECT: creds.projectId,
+        },
+      }
+    );
 
     await stack.setConfig("gcp:project", { value: creds.projectId });
     await stack.setConfig("gcp:region", { value: creds.region });

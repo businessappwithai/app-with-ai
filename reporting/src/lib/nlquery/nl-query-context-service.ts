@@ -7,6 +7,7 @@
  */
 
 import { randomUUID } from "node:crypto";
+import { sql } from "kysely";
 import { getDb } from "@/lib/db/config";
 import { getLogger } from "@/lib/logging/logger";
 
@@ -25,15 +26,41 @@ export interface NLQueryContextInput {
   nlQuestion: string;
   generatedSQL: string;
   nlQuestionEmbedding?: number[];
-  schemaContext: Record<string, unknown>;
+  schemaContext: object;
   rbacContext: Record<string, unknown>;
   fieldInstructions?: Record<string, unknown>;
   executionTimeMs: number;
   rowCount: number;
   wasSuccessful: boolean;
   errorMessage?: string;
-  translationConfidence: number;
-  llmConfidence: number;
+  /** How well the SQL answers the question, judged by reading it back; null when not judged. */
+  translationConfidence: number | null;
+  /** The translating model's own confidence; null when it gave none. */
+  llmConfidence: number | null;
+}
+
+/** The columns of an `nl_query_context` row a similar query is read from. */
+interface StoredContextRow {
+  id: string;
+  nl_question: string;
+  generated_sql: string;
+  field_instructions: string | null;
+  execution_time_ms: number | null;
+  row_count: number | null;
+  translation_confidence: number | string | null;
+}
+
+function toSimilarQuery(row: StoredContextRow, similarity: number | null): SimilarQuery {
+  return {
+    id: row.id,
+    nlQuestion: row.nl_question,
+    generatedSQL: row.generated_sql,
+    fieldInstructions: row.field_instructions ? JSON.parse(row.field_instructions) : undefined,
+    executionTimeMs: row.execution_time_ms ?? 0,
+    rowCount: row.row_count ?? 0,
+    translationConfidence: Number(row.translation_confidence ?? 0),
+    similarity,
+  };
 }
 
 export interface SimilarQuery {
@@ -44,15 +71,14 @@ export interface SimilarQuery {
   executionTimeMs: number;
   rowCount: number;
   translationConfidence: number;
-  similarity: number;
+  /** Cosine similarity to the question asked; null when the row was found by recency instead. */
+  similarity: number | null;
 }
 
 /**
  * Analyze SQL query structure
  */
 function analyzeSQLQuery(sql: string): QueryAnalysis {
-  const upperSql = sql.toUpperCase();
-
   // Count tables (basic heuristic)
   const tableMatches = sql.match(/FROM\s+(\w+)|JOIN\s+(\w+)/gi) || [];
   const tableCount = new Set(tableMatches).size;
@@ -160,57 +186,33 @@ export async function findSimilarQueries(
       .limit(limit)
       .execute();
 
-    return results.map((r: any) => ({
-      id: r.id,
-      nlQuestion: r.nl_question,
-      generatedSQL: r.generated_sql,
-      fieldInstructions: r.field_instructions ? JSON.parse(r.field_instructions) : undefined,
-      executionTimeMs: r.execution_time_ms,
-      rowCount: r.row_count,
-      translationConfidence: r.translation_confidence,
-      similarity: 0.8, // Fallback similarity score
-    }));
+    return results.map((r) => toSimilarQuery(r, null));
   }
 
   // Use pgvector for semantic similarity
   const embeddingString = `[${nlQuestionEmbedding.join(",")}]`;
 
   try {
-    // Use Kysely's raw query for pgvector similarity search
-    const results = await (db as any).raw.query(
-      `
-      SELECT
-        id,
-        nl_question,
-        generated_sql,
-        field_instructions,
-        execution_time_ms,
-        row_count,
-        translation_confidence,
-        1 - (nl_question_embedding <=> $1::vector) as similarity
+    // The embedding is stored as a JSON array, which is also pgvector's text form.
+    const { rows } = await sql<StoredContextRow & { similarity: number }>`
+      SELECT id, nl_question, generated_sql, field_instructions, execution_time_ms, row_count,
+             translation_confidence,
+             1 - (nl_question_embedding::vector <=> ${embeddingString}::vector) AS similarity
       FROM nl_query_context
-      WHERE data_source_id = $2
-        AND role_name = $3
+      WHERE data_source_id = ${dataSourceId}
+        AND role_name = ${roleName}
         AND was_successful = true
         AND nl_question_embedding IS NOT NULL
       ORDER BY similarity DESC
-      LIMIT $4
-      `,
-      [embeddingString, dataSourceId, roleName, limit]
-    );
+      LIMIT ${limit}
+    `.execute(db);
 
-    return (results as any[]).map((r) => ({
-      id: r.id,
-      nlQuestion: r.nl_question,
-      generatedSQL: r.generated_sql,
-      fieldInstructions: r.field_instructions ? JSON.parse(r.field_instructions) : undefined,
-      executionTimeMs: r.execution_time_ms,
-      rowCount: r.row_count,
-      translationConfidence: r.translation_confidence,
-      similarity: r.similarity,
-    }));
+    return rows.map((r) => toSimilarQuery(r, Number(r.similarity)));
   } catch (error) {
-    getLogger("nlquery").event("nlquery.translate.degraded", { what: "Pgvector query failed, using fallback", err: error });
+    getLogger("nlquery").event("nlquery.translate.degraded", {
+      what: "Pgvector query failed, using fallback",
+      err: error,
+    });
     // Fallback to non-vector query
     return findSimilarQueries(dataSourceId, roleName, undefined, limit);
   }
@@ -301,23 +303,14 @@ async function updateRoleStats(
       .limit(50)
       .execute();
 
-    const avgExecutionTime =
-      recentQueries.length > 0
-        ? recentQueries.reduce((sum: number, q: any) => sum + (q.execution_time_ms || 0), 0) /
-          recentQueries.length
-        : 0;
-
-    const avgRowsReturned =
-      recentQueries.length > 0
-        ? recentQueries.reduce((sum: number, q: any) => sum + (q.row_count || 0), 0) /
-          recentQueries.length
-        : 0;
-
-    const avgConfidence =
-      recentQueries.length > 0
-        ? recentQueries.reduce((sum: number, q: any) => sum + (q.translation_confidence || 0), 0) /
-          recentQueries.length
-        : 0;
+    // Each average is over the queries that recorded that measure; one with none is not a zero.
+    const averageOf = (values: Array<number | string | null>): number => {
+      const known = values.filter((v): v is number | string => v !== null).map(Number);
+      return known.length > 0 ? known.reduce((sum, v) => sum + v, 0) / known.length : 0;
+    };
+    const avgExecutionTime = averageOf(recentQueries.map((q) => q.execution_time_ms));
+    const avgRowsReturned = averageOf(recentQueries.map((q) => q.row_count));
+    const avgConfidence = averageOf(recentQueries.map((q) => q.translation_confidence));
 
     await db
       .updateTable("nl_query_role_stats")
@@ -373,8 +366,7 @@ SIMILAR SUCCESSFUL QUERIES FROM THIS ROLE (for reference):
       contextPrompt += `
 ${i + 1}. User Question: "${q.nlQuestion}"
    Generated SQL: ${q.generatedSQL}
-   Confidence: ${(q.similarity * 100).toFixed(1)}%
-   Execution Time: ${q.executionTimeMs}ms
+${q.similarity === null ? "" : `   Similarity: ${(q.similarity * 100).toFixed(1)}%\n`}   Execution Time: ${q.executionTimeMs}ms
    Rows Returned: ${q.rowCount}
 `;
     });

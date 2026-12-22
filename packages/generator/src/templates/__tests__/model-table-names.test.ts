@@ -31,9 +31,10 @@ const entity = (name: string, tableName: string): Entity => ({
   attributes: [{ name: "id", type: "string", required: true }],
 });
 
-const entities = [entity("DangerousGoods", "bus_dangerous_goods"), entity("Claim", "bus_claim")].map(
-  (e) => entityToBusEntity(e)
-);
+const entities = [
+  entity("DangerousGoods", "bus_dangerous_goods"),
+  entity("Claim", "bus_claim"),
+].map((e) => entityToBusEntity(e));
 
 describe("bare entity names that already end in s", () => {
   for (const [label, path, owner] of [

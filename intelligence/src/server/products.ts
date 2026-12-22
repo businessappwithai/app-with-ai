@@ -52,7 +52,20 @@ export const isSafeName = (value: unknown): value is string =>
 export const isSafeId = (value: unknown): value is string =>
   typeof value === "string" && SAFE_ID.test(value);
 
-async function readJson(response: Response): Promise<any> {
+/** A JSON object an API answered with. Its values are read, never trusted. */
+export type JsonObject = Record<string, unknown>;
+
+/** The value when it is a JSON object, else an empty one. */
+export const asObject = (value: unknown): JsonObject =>
+  value !== null && typeof value === "object" && !Array.isArray(value) ? (value as JsonObject) : {};
+
+/** A list answer's rows: the array itself, or the `data` of an envelope; each row an object. */
+const rowsOf = (body: unknown): JsonObject[] => {
+  const list = Array.isArray(body) ? body : asObject(body).data;
+  return Array.isArray(list) ? list.map(asObject) : [];
+};
+
+async function readJson(response: Response): Promise<unknown> {
   const text = await response.text();
   if (!text) return null;
   try {
@@ -106,8 +119,8 @@ export class AppClient {
 
   async me(): Promise<Person | null> {
     try {
-      const user = await this.mcp.call("session_me", {});
-      if (!user?.email) return null;
+      const user = asObject(await this.mcp.call("session_me", {}));
+      if (!user.email) return null;
       return {
         email: String(user.email).toLowerCase(),
         name: String(user.name ?? user.email),
@@ -115,68 +128,76 @@ export class AppClient {
         isMaster: user.isMaster === true,
       };
     } catch (error) {
-      if (error instanceof ProductError && (error.status === 401 || error.status === 403)) return null;
+      if (error instanceof ProductError && (error.status === 401 || error.status === 403))
+        return null;
       throw error;
     }
   }
 
   async switches(): Promise<ChatSwitches> {
-    const info = await this.mcp.call("app_info", {});
+    const info = asObject(await this.mcp.call("app_info", {}));
     return {
       // An application generated before the switches existed has neither key;
       // the container being deployed is then the whole decision.
-      enabled: info?.chatEnabled !== false,
-      chatOnly: info?.chatOnlyMode === true,
-      appName: String(info?.name ?? "Application"),
+      enabled: info.chatEnabled !== false,
+      chatOnly: info.chatOnlyMode === true,
+      appName: String(info.name ?? "Application"),
     };
   }
 
   /** The business entities this person may read. The application scopes the list. */
   async entities(): Promise<EntityInfo[]> {
-    const body = await this.mcp.call("catalog_entities", {});
-    const rows: any[] = Array.isArray(body?.entities) ? body.entities : [];
-    return rows
-      .filter((row) => isSafeName(row?.table))
+    const body = asObject(await this.mcp.call("catalog_entities", {}));
+    return rowsOf(body.entities)
+      .filter((row): row is JsonObject & { table: string } => isSafeName(row.table))
       .map((row) => ({
-        table: row.table as string,
+        table: row.table,
         label: String(row.label ?? row.table),
         description: String(row.description ?? ""),
       }));
   }
 
   async adminPages(): Promise<AdminPage[]> {
-    const body = await this.mcp.call("catalog_admin_pages", {});
-    const pages: any[] = Array.isArray(body?.pages) ? body.pages : [];
-    return pages
-      .filter((page) => typeof page?.route === "string" && page.route.startsWith("/"))
+    const body = asObject(await this.mcp.call("catalog_admin_pages", {}));
+    return rowsOf(body.pages)
+      .filter(
+        (page): page is JsonObject & { route: string } =>
+          typeof page.route === "string" && page.route.startsWith("/")
+      )
       .map((page) => ({ label: String(page.label ?? page.route), route: String(page.route) }));
   }
 
   async list(
     table: string,
     query: { search?: string; awaiting?: boolean; limit?: number }
-  ): Promise<{ rows: any[]; total: number }> {
-    const body = await this.mcp.call(entityToolName("list", table), {
+  ): Promise<{ rows: JsonObject[]; total: number }> {
+    const answer = await this.mcp.call(entityToolName("list", table), {
       limit: Math.min(query.limit ?? 10, 50),
       ...(query.search ? { search: query.search } : {}),
       ...(query.awaiting ? { awaiting: "me" } : {}),
     });
-    const rows: any[] = Array.isArray(body?.data) ? body.data : [];
-    return { rows, total: Number(body?.meta?.total ?? rows.length) };
+    const rows = rowsOf(answer);
+    return { rows, total: Number(asObject(asObject(answer).meta).total ?? rows.length) };
   }
 
-  async record(table: string, id: string): Promise<any> {
-    const body = await this.mcp.call(entityToolName("read", table), { id });
-    return body?.data ?? body;
+  async record(table: string, id: string): Promise<JsonObject> {
+    const body = asObject(await this.mcp.call(entityToolName("read", table), { id }));
+    return body.data !== undefined ? asObject(body.data) : body;
   }
 
   /** The moves this person may press on the record now. */
-  async actions(table: string, id: string): Promise<{ event: string; to: string; label: string }[]> {
-    const body = await this.mcp.call(entityToolName("actions", table), { id });
-    const rows: any[] = Array.isArray(body?.actions) ? body.actions : [];
-    return rows
-      .filter((row) => typeof row?.event === "string")
-      .map((row) => ({ event: row.event, to: String(row.to ?? ""), label: String(row.label ?? row.event) }));
+  async actions(
+    table: string,
+    id: string
+  ): Promise<{ event: string; to: string; label: string }[]> {
+    const body = asObject(await this.mcp.call(entityToolName("actions", table), { id }));
+    return rowsOf(body.actions)
+      .filter((row): row is JsonObject & { event: string } => typeof row.event === "string")
+      .map((row) => ({
+        event: row.event,
+        to: String(row.to ?? ""),
+        label: String(row.label ?? row.event),
+      }));
   }
 
   /** Press an action button, naming the version the record was read at. */
@@ -186,13 +207,18 @@ export class AppClient {
 
   /** Create one record. The application's create guard, rules and workflows answer as for the form. */
   async create(table: string, data: Record<string, unknown>): Promise<{ id: string | null }> {
-    const body = await this.mcp.call(entityToolName("create", table), { data });
-    const record = body?.data ?? body;
-    return { id: typeof record?.id === "string" ? record.id : null };
+    const body = asObject(await this.mcp.call(entityToolName("create", table), { data }));
+    const record = body.data !== undefined ? asObject(body.data) : body;
+    return { id: typeof record.id === "string" ? record.id : null };
   }
 
   /** Save some fields, naming the version the record was read at. */
-  async update(table: string, id: string, data: Record<string, unknown>, version: number): Promise<void> {
+  async update(
+    table: string,
+    id: string,
+    data: Record<string, unknown>,
+    version: number
+  ): Promise<void> {
     await this.mcp.call(entityToolName("update", table), { id, data, version });
   }
 }
@@ -211,23 +237,30 @@ export class ReportClient {
     }));
   }
 
-  async search(query: string, limit = 10): Promise<any[]> {
-    const body = await this.mcp.call("catalog_search", { q: query, limit: Math.min(Math.max(limit, 1), 50) });
-    return Array.isArray(body?.items) ? body.items : [];
+  async search(query: string, limit = 10): Promise<JsonObject[]> {
+    const body = await this.mcp.call("catalog_search", {
+      q: query,
+      limit: Math.min(Math.max(limit, 1), 50),
+    });
+    return rowsOf(asObject(body).items);
   }
 
-  async definition(kind: "report" | "chart" | "dashboard", id: string): Promise<any> {
+  /** A definition as the platform describes it; handed to the model as untrusted data, never read here. */
+  async definition(kind: "report" | "chart" | "dashboard", id: string): Promise<unknown> {
     return this.mcp.call(`${kind}_get`, { id });
   }
 
   /** What a chart draws, as this person: refused when its query reads a table their role may not. */
-  async chartData(id: string): Promise<any> {
+  async chartData(id: string): Promise<unknown> {
     return this.mcp.call("chart_show", { id });
   }
 
   /** A report's first rows, as this person: refused when its query reads a table their role may not. */
-  async reportData(id: string, pageSize = 20): Promise<any> {
-    return this.mcp.call("report_preview", { id, rows: Math.min(Math.max(pageSize, 1), REPORT_PREVIEW_MAX_ROWS) });
+  async reportData(id: string, pageSize = 20): Promise<unknown> {
+    return this.mcp.call("report_preview", {
+      id,
+      rows: Math.min(Math.max(pageSize, 1), REPORT_PREVIEW_MAX_ROWS),
+    });
   }
 }
 
@@ -266,8 +299,8 @@ export async function delegateReportSession(
     headers: { "content-type": "application/json", origin: config.publicOrigin },
     body: JSON.stringify({ assertion }),
   });
-  const body = await readJson(response);
-  if (!response.ok || !Array.isArray(body?.setCookie) || body.setCookie.length === 0) {
+  const body = asObject(await readJson(response));
+  if (!response.ok || !Array.isArray(body.setCookie) || body.setCookie.length === 0) {
     throw new ProductError(response.status, "The reporting platform did not accept the sign-in");
   }
   const setCookie: string[] = body.setCookie.map(String);

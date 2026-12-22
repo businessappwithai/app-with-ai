@@ -21,7 +21,11 @@ import {
 } from "@appwithai/editors/lib/automation/model";
 import { emptyDecisionTable } from "@appwithai/editors/lib/eml/decision-table";
 import { type RuleConstraints, ruleConstraints } from "@appwithai/editors/lib/eml/rule-constraints";
-import { parseStateFlow, emitStateFlow, type StateFlow } from "@appwithai/editors/lib/eml/workflow-flow";
+import {
+  parseStateFlow,
+  emitStateFlow,
+  type StateFlow,
+} from "@appwithai/editors/lib/eml/workflow-flow";
 import { emptyStateFlow, StateFlowCanvas } from "@appwithai/editors/components/eml/StateFlowCanvas";
 import { validateHookDefinition } from "@appwithai/editors/lib/workflow/hook-parser";
 import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
@@ -256,8 +260,7 @@ function ServiceWorkflowPage() {
   const ruleDryRun = useMemo(() => projectDryRun(projectId), [projectId]);
   const { rule: ruleSearch, workflow: workflowSearch } = Route.useSearch();
 
-  const { getProject, loadProject, setCurrentStep, currentProject, isLoading } =
-    useProjectStore();
+  const { getProject, loadProject, setCurrentStep, currentProject, isLoading } = useProjectStore();
 
   // Prefer currentProject when it matches (it includes erdCode from a full GET).
   // The projects list cache omits erdCode, so falling back to it leaves the
@@ -306,7 +309,17 @@ function ServiceWorkflowPage() {
     ruleSearch ? "rules" : workflowSearch ? "workflows" : "status"
   );
   const [statusFlow, setStatusFlow] = useState<StateFlow | null>(null);
-  const [allStoredWorkflows, setAllStoredWorkflows] = useState<Array<{ name: string; entity: string; kind: string; diagram: string; trigger?: string; operation?: string; title?: string }>>([]);
+  const [allStoredWorkflows, setAllStoredWorkflows] = useState<
+    Array<{
+      name: string;
+      entity: string;
+      kind: string;
+      diagram: string;
+      trigger?: string;
+      operation?: string;
+      title?: string;
+    }>
+  >([]);
   const [isSavingStatus, setIsSavingStatus] = useState(false);
   const [statusSavedAt, setStatusSavedAt] = useState<string | null>(null);
   const [rules, setRules] = useState<EditableRule[]>([]);
@@ -509,6 +522,23 @@ function ServiceWorkflowPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rulesLoaded, selectedHooks.length]);
 
+  const loadGeneratedFiles = useCallback(async () => {
+    try {
+      const response = await fetch(`/api/projects/${projectId}/workflows/${serviceName}/files`);
+      const data = await response.json();
+
+      if (data.success && data.files) {
+        setGeneratedFiles(data.files);
+        if (data.files.length > 0) {
+          setWorkflowState("generated");
+          setShowGeneratedCode(true);
+        }
+      }
+    } catch (error) {
+      console.error("Error loading generated files:", error);
+    }
+  }, [projectId, serviceName]);
+
   useEffect(() => {
     const loadWorkflow = async () => {
       if (project) {
@@ -523,13 +553,13 @@ function ServiceWorkflowPage() {
               id: data.workflow.id,
               serviceName: data.workflow.service_name,
               hooks: data.workflow.hook_definitions || [],
-              flowchartCode: data.workflow.flowchart_code || flowchartCode,
+              flowchartCode: data.workflow.flowchart_code || getDefaultFlowchart(serviceName),
               isDraft: data.workflow.is_draft,
               lastModified: data.workflow.updated_at,
             };
 
             setWorkflow(loadedWorkflow);
-            setFlowchartCode(data.workflow.flowchart_code || flowchartCode);
+            setFlowchartCode(data.workflow.flowchart_code || getDefaultFlowchart(serviceName));
             setSelectedHooks(data.workflow.hook_definitions || []);
 
             if (!data.workflow.is_draft) {
@@ -544,7 +574,7 @@ function ServiceWorkflowPage() {
     };
 
     loadWorkflow();
-  }, [project, serviceName, setCurrentStep]);
+  }, [project, projectId, serviceName, setCurrentStep, loadGeneratedFiles]);
 
   const saveDraft = useCallback(async () => {
     if (!isDirtyRef.current || selectedHooks.length === 0) return;
@@ -592,8 +622,13 @@ function ServiceWorkflowPage() {
     isDirtyRef.current = true;
   }, [selectedHooks, flowchartCode]);
 
+  // A draft kept in this browser is offered once per workflow, when the page opens on it
+  // with nothing loaded; emptying the hooks afterwards must not bring the draft back.
+  const draftRestoredForRef = useRef<string | null>(null);
   useEffect(() => {
     const draftKey = `draft-workflow-${projectId}-${serviceName}`;
+    if (draftRestoredForRef.current === draftKey) return;
+    draftRestoredForRef.current = draftKey;
     try {
       const savedDraft = localStorage.getItem(draftKey);
       if (savedDraft && workflowState === "draft" && selectedHooks.length === 0) {
@@ -611,24 +646,7 @@ function ServiceWorkflowPage() {
     } catch (error) {
       console.error("Failed to load draft:", error);
     }
-  }, [projectId, serviceName]);
-
-  const loadGeneratedFiles = async () => {
-    try {
-      const response = await fetch(`/api/projects/${projectId}/workflows/${serviceName}/files`);
-      const data = await response.json();
-
-      if (data.success && data.files) {
-        setGeneratedFiles(data.files);
-        if (data.files.length > 0) {
-          setWorkflowState("generated");
-          setShowGeneratedCode(true);
-        }
-      }
-    } catch (error) {
-      console.error("Error loading generated files:", error);
-    }
-  };
+  }, [projectId, serviceName, workflowState, selectedHooks.length]);
 
   const activeRule = rules[selectedRuleIndex] ?? null;
   const pageRules = rulesForEntity(rules, entityName, selectedRuleIndex);
@@ -1018,10 +1036,8 @@ function ServiceWorkflowPage() {
                   )}
                 </button>
               </div>
-
             </div>
           </div>
-
         </div>
       </header>
 
@@ -1128,7 +1144,8 @@ function ServiceWorkflowPage() {
                     Status Machine — {entityName}
                   </h3>
                   <p className="text-xs text-muted-foreground mt-0.5">
-                    Draw states and transitions. States become the entity's status enum; transitions become the action buttons in the generated app.
+                    Draw states and transitions. States become the entity's status enum; transitions
+                    become the action buttons in the generated app.
                   </p>
                 </div>
                 <div className="flex items-center gap-3">
@@ -1150,13 +1167,16 @@ function ServiceWorkflowPage() {
                           (w) => w.kind === "state" && w.entity === entityName
                         )
                           ? allStoredWorkflows.map((w) =>
-                              w.kind === "state" && w.entity === entityName
-                                ? { ...w, diagram }
-                                : w
+                              w.kind === "state" && w.entity === entityName ? { ...w, diagram } : w
                             )
                           : [
                               ...allStoredWorkflows,
-                              { name: `${entityName}Status`, entity: entityName, kind: "state", diagram },
+                              {
+                                name: `${entityName}Status`,
+                                entity: entityName,
+                                kind: "state",
+                                diagram,
+                              },
                             ];
                         const response = await fetch(`/api/projects/${projectId}/eml`, {
                           method: "PUT",
@@ -1164,7 +1184,7 @@ function ServiceWorkflowPage() {
                           body: JSON.stringify({ workflows: updatedWorkflows }),
                         });
                         if (!response.ok) {
-                          const data = await response.json() as { error?: string };
+                          const data = (await response.json()) as { error?: string };
                           throw new Error(data.error ?? `Save failed (${response.status})`);
                         }
                         setAllStoredWorkflows(updatedWorkflows);
@@ -1227,7 +1247,10 @@ function ServiceWorkflowPage() {
                       className="w-full flex items-center gap-2 rounded-md border border-primary bg-primary/5 px-2 py-1.5 text-left text-sm"
                       style={{ borderColor: "#FF8400" }}
                     >
-                      <div className="w-2 h-2 rounded-full bg-primary flex-shrink-0" style={{ backgroundColor: "#FF8400" }} />
+                      <div
+                        className="w-2 h-2 rounded-full bg-primary flex-shrink-0"
+                        style={{ backgroundColor: "#FF8400" }}
+                      />
                       <span className="min-w-0 flex-1 truncate font-medium">New workflow</span>
                     </button>
                   )}

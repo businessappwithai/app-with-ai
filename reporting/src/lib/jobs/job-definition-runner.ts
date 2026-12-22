@@ -3,7 +3,7 @@
  *
  * `job_definitions` rows used to be inert: nothing read them, so a job created with a cron
  * expression was a row that never fired. (The on-premise cron runner polls `monitoring_rules`
- * and `nl_report_definitions`; Trigger.dev's `addScheduledJobViaTrigger` only logs a line.)
+ * and `nl_report_definitions`, and nothing registers a Trigger.dev schedule for them.)
  * This loop is what makes a definition a job. It runs in both modes - neither backend schedules
  * these - and its rules are:
  *
@@ -126,13 +126,18 @@ export async function runDueJobDefinitions(
           });
         }
       } catch (error) {
-        getLogger("jobs").event("jobs.runner.failed", { what: `Job=${job.id} could not be started`, err: error });
+        getLogger("jobs").event("jobs.runner.failed", {
+          what: `Job=${job.id} could not be started`,
+          err: error,
+        });
       }
     })
   );
 
   if (summary.started.length > 0) {
-    getLogger("jobs").event("jobs.runner.trace", { what: `${summary.started.length} job(s) run for ${minute}` });
+    getLogger("jobs").event("jobs.runner.trace", {
+      what: `${summary.started.length} job(s) run for ${minute}`,
+    });
   }
   return summary;
 }
@@ -224,7 +229,9 @@ let _handle: ReturnType<typeof setInterval> | null = null;
 /** Start polling. Safe to call twice. Errors are logged and never stop the loop. */
 export function startJobDefinitionRunner(): void {
   if (_handle) return;
-  getLogger("jobs").event("jobs.runner.trace", { what: `Starting job-definition runner (poll interval: ${POLL_MS / 1000}s, UTC)` });
+  getLogger("jobs").event("jobs.runner.trace", {
+    what: `Starting job-definition runner (poll interval: ${POLL_MS / 1000}s, UTC)`,
+  });
   const tick = () =>
     runDueJobDefinitions(new Date()).catch((error) =>
       getLogger("jobs").event("jobs.runner.failed", { what: "Tick failed", err: error })

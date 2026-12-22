@@ -51,7 +51,7 @@ export function validateWebhookUrl(url: string): boolean {
   const ipv4Regex = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/;
   const match = hostname.match(ipv4Regex);
   if (match) {
-    const [, a, b, c] = match.map(Number);
+    const [, a, b] = match.map(Number);
 
     if (a === 127) return false; // 127.0.0.0/8
     if (a === 10) return false; // 10.0.0.0/8
@@ -314,7 +314,7 @@ export async function dispatchAlerts(
   for (const channel of rule.alert_channels) {
     switch (channel) {
       case "email": {
-        results.push(await dispatchEmailChannel(rule, subject, htmlBody, executionId));
+        results.push(await dispatchEmailChannel(rule, subject, htmlBody, textBody, executionId));
         break;
       }
       case "in_app": {
@@ -348,9 +348,10 @@ async function dispatchEmailChannel(
   rule: MonitoringRule,
   subject: string,
   htmlBody: string,
+  textBody: string,
   executionId: string
 ): Promise<AlertDispatchResult> {
-  let emails: string[] = [];
+  let emails: string[];
   try {
     emails = await resolveEmailRecipients(rule.alert_recipients);
   } catch (err) {
@@ -374,7 +375,7 @@ async function dispatchEmailChannel(
   try {
     const result = await sendEmail(
       emails,
-      { subject, htmlBody },
+      { subject, htmlBody, textBody },
       {
         ruleName: rule.name,
         executionId,
@@ -405,7 +406,7 @@ async function dispatchInAppChannel(
   executionId: string
 ): Promise<AlertDispatchResult> {
   // Collect user IDs to notify (direct users and role-resolved users)
-  let userIds: string[] = [];
+  let userIds: string[];
   try {
     userIds = await resolveUserIds(rule.alert_recipients);
   } catch (err) {

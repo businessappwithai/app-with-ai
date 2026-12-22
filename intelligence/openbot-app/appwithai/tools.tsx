@@ -37,10 +37,23 @@ export const READ_TOOL_LABELS: Record<string, [done: string, running: string]> =
 export const OPEN_TOOLS = ["open_record", "open_new_record", "open_page", "open_report"] as const;
 export const PROPOSAL_TOOLS = ["propose_move", "propose_update", "propose_create"] as const;
 
-function parseResult(result: unknown): any {
-  if (typeof result !== "string") return result;
+/** What the assistant's own tools answer, as far as these cards read it. */
+interface ToolResult {
+  available?: boolean;
+  opened?: Intent;
+  awaitingConfirmation?: boolean;
+  proposal?: { id: string; summary: string };
+}
+
+/** A tool's answer, which arrives as JSON text or already parsed; null when it is neither. */
+function parseResult(result: unknown): ToolResult | null {
+  const value: unknown = typeof result === "string" ? safeParse(result) : result;
+  return value !== null && typeof value === "object" ? (value as ToolResult) : null;
+}
+
+function safeParse(text: string): unknown {
   try {
-    return JSON.parse(result);
+    return JSON.parse(text);
   } catch {
     return null;
   }
@@ -49,18 +62,29 @@ function parseResult(result: unknown): any {
 /** What a completed "open" tool leaves: the page itself, in the conversation. */
 function Opened({ result }: { result: unknown }) {
   const parsed = parseResult(result);
-  const intent: Intent | null = parsed?.available === true ? parsed.opened : null;
-  if (!intent) return <ToolLine label="Opened" attempted="Open" refused detail="Not available to you" />;
+  const intent: Intent | null = parsed?.available === true ? (parsed.opened ?? null) : null;
+  if (!intent)
+    return <ToolLine label="Opened" attempted="Open" refused detail="Not available to you" />;
   return <InlinePage intent={intent} />;
 }
 
 /** A change the assistant proposes. It runs only when this card's Confirm is pressed. */
 function Proposal({ result }: { result: unknown }) {
   const parsed = parseResult(result);
-  const proposal: { id: string; summary: string } | null = parsed?.awaitingConfirmation ? parsed.proposal : null;
+  const proposal: { id: string; summary: string } | null = parsed?.awaitingConfirmation
+    ? (parsed.proposal ?? null)
+    : null;
   const [outcome, setOutcome] = useState<Decision | null>(null);
   const [busy, setBusy] = useState(false);
-  if (!proposal) return <ToolLine label="Proposed a change" attempted="Propose a change" refused detail="Not available to you" />;
+  if (!proposal)
+    return (
+      <ToolLine
+        label="Proposed a change"
+        attempted="Propose a change"
+        refused
+        detail="Not available to you"
+      />
+    );
 
   const press = async (verb: "confirm" | "decline") => {
     setBusy(true);
@@ -68,10 +92,17 @@ function Proposal({ result }: { result: unknown }) {
     setBusy(false);
   };
   return (
-    <div className="my-2 rounded-xl border bg-card p-3 text-sm" role="group" aria-label="Proposed change">
+    <div
+      className="my-2 rounded-xl border bg-card p-3 text-sm"
+      role="group"
+      aria-label="Proposed change"
+    >
       <p>{proposal.summary}</p>
       {outcome ? (
-        <p className={outcome.ok ? "mt-2 text-muted-foreground" : "mt-2 text-destructive"} role="status">
+        <p
+          className={outcome.ok ? "mt-2 text-muted-foreground" : "mt-2 text-destructive"}
+          role="status"
+        >
           {outcome.message}
         </p>
       ) : (
@@ -96,7 +127,11 @@ function Renderers() {
         name,
         parameters: anything,
         render: (props) =>
-          props.status === "complete" ? <Proposal result={props.result} /> : <ToolLine label="Preparing a change" running />,
+          props.status === "complete" ? (
+            <Proposal result={props.result} />
+          ) : (
+            <ToolLine label="Preparing a change" running />
+          ),
       },
       []
     );
@@ -121,7 +156,12 @@ function Renderers() {
       {
         name,
         parameters: anything,
-        render: (props) => <ToolLine label={props.status === "complete" ? done : running} running={props.status !== "complete"} />,
+        render: (props) => (
+          <ToolLine
+            label={props.status === "complete" ? done : running}
+            running={props.status !== "complete"}
+          />
+        ),
       },
       []
     );
@@ -156,7 +196,10 @@ function SessionKeeper() {
   }, []);
   if (!off) return null;
   return (
-    <div className="fixed inset-x-0 top-0 z-50 bg-destructive px-4 py-2 text-center text-sm text-white" role="alert">
+    <div
+      className="fixed inset-x-0 top-0 z-50 bg-destructive px-4 py-2 text-center text-sm text-white"
+      role="alert"
+    >
       The assistant is switched off. An administrator can switch it on under Admin → System Config.
     </div>
   );

@@ -62,3 +62,18 @@ preload = []
 # Custom loaders for different file extensions
 ".toml" = "file"
 ".md" = "text"
+
+[lint]
+ignorePatterns = ["packages/generator/templates/**", "website/**", "**/*.generated.ts", "**/routeTree.gen.ts", "**/dist/**", "packages/web/generated/**", "common/app_and_report/**", "reporting/**", "intelligence/**"]
+
+[lint.rules]
+# Generated source is asserted on by its literal indentation (`/\n  # <e2e>/`), where
+# two typed spaces read as what they match and `{2}` does not.
+"no-regex-spaces" = "off"
+
+[fmt]
+# reporting/, intelligence/ and common/app_and_report/ are their own projects, each with
+# its own [fmt]; .claude/ holds scripts kept compact on purpose.
+ignorePatterns = ["packages/generator/templates/**", "website/**", "reporting/**", "intelligence/**", "common/app_and_report/**", ".claude/**", "**/*.generated.ts", "**/routeTree.gen.ts", "**/dist/**", "packages/web/generated/**"]
+printWidth = 100
+trailingComma = "es5"

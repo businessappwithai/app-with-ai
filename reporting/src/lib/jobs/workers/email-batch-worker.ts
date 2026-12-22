@@ -13,7 +13,6 @@ import { JOB_OUTPUT_DIR } from "../output-dir";
 import type { EmailBatchJobData, JobResult } from "../types";
 import { getLogger } from "@/lib/logging/logger";
 
-
 export async function processEmailBatchJob(data: EmailBatchJobData): Promise<JobResult> {
   const startTime = Date.now();
   const {
@@ -27,7 +26,6 @@ export async function processEmailBatchJob(data: EmailBatchJobData): Promise<Job
     parameters: _parameters,
   } = data;
 
-  let attachmentPath: string | null = null;
   let emailsSent = 0;
 
   try {
@@ -78,14 +76,13 @@ export async function processEmailBatchJob(data: EmailBatchJobData): Promise<Job
       reportRows = reportResult.rows;
     }
 
-
     // Ensure output directory exists
     await fs.mkdir(JOB_OUTPUT_DIR, { recursive: true });
 
     // Generate export file
     const timestamp = Date.now();
     const filename = `${reportName.replace(/\s+/g, "_")}_${timestamp}.${format}`;
-    attachmentPath = path.join(JOB_OUTPUT_DIR, filename);
+    const attachmentPath = path.join(JOB_OUTPUT_DIR, filename);
 
     switch (format) {
       case "csv":
@@ -100,7 +97,6 @@ export async function processEmailBatchJob(data: EmailBatchJobData): Promise<Job
       default:
         throw new Error(`Unsupported format: ${format}`);
     }
-
 
     // === STAGE 2: Fetch Email Template ===
 
@@ -164,7 +160,6 @@ export async function processEmailBatchJob(data: EmailBatchJobData): Promise<Job
       throw new Error("No recipients found from recipient query");
     }
 
-
     // Validate email column exists
     if (!recipientRows[0][recipientEmailColumn]) {
       throw new Error(
@@ -180,7 +175,6 @@ export async function processEmailBatchJob(data: EmailBatchJobData): Promise<Job
     for (let i = 0; i < recipientRows.length; i++) {
       const recipient = recipientRows[i];
       const recipientEmail = String(recipient[recipientEmailColumn]);
-
 
       try {
         // Apply column mappings to get variables for template
@@ -216,12 +210,18 @@ export async function processEmailBatchJob(data: EmailBatchJobData): Promise<Job
           emailsSent++;
         } else {
           failedRecipients.push({ email: recipientEmail, error: result.error || "Unknown error" });
-          getLogger("jobs").event("jobs.email_batch.recipient_failed", { position: i + 1, reason: result.error || "Unknown error" });
+          getLogger("jobs").event("jobs.email_batch.recipient_failed", {
+            position: i + 1,
+            reason: result.error || "Unknown error",
+          });
         }
       } catch (error) {
         const errorMsg = error instanceof Error ? error.message : "Unknown error";
         failedRecipients.push({ email: recipientEmail, error: errorMsg });
-        getLogger("jobs").event("jobs.email_batch.recipient_failed", { position: i + 1, reason: errorMsg });
+        getLogger("jobs").event("jobs.email_batch.recipient_failed", {
+          position: i + 1,
+          reason: errorMsg,
+        });
       }
     }
 

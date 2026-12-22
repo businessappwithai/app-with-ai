@@ -24,7 +24,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 
 import { join } from "node:path";
 
 const here = import.meta.dir;
-const PINNED_BUN = "1.4.5";
+const PINNED_BUN = "1.5.0";
 
 const args = process.argv.slice(2);
 const option = (flag: string, fallback: string) => {
@@ -37,9 +37,8 @@ const option = (flag: string, fallback: string) => {
 
 const workers = option("--workers", process.env.E2E_WORKERS ?? "4");
 const concurrency = option("--concurrency", process.env.E2E_CONCURRENCY ?? "8");
-const token =
-  (process.env.E2E_RUN_TOKEN ||=
-    Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36));
+const token = (process.env.E2E_RUN_TOKEN ||=
+  Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36));
 const resultsDir = (process.env.E2E_RESULTS_DIR ||= join(
   here,
   "..",

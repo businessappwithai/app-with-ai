@@ -87,9 +87,8 @@ every rule, workflow and flow created, and what it did to a record.
   TRIAGED** after the create commits. A record this suite makes gets a non-emergency
   priority (`QUIET_VALUES` in `setup/columns.ts`).
 - **`edge-status-flows` runs its tests one after another, by a promise chain.** Under
-  `--concurrent`, `describe.serial` alone still let two of them start together on Bun 1.4.5.
-- **Bun:** the repository pins 1.4.6, which was not published when this suite was written.
-  The suite needs 1.4.5 or later, because `bun test --parallel` arrived in 1.4.5. The runner
-  says which Bun ran it.
+  `--concurrent`, `describe.serial` alone has let two of them start together.
+- **Bun:** 1.5.0, as the repository pins it; the suite uses its `bun test --parallel`. The
+  runner says which Bun ran it.
 - Type-check it with `cd tests/hospital-logic-e2e && bun check`. The root config leaves out
   `*.test.ts`; this directory's config includes them.

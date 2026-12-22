@@ -8,9 +8,8 @@
  * 4. Provide detailed access violation reports
  */
 
-import { parse } from "pgsql-ast-parser";
+import { astVisitor, parse } from "pgsql-ast-parser";
 import { checkEntityAccess } from "@/lib/permissions/ds-rbac";
-import type { User } from "@/types/database";
 import { getLogger } from "@/lib/logging/logger";
 
 export interface SQLAccessValidation {
@@ -45,83 +44,30 @@ export interface SQLAccessValidation {
  */
 
 /**
- * Extract table names from SQL using AST parser
+ * The tables and views a statement reads, as `name` or `schema.name`. A common table expression
+ * is the statement's own name, not a table, so an unqualified reference to one is left out.
+ *
+ * Throws when the SQL does not parse: a statement this cannot read is one whose tables are not
+ * known, and an access check over "no tables" would let it through.
  */
 export function extractTablesFromSQL(sql: string): string[] {
-  try {
-    const ast = parse(sql);
-    const tables = new Set<string>();
-
-    // Traverse AST to find all table references
-    traverseAST(ast, (node: any) => {
-      // Handle FROM clause table references
-      if (node.from && Array.isArray(node.from)) {
-        for (const fromClause of node.from) {
-          if (fromClause.name) {
-            tables.add(fromClause.name);
-          } else if (fromClause.table) {
-            tables.add(fromClause.table);
-          }
-        }
-      }
-
-      // Handle JOIN clauses
-      if (node.join && Array.isArray(node.join)) {
-        for (const joinClause of node.join) {
-          if (joinClause.on?.left?.table) {
-            tables.add(joinClause.on.left.table);
-          }
-          if (joinClause.table?.name) {
-            tables.add(joinClause.table.name);
-          }
-        }
-      }
-
-      // Handle table in WITH (CTE) clauses
-      if (node.with && Array.isArray(node.with)) {
-        for (const cte of node.with) {
-          if (cte.name) {
-            tables.add(cte.name);
-          }
-          // Recursively process CTE definition
-          if (cte.statement) {
-            const cteTables = extractTablesFromSQL(cte.statement);
-            cteTables.forEach((t) => {
-              tables.add(t);
-            });
-          }
-        }
-      }
-    });
-
-    return Array.from(tables);
-  } catch (error) {
-    getLogger("nlquery").event("nlquery.translate.failed", { what: "Failed to parse SQL with AST", err: error });
-    return [];
-  }
-}
-
-/**
- * Recursively traverse AST nodes
- */
-function traverseAST(node: any, callback: (node: any) => void): void {
-  if (!node || typeof node !== "object") {
-    return;
-  }
-
-  callback(node);
-
-  // Traverse common properties
-  for (const key of Object.keys(node)) {
-    const value = node[key];
-    if (Array.isArray(value)) {
-      for (const item of value) {
-        traverseAST(item, callback);
-      }
-    } else if (typeof value === "object" && value !== null) {
-      traverseAST(value, callback);
-    }
-  }
+  const tables = new Set<string>();
+  const cteNames = new Set<string>();
+  const visitor = astVisitor((v) => ({
+    tableRef: (ref) => {
+      tables.add(ref.schema ? `${ref.schema}.${ref.name}` : ref.name);
+    },
+    with: (statement) => {
+      for (const binding of statement.bind) cteNames.add(binding.alias.name);
+      v.super().with(statement);
+    },
+    withRecursive: (statement) => {
+      cteNames.add(statement.alias.name);
+      v.super().withRecursive(statement);
+    },
+  }));
+  for (const statement of parse(sql)) visitor.statement(statement);
+  return [...tables].filter((table) => !cteNames.has(table));
 }
 
 /**
@@ -136,7 +82,8 @@ export async function validateSQLRBACAccess(
   sql: string
 ): Promise<SQLAccessValidation> {
   try {
-    // Step 1: Extract tables from SQL
+    // Step 1: Extract tables from SQL. A statement that does not parse throws, and the catch
+    // below refuses it.
     const tablesAccessed = extractTablesFromSQL(sql);
 
     if (tablesAccessed.length === 0) {
@@ -153,7 +100,16 @@ export async function validateSQLRBACAccess(
     const results = await checkEntityAccess(
       userId,
       dataSourceId,
-      tablesAccessed.map((name) => ({ name, schema: undefined, type: "table" as const }))
+      tablesAccessed.map((qualified) => {
+        const dot = qualified.indexOf(".");
+        return dot < 0
+          ? { name: qualified, schema: undefined, type: "table" as const }
+          : {
+              name: qualified.slice(dot + 1),
+              schema: qualified.slice(0, dot),
+              type: "table" as const,
+            };
+      })
     );
 
     const deniedTables = results.filter((r) => !r.hasAccess).map((r) => r.entity);
@@ -175,7 +131,10 @@ export async function validateSQLRBACAccess(
       }),
     };
   } catch (error) {
-    getLogger("nlquery").event("nlquery.translate.failed", { what: "RBAC validation error", err: error });
+    getLogger("nlquery").event("nlquery.translate.failed", {
+      what: "RBAC validation error",
+      err: error,
+    });
     return {
       isValid: false,
       accessAllowed: false,
@@ -202,7 +161,10 @@ export async function isTableAccessible(
     ]);
     return !!result?.hasAccess;
   } catch (error) {
-    getLogger("nlquery").event("nlquery.translate.failed", { what: "Table access check failed", err: error });
+    getLogger("nlquery").event("nlquery.translate.failed", {
+      what: "Table access check failed",
+      err: error,
+    });
     return false;
   }
 }

@@ -61,7 +61,9 @@ export function capabilityFor(
 }
 
 /** The capabilities this caller may use, in registry order. */
-export function capabilitiesFor(actor: Pick<SessionUser, "permissions" | "roles">): AnyCapability[] {
+export function capabilitiesFor(
+  actor: Pick<SessionUser, "permissions" | "roles">
+): AnyCapability[] {
   return CAPABILITIES.filter((capability) => isPermitted(capability, actor));
 }
 

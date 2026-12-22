@@ -8,7 +8,6 @@ import { getLogger } from "@/lib/logging/logger";
 interface DataSource {
   id: string;
   name: string;
-  database_type: string;
 }
 
 interface SchemaTable {
@@ -41,10 +40,13 @@ export function SchemaInstructionsBrowser({
       try {
         const result = await listDataSources();
         if (result.items) {
-          setDataSources(result.items as unknown as DataSource[]);
+          setDataSources(result.items);
         }
       } catch (error) {
-        getLogger("client").event("client.ui.failed", { what: "Failed to fetch data sources", err: error });
+        getLogger("client").event("client.ui.failed", {
+          what: "Failed to fetch data sources",
+          err: error,
+        });
       }
     };
 
@@ -69,7 +71,10 @@ export function SchemaInstructionsBrowser({
           }));
         }
       } catch (error) {
-        getLogger("client").event("client.ui.failed", { what: "Failed to fetch schema", err: error });
+        getLogger("client").event("client.ui.failed", {
+          what: "Failed to fetch schema",
+          err: error,
+        });
       }
     };
 

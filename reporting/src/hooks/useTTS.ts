@@ -40,7 +40,13 @@ export function useTTS() {
 
       // Initialize audio context if needed
       if (!audioContextRef.current) {
-        audioContextRef.current = new (window.AudioContext || (window as any).webkitAudioContext)();
+        // Older Safari names the constructor webkitAudioContext.
+        const AudioContextClass =
+          window.AudioContext ??
+          (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+        if (!AudioContextClass)
+          throw new Error("This browser cannot play audio (no Web Audio API)");
+        audioContextRef.current = new AudioContextClass();
       }
 
       const audioContext = audioContextRef.current;

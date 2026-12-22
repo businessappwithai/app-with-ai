@@ -43,7 +43,6 @@ const RESOURCES: Array<{ prefix: RegExp; resource: string; subject: string }> = 
   { prefix: /^\/?rules\b/, resource: "rules", subject: "RULE" },
   { prefix: /^\/?workflow-definitions\b/, resource: "workflow-definitions", subject: "WORKFLOW" },
   { prefix: /^\/?workflows\b/, resource: "workflows", subject: "WORKFLOW_RUN" },
-  { prefix: /^\/?jobs\b/, resource: "jobs", subject: "JOB" },
   { prefix: /^\/?api\/ai\b/, resource: "api/ai", subject: "AI" },
   { prefix: /^\/?me\b/, resource: "me", subject: "PROFILE" },
 ];

@@ -145,6 +145,29 @@ function fixed(code: ErrorCode, status?: number, message?: string): Classified {
   };
 }
 
+/**
+ * The code a driver or the operating system put on something thrown — a SQLSTATE from `pg`,
+ * `ER_ACCESS_DENIED_ERROR` from mysql2, `ECONNREFUSED` from a socket — or "" when it carries none.
+ */
+export function driverCodeOf(exception: unknown): string {
+  if (typeof exception !== "object" || exception === null) return "";
+  const { code, errno } = exception as { code?: unknown; errno?: unknown };
+  if (typeof code === "string" && code !== "") return code;
+  if (typeof code === "number") return String(code);
+  if (typeof errno === "string" || typeof errno === "number") return String(errno);
+  return "";
+}
+
+/** The message of anything thrown: an Error's own, a plain object's `message`, else its text. */
+export function messageOf(exception: unknown): string {
+  if (exception instanceof Error) return exception.message;
+  if (typeof exception === "object" && exception !== null) {
+    const { message } = exception as { message?: unknown };
+    if (typeof message === "string") return message;
+  }
+  return String(exception);
+}
+
 /** Socket errors Node reports before a database gets a word in. */
 const UNREACHABLE = ["ECONNREFUSED", "ECONNRESET", "ETIMEDOUT", "EPIPE", "ENOTFOUND", "EAI_AGAIN"];
 
@@ -184,18 +207,26 @@ export function classify(exception: unknown): Classified {
 
     // Zod: say which fields, never the values that were refused.
     if (exception.name === "ZodError") {
-      const issues = (exception as { issues?: Array<{ path?: unknown[]; message?: string }> }).issues ?? [];
+      const issues =
+        (exception as { issues?: Array<{ path?: unknown[]; message?: string }> }).issues ?? [];
       return {
         ...fixed("VALIDATION_ERROR"),
-        details: { issues: issues.slice(0, 20).map((i) => ({ path: (i.path ?? []).join("."), message: i.message })) },
+        details: {
+          issues: issues
+            .slice(0, 20)
+            .map((i) => ({ path: (i.path ?? []).join("."), message: i.message })),
+        },
       };
     }
 
     const driver = exception as { code?: unknown };
     const code = typeof driver.code === "string" ? driver.code : "";
-    if (code === "23505") return fixed("CONFLICT", 409, "A record with the same value already exists.");
-    if (/^(23|22)/.test(code)) return fixed("INVALID_INPUT", 400, "A value was not valid for its column.");
-    if (/^(08|53|57P0)/.test(code) || UNREACHABLE.includes(code)) return fixed("DATABASE_UNAVAILABLE");
+    if (code === "23505")
+      return fixed("CONFLICT", 409, "A record with the same value already exists.");
+    if (/^(23|22)/.test(code))
+      return fixed("INVALID_INPUT", 400, "A value was not valid for its column.");
+    if (/^(08|53|57P0)/.test(code) || UNREACHABLE.includes(code))
+      return fixed("DATABASE_UNAVAILABLE");
     if (/^[0-9A-Z]{5}$/.test(code)) return fixed("DATABASE_ERROR");
   }
 

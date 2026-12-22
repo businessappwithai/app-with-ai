@@ -20,7 +20,6 @@ import { WorkflowModule } from './modules/workflow/workflow.module';
 import { WorkflowDefinitionsModule } from './modules/workflow-definitions/workflow-definitions.module';
 import { ModelSyncModule } from './modules/model-sync/model-sync.module';
 import { ModelContextModule } from './modules/model-context/model-context.module';
-import { JobQueueModule } from './modules/jobs/job-queue.module';
 import { ElectricModule } from './modules/electric/electric.module';
 import { AuditModule } from './modules/audit/audit.module';
 import { TriggersModule } from './modules/triggers/triggers.module';
@@ -90,7 +89,6 @@ import { TransformInterceptor } from './common/interceptors/transform.intercepto
     ModelContextModule,
 
     // Background job processing (Trigger.dev v3)
-    JobQueueModule,
 
     // Electric shape proxy — streams the role-scoped Application Dictionary
     ElectricModule,

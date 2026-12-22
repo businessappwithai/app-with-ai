@@ -18,7 +18,7 @@
  */
 
 import { afterAll, beforeAll, describe, expect, it } from "../harness/testing.ts";
-import { entities, harness, modelEnums, stateMachines, writableFields } from "../harness/index.ts";
+import { entities, harness, lockedEntities, modelEnums, stateMachines, writableFields } from "../harness/index.ts";
 
 interface FormField {
   column_name: string;
@@ -59,7 +59,13 @@ describe("enum integrity", () => {
     if (!hasEnums) return;
     await harness.setup();
 
-    for (const entity of entities) {
+    // A locked tab (`%%tab <E> readOnly: true`) refuses writes, not reads: its columns are bound
+    // like any other entity's, so it is read here too or its enums look unbound.
+    const readable = [
+      ...entities.map((entity) => ({ name: entity.name, route: entity.route })),
+      ...lockedEntities.map((entity) => ({ name: entity.name, route: entity.route })),
+    ];
+    for (const entity of readable) {
       // The grid as well as the form: a state field is never a form input (it
       // is shown read-only in the record's header) but is always a grid column.
       const [response, grid] = await Promise.all([

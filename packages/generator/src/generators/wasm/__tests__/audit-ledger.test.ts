@@ -27,7 +27,7 @@ const FIXTURE = join(import.meta.dirname, "fixtures/exercise-ledger.ts");
  * "Command failed: bun …" and nothing else, which is a debugging session rather
  * than a test result.
  */
-function exercise(): Record<string, any> {
+function exercise(): Record<string, unknown> {
   try {
     const stdout = execFileSync("bun", [FIXTURE], {
       encoding: "utf-8",
@@ -42,7 +42,8 @@ function exercise(): Record<string, any> {
     const detail = error as { stderr?: Buffer | string; stdout?: Buffer | string };
     throw new Error(
       `The ledger fixture failed.\n--- stderr ---\n${String(detail.stderr ?? "")}` +
-        `\n--- stdout ---\n${String(detail.stdout ?? "")}`
+        `\n--- stdout ---\n${String(detail.stdout ?? "")}`,
+      { cause: error }
     );
   }
 }
@@ -80,6 +81,6 @@ describe("the tamper-evident audit ledger", () => {
     // Its successor recorded the deleted entry's hash; with it gone, the link
     // no longer resolves and the chain reports where it broke.
     expect(report.afterDeleteSuccessor).toBe(false);
-    expect(report.afterDeleteChain.brokenAt).toBe("3");
+    expect(report.afterDeleteChain).toMatchObject({ brokenAt: "3" });
   });
 });

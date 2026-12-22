@@ -2,7 +2,7 @@
 # reporting platform. Its web interface is CopilotKit's OpenBot (MIT), fetched at
 # the commit pinned in deps.json, patched by openbot-app/ and built for the URL
 # prefix by scripts/build-openbot.ts, which needs git.
-FROM oven/bun:1.4.5 AS build
+FROM oven/bun:1.5.0 AS build
 RUN apt-get update && apt-get install -y --no-install-recommends git ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /srv
@@ -13,7 +13,7 @@ ARG CHAT_BASE_PATH=/chat
 ENV CHAT_BASE_PATH=${CHAT_BASE_PATH}
 RUN bun run build
 
-FROM oven/bun:1.4.5
+FROM oven/bun:1.5.0
 WORKDIR /srv
 ENV NODE_ENV=production \
     PORT=4200 \

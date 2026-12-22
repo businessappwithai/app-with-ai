@@ -1531,12 +1531,13 @@ export class BusService {
   }
 
   /**
-   * Read Only, enforced. A field marked Read Only in the Field window can be
-   * filled in when a record is created — the form offers it then — and never
-   * changed afterwards, whoever asks. A request that sends the value back
-   * unchanged is not a change (`sameValue`: `12.50` = `12.5`, a Date = its ISO
-   * text), so a full-record save still works. The key and the state field have
-   * their own rules and are not judged here.
+   * Read Only and Updatable, enforced. A field marked Read Only in the Field window, or a
+   * column the model declared `updatable: false`, can be filled in when a record is created —
+   * the form offers it then — and never changed afterwards, whoever asks and by PUT or PATCH
+   * alike. A request that sends the value back unchanged is not a change (`sameValue`:
+   * `12.50` = `12.5`, a Date = its ISO text), so a full-record save still works. Judged here,
+   * against the stored record, because only the stored record says whether it changed. The key
+   * and the state field have their own rules and are not judged here.
    */
   private enforceReadOnlyFields(
     metadata: EntityMetadata,
@@ -1545,11 +1546,16 @@ export class BusService {
   ): void {
     const errors: string[] = [];
     for (const column of metadata.columns) {
-      if (!column.is_read_only || column.is_state_field || column.is_key) continue;
+      const fixedAfterCreate = column.is_read_only || !column.is_updateable;
+      if (!fixedAfterCreate || column.is_state_field || column.is_key) continue;
       if (BusService.AUTO_MANAGED_COLUMNS.has(column.column_name)) continue;
       if (!(column.column_name in changes)) continue;
       if (sameValue(stored[column.column_name], changes[column.column_name])) continue;
-      errors.push(`${column.name} is read-only and cannot be changed.`);
+      errors.push(
+        column.is_read_only
+          ? `${column.name} is read-only and cannot be changed.`
+          : `Field '${column.name}' is not updateable`,
+      );
     }
     if (errors.length > 0) {
       throw new BadRequestException({ message: 'Validation failed', errors });
@@ -1641,14 +1647,8 @@ export class BusService {
         }
       }
 
-      if ((mode === 'update' || mode === 'patch') && !column.is_updateable) {
-        // In patch mode: skip non-updateable fields silently (they are stripped before writing)
-        // In update mode: only error on non-key non-updateable fields
-        if (mode === 'patch') continue;
-        if (value !== undefined && column.column_name !== 'id') {
-          errors.push(`Field '${column.name}' is not updateable`);
-        }
-      }
+      // A column that may not change after create is judged by `update`, against the stored
+      // record (enforceReadOnlyFields): only that says whether a value sent back is a change.
 
       if (value !== undefined && value !== null) {
         const typeError = this.validateType(value, column.sys_reference_id, column.name);
@@ -1707,10 +1707,11 @@ export class BusService {
       case 15: case 16:
         if (!(value instanceof Date) && isNaN(Date.parse(value))) return `Field '${fieldName}' must be a valid date`;
         break;
-      case 13: case 18: case 19:
+      case 13: case 18: case 19: {
         const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
         if (typeof value !== 'string' || !uuidRegex.test(value)) return `Field '${fieldName}' must be a valid UUID`;
         break;
+      }
       case 28:
         // A JSON column is stored as text (the bus tables emit VARCHAR for it), so the API
         // answers with a string and a client that reads a record and writes it back sends that
@@ -2596,7 +2597,6 @@ ${allRulesSection}
         created.push(`sys_field: ${col.column_name}`);
         seqNo += 10;
         seqNoGrid += 10;
-      } else {
       }
     }
 

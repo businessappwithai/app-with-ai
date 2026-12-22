@@ -12,7 +12,7 @@ type RegistrationStatus = "idle" | "pending";
 
 function LoginPage() {
   const navigate = useNavigate();
-  const setUser = useAuthStore((s: any) => s.setUser);
+  const setUser = useAuthStore((s) => s.setUser);
 
   const [tab, setTab] = useState<Tab>("login");
   const [email, setEmail] = useState("");
@@ -31,8 +31,10 @@ function LoginPage() {
           navigate({ to: "/projects" });
         }
       })
-      .catch(() => {});
-  }, []);
+      .catch(() => {
+        // Not signed in, or the server is unreachable: the form stays on screen.
+      });
+  }, [navigate, setUser]);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();

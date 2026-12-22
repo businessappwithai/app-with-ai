@@ -135,7 +135,19 @@ function nodeify(_name: string, script: string): string {
   return result;
 }
 
-async function readJson(file: string): Promise<Record<string, any> | null> {
+/** The parts of a generated `package.json` the overlay reads or rewrites; the rest is kept as read. */
+interface PackageManifest {
+  dependencies?: Record<string, string>;
+  devDependencies?: Record<string, string>;
+  optionalDependencies?: Record<string, string>;
+  scripts?: Record<string, string>;
+  engines?: Record<string, string>;
+  overrides?: Record<string, string>;
+  packageManager?: string;
+  [field: string]: unknown;
+}
+
+async function readJson(file: string): Promise<PackageManifest | null> {
   try {
     return JSON.parse(await fs.readFile(file, "utf-8"));
   } catch {
@@ -191,7 +203,7 @@ export async function applyWasmOverlay(options: WasmOverlayOptions): Promise<Was
     for (const [name, script] of Object.entries(backend.scripts ?? {})) {
       const next = nodeify(name, String(script));
       if (next !== script) {
-        backend.scripts[name] = next;
+        backend.scripts = { ...backend.scripts, [name]: next };
         debunned.push(`backend: ${name}`);
       }
     }
@@ -214,7 +226,7 @@ export async function applyWasmOverlay(options: WasmOverlayOptions): Promise<Was
     for (const [name, script] of Object.entries(frontend.scripts ?? {})) {
       const next = nodeify(name, String(script));
       if (next !== script) {
-        frontend.scripts[name] = next;
+        frontend.scripts = { ...frontend.scripts, [name]: next };
         debunned.push(`frontend: ${name}`);
       }
     }
@@ -235,7 +247,7 @@ export async function applyWasmOverlay(options: WasmOverlayOptions): Promise<Was
     for (const [name, script] of Object.entries(root.scripts ?? {})) {
       const next = nodeify(name, String(script));
       if (next !== script) {
-        root.scripts[name] = next;
+        root.scripts = { ...root.scripts, [name]: next };
         debunned.push(`root: ${name}`);
       }
     }

@@ -29,14 +29,14 @@ export const reportCapabilities = [
     effect: "read",
     confirm: false,
     longRunning: false,
-    handler: (input, context) =>
-      reports.listReports(serviceCall(context, "report.list"), input),
+    handler: (input, context) => reports.listReports(serviceCall(context, "report.list"), input),
   }),
 
   defineCapability({
     name: "report.get",
     title: "Read a report",
-    description: "Read one report definition: its saved query, columns, filters, sorting and formats.",
+    description:
+      "Read one report definition: its saved query, columns, filters, sorting and formats.",
     input: z.strictObject({ id: rowId("report") }),
     permission: { resource: "report", actions: ["view"] },
     effect: "read",
@@ -65,7 +65,10 @@ export const reportCapabilities = [
     confirm: false,
     longRunning: false,
     handler: (input, context) =>
-      reportRows(serviceCall(context, "report.preview"), input.id, { page: 0, pageSize: input.rows }),
+      reportRows(serviceCall(context, "report.preview"), input.id, {
+        page: 0,
+        pageSize: input.rows,
+      }),
   }),
 
   defineCapability({
@@ -78,7 +81,10 @@ export const reportCapabilities = [
       description: descriptionInput.optional().describe("What the report shows and for whom."),
       savedQueryId: rowId("saved query").optional(),
       columnConfig: columnConfig.optional(),
-      filterConfig: z.unknown().optional().describe("The report's filters, as the editor stores them."),
+      filterConfig: z
+        .unknown()
+        .optional()
+        .describe("The report's filters, as the editor stores them."),
       sortConfig: z.unknown().optional().describe("The report's default sort."),
       paginationConfig: z.unknown().optional().describe("Rows per page when the report is viewed."),
       exportFormats: exportFormats.optional(),
@@ -87,8 +93,7 @@ export const reportCapabilities = [
     effect: "write",
     confirm: true,
     longRunning: false,
-    handler: (input, context) =>
-      reports.createReport(serviceCall(context, "report.create"), input),
+    handler: (input, context) => reports.createReport(serviceCall(context, "report.create"), input),
   }),
 
   defineCapability({

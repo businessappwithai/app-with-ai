@@ -21,13 +21,16 @@ const files = [...patchText.matchAll(/^diff --git a\/(\S+) b\//gm)].map((match) 
 
 const hasPin =
   existsSync(join(checkout, ".git")) &&
-  Bun.spawnSync(["git", "cat-file", "-e", `${openbot.ref}^{commit}`], { cwd: checkout }).exitCode === 0;
+  Bun.spawnSync(["git", "cat-file", "-e", `${openbot.ref}^{commit}`], { cwd: checkout })
+    .exitCode === 0;
 
 describe("the OpenBot overlay", () => {
   test("is small, and touches only OpenBot's app", () => {
     expect(files.length).toBeGreaterThan(0);
     expect(files.every((file) => file.startsWith("app/"))).toBe(true);
-    const added = patchText.split("\n").filter((line) => line.startsWith("+") && !line.startsWith("+++"));
+    const added = patchText
+      .split("\n")
+      .filter((line) => line.startsWith("+") && !line.startsWith("+++"));
     expect(added.length).toBeLessThanOrEqual(40);
   });
 

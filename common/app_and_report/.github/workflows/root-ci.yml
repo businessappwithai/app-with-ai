@@ -44,8 +44,8 @@
 #            set is what the CLI reads, the other is what the published guide
 #            serves.
 #   types    `common/{language,build,scripts}/**` under the strict config, with
-#            `bun check` — Bun's own type checker. There is no linter and no
-#            formatter. Without @types/node and @types/bun installed, it reports thousands
+#            `bun check` — Bun's own type checker (no lint or format step for
+#            common/). Without @types/node and @types/bun installed, it reports thousands
 #            of phantom errors instead — every `node:` builtin and every
 #            `process` unresolvable. The manifest carries both, which is most of
 #            why it exists.
@@ -91,17 +91,16 @@ on:
 permissions:
   contents: read
 
-# One pin. 1.4.5 is what app-with-ai-tanstack itself requires (`engines.bun`
+# One pin. 1.5.0 is what app-with-ai-tanstack itself requires (`engines.bun`
 # in every one of its manifests, the generator that ships both CLIs included)
 # and what the Dockerfiles the `appwithai` CLI generates run on; all four
-# repositories moved to it together. The `appwithai-wasm` CLI used to be checked
-# on a second pin, 1.3.11; upstream dropped 1.3 when it moved to 1.4, so that job
-# was proving the CLI on a runtime its own package no longer supports. `check-clis.ts`
-# prints the bun each result came from.
+# repositories moved to it together. The `appwithai-wasm` CLI is checked on the
+# same pin as everything else; there is no second one. `check-clis.ts` prints the
+# bun each result came from.
 #
 # Moving it forward is a deliberate step, taken by running the checks.
 env:
-  BUN_VERSION: "1.4.5"
+  BUN_VERSION: "1.5.0"
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}

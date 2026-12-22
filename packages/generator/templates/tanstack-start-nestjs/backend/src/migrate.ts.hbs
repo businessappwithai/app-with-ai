@@ -59,22 +59,18 @@ function buildPool() {
  */
 const ALLOW_DRIFT = process.env.MIGRATIONS_ALLOW_DRIFT === 'true';
 
+/*
+ * Neither statement fails because the table or column is already there, so an error from
+ * either is a real one — a lost connection, a missing privilege — and stops the run.
+ */
 async function ensureMigrationTable(db: Kysely<any>) {
-  try {
-    await sql`CREATE TABLE IF NOT EXISTS _migrations (
-      id SERIAL PRIMARY KEY,
-      name VARCHAR(255) NOT NULL UNIQUE,
-      executed_at TIMESTAMP NOT NULL DEFAULT NOW()
-    )`.execute(db);
-  } catch (e) {
-    // Table might already exist
-  }
+  await sql`CREATE TABLE IF NOT EXISTS _migrations (
+    id SERIAL PRIMARY KEY,
+    name VARCHAR(255) NOT NULL UNIQUE,
+    executed_at TIMESTAMP NOT NULL DEFAULT NOW()
+  )`.execute(db);
   // Added after the fact, so databases created by an earlier version get it too.
-  try {
-    await sql`ALTER TABLE _migrations ADD COLUMN IF NOT EXISTS checksum VARCHAR(64)`.execute(db);
-  } catch (e) {
-    // Older servers without IF NOT EXISTS support: drift checking is skipped.
-  }
+  await sql`ALTER TABLE _migrations ADD COLUMN IF NOT EXISTS checksum VARCHAR(64)`.execute(db);
 }
 
 /** Migrations already applied, mapped to the checksum recorded at the time. */
@@ -108,24 +104,20 @@ function checksumOf(filePath: string): string {
   return createHash('sha256').update(normalized).digest('hex');
 }
 
+/*
+ * A migration already recorded is updated in place, so this cannot fail on a duplicate. If it
+ * fails at all the run stops: a migration that ran and is not recorded would run again.
+ */
 async function markMigrationDone(db: Kysely<any>, name: string, checksum: string) {
-  try {
-    await sql`
-      INSERT INTO _migrations (name, checksum) VALUES (${name}, ${checksum})
-      ON CONFLICT (name) DO UPDATE SET checksum = EXCLUDED.checksum
-    `.execute(db);
-  } catch (e) {
-    // Already recorded
-  }
+  await sql`
+    INSERT INTO _migrations (name, checksum) VALUES (${name}, ${checksum})
+    ON CONFLICT (name) DO UPDATE SET checksum = EXCLUDED.checksum
+  `.execute(db);
 }
 
 /** Record a checksum for a migration that ran before checksums existed. */
 async function backfillChecksum(db: Kysely<any>, name: string, checksum: string) {
-  try {
-    await sql`UPDATE _migrations SET checksum = ${checksum} WHERE name = ${name}`.execute(db);
-  } catch (e) {
-    // Non-fatal: drift checking simply stays off for this row.
-  }
+  await sql`UPDATE _migrations SET checksum = ${checksum} WHERE name = ${name}`.execute(db);
 }
 
 async function runMigrations(db: Kysely<any>) {

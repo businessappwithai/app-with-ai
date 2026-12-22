@@ -111,7 +111,6 @@ export function NlQueryContent() {
   const [historySearchInput, setHistorySearchInput] = useState("");
 
   const [resultView, setResultView] = useState<"table" | "chart">("table");
-  const [sqlOffset, setSqlOffset] = useState(0);
 
   const [drillRow, setDrillRow] = useState<Record<string, unknown> | null>(null);
   const [drillEntity, setDrillEntity] = useState<MetadataEntityWithFields | null>(null);
@@ -150,7 +149,7 @@ export function NlQueryContent() {
     includeFields: true,
     activeOnly: true,
   });
-  const dsEntities = (dsEntitiesData?.data?.entities ?? []) as MetadataEntityWithFields[];
+  const dsEntities = useMemo(() => dsEntitiesData?.data?.entities ?? [], [dsEntitiesData]);
 
   const colTableMap = useMemo(() => parseColumnTableMap(generatedSql ?? ""), [generatedSql]);
 
@@ -286,7 +285,6 @@ export function NlQueryContent() {
             typeof mapping.y === "string" ? mapping.y : Array.isArray(mapping.y) ? mapping.y[0] : ""
           );
           setResultView("table");
-          setSqlOffset(0);
           toast.success(`Query re-executed: ${totalRows} rows in ${execTime}ms`);
         } else if (pipelineResult?.error) {
           toast.error(pipelineResult.error);
@@ -316,7 +314,6 @@ export function NlQueryContent() {
   );
 
   const handlePageChange = (offset: number) => {
-    setSqlOffset(offset);
     if (generatedSql) {
       executeSQLFn(generatedSql, offset)
         .then((data) => {
@@ -554,7 +551,6 @@ export function NlQueryContent() {
             typeof mapping.y === "string" ? mapping.y : Array.isArray(mapping.y) ? mapping.y[0] : ""
           );
           setResultView("table");
-          setSqlOffset(0);
           const preview = rows.slice(0, 10);
 
           // Auto-store successful query in RAG for future similarity matching

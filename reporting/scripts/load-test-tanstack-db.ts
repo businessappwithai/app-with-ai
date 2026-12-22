@@ -25,7 +25,10 @@ interface TestResult {
 const results: TestResult[] = [];
 
 // Simulate TanStack DB operations
-async function simulateCollectionUpdate(id: string, value: Record<string, unknown>): Promise<void> {
+async function simulateCollectionUpdate(
+  _id: string,
+  _value: Record<string, unknown>
+): Promise<void> {
   return new Promise((resolve) => {
     // Simulate async operation (db write, sync, etc)
     setTimeout(() => {

@@ -33,7 +33,6 @@
 import { validateQueryAccess } from "@/lib/permissions/query-access-validator";
 import { isReadOnlyQuery } from "@/lib/sql/validator";
 import type { SessionUser } from "@/lib/auth/session";
-import type { User } from "@/types/database";
 
 export interface QueryRunRefusal {
   status: 403;
@@ -73,7 +72,7 @@ export async function decideQueryRun(
     };
   }
 
-  const access = await validateQueryAccess(user as unknown as User, sqlContent, dataSourceId);
+  const access = await validateQueryAccess(user, sqlContent, dataSourceId);
   if (!access.allowed) {
     return {
       ok: false,

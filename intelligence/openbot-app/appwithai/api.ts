@@ -65,7 +65,10 @@ export async function decide(id: string, verb: "confirm" | "decline"): Promise<D
       body: "{}",
     });
     const body = (await response.json().catch(() => ({}))) as { message?: string; error?: string };
-    return { ok: response.ok, message: body.message ?? body.error ?? (response.ok ? "Done." : "Refused.") };
+    return {
+      ok: response.ok,
+      message: body.message ?? body.error ?? (response.ok ? "Done." : "Refused."),
+    };
   } catch {
     return { ok: false, message: "The assistant could not be reached." };
   }

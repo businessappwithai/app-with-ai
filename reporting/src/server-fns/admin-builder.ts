@@ -6,6 +6,7 @@ import { z } from "zod";
 import { requireAuth } from "@/lib/auth/middleware";
 import { getDb } from "@/lib/db/config";
 import { getConnection } from "@/lib/db/connection-manager";
+import { executeWithTimeout } from "@/lib/db/query-timeout";
 import { formatGraphContext, getGraphContext } from "@/lib/graph/rag";
 import { isDenied, translateNLToSQLViaLlama } from "@/lib/nlquery/llama-translator";
 import { isMastraAvailable, translateNLToSQLViaMastra } from "@/lib/nlquery/mastra-connector";
@@ -18,6 +19,9 @@ import { logAudit } from "@/lib/security/audit";
 // from there broke the production build at rollup time.
 import { isLlamaReasoningAvailable } from "@/lib/voice/llama-client";
 import type { DataSource, ResultRow } from "@/types/database";
+
+/** How long a builder preview may run before the database stops it. */
+const PREVIEW_TIMEOUT_MS = 30_000;
 
 // ---------------------------------------------------------------------------
 // Shared helper: resolve NL description to SQL via available backends
@@ -100,13 +104,16 @@ export const nlBuildPreview = createServerFn({ method: "POST" })
     // Execute preview (first 20 rows)
     try {
       const conn = await getConnection(ds);
-      // external DB
-      const result = await (conn as any).executeQuery({
-        sql: `${sql.trimEnd().replace(/;$/, "")} LIMIT 20`,
-        parameters: [],
-      });
-      const rows = (result.rows ?? []) as ResultRow[];
-      const columns = rows.length > 0 ? Object.keys(rows[0]) : [];
+      // The generated statement is the inner query, so a LIMIT or ORDER BY of its own still holds.
+      const preview = `SELECT * FROM (${sql.trim().replace(/;\s*$/, "")}) AS _preview LIMIT 20`;
+      const result = await executeWithTimeout<ResultRow>(
+        conn,
+        ds.client_type,
+        preview,
+        PREVIEW_TIMEOUT_MS
+      );
+      const rows = result.rows;
+      const columns = rows[0] ? Object.keys(rows[0]) : [];
 
       await logAudit({
         userId: session.user.id,
@@ -150,7 +157,7 @@ export const nlSaveReport = createServerFn({ method: "POST" })
     const now = new Date().toISOString();
 
     // bootstrapped schema varies between MariaDB/PG
-    await (db as any)
+    await db
       .insertInto("saved_queries")
       .values({
         id: savedQueryId,
@@ -218,7 +225,7 @@ export const nlSaveChart = createServerFn({ method: "POST" })
     const now = new Date().toISOString();
 
     // bootstrapped schema varies between MariaDB/PG
-    await (db as any)
+    await db
       .insertInto("saved_queries")
       .values({
         id: savedQueryId,

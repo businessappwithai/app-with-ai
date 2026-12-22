@@ -16,7 +16,11 @@ import { describe, expect, it } from "vitest";
 
 const read = (path: string) =>
   readFileSync(
-    join(import.meta.dirname, "../../../templates/tanstack-start-nestjs/backend/src/modules/bus", path),
+    join(
+      import.meta.dirname,
+      "../../../templates/tanstack-start-nestjs/backend/src/modules/bus",
+      path
+    ),
     "utf8"
   );
 

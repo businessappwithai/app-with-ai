@@ -25,7 +25,11 @@ export const PAGE_HEADERS = {
 export function inlineScriptHashes(html: string): string[] {
   const hashes: string[] = [];
   for (const match of html.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/g)) {
-    hashes.push(`'sha256-${createHash("sha256").update(match[1] ?? "").digest("base64")}'`);
+    hashes.push(
+      `'sha256-${createHash("sha256")
+        .update(match[1] ?? "")
+        .digest("base64")}'`
+    );
   }
   return hashes;
 }
@@ -51,14 +55,21 @@ export function createClientServer(clientDir: string) {
         return new Response("Not found", { status: 404, headers: { "cache-control": "no-store" } });
       }
       return new Response(Bun.file(file), {
-        headers: { "cache-control": "public, max-age=31536000, immutable", "x-content-type-options": "nosniff" },
+        headers: {
+          "cache-control": "public, max-age=31536000, immutable",
+          "x-content-type-options": "nosniff",
+        },
       });
     }
     const index = join(clientDir, "index.html");
     if (!existsSync(index)) return new Response("The client has not been built.", { status: 503 });
     const html = readFileSync(index, "utf8");
     return new Response(html, {
-      headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", ...pageHeaders(html) },
+      headers: {
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        ...pageHeaders(html),
+      },
     });
   };
 }

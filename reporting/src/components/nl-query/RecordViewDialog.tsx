@@ -81,7 +81,7 @@ function FieldValue({ value, dataType }: { value: unknown; dataType: string }) {
 export function RecordViewDialog({
   open,
   onClose,
-  dataSourceId,
+  dataSourceId: _dataSourceId,
   entityId,
   record,
   entityMeta: entityMetaProp,

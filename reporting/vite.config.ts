@@ -1,7 +1,7 @@
-import { defineConfig, loadEnv } from 'vite'
-import { tanstackStart } from '@tanstack/react-start/plugin/vite'
-import viteReact from '@vitejs/plugin-react'
-import path from 'path'
+import { defineConfig, loadEnv } from "vite";
+import { tanstackStart } from "@tanstack/react-start/plugin/vite";
+import viteReact from "@vitejs/plugin-react";
+import path from "path";
 
 // The feature flags in src/lib/feature-flags.ts read `process.env.NEXT_PUBLIC_*` in code that
 // also runs in the browser, and Vite does not put process.env in the client bundle. The flags
@@ -13,50 +13,47 @@ import path from 'path'
 // needs them as build arguments. Only the flags are substituted: other NEXT_PUBLIC_ variables
 // are read by the server at run time and must stay that way.
 const FEATURE_FLAGS = [
-  'NEXT_PUBLIC_WASM_ENABLED',
-  'NEXT_PUBLIC_ECHARTS_ENABLED',
-  'NEXT_PUBLIC_CROSSFILTER_ENABLED',
-  'NEXT_PUBLIC_OFFLINE_ENABLED',
-  'NEXT_PUBLIC_PROGRESSIVE_ENABLED',
-]
+  "NEXT_PUBLIC_WASM_ENABLED",
+  "NEXT_PUBLIC_ECHARTS_ENABLED",
+  "NEXT_PUBLIC_CROSSFILTER_ENABLED",
+  "NEXT_PUBLIC_OFFLINE_ENABLED",
+  "NEXT_PUBLIC_PROGRESSIVE_ENABLED",
+];
 
 const featureFlagDefines = (mode: string): Record<string, string> => {
-  const fromFiles = loadEnv(mode, process.cwd(), 'NEXT_PUBLIC_')
+  const fromFiles = loadEnv(mode, process.cwd(), "NEXT_PUBLIC_");
   return Object.fromEntries(
     FEATURE_FLAGS.map((name) => [
       `process.env.${name}`,
-      JSON.stringify(process.env[name] ?? fromFiles[name] ?? ''),
+      JSON.stringify(process.env[name] ?? fromFiles[name] ?? ""),
     ])
-  )
-}
+  );
+};
 
 export default defineConfig(({ mode }) => ({
   define: featureFlagDefines(mode),
-  plugins: [
-    tanstackStart(),
-    viteReact(),
-  ],
+  plugins: [tanstackStart(), viteReact()],
   resolve: {
     alias: {
-      '@': path.resolve(__dirname, './src'),
+      "@": path.resolve(__dirname, "./src"),
     },
-    dedupe: ['react', 'react-dom', 'react/jsx-runtime'],
+    dedupe: ["react", "react-dom", "react/jsx-runtime"],
   },
   optimizeDeps: {
-    include: ['react', 'react-dom'],
+    include: ["react", "react-dom"],
     // An optional driver, loaded with require() only when a data source names it, and not a
     // dependency of this package. Unresolvable, it failed Vite's dependency scan, and a failed scan
     // skips pre-bundling altogether: each page's dependencies were then found on its first visit,
     // Vite re-bundled and reloaded in the middle of it, and the page briefly ran two copies of React
     // ("Cannot read properties of null (reading 'useMemo')"). The NL query page opened from the chat
     // assistant hit it on every fresh dev server.
-    exclude: ['mssql'],
+    exclude: ["mssql"],
   },
   server: {
     port: 4050,
     headers: {
-      'Cross-Origin-Opener-Policy': 'same-origin',
-      'Cross-Origin-Embedder-Policy': 'require-corp',
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Cross-Origin-Embedder-Policy": "require-corp",
     },
   },
   build: {
@@ -68,14 +65,14 @@ export default defineConfig(({ mode }) => ({
         // fetched one then could keep the refused copy. A name of their own gives them new
         // URLs, so those entries are never asked for again; caching stays immutable.
         assetFileNames: (asset) =>
-          (asset.names ?? []).some((name) => name.endsWith('.wasm'))
-            ? 'assets/[name]-[hash].app.wasm'
-            : 'assets/[name]-[hash][extname]',
+          (asset.names ?? []).some((name) => name.endsWith(".wasm"))
+            ? "assets/[name]-[hash].app.wasm"
+            : "assets/[name]-[hash][extname]",
       },
     },
   },
   ssr: {
-    noExternal: ['@tanstack/react-router', '@tanstack/react-start', /^@radix-ui/],
+    noExternal: ["@tanstack/react-router", "@tanstack/react-start", /^@radix-ui/],
     // better-auth must NOT be bundled into the server build.
     //
     // It depends on zod ^4, this application on zod ^3, and both are installed
@@ -84,6 +81,6 @@ export default defineConfig(({ mode }) => ({
     // which fails at runtime on `z.looseObject is not a function` — a 500 on
     // every sign-in, from a build that succeeded and a typecheck that passed.
     // Leaving it external keeps the nested resolution that works.
-    external: ['better-auth'],
+    external: ["better-auth"],
   },
-}))
+}));

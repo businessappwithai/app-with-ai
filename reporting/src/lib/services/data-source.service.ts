@@ -1,6 +1,8 @@
 import { randomUUID } from "node:crypto";
 import type { DatabaseClientType } from "@/types/database";
+import type { Updateable } from "kysely";
 import { getDb } from "@/lib/db/config";
+import type { DataSourcesTable } from "@/lib/db/kysely-db";
 import { encrypt, decrypt } from "@/lib/security/encryption";
 import { logAudit } from "@/lib/security/audit";
 import type { DataSource } from "@/types/database";
@@ -25,7 +27,9 @@ function parsePostgresConnectionString(connStr: string): Record<string, unknown>
       connectionString: connStr,
     };
   } catch (error) {
-    throw new Error(`Invalid PostgreSQL connection string: ${(error as Error).message}`);
+    throw new Error(`Invalid PostgreSQL connection string: ${(error as Error).message}`, {
+      cause: error,
+    });
   }
 }
 
@@ -70,20 +74,10 @@ export class DataSourceService {
   }): Promise<Omit<DataSource, "connection_config">[]> {
     const db = getDb();
     let query = db.selectFrom("data_sources").selectAll().where("is_deleted", "=", false);
+    if (options?.inspectedOnly) query = query.where("is_inspected", "=", true);
 
-    if (options?.inspectedOnly) {
-      try {
-        // is_inspected not in generated Kysely types
-        query = (query as any).where("is_inspected", "=", true);
-      } catch (err) {
-        getLogger("datasource").event("datasource.service.failed", { what: "Error filtering by is_inspected", err: err });
-        // If error, just return all data sources (fall back)
-      }
-    }
-
-    const dataSources = await (query as any).orderBy("name", "asc").execute();
-    // returning runtime shape
-    return (dataSources as any[]).map(({ connection_config: _cc, ...rest }) => rest);
+    const dataSources = await query.orderBy("name", "asc").execute();
+    return dataSources.map(({ connection_config: _cc, ...rest }) => rest);
   }
 
   static async getById(id: string, includeConfig = false): Promise<DataSourceOutput | null> {
@@ -114,7 +108,10 @@ export class DataSourceService {
       try {
         result.connection_config = JSON.parse(decrypt(dataSource.connection_config));
       } catch (e) {
-        getLogger("datasource").event("datasource.service.failed", { what: "Failed to decrypt connection config", err: e });
+        getLogger("datasource").event("datasource.service.failed", {
+          what: "Failed to decrypt connection config",
+          err: e,
+        });
       }
     }
 
@@ -179,7 +176,10 @@ export class DataSourceService {
       resourceId: id,
       details: { name, clientType },
     }).catch((err) => {
-      getLogger("datasource").event("datasource.service.failed", { what: "Audit log error", err: err });
+      getLogger("datasource").event("datasource.service.failed", {
+        what: "Audit log error",
+        err: err,
+      });
     });
 
     const created = await this.getById(id);
@@ -208,7 +208,7 @@ export class DataSourceService {
       throw new Error("Data source not found");
     }
 
-    const updateData: Record<string, any> = {
+    const updateData: Updateable<DataSourcesTable> = {
       updated_at: new Date().toISOString(),
     };
 
@@ -256,7 +256,10 @@ export class DataSourceService {
       resourceId: id,
       details: { fields: Object.keys(updateData).filter((k) => k !== "updated_at") },
     }).catch((err) => {
-      getLogger("datasource").event("datasource.service.failed", { what: "Audit log error", err: err });
+      getLogger("datasource").event("datasource.service.failed", {
+        what: "Audit log error",
+        err: err,
+      });
     });
 
     const updated = await this.getById(id);
@@ -301,7 +304,10 @@ export class DataSourceService {
       resourceId: id,
       details: { operation: "soft_delete" },
     }).catch((err) => {
-      getLogger("datasource").event("datasource.service.failed", { what: "Audit log error", err: err });
+      getLogger("datasource").event("datasource.service.failed", {
+        what: "Audit log error",
+        err: err,
+      });
     });
   }
 

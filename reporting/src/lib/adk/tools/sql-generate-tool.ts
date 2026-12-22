@@ -60,7 +60,7 @@ export async function executeSqlGenerate(
     });
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
-    throw new Error(`Mastra NL-to-SQL request failed: ${message}`);
+    throw new Error(`Mastra NL-to-SQL request failed: ${message}`, { cause: err });
   }
 
   if (!response.ok) {
@@ -71,7 +71,7 @@ export async function executeSqlGenerate(
   try {
     data = await response.json();
   } catch (err) {
-    throw new Error("Mastra NL-to-SQL returned non-JSON response");
+    throw new Error("Mastra NL-to-SQL returned non-JSON response", { cause: err });
   }
 
   const raw = data as {

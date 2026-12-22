@@ -64,7 +64,12 @@ export async function searchCatalog(
       .limit(limit)
       .execute();
     for (const row of rows) {
-      items.push({ kind, id: String(row.id), name: row.name, description: row.description ?? null });
+      items.push({
+        kind,
+        id: String(row.id),
+        name: row.name,
+        description: row.description ?? null,
+      });
     }
   }
   return { items };

@@ -11,7 +11,11 @@ function CreateMonitoringPage() {
   const navigate = useNavigate();
 
   function handleSuccess(result: { ruleId: string; nextRunAt?: string }) {
-    toast.success("Monitoring rule created successfully!");
+    toast.success(
+      result.nextRunAt
+        ? `Monitoring rule created. First run: ${new Date(result.nextRunAt).toLocaleString()}.`
+        : "Monitoring rule created."
+    );
     navigate({ to: "/monitoring" });
   }
 

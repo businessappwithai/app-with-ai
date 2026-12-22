@@ -50,6 +50,13 @@ export interface FieldMeta {
   maxValue?: number;
   /** A floor: `%%field … min:`, which the API refuses anything below. */
   minValue?: number;
+  /**
+   * `%%field … updatable: false`: set when the record is created and never changed
+   * after. The API refuses an update that changes it (400 "is not updateable") and
+   * accepts it sent back unchanged, so a suite fills it on create and never picks it
+   * as the column an update edits.
+   */
+  updatable?: false;
 }
 
 export interface EntityMeta {
@@ -165,6 +172,9 @@ export const entities: EntityMeta[] = [
 {{#unless (eq maxValue undefined)}}
         maxValue: {{maxValue}},
 {{/unless}}
+{{#if (eq updatable false)}}
+        updatable: false,
+{{/if}}
       },
 {{/each}}
     ],
@@ -288,6 +298,9 @@ export function firstTextField(entity: EntityMeta): FieldMeta | undefined {
     (f) =>
       (f.type === "string" || f.type === "text") &&
       !(f.enumValues && f.enumValues.length > 0) &&
+      // Suites stamp markers into this column on update too, and the model fixes a
+      // non-updatable one at create: `PATIENT.medical_record_number updatable: false`.
+      f.updatable !== false &&
       // A transform rule rewrites this column after the write, so a value stored
       // here is not the value read back.
       !overwritten.has(f.name)
@@ -366,7 +379,8 @@ export function firstUnruledNumericField(entity: EntityMeta): FieldMeta | undefi
   // outside its range: `AssayRun.z_prime max: 1` answered 400 to the 7 a suite pins.
   const bounded = (f: FieldMeta) => f.minValue !== undefined || f.maxValue !== undefined;
   return numericFields(entity).find(
-    (f) => !ruled.has(f.name) && !overwritten.has(f.name) && !bounded(f)
+    (f) =>
+      !ruled.has(f.name) && !overwritten.has(f.name) && !bounded(f) && f.updatable !== false
   );
 }
 

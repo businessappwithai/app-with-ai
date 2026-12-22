@@ -48,23 +48,40 @@ export interface AssistantConfig {
   /** The generated application's `assistant-skills/` folder, mounted read-only; null when there is none. */
   skillsDir: string | null;
   /** Requests per minute: by signed-in person, and by address when there is no session. 0 = off. */
-  rateLimits: { perUser: number; perAddress: number; modelPerUser: number; interfacePerUser: number };
+  rateLimits: {
+    perUser: number;
+    perAddress: number;
+    modelPerUser: number;
+    interfacePerUser: number;
+  };
   /**
    * The Buzz relay that keeps threads, finished runs and memory (intelligence.md). Null when it is
    * not configured, and the assistant keeps them in memory instead. All four are required together:
    * a partial set is refused rather than read as "not configured".
    */
-  buzz: { relayUrl: string; operatorSecret: string; botSecret: string; keyEncryptionKey: string } | null;
+  buzz: {
+    relayUrl: string;
+    operatorSecret: string;
+    botSecret: string;
+    keyEncryptionKey: string;
+  } | null;
 }
 
 function buzzSettings(env: Record<string, string | undefined>): AssistantConfig["buzz"] {
-  const names = ["BUZZ_RELAY_URL", "BUZZ_OPERATOR_SECRET", "BUZZ_BOT_SECRET", "KEY_ENCRYPTION_KEY"] as const;
+  const names = [
+    "BUZZ_RELAY_URL",
+    "BUZZ_OPERATOR_SECRET",
+    "BUZZ_BOT_SECRET",
+    "KEY_ENCRYPTION_KEY",
+  ] as const;
   const values = names.map((name) => env[name]?.trim() || "");
   if (values.every((value) => value === "")) return null;
   const missing = names.filter((_, index) => values[index] === "");
-  if (missing.length > 0) throw new Error(`Buzz is partly configured: ${missing.join(", ")} missing`);
+  if (missing.length > 0)
+    throw new Error(`Buzz is partly configured: ${missing.join(", ")} missing`);
   for (const name of ["BUZZ_OPERATOR_SECRET", "BUZZ_BOT_SECRET"] as const) {
-    if (!/^[0-9a-f]{64}$/.test(env[name]!.trim())) throw new Error(`${name} must be 64 lowercase hex characters`);
+    if (!/^[0-9a-f]{64}$/.test(env[name]!.trim()))
+      throw new Error(`${name} must be 64 lowercase hex characters`);
   }
   return {
     relayUrl: trimSlash(values[0]!),
@@ -82,7 +99,11 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     appBasePath: trimSlash(env.APP_BASE_PATH ?? "/app"),
     reportUrl: trimSlash(env.REPORT_URL ?? "http://127.0.0.1:3000"),
     reportBasePath: trimSlash(env.REPORT_BASE_PATH ?? "/report"),
-    bridgeSecret: required(env, "CHAT_BRIDGE_SECRET", "dev-only-chat-bridge-secret-change-me-32chars"),
+    bridgeSecret: required(
+      env,
+      "CHAT_BRIDGE_SECRET",
+      "dev-only-chat-bridge-secret-change-me-32chars"
+    ),
     publicOrigin: trimSlash(env.PUBLIC_ORIGIN ?? "http://localhost"),
     databaseUrl: env.CHAT_DATABASE_URL ?? null,
     ai: {

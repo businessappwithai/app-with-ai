@@ -76,7 +76,7 @@ export async function executeRulePersist(
   const now = new Date().toISOString().slice(0, 19).replace("T", " ");
 
   // 1. Saved query — the raw SQL backing this monitor
-  await (db as any)
+  await db
     .insertInto("saved_queries")
     .values({
       id: queryId,
@@ -92,7 +92,7 @@ export async function executeRulePersist(
     .execute();
 
   // 2. Report definition — wraps the saved query with display config
-  await (db as any)
+  await db
     .insertInto("report_definitions")
     .values({
       id: reportId,
@@ -111,7 +111,7 @@ export async function executeRulePersist(
     .execute();
 
   // 3. Job definition — scheduler entry that drives periodic evaluation
-  await (db as any)
+  await db
     .insertInto("job_definitions")
     .values({
       id: jobId,
@@ -126,7 +126,7 @@ export async function executeRulePersist(
     .execute();
 
   // 4. Monitoring rule — ties everything together with threshold + alert config
-  await (db as any)
+  await db
     .insertInto("monitoring_rules")
     .values({
       id: ruleId,

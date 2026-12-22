@@ -46,7 +46,6 @@ function physicalTableName(tableName: unknown): string {
   const name = String(tableName);
   return name.startsWith('bus_') ? name : `bus_${name}`;
 }
-import type { Kysely } from 'kysely';
 
 interface PaginationOptions {
   page?: number;
@@ -1833,7 +1832,7 @@ export class SysService {
     changes: Array<{ table_name: string; operation: string; granted: boolean }>,
   ): Promise<{ updated: number; modelUpdated: boolean }> {
     const toSlug = (name: string) =>
-      name.trim().toLowerCase().replace(/[\s\-]+/g, '_').replace(/[^a-z0-9_]/g, '');
+      name.trim().toLowerCase().replace(/[\s-]+/g, '_').replace(/[^a-z0-9_]/g, '');
     const roleSlug = toSlug(roleName);
     const { v4: uuidv4 } = await import('uuid');
     for (const change of changes) {

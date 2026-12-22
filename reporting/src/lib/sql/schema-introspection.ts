@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/no-unused-vars */
+import type { DynamicKysely } from "@/lib/db/dynamic-database";
 import { type Kysely, sql as kyselySql } from "kysely";
 import type {
   ColumnSchema,
@@ -8,14 +9,10 @@ import type {
   TableInfo,
   ViewInfo,
 } from "@/types/api";
-import {
-  markUniqueColumns,
-  parseMySqlEnum,
-  parsePostgresCheckValues,
-} from "./introspect-details";
+import { markUniqueColumns, parseMySqlEnum, parsePostgresCheckValues } from "./introspect-details";
 
 // external data source connections have unknown schema
-type AnyKysely = Kysely<any>;
+type AnyKysely = DynamicKysely;
 
 interface IntrospectionResult {
   schema: SchemaInfo;
@@ -64,22 +61,26 @@ async function introspectPostgres(
   _addLog: (msg: string) => void
 ): Promise<SchemaInfo> {
   const { rows: tables } = await kyselySql
-    .raw(`
+    .raw(
+      `
     SELECT table_name, table_schema
     FROM information_schema.tables
     WHERE table_schema NOT IN ('information_schema', 'pg_catalog')
     AND table_type = 'BASE TABLE'
     ORDER BY table_name
-  `)
+  `
+    )
     .execute(connection);
 
   const { rows: views } = await kyselySql
-    .raw(`
+    .raw(
+      `
     SELECT table_name, table_schema, view_definition
     FROM information_schema.views
     WHERE table_schema NOT IN ('information_schema', 'pg_catalog')
     ORDER BY table_name
-  `)
+  `
+    )
     .execute(connection);
 
   const tableInfos: TableInfo[] = await Promise.all(
@@ -312,20 +313,24 @@ async function introspectMySQL(
   _addLog: (msg: string) => void
 ): Promise<SchemaInfo> {
   const { rows: tables } = await kyselySql
-    .raw(`
+    .raw(
+      `
     SELECT table_name
     FROM information_schema.tables
     WHERE table_schema = DATABASE()
     AND table_type = 'BASE TABLE'
-  `)
+  `
+    )
     .execute(connection);
 
   const { rows: views } = await kyselySql
-    .raw(`
+    .raw(
+      `
     SELECT table_name, view_definition
     FROM information_schema.views
     WHERE table_schema = DATABASE()
-  `)
+  `
+    )
     .execute(connection);
 
   const tableInfos: TableInfo[] = await Promise.all(
@@ -425,20 +430,24 @@ async function introspectSQLite(
   }
 
   const { rows: tableRows } = await kyselySql
-    .raw(`
+    .raw(
+      `
     SELECT name FROM sqlite_master
     WHERE type = 'table'
     AND name NOT LIKE 'sqlite_%'
     ORDER BY name
-  `)
+  `
+    )
     .execute(connection);
 
   const { rows: viewRows } = await kyselySql
-    .raw(`
+    .raw(
+      `
     SELECT name, sql FROM sqlite_master
     WHERE type = 'view'
     ORDER BY name
-  `)
+  `
+    )
     .execute(connection);
 
   const tableList = tableRows as Array<{ name: string }>;
@@ -498,20 +507,24 @@ async function introspectMSSQL(
   _addLog: (msg: string) => void
 ): Promise<SchemaInfo> {
   const { rows: tables } = await kyselySql
-    .raw(`
+    .raw(
+      `
     SELECT table_name, table_schema
     FROM information_schema.tables
     WHERE table_type = 'BASE TABLE'
     ORDER BY table_name
-  `)
+  `
+    )
     .execute(connection);
 
   const { rows: views } = await kyselySql
-    .raw(`
+    .raw(
+      `
     SELECT table_name, table_schema, view_definition
     FROM information_schema.views
     ORDER BY table_name
-  `)
+  `
+    )
     .execute(connection);
 
   const tableInfos: TableInfo[] = await Promise.all(

@@ -208,7 +208,7 @@ export class WorkflowService {
         .execute();
     } catch (err: any) {
       if (options.throwOnError) {
-        throw new Error(`Could not load workflow definitions for ${entityName}: ${err?.message ?? err}`);
+        throw new Error(`Could not load workflow definitions for ${entityName}: ${err?.message ?? err}`, { cause: err });
       }
       this.log.event('workflow.definition.unavailable', {
         workflow: null,
@@ -359,7 +359,7 @@ export class WorkflowService {
         .executeTakeFirst();
     } catch (err: any) {
       if (options.throwOnError) {
-        throw new Error(`Could not load workflow "${workflowName}": ${err?.message ?? err}`);
+        throw new Error(`Could not load workflow "${workflowName}": ${err?.message ?? err}`, { cause: err });
       }
       this.log.event('workflow.definition.unavailable', {
         workflow: workflowName,
@@ -431,7 +431,7 @@ export class WorkflowService {
         err,
       });
       if (options.throwOnError) {
-        throw new Error(`Workflow "${workflowName}" failed: ${err?.message ?? err}`);
+        throw new Error(`Workflow "${workflowName}" failed: ${err?.message ?? err}`, { cause: err });
       }
       if (runId) {
         await db

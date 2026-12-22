@@ -22,7 +22,13 @@ import type { MemoryStore } from "../interface/types";
 import { indexFor, NO_SKILLS, type Skills } from "./skills";
 import type { AssistantConfig } from "./config";
 import { type EntityInfo, isSafeId, isSafeName, type Person, ProductError } from "./products";
-import { type Clients, NotAvailable, reportPageKeys, reportPageTitle, resolveIntent } from "./registry";
+import {
+  type Clients,
+  NotAvailable,
+  reportPageKeys,
+  reportPageTitle,
+  resolveIntent,
+} from "./registry";
 import type { Intent } from "./tickets";
 
 export interface ToolContext {
@@ -104,10 +110,13 @@ export function buildTools(ctx: ToolContext) {
   const run = async <T>(tool: string, target: string, body: () => Promise<T>) => {
     try {
       const result = await body();
-      await audit.record({ user: person.email, tool, target, outcome: "ok" }).catch(() => undefined);
+      await audit
+        .record({ user: person.email, tool, target, outcome: "ok" })
+        .catch(() => undefined);
       return result;
     } catch (error) {
-      const refused = error instanceof NotAvailable || (error instanceof ProductError && error.status < 500);
+      const refused =
+        error instanceof NotAvailable || (error instanceof ProductError && error.status < 500);
       await audit
         .record({ user: person.email, tool, target, outcome: refused ? "refused" : "error" })
         .catch(() => undefined);
@@ -117,10 +126,14 @@ export function buildTools(ctx: ToolContext) {
 
   /** Prove the intent resolves for this person, then hand it to the chat to open. */
   const open = (tool: string, intent: Intent) =>
-    run(tool, `${intent.product}:${intent.kind}:${intent.object}${intent.id ? `:${intent.id}` : ""}`, async () => {
-      await resolveIntent(config, clients, intent);
-      return { available: true, opened: intent };
-    });
+    run(
+      tool,
+      `${intent.product}:${intent.kind}:${intent.object}${intent.id ? `:${intent.id}` : ""}`,
+      async () => {
+        await resolveIntent(config, clients, intent);
+        return { available: true, opened: intent };
+      }
+    );
 
   return [
     defineTool({
@@ -130,7 +143,10 @@ export function buildTools(ctx: ToolContext) {
       parameters: z.object({}),
       execute: async () =>
         run("find_pages", "*", async () => {
-          const [entities, admin] = await Promise.all([clients.app.entities(), clients.app.adminPages()]);
+          const [entities, admin] = await Promise.all([
+            clients.app.entities(),
+            clients.app.adminPages(),
+          ]);
           return untrusted({
             recordTypes: entities.map((entity) => ({
               object: entity.table,
@@ -138,7 +154,10 @@ export function buildTools(ctx: ToolContext) {
               about: entity.description,
             })),
             adminPages: admin.map((page) => ({ object: page.route, label: page.label })),
-            reportingPages: reportPageKeys().map((key) => ({ object: key, label: reportPageTitle(key) })),
+            reportingPages: reportPageKeys().map((key) => ({
+              object: key,
+              label: reportPageTitle(key),
+            })),
           });
         }),
     }),
@@ -190,7 +209,10 @@ export function buildTools(ctx: ToolContext) {
             const batch = await Promise.all(
               scope.slice(i, i + 6).map(async (entity) => {
                 try {
-                  const { rows } = await clients.app.list(entity.table, { search: query, limit: 5 });
+                  const { rows } = await clients.app.list(entity.table, {
+                    search: query,
+                    limit: 5,
+                  });
                   return rows.map((row) => ({
                     recordType: entity.label,
                     object: entity.table,
@@ -226,12 +248,17 @@ export function buildTools(ctx: ToolContext) {
       name: "list_my_work",
       description:
         "List the records of one type that are waiting for this person to act on (records in a status they can move forward).",
-      parameters: z.object({ recordType: z.string().describe("A record type, e.g. 'opportunity'") }),
+      parameters: z.object({
+        recordType: z.string().describe("A record type, e.g. 'opportunity'"),
+      }),
       execute: async ({ recordType }) =>
         run("list_my_work", recordType, async () => {
           const entity = findEntity(await clients.app.entities(), recordType);
           if (!entity) throw new NotAvailable();
-          const { rows, total } = await clients.app.list(entity.table, { awaiting: true, limit: 20 });
+          const { rows, total } = await clients.app.list(entity.table, {
+            awaiting: true,
+            limit: 20,
+          });
           return untrusted({
             recordType: entity.label,
             total,
@@ -264,11 +291,16 @@ export function buildTools(ctx: ToolContext) {
         "Open the application's empty New form for a record type, inside the chat, for the person to fill in and save themselves. Use this when they want to add a record. `object` is the record type's table, as search_records or find_pages names it.",
       parameters: z.object({
         object: z.string(),
-        title: z.string().describe("What is being added, e.g. \"New account\""),
+        title: z.string().describe('What is being added, e.g. "New account"'),
       }),
       execute: async ({ object, title }) => {
         const entity = findEntity(await clients.app.entities().catch(() => []), object);
-        return open("open_new_record", { product: "app", kind: "new", object: entity?.table ?? object, title });
+        return open("open_new_record", {
+          product: "app",
+          kind: "new",
+          object: entity?.table ?? object,
+          title,
+        });
       },
     }),
 
@@ -348,13 +380,28 @@ export function buildTools(ctx: ToolContext) {
       execute: async ({ object, id, event, title }) =>
         run("propose_move", `${object}:${id}:${event}`, async () => {
           if (!isSafeName(object) || !isSafeId(id)) throw new NotAvailable();
-          const move = (await clients.app.actions(object, id)).find((candidate) => candidate.event === event);
+          const move = (await clients.app.actions(object, id)).find(
+            (candidate) => candidate.event === event
+          );
           if (!move) throw new NotAvailable();
           const version = Number((await clients.app.record(object, id))?.version);
           if (!Number.isInteger(version)) throw new NotAvailable();
-          const change: Change = { kind: "move", object, id, event, label: move.label, to: move.to, title, version };
+          const change: Change = {
+            kind: "move",
+            object,
+            id,
+            event,
+            label: move.label,
+            to: move.to,
+            title,
+            version,
+          };
           const proposal = actions.propose(person.email, change);
-          return { awaitingConfirmation: true, proposal: { id: proposal.id, summary: proposal.summary }, note: "Nothing has changed yet. Tell the person to confirm or decline the card." };
+          return {
+            awaitingConfirmation: true,
+            proposal: { id: proposal.id, summary: proposal.summary },
+            note: "Nothing has changed yet. Tell the person to confirm or decline the card.",
+          };
         }),
     }),
 
@@ -386,8 +433,19 @@ export function buildTools(ctx: ToolContext) {
           // Reading it proves the person may; its version is what the change will be held to.
           const version = Number((await clients.app.record(object, id))?.version);
           if (!Number.isInteger(version)) throw new NotAvailable();
-          const proposal = actions.propose(person.email, { kind: "update", object, id, changes: clean, title, version });
-          return { awaitingConfirmation: true, proposal: { id: proposal.id, summary: proposal.summary }, note: "Nothing has changed yet. Tell the person to confirm or decline the card." };
+          const proposal = actions.propose(person.email, {
+            kind: "update",
+            object,
+            id,
+            changes: clean,
+            title,
+            version,
+          });
+          return {
+            awaitingConfirmation: true,
+            proposal: { id: proposal.id, summary: proposal.summary },
+            note: "Nothing has changed yet. Tell the person to confirm or decline the card.",
+          };
         }),
     }),
 
@@ -396,7 +454,9 @@ export function buildTools(ctx: ToolContext) {
       description:
         "Propose creating a new record. This does NOT create it: the person sees a card and confirms it themselves. Call read_skill for the record type first, to learn its fields, and give every required one. Field values are plain text, numbers, true/false or null. If the record type has action buttons (its skill lists them), leave out its status: the record starts in its first one by itself. Any other status is an ordinary field: give it when it is required.",
       parameters: z.object({
-        object: z.string().describe("The record type's table, as search_records or find_pages names it"),
+        object: z
+          .string()
+          .describe("The record type's table, as search_records or find_pages names it"),
         title: z.string().describe("What a record of this type is called, in the singular"),
         fields: z.record(z.string(), z.union([z.string(), z.number(), z.boolean(), z.null()])),
       }),
@@ -408,8 +468,17 @@ export function buildTools(ctx: ToolContext) {
           // they may create one, with the same guard as its own form.
           const known = (await clients.app.entities()).some((entity) => entity.table === object);
           if (!known) throw new NotAvailable();
-          const proposal = actions.propose(person.email, { kind: "create", object, fields: clean, title: title.slice(0, 80) });
-          return { awaitingConfirmation: true, proposal: { id: proposal.id, summary: proposal.summary }, note: "Nothing has been created yet. Tell the person to confirm or decline the card." };
+          const proposal = actions.propose(person.email, {
+            kind: "create",
+            object,
+            fields: clean,
+            title: title.slice(0, 80),
+          });
+          return {
+            awaitingConfirmation: true,
+            proposal: { id: proposal.id, summary: proposal.summary },
+            note: "Nothing has been created yet. Tell the person to confirm or decline the card.",
+          };
         }),
     }),
     ...memoryTools(ctx),
@@ -429,7 +498,12 @@ function cleanFields(fields: Record<string, Scalar>): Record<string, Scalar> {
   if (entries.length === 0 || entries.length > 12) throw new NotAvailable();
   const clean: Record<string, Scalar> = {};
   for (const [field, value] of entries) {
-    if (!isSafeName(field) || ["id", "version", "doc_status"].includes(field) || field.endsWith("_by") || field.endsWith("_at")) {
+    if (
+      !isSafeName(field) ||
+      ["id", "version", "doc_status"].includes(field) ||
+      field.endsWith("_by") ||
+      field.endsWith("_at")
+    ) {
       throw new NotAvailable();
     }
     if (typeof value === "string" && value.length > 500) throw new NotAvailable();
@@ -448,7 +522,8 @@ function memoryTools(ctx: ToolContext) {
   const { memory, person, audit } = ctx;
   if (!memory) return [];
   const owner = person.email.toLowerCase();
-  const note = (tool: string, target: string) => audit.record({ user: person.email, tool, target, outcome: "ok" }).catch(() => undefined);
+  const note = (tool: string, target: string) =>
+    audit.record({ user: person.email, tool, target, outcome: "ok" }).catch(() => undefined);
   return [
     defineTool({
       name: "recall_memory",

@@ -47,12 +47,30 @@ describe("underBase", () => {
 
 describe("what of OpenBot is offered", () => {
   test("navigation keeps Memory only", () => {
-    const ids = ["memory", "bots", "agents", "routines", "skills", "connections", "settings", "admin", "teams"];
+    const ids = [
+      "memory",
+      "bots",
+      "agents",
+      "routines",
+      "skills",
+      "connections",
+      "settings",
+      "admin",
+      "teams",
+    ];
     expect(ids.filter((id) => inScopeNavigation({ id }))).toEqual(["memory"]);
   });
 
   test("a conversation's addresses are open, every other screen is not", () => {
-    for (const path of ["/", "", "/channel/new", "/channel/abc", "/start/abc", "/memory", "/onboarding"]) {
+    for (const path of [
+      "/",
+      "",
+      "/channel/new",
+      "/channel/abc",
+      "/start/abc",
+      "/memory",
+      "/onboarding",
+    ]) {
       expect(inScopePath(path)).toBe(true);
     }
     for (const path of [
@@ -74,7 +92,12 @@ describe("what of OpenBot is offered", () => {
   });
 
   test("the composer's attachment, voice, computer and Bot controls are hidden", () => {
-    for (const name of ["Attach a file", "Dictate a message", "Open Computer", "This conversation's Bot"]) {
+    for (const name of [
+      "Attach a file",
+      "Dictate a message",
+      "Open Computer",
+      "This conversation's Bot",
+    ]) {
       expect(CONTROLS_OUT_OF_SCOPE.some((selector) => selector.includes(name))).toBe(true);
     }
   });

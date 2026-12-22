@@ -133,7 +133,9 @@ function referenceTargets(
         (relationship.sourceEntity === entity.name && relationship.cardinality === "manyToOne")
     )
     .map((relationship) =>
-      relationship.targetEntity === entity.name ? relationship.sourceEntity : relationship.targetEntity
+      relationship.targetEntity === entity.name
+        ? relationship.sourceEntity
+        : relationship.targetEntity
     );
   const claimed = new Set(targets.values());
   const unclaimed = [...new Set(parents.filter((parent) => !claimed.has(parent)))];
@@ -163,7 +165,7 @@ export function renderSkills(model: ParsedModel, options: SkillsOptions): Record
   /* Reports are listed by name only: their ids exist on the reporting platform,
      which the assistant searches. A model the pack cannot be built from still
      gets its skills, without the reports. */
-  let pack: ReportingPack | null = null;
+  let pack: ReportingPack | null;
   try {
     pack = buildReportingPack(model, {
       projectName: options.name || "app",
@@ -207,7 +209,9 @@ export function renderSkills(model: ParsedModel, options: SkillsOptions): Record
       "",
       `# ${label}`,
       "",
-      entity.description ? text(entity.description) : "The model gives this record type no description.",
+      entity.description
+        ? text(entity.description)
+        : "The model gives this record type no description.",
       ""
     );
 
@@ -232,7 +236,10 @@ export function renderSkills(model: ParsedModel, options: SkillsOptions): Record
     /* The form, as the Application Dictionary lays it out. */
     lines.push("## The form");
     if (layout) {
-      lines.push(`Opened in the **${text(layout.window)}** window, on the **${text(layout.tab)}** tab.`, "");
+      lines.push(
+        `Opened in the **${text(layout.window)}** window, on the **${text(layout.tab)}** tab.`,
+        ""
+      );
       /* Sections in order; then, in a sectioned form, the fields no section
          places (the key, chiefly) under a heading of their own rather than
          dropped. */
@@ -267,7 +274,11 @@ export function renderSkills(model: ParsedModel, options: SkillsOptions): Record
             }
             if (attribute.isForeignKey) {
               const target = targets.get(attribute.name);
-              parts.push(target ? `points at ${title(target)}` : "points at another record (see Related records)");
+              parts.push(
+                target
+                  ? `points at ${title(target)}`
+                  : "points at another record (see Related records)"
+              );
             }
           }
           if (field.readOnly) parts.push("read only");
@@ -290,7 +301,8 @@ export function renderSkills(model: ParsedModel, options: SkillsOptions): Record
 
     /* Related records, so the assistant can go from one record to its neighbours. */
     const related = model.relationships.filter(
-      (relationship) => relationship.sourceEntity === entity.name || relationship.targetEntity === entity.name
+      (relationship) =>
+        relationship.sourceEntity === entity.name || relationship.targetEntity === entity.name
     );
     if (related.length > 0) {
       lines.push("## Related records");
@@ -309,7 +321,8 @@ export function renderSkills(model: ParsedModel, options: SkillsOptions): Record
     /* The lifecycle: the buttons a record offers, and who may press them. A move
        no `%%rbac` line names is open to anyone who may update the record. */
     const machines = model.workflows.filter(
-      (workflow) => workflow.entity === entity.name && workflow.transitions.some((t) => t.from !== "[*]")
+      (workflow) =>
+        workflow.entity === entity.name && workflow.transitions.some((t) => t.from !== "[*]")
     );
     const updaters = model.rbac.operations.find(
       (rule) => rule.entity === entity.name && rule.operation === "update"
@@ -324,7 +337,8 @@ export function renderSkills(model: ParsedModel, options: SkillsOptions): Record
         model.rbac.transitions
           .filter(
             (rule) =>
-              rule.entity === entity.name && rule.edges.some((edge) => edge.from === from && edge.to === to)
+              rule.entity === entity.name &&
+              rule.edges.some((edge) => edge.from === from && edge.to === to)
           )
           .flatMap((rule) => rule.roles)
       ),
@@ -333,7 +347,9 @@ export function renderSkills(model: ParsedModel, options: SkillsOptions): Record
       lines.push(`## Lifecycle — ${text(machine.name)}`);
       lines.push(
         `A record starts at ${code(machine.initial ?? "—")}${
-          machine.terminal.length ? ` and is final at ${machine.terminal.map((state) => code(state)).join(" or ")}` : ""
+          machine.terminal.length
+            ? ` and is final at ${machine.terminal.map((state) => code(state)).join(" or ")}`
+            : ""
         }. It moves only by its buttons: read the ones open to this person with ${code("get_record_actions")}, then propose one with ${code("propose_move")} — the person confirms it.`,
         "",
         "| From | Button | To | Who may press |",
@@ -364,8 +380,12 @@ export function renderSkills(model: ParsedModel, options: SkillsOptions): Record
     const rules = model.rules.filter((rule) => rule.entity === entity.name);
     if (rules.length > 0) {
       lines.push("## What can refuse a change");
-      for (const rule of rules) lines.push(`- Rule ${code(rule.name)}, on ${text(rule.event)} (${text(rule.operation)}).`);
-      lines.push("When a change is refused, report the application's own words; do not retry another way.", "");
+      for (const rule of rules)
+        lines.push(`- Rule ${code(rule.name)}, on ${text(rule.event)} (${text(rule.operation)}).`);
+      lines.push(
+        "When a change is refused, report the application's own words; do not retry another way.",
+        ""
+      );
     }
 
     lines.push("## Who may read it");

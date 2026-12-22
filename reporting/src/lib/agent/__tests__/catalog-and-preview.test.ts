@@ -30,7 +30,9 @@ describe("catalog.search", () => {
   });
 
   test("blank words search nothing", async () => {
-    expect(await searchCatalog({ actor: administrator }, { q: "   ", limit: 10 })).toEqual({ items: [] });
+    expect(await searchCatalog({ actor: administrator }, { q: "   ", limit: 10 })).toEqual({
+      items: [],
+    });
   });
 
   test("is not offered to an account that may view none of the kinds", () => {

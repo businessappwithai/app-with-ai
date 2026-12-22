@@ -42,32 +42,52 @@ smoke-test                 /app and /report answer, and the seeder finished
 
 ---
 
-## Bun 1.4.5, and only Bun 1.4.5
+## Bun 1.5.0, and only Bun 1.5.0
 
-**Every repository in this project uses Bun 1.4.5 and no other version** —
+**Every repository in this project uses Bun 1.5.0 and no other version** —
 `app-with-ai-tanstack`, `app-and-report-with-ai-tanstack`,
 `enterprise_reporting_tanstack` and `businessappwithai.github.io`. That is the
-rule for every runtime, install, build, test and type-check, in CI, in Docker
-images and locally. There are no exceptions: the WASM build and the
-`appwithai-wasm` CLI run on 1.4.5 too (the second 1.3.11 pin they used to have
-is gone).
+rule for every runtime, install, build, test, type-check, lint and format, in CI,
+in Docker images and locally. There are no exceptions: the WASM build and the
+`appwithai-wasm` CLI run on 1.5.0 too, with no second pin.
 
-- **Never use another Bun.** Not 1.3, not 1.4.0–1.4.3, not a newer release. Bun's
+- **Never use another Bun.** No older release and no newer one: 1.5.0 is mandatory. Bun's
   bundler output depends on the exact version, so a committed bundle built on
-  another one is byte-wrong for CI; and a Bun older than 1.4.3 has no type
-  checker behind `bun check` at all.
-- **The static check is `bun check`, and only `bun check`.** There is no linter
-  or formatter, and nothing runs `tsc` as the type checker.
-- **No `package.json` may have a script named `check`.** On 1.4.5 as on every
-  earlier Bun, `bun check` in a directory whose manifest has a `check` script runs
-  that script instead of the type checker, silently. This repository's aggregate
-  used to be called `check` — which is why `type-check` once had to `cd ..` to
-  reach the real checker. It is `check:all` now.
+  another one is byte-wrong for CI.
+- **The static checks are Bun's own: `bun check`, `bun lint` and `bun fmt`.**
+  `bun check` is the type checker (TypeScript 7.1 since 1.5); `bun lint` the
+  linter and `bun fmt` the formatter, both built into Bun 1.5. Their settings are
+  the `[lint]` and `[fmt]` sections of each project's `bunfig.toml`. No repository
+  carries Biome, ESLint, Prettier or any other linter or formatter as a
+  dependency, and none runs `tsc` as its static check.
+- **A `lint` script runs `bun lint --no-script --max-warnings=0`.** Every project
+  is at zero warnings — the root, `reporting/`, `intelligence/` and
+  `common/app_and_report/intelligence/` — and the ceiling stays at 0: a change that
+  adds a warning fixes it rather than raising the number. An error always fails.
+- **Formatting is held on what a change touches.** `format:check` is
+  `bun fmt --check --changed=origin/main` over the code files a branch changed,
+  so style converges file by file rather than in one commit that rewrites the
+  tree. `bun run format` fixes them.
+- **No `package.json` may have a script named `check`, `fmt` or `compile`, and a
+  script named `lint` must call `bun lint --no-script`.** Bun runs a package
+  script of the same name in place of its built-in command, silently. Measured in
+  the orchestrator: its `lint` (`bun check`) ran the whole `check` chain, which ran
+  `lint` again. Name an aggregate script `check:all`; `--no-script` runs the
+  built-in whatever the manifest holds.
 - **Never use npm, pnpm or yarn** as the package manager.
-- **Pin it exactly** wherever a version is stated: `BUN_VERSION: "1.4.5"` in CI,
-  `oven/bun:1.4.5` in Dockerfiles, `"bun": ">=1.4.5"` in `engines`, `1.4.5` in
-  `.bun-version`. Moving to a different Bun is one deliberate change made in all
-  four repositories together, never in one alone.
+- **Pin it exactly** wherever a version is stated: `BUN_VERSION: "1.5.0"` in CI,
+  `bun-version: 1.5.0` in a `setup-bun` step, `oven/bun:1.5.0` in Dockerfiles,
+  `"bun": ">=1.5.0"` in `engines`, `1.5.0` in `.bun-version`. Moving to a
+  different Bun is one deliberate change made in all four repositories together,
+  never in one alone.
+- **What 1.5 changed that this project depends on.** `Bun.build` and `bun build`
+  build for production by default (every bundle here now states
+  `process.env.NODE_ENV` as `"production"`); `Bun.serve()` is in production mode
+  unless `--hot` or `--watch`, and its 10-second idle timeout now runs before the
+  first request too, so every server that waits on a model sets
+  `idleTimeout: 255`; `--frozen-lockfile` names the dependency that moved; an
+  async `.resolves`, `.rejects` or `toThrow` in `bun test` must be awaited; and in
+  a script, `A=1 cmd` sets `A` for that one command.
 - **What a generated application runs on is a separate question.** The browser
   (WASM) application the generator writes is Bun-free by design — its overlay
   swaps bun for node — and that is about the *output*, not the toolchain that
@@ -77,7 +97,7 @@ is gone).
 CLI's job included) and `build-and-run.yml`, the `report` and `seeder` images,
 `engines` in `common/package.json` and `common/language/cli/package.json`, and
 `.bun-version`, which the `SessionStart` hook installs. If `bun --version` prints
-anything else, install 1.4.5 before believing any check: the bundle `--check`
+anything else, install 1.5.0 before believing any check: the bundle `--check`
 steps name the mismatch.
 
 ---
@@ -273,32 +293,31 @@ missing `./deps.sh`, not a broken repository.
 ### Use bun, never npm or pnpm
 
 Bun is the runtime, the package manager and the test runner. Everything runs
-on **Bun 1.4.5** — CI's `BUN_VERSION`, the `report` and `seeder` images, the
-nightly build, and both CLIs. The manifest's floor is `>=1.4.5`.
+on **Bun 1.5.0** — CI's `BUN_VERSION`, the `report` and `seeder` images, the
+nightly build, and both CLIs. The manifest's floor is `>=1.5.0`.
 
-The `appwithai-wasm` CLI used to be the exception, checked on a second pin
-(`BUN_VERSION_WASM: "1.3.11"`). `app-with-ai-tanstack` requires 1.4.5 in every
-manifest — the generator that ships that CLI included — and builds and tests its
-WASM stack on 1.4.5, so the second pin was proving the CLI on a runtime its own
-package no longer supports. It is gone. What the WASM path *generates* is still
+The `appwithai-wasm` CLI is no exception. `app-with-ai-tanstack` requires one Bun (1.5.0)
+in every manifest — the generator that ships that CLI included — and builds and tests its
+WASM stack on that Bun, so the CLI is checked on 1.5.0 like everything else. What the WASM path *generates* is still
 Bun-free: the overlay swaps bun for node in the application it writes, and that
 has nothing to do with the bun the CLI itself runs on.
 
-### There is no linter or formatter — the static check is `bun check`
+### The static check here is `bun check`
 
 Biome is gone: `language/biome.json`, the dependency, the `lint` scripts and the
-CI step. Bun has no linter, so nothing checks style; keep the existing style by
-hand (2 spaces, double quotes, semicolons, 100 columns). The static check is
-**`bun check`**, the type checker built into Bun since 1.4.3: same errors as `tsc`,
-about 0.2 seconds over the 73 files `tsconfig.language.json` covers.
+CI step. `common/` runs **`bun check`**, the type checker built into Bun: same
+errors as `tsc`, about 0.2 seconds over the 73 files `tsconfig.language.json`
+covers. Bun 1.5 also has a linter and a formatter, `bun lint` and `bun fmt`;
+`intelligence/` runs both from its `bunfig.toml`, and `common/` keeps its style
+by hand (2 spaces, double quotes, semicolons, 100 columns).
 
 **`type-check` is `bun check -p tsconfig.language.json`, run inside `common/`.**
 It used to run from the repository root, because inside `common/` `bun check`
 meant *this package's own `check` script* — Bun runs a package script of that
 name in preference to the built-in, so it quietly ran models, stacks, CLIs and
 pack instead of type-checking. The aggregate is `check:all` now and nothing
-shadows the checker. On a Bun older than 1.4.3 it fails with "Script not found"
-rather than passing. `typescript` stays a dependency for editors; nothing in a
+shadows the checker. On any Bun but 1.5.0, `scripts/require-bun.ts` refuses the run
+before the checker starts. `typescript` stays a dependency for editors; nothing in a
 script runs `tsc`.
 
 ---
@@ -464,7 +483,7 @@ the built one contains both.
 Two things make it easy to get wrong:
 
 - **`Bun.build` output depends on the bun version *and* the platform.** `root-ci.yml`
-  pins `BUN_VERSION: 1.4.5` and runs on `linux-x64`; a bundle built on anything else is
+  pins `BUN_VERSION: 1.5.0` and runs on `linux-x64`; a bundle built on anything else is
   byte-wrong for CI while looking right locally. `scripts/lib/build-env.ts` reads that
   pin out of the workflow and says which case a mismatch is, rather than "out of date"
   — which is true of a stale build and misleading about a foreign one. The branch this

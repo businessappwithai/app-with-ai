@@ -14,9 +14,8 @@
 
 import { join } from "node:path";
 
-export const RUN_TOKEN =
-  (process.env.E2E_RUN_TOKEN ||=
-    Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36));
+export const RUN_TOKEN = (process.env.E2E_RUN_TOKEN ||=
+  Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36));
 
 /** The prefix every artifact this suite creates carries — and the one cleanup removes. */
 export const PREFIX = "hl-";

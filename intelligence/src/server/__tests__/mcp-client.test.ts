@@ -10,12 +10,18 @@ import { AppClient } from "../products";
 import { SECRET } from "./fakes";
 
 let reply: { status: number; body: unknown } = { status: 200, body: {} };
-const received: Array<{ headers: Headers; body: any }> = [];
+/** A JSON-RPC request as the stand-in product received it. */
+interface RpcRequest {
+  jsonrpc?: string;
+  method?: string;
+  params?: { name?: string; arguments?: Record<string, unknown> };
+}
+const received: Array<{ headers: Headers; body: RpcRequest }> = [];
 
 const server = Bun.serve({
   port: 0,
   async fetch(request) {
-    received.push({ headers: request.headers, body: await request.json() });
+    received.push({ headers: request.headers, body: (await request.json()) as RpcRequest });
     return new Response(JSON.stringify(reply.body), {
       status: reply.status,
       headers: { "content-type": "application/json" },
@@ -69,7 +75,7 @@ describe("what the client sends", () => {
     await new AppClient(config, "crm_app.session_token=t").me();
     const headers = received[0]!.headers;
     expect(headers.get("origin")).toBe("http://localhost");
-    expect(received[0]!.body.params.name).toBe("session_me");
+    expect(received[0]!.body.params?.name).toBe("session_me");
     const statement = headers.get("x-chat-bridge");
     expect(statement).toBeTruthy();
     expect(await verifyStatement(SECRET, statement!, "bridge")).not.toBeNull();
@@ -83,7 +89,13 @@ describe("what an answer becomes", () => {
   });
 
   test("complete with the value beside the text (an older server): that value", async () => {
-    answer({ resultType: "complete", content: [{ type: "text", text: "ok" }, { type: "data", data: { id: "a1" } }] });
+    answer({
+      resultType: "complete",
+      content: [
+        { type: "text", text: "ok" },
+        { type: "data", data: { id: "a1" } },
+      ],
+    });
     expect(await client.call("read_account", { id: "a1" })).toEqual({ id: "a1" });
   });
 
@@ -98,7 +110,12 @@ describe("what an answer becomes", () => {
       ["SOMETHING_NEW", 400],
     ];
     for (const [code, status] of cases) {
-      answer({ resultType: "complete", isError: true, content: [{ type: "text", text: "no" }], structuredContent: { code } });
+      answer({
+        resultType: "complete",
+        isError: true,
+        content: [{ type: "text", text: "no" }],
+        structuredContent: { code },
+      });
       const error = await refusal(client.call("update_account", {}));
       expect([error.status, error.code]).toEqual([status, code]);
     }

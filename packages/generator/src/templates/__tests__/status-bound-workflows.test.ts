@@ -14,7 +14,10 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { generateApplication } from "../../pipeline/generate-application";
 import { moveLabel } from "../../../../../common/language/state-field";
 
-const CRM = readFileSync(join(import.meta.dirname, "../../../../../common/language/examples/crm.eml.mmd"), "utf8");
+const CRM = readFileSync(
+  join(import.meta.dirname, "../../../../../common/language/examples/crm.eml.mmd"),
+  "utf8"
+);
 const BOUND = `
 %%meta name: Won Notice
 %%meta kind: workflow
@@ -46,7 +49,7 @@ beforeAll(async () => {
     skipFrontend: true,
     skipTests: true,
     writeManifestFile: false,
-  } as any);
+  });
 }, 240_000);
 
 afterAll(() => {
@@ -67,7 +70,9 @@ describe("a status-bound saga in a generated backend", () => {
   });
 
   it("refuses a binding to a state the flow does not draw", () => {
-    const service = read("backend/src/modules/workflow-definitions/workflow-definitions.service.ts");
+    const service = read(
+      "backend/src/modules/workflow-definitions/workflow-definitions.service.ts"
+    );
     expect(service).toContain("ENTER:[A-Z0-9_]+");
     expect(service).toContain("export function assertOperation(");
     expect(service).toContain("does not draw");
@@ -96,7 +101,9 @@ describe("a press is two transactions", () => {
     const transition = read("backend/src/modules/bus/transition.service.ts");
     expect(transition).toContain("recordFailedRun(tableName, id, failure)");
     expect(transition).toContain("doc_status_message");
-    expect(read("backend/src/modules/workflow/workflow.service.ts")).toContain("class WorkflowRunError");
+    expect(read("backend/src/modules/workflow/workflow.service.ts")).toContain(
+      "class WorkflowRunError"
+    );
   });
 
   it("leaves a record a draft when a workflow fails, and sends a refusing rule to Error", () => {
@@ -112,9 +119,9 @@ describe("a press is two transactions", () => {
       "utf8"
     );
     expect(generator).toContain('"06c-status-bound-workflow.test.ts"');
-    expect(readFileSync(join(TEMPLATES, "tests/suites/06c-status-bound-workflow.test.ts.hbs"), "utf8")).toContain(
-      "ENTER:"
-    );
+    expect(
+      readFileSync(join(TEMPLATES, "tests/suites/06c-status-bound-workflow.test.ts.hbs"), "utf8")
+    ).toContain("ENTER:");
   });
 });
 
@@ -132,7 +139,10 @@ describe("the host stores a binding as the operation the runner selects", () => 
 });
 
 describe("the record form shows what a press came to", () => {
-  const actions = readFileSync(join(TEMPLATES, "frontend/src/components/admin/record-actions.tsx"), "utf8");
+  const actions = readFileSync(
+    join(TEMPLATES, "frontend/src/components/admin/record-actions.tsx"),
+    "utf8"
+  );
 
   it("sends the unsaved form with the press and keeps a refusal on the record", () => {
     expect(actions).toContain("data: unsaved");

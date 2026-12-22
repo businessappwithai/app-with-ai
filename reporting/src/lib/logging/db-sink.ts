@@ -46,12 +46,16 @@ let writer: ((rows: Array<Record<string, unknown>>) => Promise<void>) | null = n
  * reached from pages that render in a browser, and a static or dynamic import of the database
  * would put the server's connection code (and `crypto`) into the client bundle.
  */
-export function setSinkWriter(write: (rows: Array<Record<string, unknown>>) => Promise<void>): void {
+export function setSinkWriter(
+  write: (rows: Array<Record<string, unknown>>) => Promise<void>
+): void {
   writer = write;
 }
 
 /** The lowest level written to the table. `LOG_DB_LEVEL=silent` turns it off. */
-export function sinkLevel(env: NodeJS.ProcessEnv = typeof process !== "undefined" ? process.env : {}): LogLevel | "silent" {
+export function sinkLevel(
+  env: NodeJS.ProcessEnv = typeof process !== "undefined" ? process.env : {}
+): LogLevel | "silent" {
   const declared = env.LOG_DB_LEVEL;
   if (declared === "silent") return "silent";
   return declared && declared in LEVELS ? (declared as LogLevel) : "warn";
@@ -117,7 +121,7 @@ export function flushLogs(): Promise<void> {
         level: entry.level,
         message: entry.message,
         component: entry.component,
-        user_id: (entry.userId ?? null) as any,
+        user_id: entry.userId ?? null,
         session_id: null,
         metadata: entry.metadata ? safeJson(entry.metadata) : null,
         error_stack: entry.errorStack ?? null,
@@ -158,4 +162,3 @@ export function resetSinkForTesting(): void {
   if (timer) clearInterval(timer);
   timer = null;
 }
-

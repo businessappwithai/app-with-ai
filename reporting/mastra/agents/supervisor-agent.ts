@@ -51,8 +51,8 @@ export const ScheduleGuardrail = z.object({
   cron_expression: z
     .string()
     .regex(
-      /^[\d*\/,\-]+ [\d*\/,\-]+ [\d*\/,\-]+ [\d*\/,\-]+ [\d*\/,\-]+$/,
-      "Must be a valid 5-field cron expression",
+      /^[\d*/,-]+ [\d*/,-]+ [\d*/,-]+ [\d*/,-]+ [\d*/,-]+$/,
+      "Must be a valid 5-field cron expression"
     ),
   timezone: z.string().default("UTC"),
   description: z.string(),
@@ -64,12 +64,10 @@ export const ScheduleGuardrail = z.object({
 const NL2SQL_BASE =
   process.env.AI_NL2SQL_BASE_URL ??
   `${process.env.LLAMA_REASONING_URL ?? "http://localhost:8080"}/v1`;
-const NL2SQL_MODEL =
-  process.env.AI_NL2SQL_MODEL ?? process.env.LLAMA_REASONING_MODEL ?? "qwen3.6";
+const NL2SQL_MODEL = process.env.AI_NL2SQL_MODEL ?? process.env.LLAMA_REASONING_MODEL ?? "qwen3.6";
 const NL2SQL_API_KEY =
   process.env.AI_NL2SQL_API_KEY ?? process.env.LLAMA_REASONING_API_KEY ?? "none";
-const NL2SQL_IS_LOCAL =
-  NL2SQL_BASE.includes("localhost") || NL2SQL_BASE.includes("127.0.0.1");
+const NL2SQL_IS_LOCAL = NL2SQL_BASE.includes("localhost") || NL2SQL_BASE.includes("127.0.0.1");
 
 async function callLLM(systemPrompt: string, userPrompt: string): Promise<string> {
   const payload: Record<string, unknown> = {
@@ -133,7 +131,7 @@ GUARDRAILS:
 - Only include fields you are confident about`;
 
 export async function runIntentClassifierAgent(
-  nlRequest: string,
+  nlRequest: string
 ): Promise<z.infer<typeof IntentGuardrail>> {
   const userPrompt = `Classify this monitoring request and extract structured intent:
 
@@ -168,7 +166,7 @@ GUARDRAILS:
 
 export async function runScheduleAgent(
   scheduleNatural: string,
-  timezone?: string,
+  timezone?: string
 ): Promise<z.infer<typeof ScheduleGuardrail>> {
   const userPrompt = `Convert this schedule description to a cron expression:
 "${scheduleNatural}"
@@ -215,7 +213,7 @@ export async function runReportBuilderAgent(
   metric: string,
   dataHint: string,
   schemaText: string,
-  timeWindow?: string,
+  timeWindow?: string
 ): Promise<z.infer<typeof ReportDefinitionGuardrail>> {
   const userPrompt = `Generate SQL for this report request: "${metric}"
 Data hints: ${dataHint}
@@ -267,7 +265,7 @@ export async function runMonitoringRuleAgent(
   nlRequest: string,
   metric: string,
   thresholdOperator?: string,
-  thresholdValue?: number,
+  thresholdValue?: number
 ): Promise<z.infer<typeof MonitoringRuleGuardrail>> {
   const userPrompt = `Create a monitoring rule configuration for:
 Request: "${nlRequest}"
@@ -295,7 +293,9 @@ Respond with JSON:
     return {
       name: `Monitor: ${metric}`.slice(0, 100),
       description: `Monitoring rule for ${metric}`,
-      threshold_operator: (thresholdOperator as z.infer<typeof MonitoringRuleGuardrail>["threshold_operator"]) ?? "lt",
+      threshold_operator:
+        (thresholdOperator as z.infer<typeof MonitoringRuleGuardrail>["threshold_operator"]) ??
+        "lt",
       threshold_value: thresholdValue ?? 0,
       escalation_threshold_pct: 20,
       alert_channels: ["email", "in_app"],
@@ -399,27 +399,27 @@ export async function runSupervisorAgent(input: SupervisorInput): Promise<Superv
   // ── Stages 2–4: Specialist agents run sequentially (single LLM server) ───────
   const scheduleSettled = await runScheduleAgent(intent.schedule_natural ?? "every Monday").then(
     (v) => ({ status: "fulfilled" as const, value: v }),
-    (e) => ({ status: "rejected" as const, reason: e }),
+    (e) => ({ status: "rejected" as const, reason: e })
   );
 
   const reportSettled = await runReportBuilderAgent(
     intent.metric ?? "value",
     intent.data_hint ?? "",
     schemaText,
-    intent.schedule_natural,
+    intent.schedule_natural
   ).then(
     (v) => ({ status: "fulfilled" as const, value: v }),
-    (e) => ({ status: "rejected" as const, reason: e }),
+    (e) => ({ status: "rejected" as const, reason: e })
   );
 
   const ruleSettled = await runMonitoringRuleAgent(
     nlRequest,
     intent.metric ?? "value",
     intent.threshold_operator,
-    intent.threshold_value,
+    intent.threshold_value
   ).then(
     (v) => ({ status: "fulfilled" as const, value: v }),
-    (e) => ({ status: "rejected" as const, reason: e }),
+    (e) => ({ status: "rejected" as const, reason: e })
   );
 
   const schedule =
@@ -443,13 +443,14 @@ export async function runSupervisorAgent(input: SupervisorInput): Promise<Superv
           name: `Monitor: ${intent.metric ?? "metric"}`.slice(0, 100),
           description: nlRequest,
           threshold_operator:
-            (intent.threshold_operator as z.infer<typeof MonitoringRuleGuardrail>["threshold_operator"]) ??
-            "lt",
+            (intent.threshold_operator as z.infer<
+              typeof MonitoringRuleGuardrail
+            >["threshold_operator"]) ?? "lt",
           threshold_value: intent.threshold_value ?? 0,
           escalation_threshold_pct: 20,
-          alert_channels: ((intent.alert_channels ?? ["email", "in_app"]) as z.infer<
+          alert_channels: (intent.alert_channels ?? ["email", "in_app"]) as z.infer<
             typeof MonitoringRuleGuardrail
-          >["alert_channels"]),
+          >["alert_channels"],
           notify_on_pass: false,
           notify_on_no_data: true,
         };
@@ -464,8 +465,6 @@ export async function runSupervisorAgent(input: SupervisorInput): Promise<Superv
     reportDefinition,
     monitoringRule,
     schedule,
-    error: !hasValidSql
-      ? "Could not generate valid SQL for the requested metric"
-      : undefined,
+    error: !hasValidSql ? "Could not generate valid SQL for the requested metric" : undefined,
   };
 }

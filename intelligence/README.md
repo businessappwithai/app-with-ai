@@ -74,7 +74,7 @@ provided.
 ## Run it
 
 ```bash
-bun install                 # Bun 1.4.5
+bun install                 # Bun 1.5.0
 bun run check:all           # type-check (bun check) and tests
 bun run build               # fetches and builds OpenBot's app (git and network, once)
 bun scripts/preview.ts      # http://localhost:4300/chat/ with stand-in products and model

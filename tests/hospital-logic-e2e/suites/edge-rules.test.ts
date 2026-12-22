@@ -18,6 +18,8 @@ import {
   signedInAs,
   tryCreate,
   updateRule,
+  type Listing,
+  type RuleRow,
 } from "../setup/api";
 import { CRUD_HOSTS, columnsOf, entityOf } from "../setup/columns";
 import { collectTable, functionGraph, lit, markerIs } from "../setup/jdm";
@@ -258,10 +260,10 @@ describe(`business rules: edge cases [${table}]`, () => {
       // Counted on a table no scenario writes rules to, so concurrent tests cannot move the count.
       const quiet = "bus_invoice";
       const count = async () =>
-        (await admin().get(`/rules?entityName=${quiet}&limit=200`)).data.total;
+        (await admin().get<Listing<RuleRow>>(`/rules?entityName=${quiet}&limit=200`)).data.total;
       const before = await count();
       const marker = markerFor("er-sim");
-      const simulated = await admin().post("/rules/simulate", {
+      const simulated = await admin().post<{ ok?: boolean; result?: unknown }>("/rules/simulate", {
         jdmContent: refuseOn(marker, "sim"),
         testData: { [column]: marker },
         entityName: quiet,
@@ -276,7 +278,7 @@ describe(`business rules: edge cases [${table}]`, () => {
         operation: "CREATE",
         jdm: refuseOn(markerFor("er-eval"), "eval"),
       });
-      const evaluated = await admin().post("/rules/evaluate", {
+      const evaluated = await admin().post<{ results?: unknown }>("/rules/evaluate", {
         entityName: table,
         operation: "CREATE",
         data: { [column]: markerFor("er-eval") },
@@ -296,12 +298,14 @@ describe(`business rules: edge cases [${table}]`, () => {
       true
     );
     expect((await updateRule(id, { title: "Renamed rule" })).ok).toBe(true);
-    const history = await admin().get(`/rules/${id}/history`);
+    const history = await admin().get<unknown[] | { items?: unknown[]; history?: unknown[] }>(
+      `/rules/${id}/history`
+    );
     const entries = Array.isArray(history.data)
       ? history.data
       : (history.data?.items ?? history.data?.history ?? []);
     expect(entries.length).toBeGreaterThanOrEqual(1);
-    expect((await admin().get(`/rules/${id}`)).data.title).toBe("Renamed rule");
+    expect((await admin().get<RuleRow>(`/rules/${id}`)).data.title).toBe("Renamed rule");
     expect(reasonsOf(await tryCreate(table, { [column]: markerFor("er-hist") }))).toContain("v2");
   });
 });

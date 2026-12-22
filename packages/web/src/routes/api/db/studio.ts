@@ -82,23 +82,28 @@ async function writeSeedConfig(overrideUrl?: string): Promise<string | null> {
 
   // Parse the connection string into host/port/user/password/database fields
   // that LibreDB Studio's seed format expects.
-  let host = "localhost";
-  let port = 5432;
-  let user = "";
-  let password = "";
-  let database = "";
-  let ssl = false;
+  let parsed: {
+    host: string;
+    port: number;
+    user: string;
+    password: string;
+    database: string;
+    ssl: boolean;
+  };
   try {
     const u = new URL(connStr);
-    host = u.hostname;
-    port = u.port ? Number(u.port) : 5432;
-    user = decodeURIComponent(u.username);
-    password = decodeURIComponent(u.password);
-    database = u.pathname.replace(/^\//, "");
-    ssl = u.searchParams.get("sslmode") !== "disable";
+    parsed = {
+      host: u.hostname,
+      port: u.port ? Number(u.port) : 5432,
+      user: decodeURIComponent(u.username),
+      password: decodeURIComponent(u.password),
+      database: u.pathname.replace(/^\//, ""),
+      ssl: u.searchParams.get("sslmode") !== "disable",
+    };
   } catch {
     return null;
   }
+  const { host, port, user, password, database, ssl } = parsed;
 
   // Local postgres typically doesn't have SSL; don't force it.
   const isLocal = host === "localhost" || host === "127.0.0.1" || host === "::1";
@@ -111,9 +116,7 @@ async function writeSeedConfig(overrideUrl?: string): Promise<string | null> {
     : "    ssl:\n      mode: disable";
 
   // Turn "shipping_management" → "Shipping Management", "shipping" → "Shipping"
-  const dbLabel = database
-    .replace(/_/g, " ")
-    .replace(/\b\w/g, (c) => c.toUpperCase());
+  const dbLabel = database.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
 
   const lines = [
     'version: "1"',
@@ -184,7 +187,12 @@ async function ensureStudio(databaseUrl?: string): Promise<{ url: string }> {
   // Resolve the promise early on that signal; fall back to HTTP polling.
   await new Promise<void>((resolve) => {
     let resolved = false;
-    const done = () => { if (!resolved) { resolved = true; resolve(); } };
+    const done = () => {
+      if (!resolved) {
+        resolved = true;
+        resolve();
+      }
+    };
 
     studioProc?.stdout?.on("data", (chunk: Buffer) => {
       if (chunk.toString().includes("Starting LibreDB Studio")) done();
@@ -218,7 +226,7 @@ export const Route = createFileRoute("/api/db/studio")({
         const caller = await requireUser(request, "db:studio", "write");
         if (caller.response) return caller.response;
         try {
-          const body = await request.json().catch(() => ({})) as { databaseUrl?: string };
+          const body = (await request.json().catch(() => ({}))) as { databaseUrl?: string };
           const result = await ensureStudio(body.databaseUrl);
           return Response.json({ ...result, ready: true });
         } catch (err) {

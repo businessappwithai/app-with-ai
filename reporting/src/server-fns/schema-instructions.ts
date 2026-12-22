@@ -9,6 +9,7 @@
 import { randomUUID } from "node:crypto";
 import { createServerFn } from "@tanstack/react-start";
 import { requireAuth } from "@/lib/auth/middleware";
+import { isAdminUser } from "@/lib/permissions/resource-guard";
 import { getDb } from "@/lib/db/config";
 import { logAudit } from "@/lib/security/audit";
 import { getLogger } from "@/lib/logging/logger";
@@ -50,9 +51,13 @@ export const getSchemaInstructions = createServerFn({
   .inputValidator((data: { dataSourceId: string }) => data)
   .handler(async ({ data: input }) => {
     const session = await requireAuth();
+    // The instructions are what the NL→SQL model is told about a schema, edited on an
+    // administrator's screen; reading them is the administrator's too.
+    if (!isAdminUser(session.user)) {
+      return { success: false, error: "Only administrators can manage schema instructions" };
+    }
     const db = getDb();
 
-    // Verify user has access to this data source
     const dataSource = await db
       .selectFrom("data_sources")
       .selectAll()
@@ -93,18 +98,12 @@ export const saveFieldInstruction = createServerFn({
   .inputValidator((data: FieldInstruction) => data)
   .handler(async ({ data: input }) => {
     const session = await requireAuth();
-    const db = getDb();
-
-    // Verify user is admin
-    const user = await db
-      .selectFrom("users")
-      .selectAll()
-      .where("id", "=", session.user.id as any)
-      .executeTakeFirst();
-
-    if (!(user as any)?.is_admin) {
+    // There is no `users.is_admin` column: the check read one, found nothing, and refused every
+    // save — administrators included. Administrators are known by their roles and permissions.
+    if (!isAdminUser(session.user)) {
       return { success: false, error: "Only administrators can manage schema instructions" };
     }
+    const db = getDb();
 
     try {
       if (input.id) {
@@ -118,7 +117,7 @@ export const saveFieldInstruction = createServerFn({
             constraints: input.constraints,
             business_meaning: input.businessMeaning,
             updated_at: new Date().toISOString(),
-            updated_by: session.user.id as any,
+            updated_by: session.user.id,
           })
           .where("id", "=", input.id)
           .execute();
@@ -155,8 +154,8 @@ export const saveFieldInstruction = createServerFn({
             example_values: input.exampleValues,
             constraints: input.constraints,
             business_meaning: input.businessMeaning,
-            created_by: session.user.id as any,
-            updated_by: session.user.id as any,
+            created_by: session.user.id,
+            updated_by: session.user.id,
           })
           .execute();
 
@@ -188,18 +187,12 @@ export const saveTableInstruction = createServerFn({
   .inputValidator((data: TableInstruction) => data)
   .handler(async ({ data: input }) => {
     const session = await requireAuth();
-    const db = getDb();
-
-    // Verify user is admin
-    const user = await db
-      .selectFrom("users")
-      .selectAll()
-      .where("id", "=", session.user.id as any)
-      .executeTakeFirst();
-
-    if (!(user as any)?.is_admin) {
+    // There is no `users.is_admin` column: the check read one, found nothing, and refused every
+    // save — administrators included. Administrators are known by their roles and permissions.
+    if (!isAdminUser(session.user)) {
       return { success: false, error: "Only administrators can manage schema instructions" };
     }
+    const db = getDb();
 
     try {
       if (input.id) {
@@ -212,7 +205,7 @@ export const saveTableInstruction = createServerFn({
             example_queries: input.exampleQueries,
             business_domain: input.businessDomain,
             updated_at: new Date().toISOString(),
-            updated_by: session.user.id as any,
+            updated_by: session.user.id,
           })
           .where("id", "=", input.id)
           .execute();
@@ -230,8 +223,8 @@ export const saveTableInstruction = createServerFn({
             llm_instructions: input.llmInstructions,
             example_queries: input.exampleQueries,
             business_domain: input.businessDomain,
-            created_by: session.user.id as any,
-            updated_by: session.user.id as any,
+            created_by: session.user.id,
+            updated_by: session.user.id,
           })
           .execute();
       }

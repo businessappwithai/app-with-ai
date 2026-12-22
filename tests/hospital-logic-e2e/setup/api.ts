@@ -23,7 +23,69 @@ import {
 import { entityOf, quiet } from "./columns";
 import { KEEP, RESULTS_DIR, RUN_TOKEN } from "./run";
 
+/** Column values, as sent to the API or read back from it. */
 export type Rec = Record<string, Json>;
+
+/** A record as the API stores it: its id and version, its lifecycle phase, then its columns. */
+export interface StoredRecord extends Rec {
+  id: string;
+  version: number;
+  doc_status?: string;
+  doc_status_message?: string | null;
+}
+
+/** What an action button answers: the record as the move left it, and the phases it ran. */
+export interface PressAnswer extends StoredRecord {
+  ranWorkflows?: string[];
+}
+
+/** One page of a list endpoint. */
+export interface Listing<T> {
+  items?: T[];
+  total?: number;
+  hasMore?: boolean;
+}
+
+/** What a refusal carries. Every member is optional: an answer is read, never trusted. */
+export interface ErrorAnswer {
+  message?: string;
+  code?: string;
+  errors?: unknown[];
+  details?: { code?: string; phase?: string; workflow?: string };
+}
+
+/** The error answer in a response, or an empty one when the body is not an object. */
+export function errorOf(response: ApiResponse): ErrorAnswer {
+  const body = response.data;
+  return body !== null && typeof body === "object" && !Array.isArray(body)
+    ? (body as ErrorAnswer)
+    : {};
+}
+
+/** A stored row of `sys_rule_definitions`, as `/rules` answers it. */
+export interface RuleRow {
+  id: string;
+  version: number;
+  title?: string | null;
+  rule_name?: string;
+}
+
+/** A stored row of `sys_workflow_definitions`, as `/workflow-definitions` answers it. */
+export interface WorkflowDefinitionRow {
+  id: string;
+  name: string;
+  entity_name: string;
+  operation: string;
+}
+
+/** `/workflows/transitions`: the drawn edges, by table. */
+export interface TransitionListing {
+  byTable?: Record<string, Array<{ from: string; to: string }>>;
+}
+
+/** A value read back from the API that carries a record's id and version. */
+const isStored = (value: Rec | null | undefined): value is StoredRecord =>
+  typeof value?.id === "string" && value.version !== undefined;
 
 let readyOnce: Promise<void> | null = null;
 
@@ -64,17 +126,17 @@ export const explain = (response: ApiResponse): string =>
 // ── Records ────────────────────────────────────────────────────────────────
 
 /** A valid record of a table, its parents created as needed. Throws with the API's reason. */
-export async function createRecord(table: string, overrides: Rec = {}): Promise<Rec> {
+export async function createRecord(table: string, overrides: Rec = {}): Promise<StoredRecord> {
   const entity = entityOf(table);
   overrides = quiet(table, overrides);
   const created = await harness.createWithParents(entity, overrides);
-  if (created?.id) return created;
-  const attempt = await admin().post(
+  if (isStored(created)) return created;
+  const attempt = await admin().post<StoredRecord>(
     `/bus/${entity.route}`,
     await harness.buildValidRecord(entity, overrides),
     loose
   );
-  if (attempt.ok && attempt.data?.id) return attempt.data;
+  if (attempt.ok && isStored(attempt.data)) return attempt.data;
   throw new Error(`Could not create a ${table}: ${explain(attempt)}`);
 }
 
@@ -88,16 +150,16 @@ export async function tryCreate(table: string, overrides: Rec, client: HttpClien
 export const routeOf = (table: string): string => entityOf(table).route;
 
 export const read = (table: string, id: string) =>
-  admin().get<Rec>(`/bus/${routeOf(table)}/${id}`, loose);
+  admin().get<StoredRecord>(`/bus/${routeOf(table)}/${id}`, loose);
 
-export async function readRecord(table: string, id: string): Promise<Rec> {
+export async function readRecord(table: string, id: string): Promise<StoredRecord> {
   const response = await read(table, id);
   if (!response.ok) throw new Error(`Could not read ${table}/${id}: ${explain(response)}`);
   return response.data;
 }
 
 export const patch = (table: string, id: string, changes: Rec, client: HttpClient = admin()) =>
-  client.patch<Rec>(`/bus/${routeOf(table)}/${id}`, changes, loose);
+  client.patch<StoredRecord>(`/bus/${routeOf(table)}/${id}`, changes, loose);
 
 export const remove = (table: string, id: string, client: HttpClient = admin()) =>
   client.delete<Rec>(`/bus/${routeOf(table)}/${id}`, loose);
@@ -121,7 +183,7 @@ export async function press(
   const client = options.client ?? admin();
   let ifMatch = options.ifMatch;
   if (ifMatch === undefined) ifMatch = `"${(await readRecord(table, id)).version}"`;
-  return client.post<Rec>(`/bus/${routeOf(table)}/${id}/transition`, move, {
+  return client.post<PressAnswer>(`/bus/${routeOf(table)}/${id}/transition`, move, {
     allowFailure: true,
     headers: ifMatch === null ? {} : { "If-Match": ifMatch },
   });
@@ -141,11 +203,14 @@ export async function actionsOf(
   id: string,
   client: HttpClient = admin()
 ): Promise<Action[]> {
-  const response = await client.get<Json>(`/bus/${routeOf(table)}/${id}/actions`, loose);
+  const response = await client.get<Action[] | { data?: Action[] }>(
+    `/bus/${routeOf(table)}/${id}/actions`,
+    loose
+  );
   if (!response.ok)
     throw new Error(`Could not list the actions of ${table}/${id}: ${explain(response)}`);
   const body = response.data;
-  return (Array.isArray(body) ? body : (body?.data ?? [])) as Action[];
+  return Array.isArray(body) ? body : (body?.data ?? []);
 }
 
 // ── Workflow runs ──────────────────────────────────────────────────────────
@@ -159,9 +224,12 @@ export interface Run {
 }
 
 export async function runsOf(table: string, id: string): Promise<Run[]> {
-  const response = await admin().get<Json>(`/workflows/entity/${table}/${id}?limit=100`, loose);
+  const response = await admin().get<Run[] | { data?: Run[] }>(
+    `/workflows/entity/${table}/${id}?limit=100`,
+    loose
+  );
   const body = response.data;
-  return (Array.isArray(body) ? body : (body?.data ?? [])) as Run[];
+  return Array.isArray(body) ? body : (body?.data ?? []);
 }
 
 /** The runs of one workflow on one record, waiting briefly for one to finish. */

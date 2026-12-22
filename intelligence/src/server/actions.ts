@@ -18,8 +18,24 @@ import { randomToken } from "./signing";
 export type Scalar = string | number | boolean | null;
 
 export type Change =
-  | { kind: "move"; object: string; id: string; event: string; label: string; to: string; title: string; version: number }
-  | { kind: "update"; object: string; id: string; changes: Record<string, Scalar>; title: string; version: number }
+  | {
+      kind: "move";
+      object: string;
+      id: string;
+      event: string;
+      label: string;
+      to: string;
+      title: string;
+      version: number;
+    }
+  | {
+      kind: "update";
+      object: string;
+      id: string;
+      changes: Record<string, Scalar>;
+      title: string;
+      version: number;
+    }
   | { kind: "create"; object: string; fields: Record<string, Scalar>; title: string };
 
 export interface PendingAction {

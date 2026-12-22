@@ -21,6 +21,9 @@
  * route turns `scopeFor` into a WHERE clause.
  */
 
+import type { SelectQueryBuilder } from "kysely";
+import type { Database } from "@/lib/db/kysely-db";
+
 export interface Viewer {
   id: string;
   isAdmin: boolean;
@@ -75,7 +78,10 @@ export function mayReadWhole(viewer: Viewer, row: ViewableRow): boolean {
  * and its session, and does not say whose it is: "system" for a row with no person, "another
  * user" for a row found by its reference.
  */
-export function shapeForViewer<T extends ViewableRow>(viewer: Viewer, row: T): T & { visibility: "full" | "limited" } {
+export function shapeForViewer<T extends ViewableRow>(
+  viewer: Viewer,
+  row: T
+): T & { visibility: "full" | "limited" } {
   if (mayReadWhole(viewer, row)) return { ...row, visibility: "full" };
   const limited: Record<string, unknown> = { ...row };
   for (const field of PRIVATE_FIELDS) limited[field] = null;
@@ -85,29 +91,27 @@ export function shapeForViewer<T extends ViewableRow>(viewer: Viewer, row: T): T
   return limited as T & { visibility: "limited" };
 }
 
-/**
- * Narrow a query on `logs` to what the scope allows. Kept loose on the builder's type: the
- * same function serves the list and the search, which select different columns.
- */
-export function applyScope<Q>(query: Q, scope: RowScope): Q {
+/** Narrow a query on `logs` — whatever it selects — to the rows the scope allows. */
+export function applyScope<O>(
+  query: SelectQueryBuilder<Database, "logs", O>,
+  scope: RowScope
+): SelectQueryBuilder<Database, "logs", O> {
   if (scope.kind === "everyone") return query;
-  // Typed loosely on purpose: the same function serves the list and the search, which select
-  // different columns, and Kysely's builder generics cannot say "any select on logs".
-  const builder = query as unknown as {
-    where: (...args: unknown[]) => unknown;
-  };
-  if (scope.kind === "user") return builder.where("user_id", "=", scope.userId) as Q;
-  return builder.where((eb: any) =>
+  if (scope.kind === "user") return query.where("user_id", "=", scope.userId);
+  return query.where((eb) =>
     eb.or([
       eb("user_id", "=", scope.viewerId),
       eb.and([
         eb("user_id", "is", null),
         eb.or([
           eb("level", "=", SYSTEM_ERROR_LEVEL),
-          eb.and([eb("level", "=", SYSTEM_WARNING_LEVEL), eb("component", "!=", SYSTEM_QUIET_COMPONENT)]),
+          eb.and([
+            eb("level", "=", SYSTEM_WARNING_LEVEL),
+            eb("component", "!=", SYSTEM_QUIET_COMPONENT),
+          ]),
         ]),
       ]),
       ...(scope.requestId ? [eb("request_id", "=", scope.requestId)] : []),
     ])
-  ) as Q;
+  );
 }

@@ -25,6 +25,7 @@ import { AppClient, ReportClient, delegateReportSession } from "../products";
 import { buildTools } from "../tools";
 import { MemoryTicketStore, TicketService } from "../tickets";
 import { SECRET, productRequests, startFakeApp, startFakeReport, writes } from "./fakes";
+import { callTool, proposalOf } from "./tool-call";
 
 const root = resolve(import.meta.dir, "../../..");
 const sources = [...new Bun.Glob("src/**/*.{ts,tsx}").scanSync({ cwd: root })]
@@ -84,7 +85,9 @@ describe("the assistant reaches product data only through MCP", () => {
   test("the MCP client is pointed at each product's /api/mcp", () => {
     const products = readFileSync(join(root, "src/server/products.ts"), "utf8");
     expect(products).toContain("new McpClient(`${config.appApiUrl}/api/mcp`");
-    expect(products).toContain("new McpClient(`${config.reportUrl}${config.reportBasePath}/api/mcp`");
+    expect(products).toContain(
+      "new McpClient(`${config.reportUrl}${config.reportBasePath}/api/mcp`"
+    );
   });
 });
 
@@ -114,24 +117,43 @@ describe("a conversation's worth of tools, over stand-in products that answer on
     const tools = buildTools({
       config,
       person,
-      clients: { app: new AppClient(config, cookie), report: async () => new ReportClient(config, session) },
+      clients: {
+        app: new AppClient(config, cookie),
+        report: async () => new ReportClient(config, session),
+      },
       audit,
       actions,
     });
-    const call = async (name: string, args: unknown): Promise<any> =>
-      (tools.find((tool) => tool.name === name) as any).execute(args, {});
+    const call = (name: string, args: unknown) => callTool(tools, name, args);
+    /** A list an answer's data carries under `key`; empty when it carries none. */
+    const listOf = async (name: string, args: unknown, key: string): Promise<unknown[]> => {
+      const value = (await call(name, args)).data?.[key];
+      return Array.isArray(value) ? value : [];
+    };
 
-    expect((await call("search_records", { query: "acme" })).data.matches.length).toBeGreaterThan(0);
+    expect((await listOf("search_records", { query: "acme" }, "matches")).length).toBeGreaterThan(
+      0
+    );
     await call("get_record", { object: "bus_opportunity", id: "o1" });
     await call("list_my_work", {});
     await call("get_record_actions", { object: "bus_opportunity", id: "o1" });
-    expect((await call("search_reports", { query: "accounts" })).data.matches).toHaveLength(1);
-    expect((await call("run_report", { id: "r1" })).data.rows).toHaveLength(1);
-    const proposed = await call("propose_move", { object: "bus_opportunity", id: "o1", event: "approve", title: "Acme" });
+    expect(await listOf("search_reports", { query: "accounts" }, "matches")).toHaveLength(1);
+    expect(await listOf("run_report", { id: "r1" }, "rows")).toHaveLength(1);
+    const proposed = await call("propose_move", {
+      object: "bus_opportunity",
+      id: "o1",
+      event: "approve",
+      title: "Acme",
+    });
 
-    const handle = createAssistant({ config, audit, actions, tickets: new TicketService(new MemoryTicketStore(), 60) });
+    const handle = createAssistant({
+      config,
+      audit,
+      actions,
+      tickets: new TicketService(new MemoryTicketStore(), 60),
+    });
     const confirmed = await handle(
-      new Request(`http://localhost/chat/api/actions/${proposed.proposal.id}/confirm`, {
+      new Request(`http://localhost/chat/api/actions/${proposalOf(proposed).id}/confirm`, {
         method: "POST",
         body: "{}",
         headers: { cookie, origin: "http://localhost", "content-type": "application/json" },
@@ -144,7 +166,9 @@ describe("a conversation's worth of tools, over stand-in products that answer on
     expect(seen).toContain("POST /api/mcp");
     expect(seen).toContain("POST /report/api/mcp");
     const handshakes = ["POST /report/api/chat/delegate"];
-    const strays = [...seen].filter((request) => !/^POST (\/report)?\/api\/mcp$/.test(request) && !handshakes.includes(request));
+    const strays = [...seen].filter(
+      (request) => !/^POST (\/report)?\/api\/mcp$/.test(request) && !handshakes.includes(request)
+    );
     expect(strays).toEqual([]);
   });
 });

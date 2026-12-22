@@ -33,7 +33,10 @@ export async function introspectAndCacheSchema(dataSource: DataSource): Promise<
       const rows = await connection.selectFrom(table.name).selectAll().limit(5).execute();
       sampleData[table.name] = rows;
     } catch (error) {
-      getLogger("nlquery").event("nlquery.pipeline.degraded", { what: `Failed to fetch sample data for table ${table.name}`, err: error });
+      getLogger("nlquery").event("nlquery.pipeline.degraded", {
+        what: `Failed to fetch sample data for table ${table.name}`,
+        err: error,
+      });
       sampleData[table.name] = [];
     }
   }
@@ -47,7 +50,7 @@ export async function introspectAndCacheSchema(dataSource: DataSource): Promise<
   const schemaMetadata = JSON.stringify(schemaInfo);
   const sampleDataJson = JSON.stringify(sampleData);
 
-  await (db as any)
+  await db
     .insertInto("ds_schema_cache")
     .values({
       id: crypto.randomUUID(),
@@ -59,15 +62,14 @@ export async function introspectAndCacheSchema(dataSource: DataSource): Promise<
       created_at: now,
       updated_at: now,
     })
-    .onConflict(
-      (oc: { column: (c: string) => { doUpdateSet: (v: Record<string, unknown>) => unknown } }) =>
-        oc.column("data_source_id").doUpdateSet({
-          schema_metadata: schemaMetadata,
-          sample_data: sampleDataJson,
-          embedding_data: schemaText,
-          last_introspected_at: now,
-          updated_at: now,
-        })
+    .onConflict((oc) =>
+      oc.column("data_source_id").doUpdateSet({
+        schema_metadata: schemaMetadata,
+        sample_data: sampleDataJson,
+        embedding_data: schemaText,
+        last_introspected_at: now,
+        updated_at: now,
+      })
     )
     .execute();
 
@@ -81,7 +83,7 @@ export async function introspectAndCacheSchema(dataSource: DataSource): Promise<
 export async function getSchemaContext(dataSource: DataSource): Promise<SchemaContext> {
   const db = getDb();
 
-  const cached = (await (db as any)
+  const cached = (await db
     .selectFrom("ds_schema_cache")
     .where("data_source_id", "=", dataSource.id)
     .selectAll()
@@ -219,10 +221,7 @@ function extractRelationships(schemaInfo: SchemaInfo): Relationship[] {
  */
 export async function invalidateSchemaCache(dataSourceId: string): Promise<void> {
   const db = getDb();
-  await (db as any)
-    .deleteFrom("ds_schema_cache")
-    .where("data_source_id", "=", dataSourceId)
-    .execute();
+  await db.deleteFrom("ds_schema_cache").where("data_source_id", "=", dataSourceId).execute();
 }
 
 /**
@@ -230,7 +229,7 @@ export async function invalidateSchemaCache(dataSourceId: string): Promise<void>
  */
 export async function getCachedEntityNames(dataSourceId: string): Promise<string[]> {
   const db = getDb();
-  const cached = (await (db as any)
+  const cached = (await db
     .selectFrom("ds_schema_cache")
     .where("data_source_id", "=", dataSourceId)
     .selectAll()

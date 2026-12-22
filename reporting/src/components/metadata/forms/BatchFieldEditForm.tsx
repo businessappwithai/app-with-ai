@@ -7,7 +7,6 @@
 
 import { ChevronRight, Loader2 } from "lucide-react";
 import { useState } from "react";
-import { z } from "zod";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -16,16 +15,17 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
 import { Input } from "@/components/ui/input";
 import type { MetadataEntityField } from "@/types/database";
 
-const singleFieldSchema = z.object({
-  id: z.string(),
-  description: z.string().max(1000).optional(),
-  is_display_field: z.boolean().optional(),
-  is_searchable: z.boolean().optional(),
-  display_order: z.number().int().min(0).max(10000).optional(),
-  relationship_ui_type: z.enum(["dropdown", "popup"]).nullable().optional(),
-});
+/** One field's pending edits: its id and the properties being changed. */
+interface FieldChange {
+  id: string;
+  description?: string;
+  is_display_field?: boolean;
+  is_searchable?: boolean;
+  display_order?: number;
+  relationship_ui_type?: "dropdown" | "popup" | null;
+}
 
-export type BatchFieldEditFormValues = z.infer<typeof singleFieldSchema>[];
+export type BatchFieldEditFormValues = FieldChange[];
 
 interface BatchFieldEditFormProps {
   fields: MetadataEntityField[];
@@ -43,9 +43,7 @@ export function BatchFieldEditForm({
   const [openFieldIds, setOpenFieldIds] = useState<Set<string>>(new Set());
 
   // Track changes per field
-  const [fieldChanges, setFieldChanges] = useState<Map<string, z.infer<typeof singleFieldSchema>>>(
-    new Map()
-  );
+  const [fieldChanges, setFieldChanges] = useState<Map<string, FieldChange>>(new Map());
 
   const toggleField = (fieldId: string) => {
     const newOpen = new Set(openFieldIds);
@@ -57,10 +55,7 @@ export function BatchFieldEditForm({
     setOpenFieldIds(newOpen);
   };
 
-  const updateFieldChange = (
-    fieldId: string,
-    updates: Partial<z.infer<typeof singleFieldSchema>>
-  ) => {
+  const updateFieldChange = (fieldId: string, updates: Partial<FieldChange>) => {
     const newChanges = new Map(fieldChanges);
     const existing = newChanges.get(fieldId) || {
       id: fieldId,

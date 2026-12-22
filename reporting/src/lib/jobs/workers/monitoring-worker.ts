@@ -13,34 +13,23 @@ function isoNow(): string {
   return new Date().toISOString().slice(0, 19).replace("T", " ");
 }
 import { getConnection } from "@/lib/db/connection-manager";
-import { decrypt } from "@/lib/security/encryption";
 import { logAudit } from "@/lib/security/audit";
 import { createNotification } from "@/lib/notifications";
 import { sendEmail } from "@/lib/email/email-service";
+import { getMonitoringRule } from "@/lib/monitoring/monitoring-repository";
 import type {
   MonitoringRule,
-  MonitoringExecution,
   ThresholdEvaluation,
   AlertDispatchResult,
   RBACDriftResult,
   MonitoringEvaluatePayload,
   AlertRecipient,
-  AlertChannel,
 } from "@/types/monitoring";
 import { getLogger } from "@/lib/logging/logger";
 
 // ────────────────────────────────────────────────────────────────────────────
 // Internal helpers
 // ────────────────────────────────────────────────────────────────────────────
-
-function safeParseJson<T>(raw: string | null | undefined, fallback: T): T {
-  if (!raw) return fallback;
-  try {
-    return JSON.parse(raw) as T;
-  } catch {
-    return fallback;
-  }
-}
 
 /** RFC-1918 / loopback SSRF guard for webhook URLs */
 function isPrivateOrLoopback(url: string): boolean {
@@ -75,39 +64,9 @@ function isPrivateOrLoopback(url: string): boolean {
 // loadMonitoringRule
 // ────────────────────────────────────────────────────────────────────────────
 
+/** The rule, decoded by the one reader of `monitoring_rules` rows (`monitoring-repository.ts`). */
 export async function loadMonitoringRule(ruleId: string): Promise<MonitoringRule | null> {
-  const db = getDb();
-  const row = await (db as any)
-    .selectFrom("monitoring_rules")
-    .selectAll()
-    .where("id", "=", ruleId)
-    .executeTakeFirst();
-
-  if (!row) return null;
-
-  return {
-    ...row,
-    threshold_value: Number(row.threshold_value),
-    threshold_upper_bound:
-      row.threshold_upper_bound != null ? Number(row.threshold_upper_bound) : null,
-    escalation_threshold_pct: Number(row.escalation_threshold_pct ?? 20),
-    last_metric_value: row.last_metric_value != null ? Number(row.last_metric_value) : null,
-    consecutive_breaches: Number(row.consecutive_breaches ?? 0),
-    total_executions: Number(row.total_executions ?? 0),
-    total_alerts_sent: Number(row.total_alerts_sent ?? 0),
-    is_active: Boolean(row.is_active),
-    is_paused: Boolean(row.is_paused),
-    notify_on_pass: Boolean(row.notify_on_pass),
-    notify_on_no_data: Boolean(row.notify_on_no_data),
-    alert_channels: safeParseJson<AlertChannel[]>(row.alert_channels, []),
-    alert_recipients: safeParseJson<AlertRecipient[]>(row.alert_recipients, []),
-    rbac_snapshot: safeParseJson(row.rbac_snapshot, {
-      userId: row.created_by,
-      roles: [],
-      dataSourceId: row.data_source_id,
-      capturedAt: row.created_at,
-    }),
-  } as MonitoringRule;
+  return getMonitoringRule(ruleId);
 }
 
 // ────────────────────────────────────────────────────────────────────────────
@@ -168,7 +127,7 @@ export async function validateRBACForExecution(
   }
 
   // 4. Check resource_permissions for this data source
-  const permission = await (db as any)
+  const permission = await db
     .selectFrom("resource_permissions")
     .select(["permission_level"])
     .where("resource_type", "=", "data_source")
@@ -210,7 +169,7 @@ export async function executeReportSQL(
   const startTime = Date.now();
 
   // Load the report definition to get the saved_query_id
-  const reportDef = await (db as any)
+  const reportDef = await db
     .selectFrom("report_definitions")
     .select(["id", "saved_query_id"])
     .where("id", "=", rule.report_definition_id)
@@ -220,7 +179,9 @@ export async function executeReportSQL(
     // Report definition missing or has no saved query — return empty rows so
     // threshold evaluation produces NO_DATA rather than crashing the pipeline.
     const executionMs = Date.now() - startTime;
-    getLogger("jobs").event("jobs.monitoring.degraded", { what: `Report definition ${rule.report_definition_id} has no associated saved query — producing NO_DATA` });
+    getLogger("jobs").event("jobs.monitoring.degraded", {
+      what: `Report definition ${rule.report_definition_id} has no associated saved query — producing NO_DATA`,
+    });
     return { rows: [], executionMs, sql: "" };
   }
 
@@ -233,7 +194,9 @@ export async function executeReportSQL(
 
   if (!savedQuery) {
     const executionMs = Date.now() - startTime;
-    getLogger("jobs").event("jobs.monitoring.degraded", { what: `Saved query ${reportDef.saved_query_id} not found — producing NO_DATA` });
+    getLogger("jobs").event("jobs.monitoring.degraded", {
+      what: `Saved query ${reportDef.saved_query_id} not found — producing NO_DATA`,
+    });
     return { rows: [], executionMs, sql: "" };
   }
 
@@ -252,7 +215,7 @@ export async function executeReportSQL(
   }
 
   // Use connection-manager which handles decryption internally
-  const conn = await getConnection(dataSourceRow as any);
+  const conn = await getConnection(dataSourceRow);
 
   try {
     // Execute with row limit guard — wrap in a subquery to enforce LIMIT 10000
@@ -269,7 +232,10 @@ export async function executeReportSQL(
     return { rows, executionMs, sql: sqlContent };
   } catch (error) {
     const executionMs = Date.now() - startTime;
-    getLogger("jobs").event("jobs.monitoring.failed", { what: "ExecuteReportSQL failed", err: error });
+    getLogger("jobs").event("jobs.monitoring.failed", {
+      what: "ExecuteReportSQL failed",
+      err: error,
+    });
     // Return empty rows — evaluation will produce NO_DATA status
     return { rows: [], executionMs, sql: sqlContent };
   }
@@ -330,7 +296,7 @@ export function evaluateThreshold(
   const threshold = rule.threshold_value;
   const upperBound = rule.threshold_upper_bound;
 
-  let conditionBreach = false;
+  let conditionBreach: boolean;
   switch (rule.threshold_operator) {
     case "gt":
       conditionBreach = actualValue > threshold;
@@ -673,7 +639,7 @@ export async function recordExecution(data: {
   const id = randomUUID();
   const now = isoNow();
 
-  await (db as any)
+  await db
     .insertInto("monitoring_executions")
     .values({
       id,
@@ -726,7 +692,7 @@ export async function executeMonitoringEvaluation(
 
   if (!rbacResult.canProceed) {
     // Pause the rule automatically
-    await (db as any)
+    await db
       .updateTable("monitoring_rules")
       .set({
         is_paused: 1,
@@ -766,7 +732,7 @@ export async function executeMonitoringEvaluation(
   }
 
   // ── Phase 3: Previous execution value ────────────────────────────────────
-  const prevExecution = await (db as any)
+  const prevExecution = await db
     .selectFrom("monitoring_executions")
     .select(["metric_value"])
     .where("monitoring_rule_id", "=", rule.id)
@@ -812,7 +778,10 @@ export async function executeMonitoringEvaluation(
       alertResults = await dispatchAlerts(rule, evaluation, executionId);
       alertDispatched = alertResults.some((r) => r.success);
     } catch (err) {
-      getLogger("jobs").event("jobs.monitoring.failed", { what: "DispatchAlerts failed", err: err });
+      getLogger("jobs").event("jobs.monitoring.failed", {
+        what: "DispatchAlerts failed",
+        err: err,
+      });
     }
   }
 
@@ -839,7 +808,7 @@ export async function executeMonitoringEvaluation(
   const isBreachOrEscalate = evaluation.status === "BREACH" || evaluation.status === "ESCALATE";
   const newConsecutiveBreaches = isBreachOrEscalate ? rule.consecutive_breaches + 1 : 0;
 
-  await (db as any)
+  await db
     .updateTable("monitoring_rules")
     .set({
       total_executions: rule.total_executions + 1,

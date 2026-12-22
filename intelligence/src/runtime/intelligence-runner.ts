@@ -79,7 +79,10 @@ export class IntelligenceRunner extends AgentRunner {
    * first run claims it. Implementing this is the runner's promise that run, connect, stop and
    * isRunning all honour the owner the same way.
    */
-  override async isThreadAccessible(threadId: string, scope: { ownerId: string }): Promise<boolean> {
+  override async isThreadAccessible(
+    threadId: string,
+    scope: { ownerId: string }
+  ): Promise<boolean> {
     const owner = ownerOf(scope.ownerId);
     const live = this.live.get(threadId);
     if (live) return live.owner === owner;
@@ -97,7 +100,13 @@ export class IntelligenceRunner extends AgentRunner {
       throw new ThreadAlreadyRunningError();
     }
     const subject = new ReplaySubject<BaseEvent>(Infinity);
-    const liveRun: LiveRun = { owner, runId: request.input.runId, agent: request.agent, subject, stopRequested: false };
+    const liveRun: LiveRun = {
+      owner,
+      runId: request.input.runId,
+      agent: request.agent,
+      subject,
+      stopRequested: false,
+    };
     this.live.set(request.threadId, liveRun);
 
     const task = this.execute(request, owner, liveRun).finally(() => {
@@ -107,7 +116,11 @@ export class IntelligenceRunner extends AgentRunner {
     return subject.asObservable();
   }
 
-  private async execute(request: AgentRunnerRunRequest, owner: string, liveRun: LiveRun): Promise<void> {
+  private async execute(
+    request: AgentRunnerRunRequest,
+    owner: string,
+    liveRun: LiveRun
+  ): Promise<void> {
     const { subject } = liveRun;
     const agentId = request.agent.agentId ?? "default";
     let history: RecordedRun[];
@@ -134,14 +147,19 @@ export class IntelligenceRunner extends AgentRunner {
         if (id) historicMessageIds.add(id);
       }
     }
-    const newMessages = (messages: Message[] | undefined) => messages?.filter((m) => !historicMessageIds.has(m.id));
+    const newMessages = (messages: Message[] | undefined) =>
+      messages?.filter((m) => !historicMessageIds.has(m.id));
     const parentRunId = history.length > 0 ? history[history.length - 1]!.runId : null;
     const events: BaseEvent[] = [];
     const emit = (event: BaseEvent) => {
       if (event.type === EventType.RUN_ERROR) {
         const failed = event as BaseEvent & { message?: string };
         if (failed.message !== RUN_FAILED_MESSAGE) {
-          log.event("assistant.run.failed", { threadId: request.threadId, runId: request.input.runId, error: String(failed.message ?? "") });
+          log.event("assistant.run.failed", {
+            threadId: request.threadId,
+            runId: request.input.runId,
+            error: String(failed.message ?? ""),
+          });
           event = { ...failed, message: RUN_FAILED_MESSAGE } as BaseEvent;
         }
       }
@@ -154,7 +172,10 @@ export class IntelligenceRunner extends AgentRunner {
       await request.agent.runAgent(request.input, {
         onEvent: ({ event }) => {
           if (event.type === EventType.RUN_STARTED && !(event as { input?: unknown }).input) {
-            (event as { input?: unknown }).input = { ...request.input, messages: newMessages(request.input.messages) };
+            (event as { input?: unknown }).input = {
+              ...request.input,
+              messages: newMessages(request.input.messages),
+            };
           }
           emit(event);
         },
@@ -187,7 +208,9 @@ export class IntelligenceRunner extends AgentRunner {
         agentId,
         parentRunId,
         events: compactEvents(events) as unknown as RecordedRun["events"],
-        messages: Array.isArray(request.agent.messages) ? (structuredClone(request.agent.messages) as RecordedRun["messages"]) : [],
+        messages: Array.isArray(request.agent.messages)
+          ? (structuredClone(request.agent.messages) as RecordedRun["messages"])
+          : [],
         createdAt: Date.now(),
       };
       // Recorded before the stream completes, so a client that reconnects the moment it sees the
@@ -206,7 +229,14 @@ export class IntelligenceRunner extends AgentRunner {
         return;
       } catch (error) {
         if (attempt >= delays.length) {
-          (this.options.onRecordFailure ?? ((e, c) => log.event("assistant.run.record_failed", { ...c, error: e instanceof Error ? e.message : String(e) })))(error, {
+          (
+            this.options.onRecordFailure ??
+            ((e, c) =>
+              log.event("assistant.run.record_failed", {
+                ...c,
+                error: e instanceof Error ? e.message : String(e),
+              }))
+          )(error, {
             threadId,
             runId: run.runId,
           });
@@ -231,7 +261,9 @@ export class IntelligenceRunner extends AgentRunner {
         const history = await this.intelligence.runs.list(owner, request.threadId);
         if (cancelled) return;
         const emitted = new Set<string>();
-        for (const event of compactEvents(history.flatMap((run) => run.events) as unknown as BaseEvent[])) {
+        for (const event of compactEvents(
+          history.flatMap((run) => run.events) as unknown as BaseEvent[]
+        )) {
           const id = messageIdOf(event);
           if (id) emitted.add(id);
           subscriber.next(event);

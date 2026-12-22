@@ -5,9 +5,7 @@ import { readSessionToken, verifySession } from "@/lib/auth/session";
 import { getDb } from "@/lib/db/config";
 import { applyScope, scopeFor, shapeForViewer } from "@/lib/logging/log-access";
 import { json } from "@/lib/server/response";
-import {
-  refuseWithoutPermission,
-} from "@/lib/permissions/resource-guard";
+import { refuseWithoutPermission } from "@/lib/permissions/resource-guard";
 import { generateLogEmbedding } from "@/lib/embeddings/vector-embeddings";
 
 async function getSession(request: Request) {
@@ -64,17 +62,17 @@ export const Route = createFileRoute("/api/logs/search")({
             db
               .selectFrom("logs")
               .select([
-              "id",
-              "timestamp",
-              "level",
-              "message",
-              "component",
-              "user_id",
-              "session_id",
-              "metadata",
-              "error_stack",
-              "request_id",
-              "message_vector",
+                "id",
+                "timestamp",
+                "level",
+                "message",
+                "component",
+                "user_id",
+                "session_id",
+                "metadata",
+                "error_stack",
+                "request_id",
+                "message_vector",
               ]),
             scopeFor(viewer)
           ).execute();
@@ -90,7 +88,7 @@ export const Route = createFileRoute("/api/logs/search")({
                 try {
                   const logVector = JSON.parse(log.message_vector);
                   similarity = cosineSimilarity(queryVector, logVector);
-                } catch (e) {
+                } catch {
                   similarity = 0;
                 }
               }

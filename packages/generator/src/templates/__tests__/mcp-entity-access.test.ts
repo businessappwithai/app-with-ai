@@ -68,7 +68,10 @@ describe("the MCP server asks the same %%rbac policy as the REST guard", () => {
     const callTool = method(service, "async callTool(");
     for (const action of ["update", "transition"]) {
       const branch = callTool.slice(callTool.indexOf(`case "${action}"`));
-      expect(branch.indexOf("versionRequired()"), `${action}_ runs without a version`).toBeGreaterThan(-1);
+      expect(
+        branch.indexOf("versionRequired()"),
+        `${action}_ runs without a version`
+      ).toBeGreaterThan(-1);
     }
   });
 

@@ -40,20 +40,23 @@ interface FilterBarProps {
 /** What one filter control holds: ids, free text, or a date range. */
 type FilterValue = string | string[] | { from: string; to: string };
 
+/** The page's query string as it stands now — read when needed, never held across renders. */
+function currentSearchParams(): URLSearchParams {
+  return new URLSearchParams(typeof window !== "undefined" ? window.location.search : "");
+}
+
 function getTodayDate() {
   return new Date().toISOString().split("T")[0];
 }
 
 export function FilterBar({ filters }: FilterBarProps) {
   const navigate = useNavigate();
-  const searchParams = new URLSearchParams(
-    typeof window !== "undefined" ? window.location.search : ""
-  );
   const [selectedValues, setSelectedValues] = useState<Record<string, FilterValue>>({});
   const [appliedValues, setAppliedValues] = useState<Record<string, FilterValue>>({});
 
   // Initialize selected values from URL based on field type
   useEffect(() => {
+    const searchParams = currentSearchParams();
     const initialValues: Record<string, FilterValue> = {};
     filters.forEach((filter) => {
       const value = searchParams.get(`filter_${filter.filter_id}`);
@@ -96,7 +99,7 @@ export function FilterBar({ filters }: FilterBarProps) {
     });
     setSelectedValues(initialValues);
     setAppliedValues(initialValues);
-  }, [filters, searchParams]);
+  }, [filters]);
 
   // Fetch filter options for ID field types only
   const filterIdFilters = filters.filter((f) => !f.field_type || f.field_type === "id");
@@ -123,7 +126,7 @@ export function FilterBar({ filters }: FilterBarProps) {
 
   const handleRun = () => {
     // Update URL with selected filter values based on field type
-    const params = new URLSearchParams(searchParams);
+    const params = currentSearchParams();
     Object.entries(selectedValues).forEach(([fid, val]) => {
       const filter = filters.find((f) => f.filter_id === fid);
       const fieldType = filter?.field_type || "id";

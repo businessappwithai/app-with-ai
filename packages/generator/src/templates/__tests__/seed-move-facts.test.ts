@@ -17,7 +17,10 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import Handlebars from "handlebars";
 import { describe, expect, it } from "vitest";
-import { NestJsBackendGenerator } from "../../generators/tanstack-start-nestjs/nestjs-backend.generator";
+import {
+  markMoveFacts,
+  type MoveFactAttribute,
+} from "../../generators/tanstack-start-nestjs/nestjs-backend.generator";
 import { TemplateLoader } from "../loader";
 
 const templates = join(import.meta.dirname, "../../../templates");
@@ -55,10 +58,7 @@ const workflows = [
 ];
 
 function render() {
-  const marked = (NestJsBackendGenerator.prototype as any).withMoveFacts.call(
-    { options: { compiledWorkflows: workflows } },
-    context
-  );
+  const marked = markMoveFacts(context, workflows);
   const source = readFileSync(join(templates, "common/seeds/business-data.ts.hbs"), "utf8");
   return Handlebars.compile(source, { noEscape: true })(marked) as string;
 }
@@ -77,11 +77,9 @@ describe("seeded move facts", () => {
   });
 
   it("marks nothing on an entity with no state machine", () => {
-    const marked = (NestJsBackendGenerator.prototype as any).withMoveFacts.call(
-      { options: { compiledWorkflows: [] } },
-      context
-    );
-    expect(marked.entities[0].attributes.some((a: any) => a.isMoveFact)).toBe(false);
+    const marked = markMoveFacts(context, []);
+    const attributes: MoveFactAttribute[] = marked.entities[0]?.attributes ?? [];
+    expect(attributes.some((a) => a.isMoveFact)).toBe(false);
   });
 });
 
@@ -102,26 +100,14 @@ describe("a required <state>_at is the model's own fact", () => {
         { name: "closed_at", columnName: "closed_at", type: "datetime" },
       ],
     };
-    const marked = (NestJsBackendGenerator.prototype as any).withMoveFacts.call(
+    const marked = markMoveFacts({ now: "test", fkOverrides: [], entities: [concern] }, [
       {
-        options: {
-          compiledWorkflows: [
-            {
-              name: "ConcernLifecycle",
-              entity: "Concern",
-              states: [{ name: "reported" }, { name: "closed" }],
-              transitions: [],
-              initial: "reported",
-              terminal: ["closed"],
-            },
-          ],
-        },
+        entity: "Concern",
+        states: [{ name: "reported" }, { name: "closed" }],
       },
-      { now: "test", fkOverrides: [], entities: [concern] }
-    );
-    const attributes = marked.entities[0].attributes;
-    expect(attributes.find((a: any) => a.name === "reported_at").isMoveFact).toBeUndefined();
-    expect(attributes.find((a: any) => a.name === "closed_at").isMoveFact).toBe(true);
+    ]);
+    const attributes: MoveFactAttribute[] = marked.entities[0]?.attributes ?? [];
+    expect(attributes.find((a) => a.name === "reported_at")?.isMoveFact).toBeUndefined();
+    expect(attributes.find((a) => a.name === "closed_at")?.isMoveFact).toBe(true);
   });
 });
-

@@ -13,14 +13,28 @@
  *   docker compose -f docker-compose.yml -f assistant/deploy/docker-compose.chat.yml --profile chat up --build
  */
 import { randomBytes } from "node:crypto";
-import { appendFileSync, cpSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import {
+  appendFileSync,
+  cpSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { join, resolve } from "node:path";
 
-const SKIP = /(^|\/)(node_modules|dist|\.checkouts|__tests__|\.git)(\/|$)|(^|\/)preview\.ts$|\.test\.ts$/;
+const SKIP =
+  /(^|\/)(node_modules|dist|\.checkouts|__tests__|\.git)(\/|$)|(^|\/)preview\.ts$|\.test\.ts$/;
 
-export function install(target: string, source = resolve(import.meta.dir, "..")): { env: string; wroteSecret: boolean } {
-  if (!existsSync(target) || !statSync(target).isDirectory()) throw new Error(`${target} is not a directory`);
-  if (!existsSync(join(target, "docker-compose.yml"))) throw new Error(`${target} has no docker-compose.yml: not a generated project`);
+export function install(
+  target: string,
+  source = resolve(import.meta.dir, "..")
+): { env: string; wroteSecret: boolean } {
+  if (!existsSync(target) || !statSync(target).isDirectory())
+    throw new Error(`${target} is not a directory`);
+  if (!existsSync(join(target, "docker-compose.yml")))
+    throw new Error(`${target} has no docker-compose.yml: not a generated project`);
   const destination = join(target, "assistant");
   mkdirSync(destination, { recursive: true });
   cpSync(source, destination, {
@@ -46,10 +60,14 @@ export function install(target: string, source = resolve(import.meta.dir, ".."))
     wroteSecret = true;
   }
   if (stateSecret === undefined) lines.push(`MCP_STATE_SECRET=${fresh()}`);
-  for (const [name, value] of [["PUBLIC_ORIGIN", "http://localhost:4080"], ["GATEWAY_PORT", "4080"]] as const) {
+  for (const [name, value] of [
+    ["PUBLIC_ORIGIN", "http://localhost:4080"],
+    ["GATEWAY_PORT", "4080"],
+  ] as const) {
     if (!has(name)) lines.push(`${name}=${value}`);
   }
-  if (lines.length) appendFileSync(env, `${current && !current.endsWith("\n") ? "\n" : ""}${lines.join("\n")}\n`);
+  if (lines.length)
+    appendFileSync(env, `${current && !current.endsWith("\n") ? "\n" : ""}${lines.join("\n")}\n`);
   return { env, wroteSecret };
 }
 
@@ -60,5 +78,7 @@ if (import.meta.main) {
     process.exit(2);
   }
   const { env, wroteSecret } = install(resolve(dir));
-  console.log(`assistant installed in ${join(resolve(dir), "assistant")}; ${wroteSecret ? "wrote CHAT_BRIDGE_SECRET to" : "kept the existing secret in"} ${env}`);
+  console.log(
+    `assistant installed in ${join(resolve(dir), "assistant")}; ${wroteSecret ? "wrote CHAT_BRIDGE_SECRET to" : "kept the existing secret in"} ${env}`
+  );
 }

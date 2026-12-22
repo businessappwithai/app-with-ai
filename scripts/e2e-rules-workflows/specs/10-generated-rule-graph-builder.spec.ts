@@ -17,6 +17,13 @@ import { readFileSync } from "node:fs";
 import { expect, type Page, test } from "@playwright/test";
 import { RuleGraph } from "../lib/rule-graph";
 
+/** A row of `GET /api/rules`, as far as this spec reads it. */
+interface StoredRule {
+  id: string;
+  ruleName: string;
+  jdmContent: string | object;
+}
+
 const GEN_DIR = process.env.GEN_DIR ?? "/var/tmp/gen2";
 const EMAIL = process.env.GEN_EMAIL ?? "admin@admin.com";
 const PASSWORD = process.env.GEN_PASSWORD ?? "admin123";
@@ -273,12 +280,16 @@ test.describe("building a rule in a generated application", () => {
       await expect(page.getByText(`Hot lead guard ${marker}`)).toBeVisible({ timeout: 30_000 });
     });
 
-    const stored = await (await page.request.get("/api/rules?limit=200")).json();
-    const rows: any[] = Array.isArray(stored) ? stored : (stored.items ?? []);
-    const rule = rows.find((r) => String(r.ruleName).includes(marker));
+    const stored: StoredRule[] | { items?: StoredRule[] } = await (
+      await page.request.get("/api/rules?limit=200")
+    ).json();
+    const rows = Array.isArray(stored) ? stored : (stored.items ?? []);
+    const listed = rows.find((r) => String(r.ruleName).includes(marker));
+    expect(listed, "the saved rule is listed").toBeTruthy();
+    if (!listed) return;
+    const rule = listed;
 
     await test.step("what was saved is the graph that was drawn", async () => {
-      expect(rule, "the saved rule is listed").toBeTruthy();
       const text =
         typeof rule.jdmContent === "string" ? rule.jdmContent : JSON.stringify(rule.jdmContent);
       for (const type of [

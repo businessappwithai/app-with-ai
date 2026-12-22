@@ -3,6 +3,7 @@ import fs from "node:fs/promises";
 import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
+import type { DockerModule, ProviderModule } from "./providers";
 import type { CloudProvider } from "./types";
 
 /**
@@ -84,13 +85,12 @@ export interface PulumiAutomation {
   };
 }
 
-export interface PulumiSdk {
+export interface PulumiSdk<C extends CloudProvider = CloudProvider> {
   pulumi: PulumiCore;
   automation: PulumiAutomation;
-  // The provider packages are not installed in this workspace, so nothing here can
-  // type them; the programs give each callback parameter its type explicitly.
-  docker: any;
-  provider: any;
+  /** `@pulumi/docker` and the cloud's provider package, typed as the programs use them (providers.ts). */
+  docker: DockerModule;
+  provider: ProviderModule<C>;
   /** The plugins the program needs, at the versions its packages were built for. */
   plugins: { name: string; version: string }[];
 }
@@ -103,10 +103,10 @@ let installing: Promise<unknown> = Promise.resolve();
  * {@link pulumiSdkDir}. Installs run one at a time: two deploys at once would
  * otherwise write one `node_modules` together.
  */
-export async function loadPulumiSdk(
-  provider: CloudProvider,
+export async function loadPulumiSdk<C extends CloudProvider>(
+  provider: C,
   onLog: (msg: string) => void
-): Promise<PulumiSdk> {
+): Promise<PulumiSdk<C>> {
   const { pkg, plugin } = PROVIDERS[provider];
   const wanted: SdkPackage[] = ["@pulumi/pulumi", "@pulumi/docker", pkg];
   const dir = pulumiSdkDir();
@@ -119,8 +119,8 @@ export async function loadPulumiSdk(
   return {
     pulumi: require("@pulumi/pulumi") as PulumiCore,
     automation: require("@pulumi/pulumi/automation") as PulumiAutomation,
-    docker: require("@pulumi/docker"),
-    provider: require(pkg),
+    docker: require("@pulumi/docker") as DockerModule,
+    provider: require(pkg) as ProviderModule<C>,
     plugins: [
       { name: plugin, version: `v${PULUMI_SDK_VERSIONS[pkg]}` },
       { name: "docker", version: `v${PULUMI_SDK_VERSIONS["@pulumi/docker"]}` },

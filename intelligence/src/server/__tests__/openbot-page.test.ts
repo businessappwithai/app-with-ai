@@ -16,7 +16,9 @@ describe("the page's content security policy", () => {
     expect(inlineScriptHashes(html)).toEqual([hash]);
     const csp = pageHeaders(html)["content-security-policy"]!;
     expect(csp).toContain(`script-src 'self' ${hash}`);
-    const scriptSrc = csp.split(";").find((directive) => directive.trim().startsWith("script-src"))!;
+    const scriptSrc = csp
+      .split(";")
+      .find((directive) => directive.trim().startsWith("script-src"))!;
     expect(scriptSrc).not.toContain("unsafe-inline");
   });
 
@@ -31,7 +33,9 @@ describe("the assistant answers only from the application and its reports", () =
     const scope = SYSTEM_PROMPT.indexOf("Scope");
     expect(scope).toBeGreaterThan(-1);
     expect(scope).toBeLessThan(SYSTEM_PROMPT.indexOf("How to work"));
-    expect(SYSTEM_PROMPT).toContain(`make no tool call and reply with exactly: "${OUT_OF_SCOPE_REPLY}"`);
+    expect(SYSTEM_PROMPT).toContain(
+      `make no tool call and reply with exactly: "${OUT_OF_SCOPE_REPLY}"`
+    );
     expect(SYSTEM_PROMPT).toContain("Never answer from your own knowledge");
   });
 

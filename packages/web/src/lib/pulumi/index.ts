@@ -9,12 +9,15 @@ async function findPulumiBin(): Promise<string | null> {
   try {
     await fs.access(defaultBin, fs.constants?.X_OK ?? 1);
     return defaultBin;
-  } catch {}
-  // Fall back to PATH
+  } catch {
+    // Not installed there: look on PATH.
+  }
   return new Promise((resolve) => {
     const probe = spawn("which", ["pulumi"], { stdio: ["ignore", "pipe", "ignore"] });
     let out = "";
-    probe.stdout.on("data", (c) => { out += String(c); });
+    probe.stdout.on("data", (c) => {
+      out += String(c);
+    });
     probe.on("error", () => resolve(null));
     probe.on("close", (code) => resolve(code === 0 ? out.trim() : null));
   });

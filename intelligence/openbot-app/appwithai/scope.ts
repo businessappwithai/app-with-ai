@@ -36,7 +36,7 @@ export const CONTROLS_OUT_OF_SCOPE = [
   '[aria-label="Attach a file"]',
   '[aria-label="Dictate a message"]',
   '[aria-label="Open Computer"]',
-  "[aria-label=\"This conversation's Bot\"]",
+  '[aria-label="This conversation\'s Bot"]',
   'a[href*="/routines/"]',
   'a[href$="/bots"]',
   // The account menu's Organizations group: its settings and invitations are OpenBot's own screens.

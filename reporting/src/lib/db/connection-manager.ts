@@ -1,5 +1,6 @@
-import { Kysely, MssqlDialect, MysqlDialect, PostgresDialect, sql } from "kysely";
-import { Pool } from "pg";
+import type { DynamicDatabase, DynamicKysely } from "@/lib/db/dynamic-database";
+import { Kysely, MysqlDialect, PostgresDialect, sql } from "kysely";
+import { Pool, type PoolConfig } from "pg";
 import { resolve4 } from "node:dns/promises";
 import { getDb } from "@/lib/db/config";
 import { decrypt } from "@/lib/security/encryption";
@@ -22,7 +23,7 @@ async function resolveIPv4(hostname: string): Promise<string | null> {
 }
 
 // external DB schema is unknown at compile time
-type AnyKysely = Kysely<any>;
+type AnyKysely = DynamicKysely;
 
 interface ConnectionPool {
   [key: string]: AnyKysely;
@@ -41,33 +42,6 @@ interface ConnectionConfig {
   ssl?: boolean | { rejectUnauthorized: boolean };
 }
 
-/**
- * Parse PostgreSQL connection string into individual config fields
- * Supports: postgresql://user:password@host:port/database?ssl=require
- */
-function parsePostgresConnectionString(connStr: string): Partial<ConnectionConfig> {
-  try {
-    const url = new URL(connStr);
-    const config: Partial<ConnectionConfig> = {
-      host: url.hostname,
-      port: url.port ? parseInt(url.port, 10) : 5432,
-      database: url.pathname.replace(/^\//, ""),
-      user: url.username,
-      password: url.password,
-    };
-
-    // Handle SSL parameter
-    const sslParam = url.searchParams.get("ssl");
-    if (sslParam) {
-      config.ssl = sslParam === "require" || sslParam === "true";
-    }
-
-    return config;
-  } catch (error) {
-    throw new Error(`Invalid PostgreSQL connection string: ${(error as Error).message}`);
-  }
-}
-
 async function buildKyselyConnection(
   clientType: DatabaseClientType,
   connectionConfig: ConnectionConfig
@@ -82,9 +56,8 @@ async function buildKyselyConnection(
     }
 
     case "pg": {
-
       // Build pool config with battle-tested SSL/TLS settings for Neon and other external databases
-      const poolConfig: any = {
+      const poolConfig: PoolConfig = {
         // Connection pool configuration
         max: 5, // Reduced from 10 to minimize Neon connection limit issues
         min: 0,
@@ -92,10 +65,11 @@ async function buildKyselyConnection(
         // Extended timeout for external databases with SSL/TLS handshake and SASL channel binding
         connectionTimeoutMillis: 30000, // 30 seconds (Neon pooler is fast when responsive)
         statement_timeout: 60000,
-        keepalives: 1,
-        keepalives_idle: 5, // Send TCP keepalive every 5 seconds to prevent idle disconnection
+        // TCP keepalive every 5 seconds to prevent idle disconnection. node-pg reads these two
+        // names; libpq's `keepalives`/`keepalives_idle`, which were here, it ignores.
+        keepAlive: true,
+        keepAliveInitialDelayMillis: 5000,
       };
-
 
       // Use connection string if provided (Neon uses this)
       if (connectionConfig.connectionString) {
@@ -118,7 +92,6 @@ async function buildKyselyConnection(
         const user = decodeURIComponent(parsedUrl.username);
         const password = decodeURIComponent(parsedUrl.password);
 
-
         // Resolve to IPv4 to avoid Docker/IPv6 routing failures on external hosts (e.g. Neon)
         const ipv4 = await resolveIPv4(hostname);
         if (ipv4) {
@@ -134,8 +107,7 @@ async function buildKyselyConnection(
 
         // Skip SSL for local connections; enable for external hosts (e.g. Neon)
         const isLocal = hostname === "localhost" || hostname === "127.0.0.1" || hostname === "::1";
-        if (isLocal) {
-        } else {
+        if (!isLocal) {
           poolConfig.ssl = {
             rejectUnauthorized: false,
             minVersion: "TLSv1.2",
@@ -150,14 +122,12 @@ async function buildKyselyConnection(
         poolConfig.user = connectionConfig.user;
         poolConfig.password = connectionConfig.password;
 
-
         // Apply SSL for individual component connections only if explicitly requested
         if (connectionConfig.ssl === true) {
           poolConfig.ssl = {
             rejectUnauthorized: false,
             minVersion: "TLSv1.2",
           };
-        } else {
         }
       }
 
@@ -169,22 +139,18 @@ async function buildKyselyConnection(
           getLogger("db").event("db.pool.error", { pool: `data source ${buildId}`, err });
         });
 
-        // Log when clients fail
-        pool.on("connect", () => {
-        });
-
-        const kysely = new Kysely({ dialect: new PostgresDialect({ pool }) });
-
-        return kysely;
+        return new Kysely<DynamicDatabase>({ dialect: new PostgresDialect({ pool }) });
       } catch (error) {
-        getLogger("datasource").event("datasource.connection.failed", { what: `Failed to create connection: ${error instanceof Error ? error.message : String(error)}` });
+        getLogger("datasource").event("datasource.connection.failed", {
+          what: `Failed to create connection: ${error instanceof Error ? error.message : String(error)}`,
+        });
         throw error;
       }
     }
 
     case "mysql": {
-      // dynamic import
-      const mysql2 = require("mysql2") as any;
+      // Loaded on first use: most deployments never connect a MySQL source.
+      const mysql2 = require("mysql2") as typeof import("mysql2");
       const pool = mysql2.createPool({
         host: connectionConfig.host,
         port: connectionConfig.port || 3306,
@@ -197,27 +163,12 @@ async function buildKyselyConnection(
       return new Kysely({ dialect: new MysqlDialect({ pool }) });
     }
 
-    case "mssql": {
-      // dynamic import
-      const { ConnectionPool: MssqlPool } = require("mssql") as any;
-      const pool = new MssqlPool({
-        server: connectionConfig.host,
-        port: connectionConfig.port || 1433,
-        database: connectionConfig.database,
-        user: connectionConfig.user,
-        password: connectionConfig.password,
-        options: {
-          encrypt: !!connectionConfig.ssl,
-          trustServerCertificate: true,
-        },
-      });
-      return new Kysely({
-        dialect: new MssqlDialect({
-          tarn: { min: 0, max: 10 },
-          tedious: { connectionFactory: () => pool },
-        } as any),
-      });
-    }
+    case "mssql":
+      // Kysely's MssqlDialect drives SQL Server through the `tedious` and `tarn` packages,
+      // and this deployment installs neither: say so, rather than fail on a missing module.
+      throw new Error(
+        "SQL Server data sources are not available in this deployment: its driver (tedious) is not installed."
+      );
 
     default:
       throw new Error(`Unsupported database client type: ${clientType}`);
@@ -234,11 +185,15 @@ export async function getConnection(dataSource: DataSource): Promise<AnyKysely> 
     } catch (error) {
       // Log the connection error for debugging
       const errorMsg = error instanceof Error ? error.message : String(error);
-      getLogger("datasource").event("datasource.connection.degraded", { what: `Cached connection failed for ${poolKey}: ${errorMsg}. Recreating...` });
+      getLogger("datasource").event("datasource.connection.degraded", {
+        what: `Cached connection failed for ${poolKey}: ${errorMsg}. Recreating...`,
+      });
       try {
         await connectionPool[poolKey].destroy();
       } catch (destroyError) {
-        getLogger("datasource").event("datasource.connection.degraded", { what: `Error destroying failed connection: ${destroyError}` });
+        getLogger("datasource").event("datasource.connection.degraded", {
+          what: `Error destroying failed connection: ${destroyError}`,
+        });
       }
       delete connectionPool[poolKey];
     }
@@ -260,7 +215,10 @@ export async function getConnection(dataSource: DataSource): Promise<AnyKysely> 
       needsEncryption = true;
     }
   } catch (error) {
-    getLogger("datasource").event("datasource.connection.failed", { what: "Failed to parse connection config", err: error });
+    getLogger("datasource").event("datasource.connection.failed", {
+      what: "Failed to parse connection config",
+      err: error,
+    });
     throw error;
   }
 
@@ -274,10 +232,16 @@ export async function getConnection(dataSource: DataSource): Promise<AnyKysely> 
         .where("id", "=", dataSource.id)
         .execute()
         .catch((err) =>
-          getLogger("datasource").event("datasource.connection.failed", { what: "Failed to save re-encrypted config", err: err })
+          getLogger("datasource").event("datasource.connection.failed", {
+            what: "Failed to save re-encrypted config",
+            err: err,
+          })
         );
     } catch (error) {
-      getLogger("datasource").event("datasource.connection.failed", { what: "Failed to re-encrypt config", err: error });
+      getLogger("datasource").event("datasource.connection.failed", {
+        what: "Failed to re-encrypt config",
+        err: error,
+      });
     }
   }
 
@@ -295,38 +259,28 @@ export async function testConnection(
 ): Promise<{ success: boolean; message: string; latency?: number }> {
   const startTime = Date.now();
   let connection: AnyKysely | null = null;
-  const testId = Math.random().toString(36).substring(7);
-
-  // Log test initiation with connection details
-  if (connectionConfig.connectionString) {
-    const connStrMask = connectionConfig.connectionString.replace(/:[^@]+@/, `:***@`);
-  } else {
-  }
 
   try {
     connection = await buildKyselyConnection(clientType, connectionConfig);
 
     // Test basic connectivity
-    const connectTime = Date.now() - startTime;
     await sql`SELECT 1`.execute(connection);
-    const queryTime = Date.now() - startTime - connectTime;
 
     // For PostgreSQL, also verify schema access (what inspect needs)
     if (clientType === "pg") {
       try {
-        const schemaStartTime = Date.now();
         await sql`
           SELECT table_name
           FROM information_schema.tables
           WHERE table_schema = 'public'
           LIMIT 1
         `.execute(connection);
-        const schemaDuration = Date.now() - schemaStartTime;
       } catch (schemaError) {
         const schemaMsg = schemaError instanceof Error ? schemaError.message : String(schemaError);
         throw new Error(
           `Schema access failed: ${schemaMsg}. ` +
-            `The user may not have permissions to query information_schema.`
+            `The user may not have permissions to query information_schema.`,
+          { cause: schemaError }
         );
       }
     }
@@ -350,16 +304,17 @@ export async function testConnection(
     const errorDuration = Date.now() - startTime;
     let message = "Unknown error";
     let errorCode = "";
-    let errorStack = "";
 
-    if (error instanceof Error) {
-      message = error.message;
-      errorCode = (error as any).code || "";
-      errorStack = error.stack || "";
-    } else if (typeof error === "object" && error !== null) {
-      errorCode = (error as any).code || "";
-      message = (error as any).message || String(error);
-      errorStack = (error as any).stack || "";
+    if (typeof error === "object" && error !== null) {
+      // A driver error carries its code (`ECONNREFUSED`, `28P01`) beside the message.
+      const failure = error as { code?: unknown; message?: unknown };
+      errorCode = failure.code ? String(failure.code) : "";
+      message =
+        error instanceof Error
+          ? error.message
+          : typeof failure.message === "string" && failure.message
+            ? failure.message
+            : String(error);
     }
 
     // One event, with the cause: the code, how long it took, and the stack. The configuration
@@ -400,9 +355,7 @@ export async function testConnection(
     };
   } finally {
     if (connection) {
-      const destroyStart = Date.now();
       await connection.destroy();
-      const destroyDuration = Date.now() - destroyStart;
     }
   }
 }

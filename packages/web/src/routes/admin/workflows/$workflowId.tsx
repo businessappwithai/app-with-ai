@@ -1,6 +1,6 @@
 import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
 import { ArrowLeftIcon, CheckIcon, ClockIcon, RotateCwIcon, XIcon } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -47,11 +47,7 @@ function WorkflowDetailPage() {
   const [workflow, setWorkflow] = useState<WorkflowRunDetail | null>(null);
   const [loading, setLoading] = useState(false);
 
-  useEffect(() => {
-    fetchWorkflow();
-  }, [workflowId]);
-
-  const fetchWorkflow = async () => {
+  const fetchWorkflow = useCallback(async () => {
     try {
       const response = await fetch(`/api/workflows/${workflowId}`);
       if (!response.ok) throw new Error("Failed to fetch workflow");
@@ -62,7 +58,11 @@ function WorkflowDetailPage() {
       toast.error("Failed to load workflow");
       console.error(error);
     }
-  };
+  }, [workflowId]);
+
+  useEffect(() => {
+    fetchWorkflow();
+  }, [fetchWorkflow]);
 
   const retryWorkflow = async () => {
     if (!workflow) return;

@@ -6,11 +6,11 @@
  * Generated: {{now}}
  */
 
-import { Injectable, CanActivate, ExecutionContext, UnauthorizedException, Inject } from '@nestjs/common';
+import { Injectable, CanActivate, ExecutionContext, UnauthorizedException, ServiceUnavailableException, Inject } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { getAuth } from '../../../lib/better-auth';
 import { IS_PUBLIC_KEY } from '../decorators/public.decorator';
-import { setRequestContext } from '../../../common/logging/logger.service';
+import { getLogger, setRequestContext } from '../../../common/logging/logger.service';
 
 @Injectable()
 export class JwtAuthGuard implements CanActivate {
@@ -56,7 +56,11 @@ export class JwtAuthGuard implements CanActivate {
 
       return true;
     } catch (error) {
-      throw new UnauthorizedException('Authentication failed');
+      if (error instanceof UnauthorizedException) throw error;
+      // A session that could not be *checked* is not an invalid one: answering 401 would sign
+      // the person out for a database that was busy. As the session guard does, say so as 503.
+      getLogger('auth').event('auth.session.unavailable', { step: 'checking the session', err: error });
+      throw new ServiceUnavailableException('Could not check your session. Try again.');
     }
   }
 }

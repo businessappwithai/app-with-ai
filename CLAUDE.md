@@ -58,42 +58,68 @@ the default for every task, and it holds until the user says something else for 
 
 ---
 
-## Bun 1.4.5, and only Bun 1.4.5
+## Bun 1.5.0, and only Bun 1.5.0
 
-**Every repository in this project uses Bun 1.4.5 and no other version** —
+**Every repository in this project uses Bun 1.5.0 and no other version** —
 `app-with-ai-tanstack`, `app-and-report-with-ai-rust` (the orchestrator),
 `enterprise_reporting_tanstack` and `businessappwithai.github.io`. That is the
-rule for every runtime, install, build, test, type-check and lint, in CI, in
-Docker images and locally. There are no exceptions: the WASM build and the
-`appwithai-wasm` CLI run on 1.4.5 too.
+rule for every runtime, install, build, test, type-check, lint and format, in CI,
+in Docker images and locally. There are no exceptions: the WASM build and the
+`appwithai-wasm` CLI run on 1.5.0 too.
 
-**Why 1.4.5 and not 1.4.6.** The pin was 1.4.6 for a while, but 1.4.6 was never
-published — `bun.sh/install` answers 404, npm's newest is 1.4.5, Docker Hub has no
-`oven/bun:1.4.6` — so every CI job and the Pages deploy failed at `setup-bun`
-before running anything. It moved back to 1.4.5, the release the committed
-bundles were already built on. Move it forward again only once a release exists,
-and check it does (`curl -sI https://hub.docker.com/v2/repositories/oven/bun/tags/<v>`)
-before writing it anywhere.
+**Why 1.5.0.** It was published on 2026-12-18 (npm, `bun.sh/install`, GitHub
+releases and `oven/bun:1.5.0`, `-alpine` and `-slim` all answer), and checked
+before it was written anywhere, as the move to a new Bun always has to be
+(`curl -sI https://hub.docker.com/v2/repositories/oven/bun/tags/<v>`): a pin on a
+version that is not published fails every CI job at `setup-bun`. Moving to 1.5.0
+changed no lockfile resolution but `@types/bun`/`bun-types` (now `^1.5.0`), and
+the committed bundles by a few lines each.
 
-- **Never use another Bun.** Not 1.3, not 1.4.0–1.4.3, not a newer release. Bun's
+**Getting it: `bun upgrade`.** `bun upgrade` moves the Bun already installed to the
+latest stable release in place, and 1.5.0 is that release. It takes no version, so
+whatever it lands on is compared with `.bun-version` afterwards: the session hook
+(`.claude/hooks/session-start.sh`) and `scripts/setup/setup.sh` run `bun upgrade`
+first, then install exactly `bun-v1.5.0` from `bun.sh/install` (or the GitHub
+release) if the result is anything else. `scripts/require-bun.ts` refuses every
+other version before a check runs. Confirm with `bun --version` → `1.5.0`.
+
+- **Never use another Bun.** No older release and no newer one: 1.5.0 is mandatory. Bun's
   bundler output depends on the exact version, so a committed bundle built on
-  another one is byte-wrong for CI; and a Bun older than 1.4.3 has no type
-  checker behind `bun check` at all.
-- **The linter is `bun check`, and only `bun check`.** Every `lint` and
-  `type-check` script runs it; no repository carries Biome, ESLint, Prettier or
-  any other linter or formatter, and none runs `tsc` as its static check. Style
-  is kept by hand.
-- **No `package.json` may have a script named `check`.** On 1.4.5 as on every
-  earlier Bun, `bun check` in a directory whose manifest has a `check` script
-  runs that script instead of the type checker, silently. Measured in the
-  orchestrator: its `lint` (`bun check`) ran the whole `check` chain, which ran
-  `lint` again. Name an aggregate script `check:all`.
+  another one is byte-wrong for CI.
+- **The static checks are Bun's own: `bun check`, `bun lint` and `bun fmt`.**
+  `bun check` is the type checker (TypeScript 7.1 since 1.5); `bun lint` the
+  linter and `bun fmt` the formatter, both built into Bun 1.5. Their settings are
+  the `[lint]` and `[fmt]` sections of each project's `bunfig.toml`. No repository
+  carries Biome, ESLint, Prettier or any other linter or formatter as a
+  dependency, and none runs `tsc` as its static check.
+- **A `lint` script runs `bun lint --no-script --max-warnings=0`.** Every project
+  is at zero warnings — the root, `reporting/`, `intelligence/` and
+  `common/app_and_report/intelligence/` — and the ceiling stays at 0: a change that
+  adds a warning fixes it rather than raising the number. An error always fails.
+- **Formatting is held on what a change touches.** `format:check` is
+  `bun fmt --check --changed=origin/main` over the code files a branch changed,
+  so style converges file by file rather than in one commit that rewrites the
+  tree. `bun run format` fixes them.
+- **No `package.json` may have a script named `check`, `fmt` or `compile`, and a
+  script named `lint` must call `bun lint --no-script`.** Bun runs a package
+  script of the same name in place of its built-in command, silently. Measured in
+  the orchestrator: its `lint` (`bun check`) ran the whole `check` chain, which ran
+  `lint` again. Name an aggregate script `check:all`; `--no-script` runs the
+  built-in whatever the manifest holds.
 - **Never use npm, pnpm or yarn** as the package manager.
-- **Pin it exactly** wherever a version is stated: `BUN_VERSION: "1.4.5"` in CI,
-  `bun-version: 1.4.5` in a `setup-bun` step, `oven/bun:1.4.5` in Dockerfiles,
-  `"bun": ">=1.4.5"` in `engines`, `1.4.5` in `.bun-version`. Moving to a
+- **Pin it exactly** wherever a version is stated: `BUN_VERSION: "1.5.0"` in CI,
+  `bun-version: 1.5.0` in a `setup-bun` step, `oven/bun:1.5.0` in Dockerfiles,
+  `"bun": ">=1.5.0"` in `engines`, `1.5.0` in `.bun-version`. Moving to a
   different Bun is one deliberate change made in all four repositories together,
   never in one alone.
+- **What 1.5 changed that this project depends on.** `Bun.build` and `bun build`
+  build for production by default (every bundle here now states
+  `process.env.NODE_ENV` as `"production"`); `Bun.serve()` is in production mode
+  unless `--hot` or `--watch`, and its 10-second idle timeout now runs before the
+  first request too, so every server that waits on a model sets
+  `idleTimeout: 255`; `--frozen-lockfile` names the dependency that moved; an
+  async `.resolves`, `.rejects` or `toThrow` in `bun test` must be awaited; and in
+  a script, `A=1 cmd` sets `A` for that one command.
 - **What a generated application runs on is a separate question.** The browser
   (WASM) application the generator writes is Bun-free by design — its overlay
   swaps bun for node — and that is about the *output*, not the toolchain that
@@ -101,11 +127,15 @@ before writing it anywhere.
 
 **Here:** `BUN_VERSION` in `.github/workflows/ci.yml` (every job, the WASM ones
 included), `engines` in every manifest, and `scripts/require-bun.ts`, which
-every `type-check` and `lint` script runs first and which refuses anything but
-exactly 1.4.5. The NestJS + TanStack application the generator writes pins 1.4.5
-too — its `engines`, its CI (`bun-version: 1.4.5`) and its Dockerfiles. The five
-committed bundles must be rebuilt on 1.4.5 on `linux-x64`, or CI rejects their
-bytes.
+every `type-check`, `lint` and `format:check` script runs first and which refuses
+anything but exactly 1.5.0. The *Type-check and unit tests* job runs `bun run lint`
+and `bun run format:check` after the type-check. `reporting/`, `intelligence/` and
+`common/app_and_report/intelligence/` each carry their own `[lint]` and `[fmt]`.
+The NestJS + TanStack application the generator writes pins 1.5.0 too — its
+`engines`, its CI (`bun-version: 1.5.0`) and its Dockerfiles — and its backend's
+`bunfig.toml` holds the `[lint]` its `bun lint` reads (its `.prettierrc` is what
+`bun fmt` reads); it ships no ESLint config. The five committed bundles must be
+rebuilt on 1.5.0 on `linux-x64`, or CI rejects their bytes.
 
 ---
 
@@ -150,7 +180,7 @@ Use `/browse` for all web browsing. Never use `mcp__claude-in-chrome__*` tools.
 # APPWITHAI
 
 **Project**: AI-powered ERD design + full-stack code generation  
-**Version**: 5.1.1 | **Runtime**: Bun.js 1.4.5 (pinned — see below)
+**Version**: 5.1.1 | **Runtime**: Bun.js 1.5.0 (pinned — see below)
 
 ## Generated Application Stack Rule
 
@@ -188,7 +218,9 @@ The active generated project is `packages/web/generated/proj_1793092671630_17aoi
 | `bun run dev:mastra` | Mastra AI → http://localhost:4111 |
 | `./scripts/start-llm.sh` | Local model server → :8000 |
 | `bun run build` | Build all packages |
-| `bun run type-check` | TypeScript (root tsconfig only) — `bun check`, Bun's own type checker, after `scripts/require-bun.ts` refuses anything but Bun 1.4.5 |
+| `bun run lint` | `bun lint` with the `[lint]` rules in `bunfig.toml`; fails on any error or warning |
+| `bun run format:check` | `bun fmt --check` on the code files this branch changed (`bun run format` fixes them) |
+| `bun run type-check` | TypeScript (root tsconfig only) — `bun check`, Bun's own type checker, after `scripts/require-bun.ts` refuses anything but Bun 1.5.0 |
 | `bun run type-check:language` | Type-check `common/language/**` (separate config) |
 | `bun run test` | Vitest unit tests (runs `packages/web/vitest.config.ts`) |
 | `bun run test:e2e:server` | Playwright E2E with server startup |
@@ -277,7 +309,7 @@ Two traps worth knowing. The job's steps **fail fast**, so the first stale
 artifact hides the rest — run all five locally or you will fix one per CI cycle.
 And if `--check` reports your runtime differs from CI's, do not rebuild locally:
 build where CI builds, e.g.
-`docker run --rm -v "$PWD":/w -w /w oven/bun:1.4.5 sh -c 'bun install --frozen-lockfile && bun run build:fullstack-browser'`.
+`docker run --rm -v "$PWD":/w -w /w oven/bun:1.5.0 sh -c 'bun install --frozen-lockfile && bun run build:fullstack-browser'`.
 
 ### `bun run dev` builds the workspace packages first
 `packages/web` imports `@appwithai/core`, `@appwithai/generator` and
@@ -325,7 +357,7 @@ nothing about whether a generated one compiles.
 
 | Job | What it does that nothing else does |
 |---|---|
-| **Type-check and unit tests** | `bun check` on the root and on `common/language/**`, the five `--check` artifact comparisons, `test:language-tools` and `test:llmtext` |
+| **Type-check and unit tests** | `bun check` on the root and on `common/language/**`, `bun lint`, `bun fmt --check` on what changed, the five `--check` artifact comparisons, `test:language-tools` and `test:llmtext` |
 | **Generate a browser application and run its backend** | Generates the stack twice (with and without the overlay) and diffs; asserts the overlay's exact footprint; asserts **no `bun`/`bunx` survives** in any generated `package.json`; migrates and seeds on WebAssembly Postgres with no Postgres on the runner |
 | **Drive the browser stack in Chromium** | The only job that *opens* the result — Service Worker, Node-API shim, worker host |
 | **Generate an application and build it** | Builds the generated backend **and** frontend, type-checks the generated `tests/`, then runs that suite against real Postgres (pgvector) with `node run.ts --no-server` |
@@ -336,26 +368,35 @@ and it runs the suite via the generator's own `run.ts`, never `bun test` — the
 suites are ordered and stateful, and running them in one parallel process makes
 failures move around between runs.
 
-### The linter is `bun check` — there is no other linter or formatter
+### The static checks are Bun's: `bun check`, `bun lint`, `bun fmt`
 
-`bun run lint` exists and runs exactly what `bun run type-check` runs: the Bun
-guard, then `bun check`. It is there so that anyone, or any tool, reaching for
-"the linter" gets Bun's checker rather than reinstalling one.
+Three commands, all built into Bun 1.5, all configured in `bunfig.toml`, and no
+linter or formatter installed as a dependency:
 
-Biome is gone: its config, its dependency, the `lint`, `lint:fix`, `format` and
-`format:check` scripts, the CI step that ran it, and its suppression comments.
-Bun has no linter, so nothing checks style any more; the static check is
-**`bun check`**, the type checker built into Bun since 1.4.3. It reads
-`tsconfig.json`, reports the same errors as `tsc`, and runs on every core — the
-root type-check takes about 4 seconds. `type-check`, `type-check:language`,
-`packages/web` and `yamltecture` all run it; `typescript` stays a dependency for
-editors, and nothing in a script runs `tsc` except the browser application below.
+| Script | Runs | Fails on |
+|---|---|---|
+| `bun run type-check` | `bun check` — Bun's type checker (TypeScript 7.1), about 1 second at the root | any type error |
+| `bun run lint` | `bun lint --no-script --max-warnings=0` over everything `[lint].ignorePatterns` leaves | any error or any warning |
+| `bun run format:check` | `bun fmt --check --changed=origin/main` over the changed code files | a touched file that is not formatted |
 
-Keep the existing style by hand — 2 spaces, LF, 100 columns, double quotes,
-semicolons, ES5 trailing commas — because nothing enforces it now. The old
-suppression comments kept their reasons as plain comments (`// <reason>`): why an
-`any`, an index key or a `dangerouslySetInnerHTML` is acceptable at that spot is
-still worth reading.
+`[lint]` runs Bun's default rule set with one rule off, `no-regex-spaces`: the
+tests match generated source by its literal indentation (`/\n  # <e2e>/`), and two
+typed spaces read as what they match. Templates, the website, the committed bundles
+and `dist/` are ignored, as are the three projects with their own config
+(`reporting/`, `intelligence/`, `common/app_and_report/`). It started with 208
+warnings (`no-explicit-any`, `react-hooks/exhaustive-deps` and values assigned and
+never read); all are fixed, and the `lint` script runs with `--max-warnings=0`.
+Turning on the linter found and fixed: errors
+rethrown without their `cause`, suppression comments on the wrong line, and in
+both copies of the assistant a hook called in a loop (`useRenderTool`, now one
+component per tool).
+
+`[fmt]` is the house style — 2 spaces, LF, 100 columns, double quotes,
+semicolons, ES5 trailing commas — and is held only on the code a change touches,
+so style converges without one commit that rewrites the tree. `bun run format`
+writes it. The suppression comments that remain keep their reasons as plain
+comments (`// <reason>`): why an `any`, an index key or a
+`dangerouslySetInnerHTML` is acceptable at that spot is still worth reading.
 
 **A formatting-only change stales the browser bundles.** `Bun.build` keeps
 comments and whitespace in these bundles, so re-wrapping two lines in
@@ -369,7 +410,7 @@ formatting, not just after a change you think of as behavioural.
 
 | Layer | Technology |
 |-------|------------|
-| Runtime | Bun.js 1.4.5 (pinned) |
+| Runtime | Bun.js 1.5.0 (pinned) |
 | AI Orchestration | Mastra.ai v1.59+, CopilotKit v1.68+ |
 | AI Model | Local OpenAI-compatible endpoint (:8000) |
 | Retrieval | `@mastra/pg` PgVector (HNSW) |
@@ -379,7 +420,7 @@ formatting, not just after a change you think of as behavioural.
 | Backend (generated) | NestJS 10+, Fastify, Kysely |
 | Database | PostgreSQL via Kysely + `pg`; LibSQL/SQLite for Mastra |
 | Testing | Vitest 4, Playwright 1.62, `node:test` (generated apps) |
-| Static checks | `bun check` (Bun's own type checker) — no linter, no formatter |
+| Static checks | `bun check`, `bun lint`, `bun fmt` — Bun's own type checker, linter and formatter |
 
 ---
 
@@ -585,6 +626,11 @@ before it was taught:
   under test.
 - **A suite never pins a column a refusing rule reads** — `firstUnruledNumericField`, as
   `firstTextField` already did for text. On a delivery line all four quantities are in one rule.
+- **A suite never edits a column the model fixes at create.** `%%field … updatable: false`
+  reaches `FieldMeta.updatable` (`withDeclaredBounds`), and both pickers skip it; the factory
+  still fills it on create. The API refuses an update that changes such a column and accepts it
+  sent back unchanged, so a suite that stamped a marker into `PATIENT.medical_record_number`
+  failed every update of a patient (`value-ceilings.test.ts` runs the generated harness).
 - **A suite that leaves a row behind never writes a constant into a unique column, and never
   lists more than it filters.** Suite 09 wrote `42` into the second text column of the first
   entity that had two — `Branch.code`, which is unique — so the first run passed and every re-run
@@ -731,15 +777,23 @@ Screenshots of both stacks are in `docs/screenshots/workflow-status/`.
 
 ### The generated application runs on Bun — except the frontend build
 
-The NestJS + TanStack templates start every tool on Bun 1.4 with `bun --bun` (a package's
+The NestJS + TanStack templates start every tool on Bun 1.5.0 with `bun --bun` (a package's
 bin on Bun's runtime instead of the Node its shebang names): the frontend's `dev`, `start`,
 `routes:generate` and `type-check`, and the backend's `build`; the backend already runs its
 TypeScript directly under Bun. Two exceptions, both measured rather than assumed:
 
 | Script | Why it is not plain `bun --bun …` |
 |---|---|
-| frontend `build` | `NODE_OPTIONS=--max-old-space-size=8192 vinxi build`, on Node. **In the Dockerfiles it is run by an explicit `node` in a `node:22-alpine` stage** (bun copied in from `oven/bun:1.4.5-alpine`, heap from `BUILD_HEAP_MB`, default 4096; peak RSS ≈ 5.5 GB): `oven/bun` has no Node, so `bun run build` there ran vinxi on Bun, ignored the heap flag and was OOM-killed on Docker Desktop (client manifest never written, then `ENOENT .vite/manifest.json`). Held by `templates/__tests__/frontend-build-runtime.test.ts`. Bundling Monaco and the GoRules editor peaks at ~6.7 GB on Node with the heap raised (its default ~4 GB ceiling is what turned CI's "Generate an application and build it" red); under `bun --bun` the same build climbed past 10 GB and was killed on a 15 GB machine. Revisit when the editor bundle is trimmed (`@gorules/jdm-editor` imports the whole `monaco-editor`) |
+| frontend `build` | `NODE_OPTIONS=--max-old-space-size=8192 vinxi build`, on Node. **In the Dockerfiles it is run by an explicit `node` in a `node:22-alpine` stage** (bun copied in from `oven/bun:1.5.0-alpine`, heap from `BUILD_HEAP_MB`, default 4096; peak RSS ≈ 5.5 GB): `oven/bun` has no Node, so `bun run build` there ran vinxi on Bun, ignored the heap flag and was OOM-killed on Docker Desktop (client manifest never written, then `ENOENT .vite/manifest.json`). Held by `templates/__tests__/frontend-build-runtime.test.ts`. Bundling Monaco and the GoRules editor peaks at ~6.7 GB on Node with the heap raised (its default ~4 GB ceiling is what turned CI's "Generate an application and build it" red); under `bun --bun` the same build climbed past 10 GB and was killed on a 15 GB machine. Revisit when the editor bundle is trimmed (`@gorules/jdm-editor` imports the whole `monaco-editor`) |
 | frontend `dev` | `HOST=127.0.0.1 bun --bun vinxi dev`. vinxi asks get-port-please for a port, which binds `::` first; on a host with no IPv6 (this container) Node falls back to IPv4 and Bun throws "Failed to listen at ::", so the dev server never starts. With `HOST` set it probes that host only |
+
+**The backend compiles to one executable.** `bun build --compile backend/src/main.ts
+--outfile=<bin> --external @nestjs/microservices --external @nestjs/platform-express --external
+@nestjs/websockets/socket-module --external @fastify/view` (the four are optional Nest peers it
+never loads) bundles 2676 modules into a 190 MB binary in under a second. Started from `backend/`
+with its `.env` it signs in, lists and saves records with the `ETag`/409 contract, and reads its
+log spec off disk — so it runs from the directory holding `src/common/logging/log-spec.json`.
+Migrations are still `bun run migrate`, run first. Verified on the hospital model.
 
 The WASM overlay strips both prefixes (`bun --bun `, `HOST=127.0.0.1 bun --bun `), so the
 browser application's scripts are the plain Node commands they always were — CI's
@@ -757,7 +811,7 @@ holds both. When testing a generated app by hand, **add** to its `overrides`, ne
 the object — dropping the TanStack pins reproduces a cascade of `Export named … not found`
 errors from `tsr` and `vinxi` that looks like an upstream break and is not.
 
-**Its static check is `bun check` too, and it has no linter.** The backend and the
+**Its type check is `bun check` too.** The backend and the
 frontend each carry `"type-check": "bun check"` and no `biome.json`; their own CI
 runs it, and `appwithai generate` runs it after the install (`utils/type-check.ts`).
 Turning it on found what nothing had been running: the frontend's
@@ -767,6 +821,15 @@ Turning it on found what nothing had been running: the frontend's
 linked from the admin index and never written, and the auth proxy's handlers were
 untyped. The WASM overlay rewrites `bun check` to `tsc --noEmit`, so the browser
 application stays Bun-free.
+
+**`bun lint` runs in a generated backend, from its `bunfig.toml`.** The backend used
+to be written an `eslint.config.mjs` whose packages it never depended on, so no linter
+could load it; it is gone, and the `[lint]` section of the `bunfig.toml` the backend
+already gets (its path alias) is what `bun lint` reads, with `no-explicit-any` off as
+that config had it. A generated backend lints clean — 0 errors and 0 warnings on the hospital
+model — and the templates are held there: a warning in generated code is fixed in its template. No generated manifest gains a `lint`
+script, because the WASM overlay would have to turn it into something Node runs, and
+CI's "No Bun left" check holds every generated `package.json` to that.
 
 ### WASM stack
 
@@ -1061,7 +1124,7 @@ report). `harness/reporting.ts` reads the pack off disk; **never re-derive what 
 
 `docker compose run --rm e2e-ui` is the browser layer (`tests/ui`, Playwright 1.62 on `mcr.microsoft.com/playwright`):
 sign-in and dashboard, an entity list, the rules & workflows editor, a record's action buttons and the reporting
-platform's dashboards. Its image copies a **Debian** bun (`oven/bun:1.4.5`) in to install — an Alpine one fails with
+platform's dashboards. Its image copies a **Debian** bun (`oven/bun:1.5.0`) in to install — an Alpine one fails with
 exit 127 in the glibc Playwright image — and the backend's compose `CORS_ORIGIN` default lists `http://frontend:<port>`
 because that is the origin its browser signs in from.
 
@@ -2370,6 +2433,6 @@ Add once in `GenerationSettings` in `generate-application.ts`. Do NOT add at cal
 ## Git Workflow
 
 1. Feature branch from `main`
-2. `bun run type-check` (`bun check`) before pushing
+2. `bun run type-check`, `bun run lint` and `bun run format:check` before pushing
 3. If you touched `packages/generator/templates/`, generate an app and build it
 4. Target `main` for PRs

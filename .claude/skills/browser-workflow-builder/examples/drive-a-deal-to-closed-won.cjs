@@ -19,7 +19,7 @@ let n = 0;
     await p.goto(BASE + '/auth/login', { timeout: 300000, waitUntil: 'networkidle' }); await p.waitForTimeout(3000);
     await p.fill('input[type=email]', EMAIL); await p.fill('input[type=password]', PASSWORD);
     await p.click('button[type=submit]');
-    try { await p.waitForURL(u => !u.pathname.startsWith('/auth/login'), { timeout: 30000 }); break; } catch {}
+    try { await p.waitForURL(u => !u.pathname.startsWith('/auth/login'), { timeout: 30000 }); break; } catch { /* still on the sign-in page: try again */ }
   }
   await p.goto(`${BASE}/opportunity/${ID}`); await p.locator('[data-testid=record-lifecycle]').first().waitFor({ timeout: 120000 });
   console.log('start →', await where()); await shot('at-prospecting');

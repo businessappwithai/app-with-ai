@@ -4,18 +4,18 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import type { ResultRow } from "@/types/database";
 // Aliased: the query strings in this file are themselves named `sql`.
-import { sql as rawSql } from "kysely";
 import { requireAuth } from "@/lib/auth/middleware";
 import { sqlEditorConfig, validatePageSize } from "@/lib/config/pagination";
 import { getDb } from "@/lib/db/config";
 import { getConnection } from "@/lib/db/connection-manager";
+import { executeWithTimeout } from "@/lib/db/query-timeout";
 import { logAudit } from "@/lib/security/audit";
 import { validateSQLWithAllowlist } from "@/lib/sql/antlr-validator";
 import { isReadOnlyQuery } from "@/lib/sql/validator";
 import { decideQueryRun } from "@/lib/permissions/runnable-query";
 import { appError } from "@/lib/errors/app-error";
 import { executeSqlSchema, validateSqlSchema, introspectSchemaSchema } from "@/lib/schemas/sql";
-import { withErrorHandler, NotFoundError } from "@/lib/server-fns/with-error-handler";
+import { withErrorHandler } from "@/lib/server-fns/with-error-handler";
 import { getLogger } from "@/lib/logging/logger";
 
 const DEFAULT_TIMEOUT = 30000;
@@ -28,16 +28,6 @@ interface WidgetQueryResult {
   executionTime: number;
   truncated: boolean;
   pagination: { limit: number; offset: number; hasMore: boolean; serverSide: boolean };
-}
-
-interface BatchQueryInput {
-  queries: Array<{
-    widgetId: string;
-    sql: string;
-    dataSourceId: string;
-    limit?: number;
-    offset?: number;
-  }>;
 }
 
 const batchQuerySchema = z.object({
@@ -64,15 +54,28 @@ const batchQuerySchema = z.object({
  * job, and `SET LOCAL` inside a transaction keeps it off the pooled
  * connection once the query is done.
  */
-async function runWithTimeout(
-  connection: Awaited<ReturnType<typeof getConnection>>,
-  query: string,
-  timeoutMs: number
-) {
-  return connection.transaction().execute(async (trx) => {
-    await rawSql`SET LOCAL statement_timeout = ${rawSql.lit(timeoutMs)}`.execute(trx);
-    return rawSql.raw<ResultRow>(query).execute(trx);
-  });
+/**
+ * The statement bounded to one page: `LIMIT`/`OFFSET` added when it states none, an `OFFSET` added
+ * to a statement that states only a limit, and a limit it states held to the page-size ceiling.
+ */
+function paginate(statement: string, limit: number | undefined, offset: number): string {
+  let paged = statement.trim();
+  if (paged.endsWith(";")) paged = paged.slice(0, -1);
+  const effectiveLimit = validatePageSize(limit || sqlEditorConfig.serverPageSize);
+
+  if (!/\bLIMIT\s+\d+/i.test(paged) && !/\bTOP\s+\d+/i.test(paged)) {
+    paged = `${paged} LIMIT ${effectiveLimit} OFFSET ${offset}`;
+  } else if (/\bLIMIT\s+\d+/i.test(paged) && !/\bOFFSET\s+\d+/i.test(paged) && offset > 0) {
+    paged = `${paged} OFFSET ${offset}`;
+  }
+
+  const limitMatch = paged.match(/\bLIMIT\s+(\d+)/i);
+  if (limitMatch?.[1]) {
+    const statedLimit = parseInt(limitMatch[1], 10);
+    const heldLimit = validatePageSize(statedLimit);
+    if (statedLimit !== heldLimit) paged = paged.replace(/\bLIMIT\s+\d+/i, `LIMIT ${heldLimit}`);
+  }
+  return paged;
 }
 
 export const batchExecuteSql = createServerFn({
@@ -148,18 +151,20 @@ export const batchExecuteSql = createServerFn({
             }
 
             const connection = await getConnection(dataSource);
-            const PAGE_SIZE = sqlEditorConfig.serverPageSize;
+            const pageSize = validatePageSize(limit || sqlEditorConfig.serverPageSize);
 
-            // Execute with timeout
             const startTime = Date.now();
-            const result = await runWithTimeout(connection, sql, timeout);
+            const result = await executeWithTimeout<ResultRow>(
+              connection,
+              dataSource.client_type,
+              paginate(sql, pageSize, offset),
+              timeout
+            );
 
             const executionTime = Date.now() - startTime;
 
-            let rows: ResultRow[] = [];
+            const rows = result.rows;
             let columns: { name: string; type: string }[] = [];
-
-            rows = result.rows;
 
             if (rows.length > 0) {
               const first = rows[0] as ResultRow;
@@ -176,11 +181,11 @@ export const batchExecuteSql = createServerFn({
                 rows,
                 rowCount: rows.length,
                 executionTime,
-                truncated: rows.length >= PAGE_SIZE,
+                truncated: rows.length >= pageSize,
                 pagination: {
-                  limit: PAGE_SIZE,
+                  limit: pageSize,
                   offset,
-                  hasMore: false,
+                  hasMore: rows.length >= pageSize,
                   serverSide: true,
                 },
               },
@@ -292,13 +297,21 @@ export const executeSql = createServerFn({
         const countSQL = `SELECT COUNT(*) as total FROM (${sql.replace(/;$/, "")}) as count_query`;
 
         try {
-          const countResult = await runWithTimeout(connection, countSQL, timeout);
+          const countResult = await executeWithTimeout<ResultRow>(
+            connection,
+            dataSource.client_type,
+            countSQL,
+            timeout
+          );
 
           if (Array.isArray(countResult) && countResult[0]) {
             totalRowCount = Number(countResult[0].total) || 0;
           }
         } catch (e) {
-          getLogger("app").event("app.serverfn.failed", { what: "Could not count total rows", err: e });
+          getLogger("app").event("app.serverfn.failed", {
+            what: "Could not count total rows",
+            err: e,
+          });
         }
 
         const tooLargeForInteractive = totalRowCount > MAX_CLIENT_ROWS;
@@ -320,39 +333,21 @@ export const executeSql = createServerFn({
           };
         }
 
-        let limitedSQL = sql.trim();
-        const effectiveLimit = validatePageSize(limit || sqlEditorConfig.serverPageSize);
-
-        if (!/\bLIMIT\s+\d+/i.test(limitedSQL) && !/\bTOP\s+\d+/i.test(limitedSQL)) {
-          if (limitedSQL.endsWith(";")) limitedSQL = limitedSQL.slice(0, -1);
-          limitedSQL = `${limitedSQL} LIMIT ${effectiveLimit} OFFSET ${offset}`;
-        } else if (
-          /\bLIMIT\s+\d+/i.test(limitedSQL) &&
-          !/\bOFFSET\s+\d+/i.test(limitedSQL) &&
-          offset > 0
-        ) {
-          if (limitedSQL.endsWith(";")) limitedSQL = limitedSQL.slice(0, -1);
-          limitedSQL = `${limitedSQL} OFFSET ${offset}`;
-        }
-
-        const limitMatch = limitedSQL.match(/\bLIMIT\s+(\d+)/i);
-        if (limitMatch) {
-          const userLimit = parseInt(limitMatch[1], 10);
-          const validatedLimit = validatePageSize(userLimit);
-          if (userLimit !== validatedLimit) {
-            limitedSQL = limitedSQL.replace(/\bLIMIT\s+\d+/i, `LIMIT ${validatedLimit}`);
-          }
-        }
+        const pageSize = validatePageSize(limit || PAGE_SIZE);
+        const limitedSQL = paginate(sql, pageSize, offset);
 
         const startTime = Date.now();
-        const result = await runWithTimeout(connection, limitedSQL, timeout);
+        const result = await executeWithTimeout<ResultRow>(
+          connection,
+          dataSource.client_type,
+          limitedSQL,
+          timeout
+        );
 
         const executionTime = Date.now() - startTime;
 
-        let rows: ResultRow[] = [];
+        const rows = result.rows;
         let columns: { name: string; type: string }[] = [];
-
-        rows = result.rows;
 
         if (rows.length > 0) {
           const first = rows[0] as ResultRow;
@@ -376,9 +371,9 @@ export const executeSql = createServerFn({
           rowCount: rows.length,
           totalRows: totalRowCount,
           executionTime,
-          truncated: rows.length >= PAGE_SIZE,
+          truncated: rows.length >= pageSize,
           pagination: {
-            limit: PAGE_SIZE,
+            limit: pageSize,
             offset,
             totalRows: totalRowCount,
             hasMore: totalRowCount > 0 ? offset + rows.length < totalRowCount : false,
@@ -464,7 +459,10 @@ export const introspectSchema = createServerFn({
       const { SyncService } = await import("@/lib/metadata/sync-service");
       syncResult = await SyncService.syncDataSource(dataSourceId, session.user.id);
     } catch (_e) {
-      getLogger("app").event("app.serverfn.failed", { what: "Failed to sync metadata", detail: [_e] });
+      getLogger("app").event("app.serverfn.failed", {
+        what: "Failed to sync metadata",
+        detail: [_e],
+      });
     }
 
     if (schema.tables.length === 0 && schema.views.length === 0) {

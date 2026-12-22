@@ -65,7 +65,7 @@ import { introspectAndCacheSchema } from "@/lib/mastra/schema-store";
 import { applyPackDictionary, type PackDictionaryTable } from "@/lib/metadata/dictionary-seed";
 import { SyncService } from "@/lib/metadata/sync-service";
 import { encrypt } from "@/lib/security/encryption";
-import type { DataSource } from "@/types/database";
+import type { DataSource, DatabaseClientType } from "@/types/database";
 
 // --- The pack, as reporting-pack.ts emits it ---------------------------------
 
@@ -131,8 +131,20 @@ interface ReportingPack {
   dictionary?: { tables: PackDictionaryTable[] };
 }
 
-// nine of this schema's tables are absent from the Database interface
-type Db = any;
+type Db = ReturnType<typeof getDb>;
+
+const CLIENT_TYPES: readonly DatabaseClientType[] = ["pg", "mysql", "mssql", "sqlite3", "oracledb"];
+
+/** The pack's data source driver, refused unless the platform can open it. */
+function clientTypeOf(declared: string): DatabaseClientType {
+  const match = CLIENT_TYPES.find((type) => type === declared);
+  if (!match) {
+    throw new Error(
+      `The reporting pack names data source client "${declared}"; the platform opens ${CLIENT_TYPES.join(", ")}`
+    );
+  }
+  return match;
+}
 
 const PACK_PATH = process.env.REPORTING_PACK ?? "/pack/reporting-pack.json";
 const APP_DB_URL = process.env.APP_DATABASE_URL ?? "";
@@ -355,7 +367,7 @@ async function upsertDataSource(db: Db, pack: ReportingPack, ownerId: string): P
   const values = {
     name: pack.dataSource.name,
     description: pack.dataSource.description,
-    client_type: pack.dataSource.clientType,
+    client_type: clientTypeOf(pack.dataSource.clientType),
     // Encrypted with the platform's own routine, so its own decrypt reads it.
     connection_config: encrypt(JSON.stringify(config)),
     is_active: true,
@@ -820,7 +832,7 @@ async function upsertAccess(
           created_at: new Date(),
           updated_at: new Date(),
         })
-        .onConflict((oc: any) => oc.column("id").doNothing())
+        .onConflict((oc) => oc.column("id").doNothing())
         .execute();
     }
 
@@ -866,7 +878,7 @@ async function upsertAccess(
       await db
         .insertInto("user_roles")
         .values({ user_id: userId, role_id: roleId, assigned_at: stamp })
-        .onConflict((oc: any) => oc.doNothing())
+        .onConflict((oc) => oc.doNothing())
         .execute();
     }
 
@@ -911,7 +923,7 @@ async function upsertAccess(
         ds_role_id: dsRoleId,
         assigned_at: stamp,
       })
-      .onConflict((oc: any) => oc.doNothing())
+      .onConflict((oc) => oc.doNothing())
       .execute();
 
     // ── What the role may read ──────────────────────────────────────────────
@@ -974,7 +986,9 @@ async function seedAgentAccounts(db: Db, pack: ReportingPack, ownerId: string): 
   if (process.env.SEED_AGENT_ACCOUNTS !== "1") return 0;
   const keysFile = process.env.AGENT_KEYS_FILE;
   if (!keysFile) {
-    throw new Error("SEED_AGENT_ACCOUNTS=1 needs AGENT_KEYS_FILE, the file the keys are written to");
+    throw new Error(
+      "SEED_AGENT_ACCOUNTS=1 needs AGENT_KEYS_FILE, the file the keys are written to"
+    );
   }
   const { createAgentAccount, issueKey } = await import("@/lib/mcp/agent-keys");
 
@@ -1044,7 +1058,7 @@ async function main(): Promise<number> {
   await waitFor("application schema (bus_ tables)", () => appSchemaReady(APP_DB_URL), 600);
 
   // Synchronous, and bootstraps the schema plus the administrator on first call.
-  const db = getDb() as Db;
+  const db = getDb();
   await waitFor("reporting schema", async () => {
     await db.selectFrom("users").select("id").limit(1).execute();
     return true;
@@ -1088,7 +1102,9 @@ async function main(): Promise<number> {
   log(
     `entity dictionary: ${dictionary.entities} entities offered, ${dictionary.fieldsUpdated} fields, ` +
       `${dictionary.instructionsWritten} instructions` +
-      (dictionary.missing.length > 0 ? `, not found in the database: ${dictionary.missing.join(", ")}` : "")
+      (dictionary.missing.length > 0
+        ? `, not found in the database: ${dictionary.missing.join(", ")}`
+        : "")
   );
 
   const adminPassword = process.env.SEED_ADMIN_PASSWORD;

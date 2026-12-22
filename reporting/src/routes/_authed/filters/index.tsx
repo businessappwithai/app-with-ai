@@ -2,7 +2,12 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
-import { type FilterFormData, FilterFormFields } from "@/components/filters/filter-form-fields";
+import {
+  defaultOperatorFor,
+  type FilterFormData,
+  FilterFormFields,
+  parseFilterFieldType,
+} from "@/components/filters/filter-form-fields";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -284,8 +289,24 @@ function FiltersContent() {
       },
     ],
     handler: async ({ name, description, queryId, valueField, displayField, fieldType }) => {
+      const type = parseFilterFieldType(fieldType) ?? DEFAULT_FORM.field_type;
+      setFormData({
+        ...DEFAULT_FORM,
+        name,
+        description: description ?? "",
+        field_type: type,
+        operator: defaultOperatorFor(type),
+      });
+      // Choosing the query fills the data source and SQL and clears the value column, so the
+      // columns named here are applied after it.
+      if (queryId) await handleQueryChange(queryId);
+      setFormData((prev) => ({
+        ...prev,
+        value_field: valueField ?? prev.value_field,
+        display_field: displayField ? [displayField] : prev.display_field,
+      }));
       setIsCreateDialogOpen(true);
-      return `Filter form opened with name "${name}". Fill in any remaining fields and click Create.`;
+      return `Filter form opened and filled in for "${name}". Check the values and click Create.`;
     },
   });
   useCopilotAction({
@@ -312,7 +333,7 @@ function FiltersContent() {
       defaultOpen={false}
       labels={{
         title: "Filter Assistant",
-        initial: "Describe the filter you need and I\'ll help configure it.",
+        initial: "Describe the filter you need and I'll help configure it.",
         placeholder: "e.g. A date range filter for order dates…",
       }}
     >

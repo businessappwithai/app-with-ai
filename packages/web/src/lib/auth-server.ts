@@ -1,6 +1,7 @@
-import type { AuthUsersTable } from "@appwithai/core/config/db.types";
+import type { AuthService } from "@appwithai/core/auth";
+import type { AuthUserRow } from "@appwithai/core/config/db.types";
 
-let _authService: any = null;
+let _authService: AuthService | null = null;
 let _dbReady = false;
 
 async function ensureDb() {
@@ -11,7 +12,7 @@ async function ensureDb() {
   }
 }
 
-export async function getAuthService(): Promise<any> {
+export async function getAuthService(): Promise<AuthService> {
   await ensureDb();
   if (!_authService) {
     const { AuthService } = await import("@appwithai/core/auth");
@@ -46,7 +47,7 @@ export function clearSessionCookie(): string {
   return `${AUTH_COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0`;
 }
 
-export async function getCurrentUser(request: Request): Promise<AuthUsersTable | null> {
+export async function getCurrentUser(request: Request): Promise<AuthUserRow | null> {
   await ensureDb();
   const token = getSessionToken(request);
   if (!token) return null;
@@ -70,5 +71,5 @@ export async function getCurrentUser(request: Request): Promise<AuthUsersTable |
     .where("id", "=", session.userId)
     .executeTakeFirst();
 
-  return (user as AuthUsersTable | undefined) ?? null;
+  return user ?? null;
 }

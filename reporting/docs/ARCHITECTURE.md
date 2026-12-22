@@ -6,7 +6,7 @@ Enterprise Reporting System - Technical architecture and key design decisions.
 
 | Layer | Technology |
 |-------|-----------|
-| Runtime | Bun >= 1.4.5 |
+| Runtime | Bun 1.5.0 (pinned) |
 | Framework | TanStack Start 1.167+ (Full-stack React, Vite-based) |
 | Language | TypeScript (strict mode, ES2022) |
 | UI Components | shadcn/ui (Radix UI + Tailwind CSS 3) |
@@ -188,10 +188,10 @@ export const Route = createAPIFileRoute('/api/your-route')({
 
 ## Job Queue (Background Jobs)
 
-### BullMQ Configuration
-- **Queue**: Job processing
-- **Backend**: Redis (ioredis)
-- **Location**: `src/lib/jobs/queue.ts`
+### Trigger.dev and the on-premise runner
+- **Tasks**: `src/lib/jobs/trigger-tasks.ts`
+- **Scheduling**: `src/lib/jobs/job-definition-runner.ts` starts `job_definitions` rows on their cron expression
+- **Backend**: Trigger.dev when `TRIGGER_API_URL` is set, otherwise the built-in runner
 
 ### Workers
 - **Location**: `src/lib/jobs/workers/`

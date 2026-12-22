@@ -21,7 +21,11 @@ const SAME_ORIGIN_PROTOCOLS = new Set(["http:", "https:", "ws:", "wss:"]);
  * The address `url` should really go to, given the page's `base` (Vite's `BASE_URL`) and its
  * `location`. A relative address comes back relative, an absolute one absolute.
  */
-export function underBase(url: string, base: string, location: { href: string; host: string }): string {
+export function underBase(
+  url: string,
+  base: string,
+  location: { href: string; host: string }
+): string {
   const prefix = basePrefix(base);
   if (prefix === "") return url;
   let parsed: URL;

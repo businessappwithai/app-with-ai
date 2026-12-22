@@ -403,7 +403,9 @@ reporting/password_list.txt
     if (this.options.headless === true && this.options.reportingPack) {
       const { changed } = await writeHeadlessReporting(outputDir);
       if (changed) {
-        console.log("🔑 Reporting MCP: MCP_STATE_SECRET written to .env (POST /api/mcp, REPORTING_MCP_ENABLED=1)");
+        console.log(
+          "🔑 Reporting MCP: MCP_STATE_SECRET written to .env (POST /api/mcp, REPORTING_MCP_ENABLED=1)"
+        );
       }
     }
     if (this.options.chat) await this.writeAssistantFiles(outputDir);
@@ -442,7 +444,10 @@ reporting/password_list.txt
       { template: "start.sh.hbs", output: "start.sh", executable: true },
       { template: "stop.sh.hbs", output: "stop.sh", executable: true },
       // The collector the `observability` compose profile mounts. Plain YAML: no placeholders.
-      { template: "observability/otel-collector.yaml.hbs", output: "observability/otel-collector.yaml" },
+      {
+        template: "observability/otel-collector.yaml.hbs",
+        output: "observability/otel-collector.yaml",
+      },
     ];
 
     // The Dockerfile copies this directory unconditionally, so it has to exist
@@ -549,7 +554,9 @@ reporting/password_list.txt
   /** `assistant/` and the `.env` that turns it on, for a project generated with `chat`. */
   private async writeAssistantFiles(outputDir: string): Promise<void> {
     const { files } = await writeAssistant(outputDir, await this.findTemplatesDir());
-    console.log(`💬 Chat assistant: ${files} files in assistant/ — docker compose --profile chat up --build`);
+    console.log(
+      `💬 Chat assistant: ${files} files in assistant/ — docker compose --profile chat up --build`
+    );
   }
 
   /**
@@ -604,7 +611,9 @@ reporting/password_list.txt
         console.log(`📊 Reporting platform: ${files} files in reporting/platform/`);
       }
     } catch (error) {
-      console.warn(`reporting/platform skipped, the image will fetch it: ${(error as Error).message}`);
+      console.warn(
+        `reporting/platform skipped, the image will fetch it: ${(error as Error).message}`
+      );
     }
 
     const templates: Array<{ template: string; output: string; executable?: boolean }> = [
@@ -619,7 +628,10 @@ reporting/password_list.txt
 
     // The gateway serves the platform under /report, so with chat it is built for that prefix.
     if (this.options.chat) {
-      templates.push({ template: "reporting/subpath-overlay.ts", output: "reporting/subpath-overlay.ts" });
+      templates.push({
+        template: "reporting/subpath-overlay.ts",
+        output: "reporting/subpath-overlay.ts",
+      });
     }
 
     for (const file of templates) {
@@ -864,7 +876,7 @@ and explains what to set before the first start.
 
 ### Prerequisites
 
-- **Bun.js 1.4.5** (REQUIRED runtime — exact version)
+- **Bun.js 1.5.0** (REQUIRED runtime — exact version)
 - PostgreSQL 14+
 
 ### Installation

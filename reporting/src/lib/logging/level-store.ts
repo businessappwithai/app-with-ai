@@ -6,17 +6,18 @@
  * never stops the platform: the levels stay as they are and one warning says so.
  */
 
-import { sql, type Kysely } from "kysely";
+import type { KyselyDB } from "@/lib/db/kysely-db";
+import { sql } from "kysely";
 import { applyStoredLevels, getLogger } from "./logger";
 
 const REFRESH_MS = 30_000;
 
-type Handle = Kysely<any>;
+type PlatformDb = KyselyDB;
 
 let timer: ReturnType<typeof setInterval> | undefined;
 let reportedFailure = false;
 
-async function refresh(db: Handle): Promise<void> {
+async function refresh(db: PlatformDb): Promise<void> {
   try {
     const result = await sql<{ channel: string; level: string }>`
       SELECT channel, level FROM log_level_overrides
@@ -32,7 +33,7 @@ async function refresh(db: Handle): Promise<void> {
 }
 
 /** Apply what the table says now, and keep applying it. Idempotent. */
-export function startLevelSync(db: Handle): void {
+export function startLevelSync(db: PlatformDb): void {
   if (typeof window !== "undefined" || timer) return;
   void refresh(db);
   timer = setInterval(() => void refresh(db), REFRESH_MS);
@@ -40,7 +41,12 @@ export function startLevelSync(db: Handle): void {
 }
 
 /** Keep a level across restarts. False when it could not be stored. */
-export async function saveLevel(db: Handle, channel: string, level: string, by: string): Promise<boolean> {
+export async function saveLevel(
+  db: PlatformDb,
+  channel: string,
+  level: string,
+  by: string
+): Promise<boolean> {
   try {
     await sql`
       INSERT INTO log_level_overrides (channel, level, updated_by, updated_at)
@@ -55,7 +61,7 @@ export async function saveLevel(db: Handle, channel: string, level: string, by: 
   }
 }
 
-export async function removeLevel(db: Handle, channel: string): Promise<boolean> {
+export async function removeLevel(db: PlatformDb, channel: string): Promise<boolean> {
   try {
     await sql`DELETE FROM log_level_overrides WHERE channel = ${channel}`.execute(db);
     return true;

@@ -13,7 +13,7 @@ import { logAudit } from "@/lib/security/audit";
 import { json } from "@/lib/server/response";
 import { toQueryError } from "@/lib/sql/query-error";
 import { isReadOnlyQuery } from "@/lib/sql/validator";
-import type { DataSource, User } from "@/types/database";
+import type { User } from "@/types/database";
 
 async function getSession(request: Request) {
   const cookie = request.headers.get("cookie") || "";
@@ -51,11 +51,18 @@ export const Route = createFileRoute("/api/sql/execute")({
         const { sql, dataSourceId, limit, offset } = body;
 
         if (!sql) throw appError("INVALID_INPUT", { message: "SQL content is required" });
-        if (!dataSourceId) throw appError("INVALID_INPUT", { message: "Data source ID is required" });
+        if (!dataSourceId)
+          throw appError("INVALID_INPUT", { message: "Data source ID is required" });
 
         if (!isReadOnlyQuery(sql)) {
-          log.event("sql.query.refused", { dataSourceId, reason: "not a single read-only statement", userId });
-          throw appError("FORBIDDEN", { message: "Only SELECT queries are allowed in the SQL editor" });
+          log.event("sql.query.refused", {
+            dataSourceId,
+            reason: "not a single read-only statement",
+            userId,
+          });
+          throw appError("FORBIDDEN", {
+            message: "Only SELECT queries are allowed in the SQL editor",
+          });
         }
 
         const db = getDb();
@@ -106,15 +113,14 @@ export const Route = createFileRoute("/api/sql/execute")({
           });
         }
 
-        const connection = await getConnection(dataSource as unknown as DataSource);
+        const connection = await getConnection(dataSource);
 
         const PAGE_SIZE = sqlEditorConfig.serverPageSize;
         const MAX_CLIENT_ROWS = sqlEditorConfig.maxClientRows;
 
-        let totalRowCount = 0;
-
-        // Try to get count, but don't fail if it doesn't work
-        // Different databases have different syntax quirks
+        // The count is best effort: some statements cannot be wrapped in a subquery, and a
+        // failed count must not fail the query itself.
+        let totalRowCount: number;
         try {
           const cleanSql = sql.trim().replace(/;$/, "");
           const countSQL = `SELECT COUNT(*) as total FROM (${cleanSql}) as count_query`;

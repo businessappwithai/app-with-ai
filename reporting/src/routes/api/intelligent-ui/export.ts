@@ -6,7 +6,6 @@ import { getDb } from "@/lib/db/config";
 import { executeNlQueryPipeline } from "@/lib/mastra/nl-query-pipeline";
 import { buildIntelligentUiWorkbook } from "@/lib/intelligent-ui/export-xlsx";
 import { inferColumnKinds, validateSpec, type ViewSpec } from "@/lib/intelligent-ui/spec";
-import type { DataSource } from "@/types/database";
 
 const XLSX_MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 const MAX_VIEWS = 20;
@@ -44,126 +43,138 @@ function slug(text: string): string {
 export const Route = createFileRoute("/api/intelligent-ui/export")({
   server: {
     handlers: {
-      POST: withApiHandler("/api/intelligent-ui/export", async ({ request }: { request: Request }) => {
-        try {
-          const session = await getSession(request);
-          if (!session?.user) return failure("UNAUTHORIZED", "Unauthorized", 401);
-
-          let body: Record<string, unknown>;
+      POST: withApiHandler(
+        "/api/intelligent-ui/export",
+        async ({ request }: { request: Request }) => {
           try {
-            body = (await request.json()) as Record<string, unknown>;
-          } catch {
-            return failure("INVALID_JSON", "Request body must be valid JSON", 400);
-          }
+            const session = await getSession(request);
+            if (!session?.user) return failure("UNAUTHORIZED", "Unauthorized", 401);
 
-          const { query, data_source_id, generated_sql, views } = body ?? {};
+            let body: Record<string, unknown>;
+            try {
+              body = (await request.json()) as Record<string, unknown>;
+            } catch {
+              return failure("INVALID_JSON", "Request body must be valid JSON", 400);
+            }
 
-          if (
-            typeof query !== "string" ||
-            !query.trim() ||
-            typeof data_source_id !== "string" ||
-            !data_source_id.trim()
-          ) {
-            return failure("INVALID_REQUEST", "query and data_source_id are required", 400);
-          }
-          if (typeof generated_sql !== "string" || !generated_sql.trim()) {
-            return failure("SQL_REQUIRED", "generated_sql is required", 400);
-          }
-          if (views !== undefined && (!Array.isArray(views) || views.length > MAX_VIEWS)) {
-            return failure("INVALID_REQUEST", `views must be an array of at most ${MAX_VIEWS}`, 400);
-          }
+            const { query, data_source_id, generated_sql, views } = body ?? {};
 
-          const db = getDb();
-          const dataSource = await db
-            .selectFrom("data_sources")
-            .selectAll()
-            .where("id", "=", data_source_id)
-            .where("is_deleted", "=", false)
-            .executeTakeFirst();
-          if (!dataSource) return failure("DATA_SOURCE_NOT_FOUND", "Data source not found", 404);
+            if (
+              typeof query !== "string" ||
+              !query.trim() ||
+              typeof data_source_id !== "string" ||
+              !data_source_id.trim()
+            ) {
+              return failure("INVALID_REQUEST", "query and data_source_id are required", 400);
+            }
+            if (typeof generated_sql !== "string" || !generated_sql.trim()) {
+              return failure("SQL_REQUIRED", "generated_sql is required", 400);
+            }
+            if (views !== undefined && (!Array.isArray(views) || views.length > MAX_VIEWS)) {
+              return failure(
+                "INVALID_REQUEST",
+                `views must be an array of at most ${MAX_VIEWS}`,
+                400
+              );
+            }
 
-          const result = await executeNlQueryPipeline(
-            query,
-            generated_sql,
-            session.user.id,
-            dataSource as unknown as DataSource
-          );
+            const db = getDb();
+            const dataSource = await db
+              .selectFrom("data_sources")
+              .selectAll()
+              .where("id", "=", data_source_id)
+              .where("is_deleted", "=", false)
+              .executeTakeFirst();
+            if (!dataSource) return failure("DATA_SOURCE_NOT_FOUND", "Data source not found", 404);
 
-          if (!result.accessGranted) {
-            return failure(
-              "FORBIDDEN",
-              result.error || "You do not have access to every entity in this query",
-              403
+            const result = await executeNlQueryPipeline(
+              query,
+              generated_sql,
+              session.user.id,
+              dataSource
             );
-          }
-          if (result.error || !result.queryResults) {
-            return failure("QUERY_FAILED", result.error || "The query returned no result", 422);
-          }
 
-          const { columns, rows } = result.queryResults;
-          const kinds = inferColumnKinds(columns, rows);
+            if (!result.accessGranted) {
+              return failure(
+                "FORBIDDEN",
+                result.error || "You do not have access to every entity in this query",
+                403
+              );
+            }
+            if (result.error || !result.queryResults) {
+              return failure("QUERY_FAILED", result.error || "The query returned no result", 422);
+            }
 
-          const specs: ViewSpec[] = [];
-          const problems: string[] = [];
-          for (const [index, raw] of (views ?? []).entries()) {
-            const checked = validateSpec(raw, columns, kinds);
-            if (checked.ok) specs.push(checked.spec);
-            else problems.push(...checked.errors.map((e) => `view ${index + 1}: ${e}`));
-          }
-          if (problems.length > 0) {
-            return failure("INVALID_VIEW", "One or more views are not valid for this result", 422, {
-              errors: problems,
+            const { columns, rows } = result.queryResults;
+            const kinds = inferColumnKinds(columns, rows);
+
+            const specs: ViewSpec[] = [];
+            const problems: string[] = [];
+            for (const [index, raw] of (views ?? []).entries()) {
+              const checked = validateSpec(raw, columns, kinds);
+              if (checked.ok) specs.push(checked.spec);
+              else problems.push(...checked.errors.map((e) => `view ${index + 1}: ${e}`));
+            }
+            if (problems.length > 0) {
+              return failure(
+                "INVALID_VIEW",
+                "One or more views are not valid for this result",
+                422,
+                {
+                  errors: problems,
+                }
+              );
+            }
+
+            const generatedAt = new Date();
+            const title = specs[0]?.title ?? query.trim().slice(0, 80);
+            const buffer = await buildIntelligentUiWorkbook({
+              title,
+              question: query,
+              sql: result.generatedSql,
+              dataSourceName: (dataSource as { name?: string }).name ?? data_source_id,
+              generatedBy: session.user.email,
+              columns,
+              rows,
+              views: specs,
+              generatedAt,
             });
-          }
 
-          const generatedAt = new Date();
-          const title = specs[0]?.title ?? query.trim().slice(0, 80);
-          const buffer = await buildIntelligentUiWorkbook({
-            title,
-            question: query,
-            sql: result.generatedSql,
-            dataSourceName: (dataSource as { name?: string }).name ?? data_source_id,
-            generatedBy: session.user.email,
-            columns,
-            rows,
-            views: specs,
-            generatedAt,
-          });
+            try {
+              const { logAudit } = await import("@/lib/security/audit");
+              await logAudit({
+                userId: session.user.id,
+                action: "export",
+                resourceType: "query",
+                resourceId: data_source_id,
+                details: {
+                  format: "xlsx",
+                  source: "intelligent-ui",
+                  sql: result.generatedSql.substring(0, 500),
+                  rowCount: rows.length,
+                  viewCount: specs.length,
+                },
+              });
+            } catch (auditError) {
+              // The file has been built and the access checks have passed; a failed audit
+              // write is logged loudly rather than withholding a report the user may read.
+              recordFailure(auditError, "[intelligent-ui] Failed to audit-log export:");
+            }
 
-          try {
-            const { logAudit } = await import("@/lib/security/audit");
-            await logAudit({
-              userId: session.user.id,
-              action: "export",
-              resourceType: "query",
-              resourceId: data_source_id,
-              details: {
-                format: "xlsx",
-                source: "intelligent-ui",
-                sql: result.generatedSql.substring(0, 500),
-                rowCount: rows.length,
-                viewCount: specs.length,
+            const filename = `intelligent-ui-${slug(title)}-${generatedAt.toISOString().slice(0, 10)}.xlsx`;
+            return new Response(new Uint8Array(buffer), {
+              headers: {
+                "Content-Type": XLSX_MIME,
+                "Content-Disposition": `attachment; filename="${filename}"`,
+                "Cache-Control": "no-store",
               },
             });
-          } catch (auditError) {
-            // The file has been built and the access checks have passed; a failed audit
-            // write is logged loudly rather than withholding a report the user may read.
-            recordFailure(auditError, "[intelligent-ui] Failed to audit-log export:");
+          } catch (error) {
+            recordFailure(error, "[intelligent-ui] Export failed:");
+            return failure("SERVER_ERROR", "Failed to build the Excel export", 500);
           }
-
-          const filename = `intelligent-ui-${slug(title)}-${generatedAt.toISOString().slice(0, 10)}.xlsx`;
-          return new Response(new Uint8Array(buffer), {
-            headers: {
-              "Content-Type": XLSX_MIME,
-              "Content-Disposition": `attachment; filename="${filename}"`,
-              "Cache-Control": "no-store",
-            },
-          });
-        } catch (error) {
-          recordFailure(error, "[intelligent-ui] Export failed:");
-          return failure("SERVER_ERROR", "Failed to build the Excel export", 500);
         }
-      }),
+      ),
     },
   },
 });

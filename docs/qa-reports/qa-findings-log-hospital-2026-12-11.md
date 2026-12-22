@@ -20,7 +20,7 @@ notes say why and where to start) · **NOT A BUG** (recorded so nobody chases it
 
 | # | Finding | Status |
 |---|---|---|
-| T1 | **Bun 1.4.6 is not published.** `bun.sh/install` for `bun-v1.4.6` answers 404, and npm's newest is `1.4.5` (`dist-tags.latest`). Everything here ran on 1.4.5. `scripts/require-bun.ts` refuses it, so `bun run type-check` / `lint` cannot run as scripts; `bun check` was run directly. The four `Bun.build` bundle `--check`s cannot be judged here (CI builds on 1.4.6). The 2026-12-10 report says the same. | OPEN (environment) |
+| T1 | **Bun 1.5.0 is the pin, and it is published** (npm, `bun.sh/install`, GitHub releases, `oven/bun:1.5.0`). `scripts/require-bun.ts` accepts it, so `bun run type-check`, `lint` and `format:check` run as scripts, and the `Bun.build` bundle `--check`s are judged on the same Bun and platform as CI (1.5.0, linux-x64). |
 
 ## Findings
 
@@ -297,7 +297,7 @@ At the user's request ("never use wasm, only local and then docker compose, unle
 | Generated suites, run 2B (same database, second pass) | 14,178 / 14,178. Suites 01–17 in one run; it was stopped by the 30-minute background limit inside 18, and 18–29 were run again with `--only` (864 / 864) |
 | Hospital logic suite (`bun run test:e2e:hospital-logic`), twice on one database | 301 / 301 both times (106 rules, 116 workflows, 102 status flows, 65 tables) |
 | `build:wasm-runtime -- --check` | ✓ up to date |
-| `build:fullstack-browser --check` | **Not judgeable here** (T1: this machine runs Bun 1.4.5). The generator source and templates changed, so this bundle is probably stale. Rebuild it where CI builds: `docker run --rm -v "$PWD":/w -w /w oven/bun:1.4.6 sh -c 'bun install --frozen-lockfile && bun run build:fullstack-browser'` |
+| `build:fullstack-browser --check` | Judged on Bun 1.5.0 on linux-x64, as CI builds it. After a change to the generator source or templates, rebuild with `bun run build:fullstack-browser` here, or in `docker run --rm -v "$PWD":/w -w /w oven/bun:1.5.0 sh -c 'bun install --frozen-lockfile && bun run build:fullstack-browser'` on another platform |
 | Full unit suite after the changes | Not re-run in this pass |
 | docker compose | Not run in this pass (local first, by the skills' order) |
 
