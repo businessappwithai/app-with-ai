@@ -1,0 +1,336 @@
+/**
+ * The application's own MCP server (`POST /api/mcp`, MCP 2026-07-28), held to its REST API.
+ *
+ * Written only for a project generated with `--with-headless` (or `--with-chat`, whose assistant
+ * reaches the application through this server and nothing else). The server is a second door onto
+ * the same records, so this suite asks one question many ways: does it answer as the first door?
+ *
+ *   - protocol: a wrong protocol version is a 400, no session a 401, `server/discover` names 2026-07-28
+ *   - `%%rbac`, per seeded role: `tools/list` offers `read_<e>` for exactly the entities
+ *     `GET /bus/<e>` admits, and `catalog_entities` lists the same ones
+ *   - an entity the role may not read answers `NOT_FOUND` to read, list and actions — the same
+ *     answer, word for word, as a record id that does not exist
+ *   - `list_<e>` with `search` returns the ids `GET /bus/<e>?search=` does, and `awaiting: "me"` the
+ *     ids `?awaiting=me` does
+ *   - `actions_<e>` equals `GET /bus/<e>/:id/actions`, per role
+ *   - a write names its version: none is `PRECONDITION_REQUIRED`, a stale one `VERSION_CONFLICT`,
+ *     and two writes on one version give one success and one conflict
+ *   - a state field is never written by `update_` (`STATE_FIELD_SYSTEM_MANAGED`), and a move the
+ *     caller has no button for is refused
+ *   - `session_me`, `app_info` and `catalog_admin_pages` agree with /me, /sys/app-info and
+ *     /me/permissions
+ *
+ * Every assertion compares the MCP answer with the REST answer for the same account, so the suite
+ * keeps no list of what any role may see: the application's own guard is the expectation.
+ *
+ * Generated: {{now}}
+ * Project: {{project.name}}
+ */
+
+import { afterAll, beforeAll, describe, expect, it } from "../harness/testing.ts";
+import { HttpClient, login, loginShared, roleAccounts, scopedSalt, stateMachines } from "../harness/index.ts";
+
+const PROTOCOL = "2026-07-28";
+const ROLE_PASSWORD = process.env.E2E_ROLE_PASSWORD ?? "admin123";
+const ROLE_LIMIT = Number(process.env.E2E_APP_MCP_ROLE_LIMIT ?? 4);
+const RECORDS_PER_MACHINE = Number(process.env.E2E_APP_MCP_RECORDS ?? 5);
+const SUITE_MS = 10 * 60_000;
+
+interface Tool {
+  name: string;
+  annotations?: { readOnlyHint?: boolean; destructiveHint?: boolean };
+}
+
+interface ToolResult {
+  resultType: string;
+  isError?: boolean;
+  content?: Array<{ type: string; text?: string }>;
+  structuredContent?: Record<string, any>;
+}
+
+let rpcId = 0;
+
+async function rpc(
+  client: HttpClient,
+  method: string,
+  params: Record<string, unknown> = {},
+  protocol: string = PROTOCOL
+) {
+  return client.post<{ result?: any; error?: { code: number; message: string } }>(
+    "/mcp",
+    { jsonrpc: "2.0", id: ++rpcId, method, params },
+    { allowFailure: true, headers: { "mcp-protocol-version": protocol } }
+  );
+}
+
+async function tools(client: HttpClient): Promise<Tool[]> {
+  const answer = await rpc(client, "tools/list");
+  expect(answer.status, `tools/list: ${answer.raw.slice(0, 200)}`).toBe(200);
+  return (answer.data?.result?.tools ?? []) as Tool[];
+}
+
+async function call(client: HttpClient, name: string, args: Record<string, unknown> = {}): Promise<ToolResult> {
+  const answer = await rpc(client, "tools/call", { name, arguments: args });
+  expect(answer.status, `tools/call ${name}: ${answer.raw.slice(0, 200)}`).toBe(200);
+  return answer.data?.result as ToolResult;
+}
+
+const codeOf = (result: ToolResult): string | undefined =>
+  result.resultType === "complete" ? undefined : (result.structuredContent?.code as string | undefined);
+
+const ids = (rows: Array<{ id: string }>): string[] => rows.map((row) => String(row.id)).sort();
+
+/** The business entities, as the administrator's dictionary lists them, bare (`account`). */
+let allEntities: string[] = [];
+const admin = new HttpClient();
+const sessions = new Map<string, HttpClient | null>();
+
+async function sessionFor(email: string): Promise<HttpClient | null> {
+  if (sessions.has(email)) return sessions.get(email) ?? null;
+  const client = new HttpClient();
+  try {
+    await login(client, email, ROLE_PASSWORD);
+    sessions.set(email, client);
+  } catch {
+    sessions.set(email, null); // access control (12) owns sign-in failures
+  }
+  return sessions.get(email) ?? null;
+}
+
+/** What `GET /bus/<e>` admits for this account. */
+async function restAdmits(client: HttpClient): Promise<Set<string>> {
+  const admitted = new Set<string>();
+  for (const entity of allEntities) {
+    const answer = await client.get(`/bus/${entity}?limit=1`, { allowFailure: true });
+    if (answer.status === 200) admitted.add(entity);
+  }
+  return admitted;
+}
+
+const scopedRoles = roleAccounts.filter((account) => !account.isAdmin).slice(0, ROLE_LIMIT);
+
+describe("31 · the application's MCP server answers as its REST API", { timeout: SUITE_MS }, () => {
+  beforeAll(async () => {
+    await loginShared(admin);
+    const tables = await admin.get<{ data: Array<{ table_name: string }> }>("/sys/tables?prefix=bus_&limit=1000");
+    allEntities = tables.data.data.map((row) => row.table_name.replace(/^bus_/, "")).sort();
+  });
+
+  afterAll(() => {
+    sessions.clear();
+  });
+
+  describe("protocol", () => {
+    it("refuses a wrong protocol version, and names 2026-07-28 on discover", async () => {
+      const wrong = await rpc(admin, "server/discover", {}, "2024-11-05");
+      expect(wrong.status).toBe(400);
+      const discover = await rpc(admin, "server/discover");
+      expect(discover.data?.result?.protocolVersion).toBe(PROTOCOL);
+    });
+
+    it("refuses a caller with no session", async () => {
+      const anonymous = new HttpClient();
+      const answer = await rpc(anonymous, "tools/list");
+      expect(answer.status).toBe(401);
+    });
+
+    it("carries annotations on every tool, and an unknown tool is an error", async () => {
+      const listed = await tools(admin);
+      for (const tool of listed) {
+        expect(typeof tool.annotations?.readOnlyHint, `${tool.name} has no readOnlyHint`).toBe("boolean");
+      }
+      const unknown = await call(admin, "no_such_tool");
+      expect(unknown.isError).toBe(true);
+    });
+  });
+
+  describe("access, role by role", () => {
+    for (const account of [{ email: "", roleName: "administrator", isAdmin: true }, ...scopedRoles]) {
+      it(`${account.roleName}: the read tools and catalog_entities are what GET /bus admits`, async () => {
+        const client = account.isAdmin ? admin : await sessionFor(account.email);
+        if (!client) return;
+        const admitted = await restAdmits(client);
+        const listed = await tools(client);
+        const reads = listed.filter((tool) => tool.name.startsWith("read_")).map((tool) => tool.name.slice(5)).sort();
+        expect(reads).toEqual([...admitted].sort());
+
+        const catalog = await call(client, "catalog_entities");
+        const named = (catalog.structuredContent?.entities ?? []).map((e: any) => String(e.entity)).sort();
+        expect(named).toEqual([...admitted].sort());
+      });
+
+      it(`${account.roleName}: a hidden entity and a missing record are one answer`, async () => {
+        const client = account.isAdmin ? admin : await sessionFor(account.email);
+        if (!client) return;
+        const admitted = await restAdmits(client);
+        const hidden = allEntities.find((entity) => !admitted.has(entity));
+        const visible = [...admitted][0];
+        if (!visible) return;
+
+        const missing = await call(client, `read_${visible}`, { id: "00000000-0000-0000-0000-000000000000" });
+        expect(codeOf(missing)).toBe("NOT_FOUND");
+        const notAnId = await call(client, `read_${visible}`, { id: "not-an-id" });
+        expect(codeOf(notAnId)).toBe("NOT_FOUND");
+        if (!hidden) return;
+
+        const row = (await admin.get<{ data: Array<{ id: string }> }>(`/bus/${hidden}?limit=1`)).data.data[0];
+        const read = await call(client, `read_${hidden}`, { id: row?.id ?? "00000000-0000-0000-0000-000000000000" });
+        const list = await call(client, `list_${hidden}`, {});
+        expect(codeOf(read)).toBe("NOT_FOUND");
+        expect(codeOf(list)).toBe("NOT_FOUND");
+        expect(read.content?.[0]?.text).toBe(missing.content?.[0]?.text);
+      });
+    }
+  });
+
+  describe("reads", () => {
+    it("list_ with search returns what GET /bus/<e>?search= returns", async () => {
+      for (const entity of allEntities.slice(0, 6)) {
+        const sample = await admin.get<{ data: Array<Record<string, unknown>> }>(`/bus/${entity}?limit=1`);
+        const text = Object.entries(sample.data.data[0] ?? {}).find(
+          ([key, value]) => typeof value === "string" && value.length >= 4 && key !== "id" && !/^[0-9a-f-]{36}$/i.test(value)
+        )?.[1] as string | undefined;
+        if (!text) continue;
+        const term = text.slice(0, 4);
+        const rest = await admin.get<{ data: Array<{ id: string }> }>(
+          `/bus/${entity}?limit=100&search=${encodeURIComponent(term)}`
+        );
+        const viaMcp = await call(admin, `list_${entity}`, { search: term, limit: 100 });
+        expect(viaMcp.resultType, `list_${entity}: ${viaMcp.content?.[0]?.text}`).toBe("complete");
+        expect(ids(viaMcp.structuredContent?.data ?? [])).toEqual(ids(rest.data.data));
+      }
+    });
+
+    it("list_ with awaiting \"me\" returns what ?awaiting=me returns, per role", async () => {
+      for (const machine of stateMachines.slice(0, 3)) {
+        const entity = machine.tableName.replace(/^bus_/, "");
+        for (const account of scopedRoles) {
+          const client = await sessionFor(account.email);
+          if (!client) continue;
+          const rest = await client.get<{ data: Array<{ id: string }> }>(`/bus/${entity}?awaiting=me&limit=200`, {
+            allowFailure: true,
+          });
+          const viaMcp = await call(client, `list_${entity}`, { awaiting: "me", limit: 200 });
+          if (rest.status !== 200) {
+            expect(viaMcp.resultType).not.toBe("complete");
+            continue;
+          }
+          expect(ids(viaMcp.structuredContent?.data ?? [])).toEqual(ids(rest.data.data));
+        }
+      }
+    });
+
+    it("actions_ equals GET /bus/<e>/:id/actions, per role", async () => {
+      for (const machine of stateMachines.slice(0, 3)) {
+        const entity = machine.tableName.replace(/^bus_/, "");
+        const rows = (await admin.get<{ data: Array<{ id: string }> }>(`/bus/${entity}?limit=${RECORDS_PER_MACHINE}`)).data.data;
+        for (const account of [{ email: "", isAdmin: true }, ...scopedRoles]) {
+          const client = account.isAdmin ? admin : await sessionFor(account.email);
+          if (!client) continue;
+          for (const row of rows) {
+            const rest = await client.get(`/bus/${entity}/${row.id}/actions`, { allowFailure: true });
+            const viaMcp = await call(client, `actions_${entity}`, { id: row.id });
+            if (rest.status !== 200) {
+              expect(codeOf(viaMcp)).toBe("NOT_FOUND");
+              continue;
+            }
+            expect(viaMcp.structuredContent?.actions).toEqual(rest.data);
+          }
+        }
+      }
+    });
+  });
+
+  describe("writes", () => {
+    it("update_ needs a version; a stale one conflicts; two on one version give one success", async () => {
+      // The first entity whose record takes a plain text change — not a state, not a reference.
+      for (const entity of allEntities) {
+        const meta = await admin.get<{ columns: Array<Record<string, any>> }>(`/bus/${entity}/meta`, { allowFailure: true });
+        const column = (meta.data?.columns ?? []).find(
+          (c) =>
+            [10, 14].includes(Number(c.sys_reference_id)) &&
+            !c.is_mandatory &&
+            !c.is_key &&
+            !c.is_identifier &&
+            !c.is_read_only &&
+            !/^(status|state|stage|doc_status|code|email|.*_id)$/.test(String(c.column_name))
+        );
+        const row = (await admin.get<{ data: Array<Record<string, any>> }>(`/bus/${entity}?limit=1`)).data.data[0];
+        if (!column || !row) continue;
+        const field = String(column.column_name);
+        const version = Number(row.version);
+        // Salted per run: the column may be unique, and this row stays behind for the next run.
+        const value = (tag: string) => `mcp ${scopedSalt(tag)}`;
+
+        const none = await call(admin, `update_${entity}`, { id: row.id, data: { [field]: value("n") } });
+        expect(codeOf(none)).toBe("PRECONDITION_REQUIRED");
+
+        const stale = await call(admin, `update_${entity}`, { id: row.id, data: { [field]: value("s") }, version: version + 50 });
+        if (codeOf(stale) === "RECORD_FINAL") continue;
+        expect(codeOf(stale)).toBe("VERSION_CONFLICT");
+
+        const [first, second] = await Promise.all([
+          call(admin, `update_${entity}`, { id: row.id, data: { [field]: value("a") }, version }),
+          call(admin, `update_${entity}`, { id: row.id, data: { [field]: value("b") }, version }),
+        ]);
+        const outcomes = [codeOf(first) ?? "ok", codeOf(second) ?? "ok"].sort();
+        expect(outcomes).toEqual(["VERSION_CONFLICT", "ok"]);
+        return;
+      }
+    });
+
+    it("update_ never writes a state field, and transition_ needs a version and a drawn move", async () => {
+      const machine = stateMachines[0];
+      if (!machine) return;
+      const entity = machine.tableName.replace(/^bus_/, "");
+      const rows = (await admin.get<{ data: Array<Record<string, any>> }>(`/bus/${entity}?limit=20`)).data.data;
+      for (const row of rows) {
+        const current = String(row[machine.statusField] ?? "");
+        const elsewhere = machine.edges.map((edge) => edge.to).find((state) => state !== current);
+        if (!elsewhere) continue;
+        const write = await call(admin, `update_${entity}`, {
+          id: row.id,
+          data: { [machine.statusField]: elsewhere },
+          version: Number(row.version),
+        });
+        expect(["STATE_FIELD_SYSTEM_MANAGED", "RECORD_FINAL"]).toContain(codeOf(write));
+
+        const actions = (await call(admin, `actions_${entity}`, { id: row.id })).structuredContent?.actions ?? [];
+        const press = actions.find((action: any) => action.kind === "move");
+        if (!press) continue;
+        const noVersion = await call(admin, `transition_${entity}`, { id: row.id, event: press.event });
+        expect(codeOf(noVersion)).toBe("PRECONDITION_REQUIRED");
+        const undrawn = await call(admin, `transition_${entity}`, {
+          id: row.id,
+          event: "e2e_not_a_move",
+          version: Number(row.version),
+        });
+        expect(undrawn.resultType).not.toBe("complete");
+        return;
+      }
+    });
+  });
+
+  describe("who and where", () => {
+    it("session_me, app_info and catalog_admin_pages agree with their REST twins", async () => {
+      for (const account of [{ email: "", isAdmin: true }, ...scopedRoles]) {
+        const client = account.isAdmin ? admin : await sessionFor(account.email);
+        if (!client) continue;
+        const me = (await call(client, "session_me")).structuredContent ?? {};
+        const restMe = (await client.get<{ data: Record<string, any> }>("/me")).data.data;
+        expect(me.email).toBe(String(restMe.email).toLowerCase());
+        expect(me.isMaster).toBe(account.isAdmin === true);
+
+        const info = (await call(client, "app_info")).structuredContent;
+        const restInfo = (await client.get("/sys/app-info")).data;
+        expect(info).toEqual(restInfo);
+
+        const pages = (await call(client, "catalog_admin_pages")).structuredContent?.pages ?? [];
+        const windows = ((await client.get<{ windows: Array<Record<string, any>> }>("/me/permissions")).data.windows ?? [])
+          .filter((w) => w.category === "admin" && String(w.route ?? "").startsWith("/"))
+          .map((w) => ({ label: w.name, route: w.route }));
+        expect(pages).toEqual(windows);
+      }
+    });
+  });
+});

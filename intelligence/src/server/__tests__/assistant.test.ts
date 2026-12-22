@@ -108,6 +108,35 @@ describe("tickets and the embedded page", () => {
     expect((await as("tok-agent", `/open/${body.ticket}`)).status).toBe(404);
   });
 
+  test("a new-record ticket opens the record type's empty New form, and only one the person can see", async () => {
+    // The chat finds the place; the person fills in and saves the application's own form.
+    const { status, body } = await ticketFor("tok-agent", {
+      product: "app",
+      kind: "new",
+      object: "bus_account",
+      title: "New account",
+    });
+    expect(status).toBe(200);
+    const opened = await as("tok-agent", `/open/${body.ticket}`);
+    expect(opened.status).toBe(302);
+    expect(opened.headers.get("location")).toBe("/app/bus_account?new=1&embed=1");
+
+    const refused = await ticketFor("tok-agent", {
+      product: "app",
+      kind: "new",
+      object: "bus_opportunity",
+      title: "New opportunity",
+    });
+    const unknown = await ticketFor("tok-agent", {
+      product: "app",
+      kind: "new",
+      object: "bus_nothing",
+      title: "x",
+    });
+    expect(refused.status).toBe(unknown.status);
+    expect(refused.status).not.toBe(200);
+  });
+
   test("somebody else's ticket is refused, and is spent by the attempt", async () => {
     const { body } = await ticketFor("tok-sales", {
       product: "app",
@@ -229,6 +258,17 @@ describe("administrator control", () => {
     });
     expect(ticket.status).toBe(403);
     expect((await call("/api/copilotkit/info")).status).toBe(403);
+    expect((await call("/api/copilotkit", { method: "POST", body: "{}" })).status).toBe(403);
+    // OpenBot's screens still read the person's own store, so they draw and say it is off.
+    const bots = await call("/api/v2/organizations/default/bots?limit=100");
+    expect(bots.status).toBe(200);
+    expect((await call("/api/v2/organizations/default/conversations")).status).toBe(200);
+    // Nothing is written while it is off.
+    const write = await call("/api/v2/organizations/default/conversations", {
+      method: "POST",
+      body: JSON.stringify({ botId: "default" }),
+    });
+    expect(write.status).toBe(403);
     offApp.stop(true);
   });
 

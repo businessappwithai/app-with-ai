@@ -7,6 +7,7 @@
  */
 
 import type { SessionUser } from "@/lib/auth/session";
+import { catalogCapabilities } from "./capabilities/catalog";
 import { chartCapabilities } from "./capabilities/charts";
 import { dashboardCapabilities } from "./capabilities/dashboards";
 import { jobCapabilities } from "./capabilities/jobs";
@@ -36,6 +37,7 @@ function indexByName(capabilities: readonly AnyCapability[]): ReadonlyMap<string
 }
 
 export const CAPABILITIES: readonly AnyCapability[] = [
+  ...catalogCapabilities,
   ...reportCapabilities,
   ...chartCapabilities,
   ...dashboardCapabilities,
@@ -59,7 +61,9 @@ export function capabilityFor(
 }
 
 /** The capabilities this caller may use, in registry order. */
-export function capabilitiesFor(actor: Pick<SessionUser, "permissions" | "roles">): AnyCapability[] {
+export function capabilitiesFor(
+  actor: Pick<SessionUser, "permissions" | "roles">
+): AnyCapability[] {
   return CAPABILITIES.filter((capability) => isPermitted(capability, actor));
 }
 

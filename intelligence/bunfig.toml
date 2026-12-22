@@ -7,3 +7,7 @@ ignorePatterns = ["**/dist/**", "**/*.gen.ts", "public/**"]
 printWidth = 100
 trailingComma = "es5"
 ignorePatterns = ["**/dist/**", "**/*.gen.ts", "public/**"]
+
+# The pinned third-party checkouts carry their own test suites; they are not ours to run.
+[test]
+pathIgnorePatterns = [".checkouts/**", "node_modules/**"]

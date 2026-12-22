@@ -114,6 +114,8 @@ export async function seed(db: Kysely<any>): Promise<void> {
         {{#case 10}}{{name}}: {{#if (or isForeignKey (endsWith name '_id'))}}fk('{{name}}', {{@../index}}, {{#if required}}true{{else}}false{{/if}}){{else}}'{{#if (eq name "email")}}test{{@../index}}@example.com{{else}}{{seedValue name @../index ../../displayName enumValues}}{{/if}}'{{/if}},{{/case}}
         {{#case 30}}{{name}}: 'test{{@../index}}@example.com',{{/case}}
         {{#case 31}}{{name}}: '555-{{@../index}}101',{{/case}}
+        {{!-- A URL column (reference 24) holds an address the form's own type="url" input accepts; a word like "Website 3" there made every seeded record unsavable in the browser until someone retyped it. --}}
+        {{#case 24}}{{name}}: 'https://example.com/{{name}}/{{@../index}}',{{/case}}
         {{#case 11}}{{name}}: {{#if (or isForeignKey (endsWith name '_id'))}}fk('{{name}}', {{@../index}}, {{#if required}}true{{else}}false{{/if}}){{else}}{{seedNumber name @../index}}{{/if}},{{/case}}
         {{#case 12}}{{name}}: {{@../index}}.50,{{/case}}
         {{! Numeric args, not a string: '200X-0X-15' produced month 00 for the first record, which Postgres rejects. Month is 0-based here, so % 12 is always valid. }}

@@ -965,6 +965,16 @@ export class NestJsBackendGenerator extends BaseGenerator {
       await this.renderTemplate("src/modules/auth/capability.service.ts.hbs", context)
     );
 
+    // The %%rbac decision itself (EntityAccessGuard's and the MCP server's), and
+    // who the caller is (/api/me, /api/me/permissions, MCP session_me). The auth
+    // module registers both unconditionally, so both are written unconditionally.
+    for (const name of ["entity-access.policy", "me.service"]) {
+      await fs.writeFile(
+        path.join(outputDir, `src/modules/auth/${name}.ts`),
+        await this.renderTemplate(`src/modules/auth/${name}.ts.hbs`, context)
+      );
+    }
+
     // Auth controller and module
     try {
       const authControllerContent = await this.renderTemplate(

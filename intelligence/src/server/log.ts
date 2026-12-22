@@ -13,7 +13,14 @@ export type Level = "debug" | "info" | "warn" | "error";
 
 export const EVENTS = {
   "assistant.started": { level: "info", message: "Assistant listening" },
-  "assistant.run.record_failed": { level: "error", message: "A finished run could not be recorded" },
+  "assistant.run.record_failed": {
+    level: "error",
+    message: "A finished run could not be recorded",
+  },
+  "assistant.run.failed": {
+    level: "warn",
+    message: "A run ended in an error; the person was told it could not answer",
+  },
 } as const satisfies Record<string, { level: Level; message: string }>;
 
 export type EventId = keyof typeof EVENTS;
@@ -24,7 +31,10 @@ export interface LogSink {
   write(line: string): void;
 }
 
-export function createLogger(env: Record<string, string | undefined> = process.env, sink: LogSink = { write: (line) => console.log(line) }) {
+export function createLogger(
+  env: Record<string, string | undefined> = process.env,
+  sink: LogSink = { write: (line) => console.log(line) }
+) {
   const threshold = ORDER[(env.LOG_LEVEL as Level) in ORDER ? (env.LOG_LEVEL as Level) : "info"];
   return {
     event(id: EventId | (string & {}), fields: Record<string, unknown> = {}): void {
@@ -32,7 +42,9 @@ export function createLogger(env: Record<string, string | undefined> = process.e
       const level: Level = known ? known.level : "warn";
       if (ORDER[level] < threshold) return;
       const message = known ? known.message : `Unknown log event ${id}`;
-      sink.write(JSON.stringify({ time: new Date().toISOString(), level, event: id, message, ...fields }));
+      sink.write(
+        JSON.stringify({ time: new Date().toISOString(), level, event: id, message, ...fields })
+      );
     },
   };
 }

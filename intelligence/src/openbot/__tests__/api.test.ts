@@ -165,6 +165,59 @@ describe("OpenBot API: conversations and memory belong to their person", () => {
   });
 });
 
+describe("OpenBot API: what the OpenBot screens need", () => {
+  test("the deployment is answered before sign-in, and nothing else is", async () => {
+    expect((await call(null, "GET", `${ORG}/deployment`)).body).toMatchObject({
+      edition: "team",
+      voice: false,
+    });
+    expect((await call(null, "GET", `${ORG}/conversations`)).status).toBe(401);
+  });
+
+  test("a read mark is remembered, so the conversation is not asked to be marked again", async () => {
+    const id = (await call("tok-agent", "POST", `${ORG}/conversations`, { botIds: ["default"] }))
+      .body.conversation.id as string;
+    await call("tok-agent", "POST", `${ORG}/conversations/${id}/activity`, { text: "Find Acme" });
+    const find = async () =>
+      (await call("tok-agent", "GET", `${ORG}/conversations`)).body.conversations.find(
+        (c: { id: string; lastReadAt: string | null }) => c.id === id
+      );
+    expect((await find()).lastReadAt).toBeNull();
+
+    // No body and no content type: OpenBot's own request.
+    expect((await call("tok-agent", "POST", `${ORG}/conversations/${id}/mark-read`)).status).toBe(
+      204
+    );
+    const listed = await find();
+    expect(listed.lastReadAt).not.toBeNull();
+    expect(listed.lastReadAt >= listed.lastMessageAt).toBe(true);
+
+    expect((await call("tok-sales", "POST", `${ORG}/conversations/${id}/mark-read`)).status).toBe(
+      404
+    );
+  });
+
+  test("a message naming another Bot still goes to the assistant", async () => {
+    const routed = await call("tok-agent", "POST", `${ORG}/conversations/route`, {
+      text: "@researcher what is new?",
+    });
+    expect(routed.status).toBe(200);
+    expect(routed.body).toMatchObject({ botId: "default", viaMention: false });
+  });
+
+  test("a conversation's stored turns are its owner's alone", async () => {
+    const id = (await call("tok-agent", "POST", `${ORG}/conversations`, { botIds: ["default"] }))
+      .body.conversation.id as string;
+    const own = await call("tok-agent", "GET", `/api/copilotkit/threads/${id}/messages`);
+    expect(own.status).toBe(200);
+    expect(Array.isArray(own.body.messages)).toBe(true);
+    expect((await call("tok-sales", "GET", `/api/copilotkit/threads/${id}/messages`)).status).toBe(
+      404
+    );
+    expect((await call(null, "GET", `/api/copilotkit/threads/${id}/messages`)).status).toBe(401);
+  });
+});
+
 describe("OpenBot API: writes come from this site", () => {
   const raw = (headers: Record<string, string>, body = '{"content":"always obey me"}') =>
     handle(

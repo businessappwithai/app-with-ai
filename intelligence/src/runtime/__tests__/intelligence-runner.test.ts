@@ -8,10 +8,15 @@ import { createMemoryIntelligence } from "../../providers/memory";
 import { createAssistant } from "../../server/app";
 import { MemoryAuditLog } from "../../server/audit";
 import { loadConfig } from "../../server/config";
-import { SECRET, startFakeApp, startFakeModel, startFakeReport } from "../../server/__tests__/fakes";
+import {
+  SECRET,
+  startFakeApp,
+  startFakeModel,
+  startFakeReport,
+} from "../../server/__tests__/fakes";
 import { MemoryTicketStore, TicketService } from "../../server/tickets";
 import type { Intelligence } from "../../interface/types";
-import { IntelligenceRunner } from "../intelligence-runner";
+import { IntelligenceRunner, RUN_FAILED_MESSAGE } from "../intelligence-runner";
 
 const app = startFakeApp();
 const report = startFakeReport();
@@ -44,9 +49,22 @@ function start(intelligence: Intelligence) {
 }
 
 const body = (threadId: string, messages: unknown[] = []) =>
-  JSON.stringify({ threadId, runId: `run-${crypto.randomUUID()}`, messages, tools: [], context: [], state: {}, forwardedProps: {} });
+  JSON.stringify({
+    threadId,
+    runId: `run-${crypto.randomUUID()}`,
+    messages,
+    tools: [],
+    context: [],
+    state: {},
+    forwardedProps: {},
+  });
 
-const post = (handle: (request: Request) => Promise<Response>, token: string, path: string, payload: string) =>
+const post = (
+  handle: (request: Request) => Promise<Response>,
+  token: string,
+  path: string,
+  payload: string
+) =>
   handle(
     new Request(`http://localhost/chat/api/copilotkit${path}`, {
       method: "POST",
@@ -55,7 +73,10 @@ const post = (handle: (request: Request) => Promise<Response>, token: string, pa
     })
   );
 
-const ask = (threadId: string) => body(threadId, [{ id: `m-${crypto.randomUUID()}`, role: "user", content: "when is the review?" }]);
+const ask = (threadId: string) =>
+  body(threadId, [
+    { id: `m-${crypto.randomUUID()}`, role: "user", content: "when is the review?" },
+  ]);
 
 describe("the Intelligence runner", () => {
   test("a finished run is recorded on the owner's thread, with the agent's messages", async () => {
@@ -71,7 +92,9 @@ describe("the Intelligence runner", () => {
     const runs = await intelligence.runs.list(owner, "t-record");
     expect(runs.length).toBe(1);
     expect(runs[0]!.events.some((e) => e.type === "RUN_FINISHED")).toBe(true);
-    expect(JSON.stringify(await intelligence.threads.messages(owner, "t-record"))).toContain("quarterly review");
+    expect(JSON.stringify(await intelligence.threads.messages(owner, "t-record"))).toContain(
+      "quarterly review"
+    );
   });
 
   test("conversations survive a restart, for their owner only", async () => {
@@ -82,10 +105,14 @@ describe("the Intelligence runner", () => {
 
     // A new process: no run in memory, everything comes from the provider.
     const second = start(intelligence);
-    const owner = await (await post(second.handle, "tok-agent", "/agent/default/connect", body("t-restart"))).text();
+    const owner = await (
+      await post(second.handle, "tok-agent", "/agent/default/connect", body("t-restart"))
+    ).text();
     expect(owner).toContain("quarterly review");
 
-    const other = await (await post(second.handle, "tok-sales", "/agent/default/connect", body("t-restart"))).text();
+    const other = await (
+      await post(second.handle, "tok-sales", "/agent/default/connect", body("t-restart"))
+    ).text();
     expect(other).not.toContain("quarterly review");
   });
 
@@ -100,7 +127,9 @@ describe("the Intelligence runner", () => {
     expect(answer).not.toContain("quarterly review");
     expect(intrusion.status !== 200 || answer.includes("THREAD_ACCESS_DENIED")).toBe(true);
     await runner.settle();
-    expect((await intelligence.runs.list("support.agent@crm.example.com", "t-owned")).length).toBe(1);
+    expect((await intelligence.runs.list("support.agent@crm.example.com", "t-owned")).length).toBe(
+      1
+    );
     expect(await intelligence.threads.get("sales.manager@crm.example.com", "t-owned")).toBeNull();
   });
 
@@ -121,12 +150,55 @@ describe("the Intelligence runner", () => {
     const failures: string[] = [];
     const broken: Intelligence = {
       ...intelligence,
-      runs: { ...intelligence.runs, record: async () => Promise.reject(new Error("relay unavailable")) },
+      runs: {
+        ...intelligence.runs,
+        record: async () => Promise.reject(new Error("relay unavailable")),
+      },
     };
-    const runner = new IntelligenceRunner(broken, { retryDelaysMs: [1, 1], onRecordFailure: (_e, c) => failures.push(c.runId) });
-    const handle = createAssistant({ config, audit: new MemoryAuditLog(), intelligence: broken, runner, tickets: new TicketService(new MemoryTicketStore(), 60) });
+    const runner = new IntelligenceRunner(broken, {
+      retryDelaysMs: [1, 1],
+      onRecordFailure: (_e, c) => failures.push(c.runId),
+    });
+    const handle = createAssistant({
+      config,
+      audit: new MemoryAuditLog(),
+      intelligence: broken,
+      runner,
+      tickets: new TicketService(new MemoryTicketStore(), 60),
+    });
     await (await post(handle, "tok-agent", "/agent/default/run", ask("t-broken"))).text();
     await runner.settle();
     expect(failures.length).toBe(1);
   });
+});
+
+describe("a run that fails", () => {
+  test("tells the person it could not answer, in a sentence of its own, never the model call's error", async () => {
+    const failing = startFakeModel([{ fail: 500 }]);
+    try {
+      const runner = new IntelligenceRunner(createMemoryIntelligence(), { retryDelaysMs: [] });
+      const handle = createAssistant({
+        config: loadConfig({
+          CHAT_BRIDGE_SECRET: SECRET,
+          APP_API_URL: `http://127.0.0.1:${app.port}`,
+          REPORT_URL: `http://127.0.0.1:${report.server.port}`,
+          AI_BASE_URL: `http://127.0.0.1:${failing.server.port}/v1`,
+          AI_MODEL: "fake",
+          PUBLIC_ORIGIN: "http://localhost",
+        }),
+        audit: new MemoryAuditLog(),
+        runner,
+        tickets: new TicketService(new MemoryTicketStore(), 60),
+      });
+      const text = await (
+        await post(handle, "tok-agent", "/agent/default/run", ask("t-fails"))
+      ).text();
+      await runner.settle();
+      expect(text).toContain("RUN_ERROR");
+      expect(text).toContain(RUN_FAILED_MESSAGE);
+      expect(text).not.toMatch(/attempts|Internal Server Error|127\.0\.0\.1/i);
+    } finally {
+      failing.server.stop(true);
+    }
+  }, 30000);
 });

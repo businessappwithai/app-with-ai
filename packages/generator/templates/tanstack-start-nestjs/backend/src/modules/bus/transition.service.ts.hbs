@@ -178,6 +178,23 @@ export class TransitionService {
     return { column: lifecycle.column, states: [...states] };
   }
 
+  /**
+   * `?awaiting=me` as list filters: a record in a state the caller has a move
+   * out of, assigned to them or to no one. GET /bus/:entity?awaiting=me and the
+   * MCP server's `list_<entity>` with `awaiting: "me"` both read it from here.
+   */
+  async awaitingFilters(
+    entity: string,
+    actor: TransitionActor & { sysUserId?: string | null },
+  ): Promise<Record<string, { operator: string; value: unknown }>> {
+    const waiting = await this.awaitingStates(entity, actor);
+    const filters: Record<string, { operator: string; value: unknown }> = {
+      [waiting.column]: { operator: 'in', value: waiting.states },
+    };
+    if (actor.sysUserId) filters.assigned_to = { operator: '= or null', value: actor.sysUserId };
+    return filters;
+  }
+
   private async record(
     db: Kysely<any>,
     row: {

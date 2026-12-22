@@ -8937,7 +8937,7 @@ function headlessEnv(existing, secret = newSecret()) {
   const lead = existing && !existing.endsWith(`
 `) ? `
 ` : "";
-  const header = existing.includes("--with-headless") ? "" : `# Written by the generator for the reporting platform's MCP server (--with-headless).
+  const header = existing.includes("--with-headless") ? "" : `# Written by the generator for the application's and the reporting platform's MCP servers (--with-headless).
 ` + `# Signs the requestState of a multi-round-trip call; keep it stable, and never commit this file.
 `;
   return `${existing}${lead}${header}MCP_STATE_SECRET=${secret}
@@ -8954,10 +8954,22 @@ async function writeHeadlessReporting(outputDir) {
   const envPath = join(outputDir, ".env");
   const current = await readIfPresent(envPath);
   const next = headlessEnv(current);
-  if (next === current)
-    return { changed: false };
-  await writeFile(envPath, next);
-  return { changed: true };
+  let changed = false;
+  if (next !== current) {
+    await writeFile(envPath, next);
+    changed = true;
+  }
+  const backendPath = join(outputDir, "backend", ".env");
+  const backend = await readIfPresent(backendPath);
+  const secret = envValue2(next, "MCP_STATE_SECRET");
+  if (backend && secret) {
+    const nextBackend = headlessEnv(backend, secret);
+    if (nextBackend !== backend) {
+      await writeFile(backendPath, nextBackend);
+      changed = true;
+    }
+  }
+  return { changed };
 }
 function selectHeadless(content, headless) {
   return headless ? content.replace(/^[ \t]*# <\/?headless>\n/gm, "") : content.replace(/^[ \t]*# <headless>\n[\s\S]*?^[ \t]*# <\/headless>\n/gm, "");
@@ -18712,6 +18724,9 @@ class NestJsBackendGenerator extends BaseGenerator {
       console.warn("Dictionary write guard template not found");
     }
     await writeFile(join(outputDir, "src/modules/auth/capability.service.ts"), await this.renderTemplate("src/modules/auth/capability.service.ts.hbs", context));
+    for (const name of ["entity-access.policy", "me.service"]) {
+      await writeFile(join(outputDir, `src/modules/auth/${name}.ts`), await this.renderTemplate(`src/modules/auth/${name}.ts.hbs`, context));
+    }
     try {
       const authControllerContent = await this.renderTemplate("src/modules/auth/auth.controller.ts.hbs", context);
       await writeFile(join(outputDir, "src/modules/auth/auth.controller.ts"), authControllerContent);
@@ -21218,6 +21233,7 @@ var SHARED_SUITES = [
   "11-performance-budget.test.ts"
 ];
 var HEADLESS_SUITES = ["30-reporting-mcp.test.ts"];
+var APP_MCP_SUITES = ["31-app-mcp.test.ts"];
 var ROOT_FILES2 = [
   "package.json",
   "tsconfig.json",
@@ -21548,6 +21564,14 @@ class BunE2ETestGenerator extends BaseGenerator {
     for (const file of SHARED_SUITES) {
       const content = await this.renderTemplate(`suites/${file}.hbs`, context);
       await promises.writeFile(node_path_default.join(testsDir, "suites", file), content);
+    }
+    for (const file of APP_MCP_SUITES) {
+      const target = node_path_default.join(testsDir, "suites", file);
+      if (this.options.headless === true) {
+        await promises.writeFile(target, await this.renderTemplate(`suites/${file}.hbs`, context));
+      } else {
+        await promises.rm(target, { force: true });
+      }
     }
     for (const file of HEADLESS_SUITES) {
       const target = node_path_default.join(testsDir, "suites", file);
@@ -26998,7 +27022,7 @@ function buildGeneratorOptions(model, settings) {
     skipBackend: !!settings.skipBackend,
     skipTests: !!settings.skipTests,
     chat: !!settings.chat,
-    headless: !!settings.headless,
+    headless: !!settings.headless || !!settings.chat,
     vendorReporting: settings.vendorReporting !== false,
     skipCliScaffold: settings.skipCliScaffold ?? GENERATION_DEFAULTS.skipCliScaffold,
     recordsPerEntity: settings.recordsPerEntity ?? GENERATION_DEFAULTS.recordsPerEntity,

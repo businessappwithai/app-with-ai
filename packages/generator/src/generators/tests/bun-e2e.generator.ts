@@ -217,6 +217,9 @@ const SHARED_SUITES = [
 /** Written only with `--with-headless` and a reporting pack: the platform's MCP server. */
 const HEADLESS_SUITES = ["30-reporting-mcp.test.ts"];
 
+/** Written with `--with-headless` (which `--with-chat` implies): the application's own MCP server. */
+const APP_MCP_SUITES = ["31-app-mcp.test.ts"];
+
 /** Root-level files. */
 const ROOT_FILES = [
   "package.json",
@@ -734,6 +737,14 @@ export class BunE2ETestGenerator extends BaseGenerator {
     for (const file of SHARED_SUITES) {
       const content = await this.renderTemplate(`suites/${file}.hbs`, context);
       await fs.writeFile(path.join(testsDir, "suites", file), content);
+    }
+    for (const file of APP_MCP_SUITES) {
+      const target = path.join(testsDir, "suites", file);
+      if (this.options.headless === true) {
+        await fs.writeFile(target, await this.renderTemplate(`suites/${file}.hbs`, context));
+      } else {
+        await fs.rm(target, { force: true });
+      }
     }
     for (const file of HEADLESS_SUITES) {
       const target = path.join(testsDir, "suites", file);

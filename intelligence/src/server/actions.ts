@@ -9,7 +9,7 @@
  * words are never what authorises a change.
  *
  * What runs on confirmation is the application's own call (the record's action
- * button, or a save), so its guards, rules, workflows and version check answer
+ * button, a save, or a create), so its guards, rules, workflows and version check answer
  * as they would for the browser.
  */
 import type { AppClient } from "./products";
@@ -18,8 +18,25 @@ import { randomToken } from "./signing";
 export type Scalar = string | number | boolean | null;
 
 export type Change =
-  | { kind: "move"; object: string; id: string; event: string; label: string; to: string; title: string; version: number }
-  | { kind: "update"; object: string; id: string; changes: Record<string, Scalar>; title: string; version: number };
+  | {
+      kind: "move";
+      object: string;
+      id: string;
+      event: string;
+      label: string;
+      to: string;
+      title: string;
+      version: number;
+    }
+  | {
+      kind: "update";
+      object: string;
+      id: string;
+      changes: Record<string, Scalar>;
+      title: string;
+      version: number;
+    }
+  | { kind: "create"; object: string; fields: Record<string, Scalar>; title: string };
 
 export interface PendingAction {
   id: string;
@@ -30,12 +47,17 @@ export interface PendingAction {
   expiresAt: number;
 }
 
+const listFields = (fields: Record<string, Scalar>): string =>
+  Object.entries(fields)
+    .map(([field, value]) => `${field} → ${value === null ? "(empty)" : String(value)}`)
+    .join(", ");
+
 export const summarise = (change: Change): string =>
   change.kind === "move"
     ? `Press “${change.label}” on ${change.title} (moves it to ${change.to}).`
-    : `Change ${change.title}: ${Object.entries(change.changes)
-        .map(([field, value]) => `${field} → ${value === null ? "(empty)" : String(value)}`)
-        .join(", ")}.`;
+    : change.kind === "create"
+      ? `Create a new ${change.title}: ${listFields(change.fields)}.`
+      : `Change ${change.title}: ${listFields(change.changes)}.`;
 
 export class ActionStore {
   private readonly pending = new Map<string, PendingAction>();
@@ -85,6 +107,10 @@ export async function execute(app: AppClient, change: Change): Promise<Outcome> 
     if (change.kind === "move") {
       await app.move(change.object, change.id, change.event, change.version);
       return { ok: true, message: `Done: ${change.label}.` };
+    }
+    if (change.kind === "create") {
+      await app.create(change.object, change.fields);
+      return { ok: true, message: `Created the ${change.title}.` };
     }
     await app.update(change.object, change.id, change.changes, change.version);
     return { ok: true, message: "Saved." };

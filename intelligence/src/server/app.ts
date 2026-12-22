@@ -20,16 +20,16 @@
  * password, no role table and no session of its own.
  */
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
-import {
-  BuiltInAgent,
-  CopilotRuntime,
-  createCopilotRuntimeHandler,
-} from "@copilotkit/runtime/v2";
+import { BuiltInAgent, CopilotRuntime, createCopilotRuntimeHandler } from "@copilotkit/runtime/v2";
 import { ActionStore, execute } from "./actions";
 import type { Intelligence } from "../interface/types";
 import type { Server } from "bun";
-import { createOpenBotApi } from "../openbot/api";
-import { CONVERSATION_EVENTS_PATH, createConversationEvents, type Connection } from "../openbot/events";
+import { createOpenBotApi, DEPLOYMENT, PUBLIC_DEPLOYMENT_PATH } from "../openbot/api";
+import {
+  CONVERSATION_EVENTS_PATH,
+  createConversationEvents,
+  type Connection,
+} from "../openbot/events";
 import { createMemoryIntelligence } from "../providers/memory";
 import { IntelligenceRunner } from "../runtime/intelligence-runner";
 import type { AuditLog } from "./audit";
@@ -100,7 +100,9 @@ export function createAssistant(deps: AssistantDeps) {
   const limiter = new RateLimiter();
   const perMinute = (max: number) => ({ max, windowSeconds: 60 });
   const tooMany = (retryAfterSeconds: number): Response =>
-    json({ error: "Too many requests. Try again shortly." }, 429, { "retry-after": String(retryAfterSeconds) });
+    json({ error: "Too many requests. Try again shortly." }, 429, {
+      "retry-after": String(retryAfterSeconds),
+    });
 
   // Short caches: a role taken away, or the feature switched off, takes effect within seconds.
   const people = new Map<string, { until: number; caller: Caller | null }>();
@@ -151,7 +153,8 @@ export function createAssistant(deps: AssistantDeps) {
     const app = new AppClient(config, cookie);
     const person = await app.me();
     const caller = person ? { person, cookie, switches: await app.switches() } : null;
-    if (caller) rememberSwitches({ enabled: caller.switches.enabled, chatOnly: caller.switches.chatOnly });
+    if (caller)
+      rememberSwitches({ enabled: caller.switches.enabled, chatOnly: caller.switches.chatOnly });
     people.set(cookie, { until: Date.now() + 15_000, caller });
     if (people.size > 5000) people.clear();
     return caller;
@@ -200,7 +203,15 @@ export function createAssistant(deps: AssistantDeps) {
           model: model as never,
           prompt: `${SYSTEM_PROMPT}\n\nYou are talking to ${caller.person.name}. The application is called ${caller.switches.appName}.`,
           maxSteps: 8,
-          tools: buildTools({ config, person: caller.person, clients: clientsFor(caller), audit, actions, skills, memory: intelligence.memory }),
+          tools: buildTools({
+            config,
+            person: caller.person,
+            clients: clientsFor(caller),
+            audit,
+            actions,
+            skills,
+            memory: intelligence.memory,
+          }),
         }),
       };
     },
@@ -215,20 +226,32 @@ export function createAssistant(deps: AssistantDeps) {
   const copilot = createCopilotRuntimeHandler({ runtime, basePath: `${base}/api/copilotkit` });
   const openbot = createOpenBotApi({
     intelligence,
-    bot: { id: "default", name: "Assistant", description: "Finds and opens records, pages and reports, and proposes changes for you to confirm." },
+    bot: {
+      id: "default",
+      name: "Assistant",
+      description:
+        "Finds and opens records, pages and reports, and proposes changes for you to confirm.",
+    },
     organizationName: "default",
   });
   const events = createConversationEvents(intelligence);
 
   /** The application's own Better Auth endpoints, so the assistant's sign-in form posts same-path. */
-  async function passAuthThrough(request: Request, rest: string, search: string): Promise<Response> {
+  async function passAuthThrough(
+    request: Request,
+    rest: string,
+    search: string
+  ): Promise<Response> {
     const headers = new Headers(request.headers);
     headers.delete("host");
     headers.set("origin", config.publicOrigin);
     const upstream = await fetch(`${config.appApiUrl}/api/auth/${rest}${search}`, {
       method: request.method,
       headers,
-      body: request.method === "GET" || request.method === "HEAD" ? undefined : await request.arrayBuffer(),
+      body:
+        request.method === "GET" || request.method === "HEAD"
+          ? undefined
+          : await request.arrayBuffer(),
       redirect: "manual",
     });
     const out = new Headers();
@@ -264,8 +287,17 @@ export function createAssistant(deps: AssistantDeps) {
     if (path === "/healthz") return json({ ok: true });
 
     // Everything without a session — and sign-in attempts — is limited by network address.
-    if (path === "/switches" || path.startsWith("/open/") || path.startsWith("/api/auth/")) {
-      const verdict = limiter.check(`ip:${clientAddress(request)}`, perMinute(config.rateLimits.perAddress));
+    const publicDeployment = path === PUBLIC_DEPLOYMENT_PATH && request.method === "GET";
+    if (
+      path === "/switches" ||
+      path.startsWith("/open/") ||
+      path.startsWith("/api/auth/") ||
+      publicDeployment
+    ) {
+      const verdict = limiter.check(
+        `ip:${clientAddress(request)}`,
+        perMinute(config.rateLimits.perAddress)
+      );
       if (!verdict.ok) return tooMany(verdict.retryAfterSeconds);
     }
     // Two booleans and nothing about anybody: the reporting platform asks without a session.
@@ -275,13 +307,19 @@ export function createAssistant(deps: AssistantDeps) {
       return known ? json({ known: true, ...known }) : json({ known: false }, 503);
     }
 
+    // OpenBot's sign-in screen reads what the deployment offers before anybody has signed in.
+    if (publicDeployment) return json(DEPLOYMENT);
+
     if (path.startsWith("/api/auth/")) {
       return passAuthThrough(request, path.slice("/api/auth/".length), url.search);
     }
 
     if (path.startsWith("/open/")) {
       const caller = await identify(request).catch(() => null);
-      const result = await tickets.redeem(path.slice("/open/".length), caller?.person.email ?? null);
+      const result = await tickets.redeem(
+        path.slice("/open/".length),
+        caller?.person.email ?? null
+      );
       const enabled = caller?.switches.enabled === true;
       if (!result.ok || !caller || !enabled) {
         return new Response(NOT_AVAILABLE_PAGE, {
@@ -312,16 +350,32 @@ export function createAssistant(deps: AssistantDeps) {
         return json({ error: "The application could not be reached." }, 503);
       }
       if (!caller) {
-        const verdict = limiter.check(`ip:${clientAddress(request)}`, perMinute(config.rateLimits.perAddress));
-        return verdict.ok ? json({ error: "Not signed in" }, 401) : tooMany(verdict.retryAfterSeconds);
+        const verdict = limiter.check(
+          `ip:${clientAddress(request)}`,
+          perMinute(config.rateLimits.perAddress)
+        );
+        return verdict.ok
+          ? json({ error: "Not signed in" }, 401)
+          : tooMany(verdict.retryAfterSeconds);
       }
-      const user = limiter.check(`user:${caller.person.email}`, perMinute(config.rateLimits.perUser));
+      const interfaceRead =
+        path.startsWith("/api/v2/") && (request.method === "GET" || request.method === "HEAD");
+      const user = interfaceRead
+        ? limiter.check(
+            `interface:${caller.person.email}`,
+            perMinute(config.rateLimits.interfacePerUser)
+          )
+        : limiter.check(`user:${caller.person.email}`, perMinute(config.rateLimits.perUser));
       if (!user.ok) return tooMany(user.retryAfterSeconds);
 
       if (path === "/api/session") {
         return json(
           {
-            user: { email: caller.person.email, name: caller.person.name, admin: caller.person.isMaster },
+            user: {
+              email: caller.person.email,
+              name: caller.person.name,
+              admin: caller.person.isMaster,
+            },
             enabled: caller.switches.enabled,
             chatOnly: caller.switches.chatOnly,
             appName: caller.switches.appName,
@@ -331,13 +385,19 @@ export function createAssistant(deps: AssistantDeps) {
         );
       }
 
-      if (!caller.switches.enabled) return json({ error: "The assistant is switched off." }, 403);
+      // Switched off stops the assistant: no turn runs, nothing is written, no page opens and no
+      // change is confirmed. OpenBot's own screens still read the person's own threads and memory
+      // from this service's store (no product is asked), so they draw, and they say it is off
+      // rather than failing at the gate with nothing on screen.
+      if (!caller.switches.enabled && !interfaceRead)
+        return json({ error: "The assistant is switched off." }, 403);
 
       if (path === "/api/tickets" && request.method === "POST") {
         const intent = (await request.json().catch(() => null)) as Intent | null;
         if (!intent || typeof intent !== "object") return json({ error: "Bad request" }, 400);
         // The title is kept with the ticket and shown above the page: short text, nothing else.
-        if (typeof intent.title !== "string" || intent.title.length > MAX_TITLE_CHARACTERS) return json({ error: "Bad request" }, 400);
+        if (typeof intent.title !== "string" || intent.title.length > MAX_TITLE_CHARACTERS)
+          return json({ error: "Bad request" }, 400);
         try {
           const target = await resolveIntent(config, clientsFor(caller), intent);
           const ticket = await tickets.issue(caller.person.email, intent, target);
@@ -353,19 +413,37 @@ export function createAssistant(deps: AssistantDeps) {
         // A change is the person's own press, from this site: a cross-site form or a script
         // on another origin carries their cookie but not this origin.
         const origin = request.headers.get("origin");
-        if (origin !== config.publicOrigin || !request.headers.get("content-type")?.includes("application/json")) {
+        if (
+          origin !== config.publicOrigin ||
+          !request.headers.get("content-type")?.includes("application/json")
+        ) {
           return json({ error: "Refused" }, 403);
         }
         const action = actions.take(decision[1] as string, caller.person.email);
         if (!action) return json({ error: "That change is no longer waiting. Ask again." }, 404);
-        const target = `${action.change.object}:${action.change.id}`;
+        const target =
+          action.change.kind === "create"
+            ? `${action.change.object}:new`
+            : `${action.change.object}:${action.change.id}`;
         if (decision[2] === "decline") {
-          await audit.record({ user: caller.person.email, tool: `decline_${action.change.kind}`, target, outcome: "ok" }).catch(() => undefined);
+          await audit
+            .record({
+              user: caller.person.email,
+              tool: `decline_${action.change.kind}`,
+              target,
+              outcome: "ok",
+            })
+            .catch(() => undefined);
           return json({ ok: true, message: "Declined." });
         }
         const outcome = await execute(new AppClient(config, caller.cookie), action.change);
         await audit
-          .record({ user: caller.person.email, tool: `confirm_${action.change.kind}`, target, outcome: outcome.ok ? "ok" : "refused" })
+          .record({
+            user: caller.person.email,
+            tool: `confirm_${action.change.kind}`,
+            target,
+            outcome: outcome.ok ? "ok" : "refused",
+          })
           .catch(() => undefined);
         return json(outcome, outcome.ok ? 200 : 422);
       }
@@ -381,18 +459,38 @@ export function createAssistant(deps: AssistantDeps) {
       if (path.startsWith("/api/v2/")) {
         if (request.method !== "GET" && request.method !== "HEAD") {
           const origin = request.headers.get("origin");
-          const hasBody = request.method === "POST" || request.method === "PUT" || request.method === "PATCH";
-          if (origin !== config.publicOrigin || (hasBody && !request.headers.get("content-type")?.includes("application/json"))) {
+          // A body must be JSON; a write with none (`mark-read`) needs no content type.
+          const length = request.headers.get("content-length");
+          const hasBody = request.body !== null && length !== "0";
+          if (
+            origin !== config.publicOrigin ||
+            (hasBody && !request.headers.get("content-type")?.includes("application/json"))
+          ) {
             return json({ error: "Refused" }, 403);
           }
         }
         return openbot(request, path, caller.person);
       }
 
+      // A conversation's earlier turns, which OpenBot's app reads when it opens one. Answered from
+      // this service's own store, the person's own threads only: CopilotKit's hosted thread store is
+      // not used here.
+      const stored = /^\/api\/copilotkit\/threads\/([^/]+)\/messages$/.exec(path);
+      if (stored && request.method === "GET") {
+        const threadId = decodeURIComponent(stored[1] as string);
+        const owner = caller.person.email.toLowerCase();
+        const thread = await intelligence.threads.get(owner, threadId);
+        if (!thread) return json({ error: "Not found" }, 404);
+        return json({ messages: await intelligence.threads.messages(owner, threadId) });
+      }
+
       if (path.startsWith("/api/copilotkit")) {
         // A conversation turn runs the language model; that is the expensive call, so it has its own limit.
         if (request.method === "POST") {
-          const model = limiter.check(`model:${caller.person.email}`, perMinute(config.rateLimits.modelPerUser));
+          const model = limiter.check(
+            `model:${caller.person.email}`,
+            perMinute(config.rateLimits.modelPerUser)
+          );
           if (!model.ok) return tooMany(model.retryAfterSeconds);
         }
         return copilot(request);

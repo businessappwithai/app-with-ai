@@ -56,6 +56,12 @@ export interface Capability<I extends z.ZodType = z.ZodType, O = unknown> {
    * exist.
    */
   permission: { resource: ResourceType; actions: readonly string[] };
+  /**
+   * Other grants that admit the caller as well, for a capability spanning several kinds of thing
+   * (`catalog.search` reaches reports, charts, dashboards and queries, and is offered to a role
+   * that may view any one of them). The handler still asks per kind.
+   */
+  alsoPermittedBy?: ReadonlyArray<{ resource: ResourceType; actions: readonly string[] }>;
   /** The service additionally refuses a change to a row that is not the caller's own. */
   ownership?: "owner-or-admin";
   /**
@@ -85,6 +91,8 @@ export interface Capability<I extends z.ZodType = z.ZodType, O = unknown> {
 export type AnyCapability = Capability<z.ZodType, unknown>;
 
 /** Type-check one capability's handler against its own input schema, then erase the types. */
-export function defineCapability<I extends z.ZodType, O>(capability: Capability<I, O>): AnyCapability {
+export function defineCapability<I extends z.ZodType, O>(
+  capability: Capability<I, O>
+): AnyCapability {
   return capability as unknown as AnyCapability;
 }

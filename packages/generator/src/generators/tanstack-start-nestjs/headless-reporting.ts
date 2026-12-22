@@ -41,7 +41,7 @@ export function headlessEnv(existing: string, secret: string = newSecret()): str
   const lead = existing && !existing.endsWith("\n") ? "\n" : "";
   const header = existing.includes("--with-headless")
     ? ""
-    : "# Written by the generator for the reporting platform's MCP server (--with-headless).\n" +
+    : "# Written by the generator for the application's and the reporting platform's MCP servers (--with-headless).\n" +
       "# Signs the requestState of a multi-round-trip call; keep it stable, and never commit this file.\n";
   return `${existing}${lead}${header}MCP_STATE_SECRET=${secret}\n`;
 }
@@ -54,14 +54,34 @@ async function readIfPresent(file: string): Promise<string> {
   }
 }
 
-/** Write the secret into `<project>/.env`. Returns whether the file changed. */
+/**
+ * Write the secret into `<project>/.env`, and the same value into `backend/.env` for the
+ * application's own MCP server (`POST /api/mcp`), which a local `./start.sh` reads from there and
+ * which answers 503 in production without one. Each server verifies only the states it signed, so
+ * the two need not agree; one value is simply one less thing to keep. A long-enough value already
+ * in either file is never replaced. Returns whether a file changed.
+ */
 export async function writeHeadlessReporting(outputDir: string): Promise<{ changed: boolean }> {
   const envPath = path.join(outputDir, ".env");
   const current = await readIfPresent(envPath);
   const next = headlessEnv(current);
-  if (next === current) return { changed: false };
-  await fs.writeFile(envPath, next);
-  return { changed: true };
+  let changed = false;
+  if (next !== current) {
+    await fs.writeFile(envPath, next);
+    changed = true;
+  }
+
+  const backendPath = path.join(outputDir, "backend", ".env");
+  const backend = await readIfPresent(backendPath);
+  const secret = envValue(next, "MCP_STATE_SECRET");
+  if (backend && secret) {
+    const nextBackend = headlessEnv(backend, secret);
+    if (nextBackend !== backend) {
+      await fs.writeFile(backendPath, nextBackend);
+      changed = true;
+    }
+  }
+  return { changed };
 }
 
 /**

@@ -47,10 +47,14 @@ services:
       retries: 10
 
   # Every product shares this secret; chat-only mode and the delegated reporting sign-in read it.
+  # The assistant reaches both products through their MCP servers only
+  # (docs/mcp-only-migration-plan.md), so both are switched on here, whatever the project was
+  # generated with. One state secret signs both servers' requestState.
   backend:
     environment:
       CHAT_BRIDGE_SECRET: ${CHAT_BRIDGE_SECRET:-}
       CORS_ORIGIN: ${PUBLIC_ORIGIN:-http://localhost:4080}
+      MCP_STATE_SECRET: ${MCP_STATE_SECRET:?MCP_STATE_SECRET is required (install-into and --with-chat write one into .env)}
 
   report:
     environment:
@@ -60,6 +64,8 @@ services:
       CHAT_URL: /chat/
       CORS_ORIGIN: ${PUBLIC_ORIGIN:-http://localhost:4080}
       BETTER_AUTH_URL: ${PUBLIC_ORIGIN:-http://localhost:4080}
+      REPORTING_MCP_ENABLED: "1"
+      MCP_STATE_SECRET: ${MCP_STATE_SECRET:?MCP_STATE_SECRET is required (install-into and --with-chat write one into .env)}
 
   gateway:
     profiles: ["chat"]

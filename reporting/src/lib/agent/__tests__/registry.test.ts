@@ -27,7 +27,11 @@ describe("the capability registry", () => {
   });
 
   test("users, roles, permissions, data sources and settings are not offered", () => {
-    const resources = new Set(CAPABILITIES.map((c) => c.permission.resource));
+    const resources = new Set(
+      CAPABILITIES.flatMap((c) =>
+        [c.permission, ...(c.alsoPermittedBy ?? [])].map((p) => p.resource)
+      )
+    );
     for (const configuration of ["user", "role", "data_source", "setting", "log"] as const) {
       expect(resources.has(configuration)).toBe(false);
     }
@@ -111,6 +115,7 @@ describe("what each seeded role is offered", () => {
   test("a reporting role made from %%rbac reads reports, charts and dashboards only", () => {
     expect(names(capabilitiesFor(reportingRole)).sort()).toEqual(
       [
+        "catalog.search",
         "chart.get",
         "chart.list",
         "chart.show",
@@ -119,8 +124,24 @@ describe("what each seeded role is offered", () => {
         "dashboard.widget.list",
         "report.get",
         "report.list",
+        "report.preview",
       ].sort()
     );
+  });
+
+  test("search is offered to a role that may view any one kind it searches", () => {
+    const chartsOnly = { ...viewer, roles: ["Chart Reader"], permissions: ["chart:view"] };
+    expect(names(capabilitiesFor(chartsOnly))).toContain("catalog.search");
+    expect(names(capabilitiesFor(chartsOnly))).not.toContain("report.preview");
+  });
+
+  test("the assistant's two reads are immediate, unconfirmed reads", () => {
+    for (const name of ["catalog.search", "report.preview"]) {
+      const capability = capabilityFor(name, administrator);
+      expect(capability?.effect).toBe("read");
+      expect(capability?.confirm).toBe(false);
+      expect(capability?.longRunning).toBe(false);
+    }
   });
 
   test("a refused name is answered as an unknown one", () => {

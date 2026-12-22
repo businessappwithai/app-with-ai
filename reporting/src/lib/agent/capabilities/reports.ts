@@ -3,6 +3,7 @@ import * as tasks from "@/lib/services/tasks";
 import { JOB_FORMATS } from "@/lib/jobs/job-vocabulary";
 import { z } from "zod/v4";
 import * as reports from "@/lib/services/reports";
+import { reportRows } from "@/lib/services/report-data";
 import { defineCapability } from "../types";
 import { descriptionInput, nameInput, pageInput, rowId, serviceCall } from "./common";
 
@@ -15,6 +16,9 @@ const columnConfig = z
   .array(z.unknown())
   .describe("The report's columns, in display order, as the report editor stores them.");
 
+/** The most rows `report.preview` returns: a look at a report, not a copy of it. */
+export const REPORT_PREVIEW_MAX_ROWS = 50;
+
 export const reportCapabilities = [
   defineCapability({
     name: "report.list",
@@ -25,20 +29,46 @@ export const reportCapabilities = [
     effect: "read",
     confirm: false,
     longRunning: false,
-    handler: (input, context) =>
-      reports.listReports(serviceCall(context, "report.list"), input),
+    handler: (input, context) => reports.listReports(serviceCall(context, "report.list"), input),
   }),
 
   defineCapability({
     name: "report.get",
     title: "Read a report",
-    description: "Read one report definition: its saved query, columns, filters, sorting and formats.",
+    description:
+      "Read one report definition: its saved query, columns, filters, sorting and formats.",
     input: z.strictObject({ id: rowId("report") }),
     permission: { resource: "report", actions: ["view"] },
     effect: "read",
     confirm: false,
     longRunning: false,
     handler: (input, context) => reports.getReport(serviceCall(context, "report.get"), input.id),
+  }),
+
+  defineCapability({
+    name: "report.preview",
+    title: "Show a report's first rows",
+    description:
+      "Run a report's saved query as the caller and return its first rows (at most 50) and the total row count. Read-only and immediate; the caller must be able to read every table the query names. For a whole report as a file use report.export.",
+    input: z.strictObject({
+      id: rowId("report"),
+      rows: z
+        .number()
+        .int()
+        .min(1)
+        .max(REPORT_PREVIEW_MAX_ROWS)
+        .default(20)
+        .describe("How many rows to return."),
+    }),
+    permission: { resource: "report", actions: ["view"] },
+    effect: "read",
+    confirm: false,
+    longRunning: false,
+    handler: (input, context) =>
+      reportRows(serviceCall(context, "report.preview"), input.id, {
+        page: 0,
+        pageSize: input.rows,
+      }),
   }),
 
   defineCapability({
@@ -51,7 +81,10 @@ export const reportCapabilities = [
       description: descriptionInput.optional().describe("What the report shows and for whom."),
       savedQueryId: rowId("saved query").optional(),
       columnConfig: columnConfig.optional(),
-      filterConfig: z.unknown().optional().describe("The report's filters, as the editor stores them."),
+      filterConfig: z
+        .unknown()
+        .optional()
+        .describe("The report's filters, as the editor stores them."),
       sortConfig: z.unknown().optional().describe("The report's default sort."),
       paginationConfig: z.unknown().optional().describe("Rows per page when the report is viewed."),
       exportFormats: exportFormats.optional(),
@@ -60,8 +93,7 @@ export const reportCapabilities = [
     effect: "write",
     confirm: true,
     longRunning: false,
-    handler: (input, context) =>
-      reports.createReport(serviceCall(context, "report.create"), input),
+    handler: (input, context) => reports.createReport(serviceCall(context, "report.create"), input),
   }),
 
   defineCapability({

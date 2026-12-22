@@ -159,6 +159,17 @@ export interface EntityMetadata {
   };
 }
 
+/**
+ * What a read serves beside a record's columns and a write must not try to store: every key that
+ * starts with `_` — the record's display label (`_label`) and the names of who created and last
+ * changed it (`_created_by_name`, `_updated_by_name`). A form hands back whatever it was given, so
+ * once a person had saved a record, the next save of it sent `_updated_by_name` back, the database
+ * refused a column that does not exist, and the record could never be saved from its form again.
+ */
+export function withoutServedValues(data: Record<string, any>): Record<string, any> {
+  return Object.fromEntries(Object.entries(data).filter(([key]) => !key.startsWith("_")));
+}
+
 @Injectable()
 export class BusService {
   private readonly log = getLogger('entity');
@@ -288,6 +299,117 @@ export class BusService {
     if (BusService.MODEL_TABLES.has(`bus_${normalized}`)) return `bus_${normalized}`;
     const singular = this.singularize(normalized);
     return `bus_${singular}`;
+  }
+
+  /**
+   * A list as the API serves it: the caller's filters checked against computed
+   * fields (400 COMPUTED_FIELD_NOT_QUERYABLE rather than a database error), and
+   * a text search over the grid's text columns. GET /bus/:entity and the MCP
+   * server's `list_<entity>` both call this, so the two cannot list differently.
+   */
+  async list(
+    entity: string,
+    options: { page?: number; limit?: number; orderBy?: string; orderDir?: 'asc' | 'desc'; search?: string },
+    filters: Record<string, any> = {},
+  ): Promise<PaginatedResult<any>> {
+    const { page, limit, orderBy, orderDir, search } = options;
+    await this.assertQueryable(entity, [
+      ...Object.keys(filters),
+      ...(orderBy ? [orderBy] : []),
+    ]);
+
+    let searchFields: string[] | undefined;
+    if (search) {
+      const meta = await this.getEntityMetadata(entity);
+      const TEXT_REFS = new Set([10, 14, 24, 30, 31]);
+      searchFields = meta.columns
+        .filter(c => TEXT_REFS.has(c.sys_reference_id) && c.is_displayed_grid)
+        .map(c => c.column_name);
+    }
+
+    return this.findAll(entity, { page, limit, orderBy, orderDir, search, searchFields }, filters);
+  }
+
+  /**
+   * Parse filter parameters from query string
+   * Supports format: filter.fieldName=operator:value
+   * Operators: contains, equals, startsWith, endsWith, gt, gte, lt, lte, in (comma-separated)
+   */
+  parseFilters(rawFilters: Record<string, any>): Record<string, any> {
+    const parsed: Record<string, any> = {};
+
+    for (const [key, value] of Object.entries(rawFilters)) {
+      // Check if this is a filter parameter (starts with 'filter.')
+      if (key.startsWith('filter.')) {
+        const fieldName = key.substring(7); // Remove 'filter.' prefix
+
+        // Parse operator:value format
+        if (typeof value === 'string' && value.includes(':')) {
+          const separator = value.indexOf(':');
+          const operator = value.slice(0, separator);
+          const searchValue = value.slice(separator + 1);
+
+          switch (operator.toLowerCase()) {
+            case 'contains':
+              parsed[fieldName] = { operator: 'ilike', value: `%${searchValue}%` };
+              break;
+            case 'startswith':
+              parsed[fieldName] = { operator: 'ilike', value: `${searchValue}%` };
+              break;
+            case 'endswith':
+              parsed[fieldName] = { operator: 'ilike', value: `%${searchValue}` };
+              break;
+            case 'notequals':
+              parsed[fieldName] = { operator: '!=', value: searchValue };
+              break;
+            case 'equals':
+            case 'eq':
+              parsed[fieldName] = { operator: '=', value: searchValue };
+              break;
+            case 'gt':
+              parsed[fieldName] = { operator: '>', value: searchValue };
+              break;
+            case 'gte':
+              parsed[fieldName] = { operator: '>=', value: searchValue };
+              break;
+            case 'lt':
+              parsed[fieldName] = { operator: '<', value: searchValue };
+              break;
+            case 'lte':
+              parsed[fieldName] = { operator: '<=', value: searchValue };
+              break;
+            case 'in': {
+              // `filter.id=in:a,b,c`: the records a page refers to, by id, in one
+              // request. The grid labels its reference columns this way instead of
+              // downloading the first 500 rows of every referenced table, which
+              // missed any record past the 500th.
+              const values = searchValue
+                .split(',')
+                .map((part) => part.trim())
+                .filter(Boolean);
+              if (values.length > 500) {
+                throw new BadRequestException(`filter.${fieldName}=in: takes at most 500 values`);
+              }
+              parsed[fieldName] = { operator: 'in', value: values };
+              break;
+            }
+            default:
+              // Unknown operator, treat the whole thing as an exact match.
+              parsed[fieldName] = { operator: '=', value };
+          }
+
+        } else {
+          // No operator specified: an exact match on the value as given.
+          parsed[fieldName] = { operator: '=', value };
+        }
+      } else if (!key.startsWith('page') && !key.startsWith('limit') && !key.startsWith('orderBy') && !key.startsWith('orderDir')) {
+        // Non-filter query params — the parent-record links and the grid's
+        // column filters — are equality, always.
+        parsed[key] = { operator: '=', value };
+      }
+    }
+
+    return parsed;
   }
 
   async findAll(
@@ -497,7 +619,7 @@ export class BusService {
     this.assertTabAllows(metadata, 'create');
     // `_label` is served, never stored: a form hands back whatever it was given.
     // So is a computed field's value: it has no column (common/field-compute.ts).
-    const { _label: _servedLabel, ...served } = data;
+    const served = withoutServedValues(data);
     const writable = this.withoutComputed(metadata, served);
     const dataWithDefaults = { ...writable };
 
@@ -646,7 +768,7 @@ export class BusService {
     const tableName = this.getTableName(entity);
     await this.verifyEntity(entity);
 
-    const { _label: _servedLabel, ...served } = data;
+    const served = withoutServedValues(data);
     const updateMetadata = await this.getEntityMetadata(entity);
     this.assertTabAllows(updateMetadata, 'update');
     const writable = this.withoutComputed(updateMetadata, served);

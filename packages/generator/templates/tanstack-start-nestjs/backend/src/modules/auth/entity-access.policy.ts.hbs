@@ -1,0 +1,302 @@
+/**
+ * Entity Access Policy — the one decision behind the model's `%%rbac`.
+ *
+ * `EntityAccessGuard` asks it for every route that names an entity in its
+ * path, and the MCP server (`POST /api/mcp`) asks it for every tool call. The
+ * MCP route names no entity in its path, so a guard reading
+ * `request.params.entity` saw nothing there and let every call through: a role
+ * refused an entity on /bus could read it through /mcp. One policy, two
+ * adapters, is what keeps the two from answering differently again.
+ *
+ * What it decides, in order:
+ *   1. the operation (`read`, `create`, `update`, `delete`) on the table, from
+ *      the caller's capabilities (CapabilityService.decide — open unless closed);
+ *   2. that a person never writes a record's state field (dropped on create,
+ *      refused on a change on update — see `guardStateField`);
+ *   3. that a Final record is neither edited nor deleted (409 RECORD_FINAL).
+ *
+ * The table-name normalisation is a deliberate copy of BusService.getTableName;
+ * the two must change together, or a plural URL reaches a table with no rules.
+ *
+ * Generated: {{now}}
+ * Project: {{project.name}}
+ */
+import {
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  Optional,
+} from '@nestjs/common';
+import { DatabaseService } from '../../database/database.service';
+import { getLogger } from '../../common/logging/logger.service';
+import { STATE_FIELD_REFUSAL_CODE, stateFieldOf } from '../../common/state-fields';
+import { isLocked, lifecycleOf } from '../../common/lifecycle';
+import { CapabilityService, type Capabilities } from './capability.service';
+
+/** `details.code` of the 409 a write to a Final record receives. */
+export const RECORD_FINAL_CODE = 'RECORD_FINAL';
+
+/**
+ * The 403 an operation no role of the caller's grants receives. Its own class so
+ * a caller that must not tell "forbidden" from "missing" (the MCP server) can
+ * recognise it; on the wire it is the plain 403 the REST routes always gave.
+ */
+export class AccessDenied extends ForbiddenException {}
+
+export type Operation = 'create' | 'read' | 'update' | 'delete';
+
+export interface AccessCheck {
+  /** The entity as the caller wrote it: `account`, `accounts`, `bus_account`. */
+  entity: string;
+  operation: Operation;
+  capabilities: Capabilities;
+  /** The record, for an update, a delete or a press. */
+  id?: string;
+  /**
+   * The record body of a create or an update. The state field is removed from
+   * it in place (create, or an unchanged value on update), as the REST guard
+   * always did with the request body.
+   */
+  body?: Record<string, any>;
+  /** Hold the Final lock (a record write: update or delete). */
+  lockable?: boolean;
+}
+
+@Injectable()
+export class EntityAccessPolicy {
+  constructor(
+    @Optional() private readonly db?: DatabaseService,
+    @Optional() private readonly capabilityService?: CapabilityService,
+  ) {}
+
+  /**
+   * The caller's capabilities: the ones SessionAuthGuard put on the request, or
+   * read now. An access decision that cannot be made is a refusal.
+   */
+  async capabilitiesOf(request: any): Promise<Capabilities> {
+    this.assertWired();
+    let capabilities: Capabilities | undefined = request?.capabilities;
+    try {
+      if (!capabilities) capabilities = await this.capabilityService!.forUser(request?.user ?? {});
+    } catch (error: any) {
+      capabilities = undefined;
+      getLogger('auth').event('auth.guard.unavailable', {
+        step: "reading the caller's access",
+        reason: error?.message ?? String(error),
+      });
+    }
+    if (!capabilities) {
+      throw new ForbiddenException(
+        'Access rules could not be read, so the request was refused. Please retry.',
+      );
+    }
+    return capabilities;
+  }
+
+  /** Whether the caller may do `operation` on the table at all. No exception, no log. */
+  async allows(capabilities: Capabilities, entity: string, operation: Operation): Promise<boolean> {
+    this.assertWired();
+    const decision = await this.capabilityService!.decide(
+      capabilities,
+      'op',
+      this.tableName(entity),
+      operation,
+    );
+    return decision.allowed;
+  }
+
+  /** The tables of `tables` the caller may read, in the order given. */
+  async readable(capabilities: Capabilities, tables: string[]): Promise<string[]> {
+    const out: string[] = [];
+    for (const table of tables) {
+      if (await this.allows(capabilities, table, 'read')) out.push(table);
+    }
+    return out;
+  }
+
+  /** The whole decision. Throws ForbiddenException or ConflictException; returns the table name. */
+  async check(input: AccessCheck): Promise<string> {
+    this.assertWired();
+    const tableName = this.tableName(input.entity);
+    const { capabilities, operation } = input;
+
+    // A master role is the administrator escape hatch the dictionary already
+    // recognises (CapabilityService.decide). It is an escape hatch from *access*
+    // rules, not from the model's own shape: the state field and the Final lock
+    // below hold for everyone.
+    const decision = await this.capabilityService!.decide(capabilities, 'op', tableName, operation);
+    if (!decision.allowed) {
+      getLogger('auth').event('auth.access.denied', {
+        resource: tableName,
+        operation,
+        requiredRoles: decision.roles,
+      });
+      throw new AccessDenied(
+        `Access denied. "${operation}" on "${tableName}" requires one of: ` +
+          `${decision.roles.join(', ')}. Your roles: ${capabilities.roles.join(', ') || 'none'}.`,
+      );
+    }
+
+    if ((operation === 'create' || operation === 'update') && input.body) {
+      await this.guardStateField(tableName, operation, input.id, input.body);
+    }
+    if (input.lockable && input.id) await this.assertNotFinal(tableName, input.id);
+    return tableName;
+  }
+
+  /** 409 RECORD_FINAL on a write to a record at the end of its flow. */
+  async assertNotFinal(tableName: string, id: string): Promise<void> {
+    const lifecycle = lifecycleOf(tableName);
+    if (!lifecycle) return;
+    let current: Record<string, any> | undefined;
+    try {
+      current = await this.db!.kysely
+        .selectFrom(tableName as any)
+        .select([lifecycle.column] as any)
+        .where('id' as any, '=', id)
+        .executeTakeFirst();
+    } catch (error: any) {
+      getLogger('auth').event('auth.guard.unavailable', {
+        step: 'reading the lifecycle',
+        reason: error?.message ?? String(error),
+      });
+      return;
+    }
+    if (!current || !isLocked(lifecycle, current[lifecycle.column])) return;
+    throw new ConflictException({
+      message:
+        'This record is Final and cannot be changed. Reopen it to make changes — ' +
+        'an administrator, or a role allowed to reopen it, can.',
+      error: 'Conflict',
+      details: {
+        code: RECORD_FINAL_CODE,
+        entity: tableName,
+        id,
+        state: current[lifecycle.column],
+      },
+    });
+  }
+
+  /**
+   * Keep a person's write from changing a record's state.
+   *
+   * A state field — the column an entity's `kind: state` machine drives — is
+   * changed only by its moves (POST …/transition, or the MCP `transition_` tool)
+   * and by background workflows, none of which pass through here. So anything
+   * that arrives here is a person's request, and the master role is no exception.
+   *
+   *   create   the value is dropped; the bus service starts the record in its
+   *            machine's initial state
+   *   update   a value equal to the stored one is dropped, so a client that
+   *            sends the whole record back still saves; any other value is
+   *            refused with 403 and `STATE_FIELD_SYSTEM_MANAGED`
+   */
+  async guardStateField(
+    tableName: string,
+    operation: 'create' | 'update',
+    id: string | undefined,
+    body: Record<string, any>,
+  ): Promise<void> {
+    if (!body || typeof body !== 'object' || Array.isArray(body)) return;
+    const state = stateFieldOf(tableName);
+    if (!state || !(state.field in body)) return;
+
+    if (operation === 'create' || !id) {
+      delete body[state.field];
+      return;
+    }
+
+    let current: Record<string, any> | undefined;
+    try {
+      current = await this.db!.kysely
+        .selectFrom(tableName as any)
+        .select([state.field] as any)
+        .where('id' as any, '=', id)
+        .executeTakeFirst();
+    } catch (error: any) {
+      getLogger('auth').event('auth.guard.unavailable', {
+        step: 'reading the state',
+        reason: error?.message ?? String(error),
+      });
+      current = undefined;
+    }
+
+    const stored = current ? String(current[state.field] ?? '') : undefined;
+    const sent = String(body[state.field] ?? '');
+    if (stored !== undefined && stored === sent) {
+      delete body[state.field];
+      return;
+    }
+
+    getLogger('workflow').event('workflow.transition.refused', {
+      entity: tableName,
+      recordId: id,
+      statusField: state.field,
+      from: stored ?? null,
+      to: sent,
+      reason: 'system-managed',
+    });
+    throw new ForbiddenException({
+      message:
+        `"${state.field}" on "${tableName}" is changed only by the record's moves, ` +
+        `never through a form. Use one of the record's action buttons (POST …/transition).`,
+      error: 'Forbidden',
+      details: {
+        code: STATE_FIELD_REFUSAL_CODE,
+        entity: tableName,
+        field: state.field,
+        current: stored ?? null,
+      },
+    });
+  }
+
+  /**
+   * The tables the model declares. A bare name that is already one of them is
+   * not a plural: `dangerous_goods` is a table, and singularizing it to
+   * `dangerous_good` pointed the list, the form and the access check at a table
+   * that does not exist.
+   */
+  static readonly MODEL_TABLES = new Set<string>([
+{{#each entities}}
+    '{{tableName}}',
+{{/each}}
+  ]);
+
+  /** Deliberate copy of BusService.getTableName — see the note at the top. */
+  tableName(entity: string): string {
+    const normalized = entity.toLowerCase().replace(/-/g, '_');
+    if (normalized.startsWith('bus_')) return normalized;
+    if (EntityAccessPolicy.MODEL_TABLES.has(`bus_${normalized}`)) return `bus_${normalized}`;
+    return `bus_${this.singularize(normalized)}`;
+  }
+
+  private singularize(word: string): string {
+    if (word.endsWith('ies')) return word.slice(0, -3) + 'y';
+    if (
+      word.endsWith('ses') ||
+      word.endsWith('xes') ||
+      word.endsWith('zes') ||
+      word.endsWith('ches') ||
+      word.endsWith('shes')
+    ) {
+      return word.slice(0, -2);
+    }
+    if (word.endsWith('s') && !word.endsWith('ss')) return word.slice(0, -1);
+    return word;
+  }
+
+  /**
+   * No database or capability service wired means the rules cannot be read —
+   * which is not the same as there being none. Refused, never waved through.
+   */
+  private assertWired(): void {
+    if (this.db && this.capabilityService) return;
+    getLogger('auth').event('auth.guard.unavailable', {
+      step: 'module wiring',
+      reason: 'EntityAccessPolicy has no DatabaseService or CapabilityService, so %%rbac rules cannot be read; refusing',
+    });
+    throw new ForbiddenException(
+      'Access rules are unavailable. This is a server misconfiguration, not a permission you lack.',
+    );
+  }
+}

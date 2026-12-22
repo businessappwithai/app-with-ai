@@ -12,8 +12,42 @@ import { createHmac, randomBytes, timingSafeEqual } from "crypto";
 const STATE_VERSION = 1;
 const STATE_TTL_MS = 5 * 60 * 1000; // 5 minutes
 
+/** What the reporting platform's MCP server requires too (`MIN_SECRET_LENGTH` there). */
+export const MIN_SECRET_LENGTH = 32;
+
+/**
+ * Outside production, with no secret set, one made for this process: a
+ * requestState then does not survive a restart, which a development server can
+ * live with. There is deliberately no published fallback — a constant in this
+ * file, or another service's secret, would let anyone mint a state that verifies.
+ */
+let processSecret: string | undefined;
+
 function getSecret(): string {
-  return process.env.MCP_STATE_SECRET || process.env.BETTER_AUTH_SECRET || "mcp-state-dev-only";
+  const secret = process.env.MCP_STATE_SECRET;
+  if (secret !== undefined && secret.length >= MIN_SECRET_LENGTH) return secret;
+  if (process.env.NODE_ENV === "production") {
+    throw new Error(
+      `MCP_STATE_SECRET of at least ${MIN_SECRET_LENGTH} characters is required in production ` +
+        "(the generator writes one into .env)"
+    );
+  }
+  processSecret ??= randomBytes(32).toString("base64url");
+  return processSecret;
+}
+
+/**
+ * Whether a requestState can be signed. False only in production with no
+ * usable secret; the controller then answers 503, as the reporting platform's
+ * MCP server does, rather than serving calls whose round trips cannot complete.
+ */
+export function mcpStateConfigured(): boolean {
+  try {
+    getSecret();
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 function sign(payload: string): string {

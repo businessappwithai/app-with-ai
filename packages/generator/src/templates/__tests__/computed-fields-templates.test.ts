@@ -26,11 +26,15 @@ describe("the API serves the definition and never stores the value", () => {
   it("reads computed_kind and computed_expression and serves them, with the rollup resolved", () => {
     expect(service).toContain("'sys_column.computed_kind'");
     expect(service).toContain("'sys_column.computed_expression'");
-    expect(service).toContain("col.rollup = await this.resolveRollup(table.table_name, col.computed_expression)");
+    expect(service).toContain(
+      "col.rollup = await this.resolveRollup(table.table_name, col.computed_expression)"
+    );
   });
 
   it("makes a computed field read-only, never updateable, and keeps a rollup off the list", () => {
-    expect(service).toContain("is_updateable: isStateField || computedKind ? false : col.is_updateable");
+    expect(service).toContain(
+      "is_updateable: isStateField || computedKind ? false : col.is_updateable"
+    );
     expect(service).toContain("is_read_only: isStateField || computedKind ? true");
     expect(service).toContain("computedKind !== 'rollup'");
   });
@@ -42,13 +46,22 @@ describe("the API serves the definition and never stores the value", () => {
 
   it("refuses to filter or sort by a computed column, on the list endpoint", () => {
     expect(service).toContain("code: 'COMPUTED_FIELD_NOT_QUERYABLE'");
+    // BusService.list is the one reading of a list request — GET /bus/:entity and the MCP
+    // server's list_<entity> both call it — so the check is there, before findAll.
+    const list = service.slice(
+      service.indexOf("  async list("),
+      service.indexOf("  async findAll(")
+    );
+    expect(list).toContain("await this.assertQueryable(entity, [");
     expect(read(`${BACKEND}/modules/bus/bus.controller.ts.hbs`)).toContain(
-      "await this.busService.assertQueryable(entity, ["
+      "this.busService.list(entity,"
     );
   });
 
   it("names the refusal in the error catalogue and the log spec, or it would leave as FORBIDDEN", () => {
-    expect(read(`${BACKEND}/common/errors/catalogue.ts`)).toContain("COMPUTED_FIELD_NOT_QUERYABLE:");
+    expect(read(`${BACKEND}/common/errors/catalogue.ts`)).toContain(
+      "COMPUTED_FIELD_NOT_QUERYABLE:"
+    );
     const spec = readFileSync(join(TEMPLATES, "../../core/src/logging/log-spec.json"), "utf8");
     expect(spec).toContain('"code": "COMPUTED_FIELD_NOT_QUERYABLE"');
   });
@@ -71,7 +84,10 @@ describe("the API serves the definition and never stores the value", () => {
 
   it("runs the migration that adds the dictionary columns", () => {
     const generator = readFileSync(
-      join(import.meta.dirname, "../../generators/tanstack-start-nestjs/nestjs-backend.generator.ts"),
+      join(
+        import.meta.dirname,
+        "../../generators/tanstack-start-nestjs/nestjs-backend.generator.ts"
+      ),
       "utf8"
     );
     expect(generator).toContain('template: "src/migrations/026_computed_columns.ts.hbs"');
@@ -99,7 +115,9 @@ describe("the browser computes, from rows it already holds", () => {
 
   it("the rollup hook shares the child tab's query key, so the two are one fetch", () => {
     expect(hook).toContain('return ["ad-child", endpoint, parentId, link ?? ""] as const;');
-    expect(shell).toContain("queryKey: childRowsKey(childLevel.endpoint, parentId, childLevel.parentField)");
+    expect(shell).toContain(
+      "queryKey: childRowsKey(childLevel.endpoint, parentId, childLevel.parentField)"
+    );
     expect(shell).toContain("rollupRows={rollupRows}");
   });
 

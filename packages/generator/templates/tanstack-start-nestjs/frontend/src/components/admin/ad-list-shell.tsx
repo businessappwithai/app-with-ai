@@ -1,7 +1,7 @@
 import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { Home, Inbox, Plus, Search, X } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { DynamicForm } from "@/components/forms/dynamic-form";
 import { DynamicTable } from "@/components/tables/dynamic-table";
@@ -328,6 +328,14 @@ export function ADListShell({
   const hasFlow = !!lifecycleOf(listTableName)?.hasMachine;
   const userAccess = useUserAccess(listTableName);
   const [createErrors, setCreateErrors] = useState<string[]>([]);
+
+  // `?new=1` opens the list on its empty New form, as pressing + does. The chat assistant opens a
+  // record type this way when somebody asks it to add a record: it finds the place, and the person
+  // fills in and saves the application's own form. After mount, so the server's render and the
+  // first client render agree; and only on arrival — pressing + again is the button's job.
+  useEffect(() => {
+    if (!viewOnly && new URLSearchParams(window.location.search).get("new") === "1") setIsCreating(true);
+  }, [viewOnly]);
 
   // Fetch each parent record's display name for the breadcrumb.
   // A self-referencing hierarchy can put the same record in the trail twice, so

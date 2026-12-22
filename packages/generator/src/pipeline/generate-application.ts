@@ -103,7 +103,9 @@ export function buildGeneratorOptions(
     skipBackend: !!settings.skipBackend,
     skipTests: !!settings.skipTests,
     chat: !!settings.chat,
-    headless: !!settings.headless,
+    // The chat assistant reaches both products through their MCP servers only,
+    // so an application generated with it has them.
+    headless: !!settings.headless || !!settings.chat,
     vendorReporting: settings.vendorReporting !== false,
     skipCliScaffold: settings.skipCliScaffold ?? GENERATION_DEFAULTS.skipCliScaffold,
     recordsPerEntity: settings.recordsPerEntity ?? GENERATION_DEFAULTS.recordsPerEntity,

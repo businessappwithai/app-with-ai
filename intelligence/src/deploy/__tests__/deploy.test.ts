@@ -12,9 +12,13 @@ describe("the deploy bundle", () => {
   const gateway = read("deploy/gateway.nginx.conf");
 
   test("the overlay is valid YAML (a colon in an unquoted message once made compose refuse it)", () => {
-    const doc = Bun.YAML.parse(compose) as { services: Record<string, { environment?: Record<string, string>; profiles?: string[] }> };
+    const doc = Bun.YAML.parse(compose) as {
+      services: Record<string, { environment?: Record<string, string>; profiles?: string[] }>;
+    };
     expect(Object.keys(doc.services).sort()).toEqual(["assistant", "backend", "gateway", "report"]);
-    expect(doc.services.assistant!.environment!.CHAT_BRIDGE_SECRET).toContain("${CHAT_BRIDGE_SECRET:?");
+    expect(doc.services.assistant!.environment!.CHAT_BRIDGE_SECRET).toContain(
+      "${CHAT_BRIDGE_SECRET:?"
+    );
     expect(doc.services.assistant!.profiles).toEqual(["chat"]);
     // The text that failed: an unquoted `:?message with: a colon`.
     expect(() => Bun.YAML.parse("a:\n  B: ${B:?B is required: do this}\n")).toThrow();
@@ -28,8 +32,20 @@ describe("the deploy bundle", () => {
     expect(compose).toMatch(/CHAT_BRIDGE_SECRET: "?\$\{CHAT_BRIDGE_SECRET:\?/);
     expect(compose.match(/CHAT_BRIDGE_SECRET: \$\{CHAT_BRIDGE_SECRET:-\}/g)?.length).toBe(2);
   });
+  test("both products' MCP servers are switched on, with one required state secret", () => {
+    const doc = Bun.YAML.parse(compose) as {
+      services: Record<string, { environment?: Record<string, string> }>;
+    };
+    expect(doc.services.report!.environment!.REPORTING_MCP_ENABLED).toBe("1");
+    for (const service of ["backend", "report"]) {
+      expect(doc.services[service]!.environment!.MCP_STATE_SECRET).toContain(
+        "${MCP_STATE_SECRET:?"
+      );
+    }
+  });
   test("the gateway routes the three prefixes without stripping them, and upgrades WebSockets", () => {
-    for (const prefix of ["/chat/", "/report/", "/"]) expect(gateway).toContain(`location ${prefix} {`);
+    for (const prefix of ["/chat/", "/report/", "/"])
+      expect(gateway).toContain(`location ${prefix} {`);
     expect(gateway).not.toMatch(/proxy_pass [^;]*\/;/);
     expect(gateway).toContain("$connection_upgrade");
   });
@@ -52,12 +68,39 @@ describe("install-into", () => {
   test("copies the service without tests, build output or checkouts, and keeps the bridge secret on a second run", () => {
     const dir = project();
     expect(install(dir).wroteSecret).toBe(true);
-    for (const present of ["server.ts", "src/server/app.ts", "deploy/docker-compose.chat.yml", "Dockerfile"]) expect(existsSync(join(dir, "assistant", present))).toBe(true);
-    for (const absent of ["src/server/__tests__", "node_modules", ".checkouts", "scripts/preview.ts"]) expect(existsSync(join(dir, "assistant", absent))).toBe(false);
+    for (const present of [
+      "server.ts",
+      "src/server/app.ts",
+      "deploy/docker-compose.chat.yml",
+      "Dockerfile",
+    ])
+      expect(existsSync(join(dir, "assistant", present))).toBe(true);
+    for (const absent of [
+      "src/server/__tests__",
+      "node_modules",
+      ".checkouts",
+      "scripts/preview.ts",
+    ])
+      expect(existsSync(join(dir, "assistant", absent))).toBe(false);
     const first = readFileSync(join(dir, ".env"), "utf8");
     expect(first).toMatch(/^CHAT_BRIDGE_SECRET=.{40,}$/m);
     expect(install(dir).wroteSecret).toBe(false);
     expect(readFileSync(join(dir, ".env"), "utf8")).toBe(first);
+  });
+  test("writes one MCP state secret, keeps a good one, and replaces one too short to sign", () => {
+    const dir = project();
+    install(dir);
+    const first = readFileSync(join(dir, ".env"), "utf8");
+    expect(first).toMatch(/^MCP_STATE_SECRET=.{32,}$/m);
+    install(dir);
+    expect(readFileSync(join(dir, ".env"), "utf8")).toBe(first);
+
+    const short = project();
+    writeFileSync(join(short, ".env"), "MCP_STATE_SECRET=short\n");
+    install(short);
+    const env = readFileSync(join(short, ".env"), "utf8");
+    expect(env.match(/^MCP_STATE_SECRET=/gm)?.length).toBe(1);
+    expect(env).toMatch(/^MCP_STATE_SECRET=.{32,}$/m);
   });
   test("refuses a directory that is not a generated project", () => {
     expect(() => install(mkdtempSync(join(tmpdir(), "nope-")))).toThrow(/not a generated project/);

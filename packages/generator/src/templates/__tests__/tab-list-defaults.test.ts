@@ -16,7 +16,11 @@ import { describe, expect, it } from "vitest";
 
 const read = (path: string) =>
   readFileSync(
-    join(import.meta.dirname, "../../../templates/tanstack-start-nestjs/backend/src/modules/bus", path),
+    join(
+      import.meta.dirname,
+      "../../../templates/tanstack-start-nestjs/backend/src/modules/bus",
+      path
+    ),
     "utf8"
   );
 
@@ -42,12 +46,14 @@ describe("tab list defaults", () => {
 });
 
 describe("list API filter operators", () => {
-  const controller = read("bus.controller.ts.hbs");
+  // BusService.parseFilters, shared by GET /bus/:entity and the MCP server's list_<entity>.
+  const service = read("bus.service.ts.hbs");
 
   it("reads the operator case-insensitively", () => {
-    expect(controller).toContain("switch (operator.toLowerCase())");
+    expect(service).toContain("switch (operator.toLowerCase())");
     for (const op of ["startswith", "endswith", "notequals"]) {
-      expect(controller).toContain(`case '${op}':`);
+      expect(service).toContain(`case '${op}':`);
     }
+    expect(read("bus.controller.ts.hbs")).toContain("this.busService.parseFilters(rawFilters)");
   });
 });
