@@ -1,3 +1,4 @@
+import { hasCards } from "../copilot/a2ui.js";
 import { memo, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import type { ToolCall, ToolMessage } from "@ag-ui/client";
 import { useAgent, useCopilotKit, useRenderToolCall } from "@copilotkit/react-core/v2/headless";
@@ -391,6 +392,16 @@ export function ChatScreen({ device, chat, onReady }: ChatScreenProps): ReactNod
   const local = chat.agent(code);
   const lastId = agent.messages.at(-1)?.id;
   const rows: ReactNode[] = [];
+  // ADR-0020: a turn answered with cards shows the cards, not its lookups or its wording.
+  const inCardTurn = new Set<string>();
+  let turn: string[] = [];
+  for (const m of agent.messages) {
+    if (m.role === "user") turn = [];
+    else if (m.role === "assistant") {
+      turn.push(m.id);
+      if (hasCards(local.responseFor(m.id))) for (const id of turn) inCardTurn.add(id);
+    }
+  }
   for (const m of agent.messages) {
     if (m.role === "user") {
       rows.push(
@@ -405,6 +416,10 @@ export function ChatScreen({ device, chat, onReady }: ChatScreenProps): ReactNod
         m.toolCalls ?? [], (c) => `${c.function.name}:${c.function.arguments}`,
       );
       for (const { item: call, count } of attempts) {
+        const result = toolResults.get(call.id);
+        const outcome = parseToolOutcome(typeof result?.content === "string" ? result.content : undefined);
+        // A lookup that failed is still said: the cards do not show it.
+        if (inCardTurn.has(m.id) && outcome?.ok === true) continue;
         rows.push(
           <ToolCallRow
             key={`${m.id}-${call.id}`} call={call} count={count} result={toolResults.get(call.id)}
@@ -418,6 +433,7 @@ export function ChatScreen({ device, chat, onReady }: ChatScreenProps): ReactNod
             key={m.id} content={m.content} streaming={agent.isRunning && m.id === lastId}
             response={local.responseFor(m.id)}
             onEvidence={showEvidence}
+            cards={inCardTurn.has(m.id)}
           />,
         );
       }

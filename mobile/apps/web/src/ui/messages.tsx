@@ -29,6 +29,8 @@ export interface AssistantMessageProps {
   /** The runtime's response behind this answer, when it was produced on this screen. */
   response: AgentResponse | undefined;
   onEvidence: (response: AgentResponse) => void;
+  /** ADR-0020: cards are drawn under this answer, so its wording is left out. */
+  cards: boolean;
 }
 
 /**
@@ -37,18 +39,24 @@ export interface AssistantMessageProps {
  * Provenance only appears once the stream has finished — it describes the whole answer.
  */
 export const AssistantMessage = memo(function AssistantMessage({
-  content, streaming, response, onEvidence,
+  content, streaming, response, onEvidence, cards,
 }: AssistantMessageProps): ReactNode {
+  // A warning (cached, offline, partial) is not the answer's wording and is kept either way.
+  const notes = response === undefined ? [] : cards
+    ? response.disclosures.filter((d) => disclosureTone(d) !== "info")
+    : notesBeside(content, response.disclosures);
   return (
     <div className="msg msg--agent" data-test="msg-agent">
-      <div className="msg__bubble">
-        {formatted(content)}
-        {streaming ? <TypingIndicator /> : null}
-      </div>
+      {cards ? null : (
+        <div className="msg__bubble">
+          {formatted(content)}
+          {streaming ? <TypingIndicator /> : null}
+        </div>
+      )}
       {!streaming && response !== undefined ? (
         <>
           <Provenance response={response} onEvidence={onEvidence} />
-          {notesBeside(content, response.disclosures).map((d, i) => (
+          {notes.map((d, i) => (
             <div
               key={i} className={`msg__disclosure msg__disclosure--${disclosureTone(d)}`}
               data-test="disclosure"
