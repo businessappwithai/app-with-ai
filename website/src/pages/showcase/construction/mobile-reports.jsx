@@ -21,7 +21,7 @@ const page = {
   ],
   "see": [
     "Six reports are switched on for phones here.",
-    "The change order report lists active, closed, draft and cancelled with their totals.",
+    "The change order report lists under review, approved, draft and cancelled with their totals.",
     "The label shows it is live from the reporting tool."
   ],
   "why": "Nobody needs to be at a desk to have the figures."

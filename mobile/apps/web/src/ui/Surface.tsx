@@ -5,7 +5,7 @@ import {
   type A2UIClientEventMessage,
 } from "@copilotkit/a2ui-renderer";
 import {
-  A2UI_ACTIVITY_TYPE, A2UI_OPERATIONS_KEY, editTarget, newTarget, pressTarget, promptForAction, type PressTarget,
+  A2UI_ACTIVITY_TYPE, A2UI_OPERATIONS_KEY, editTarget, newTarget, labelForAction, pressTarget, promptForAction, type PressTarget,
 } from "../copilot/a2ui.js";
 
 /** What a button opens on this phone, rather than asks (ADR-0017, ADR-0018). */
@@ -38,7 +38,7 @@ export const SurfaceMessage = memo(function SurfaceMessage({
   message, ask, open,
 }: {
   message: ActivityMessage;
-  ask: (question: string) => void;
+  ask: (question: string, shown?: string) => void;
   open: (screen: SurfaceScreen) => void;
 }): ReactNode {
   ensureInitialised();
@@ -56,7 +56,7 @@ export const SurfaceMessage = memo(function SurfaceMessage({
     const press = pressTarget(action);
     if (press !== undefined) return openRef.current({ kind: "press", target: press });
     const question = promptForAction(action);
-    if (question !== undefined) askRef.current(question);
+    if (question !== undefined) askRef.current(question, labelForAction(action));
   }, []);
 
   const operations = message.activityType === A2UI_ACTIVITY_TYPE

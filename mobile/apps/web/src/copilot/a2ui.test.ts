@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { AgentResponse, ToolCallRecord } from "@lap/agent-domain";
 import { fakeEvidence, fakeProvenance } from "@lap/agent-domain/testing";
 import {
-  BASIC_CATALOG_ID, display, editTarget, newTarget, pressTarget, promptForAction, surfaceForResponse, hasCards, type A2UIComponent,
+  BASIC_CATALOG_ID, display, editTarget, newTarget, pressTarget, labelForAction, promptForAction, shownQuestion, surfaceForResponse, hasCards, type A2UIComponent,
 } from "./a2ui.js";
 
 /** ADR-0016: an AppWithAI answer drawn as an A2UI v0.9 surface, from the tool data alone. */
@@ -120,7 +120,7 @@ describe("surfaceForResponse", () => {
       { kind: "report", id: "r-1", name: "Open invoices" }, { kind: "query", id: "q-1", name: "A saved query" },
     ] })));
     expect(cs.filter((c) => c.component === "Button").map((b) => b["action"])).toEqual([
-      { event: { name: "open_item", context: { kind: "report", id: "r-1" } } },
+      { event: { name: "open_item", context: { kind: "report", id: "r-1", title: "Open invoices" } } },
     ]);
     expect(promptForAction({ name: "open_item", context: { kind: "report", id: "r-1" } })).toBe("Open report r-1");
     expect(promptForAction({ name: "open_item", context: { kind: "query", id: "q-1" } })).toBeUndefined();
@@ -142,7 +142,7 @@ describe("surfaceForResponse", () => {
     const cs = components(response(call("reporting.dashboard.get", { name: "Ward", widgets: [
       { type: "chart", title: "Beds", chartId: "ch-1" }, { type: "report", title: "Stays", reportId: "r-2" }] })));
     expect(cs.filter((c) => c.component === "Button").map((b) => (b["action"] as { event: { context: unknown } }).event.context))
-      .toEqual([{ kind: "chart", id: "ch-1" }, { kind: "report", id: "r-2" }]);
+      .toEqual([{ kind: "chart", id: "ch-1", title: "Beds" }, { kind: "report", id: "r-2", title: "Stays" }]);
   });
 
   it("lists the record types the person may read, each with Show", () => {
@@ -198,5 +198,18 @@ describe("display", () => {
     expect(display("2026-12-08T00:00:00.000Z")).toBe("2026-12-08");
     expect(display(true)).toBe("Yes");
     expect(display("ADMITTED")).toBe("ADMITTED");
+  });
+});
+
+describe("what a pressed button shows", () => {
+  const id = "fcde0ce3-73cd-4f81-92fd-6f7c00769c91";
+  it("names the thing, never its id", () => {
+    const title = "Change Orders by status";
+    expect(labelForAction({ name: "open_item", context: { kind: "report", id, title } })).toBe(`Open report ${title}`);
+    expect(shownQuestion(`Open report ${id}`, new Map([[`Open report ${id}`, `Open report ${title}`]]))).toBe(`Open report ${title}`);
+  });
+  it("drops an id it has no name for, and leaves typed words alone", () => {
+    expect(shownQuestion(`Open report ${id}`, new Map())).toBe("Open report");
+    expect(shownQuestion("Open report ward 3", new Map())).toBe("Open report ward 3");
   });
 });

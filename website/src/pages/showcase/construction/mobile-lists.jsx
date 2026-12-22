@@ -27,7 +27,7 @@ const page = {
   ],
   "see": [
     "Each answer says how many there are and shows the first ten as cards.",
-    "Every card carries its state, such as active or closed.",
+    "Every card carries its state, such as open or approved.",
     "“Open” shows the whole record."
   ],
   "why": "A state beside each name answers most questions without opening anything."

@@ -16,7 +16,7 @@ const page = {
   "see": [
     "Subject, question, who raised it, who it is with and the due date.",
     "Cost and schedule impact are recorded on the question itself.",
-    "The state reads “Active”."
+    "The state reads “Open”."
   ],
   "why": "The question, the answer and its consequences stay together."
 };

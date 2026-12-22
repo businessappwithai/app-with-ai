@@ -14,7 +14,7 @@ const page = {
     }
   ],
   "see": [
-    "For this company it arrived with 1,789 reports, 1,462 charts and 341 dashboards.",
+    "For this company it arrived with 1,784 reports, 1,462 charts and 341 dashboards.",
     "The workspace links to reports, charts, dashboards, saved queries and filters.",
     "Scheduled jobs show zero: none has been set up yet."
   ],
