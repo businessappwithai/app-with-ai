@@ -7,7 +7,6 @@ import { getConnection } from "@/lib/db/connection-manager";
 import { SyncService } from "@/lib/metadata/sync-service";
 import { json } from "@/lib/server/response";
 import { introspectSchema } from "@/lib/sql/schema-introspection";
-import type { DataSource } from "@/types/database";
 
 async function getSession(request: Request) {
   const cookie = request.headers.get("cookie") || "";
@@ -49,7 +48,7 @@ export const Route = createFileRoute("/api/sql/schema/$dataSourceId")({
             );
           }
 
-          const connection = await getConnection(dataSource as unknown as DataSource);
+          const connection = await getConnection(dataSource);
           const { schema, logs } = await introspectSchema(connection, dataSource.client_type);
 
           let syncResult: Awaited<ReturnType<typeof SyncService.syncDataSource>> | undefined;

@@ -15,20 +15,12 @@ import { z } from "zod/v4";
 import { administrator, viewer } from "@/lib/agent/__tests__/roles";
 import { describeCapability } from "@/lib/agent/json-schema";
 import { isPermitted } from "@/lib/agent/permitted";
-import {
-  defineCapability,
-  type AnyCapability,
-  type CapabilityContext,
-} from "@/lib/agent/types";
+import { defineCapability, type AnyCapability, type CapabilityContext } from "@/lib/agent/types";
 import type { DispatchOptions, DispatchOutcome } from "@/lib/agent/dispatch";
 import type { SessionUser } from "@/lib/auth/session";
 import { appError } from "@/lib/errors/app-error";
 import type { TaskView } from "@/lib/services/tasks";
-import {
-  type ClaimOutcome,
-  type IdempotencyRequest,
-  type IdempotencyStore,
-} from "../idempotency";
+import { type ClaimOutcome, type IdempotencyRequest, type IdempotencyStore } from "../idempotency";
 import {
   handleMcp,
   PROTOCOL_VERSION,
@@ -238,16 +230,63 @@ function deps(): McpDeps {
     idempotency,
     getTask: async (caller, taskId) => {
       const task = tasks.get(taskId);
-      if (!task || task.owner !== caller.id) throw appError("NOT_FOUND", { message: "No such task" });
+      if (!task || task.owner !== caller.id)
+        throw appError("NOT_FOUND", { message: "No such task" });
       return task.view;
     },
     now: () => now,
   };
 }
 
+/** A tool as `tools/list` describes it: the fields these tests read. */
+interface ListedTool {
+  name: string;
+  inputSchema: {
+    $schema: string;
+    required: string[];
+    properties: Record<string, { enum?: unknown[] }>;
+  };
+  annotations: { readOnlyHint: boolean; destructiveHint?: boolean; idempotentHint?: boolean };
+  _meta: { confirm?: boolean; longRunning: boolean };
+}
+
+/**
+ * The JSON-RPC answer, read as a test reads it. Every member is required because each test
+ * asserts on the ones it names: an answer missing one fails that test, which is the point.
+ */
+interface RpcResult {
+  resultType: string;
+  /** A tool's result, or on a refusal its `code` and `message`. */
+  structuredContent: { code?: string; message?: string; [field: string]: unknown };
+  tools: ListedTool[];
+  nextCursor: string | undefined;
+  task: { taskId: string; status: string; pollIntervalMs: number };
+  supportedVersions: string[];
+  serverInfo: { name: string };
+  protocolVersion: string;
+  inputRequests: Array<{ name: string; schema: { enum?: unknown[] } }>;
+  content: Array<{ type: string; text: string }>;
+  capabilities: { tools: unknown; tasks: unknown };
+  [field: string]: unknown;
+}
+
+/** The tool by name; a list without it fails the test here, naming what was missing. */
+function toolNamed(tools: ListedTool[], name: string): ListedTool {
+  const tool = tools.find((candidate) => candidate.name === name);
+  if (!tool) throw new Error(`tools/list did not list ${name}`);
+  return tool;
+}
+
+interface RpcBody {
+  jsonrpc: "2.0";
+  id: unknown;
+  result: RpcResult;
+  error: { code: number; message: string; data?: unknown };
+}
+
 interface Rpc {
   status: number;
-  body: any;
+  body: RpcBody;
 }
 
 async function rpc(
@@ -258,14 +297,15 @@ async function rpc(
 ): Promise<Rpc> {
   const answer = await handleMcp(
     {
-      protocolVersion: extra.protocolVersion === undefined ? PROTOCOL_VERSION : extra.protocolVersion,
+      protocolVersion:
+        extra.protocolVersion === undefined ? PROTOCOL_VERSION : extra.protocolVersion,
       body: { jsonrpc: "2.0", id: 1, method, ...(params !== undefined && { params }) },
       caller,
       headerIdempotencyKey: extra.header,
     },
     deps()
   );
-  return { status: answer.status, body: answer.body };
+  return { status: answer.status, body: answer.body as RpcBody };
 }
 
 const call = (name: string, args: unknown, caller: SessionUser = administrator, header?: string) =>
@@ -328,16 +368,16 @@ describe("tools/list", () => {
   });
 
   test("a tool carries its JSON Schema 2020-12 input and honest annotations", async () => {
-    const tools = (await rpc("tools/list", {})).body.result.tools as Array<any>;
-    const create = tools.find((tool) => tool.name === "widget_create");
+    const tools = (await rpc("tools/list", {})).body.result.tools;
+    const create = toolNamed(tools, "widget_create");
     expect(create.inputSchema.$schema).toBe("https://json-schema.org/draft/2020-12/schema");
     expect(create.inputSchema.required).toEqual(["name", "kind"]);
     expect(create.inputSchema.properties.kind.enum).toEqual(["gauge", "dial"]);
     expect(create.annotations.readOnlyHint).toBe(false);
-    const remove = tools.find((tool) => tool.name === "widget_delete");
+    const remove = toolNamed(tools, "widget_delete");
     expect(remove.annotations.destructiveHint).toBe(true);
     expect(remove._meta.confirm).toBe(true);
-    const list = tools.find((tool) => tool.name === "widget_list");
+    const list = toolNamed(tools, "widget_list");
     expect(list.annotations.readOnlyHint).toBe(true);
     expect(list.annotations.idempotentHint).toBe(true);
   });
@@ -359,15 +399,15 @@ describe("tools/list", () => {
         },
         paged
       );
-    const first = (await ask({})).body as any;
+    const first = (await ask({})).body as RpcBody;
     expect(first.result.tools).toHaveLength(TOOLS_PAGE_SIZE);
     expect(typeof first.result.nextCursor).toBe("string");
-    const second = (await ask({ cursor: first.result.nextCursor })).body as any;
+    const second = (await ask({ cursor: first.result.nextCursor })).body as RpcBody;
     expect(second.result.tools).toHaveLength(8);
     expect(second.result.nextCursor).toBeUndefined();
-    const names = [...first.result.tools, ...second.result.tools].map((tool: any) => tool.name);
+    const names = [...first.result.tools, ...second.result.tools].map((tool) => tool.name);
     expect(new Set(names).size).toBe(TOOLS_PAGE_SIZE + 8);
-    expect(((await ask({ cursor: "!!" })).body as any).error.code).toBe(-32602);
+    expect(((await ask({ cursor: "!!" })).body as RpcBody).error.code).toBe(-32602);
   });
 });
 
@@ -378,8 +418,10 @@ describe("refusal parity", () => {
     expect(refused.resultType).toBe("error");
     expect(refused.structuredContent.code).toBe("NOT_FOUND");
     expect(absent.structuredContent.code).toBe("NOT_FOUND");
-    expect(refused.structuredContent.message.replace("widget_delete", "X")).toBe(
-      absent.structuredContent.message.replace("widget_obliterate", "X")
+    expect(typeof refused.structuredContent.message).toBe("string");
+    expect(typeof absent.structuredContent.message).toBe("string");
+    expect(String(refused.structuredContent.message).replace("widget_delete", "X")).toBe(
+      String(absent.structuredContent.message).replace("widget_obliterate", "X")
     );
     expect(handled.deleted).toEqual([]);
   });
@@ -454,9 +496,8 @@ describe("multi round-trip input", () => {
   });
 
   test("a nested field is asked for by its dotted path and merged at it", async () => {
-    const first = (
-      await call("widget_create", { name: "A", kind: "gauge", settings: {} })
-    ).body.result;
+    const first = (await call("widget_create", { name: "A", kind: "gauge", settings: {} })).body
+      .result;
     expect(first.inputRequests[0].name).toBe("settings.unit");
     const done = (
       await rpc("tools/call", {
@@ -718,7 +759,13 @@ describe("path helpers", () => {
 });
 
 function defineCaller(id: string): SessionUser {
-  return { id, email: `${id}@platform.invalid`, name: id, roles: ["Viewer"], permissions: ["report:view"] };
+  return {
+    id,
+    email: `${id}@platform.invalid`,
+    name: id,
+    roles: ["Viewer"],
+    permissions: ["report:view"],
+  };
 }
 
 describe("tasks", () => {
@@ -738,9 +785,9 @@ describe("tasks", () => {
   });
 
   test("the tool's annotation says it is long running", async () => {
-    const tools = (await rpc("tools/list", {})).body.result.tools as Array<any>;
-    expect(tools.find((tool) => tool.name === "widget_export")._meta.longRunning).toBe(true);
-    expect(tools.find((tool) => tool.name === "widget_create")._meta.longRunning).toBe(false);
+    const tools = (await rpc("tools/list", {})).body.result.tools;
+    expect(toolNamed(tools, "widget_export")._meta.longRunning).toBe(true);
+    expect(toolNamed(tools, "widget_create")._meta.longRunning).toBe(false);
   });
 
   test("a retry with the same idempotency key returns the same handle and starts nothing", async () => {

@@ -53,8 +53,8 @@ function runtimeLabel(): string {
  * version is worse than one that admits it does not know.
  *
  * `root-ci.yml` pins one, `BUN_VERSION`, for every job. The pattern below is
- * anchored so that a second pin with that prefix (there used to be a
- * `BUN_VERSION_WASM`) would not be read in its place.
+ * anchored so that a variable that merely starts with that name would not be read
+ * in its place.
  */
 function pinnedBunVersion(root: string): string | null {
   /* `root` is the manifest root, which in this repository is `common/` — the

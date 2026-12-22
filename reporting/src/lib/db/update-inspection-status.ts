@@ -18,7 +18,9 @@ export async function updateInspectionStatus(): Promise<void> {
       .execute();
 
     if (dataSources.length === 0) {
-      getLogger("datasource").event("datasource.inspection.trace", { what: "No data sources to update" });
+      getLogger("datasource").event("datasource.inspection.trace", {
+        what: "No data sources to update",
+      });
       return;
     }
 
@@ -36,22 +38,29 @@ export async function updateInspectionStatus(): Promise<void> {
 
       if (hasEntities) {
         // Mark as inspected if it has entities but isn't marked yet
-        await (db
+        await db
           .updateTable("data_sources")
           .set({
             is_inspected: true,
             last_inspected_at: now,
-          } as any)
+          })
           .where("id", "=", ds.id)
           .where("is_inspected", "=", false)
-          .execute() as any);
+          .execute();
 
-        getLogger("datasource").event("datasource.inspection.trace", { what: `Updated data source ${ds.id} as inspected` });
+        getLogger("datasource").event("datasource.inspection.trace", {
+          what: `Updated data source ${ds.id} as inspected`,
+        });
       }
     }
 
-    getLogger("datasource").event("datasource.inspection.trace", { what: "Inspection status update complete" });
+    getLogger("datasource").event("datasource.inspection.trace", {
+      what: "Inspection status update complete",
+    });
   } catch (error) {
-    getLogger("datasource").event("datasource.inspection.failed", { what: "Error updating inspection status", err: error });
+    getLogger("datasource").event("datasource.inspection.failed", {
+      what: "Error updating inspection status",
+      err: error,
+    });
   }
 }

@@ -19,18 +19,18 @@ import * as path from "node:path";
 import ExcelJS from "exceljs";
 import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
-import { sql } from "kysely";
 import { getDb } from "@/lib/db/config";
 import { getConnection } from "@/lib/db/connection-manager";
+import { JOB_OUTPUT_DIR } from "@/lib/jobs/output-dir";
+import { executeWithTimeout } from "@/lib/db/query-timeout";
 import { sendEmail } from "@/lib/email/email-service";
 import { createNotification } from "@/lib/notifications";
 import { logAudit } from "@/lib/security/audit";
-import { resolveRBACContext, detectRBACDrift } from "@/lib/monitoring/rbac-workflow-context";
+import { detectRBACDrift } from "@/lib/monitoring/rbac-workflow-context";
 import { renderChartPng } from "./chart-image";
 import type { NLReportDefinition, OutputFormat, ReportGenerationResult } from "./types";
 import { getLogger } from "@/lib/logging/logger";
 
-const OUTPUT_DIR = process.env.JOB_OUTPUT_PATH || "./job-outputs";
 const REPORT_ROW_LIMIT = parseInt(process.env.REPORT_ROW_LIMIT || "10000", 10);
 const REPORT_QUERY_TIMEOUT_MS = parseInt(process.env.REPORT_QUERY_TIMEOUT_MS || "30000", 10);
 const MAX_EMAIL_ATTACHMENT_BYTES = parseInt(
@@ -46,7 +46,7 @@ function isoNow(): string {
 
 async function loadReportDefinition(reportDefinitionId: string): Promise<NLReportDefinition> {
   const db = getDb();
-  const row = await (db as any)
+  const row = await db
     .selectFrom("nl_report_definitions")
     .where("id", "=", reportDefinitionId)
     .selectAll()
@@ -76,7 +76,7 @@ async function validateRBACForReport(
   const db = getDb();
   const userId = definition.created_by;
 
-  const user = await (db as any)
+  const user = await db
     .selectFrom("users")
     .where("id", "=", userId)
     .select(["id", "is_active"])
@@ -86,14 +86,14 @@ async function validateRBACForReport(
     return { granted: false, reason: "User account is inactive" };
   }
 
-  const userRoles = await (db as any)
+  const userRoles = await db
     .selectFrom("user_roles")
     .innerJoin("roles", "roles.id", "user_roles.role_id")
     .where("user_roles.user_id", "=", userId)
     .select(["roles.id as id", "roles.name as name"])
     .execute();
 
-  const isAdmin = userRoles.some((r: any) => {
+  const isAdmin = userRoles.some((r) => {
     const n = (r.name || "").toLowerCase();
     return n === "admin" || n === "administrator" || n.startsWith("admin");
   });
@@ -102,7 +102,7 @@ async function validateRBACForReport(
 
   const securityContext = {
     userId,
-    roles: userRoles.map((r: any) => r.name as string),
+    roles: userRoles.map((r) => r.name),
     permissions: [] as string[],
   };
 
@@ -195,7 +195,7 @@ async function executeReportSQL(
   generatedSQL: string
 ): Promise<{ rows: Record<string, unknown>[]; columns: string[]; executionMs: number }> {
   const db = getDb();
-  const ds = await (db as any)
+  const ds = await db
     .selectFrom("data_sources")
     .where("id", "=", dataSourceId)
     .selectAll()
@@ -209,24 +209,18 @@ async function executeReportSQL(
   const limitedSQL = `SELECT * FROM (${cleanSQL}) AS __rpt__ LIMIT ${REPORT_ROW_LIMIT + 1}`;
 
   const start = Date.now();
-  const result = await Promise.race([
-    sql.raw(limitedSQL).execute(connection),
-    new Promise<never>((_, reject) =>
-      setTimeout(
-        () => reject(new Error(`Query timeout after ${REPORT_QUERY_TIMEOUT_MS}ms`)),
-        REPORT_QUERY_TIMEOUT_MS
-      )
-    ),
-  ]);
+  // The database stops the statement at the limit; a timer here would only stop waiting for it.
+  const result = await executeWithTimeout<Record<string, unknown>>(
+    connection,
+    ds.client_type,
+    limitedSQL,
+    REPORT_QUERY_TIMEOUT_MS,
+    { maxMs: REPORT_QUERY_TIMEOUT_MS }
+  );
 
   const executionMs = Date.now() - start;
-  const rawRows = Array.isArray((result as any).rows)
-    ? (result as any).rows
-    : Array.isArray(result)
-      ? result
-      : [];
-  const rows = rawRows.length > REPORT_ROW_LIMIT ? rawRows.slice(0, REPORT_ROW_LIMIT) : rawRows;
-  const columns = rows.length > 0 ? Object.keys(rows[0]) : [];
+  const rows = result.rows.slice(0, REPORT_ROW_LIMIT);
+  const columns = rows[0] ? Object.keys(rows[0]) : [];
 
   return { rows, columns, executionMs };
 }
@@ -247,7 +241,11 @@ async function buildExcelArtifact(
 
   if (chartPng) {
     const chartSheet = wb.addWorksheet("Chart");
-    const imageId = wb.addImage({ buffer: chartPng as any, extension: "png" });
+    // ExcelJS declares its own `Buffer` interface, which Node's generic Buffer does not match.
+    const imageId = wb.addImage({
+      buffer: chartPng as unknown as ExcelJS.Buffer,
+      extension: "png",
+    });
     chartSheet.addImage(imageId, "A1:L28");
     chartSheet.getCell("A30").value = title;
     chartSheet.getCell("A30").font = { bold: true, size: 14 };
@@ -351,7 +349,7 @@ async function persistArtifacts(
   executionMs: number
 ): Promise<{ format: OutputFormat; filePath: string; fileSizeBytes: number }[]> {
   const db = getDb();
-  const outputDir = path.join(OUTPUT_DIR, "reports", reportDefinitionId, executionId);
+  const outputDir = path.join(JOB_OUTPUT_DIR, "reports", reportDefinitionId, executionId);
   await fs.mkdir(outputDir, { recursive: true });
 
   const results: { format: OutputFormat; filePath: string; fileSizeBytes: number }[] = [];
@@ -364,7 +362,7 @@ async function persistArtifacts(
     const id = crypto.randomUUID();
     const now = isoNow();
 
-    await (db as any)
+    await db
       .insertInto("generated_report_artifacts")
       .values({
         id,
@@ -427,7 +425,7 @@ async function dispatchReportEmail(
     if (entry.type === "email") {
       recipients.push(entry.value);
     } else if (entry.type === "userId") {
-      const user = await (db as any)
+      const user = await db
         .selectFrom("users")
         .where("id", "=", entry.value)
         .select(["email"])
@@ -484,7 +482,7 @@ export async function executeReportGeneration(params: {
   try {
     definition = await loadReportDefinition(params.reportDefinitionId);
 
-    await (db as any)
+    await db
       .updateTable("nl_report_definitions")
       .set({ last_run_status: "running", last_run_at: isoNow() })
       .where("id", "=", params.reportDefinitionId)
@@ -492,7 +490,7 @@ export async function executeReportGeneration(params: {
 
     const rbac = await validateRBACForReport(definition);
     if (!rbac.granted) {
-      await (db as any)
+      await db
         .updateTable("nl_report_definitions")
         .set({ last_run_status: "permission_revoked" })
         .where("id", "=", params.reportDefinitionId)
@@ -523,7 +521,7 @@ export async function executeReportGeneration(params: {
     } = await executeReportSQL(definition.data_source_id, definition.generated_sql);
 
     if (rows.length === 0) {
-      await (db as any)
+      await db
         .updateTable("nl_report_definitions")
         .set({ last_run_status: "no_data" })
         .where("id", "=", params.reportDefinitionId)
@@ -582,7 +580,7 @@ export async function executeReportGeneration(params: {
       sqlMs
     );
 
-    await (db as any)
+    await db
       .updateTable("nl_report_definitions")
       .set({ last_run_status: "complete", last_run_at: isoNow() })
       .where("id", "=", params.reportDefinitionId)
@@ -594,7 +592,7 @@ export async function executeReportGeneration(params: {
     await logAudit({
       userId: definition.created_by,
       action: "report:generated",
-      resourceType: "nl_report_definition" as any,
+      resourceType: "nl_report_definition",
       resourceId: params.reportDefinitionId,
       details: {
         triggeredBy: params.triggeredBy,
@@ -617,7 +615,7 @@ export async function executeReportGeneration(params: {
     getLogger("report").event("report.worker.failed", { what: "Failed", detail: [errMsg] });
 
     if (definition) {
-      await (db as any)
+      await db
         .updateTable("nl_report_definitions")
         .set({ last_run_status: "failed" })
         .where("id", "=", params.reportDefinitionId)

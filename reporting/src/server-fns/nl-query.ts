@@ -7,14 +7,20 @@
  */
 
 import { createServerFn } from "@tanstack/react-start";
-import { sql } from "kysely";
+import { executeWithTimeout } from "@/lib/db/query-timeout";
 import { requireAuth } from "@/lib/auth/middleware";
 import { getDb } from "@/lib/db/config";
 import { getConnection } from "@/lib/db/connection-manager";
 import { formatGraphContext, getGraphContext } from "@/lib/graph/rag";
-import { isDenied, translateNLToSQLViaLlama } from "@/lib/nlquery/llama-translator";
+import {
+  type EnhancedSchemaMetadata,
+  isDenied,
+  type LlamaTranslation,
+  translateNLToSQLViaLlama,
+} from "@/lib/nlquery/llama-translator";
 import {
   isMastraAvailable,
+  type MastraAgentResponse,
   translateNLToSQLViaMastra as translateViaMastra,
 } from "@/lib/nlquery/mastra-connector";
 import {
@@ -23,6 +29,7 @@ import {
 } from "@/lib/nlquery/nl-query-context-service";
 import { isSafeSelectQuery } from "@/lib/nlquery/openai-translator";
 import { getSchemaMetadata } from "@/lib/nlquery/schema-metadata";
+import { generateModelEmbedding } from "@/lib/mastra/rag-store";
 import { validateQueryAccess } from "@/lib/permissions/query-access-validator";
 import { logAudit } from "@/lib/security/audit";
 import { validateSQLWithAllowlist } from "@/lib/sql/antlr-validator";
@@ -31,8 +38,18 @@ import {
   reverseTranslateSql,
 } from "@/lib/validation/translation-validator";
 import { isLlamaReasoningAvailable } from "@/lib/voice/llama-client";
-import type { DataSource, ResultRow, User } from "@/types/database";
+import type { ResultRow } from "@/types/database";
 import { getLogger } from "@/lib/logging/logger";
+
+/** A field's example values, stored as a JSON array; anything else stored there is not examples. */
+function parseExampleValues(stored: string): string[] | undefined {
+  try {
+    const parsed: unknown = JSON.parse(stored);
+    return Array.isArray(parsed) ? parsed.map((value) => String(value)) : undefined;
+  } catch {
+    return undefined;
+  }
+}
 
 export interface ExecuteNLQueryInput {
   nlQuestion: string;
@@ -108,7 +125,7 @@ export const executeNLQuery = createServerFn({
 
     try {
       // [Step 1] Get schema metadata
-      const schema = await getSchemaMetadata(dataSource as any as DataSource);
+      const schema = await getSchemaMetadata(dataSource);
 
       // [Step 1.2] Get LLM instructions for enhanced context
       const fieldInstructions = await db
@@ -131,30 +148,28 @@ export const executeNLQuery = createServerFn({
         .execute();
 
       // Build lookup maps for enhanced context
-      const fieldInstructionsMap: Record<string, Record<string, any>> = {};
-      const tableInstructionsMap: Record<string, any> = {};
+      const fieldInstructionsMap: NonNullable<EnhancedSchemaMetadata["fieldInstructions"]> = {};
+      const tableInstructionsMap: NonNullable<EnhancedSchemaMetadata["tableInstructions"]> = {};
 
-      fieldInstructions.forEach((fi) => {
-        if (!fieldInstructionsMap[fi.table_name as string]) {
-          fieldInstructionsMap[fi.table_name as string] = {};
-        }
-        fieldInstructionsMap[fi.table_name as string][fi.field_name as string] = {
-          description: fi.description,
-          instructions: fi.llm_instructions,
-          examples: fi.example_values ? JSON.parse(fi.example_values as string) : undefined,
+      for (const fi of fieldInstructions) {
+        const fields = (fieldInstructionsMap[fi.table_name] ??= {});
+        fields[fi.field_name] = {
+          description: fi.description ?? undefined,
+          instructions: fi.llm_instructions ?? undefined,
+          examples: fi.example_values ? parseExampleValues(fi.example_values) : undefined,
         };
-      });
+      }
 
-      tableInstructions.forEach((ti) => {
-        tableInstructionsMap[ti.table_name as string] = {
-          description: ti.description,
-          instructions: ti.llm_instructions,
-          domain: ti.business_domain,
+      for (const ti of tableInstructions) {
+        tableInstructionsMap[ti.table_name] = {
+          description: ti.description ?? undefined,
+          instructions: ti.llm_instructions ?? undefined,
+          domain: ti.business_domain ?? undefined,
         };
-      });
+      }
 
       // Enhance schema with LLM instructions
-      const enhancedSchema = {
+      const enhancedSchema: EnhancedSchemaMetadata = {
         ...schema,
         fieldInstructions: fieldInstructionsMap,
         tableInstructions: tableInstructionsMap,
@@ -167,15 +182,22 @@ export const executeNLQuery = createServerFn({
       let contextPrompt = "";
       const mastraAvailable = await isMastraAvailable();
 
+      // The question's model embedding finds similar past questions now and is stored with this
+      // one for the next; with no embedding model there is none, and recency stands in.
+      const questionEmbedding = await generateModelEmbedding(nlQuestion);
+
       if (mastraAvailable) {
         const schemaContextStr = JSON.stringify(enhancedSchema);
         contextPrompt = await buildMastraContextPrompt(
           dataSourceId,
           primaryRole,
           nlQuestion,
-          schemaContextStr
+          schemaContextStr,
+          questionEmbedding ?? undefined
         );
-        getLogger("nlquery").event("nlquery.translate.trace", { what: "Built enhanced context from similar role queries" });
+        getLogger("nlquery").event("nlquery.translate.trace", {
+          what: "Built enhanced context from similar role queries",
+        });
       }
 
       // Augment contextPrompt with knowledge-graph schema context (non-fatal if graph is down)
@@ -184,18 +206,22 @@ export const executeNLQuery = createServerFn({
         const graphSection = formatGraphContext(graphCtx);
         if (graphSection) {
           contextPrompt = contextPrompt ? `${contextPrompt}\n\n${graphSection}` : graphSection;
-          getLogger("nlquery").event("nlquery.translate.trace", { what: `Graph context: ${graphCtx.tables.length} table(s), ~${graphCtx.totalTokenEstimate} tokens` });
+          getLogger("nlquery").event("nlquery.translate.trace", {
+            what: `Graph context: ${graphCtx.tables.length} table(s), ~${graphCtx.totalTokenEstimate} tokens`,
+          });
         }
       } catch {
         // graph unavailable — continue with pgvector context only
       }
 
       // [Step 1.6] Translate NL to SQL via Mastra.ai agent (primary) or llama.cpp direct (fallback)
-      let translation: any = null;
+      let translation: MastraAgentResponse | LlamaTranslation | null = null;
       let translationSource = "";
 
       if (mastraAvailable) {
-        getLogger("nlquery").event("nlquery.translate.trace", { what: "Using Mastra.ai agent for translation" });
+        getLogger("nlquery").event("nlquery.translate.trace", {
+          what: "Using Mastra.ai agent for translation",
+        });
         translationSource = "mastra-agent";
         translation = await translateViaMastra(
           nlQuestion,
@@ -212,7 +238,9 @@ export const executeNLQuery = createServerFn({
       }
 
       if (!translation && (await isLlamaReasoningAvailable())) {
-        getLogger("nlquery").event("nlquery.translate.trace", { what: "Mastra not available, using llama.cpp directly" });
+        getLogger("nlquery").event("nlquery.translate.trace", {
+          what: "Mastra not available, using llama.cpp directly",
+        });
         translationSource = "llama-reasoning";
         /*
          * The user and data source are passed now.
@@ -335,11 +363,7 @@ export const executeNLQuery = createServerFn({
       }
 
       // [Step 4] RBAC pre-flight check (D5)
-      const accessValidation = await validateQueryAccess(
-        session.user as any as User,
-        generatedSQL,
-        dataSourceId
-      );
+      const accessValidation = await validateQueryAccess(session.user, generatedSQL, dataSourceId);
 
       if (!accessValidation.allowed) {
         await logAudit({
@@ -363,26 +387,27 @@ export const executeNLQuery = createServerFn({
       }
 
       // [Step 5] Execute query
-      const connection = await getConnection(dataSource as any as DataSource);
+      const connection = await getConnection(dataSource);
       const startTime = Date.now();
-      const result = await sql.raw<ResultRow>(generatedSQL).execute(connection);
+      const result = await executeWithTimeout<ResultRow>(
+        connection,
+        dataSource.client_type,
+        generatedSQL,
+        timeout
+      );
       const executionTime = Date.now() - startTime;
 
       const rows = result.rows;
 
       // [Step 6] Store successful query context with pgvector for future reference
       try {
-        // Get embedding for the NL question (would need an embeddings service)
-        // For now, we store with null embedding - Mastra agent could provide it
-        const nlQueryEmbedding = translation.embedding || undefined;
-
         await storeNLQueryContext({
           dataSourceId,
           userId: session.user.id,
           roleName: primaryRole,
           nlQuestion,
           generatedSQL,
-          nlQuestionEmbedding: nlQueryEmbedding,
+          nlQuestionEmbedding: questionEmbedding ?? undefined,
           schemaContext: enhancedSchema,
           rbacContext: {
             userId: session.user.id,
@@ -393,13 +418,18 @@ export const executeNLQuery = createServerFn({
           executionTimeMs: executionTime,
           rowCount: rows.length,
           wasSuccessful: true,
-          translationConfidence: reverseTranslation.confidence || 0.9,
-          llmConfidence: translation.confidence || 0.9,
+          translationConfidence: reverseTranslation.confidence,
+          llmConfidence: "confidence" in translation ? (translation.confidence ?? null) : null,
         });
 
-        getLogger("nlquery").event("nlquery.translate.trace", { what: "Stored successful query context for role-based learning" });
+        getLogger("nlquery").event("nlquery.translate.trace", {
+          what: "Stored successful query context for role-based learning",
+        });
       } catch (error) {
-        getLogger("nlquery").event("nlquery.translate.degraded", { what: "Failed to store query context", err: error });
+        getLogger("nlquery").event("nlquery.translate.degraded", {
+          what: "Failed to store query context",
+          err: error,
+        });
         // Non-fatal error - continue even if context storage fails
       }
 
@@ -415,7 +445,10 @@ export const executeNLQuery = createServerFn({
           },
         });
       } catch (error) {
-        getLogger("nlquery").event("nlquery.translate.degraded", { what: "Failed to log to OpenKB", err: error });
+        getLogger("nlquery").event("nlquery.translate.degraded", {
+          what: "Failed to log to OpenKB",
+          err: error,
+        });
         // Non-fatal error - continue even if OpenKB logging fails
       }
 
@@ -507,9 +540,14 @@ export const executeNLQueryWithOverride = createServerFn({
       });
 
       // Execute with override
-      const connection = await getConnection(dataSource as any as DataSource);
+      const connection = await getConnection(dataSource);
       const startTime = Date.now();
-      const result = await sql.raw<ResultRow>(approvedSQL).execute(connection);
+      const result = await executeWithTimeout<ResultRow>(
+        connection,
+        dataSource.client_type,
+        approvedSQL,
+        timeout
+      );
       const executionTime = Date.now() - startTime;
 
       const rows = result.rows;
@@ -551,7 +589,7 @@ export const nlGenerateSQL = createServerFn({ method: "POST" })
     if (!ds) return { success: false as const, error: "Data source not found" };
 
     try {
-      const schema = await getSchemaMetadata(ds as any);
+      const schema = await getSchemaMetadata(ds);
 
       let contextPrompt = "";
       try {

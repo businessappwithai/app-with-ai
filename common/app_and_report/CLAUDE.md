@@ -49,10 +49,9 @@ smoke-test                 /app and /report answer, and the seeder finished
 `enterprise_reporting_tanstack` and `businessappwithai.github.io`. That is the
 rule for every runtime, install, build, test, type-check, lint and format, in CI,
 in Docker images and locally. There are no exceptions: the WASM build and the
-`appwithai-wasm` CLI run on 1.5.0 too (the second 1.3.11 pin they used to have
-is gone).
+`appwithai-wasm` CLI run on 1.5.0 too, with no second pin.
 
-- **Never use another Bun.** Not 1.3, not 1.4, not a newer release. Bun's
+- **Never use another Bun.** No older release and no newer one: 1.5.0 is mandatory. Bun's
   bundler output depends on the exact version, so a committed bundle built on
   another one is byte-wrong for CI.
 - **The static checks are Bun's own: `bun check`, `bun lint` and `bun fmt`.**
@@ -61,10 +60,10 @@ is gone).
   the `[lint]` and `[fmt]` sections of each project's `bunfig.toml`. No repository
   carries Biome, ESLint, Prettier or any other linter or formatter as a
   dependency, and none runs `tsc` as its static check.
-- **A `lint` script runs `bun lint --no-script`, and a fail on more warnings than
-  its `--max-warnings` ceiling.** The ceiling is the count when the linter came
-  in; lower it when a change removes warnings, never raise it. An error always
-  fails.
+- **A `lint` script runs `bun lint --no-script --max-warnings=0`.** Every project
+  is at zero warnings — the root, `reporting/`, `intelligence/` and
+  `common/app_and_report/intelligence/` — and the ceiling stays at 0: a change that
+  adds a warning fixes it rather than raising the number. An error always fails.
 - **Formatting is held on what a change touches.** `format:check` is
   `bun fmt --check --changed=origin/main` over the code files a branch changed,
   so style converges file by file rather than in one commit that rewrites the
@@ -297,11 +296,9 @@ Bun is the runtime, the package manager and the test runner. Everything runs
 on **Bun 1.5.0** — CI's `BUN_VERSION`, the `report` and `seeder` images, the
 nightly build, and both CLIs. The manifest's floor is `>=1.5.0`.
 
-The `appwithai-wasm` CLI used to be the exception, checked on a second pin
-(`BUN_VERSION_WASM: "1.3.11"`). `app-with-ai-tanstack` requires one Bun (1.5.0) in every
-manifest — the generator that ships that CLI included — and builds and tests its
-WASM stack on that Bun, so the second pin was proving the CLI on a runtime its own
-package no longer supports. It is gone. What the WASM path *generates* is still
+The `appwithai-wasm` CLI is no exception. `app-with-ai-tanstack` requires one Bun (1.5.0)
+in every manifest — the generator that ships that CLI included — and builds and tests its
+WASM stack on that Bun, so the CLI is checked on 1.5.0 like everything else. What the WASM path *generates* is still
 Bun-free: the overlay swaps bun for node in the application it writes, and that
 has nothing to do with the bun the CLI itself runs on.
 
@@ -319,8 +316,8 @@ It used to run from the repository root, because inside `common/` `bun check`
 meant *this package's own `check` script* — Bun runs a package script of that
 name in preference to the built-in, so it quietly ran models, stacks, CLIs and
 pack instead of type-checking. The aggregate is `check:all` now and nothing
-shadows the checker. On a Bun older than 1.4.3 it fails with "Script not found"
-rather than passing. `typescript` stays a dependency for editors; nothing in a
+shadows the checker. On any Bun but 1.5.0, `scripts/require-bun.ts` refuses the run
+before the checker starts. `typescript` stays a dependency for editors; nothing in a
 script runs `tsc`.
 
 ---

@@ -28,7 +28,9 @@ try {
     const value = trimmed.slice(eqIdx + 1).trim();
     if (!process.env[key]) process.env[key] = value;
   }
-} catch {}
+} catch {
+  // No .env.mastra: the process environment alone configures the server.
+}
 
 // AI_* vars take priority over the legacy LLAMA_* vars.
 // AI_* BASE_URL must be the full OpenAI-compatible base including /v1.
@@ -135,7 +137,7 @@ async function proxyToLlama(body: unknown): Promise<Response> {
   return res;
 }
 
-const server = Bun.serve({
+Bun.serve({
   port: PORT,
   // A completion from the local model can take far longer than Bun's 10-second default,
   // which would close the socket mid-answer. 255 is the most Bun allows.
@@ -284,7 +286,9 @@ Respond with ONLY a JSON object in this exact format:
               { headers: corsHeaders }
             );
           }
-        } catch {}
+        } catch {
+          // The reply's braces were not JSON; it is read as SQL below.
+        }
 
         // Fallback: treat the whole response as SQL
         return Response.json(

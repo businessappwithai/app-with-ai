@@ -40,7 +40,7 @@ const parser = new Parser();
 export function validateSQL(sql: string, dialect: string = "pg"): SQLValidationResult {
   const errors: SQLError[] = [];
   const warnings: SQLWarning[] = [];
-  let ast: unknown = null;
+  let ast: unknown;
   let formattedSQL: string | undefined;
 
   const parserDialect = dialectMap[dialect] || "postgresql";

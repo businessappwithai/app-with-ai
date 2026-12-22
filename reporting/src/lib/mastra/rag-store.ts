@@ -9,8 +9,8 @@
  * the pipeline still works, just with lower-quality similarity.
  */
 
+import type { DynamicKysely } from "@/lib/db/dynamic-database";
 import { sql } from "kysely";
-import type { Kysely } from "kysely";
 import { getConnection } from "@/lib/db/connection-manager";
 import type { DataSource } from "@/types/database";
 import { getLogger } from "@/lib/logging/logger";
@@ -83,6 +83,16 @@ function hashEmbed(text: string): number[] {
   return out;
 }
 
+/**
+ * The embedding model's vector for `text`, or null when the model cannot be reached. Unlike
+ * `generateEmbedding` this never substitutes the hashed stand-in, so what it returns can be
+ * compared with other model vectors and stored beside them.
+ */
+export async function generateModelEmbedding(text: string): Promise<number[] | null> {
+  const vec = await llamaEmbed(text);
+  return vec ? padOrTruncate(vec, EMBEDDING_DIM) : null;
+}
+
 export async function generateEmbedding(text: string): Promise<number[]> {
   if (_embeddingAvailable !== false) {
     const vec = await llamaEmbed(text);
@@ -118,7 +128,7 @@ export interface SimilarQuery {
 }
 
 export async function findSimilarQueries(
-  connection: Kysely<any>,
+  connection: DynamicKysely,
   dataSourceId: string,
   queryText: string,
   limit = 5
@@ -151,7 +161,10 @@ export async function findSimilarQueries(
         similarity: r.similarity,
       }));
   } catch (e) {
-    getLogger("nlquery").event("nlquery.rag.degraded", { what: "FindSimilarQueries failed", err: e });
+    getLogger("nlquery").event("nlquery.rag.degraded", {
+      what: "FindSimilarQueries failed",
+      err: e,
+    });
     return [];
   }
 }
@@ -164,11 +177,12 @@ export interface RelevantSchema {
   tableName: string;
   schemaText: string;
   sampleData: Record<string, unknown>[] | null;
-  similarity: number;
+  /** Cosine similarity to the question, or null for a table matched by name rather than scored. */
+  similarity: number | null;
 }
 
 export async function findRelevantSchema(
-  connection: Kysely<any>,
+  connection: DynamicKysely,
   dataSourceId: string,
   queryText: string,
   limit = 10
@@ -200,7 +214,10 @@ export async function findRelevantSchema(
         similarity: r.similarity,
       }));
   } catch (e) {
-    getLogger("nlquery").event("nlquery.rag.degraded", { what: "FindRelevantSchema failed", err: e });
+    getLogger("nlquery").event("nlquery.rag.degraded", {
+      what: "FindRelevantSchema failed",
+      err: e,
+    });
     return [];
   }
 }
@@ -210,7 +227,7 @@ export async function findRelevantSchema(
 // ---------------------------------------------------------------------------
 
 export async function storeQueryEmbedding(
-  connection: Kysely<any>,
+  connection: DynamicKysely,
   dataSourceId: string,
   naturalLanguageQuery: string,
   generatedSql: string,
@@ -251,7 +268,10 @@ export async function storeQueryEmbedding(
       `.execute(connection);
     }
   } catch (e) {
-    getLogger("nlquery").event("nlquery.rag.degraded", { what: "StoreQueryEmbedding failed", err: e });
+    getLogger("nlquery").event("nlquery.rag.degraded", {
+      what: "StoreQueryEmbedding failed",
+      err: e,
+    });
   }
 }
 
@@ -260,7 +280,7 @@ export async function storeQueryEmbedding(
 // ---------------------------------------------------------------------------
 
 export async function storeSchemaEmbeddings(
-  connection: Kysely<any>,
+  connection: DynamicKysely,
   dataSourceId: string,
   tables: { name: string; columns: { column_name: string; data_type: string }[] }[],
   sampleData: Record<string, Record<string, unknown>[]>
@@ -293,7 +313,10 @@ export async function storeSchemaEmbeddings(
           updated_at = NOW()
       `.execute(connection);
     } catch (e) {
-      getLogger("nlquery").event("nlquery.rag.degraded", { what: `StoreSchemaEmbeddings failed for ${table.name}`, err: e });
+      getLogger("nlquery").event("nlquery.rag.degraded", {
+        what: `StoreSchemaEmbeddings failed for ${table.name}`,
+        err: e,
+      });
     }
   }
 }

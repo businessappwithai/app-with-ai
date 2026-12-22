@@ -4,7 +4,7 @@ import { withApiHandler } from "@/lib/http/with-api-handler";
 import { sql as kyselySql } from "kysely";
 import { json } from "@/lib/server/response";
 import { decideQueryRun } from "@/lib/permissions/runnable-query";
-import type { ColumnDefinition, DataSource, ReportColorTheme } from "@/types/database";
+import type { ColumnDefinition, ReportColorTheme } from "@/types/database";
 
 async function getSession(request: Request) {
   const { auth } = await import("@/lib/auth/config");
@@ -216,7 +216,7 @@ export const Route = createFileRoute("/api/reports/$id/export")({
             );
           }
 
-          const connection = await getConnection(dataSource as unknown as DataSource);
+          const connection = await getConnection(dataSource);
 
           const maxExportRows = parseInt(process.env.EXPORT_PAGE_SIZE || "10000", 10);
           const sqlToRun = query.sql_content.replace(/;$/, "").trim();

@@ -139,7 +139,7 @@ bun --bun vite build          # production build
 bun run start                 # serve the production build on :3000 (PORT overrides)
 
 # Quality gate — the type-checker; there is no linter or formatter
-bun run typecheck             # bun check — Bun's own type checker (1.4.3+)
+bun run typecheck             # bun check — Bun's own type checker (Bun 1.5.0)
 bun run precommit             # the same  ← the gate
 bun run build:check           # typecheck + build
 
@@ -489,7 +489,8 @@ discovered under `./src/lib/jobs`).
 | `scheduled:refresh` | same | — |
 | `monitoring:evaluate` | same | `workers/monitoring-worker.ts` |
 
-- Enqueue through `src/lib/jobs/trigger-queue.ts`.
+- `src/lib/jobs/job-definition-runner.ts` starts `job_definitions` rows on their
+  schedule; nothing enqueues a task ad hoc.
 - `src/lib/jobs/worker-runner.ts` picks the backend: **Trigger.dev when
   `TRIGGER_API_URL` is set**, otherwise it starts the built-in on-premise cron
   runner (`src/lib/monitoring/monitoring-scheduler.ts`) — a pure-Bun interval

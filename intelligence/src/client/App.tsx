@@ -25,20 +25,31 @@ const LABELS: Record<string, string> = {
   run_report: "Running the report",
 };
 
-function parseResult(result: unknown): any {
-  if (typeof result !== "string") return result;
-  try {
-    return JSON.parse(result);
-  } catch {
-    return null;
+/** What the assistant's own tools answer, as far as these chips read it. */
+interface ToolResult {
+  available?: boolean;
+  opened?: Intent;
+  awaitingConfirmation?: boolean;
+  proposal?: { id: string; summary: string };
+}
+
+function parseResult(result: unknown): ToolResult | null {
+  let value = result;
+  if (typeof result === "string") {
+    try {
+      value = JSON.parse(result);
+    } catch {
+      return null;
+    }
   }
+  return value !== null && typeof value === "object" ? (value as ToolResult) : null;
 }
 
 /** The chip a completed "open" tool leaves in the conversation. Opens the page once, then offers it again. */
 function OpenedChip({ result }: { result: unknown }) {
   const workspace = useWorkspace();
   const parsed = parseResult(result);
-  const intent: Intent | null = parsed?.available === true ? parsed.opened : null;
+  const intent: Intent | null = parsed?.available === true ? (parsed.opened ?? null) : null;
   const done = useRef(false);
 
   useEffect(() => {
@@ -60,7 +71,7 @@ function OpenedChip({ result }: { result: unknown }) {
 function ProposalCard({ result }: { result: unknown }) {
   const parsed = parseResult(result);
   const proposal: { id: string; summary: string } | null = parsed?.awaitingConfirmation
-    ? parsed.proposal
+    ? (parsed.proposal ?? null)
     : null;
   const [outcome, setOutcome] = useState<Decision | null>(null);
   const [busy, setBusy] = useState(false);

@@ -29,7 +29,8 @@ export const Route = createFileRoute("/api/metadata/entities")({
           const url = new URL(request.url);
           const dataSourceId = url.searchParams.get("data_source_id");
           const includeHidden = url.searchParams.get("include_hidden") === "true";
-          const isActive = url.searchParams.get("is_active") !== "false";
+          const activeParam = url.searchParams.get("is_active");
+          const isActive = activeParam === null ? undefined : activeParam !== "false";
 
           if (!dataSourceId) {
             return json({ error: { message: "data_source_id is required" } }, { status: 400 });
@@ -38,6 +39,7 @@ export const Route = createFileRoute("/api/metadata/entities")({
           const result = await EntityService.list({
             data_source_id: dataSourceId,
             include_hidden: includeHidden,
+            is_active: isActive,
           });
 
           return json({

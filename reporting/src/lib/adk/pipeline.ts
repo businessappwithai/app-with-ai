@@ -18,7 +18,7 @@
 
 import { z } from "zod";
 import { getDb } from "@/lib/db/config";
-import { canAccessResource, getSecurityContext } from "@/lib/auth/rbac";
+import { canAccessResource } from "@/lib/auth/rbac";
 import { resolveRBACContext } from "@/lib/monitoring/rbac-workflow-context";
 import { classifyIntent } from "./intent-classifier";
 import { executeSchemaIntrospect } from "./tools/schema-introspect-tool";
@@ -26,7 +26,7 @@ import { executeSqlGenerate } from "./tools/sql-generate-tool";
 import { executeRulePersist } from "./tools/rule-persist-tool";
 import { logAudit } from "@/lib/security/audit";
 import { AUDIT_ACTIONS } from "@/types/actions";
-import type { ADKIntent, ADKPipelineResult, ADKPreview, ADKStoredIntent } from "@/types/adk";
+import type { ADKPipelineResult, ADKPreview, ADKStoredIntent } from "@/types/adk";
 import type { SecurityContext } from "@/lib/auth/rbac";
 import { getLogger } from "@/lib/logging/logger";
 
@@ -40,7 +40,7 @@ async function storeADKIntent(data: Omit<ADKStoredIntent, "id" | "created_at">):
   const db = getDb();
   const id = crypto.randomUUID();
   const now = isoNow();
-  await (db as any)
+  await db
     .insertInto("adk_intents")
     .values({
       id,
@@ -74,7 +74,7 @@ async function updateADKIntent(
   }
 ): Promise<void> {
   const db = getDb();
-  await (db as any).updateTable("adk_intents").set(updates).where("id", "=", id).execute();
+  await db.updateTable("adk_intents").set(updates).where("id", "=", id).execute();
 }
 
 // ─── Supervisor validation via Mastra HTTP ─────────────────────────────────────
@@ -102,10 +102,10 @@ const SupervisorResultSchema = z.object({
   monitoringRule: z.object({
     name: z.string(),
     description: z.string(),
-    threshold_operator: z.string(),
+    threshold_operator: z.enum(["gt", "gte", "lt", "lte", "eq", "neq", "between"]),
     threshold_value: z.number(),
     escalation_threshold_pct: z.number(),
-    alert_channels: z.array(z.string()),
+    alert_channels: z.array(z.enum(["email", "in_app", "webhook"])),
     notify_on_pass: z.boolean(),
     notify_on_no_data: z.boolean(),
   }),
@@ -168,9 +168,7 @@ export async function runADKPipeline(
 
   try {
     // ── Stage 1: Intent Classification ────────────────────────────────────────
-    const classifyStart = Date.now();
     const { intent, classificationMs } = await classifyIntent(nlRequest, userId, dataSourceId);
-    const stage1Ms = Date.now() - classifyStart;
 
     await logAudit({
       userId,
@@ -289,7 +287,10 @@ export async function runADKPipeline(
       );
     } catch (supervisorErr) {
       // Fallback: use the direct SQL generation tool if supervisor is unreachable
-      getLogger("nlquery").event("nlquery.pipeline.degraded", { what: "Mastra supervisor unreachable, falling back to direct SQL generation", err: supervisorErr });
+      getLogger("nlquery").event("nlquery.pipeline.degraded", {
+        what: "Mastra supervisor unreachable, falling back to direct SQL generation",
+        err: supervisorErr,
+      });
       const sqlResult = await executeSqlGenerate({
         nlQuestion: nlRequest,
         schemaText: truncatedSchema,
@@ -322,9 +323,7 @@ export async function runADKPipeline(
           threshold_value: intent.thresholdValue ?? 0,
           escalation_threshold_pct: 20,
           alert_channels: (intent.alertChannels ?? ["email", "in_app"]) as (
-            | "email"
-            | "in_app"
-            | "webhook"
+            "email" | "in_app" | "webhook"
           )[],
           notify_on_pass: false,
           notify_on_no_data: true,
@@ -406,12 +405,12 @@ export async function runADKPipeline(
       sql: supervisorResult.reportDefinition.sql,
       dataSourceId,
       metricColumn: supervisorResult.reportDefinition.metric_column,
-      thresholdOperator: supervisorResult.monitoringRule.threshold_operator as any,
+      thresholdOperator: supervisorResult.monitoringRule.threshold_operator,
       thresholdValue: supervisorResult.monitoringRule.threshold_value,
       escalationThresholdPct: supervisorResult.monitoringRule.escalation_threshold_pct,
       cronExpression: supervisorResult.schedule.cron_expression,
       timezone: supervisorResult.schedule.timezone,
-      alertChannels: supervisorResult.monitoringRule.alert_channels as any,
+      alertChannels: supervisorResult.monitoringRule.alert_channels,
       alertRecipients: [{ type: "user", id: userId }],
       notifyOnPass: supervisorResult.monitoringRule.notify_on_pass,
       notifyOnNoData: supervisorResult.monitoringRule.notify_on_no_data,

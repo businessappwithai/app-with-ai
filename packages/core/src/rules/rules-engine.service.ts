@@ -8,6 +8,7 @@
  * Week: 1
  */
 
+import type { Kysely } from "kysely";
 import { validateJDM } from "./jdm.schema";
 import { ruleCache } from "./rule-cache.service";
 import type {
@@ -39,6 +40,12 @@ interface RuleDefinitionRow {
   version: number;
 }
 
+/** The tables this service reads and writes: the rules, and one row per saved version of each. */
+type RuleTables = {
+  sys_rule_definitions: RuleDefinitionRow;
+  sys_rule_versions: RuleDefinitionRow & { rule_id: string };
+};
+
 /**
  * Rules Engine Service implementation
  */
@@ -46,7 +53,7 @@ export class RulesEngineService implements IRulesEngineService {
   /**
    * @param db - Database instance
    */
-  constructor(private db: any) {}
+  constructor(private db: Kysely<RuleTables>) {}
 
   /**
    * Evaluate a rule against evaluation context
@@ -169,7 +176,7 @@ export class RulesEngineService implements IRulesEngineService {
 
     // Query database for active rule
     const row = await this.db
-      .selectFrom("sys_rule_definitions" as any)
+      .selectFrom("sys_rule_definitions")
       .selectAll()
       .where("entity_name", "=", entityName)
       .where("trigger", "=", operation)
@@ -207,7 +214,7 @@ export class RulesEngineService implements IRulesEngineService {
     const now = new Date();
 
     const row = await this.db
-      .insertInto("sys_rule_definitions" as any)
+      .insertInto("sys_rule_definitions")
       .values({
         id: this.generateId(),
         entity_name: entityName,
@@ -246,7 +253,7 @@ export class RulesEngineService implements IRulesEngineService {
   async updateRule(ruleId: string, jdmContent: JDMContent): Promise<RuleDefinition> {
     // Get current rule to find version
     const current = await this.db
-      .selectFrom("sys_rule_definitions" as any)
+      .selectFrom("sys_rule_definitions")
       .selectAll()
       .where("id", "=", ruleId)
       .executeTakeFirst();
@@ -256,7 +263,7 @@ export class RulesEngineService implements IRulesEngineService {
     }
 
     const row = await this.db
-      .updateTable("sys_rule_definitions" as any)
+      .updateTable("sys_rule_definitions")
       .set({
         decision_model: jdmContent,
         updated_at: new Date().toISOString(),
@@ -283,13 +290,14 @@ export class RulesEngineService implements IRulesEngineService {
    * @returns Array of rule definitions from version history
    */
   async getRuleHistory(ruleId: string): Promise<RuleDefinition[]> {
-    const rows = (await this.db("sys_rule_versions")
-      .where({ rule_id: ruleId })
-      .orderBy("version", "desc")) as RuleDefinitionRow[] | any[];
+    const rows = await this.db
+      .selectFrom("sys_rule_versions")
+      .selectAll()
+      .where("rule_id", "=", ruleId)
+      .orderBy("version", "desc")
+      .execute();
 
-    return (rows as RuleDefinitionRow[]).map((row: RuleDefinitionRow) =>
-      this.mapVersionRowToDefinition(row)
-    );
+    return rows.map((row) => this.mapVersionRowToDefinition(row));
   }
 
   /**
@@ -316,17 +324,19 @@ export class RulesEngineService implements IRulesEngineService {
     const offset = (page - 1) * limit;
 
     // Build base query
-    let countQuery = this.db.selectFrom("sys_rule_definitions" as any).selectAll();
-    let selectQuery = this.db.selectFrom("sys_rule_definitions" as any).selectAll();
+    let countQuery = this.db
+      .selectFrom("sys_rule_definitions")
+      .select((eb) => eb.fn.countAll<string>().as("count"));
+    let selectQuery = this.db.selectFrom("sys_rule_definitions").selectAll();
 
     if (entityName) {
       countQuery = countQuery.where("entity_name", "=", entityName);
       selectQuery = selectQuery.where("entity_name", "=", entityName);
     }
 
-    // Get total count
-    const countResult = await countQuery.execute();
-    const total = countResult.length;
+    // Get total count (Postgres answers count(*) as a bigint, which pg reads as text)
+    const countResult = await countQuery.executeTakeFirst();
+    const total = Number(countResult?.count ?? 0);
 
     // Get paginated results
     const rows = await selectQuery
@@ -336,7 +346,7 @@ export class RulesEngineService implements IRulesEngineService {
       .execute();
 
     return {
-      rules: rows.map((row: any) => this.mapRowToDefinition(row)),
+      rules: rows.map((row) => this.mapRowToDefinition(row)),
       total,
       page,
       limit,

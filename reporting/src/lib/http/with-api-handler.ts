@@ -25,7 +25,11 @@
 import { categoryForStatus, classify } from "@/lib/errors/app-error";
 import { getLogger } from "@/lib/logging/logger";
 import { ERROR_CATEGORIES } from "@/lib/logging/log-spec";
-import { acceptRequestId, type RequestContext, runWithRequestContext } from "@/lib/logging/request-context";
+import {
+  acceptRequestId,
+  type RequestContext,
+  runWithRequestContext,
+} from "@/lib/logging/request-context";
 import { parseTraceparent } from "@/lib/logging/trace-context";
 import { initTracing, startServerSpan, tracingEnabled } from "@/lib/telemetry/tracing";
 import { json } from "@/lib/server/response";
@@ -38,7 +42,10 @@ type Handler<C extends { request: Request }> = (context: C) => Promise<Response>
 async function codeOf(response: Response): Promise<string | null> {
   try {
     if (!response.headers.get("content-type")?.includes("application/json")) return null;
-    const body = (await response.clone().json()) as { error?: { code?: unknown } | string; code?: unknown };
+    const body = (await response.clone().json()) as {
+      error?: { code?: unknown } | string;
+      code?: unknown;
+    };
     const code = typeof body.error === "object" ? body.error?.code : (body.code ?? body.error);
     return typeof code === "string" ? code : null;
   } catch {
@@ -61,13 +68,12 @@ function withRequestId(response: Response, requestId: string): Response {
 /**
  * `C` is the context TanStack passes a handler: `{ request, params, … }`. It cannot be inferred
  * from where the handler is placed (the handlers option is a union), so a handler that reads
- * `params` would be typed as if it had none. Defaulting to `any` leaves `params` available;
- * a route that wants it typed annotates its own parameter.
+ * `params` would be typed as if it had none. The default therefore carries the path's segments
+ * by name; a route that wants a narrower context annotates its own parameter.
  */
-export function withApiHandler<C extends { request: Request } = any>(
-  route: string,
-  handler: Handler<C>
-): (context: C) => Promise<Response> {
+export function withApiHandler<
+  C extends { request: Request } = { request: Request; params: { [segment: string]: string } },
+>(route: string, handler: Handler<C>): (context: C) => Promise<Response> {
   return async (context) => {
     const { request } = context;
     const requestId = acceptRequestId(request.headers.get("x-request-id"));

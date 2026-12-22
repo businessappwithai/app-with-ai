@@ -56,13 +56,23 @@ else
     exit 1
 fi
 
-# Check Bun version (exactly 1.5.0, and no other)
-REQUIRED_BUN_VERSION="1.5.0"
+# Check Bun version (exactly the pin in .bun-version, 1.5.0, and no other)
+REQUIRED_BUN_VERSION="$(tr -d '[:space:]' < "$(dirname "$0")/../../.bun-version")"
+if [ "$BUN_VERSION" != "$REQUIRED_BUN_VERSION" ]; then
+    # `bun upgrade` moves this Bun to the latest stable release in place. It takes no
+    # version, so it reaches the pin only while the pin is the latest stable; the
+    # result is checked, and the exact-version installer is the remedy otherwise.
+    print_info "Bun $BUN_VERSION is not $REQUIRED_BUN_VERSION; running bun upgrade"
+    bun upgrade || true
+    hash -r
+    BUN_VERSION=$(bun --version)
+fi
 if [ "$BUN_VERSION" = "$REQUIRED_BUN_VERSION" ]; then
     print_success "Bun version is $REQUIRED_BUN_VERSION"
 else
-    print_warning "Bun $BUN_VERSION is not $REQUIRED_BUN_VERSION, the only version this project uses"
+    print_error "Bun $BUN_VERSION is not $REQUIRED_BUN_VERSION, the only version this project uses"
     print_info "Install it: curl -fsSL https://bun.sh/install | bash -s bun-v$REQUIRED_BUN_VERSION"
+    exit 1
 fi
 
 # Check for Node.js (optional, but good to have)

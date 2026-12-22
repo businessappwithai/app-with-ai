@@ -27,7 +27,10 @@ import {
   recordOutcome,
   remove,
   signedInAs,
-  type Rec,
+  type Listing,
+  type StoredRecord,
+  type TransitionListing,
+  type WorkflowDefinitionRow,
 } from "./api";
 import { entityOf, machineOf, statesOf } from "./columns";
 import { codeOf } from "./rule-runner";
@@ -38,7 +41,7 @@ const sorted = (keys: string[]) => [...keys].sort();
 
 /** A flow an earlier, interrupted run left on the table would refuse this one: remove it. */
 export async function clearStaleFlows(table: string): Promise<void> {
-  const listed = await admin().get(
+  const listed = await admin().get<Listing<WorkflowDefinitionRow>>(
     `/workflow-definitions?kind=state&entityName=${table}&limit=200`,
     {
       allowFailure: true,
@@ -63,7 +66,7 @@ export async function expectModelFlow(table: string): Promise<void> {
 }
 
 /** A new record of the table, in the flow's first state. */
-async function freshRecord(flow: FlowScenario): Promise<Rec> {
+async function freshRecord(flow: FlowScenario): Promise<StoredRecord> {
   const field = machineOf(flow.table).statusField;
   for (let attempt = 0; attempt < 3; attempt++) {
     const record = await createRecord(flow.table);
@@ -87,7 +90,7 @@ async function walk(flow: FlowScenario, by: "event" | "to", moves: FlowEdge[]): 
   const field = machineOf(flow.table).statusField;
   const record = await freshRecord(flow);
   // A first state called DRAFT keeps the draft phase; any other is active. Never final or error.
-  expect(["active", "draft"]).toContain(record.doc_status);
+  expect(["active", "draft"]).toContain(record.doc_status ?? "");
   const states = statesOf(machineOf(flow.table));
   let version = Number(record.version);
 
@@ -171,8 +174,7 @@ async function exerciseGrant(flow: FlowScenario, definitionId: string): Promise<
   expect(allowed.status, explain(allowed)).toBe(200);
   expect(allowed.data[machineOf(flow.table).statusField]).toBe(first.to);
   return (
-    `${grant.granted} pressed ${first.event}; ` +
-    `${grant.denied} refused 403 TRANSITION_FORBIDDEN`
+    `${grant.granted} pressed ${first.event}; ` + `${grant.denied} refused 403 TRANSITION_FORBIDDEN`
   );
 }
 
@@ -191,11 +193,10 @@ export async function runFlowScenario(flow: FlowScenario): Promise<void> {
     expect(sorted(lifecycle!.edges.map((e) => `${edgeKey(e)}:${e.event}`))).toEqual(
       sorted(flow.edges.map((e) => `${edgeKey(e)}:${e.event}`))
     );
-    const transitions = await admin().get(`/workflows/transitions?table=${flow.table}`);
-    const listed = (transitions.data?.byTable?.[flow.table] ?? []) as Array<{
-      from: string;
-      to: string;
-    }>;
+    const transitions = await admin().get<TransitionListing>(
+      `/workflows/transitions?table=${flow.table}`
+    );
+    const listed = transitions.data?.byTable?.[flow.table] ?? [];
     expect(sorted(listed.map(edgeKey))).toEqual(sorted(flow.edges.map(edgeKey)));
 
     const walked: string[] = [];

@@ -132,7 +132,10 @@ export async function executeNlQueryPipeline(
         details: { blocked: "not_read_only", source: "nl-query", sql: generatedSql.slice(0, 500) },
       });
     } catch (auditError) {
-      getLogger("nlquery").event("nlquery.pipeline.failed", { what: "Failed to audit-log a refused statement", err: auditError });
+      getLogger("nlquery").event("nlquery.pipeline.failed", {
+        what: "Failed to audit-log a refused statement",
+        err: auditError,
+      });
     }
     return {
       naturalLanguageQuery,
@@ -155,28 +158,32 @@ export async function executeNlQueryPipeline(
   // Log the query attempt
   const db = getDb();
   const historyId = crypto.randomUUID();
-  await (db as any).insertInto("nl_query_history").values({
-    id: historyId,
-    data_source_id: dataSource.id,
-    user_id: userId,
-    natural_language_query: naturalLanguageQuery,
-    generated_sql: generatedSql,
-    parsed_entities: JSON.stringify(entities),
-    access_check_result: allGranted ? "granted" : "denied",
-    access_check_details: JSON.stringify(accessResults),
-    created_at: new Date().toISOString(),
-  });
+  await db
+    .insertInto("nl_query_history")
+    .values({
+      id: historyId,
+      data_source_id: dataSource.id,
+      user_id: userId,
+      natural_language_query: naturalLanguageQuery,
+      generated_sql: generatedSql,
+      parsed_entities: JSON.stringify(entities),
+      access_check_result: allGranted ? "granted" : "denied",
+      access_check_details: JSON.stringify(accessResults),
+      created_at: new Date().toISOString(),
+    })
+    .execute();
 
   if (!allGranted) {
     const deniedList = deniedEntities.join(", ");
 
     // Update history with denial
-    await (db as any)
+    await db
       .updateTable("nl_query_history")
       .where("id", "=", historyId)
       .set({
         error_message: `Access denied to entities: ${deniedList}`,
-      });
+      })
+      .execute();
 
     return {
       naturalLanguageQuery,
@@ -223,19 +230,23 @@ export async function executeNlQueryPipeline(
         },
       });
     } catch (auditError) {
-      getLogger("nlquery").event("nlquery.pipeline.failed", { what: "Failed to audit-log an execution", err: auditError });
+      getLogger("nlquery").event("nlquery.pipeline.failed", {
+        what: "Failed to audit-log an execution",
+        err: auditError,
+      });
     }
 
     const columns = resultRows.length > 0 ? Object.keys(resultRows[0]) : [];
 
     // Update history with success
-    await (db as any)
+    await db
       .updateTable("nl_query_history")
       .where("id", "=", historyId)
       .set({
         execution_result: JSON.stringify({ rowCount: resultRows.length, columns }),
         execution_time_ms: executionTimeMs,
-      });
+      })
+      .execute();
 
     return {
       naturalLanguageQuery,
@@ -254,14 +265,15 @@ export async function executeNlQueryPipeline(
     const errorMessage = error instanceof Error ? error.message : String(error);
 
     // Update history with error
-    await (db as any)
+    await db
       .updateTable("nl_query_history")
       .where("id", "=", historyId)
       .set({
         access_check_result: "error",
         error_message: errorMessage,
         execution_time_ms: Date.now() - startTime,
-      });
+      })
+      .execute();
 
     return {
       naturalLanguageQuery,

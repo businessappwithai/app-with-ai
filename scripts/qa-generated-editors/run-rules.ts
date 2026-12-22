@@ -4,7 +4,16 @@
  * delete. A failure names the rule, the case and what was seen.
  */
 
-import { Session } from "./client";
+import {
+  type BusRecord,
+  errorsOf,
+  type Listing,
+  type Refusal,
+  type RuleRow,
+  rowsOf,
+  Session,
+} from "./client";
+import type { Graph } from "./graph";
 import { make, unique } from "./records";
 import { type Case, RULES, type RuleSpec, withMarker } from "./rules-catalog";
 
@@ -25,6 +34,15 @@ const ok = () => {
   checks++;
 };
 
+/** One write a case makes, and what the application answered. */
+interface WriteResult {
+  status: number;
+  body: unknown;
+  id?: string;
+  /** The record the write needed could not be made first. */
+  seedFailed?: boolean;
+}
+
 /** What a simulation says the record would meet: refusals, changes, or nothing. */
 function judge(result: unknown): { blocks: string[]; transforms: Record<string, unknown> } {
   const rows = Array.isArray(result)
@@ -34,13 +52,13 @@ function judge(result: unknown): { blocks: string[]; transforms: Record<string, 
       : [];
   const blocks: string[] = [];
   const transforms: Record<string, unknown> = {};
-  for (const row of rows as Array<Record<string, any>>) {
+  for (const row of rows as Array<Record<string, unknown>>) {
     if (row.action === "validation-error" || row.action === "prevent")
       blocks.push(String(row.message ?? ""));
     if (row.action === "transform") {
       if (row.transformData && typeof row.transformData === "object")
         Object.assign(transforms, row.transformData);
-      else if (row.field) transforms[row.field] = row.value;
+      else if (typeof row.field === "string" && row.field) transforms[row.field] = row.value;
     }
   }
   return { blocks, transforms };
@@ -56,11 +74,14 @@ async function exercise(spec: RuleSpec) {
   for (const c of spec.cases) {
     const record = withMarker(c.record, marker);
     const merged = c.changes ? { ...record, ...withMarker(c.changes, marker) } : record;
-    const sim = await session.post("/rules/simulate", {
-      jdmContent: graph,
-      testData: merged,
-      entityName: spec.entity,
-    });
+    const sim = await session.post<({ ok?: boolean; result?: unknown } & Refusal) | null>(
+      "/rules/simulate",
+      {
+        jdmContent: graph,
+        testData: merged,
+        entityName: spec.entity,
+      }
+    );
     if (!sim.body?.ok) {
       fail(label, `simulate: ${c.label}`, JSON.stringify(sim.body).slice(0, 300));
       continue;
@@ -95,7 +116,7 @@ async function exercise(spec: RuleSpec) {
 
   // 2. Save it, as the editor's Save does.
   const ruleName = `${spec.id} ${spec.title} ${marker}`;
-  const created = await session.post("/rules", {
+  const created = await session.post<RuleRow & Refusal>("/rules", {
     entityName: spec.entity,
     ruleName,
     operation: spec.operation,
@@ -106,10 +127,10 @@ async function exercise(spec: RuleSpec) {
     return;
   }
   ok();
-  const id: string = created.body.id;
+  const id = created.body.id;
 
   // 3. Open it again: what comes back is what was saved.
-  const read = await session.get(`/rules/${id}`);
+  const read = await session.get<RuleRow | null>(`/rules/${id}`);
   const stored =
     typeof read.body?.jdmContent === "string"
       ? JSON.parse(read.body.jdmContent)
@@ -117,11 +138,8 @@ async function exercise(spec: RuleSpec) {
   if (read.status !== 200 || JSON.stringify(stored) !== JSON.stringify(graph)) {
     fail(label, "read back", `status ${read.status}; stored graph differs from the one saved`);
   } else ok();
-  const listed = await session.get(`/rules?limit=500`);
-  const rows = Array.isArray(listed.body)
-    ? listed.body
-    : (listed.body?.items ?? listed.body?.rules ?? []);
-  if (!rows.some((r: any) => r.id === id))
+  const listed = await session.get<Listing<RuleRow>>(`/rules?limit=500`);
+  if (!rowsOf(listed.body).some((r) => r.id === id))
     fail(label, "list", "the saved rule is not in the rules list");
   else ok();
 
@@ -131,7 +149,7 @@ async function exercise(spec: RuleSpec) {
   const tidy = async () => {
     for (const recordId of made.splice(0)) await session.del(`/bus/${spec.entity}/${recordId}`);
   };
-  const write = async (c: Case) => {
+  const write = async (c: Case): Promise<WriteResult> => {
     await tidy();
     const record = withMarker(c.record, marker);
     if (spec.operation === "CREATE") {
@@ -159,7 +177,7 @@ async function exercise(spec: RuleSpec) {
 
   for (const c of spec.cases) {
     const res = await write(c);
-    if ((res as any).seedFailed) {
+    if (res.seedFailed) {
       fail(
         label,
         `write: ${c.label}`,
@@ -168,7 +186,7 @@ async function exercise(spec: RuleSpec) {
       continue;
     }
     if (c.expect === "blocks") {
-      const errors: string[] = res.body?.errors ?? [];
+      const errors = errorsOf(res.body);
       if (res.status < 400)
         fail(label, `write: ${c.label}`, `expected a refusal, got ${res.status}`);
       else {
@@ -190,7 +208,7 @@ async function exercise(spec: RuleSpec) {
           `expected success, got ${res.status} ${JSON.stringify(res.body).slice(0, 250)}`
         );
       else if (c.expect === "transforms" && res.id) {
-        const back = await session.get(`/bus/${spec.entity}/${res.id}`);
+        const back = await session.get<BusRecord | null>(`/bus/${spec.entity}/${res.id}`);
         if (back.body?.[c.becomes!.field] !== c.becomes!.value) {
           fail(
             label,
@@ -203,9 +221,9 @@ async function exercise(spec: RuleSpec) {
   }
 
   /** Whether this very rule refused the write: its message is among the errors, or — with none named — the write failed. */
-  const refusedByRule = (res: { status: number; body: any }, c: Case) =>
+  const refusedByRule = (res: WriteResult, c: Case) =>
     c.messages?.length
-      ? (res.body?.errors ?? []).some((e: string) => c.messages!.includes(e))
+      ? errorsOf(res.body).some((e) => c.messages!.includes(e))
       : res.status >= 400;
 
   // 5. Switch it off: a refusal stops refusing. Switch it on: it refuses again.
@@ -233,19 +251,19 @@ async function exercise(spec: RuleSpec) {
   await tidy();
 
   // 6. Edit it: save the graph again with its name changed, as Save does after an edit.
-  const edited = JSON.parse(JSON.stringify(graph));
-  const first = edited.nodes.find((n: any) => n.type !== "inputNode" && n.type !== "outputNode");
+  const edited: Graph = structuredClone(graph);
+  const first = edited.nodes.find((n) => n.type !== "inputNode" && n.type !== "outputNode");
   if (first) first.name = `${first.name} (edited)`;
   const saved = await session.put(`/rules/${id}`, { jdmContent: JSON.stringify(edited) });
   if (saved.status !== 200)
     fail(label, "update", `${saved.status} ${JSON.stringify(saved.body).slice(0, 250)}`);
   else {
-    const back = await session.get(`/rules/${id}`);
+    const back = await session.get<RuleRow | null>(`/rules/${id}`);
     const text =
       typeof back.body?.jdmContent === "string"
         ? back.body.jdmContent
         : JSON.stringify(back.body?.jdmContent);
-    if (!text.includes("(edited)") || back.body?.version < 2)
+    if (!text.includes("(edited)") || (back.body?.version ?? 0) < 2)
       fail(label, "update", "the edit did not come back, or the version did not move");
     else ok();
     if (blocker) {
@@ -265,7 +283,7 @@ async function exercise(spec: RuleSpec) {
   if (gone.status !== 200)
     fail(label, "delete", `${gone.status} ${JSON.stringify(gone.body).slice(0, 200)}`);
   else {
-    const after = await session.get(`/rules/${id}`);
+    const after = await session.get<RuleRow | null>(`/rules/${id}`);
     if (after.status !== 200 || after.body?.isActive !== false)
       fail(
         label,

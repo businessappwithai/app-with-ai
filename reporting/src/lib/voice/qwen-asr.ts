@@ -15,16 +15,3 @@ export async function transcribeAudio(audioBlob: Blob): Promise<string> {
 
   return response.text;
 }
-
-export async function transcribeAudioStream(
-  audioChunks: AsyncIterable<Uint8Array>
-): Promise<string> {
-  // Accumulate chunks into a single blob
-  const chunks: Uint8Array[] = [];
-  for await (const chunk of audioChunks) {
-    chunks.push(chunk);
-  }
-
-  const blob = new Blob(chunks as BlobPart[], { type: "audio/wav" });
-  return transcribeAudio(blob);
-}

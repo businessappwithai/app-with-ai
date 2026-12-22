@@ -102,7 +102,7 @@ async function call(path: string, init: RequestInit = {}): Promise<Response> {
   return fetch(`${base}${path}`, { ...init, headers, redirect: "manual" });
 }
 
-async function jsonOf(res: Response): Promise<any> {
+async function jsonOf(res: Response): Promise<unknown> {
   const text = await res.text();
   try {
     return JSON.parse(text);
@@ -122,18 +122,43 @@ async function signIn() {
   if (!cookie) throw new Error("sign-in returned no cookie");
 }
 
+/** What the simulator needs of a listed or created record. */
+interface Named {
+  id: string;
+  name: string;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function isNamed(value: unknown): value is Named {
+  return isRecord(value) && typeof value.id === "string" && typeof value.name === "string";
+}
+
 /** Pull a list out of whichever envelope an endpoint uses. */
-function listOf(body: any): any[] {
+function listOf(body: unknown): Named[] {
+  if (!isRecord(body)) return [];
+  const data = body.data;
   const candidates = [
-    body?.data?.items,
-    body?.items,
-    body?.data,
-    body?.dataSources,
-    body?.queries,
-    body?.reports,
+    isRecord(data) ? data.items : undefined,
+    body.items,
+    data,
+    body.dataSources,
+    body.queries,
+    body.reports,
   ];
-  for (const c of candidates) if (Array.isArray(c)) return c;
+  for (const c of candidates) if (Array.isArray(c)) return c.filter(isNamed);
   return [];
+}
+
+/** The id of a created record, from whichever envelope the endpoint answered in. */
+function createdIdOf(body: unknown): string | undefined {
+  if (!isRecord(body)) return undefined;
+  for (const candidate of [body.item, body.data, body]) {
+    if (isRecord(candidate) && typeof candidate.id === "string") return candidate.id;
+  }
+  return undefined;
 }
 
 async function ensureDataSource(): Promise<string> {
@@ -158,7 +183,7 @@ async function ensureDataSource(): Promise<string> {
     }),
   });
   const body = await jsonOf(res);
-  const id = body?.item?.id ?? body?.data?.id ?? body?.id;
+  const id = createdIdOf(body);
   if (!id) throw new Error(`data source create failed: ${res.status} ${JSON.stringify(body)}`);
   return id;
 }
@@ -173,32 +198,32 @@ async function ensureReports(dataSourceId: string): Promise<{ id: string; name: 
   const out: { id: string; name: string }[] = [];
   for (const r of REPORTS) {
     const qName = `${PREFIX}${r.name}`;
-    let q = queries.find((x) => x.name === qName);
-    if (!q) {
+    let queryId = queries.find((x) => x.name === qName)?.id;
+    if (!queryId) {
       const res = await call("/api/queries", {
         method: "POST",
         body: JSON.stringify({ name: qName, dataSourceId, sqlContent: r.sql }),
       });
       const body = await jsonOf(res);
-      q = body?.data ?? body?.item ?? body;
-      if (!q?.id) throw new Error(`query create failed: ${res.status} ${JSON.stringify(body)}`);
+      queryId = createdIdOf(body);
+      if (!queryId) throw new Error(`query create failed: ${res.status} ${JSON.stringify(body)}`);
     }
-    let rep = reports.find((x) => x.name === qName);
-    if (!rep) {
+    let reportId = reports.find((x) => x.name === qName)?.id;
+    if (!reportId) {
       const res = await call("/api/reports", {
         method: "POST",
         body: JSON.stringify({
           name: qName,
           description: `Simulator report: ${r.name}`,
-          savedQueryId: q.id,
+          savedQueryId: queryId,
           exportFormats: ["csv", "xlsx", "pdf"],
         }),
       });
       const body = await jsonOf(res);
-      rep = body?.data ?? body?.item ?? body;
-      if (!rep?.id) throw new Error(`report create failed: ${res.status} ${JSON.stringify(body)}`);
+      reportId = createdIdOf(body);
+      if (!reportId) throw new Error(`report create failed: ${res.status} ${JSON.stringify(body)}`);
     }
-    out.push({ id: rep.id, name: r.name });
+    out.push({ id: reportId, name: r.name });
   }
   return out;
 }
@@ -309,7 +334,7 @@ function pct(sorted: number[], p: number) {
 function summarise(results: RunResult[], wallMs: number) {
   const ok = results.filter((r) => r.status >= 200 && r.status < 300 && !r.error);
   const ms = ok.map((r) => r.ms).sort((a, b) => a - b);
-  const byKind: Record<string, any> = {};
+  const byKind: Record<string, { n: number; mean: number; p50: number; p95: number }> = {};
   for (const k of ["data", "csv", "xlsx", "pdf"] as Kind[]) {
     const s = ok
       .filter((r) => r.kind === k)

@@ -77,13 +77,28 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const vars: Record<string, string> = {};
 const fill = (text: string) => text.replace(/\$(LAST|VERSION)\b/g, (_, k: string) => vars[k] ?? "");
 
+/** A JSON object of an answer, or undefined when the value is not one. */
+function objectOf(value: unknown): Record<string, unknown> | undefined {
+  return value && typeof value === "object" && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : undefined;
+}
+
+/** The list an answer carries: the answer itself, or the first of `keys` that holds one. */
+function listIn(json: unknown, ...keys: string[]): unknown[] | undefined {
+  if (Array.isArray(json)) return json;
+  const body = objectOf(json);
+  for (const key of keys) if (Array.isArray(body?.[key])) return body[key] as unknown[];
+  return undefined;
+}
+
 async function call(
   label: string,
   method: string,
   path: string,
   body?: string,
   ifMatch = false
-): Promise<Call & { json?: any }> {
+): Promise<Call & { json?: unknown }> {
   await sleep(gapMs);
   const start = Date.now();
   const res = await fetch(`${base}${path}`, {
@@ -99,13 +114,14 @@ async function call(
   const text = await res.text();
   const end = Date.now();
   let rows: number | undefined;
-  let json: any;
+  let json: unknown;
   try {
     json = JSON.parse(text);
-    const list = Array.isArray(json) ? json : (json?.data ?? json?.items ?? json?.rows);
-    if (Array.isArray(list)) rows = list.length;
-    const record = json?.data && !Array.isArray(json.data) ? json.data : json;
-    if (method === "POST" && res.ok && record?.id && !/\/transition$/.test(path)) vars.LAST = String(record.id);
+    const list = listIn(json, "data", "items", "rows");
+    if (list) rows = list.length;
+    const record = objectOf(objectOf(json)?.data) ?? objectOf(json);
+    if (method === "POST" && res.ok && record?.id && !/\/transition$/.test(path))
+      vars.LAST = String(record.id);
     if (res.ok && record?.version !== undefined) vars.VERSION = String(record.version);
   } catch {
     // not JSON
@@ -142,12 +158,17 @@ for (const line of lines) {
     const target = fill(path);
     const current = await call("(read)", "GET", target);
     const actions = await call("(actions)", "GET", `${target}/actions`);
-    const list = Array.isArray(actions.json) ? actions.json : (actions.json?.data ?? actions.json?.actions ?? []);
-    const first = list[0];
+    const first = objectOf(listIn(actions.json, "data", "actions")?.[0]);
     if (current.json && first) {
       const event = first.event ?? first.name ?? first.id;
       calls.push(
-        await call(`TRANSITION ${path} (${event})`, "POST", `${target}/transition`, JSON.stringify({ event }), true)
+        await call(
+          `TRANSITION ${path} (${event})`,
+          "POST",
+          `${target}/transition`,
+          JSON.stringify({ event }),
+          true
+        )
       );
     } else console.error(`  no action to press on ${target}`);
   } else {
@@ -163,7 +184,9 @@ const statements = readStatements(logFile).filter((s) => s.app === app);
 // Allow for clock skew between this process and the server's log by a few ms.
 const SKEW = 5;
 const inWindow = (c: Call) =>
-  statements.filter((s) => s.at >= c.start - SKEW && s.at <= c.end + SKEW && !CONTROL.test(s.shape));
+  statements.filter(
+    (s) => s.at >= c.start - SKEW && s.at <= c.end + SKEW && !CONTROL.test(s.shape)
+  );
 
 interface Profile {
   label: string;
@@ -206,12 +229,19 @@ const out = opt("out", "");
 if (out) writeFileSync(out, JSON.stringify({ base, app, profiles, scaleResults }, null, 2));
 
 const md: string[] = [];
-md.push("| Request | Status | Rows | ms | Queries | Repeated shapes |", "|---|---|---|---|---|---|");
+md.push(
+  "| Request | Status | Rows | ms | Queries | Repeated shapes |",
+  "|---|---|---|---|---|---|"
+);
 for (const p of profiles) {
   const rep = p.repeated.map((r) => `${r.count}× \`${r.shape.slice(0, 90)}\``).join("<br>") || "—";
   md.push(`| \`${p.label}\` | ${p.status} | ${p.rows ?? ""} | ${p.ms} | ${p.queries} | ${rep} |`);
 }
-md.push("", "| List | Small page (rows → queries) | Large page (rows → queries) | Grows with rows? |", "|---|---|---|---|");
+md.push(
+  "",
+  "| List | Small page (rows → queries) | Large page (rows → queries) | Grows with rows? |",
+  "|---|---|---|---|"
+);
 for (const s of scaleResults) {
   md.push(
     `| \`${s.path}\` | ${s.small.rows} → ${s.small.queries} | ${s.large.rows} → ${s.large.queries} | ${s.nPlusOne ? "**yes — N+1**" : "no"} |`

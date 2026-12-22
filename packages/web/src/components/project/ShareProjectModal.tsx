@@ -1,6 +1,6 @@
 import { AlertCircle, Loader2, Shield, Trash2, X } from "lucide-react";
 import type React from "react";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 interface Member {
   id: string;
@@ -25,13 +25,7 @@ export function ShareProjectModal({ projectId, isOpen, onClose }: ShareProjectMo
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
-  useEffect(() => {
-    if (isOpen) {
-      loadMembers();
-    }
-  }, [isOpen, projectId]);
-
-  const loadMembers = async () => {
+  const loadMembers = useCallback(async () => {
     try {
       setIsLoading(true);
       const res = await fetch(`/api/projects/${projectId}/members`);
@@ -46,7 +40,13 @@ export function ShareProjectModal({ projectId, isOpen, onClose }: ShareProjectMo
     } finally {
       setIsLoading(false);
     }
-  };
+  }, [projectId]);
+
+  useEffect(() => {
+    if (isOpen) {
+      loadMembers();
+    }
+  }, [isOpen, loadMembers]);
 
   const handleAddMember = async (e: React.FormEvent) => {
     e.preventDefault();

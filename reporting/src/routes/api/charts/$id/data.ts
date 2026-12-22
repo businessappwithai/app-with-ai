@@ -3,11 +3,8 @@ import { serverFailure } from "@/lib/errors/app-error";
 import { withApiHandler } from "@/lib/http/with-api-handler";
 import { sql as kyselySql } from "kysely";
 import { json } from "@/lib/server/response";
-import {
-  refuseWithoutPermission,
-} from "@/lib/permissions/resource-guard";
+import { refuseWithoutPermission } from "@/lib/permissions/resource-guard";
 import { decideQueryRun } from "@/lib/permissions/runnable-query";
-import type { DataSource } from "@/types/database";
 
 async function getSession(request: Request) {
   const { auth } = await import("@/lib/auth/config");
@@ -100,7 +97,7 @@ export const Route = createFileRoute("/api/charts/$id/data")({
           }
 
           const { getConnection } = await import("@/lib/db/connection-manager");
-          const connection = await getConnection(dataSource as unknown as DataSource);
+          const connection = await getConnection(dataSource);
 
           const url = new URL(request.url);
           const pageSize = parseInt(url.searchParams.get("pageSize") || "1000");

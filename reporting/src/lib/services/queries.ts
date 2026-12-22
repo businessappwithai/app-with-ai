@@ -21,7 +21,7 @@ import { assertPermission } from "@/lib/permissions/resource-guard";
 import { isReadOnlyQuery } from "@/lib/sql/validator";
 import { AUDIT_ACTIONS } from "@/types/actions";
 import { LOG_COMPONENTS } from "@/types/components";
-import type { DataSource, User } from "@/types/database";
+import type { User } from "@/types/database";
 import { audit, type PageRequest, type ServiceCall } from "./service-call";
 
 export type SavedQueryRow = Selectable<SavedQueriesTable>;
@@ -258,7 +258,7 @@ export async function runSavedQuery(call: ServiceCall, id: string): Promise<Save
   }
 
   const { getConnection } = await import("@/lib/db/connection-manager");
-  const connection = await getConnection(dataSource as unknown as DataSource);
+  const connection = await getConnection(dataSource);
   const statement = query.sql_content.trim().replace(/;$/, "");
   const sqlToRun = /\bLIMIT\s+\d+/i.test(statement)
     ? statement

@@ -49,6 +49,7 @@ function MonacoEditorSkeleton({ height }: { height?: string | number }) {
 }
 
 export function MonacoSQLEditorWrapper(props: MonacoSQLEditorProps) {
+  const { onExecute, onChange } = props;
   const { theme } = useTheme();
   const editorRef = useRef<editor.IStandaloneCodeEditor | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -57,7 +58,6 @@ export function MonacoSQLEditorWrapper(props: MonacoSQLEditorProps) {
 
   const handleEditorMount: OnMount = useCallback(
     (editor: editor.IStandaloneCodeEditor, monaco) => {
-
       editorRef.current = editor;
 
       // Force editor to be fully editable
@@ -73,35 +73,24 @@ export function MonacoSQLEditorWrapper(props: MonacoSQLEditorProps) {
 
       // Add execute shortcut
       editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter, () => {
-        props.onExecute?.();
+        onExecute?.();
       });
 
       // Add format shortcut
       editor.addCommand(monaco.KeyMod.Shift | monaco.KeyMod.Alt | monaco.KeyCode.KeyF, () => {
         editor.getAction("editor.action.formatDocument")?.run();
       });
-
-      // Monitor paste events from Monaco
-      editor.onDidPaste((_event) => {
-      });
-
-      // Monitor all content changes
-      editor.onDidChangeModelContent((e) => {
-        if (e.changes.length > 0) {
-        }
-      });
-
     },
-    [props.onExecute, theme]
+    [onExecute, theme]
   );
 
   const handleChange = useCallback(
     (value: string | undefined) => {
       if (value !== undefined) {
-        props.onChange(value);
+        onChange(value);
       }
     },
-    [props.onChange]
+    [onChange]
   );
 
   // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -115,7 +104,6 @@ export function MonacoSQLEditorWrapper(props: MonacoSQLEditorProps) {
     }
 
     try {
-
       // Read clipboard content
       const clipboardText = await navigator.clipboard.readText();
 
@@ -137,7 +125,6 @@ export function MonacoSQLEditorWrapper(props: MonacoSQLEditorProps) {
         },
       ]);
 
-
       setShowPasteMenu(false);
     } catch (err) {
       getLogger("sql").event("sql.editor.failed", { what: "❌ Failed to paste", err: err });
@@ -151,16 +138,13 @@ export function MonacoSQLEditorWrapper(props: MonacoSQLEditorProps) {
   // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
   const handleContextMenu = useCallback((e: React.MouseEvent) => {
-
     // Prevent default context menu
     e.preventDefault();
     e.stopPropagation();
 
     // Get mouse position for context menu
-    const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
     const x = e.clientX;
     const y = e.clientY;
-
 
     setPastePosition({ x, y });
     setShowPasteMenu(true);
@@ -171,7 +155,6 @@ export function MonacoSQLEditorWrapper(props: MonacoSQLEditorProps) {
   // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
   const handleMousePaste = useCallback(async (e: React.ClipboardEvent<HTMLDivElement>) => {
-
     // Don't prevent default - let it propagate, but also handle it via clipboard API
     if (editorRef.current?.hasTextFocus()) {
       e.preventDefault();
@@ -195,7 +178,6 @@ export function MonacoSQLEditorWrapper(props: MonacoSQLEditorProps) {
         getLogger("sql").event("sql.editor.failed", { what: "❌ Failed", err: err });
       }
     }
-
   }, []);
 
   const options = useMemo<editor.IStandaloneEditorConstructionOptions>(

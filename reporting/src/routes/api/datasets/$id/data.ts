@@ -17,7 +17,6 @@ import { decideQueryRun } from "@/lib/permissions/runnable-query";
 import { refuseWithoutPermission } from "@/lib/permissions/resource-guard";
 import { logAudit } from "@/lib/security/audit";
 import { json } from "@/lib/server/response";
-import type { DataSource } from "@/types/database";
 
 function fail(status: number, code: string, message: string) {
   return json({ success: false, error: { code, message } }, { status });
@@ -64,13 +63,16 @@ export const Route = createFileRoute("/api/datasets/$id/data")({
 
           const maxRows = datasetMaxRows();
           const { getConnection } = await import("@/lib/db/connection-manager");
-          const connection = await getConnection(dataSource as unknown as DataSource);
+          const connection = await getConnection(dataSource);
           const started = Date.now();
           const result = await kyselySql
             .raw(capRowsSql(dataset.sql_content, dataSource.client_type, maxRows))
             .execute(connection);
 
-          const { rows, truncated } = applyRowCap(result.rows as Record<string, unknown>[], maxRows);
+          const { rows, truncated } = applyRowCap(
+            result.rows as Record<string, unknown>[],
+            maxRows
+          );
           const arrowRows = coerceNumericColumns(toArrowRows(rows));
           const body = rowsToArrowIPC(arrowRows);
           const columns = describeColumns(arrowRows);

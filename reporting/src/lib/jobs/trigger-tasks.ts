@@ -11,7 +11,6 @@ import { executeMonitoringEvaluation } from "./workers/monitoring-worker";
 import type { MonitoringEvaluatePayload } from "@/types/monitoring";
 import type {
   ReportJobData,
-  ChartJobData,
   ExportJobData,
   ScheduledRefreshData,
   EmailBatchJobData,
@@ -98,27 +97,20 @@ export const scheduledRefreshTask = task({
   run: async (payload: ScheduledRefreshData) => {
     const startTime = Date.now();
     try {
-      // Trigger refresh based on target type
-      let result: any;
-      if (payload.targetType === "report") {
-        result = await generateReport({
-          type: "report:generate",
-          reportId: payload.targetId,
-          userId: payload.userId,
-        });
-      } else if (payload.targetType === "chart") {
-        // Chart refresh logic
-        result = { success: true };
-      } else if (payload.targetType === "dashboard") {
-        // Dashboard refresh logic
-        result = { success: true };
+      // Only a report produces output ahead of time. A chart or a dashboard runs its queries
+      // when it is opened, so a "refresh" of one has nothing to do and is refused as such.
+      if (payload.targetType !== "report") {
+        throw new Error(
+          `A ${payload.targetType} reads its data when it is opened; there is nothing to refresh on a schedule. Schedule the report it is built on instead.`
+        );
       }
+      const result = await generateReport({
+        type: "report:generate",
+        reportId: payload.targetId,
+        userId: payload.userId,
+      });
 
-      return {
-        success: true,
-        duration: Date.now() - startTime,
-        ...result,
-      };
+      return { ...result, duration: Date.now() - startTime };
     } catch (error) {
       return {
         success: false,

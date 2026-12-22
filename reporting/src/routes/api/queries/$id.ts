@@ -7,6 +7,7 @@ import { getDb } from "@/lib/db/config";
 import { validateQueryAccess } from "@/lib/permissions/query-access-validator";
 import { isReadOnlyQuery } from "@/lib/sql/validator";
 import type { User } from "@/types/database";
+import { isAdminUser } from "@/lib/permissions/resource-guard";
 
 async function getSession(request: Request) {
   return auth(request);
@@ -71,9 +72,7 @@ export const Route = createFileRoute("/api/queries/$id")({
             return json({ success: false, error: { message: "Query not found" } }, { status: 404 });
           }
 
-          const sessionRoles: string[] = (session.user as any).roles ?? [];
-          const isAdmin = sessionRoles.some((r: string) => r.toLowerCase().includes("admin"));
-          if (!isAdmin && existingQuery.created_by !== session.user.id) {
+          if (!isAdminUser(session.user) && existingQuery.created_by !== session.user.id) {
             return json({ success: false, error: { message: "Unauthorized" } }, { status: 403 });
           }
 
@@ -179,9 +178,7 @@ export const Route = createFileRoute("/api/queries/$id")({
             return json({ success: false, error: { message: "Query not found" } }, { status: 404 });
           }
 
-          const deleteRoles: string[] = (session.user as any).roles ?? [];
-          const isDeleteAdmin = deleteRoles.some((r: string) => r.toLowerCase().includes("admin"));
-          if (!isDeleteAdmin && existingQuery.created_by !== session.user.id) {
+          if (!isAdminUser(session.user) && existingQuery.created_by !== session.user.id) {
             return json({ success: false, error: { message: "Unauthorized" } }, { status: 403 });
           }
 

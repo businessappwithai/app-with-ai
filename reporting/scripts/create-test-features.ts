@@ -3,7 +3,7 @@
  * Run: bun scripts/create-test-features.ts
  */
 
-import { jwtVerify, SignJWT } from "jose";
+import { SignJWT } from "jose";
 import bcrypt from "bcryptjs";
 import { Pool } from "pg";
 
@@ -50,7 +50,11 @@ async function getSession(): Promise<string> {
       }
 
       // Get user roles
-      const rolesResult = await client.query(
+      const rolesResult = await client.query<{
+        id: string;
+        name: string;
+        permissions: string | null;
+      }>(
         `SELECT r.id, r.name, r.permissions
          FROM roles r
          INNER JOIN user_roles ur ON r.id = ur.role_id
@@ -58,10 +62,11 @@ async function getSession(): Promise<string> {
         [user.id]
       );
 
-      const roles = rolesResult.rows.map((r: any) => r.name);
-      const permissions = rolesResult.rows.flatMap((r: any) => {
+      const roles = rolesResult.rows.map((r) => r.name);
+      const permissions = rolesResult.rows.flatMap((r): string[] => {
         try {
-          return JSON.parse(r.permissions);
+          const parsed: unknown = JSON.parse(r.permissions ?? "[]");
+          return Array.isArray(parsed) ? parsed.map(String) : [];
         } catch {
           return [];
         }
@@ -90,7 +95,8 @@ async function getSession(): Promise<string> {
     }
   } catch (error) {
     throw new Error(
-      `Failed to create session: ${error instanceof Error ? error.message : String(error)}`
+      `Failed to create session: ${error instanceof Error ? error.message : String(error)}`,
+      { cause: error }
     );
   }
 }
@@ -105,10 +111,13 @@ async function getDataSourceId(sessionToken: string): Promise<string> {
     throw new Error(`Failed to get data sources: ${res.statusText}`);
   }
 
-  const data = await res.json();
-  const hmsDatasource = data.data?.find(
-    (ds: any) => ds.name === "HMS" || ds.client_type === "postgres"
-  );
+  const data = (await res.json()) as {
+    data?: { items?: Array<{ id: string; name: string; client_type: string }> };
+  };
+  const dataSources = data.data?.items ?? [];
+  const hmsDatasource =
+    dataSources.find((ds) => ds.name === "HMS") ??
+    dataSources.find((ds) => ds.client_type === "pg");
 
   if (!hmsDatasource) {
     throw new Error("HMS data source not found. Please create it first via UI.");
@@ -341,7 +350,7 @@ async function createReports(
 async function createCharts(
   sessionToken: string,
   dataSourceId: string,
-  queryIds: string[]
+  _queryIds: string[]
 ): Promise<string[]> {
   const charts = [
     {

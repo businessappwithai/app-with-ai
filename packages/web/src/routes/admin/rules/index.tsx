@@ -7,7 +7,7 @@ import {
   RefreshCwIcon,
   TrashIcon,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { requestContext } from "@/lib/request-context";
 
 interface RuleDefinition {
@@ -61,7 +61,7 @@ function RulesListPage() {
   const [conditions, setConditions] = useState<RuleCondition[]>([]);
   const [activeTab, setActiveTab] = useState<"properties" | "conditions">("properties");
 
-  const fetchRules = async () => {
+  const fetchRules = useCallback(async () => {
     setLoading(true);
     try {
       const params = new URLSearchParams();
@@ -78,7 +78,11 @@ function RulesListPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [filter]);
+
+  useEffect(() => {
+    fetchRules();
+  }, [fetchRules]);
 
   const fetchRuleConditions = async (ruleId: string) => {
     try {
@@ -93,10 +97,6 @@ function RulesListPage() {
   };
 
   useEffect(() => {
-    fetchRules();
-  }, [filter]);
-
-  useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key === "r") {
         e.preventDefault();
@@ -105,7 +105,7 @@ function RulesListPage() {
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, []);
+  }, [fetchRules]);
 
   const handleSelectRule = (rule: RuleDefinition) => {
     setSelectedRule(rule);

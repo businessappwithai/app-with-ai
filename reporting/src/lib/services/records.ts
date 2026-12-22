@@ -6,19 +6,19 @@
  * data-source roles (`checkEntityAccess`, asked for `select`). Both are asked on every call, so a
  * grant taken away or an entity hidden since the capability was listed stops the next read.
  *
- * Why this is not `DataService`: that class serves the editing screens and requires an *editable*
- * data source, selects every column, and ignores the entity's schema and a grant's column list. A
- * read for an agent must do none of those things, and a generated application's database is
- * registered read-only by design, so there is no write counterpart here at all.
+ * A read names the entity's schema and only the columns a grant allows, and it never asks for an
+ * editable data source: a generated application's database is registered read-only by design, so
+ * there is no write counterpart here at all.
  *
  * A grant that carries a row filter is refused rather than half-applied: the filter is a SQL
  * fragment written for the SQL paths, and ignoring it would disclose the rows it exists to hide.
  */
 
-import { sql } from "kysely";
+import { type ExpressionBuilder, sql } from "kysely";
 import { isTextColumn, mapDataType } from "@/lib/agent/entity-schema";
 import { getDb } from "@/lib/db/config";
 import { getConnection } from "@/lib/db/connection-manager";
+import type { DynamicDatabase } from "@/lib/db/dynamic-database";
 import { appError } from "@/lib/errors/app-error";
 import { EntityService } from "@/lib/metadata/entity-service";
 import { checkEntityAccess } from "@/lib/permissions/ds-rbac";
@@ -113,13 +113,16 @@ async function loadTarget(call: ServiceCall, entityId: string): Promise<Target> 
 
   const allowed = access.columnRestrictions?.length ? new Set(access.columnRestrictions) : null;
   const fields = [...entity.fields].sort(
-    (a, b) => (a.display_order ?? Number.MAX_SAFE_INTEGER) - (b.display_order ?? Number.MAX_SAFE_INTEGER)
+    (a, b) =>
+      (a.display_order ?? Number.MAX_SAFE_INTEGER) - (b.display_order ?? Number.MAX_SAFE_INTEGER)
   );
   const columns = fields
     .map((field) => field.field_name)
     .filter((name) => !allowed || allowed.has(name));
   if (columns.length === 0) {
-    throw appError("FORBIDDEN", { message: `You may not read any column of ${entity.entity_name}` });
+    throw appError("FORBIDDEN", {
+      message: `You may not read any column of ${entity.entity_name}`,
+    });
   }
 
   const keys = fields.filter((field) => field.is_primary_key);
@@ -127,7 +130,9 @@ async function loadTarget(call: ServiceCall, entityId: string): Promise<Target> 
 }
 
 export function tableRef(entity: MetadataEntityWithFields): string {
-  return entity.entity_schema ? `${entity.entity_schema}.${entity.entity_name}` : entity.entity_name;
+  return entity.entity_schema
+    ? `${entity.entity_schema}.${entity.entity_name}`
+    : entity.entity_name;
 }
 
 /** One page of an entity's records, with only the columns the caller may read. */
@@ -149,7 +154,8 @@ export async function listRecords(
   const term = request.search?.trim();
   const searchable = term
     ? entity.fields.filter(
-        (f) => f.is_searchable !== false && columns.includes(f.field_name) && isTextColumn(f.data_type)
+        (f) =>
+          f.is_searchable !== false && columns.includes(f.field_name) && isTextColumn(f.data_type)
       )
     : [];
   if (term && searchable.length === 0) {
@@ -160,24 +166,27 @@ export async function listRecords(
 
   const connection = await getConnection(dataSource);
   const pattern = term ? likePattern(term, dataSource.client_type) : null;
-  const where = (query: any): any =>
-    pattern
-      ? query.where((eb: any) =>
-          eb.or(searchable.map((f) => sql`${sql.ref(f.field_name)} like ${pattern}`))
-        )
-      : query;
+  const matchesSearch = (eb: ExpressionBuilder<DynamicDatabase, string>) =>
+    eb.or(searchable.map((f) => sql<boolean>`${sql.ref(f.field_name)} like ${pattern}`));
 
-  const counted = (await where(
-    connection.selectFrom(tableRef(entity)).select(sql`count(*)`.as("total"))
-  ).executeTakeFirst()) as { total?: number | string } | undefined;
+  const counted = await connection
+    .selectFrom(tableRef(entity))
+    .select(sql<number | string>`count(*)`.as("total"))
+    .$if(pattern !== null, (qb) => qb.where(matchesSearch))
+    .executeTakeFirst();
   const total = Number(counted?.total ?? 0);
 
   // The primary key breaks ties so a page boundary never repeats or skips a row.
-  let query = where(connection.selectFrom(tableRef(entity)).select(columns)).orderBy(
-    sort,
-    request.order ?? "asc"
-  );
-  if (target.primaryKey && target.primaryKey.field_name !== sort && columns.includes(target.primaryKey.field_name)) {
+  let query = connection
+    .selectFrom(tableRef(entity))
+    .select(columns)
+    .$if(pattern !== null, (qb) => qb.where(matchesSearch))
+    .orderBy(sort, request.order ?? "asc");
+  if (
+    target.primaryKey &&
+    target.primaryKey.field_name !== sort &&
+    columns.includes(target.primaryKey.field_name)
+  ) {
     query = query.orderBy(target.primaryKey.field_name, "asc");
   }
   const rows = (await query
@@ -211,7 +220,9 @@ export async function getRecord(
   const kind = mapDataType(primaryKey.data_type).type;
   const key = kind === "integer" || kind === "number" ? Number(id) : id;
   if (typeof key === "number" && !Number.isFinite(key)) {
-    throw appError("VALIDATION_ERROR", { message: `"${id}" is not a valid ${primaryKey.field_name}` });
+    throw appError("VALIDATION_ERROR", {
+      message: `"${id}" is not a valid ${primaryKey.field_name}`,
+    });
   }
 
   const connection = await getConnection(dataSource);

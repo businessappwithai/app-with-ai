@@ -12,7 +12,7 @@ import { parseModel } from "../../../../pipeline/parse-model";
 import { generateWasmApp } from "../../wasm-app.generator";
 
 // PGlite is resolved at run time from the repository.
-const { PGlite } = (await import("@electric-sql/pglite")) as { PGlite: any };
+const { PGlite } = await import("@electric-sql/pglite");
 
 const MODEL = `
 erDiagram

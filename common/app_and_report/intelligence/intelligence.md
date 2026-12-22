@@ -261,7 +261,7 @@ OpenBot:
 The output is `docs/phase-7-findings.md`, plus updates to this file.
 
 **Done.** The relay runs on PostgreSQL and Redis with `BUZZ_GIT_CONFORMANCE_PROBE=false` (no S3), and the whole Buzz
-mapping was proven against it. OpenBot's app built on Bun 1.4.5 and chatted against a CopilotKit 1.88.0 runtime with
+mapping was proven against it. OpenBot's app built on Bun 1.5.0 and chatted against a CopilotKit 1.88.0 runtime with
 no Intelligence. The roughly 35 operations its core paths call are listed in the findings.
 
 ### 8. The interface and the in-memory provider — done

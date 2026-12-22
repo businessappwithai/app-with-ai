@@ -236,10 +236,14 @@ export function LogicWorkbench({
     [workflows]
   );
   const summaryKey = `${ruleNames.join("|")}#${workflowNames.join("|")}`;
-  // the key stands for both lists.
+  // The host hears about a change in the names, not about every edit inside a rule:
+  // the key stands for both lists, and an unchanged key is not reported again.
+  const reportedSummaryRef = useRef<string | null>(null);
   useEffect(() => {
+    if (reportedSummaryRef.current === summaryKey) return;
+    reportedSummaryRef.current = summaryKey;
     onSummaryChange?.({ ruleNames, workflowNames });
-  }, [summaryKey]);
+  }, [summaryKey, ruleNames, workflowNames, onSummaryChange]);
 
   const activeWorkflowLocked = !!(
     !creating &&

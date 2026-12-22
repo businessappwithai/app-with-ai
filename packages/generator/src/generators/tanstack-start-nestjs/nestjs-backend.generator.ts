@@ -218,6 +218,62 @@ export const COMMON_TEMPLATES = [
   "src/common/pipes/zod-validation.pipe.ts",
 ] as const;
 
+/** A seed attribute as far as move facts are concerned. */
+export interface MoveFactAttribute {
+  name: string;
+  columnName?: string;
+  required?: boolean;
+  isMoveFact?: boolean;
+}
+
+/** A seed entity as far as move facts are concerned. */
+export interface MoveFactEntity<A extends MoveFactAttribute = MoveFactAttribute> {
+  name: string;
+  className?: string;
+  attributes?: A[];
+}
+
+/** The seed context `markMoveFacts` reads. */
+export interface MoveFactContext<E extends MoveFactEntity = MoveFactEntity> {
+  entities?: E[];
+}
+
+/**
+ * The seed context with each entity's move-fact columns marked
+ * (`attribute.isMoveFact`): `<state>_at` for every state its state machine
+ * declares. The seed writes them as null; the record's state is seeded on its
+ * own, and its history of moves is simply not recorded.
+ */
+export function markMoveFacts<C extends MoveFactContext>(
+  context: C,
+  workflows: readonly Pick<CompiledWorkflow, "entity" | "states">[]
+): C {
+  const byEntity = new Map<string, Pick<CompiledWorkflow, "entity" | "states">>();
+  for (const workflow of workflows) {
+    if (!byEntity.has(workflow.entity)) byEntity.set(workflow.entity, workflow);
+  }
+  const entities = (context.entities ?? []).map((entity) => {
+    const workflow =
+      byEntity.get(entity.name) ?? (entity.className ? byEntity.get(entity.className) : undefined);
+    if (!workflow) return entity;
+    // Postgres folds a column name to lower case; a state may be written in capitals (AUTHORIZED).
+    const facts = new Set(workflow.states.map((state) => `${state.name.toLowerCase()}_at`));
+    return {
+      ...entity,
+      attributes: (entity.attributes ?? []).map((attribute) =>
+        // A column the model requires is the model's own fact, not a stamp of a
+        // move: `SafeguardingConcern.reported_at` (required) beside a state
+        // called `reported` was nulled by the seed, and the NOT NULL it asked
+        // for refused the insert — seed 03 failed and the app never started.
+        facts.has(attribute.columnName ?? attribute.name) && !attribute.required
+          ? { ...attribute, isMoveFact: true }
+          : attribute
+      ),
+    };
+  });
+  return { ...context, entities };
+}
+
 export class NestJsBackendGenerator extends BaseGenerator {
   private options: NestJsBackendOptions;
   private resolvedTemplateDir: string;
@@ -362,7 +418,6 @@ export class NestJsBackendGenerator extends BaseGenerator {
       "src/modules/hooks",
       "src/modules/sys",
       "src/modules/bus",
-      "src/modules/jobs",
       "src/modules/rules/dto",
       "src/modules/rules/jdm",
       "src/modules/audit",
@@ -377,8 +432,6 @@ export class NestJsBackendGenerator extends BaseGenerator {
       "src/migrations",
       "seeds",
       "test/modules/auth",
-      "test/modules/jobs",
-      "test/trigger",
     ];
 
     if (this.options.headless) {
@@ -984,13 +1037,7 @@ export class NestJsBackendGenerator extends BaseGenerator {
     // `entity-promotion` is the one the application itself dispatches on every
     // write: PromotionDispatcher triggers it by that id, so a build that omits
     // it turns every save under Trigger.dev into a dispatch failure.
-    const triggerTasks = [
-      "email",
-      "report",
-      "sync",
-      "entity-lifecycle-workflow",
-      "entity-promotion",
-    ];
+    const triggerTasks = ["entity-promotion"];
     for (const task of triggerTasks) {
       try {
         const taskContent = await this.renderTemplate(`src/trigger/${task}.task.ts.hbs`, context);
@@ -1014,31 +1061,6 @@ export class NestJsBackendGenerator extends BaseGenerator {
       );
     } catch (_e) {
       console.warn("Promotion worker module template not found");
-    }
-
-    // Job queue module
-    const jobQueueFiles = [
-      {
-        tpl: "src/modules/jobs/job-queue.module.ts.hbs",
-        out: "src/modules/jobs/job-queue.module.ts",
-      },
-      {
-        tpl: "src/modules/jobs/job-queue.service.ts.hbs",
-        out: "src/modules/jobs/job-queue.service.ts",
-      },
-      {
-        tpl: "src/modules/jobs/job-queue.controller.ts.hbs",
-        out: "src/modules/jobs/job-queue.controller.ts",
-      },
-    ];
-
-    for (const { tpl, out } of jobQueueFiles) {
-      try {
-        const content = await this.renderTemplate(tpl, context);
-        await fs.writeFile(path.join(outputDir, out), content);
-      } catch (_e) {
-        console.warn(`Job queue template not found: ${tpl}`);
-      }
     }
 
     // Rules module
@@ -1291,7 +1313,10 @@ export class NestJsBackendGenerator extends BaseGenerator {
   private renderHookFunction(entity: string, hook: CompiledHook): string {
     const contract = HOOK_CONTRACTS[hook.type];
     const scope = hook.field ? `\n * Scoped to \`${hook.field}\`.` : "";
-    const async = `export async function ${hook.handler}(${contract.param}: ${contract.paramType})`;
+    // A void stub reads nothing until the author writes its body, so its parameter is named as
+    // unused (`_record`); the author renames it when they use it.
+    const param = contract.returns === "void" ? `_${contract.param}` : contract.param;
+    const async = `export async function ${hook.handler}(${param}: ${contract.paramType})`;
 
     const body =
       contract.returns === "void"
@@ -2269,36 +2294,9 @@ export async function seed(db: Kysely<any>): Promise<void> {
    * initial edge (`[*] --> x`) is not a row there, and the answer must not
    * depend on a seed having run.
    */
-  /**
-   * The seed context with each entity's move-fact columns marked
-   * (`attribute.isMoveFact`): `<state>_at` for every state its state machine
-   * declares. The seed writes them as null; the record's state is seeded on its
-   * own, and its history of moves is simply not recorded.
-   */
-  private withMoveFacts(context: any): any {
-    const byEntity = new Map<string, CompiledWorkflow>();
-    for (const workflow of this.options.compiledWorkflows ?? []) {
-      if (!byEntity.has(workflow.entity)) byEntity.set(workflow.entity, workflow);
-    }
-    const entities = (context.entities ?? []).map((entity: any) => {
-      const workflow = byEntity.get(entity.name) ?? byEntity.get(entity.className);
-      if (!workflow) return entity;
-      // Postgres folds a column name to lower case; a state may be written in capitals (AUTHORIZED).
-      const facts = new Set(workflow.states.map((state) => `${state.name.toLowerCase()}_at`));
-      return {
-        ...entity,
-        attributes: (entity.attributes ?? []).map((attribute: any) =>
-          // A column the model requires is the model's own fact, not a stamp of a
-          // move: `SafeguardingConcern.reported_at` (required) beside a state
-          // called `reported` was nulled by the seed, and the NOT NULL it asked
-          // for refused the insert — seed 03 failed and the app never started.
-          facts.has(attribute.columnName ?? attribute.name) && !attribute.required
-            ? { ...attribute, isMoveFact: true }
-            : attribute
-        ),
-      };
-    });
-    return { ...context, entities };
+  /** `markMoveFacts` over this model's compiled workflows. */
+  private withMoveFacts<C extends MoveFactContext>(context: C): C {
+    return markMoveFacts(context, this.options.compiledWorkflows ?? []);
   }
 
   private renderStateFields(context: any): string {
@@ -2752,20 +2750,6 @@ export async function seed(db: Kysely<any>): Promise<void> {
       console.warn("Trigger-workflow test template not found");
     }
 
-    // Job queue tests
-    try {
-      const jobQueueTestContent = await this.renderTemplate(
-        "test/modules/jobs/job-queue.service.test.ts.hbs",
-        context
-      );
-      await fs.writeFile(
-        path.join(outputDir, "test/modules/jobs/job-queue.service.test.ts"),
-        jobQueueTestContent
-      );
-    } catch (_e) {
-      console.warn("Job queue test template not found");
-    }
-
     // Executor and lifecycle tests. These templates existed but were never
     // rendered, so the suites that cover multi-step workflow ordering,
     // cross-entity targeting and the promotion pipeline never ran in a
@@ -2784,22 +2768,6 @@ export async function seed(db: Kysely<any>): Promise<void> {
         await fs.writeFile(path.join(outputDir, out), content);
       } catch (_e) {
         console.warn(`Behaviour test template not found: ${tpl}`);
-      }
-    }
-
-    // Trigger task tests
-    const triggerTestFiles = [
-      { tpl: "test/trigger/email.task.test.ts.hbs", out: "test/trigger/email.task.test.ts" },
-      { tpl: "test/trigger/report.task.test.ts.hbs", out: "test/trigger/report.task.test.ts" },
-      { tpl: "test/trigger/sync.task.test.ts.hbs", out: "test/trigger/sync.task.test.ts" },
-    ];
-
-    for (const { tpl, out } of triggerTestFiles) {
-      try {
-        const content = await this.renderTemplate(tpl, context);
-        await fs.writeFile(path.join(outputDir, out), content);
-      } catch (_e) {
-        console.warn(`Trigger test template not found: ${tpl}`);
       }
     }
   }

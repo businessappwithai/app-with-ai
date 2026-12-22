@@ -64,7 +64,7 @@ export async function buildModelContext(
 ): Promise<ModelContext> {
   const { surface = "general", topK = 8, embed } = options;
 
-  let chunks: RetrievedChunk[] = [];
+  let chunks: RetrievedChunk[];
   try {
     chunks = await retrieve(projectId, question, {
       topK,

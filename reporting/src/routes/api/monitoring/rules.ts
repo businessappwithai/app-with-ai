@@ -6,6 +6,7 @@ import { isAdminUser, refuseWithoutPermission } from "@/lib/permissions/resource
 import { readSessionToken, verifySession } from "@/lib/auth/session";
 import { getDb } from "@/lib/db/config";
 import { resolveRBACContext } from "@/lib/monitoring/rbac-workflow-context";
+import { getMonitoringRule } from "@/lib/monitoring/monitoring-repository";
 import { scheduleMonitoringRule } from "@/lib/monitoring/monitoring-scheduler";
 import { logAudit } from "@/lib/security/audit";
 import { AUDIT_ACTIONS } from "@/types/actions";
@@ -71,7 +72,7 @@ export const Route = createFileRoute("/api/monitoring/rules")({
           const isAdmin = isAdminUser(session.user);
           const db = getDb();
 
-          let query = (db as any)
+          let query = db
             .selectFrom("monitoring_rules")
             .leftJoin("data_sources", "data_sources.id", "monitoring_rules.data_source_id");
           if (!isAdmin) query = query.where("monitoring_rules.created_by", "=", session.user.id);
@@ -83,9 +84,9 @@ export const Route = createFileRoute("/api/monitoring/rules")({
             query = query.where("monitoring_rules.is_paused", "=", true);
           }
 
-          const totalRow = (await (db as any)
+          const totalRow = (await db
             .selectFrom("monitoring_rules")
-            .select((db as any).fn.count("monitoring_rules.id").as("count"))
+            .select(db.fn.count("monitoring_rules.id").as("count"))
             .executeTakeFirst()) as { count: number } | undefined;
           const total = Number(totalRow?.count ?? 0);
 
@@ -194,7 +195,7 @@ export const Route = createFileRoute("/api/monitoring/rules")({
           if (!reportDefinitionId && body.sql) {
             const queryId = crypto.randomUUID();
             reportDefinitionId = crypto.randomUUID();
-            await (db as any)
+            await db
               .insertInto("saved_queries")
               .values({
                 id: queryId,
@@ -209,7 +210,7 @@ export const Route = createFileRoute("/api/monitoring/rules")({
               })
               .execute();
 
-            await (db as any)
+            await db
               .insertInto("report_definitions")
               .values({
                 id: reportDefinitionId,
@@ -233,7 +234,7 @@ export const Route = createFileRoute("/api/monitoring/rules")({
             );
           }
 
-          await (db as any)
+          await db
             .insertInto("monitoring_rules")
             .values({
               id,
@@ -270,16 +271,17 @@ export const Route = createFileRoute("/api/monitoring/rules")({
             })
             .execute();
 
-          const rule = (await (db as any)
+          const rule: Record<string, unknown> = await db
             .selectFrom("monitoring_rules")
             .where("id", "=", id)
             .selectAll()
-            .executeTakeFirst()) as Record<string, unknown>;
+            .executeTakeFirstOrThrow();
 
           try {
-            const scheduleId = await scheduleMonitoringRule(deserializeRule(rule) as any);
+            const created = await getMonitoringRule(id);
+            const scheduleId = created ? await scheduleMonitoringRule(created) : null;
             if (scheduleId) {
-              await (db as any)
+              await db
                 .updateTable("monitoring_rules")
                 .set({ trigger_schedule_id: scheduleId })
                 .where("id", "=", id)
@@ -287,13 +289,16 @@ export const Route = createFileRoute("/api/monitoring/rules")({
               rule.trigger_schedule_id = scheduleId;
             }
           } catch (scheduleErr) {
-            getLogger("jobs").event("jobs.schedule.failed", { target: "monitoring rule", err: scheduleErr });
+            getLogger("jobs").event("jobs.schedule.failed", {
+              target: "monitoring rule",
+              err: scheduleErr,
+            });
           }
 
           await logAudit({
             userId,
             action: AUDIT_ACTIONS.MONITORING.RULE_CREATED,
-            resourceType: "monitoring_rule" as any,
+            resourceType: "monitoring_rule",
             resourceId: id,
             details: { name: body.name, dataSourceId: body.dataSourceId },
           });

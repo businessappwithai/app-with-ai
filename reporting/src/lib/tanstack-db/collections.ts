@@ -1,6 +1,12 @@
-import { createCollection } from "@tanstack/db";
+/**
+ * Client-side collections: state that lives in this browser tab and nowhere else — the active
+ * cross-filters, chart drafts, dashboard edit state and the query history. Each is a TanStack DB
+ * local-only collection; nothing here is synchronised with the server, and the saved reports,
+ * charts and dashboards themselves are read through the API.
+ */
+
+import { createCollection, localOnlyCollectionOptions } from "@tanstack/db";
 import { z } from "zod";
-import { createElectricSyncAdapter, getElectricSyncConfig } from "./electric-sync";
 
 // Active Filters schema
 const activeFiltersSchema = z.object({
@@ -14,12 +20,13 @@ const activeFiltersSchema = z.object({
 
 export type ActiveFilter = z.infer<typeof activeFiltersSchema>;
 
-export const activeFiltersCollection = createCollection({
-  id: "active-filters",
-  schema: activeFiltersSchema,
-  getKey: (item) => item.id,
-  ...createElectricSyncAdapter(getElectricSyncConfig("active-filters", "active_filters")),
-});
+export const activeFiltersCollection = createCollection(
+  localOnlyCollectionOptions({
+    id: "active-filters",
+    schema: activeFiltersSchema,
+    getKey: (item) => item.id,
+  })
+);
 
 // Chart Draft schema
 const chartDraftSchema = z.object({
@@ -35,12 +42,13 @@ const chartDraftSchema = z.object({
 
 export type ChartDraft = z.infer<typeof chartDraftSchema>;
 
-export const chartDraftCollection = createCollection({
-  id: "chart-drafts",
-  schema: chartDraftSchema,
-  getKey: (item) => item.id,
-  ...createElectricSyncAdapter(getElectricSyncConfig("chart-drafts", "chart_drafts")),
-});
+export const chartDraftCollection = createCollection(
+  localOnlyCollectionOptions({
+    id: "chart-drafts",
+    schema: chartDraftSchema,
+    getKey: (item) => item.id,
+  })
+);
 
 // Dashboard State schema
 const dashboardStateSchema = z.object({
@@ -53,12 +61,13 @@ const dashboardStateSchema = z.object({
 
 export type DashboardState = z.infer<typeof dashboardStateSchema>;
 
-export const dashboardStateCollection = createCollection({
-  id: "dashboard-state",
-  schema: dashboardStateSchema,
-  getKey: (item) => item.dashboardId,
-  ...createElectricSyncAdapter(getElectricSyncConfig("dashboard-state", "dashboard_state")),
-});
+export const dashboardStateCollection = createCollection(
+  localOnlyCollectionOptions({
+    id: "dashboard-state",
+    schema: dashboardStateSchema,
+    getKey: (item) => item.dashboardId,
+  })
+);
 
 // Query History schema
 const queryHistorySchema = z.object({
@@ -72,12 +81,13 @@ const queryHistorySchema = z.object({
 
 export type QueryHistory = z.infer<typeof queryHistorySchema>;
 
-export const queryHistoryCollection = createCollection({
-  id: "query-history",
-  schema: queryHistorySchema,
-  getKey: (item) => item.id,
-  ...createElectricSyncAdapter(getElectricSyncConfig("query-history", "query_history")),
-});
+export const queryHistoryCollection = createCollection(
+  localOnlyCollectionOptions({
+    id: "query-history",
+    schema: queryHistorySchema,
+    getKey: (item) => item.id,
+  })
+);
 
 // Reports List schema
 const reportsSchema = z.object({
@@ -91,12 +101,13 @@ const reportsSchema = z.object({
 
 export type Report = z.infer<typeof reportsSchema>;
 
-export const reportsCollection = createCollection({
-  id: "reports",
-  schema: reportsSchema,
-  getKey: (item) => item.id,
-  ...createElectricSyncAdapter(getElectricSyncConfig("reports", "reports")),
-});
+export const reportsCollection = createCollection(
+  localOnlyCollectionOptions({
+    id: "reports",
+    schema: reportsSchema,
+    getKey: (item) => item.id,
+  })
+);
 
 // Charts List schema
 const chartsSchema = z.object({
@@ -110,12 +121,13 @@ const chartsSchema = z.object({
 
 export type Chart = z.infer<typeof chartsSchema>;
 
-export const chartsCollection = createCollection({
-  id: "charts",
-  schema: chartsSchema,
-  getKey: (item) => item.id,
-  ...createElectricSyncAdapter(getElectricSyncConfig("charts", "charts")),
-});
+export const chartsCollection = createCollection(
+  localOnlyCollectionOptions({
+    id: "charts",
+    schema: chartsSchema,
+    getKey: (item) => item.id,
+  })
+);
 
 // Dashboards List schema
 const dashboardsSchema = z.object({
@@ -129,9 +141,10 @@ const dashboardsSchema = z.object({
 
 export type Dashboard = z.infer<typeof dashboardsSchema>;
 
-export const dashboardsCollection = createCollection({
-  id: "dashboards",
-  schema: dashboardsSchema,
-  getKey: (item) => item.id,
-  ...createElectricSyncAdapter(getElectricSyncConfig("dashboards", "dashboards")),
-});
+export const dashboardsCollection = createCollection(
+  localOnlyCollectionOptions({
+    id: "dashboards",
+    schema: dashboardsSchema,
+    getKey: (item) => item.id,
+  })
+);

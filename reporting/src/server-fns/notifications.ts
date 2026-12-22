@@ -21,20 +21,23 @@ export const fetchNotificationsFn = createServerFn({ method: "GET" })
       }
 
       const db = getDb();
-      let query = (db as any)
+      let query = db
         .selectFrom("notifications")
         .where("user_id", "=", session.user.id)
         .orderBy("created_at", "desc")
         .limit(50);
 
       if (!includeRead) {
-        query = query.where("is_read", "=", 0);
+        query = query.where("is_read", "=", false);
       }
 
       const rows = await query.selectAll().execute();
       return { success: true, data: rows };
     } catch (error) {
-      getLogger("app").event("app.serverfn.failed", { what: "Error fetching notifications", err: error });
+      getLogger("app").event("app.serverfn.failed", {
+        what: "Error fetching notifications",
+        err: error,
+      });
       return {
         success: false,
         data: [],
@@ -53,16 +56,19 @@ export const markNotificationAsReadFn = createServerFn({ method: "POST" })
       }
 
       const db = getDb();
-      await (db as any)
+      await db
         .updateTable("notifications")
-        .set({ is_read: 1 })
+        .set({ is_read: true })
         .where("id", "=", id)
         .where("user_id", "=", session.user.id)
         .execute();
 
       return { success: true };
     } catch (error) {
-      getLogger("app").event("app.serverfn.failed", { what: "Error marking notification as read", err: error });
+      getLogger("app").event("app.serverfn.failed", {
+        what: "Error marking notification as read",
+        err: error,
+      });
       return {
         success: false,
         error: error instanceof Error ? error.message : "Failed to update notification",
@@ -78,16 +84,19 @@ export const markAllNotificationsAsReadFn = createServerFn({ method: "POST" }).h
     }
 
     const db = getDb();
-    await (db as any)
+    await db
       .updateTable("notifications")
-      .set({ is_read: 1 })
+      .set({ is_read: true })
       .where("user_id", "=", session.user.id)
-      .where("is_read", "=", 0)
+      .where("is_read", "=", false)
       .execute();
 
     return { success: true };
   } catch (error) {
-    getLogger("app").event("app.serverfn.failed", { what: "Error marking all notifications as read", err: error });
+    getLogger("app").event("app.serverfn.failed", {
+      what: "Error marking all notifications as read",
+      err: error,
+    });
     return {
       success: false,
       error: error instanceof Error ? error.message : "Failed to update notifications",
@@ -105,7 +114,7 @@ export const deleteNotificationFn = createServerFn({ method: "POST" })
       }
 
       const db = getDb();
-      await (db as any)
+      await db
         .deleteFrom("notifications")
         .where("id", "=", id)
         .where("user_id", "=", session.user.id)
@@ -113,7 +122,10 @@ export const deleteNotificationFn = createServerFn({ method: "POST" })
 
       return { success: true };
     } catch (error) {
-      getLogger("app").event("app.serverfn.failed", { what: "Error deleting notification", err: error });
+      getLogger("app").event("app.serverfn.failed", {
+        what: "Error deleting notification",
+        err: error,
+      });
       return {
         success: false,
         error: error instanceof Error ? error.message : "Failed to delete notification",

@@ -33,16 +33,16 @@ import { Tracker, type TrackerColor } from "@/components/ui/tracker";
 import { Text } from "@/components/ui/typography";
 import { usePermissions } from "@/lib/hooks/usePermissions";
 import { getDb } from "@/lib/db/config";
+import type { Database as PlatformTables } from "@/lib/db/kysely-db";
 import type { ResourceType } from "@/types/database";
 import { getLogger } from "@/lib/logging/logger";
 
 const getDashboardStatsFn = createServerFn({ method: "GET" }).handler(async () => {
   const db = getDb();
 
-  const safeCount = async (tableName: string) => {
+  const safeCount = async (tableName: keyof PlatformTables & string) => {
     try {
-      // dynamic table name
-      const result = await (db as any)
+      const result = await db
         .selectFrom(tableName)
         .select(db.fn.countAll().as("count"))
         .executeTakeFirst();
@@ -51,7 +51,10 @@ const getDashboardStatsFn = createServerFn({ method: "GET" }).handler(async () =
       if (error instanceof Error && error.message?.includes("no such table")) {
         return 0;
       }
-      getLogger("client").event("client.ui.failed", { what: `Error counting ${tableName}`, err: error });
+      getLogger("client").event("client.ui.failed", {
+        what: `Error counting ${tableName}`,
+        err: error,
+      });
       return 0;
     }
   };
@@ -68,7 +71,10 @@ const getDashboardStatsFn = createServerFn({ method: "GET" }).handler(async () =
       if (error instanceof Error && error.message?.includes("no such table")) {
         return 0;
       }
-      getLogger("client").event("client.ui.failed", { what: "Error counting scheduled jobs", err: error });
+      getLogger("client").event("client.ui.failed", {
+        what: "Error counting scheduled jobs",
+        err: error,
+      });
       return 0;
     }
   };
@@ -87,7 +93,10 @@ const getDashboardStatsFn = createServerFn({ method: "GET" }).handler(async () =
       if (error instanceof Error && error.message?.includes("no such table")) {
         return [];
       }
-      getLogger("client").event("client.ui.failed", { what: "Error loading recent executions", err: error });
+      getLogger("client").event("client.ui.failed", {
+        what: "Error loading recent executions",
+        err: error,
+      });
       return [];
     }
   };
@@ -104,7 +113,10 @@ const getDashboardStatsFn = createServerFn({ method: "GET" }).handler(async () =
       if (error instanceof Error && error.message?.includes("no such table")) {
         return [];
       }
-      getLogger("client").event("client.ui.failed", { what: "Error loading recent activity", err: error });
+      getLogger("client").event("client.ui.failed", {
+        what: "Error loading recent activity",
+        err: error,
+      });
       return [];
     }
   };

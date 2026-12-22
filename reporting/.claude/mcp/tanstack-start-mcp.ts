@@ -275,6 +275,12 @@ server.setRequestHandler(ListToolsRequestSchema, async () => {
   };
 });
 
+/** A tool argument that is a string, or undefined when it is absent or not a string. */
+function stringArg(args: Record<string, unknown> | undefined, key: string): string | undefined {
+  const value = args?.[key];
+  return typeof value === "string" ? value : undefined;
+}
+
 server.setRequestHandler(CallToolRequestSchema, async (request) => {
   const { name, arguments: args } = request.params;
 
@@ -282,7 +288,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
     switch (name) {
       case "find_route": {
         const routes = await discoverRoutes();
-        const pattern = (args as any).pattern?.toLowerCase() || "";
+        const pattern = stringArg(args, "pattern")?.toLowerCase() || "";
         const matches = routes.routes.filter(
           (r) => r.path.toLowerCase().includes(pattern) || r.name.toLowerCase().includes(pattern)
         );
@@ -306,8 +312,8 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
 
       case "find_component": {
         const components = await discoverComponents();
-        const pattern = (args as any).pattern?.toLowerCase() || "";
-        const feature = (args as any).feature?.toLowerCase();
+        const pattern = stringArg(args, "pattern")?.toLowerCase() || "";
+        const feature = stringArg(args, "feature")?.toLowerCase();
         let results = components.components.filter(
           (c) => c.name.toLowerCase().includes(pattern) || c.path.toLowerCase().includes(pattern)
         );
@@ -335,7 +341,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
 
       case "find_server_function": {
         const serverFns = await discoverServerFunctions();
-        const pattern = (args as any).pattern?.toLowerCase() || "";
+        const pattern = stringArg(args, "pattern")?.toLowerCase() || "";
         const matches = serverFns.functions.filter(
           (f) => f.name.toLowerCase().includes(pattern) || f.file.toLowerCase().includes(pattern)
         );
@@ -358,9 +364,9 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
       }
 
       case "explain_architecture": {
-        const aspect = (args as any).aspect;
+        const aspect = stringArg(args, "aspect");
         const explanations = getArchitectureExplanations();
-        const explanation = (explanations as any)[aspect] || "Unknown aspect";
+        const explanation = (aspect && explanations[aspect]) || "Unknown aspect";
         return {
           content: [
             {
@@ -374,7 +380,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
       case "check_dependencies": {
         const pkgJsonPath = path.join(PROJECT_ROOT, "package.json");
         const pkgJson = JSON.parse(fs.readFileSync(pkgJsonPath, "utf-8"));
-        const type = (args as any).type || "all";
+        const type = stringArg(args, "type") || "all";
 
         let deps: Record<string, string> = {};
         if (type === "all" || type === "runtime") {
@@ -500,7 +506,7 @@ async function discoverServerFunctions() {
 
   const files = await glob("**/*.ts", { cwd: serverFnsDir, absolute: false });
 
-  const functions: any[] = [];
+  const functions: Array<{ name: string | undefined; file: string; module: string }> = [];
 
   for (const file of files) {
     const filePath = path.join(serverFnsDir, file);
@@ -532,67 +538,57 @@ async function getDatabaseSchema() {
   }));
 
   return {
-    database: "SQLite (development) / PostgreSQL (production)",
+    database: "PostgreSQL",
     orm: "Kysely",
     tables: tables.slice(0, 20),
     totalTables: tables.length,
     features: [
       "Type-safe queries",
-      "PostgreSQL and SQLite support",
+      "PostgreSQL for the platform's own tables; data sources on PostgreSQL, MySQL or SQLite",
       "Foreign key enforcement",
       "Role-based access control",
     ],
   };
 }
 
+/** The project's toolchain and its main libraries at the versions its manifest declares. */
 function getConfiguration() {
-  const pkgJsonPath = path.join(PROJECT_ROOT, "package.json");
-  const tsconfigPath = path.join(PROJECT_ROOT, "tsconfig.json");
+  const pkgJson = JSON.parse(fs.readFileSync(path.join(PROJECT_ROOT, "package.json"), "utf-8")) as {
+    engines?: Record<string, string>;
+    dependencies?: Record<string, string>;
+    devDependencies?: Record<string, string>;
+  };
+  const declared = { ...pkgJson.devDependencies, ...pkgJson.dependencies };
+  const versionOf = (name: string) => declared[name] ?? "not a dependency";
 
-  const config: any = {
-    runtime: {
-      bun: ">=1.5.0",
-    },
+  return {
+    runtime: { bun: pkgJson.engines?.bun ?? "not declared" },
     framework: {
-      "tanstack-start": "1.167+",
-      "tanstack-router": "1.169+",
-      react: "18.x",
+      "tanstack-start": versionOf("@tanstack/react-start"),
+      "tanstack-router": versionOf("@tanstack/react-router"),
+      react: versionOf("react"),
     },
-    database: {
-      default: "SQLite (development)",
-      production: "PostgreSQL",
-      orm: "Kysely 0.29.0",
-    },
+    database: { platform: "PostgreSQL", orm: `Kysely ${versionOf("kysely")}` },
     tools: {
-      checks: "bun check, Bun 1.5.0, with bun lint and bun fmt",
+      checks: "bun check, bun lint and bun fmt (Bun's own)",
       language: "TypeScript (strict)",
     },
+    dependencies: Object.keys(pkgJson.dependencies ?? {}),
+    devDependencies: Object.keys(pkgJson.devDependencies ?? {}),
   };
-
-  // Add actual versions from package.json
-  try {
-    const pkgJson = JSON.parse(fs.readFileSync(pkgJsonPath, "utf-8"));
-    config.actualDependencies = {
-      dependencies: Object.keys(pkgJson.dependencies || {}).slice(0, 10),
-      devDependencies: Object.keys(pkgJson.devDependencies || {}).slice(0, 10),
-    };
-  } catch (_error) {
-    // File not found or parse error
-  }
-
-  return config;
 }
 
 function getArchitectureExplanations(): Record<string, string> {
   return {
     authentication: `
-Authentication uses JWT with HTTP-only cookies. Key files:
-- src/lib/auth/config.ts: NextAuth configuration with custom JWT
+Authentication is Better Auth, with an HTTP-only session cookie. Key files:
+- src/lib/auth/better-auth.ts: Better Auth, with its session cookie
+- src/lib/auth/config.ts: reads the session for a request
 - src/lib/auth/middleware.ts: requireAuth() for server functions
 - src/lib/permissions/ds-rbac.ts: Data source-level role-based access
 - src/lib/security/audit.ts: Audit logging for all auth events
 
-Flow: Login → JWT token in http-only cookie → requireAuth() validation → RBAC checks
+Flow: sign-in → Better Auth session cookie → requireAuth() reads the session → RBAC checks
     `,
     routing: `
 Uses TanStack Router with file-based routing:
@@ -625,7 +621,7 @@ Key functions: executeNLQuery, listReports, createDashboard, etc.
     `,
     database: `
 Uses Kysely for type-safe SQL:
-- Supports PostgreSQL (production) and SQLite (development)
+- The platform's own tables are PostgreSQL; a data source may be PostgreSQL, MySQL or SQLite
 - Type definitions in src/lib/db/kysely-db.ts
 - Connection pooling for PostgreSQL
 - Foreign keys enabled by default

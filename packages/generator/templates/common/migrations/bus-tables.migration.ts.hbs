@@ -20,47 +20,50 @@ export async function up(db: Kysely<any>): Promise<void> {
             model would emit it twice and PostgreSQL refuses the CREATE TABLE.
             A computed column (rollup, calculated) has no storage at all. --}}
       {{#unless (or computedKind (eq name ../primaryKey) (eq name 'created_at') (eq name 'updated_at') (eq name 'deleted_at') (eq name 'version') (eq name 'created_by') (eq name 'updated_by') (eq name 'is_active'))}}
+      {{!-- `UK` is a constraint whatever the column's type: a unique reference is a
+            one-to-one extension (a Doctor *is* one Employee), and leaving it off a
+            foreign key let a second Doctor take the same Employee. --}}
       {{#switch (typeToReferenceId type)}}
         {{#case 10}}
       {{#if isForeignKey}}
-      , {{name}} UUID{{#if required}} NOT NULL{{/if}}
+      , {{name}} UUID{{#if required}} NOT NULL{{/if}}{{#if unique}} UNIQUE{{/if}}
       {{else}}
       , {{name}} VARCHAR({{#if maxLength}}{{maxLength}}{{else}}255{{/if}}){{#if required}} NOT NULL{{/if}}{{#if unique}} UNIQUE{{/if}}{{#if default}} DEFAULT '{{default}}'{{/if}}
       {{/if}}
         {{/case}}
         {{#case 11}}
       {{#if isForeignKey}}
-      , {{name}} UUID{{#if required}} NOT NULL{{/if}}
+      , {{name}} UUID{{#if required}} NOT NULL{{/if}}{{#if unique}} UNIQUE{{/if}}
       {{else}}
-      , {{name}} INTEGER{{#if required}} NOT NULL{{/if}}{{#if default}} DEFAULT {{default}}{{/if}}
+      , {{name}} INTEGER{{#if required}} NOT NULL{{/if}}{{#if unique}} UNIQUE{{/if}}{{#if default}} DEFAULT {{default}}{{/if}}
       {{/if}}
         {{/case}}
         {{#case 12}}
-      , {{name}} DECIMAL(18,6){{#if required}} NOT NULL{{/if}}{{#if default}} DEFAULT {{default}}{{/if}}
+      , {{name}} DECIMAL(18,6){{#if required}} NOT NULL{{/if}}{{#if unique}} UNIQUE{{/if}}{{#if default}} DEFAULT {{default}}{{/if}}
         {{/case}}
         {{#case 13}}
-      , {{name}} UUID{{#if required}} NOT NULL{{/if}}
+      , {{name}} UUID{{#if required}} NOT NULL{{/if}}{{#if unique}} UNIQUE{{/if}}
         {{/case}}
         {{#case 14}}
-      , {{name}} TEXT{{#if required}} NOT NULL{{/if}}
+      , {{name}} TEXT{{#if required}} NOT NULL{{/if}}{{#if unique}} UNIQUE{{/if}}
         {{/case}}
         {{#case 15}}
-      , {{name}} DATE{{#if required}} NOT NULL{{/if}}
+      , {{name}} DATE{{#if required}} NOT NULL{{/if}}{{#if unique}} UNIQUE{{/if}}
         {{/case}}
         {{#case 16}}
-      , {{name}} TIMESTAMPTZ{{#if required}} NOT NULL{{/if}}
+      , {{name}} TIMESTAMPTZ{{#if required}} NOT NULL{{/if}}{{#if unique}} UNIQUE{{/if}}
         {{/case}}
         {{#case 20}}
-      , {{name}} BOOLEAN{{#if required}} NOT NULL{{/if}}{{#if default}} DEFAULT {{default}}{{/if}}
+      , {{name}} BOOLEAN{{#if required}} NOT NULL{{/if}}{{#if unique}} UNIQUE{{/if}}{{#if default}} DEFAULT {{default}}{{/if}}
         {{/case}}
         {{#case 30}}
-      , {{name}} VARCHAR(255){{#if required}} NOT NULL{{/if}}
+      , {{name}} VARCHAR(255){{#if required}} NOT NULL{{/if}}{{#if unique}} UNIQUE{{/if}}
         {{/case}}
         {{#case 31}}
-      , {{name}} VARCHAR(40){{#if required}} NOT NULL{{/if}}
+      , {{name}} VARCHAR(40){{#if required}} NOT NULL{{/if}}{{#if unique}} UNIQUE{{/if}}
         {{/case}}
         {{#default}}
-      , {{name}} VARCHAR(255){{#if required}} NOT NULL{{/if}}
+      , {{name}} VARCHAR(255){{#if required}} NOT NULL{{/if}}{{#if unique}} UNIQUE{{/if}}
         {{/default}}
       {{/switch}}
       {{/unless}}

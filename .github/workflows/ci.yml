@@ -108,6 +108,11 @@ jobs:
       - name: Type-check the language package
         run: bun run type-check:language
 
+      # The E2E and QA scripts are four projects of their own (scripts/*/tsconfig.json);
+      # the root check does not reach them, and one imported a module that had moved.
+      - name: Type-check the E2E and QA scripts
+        run: bun run type-check:scripts
+
       - name: Unit tests
         run: bun run test
 

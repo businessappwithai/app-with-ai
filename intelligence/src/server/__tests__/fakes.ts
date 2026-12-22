@@ -9,7 +9,10 @@ import { verifyStatement } from "../signing";
 
 export const SECRET = "test-secret-test-secret-test-secret-123";
 
-export const USERS: Record<string, { email: string; name: string; roles: string[]; master: boolean; reads: string[] }> = {
+export const USERS: Record<
+  string,
+  { email: string; name: string; roles: string[]; master: boolean; reads: string[] }
+> = {
   "tok-agent": {
     email: "support.agent@crm.example.com",
     name: "Support Agent",
@@ -38,7 +41,9 @@ export const RECORDS: Record<string, Array<Record<string, unknown>>> = {
     { id: "a1", name: "Acme Corporation", industry: "Manufacturing", version: 1 },
     { id: "a2", name: "Globex", industry: "Energy" },
   ],
-  bus_opportunity: [{ id: "o1", name: "Acme renewal", amount: 120000, stage: "negotiation", version: 1 }],
+  bus_opportunity: [
+    { id: "o1", name: "Acme renewal", amount: 120000, stage: "negotiation", version: 1 },
+  ],
   bus_ticket: [{ id: "t1", subject: "Acme cannot sign in", status: "open" }],
 };
 
@@ -49,7 +54,9 @@ const LABELS: Record<string, string> = {
 };
 
 const sessionOf = (request: Request) => {
-  const match = /(?:^|;\s*)crm_app\.session_token=([^;]+)/.exec(request.headers.get("cookie") ?? "");
+  const match = /(?:^|;\s*)crm_app\.session_token=([^;]+)/.exec(
+    request.headers.get("cookie") ?? ""
+  );
   return match ? (USERS[match[1] ?? ""] ?? null) : null;
 };
 
@@ -57,7 +64,13 @@ const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 
 /** Writes the fake application accepted, so a test can see what ran and with which version. */
-export const writes: Array<{ method: string; path: string; ifMatch: string | null; body: unknown; user: string }> = [];
+export const writes: Array<{
+  method: string;
+  path: string;
+  ifMatch: string | null;
+  body: unknown;
+  user: string;
+}> = [];
 
 export function startFakeApp(switches: { chatEnabled?: boolean; chatOnlyMode?: boolean } = {}) {
   return Bun.serve({
@@ -85,7 +98,9 @@ export function startFakeApp(switches: { chatEnabled?: boolean; chatOnlyMode?: b
       const user = sessionOf(request);
       if (!user) return json({ message: "Unauthorized" }, 401);
       if (path === "/api/me") {
-        return json({ data: { email: user.email, name: user.name, sysRoles: user.roles, isMaster: user.master } });
+        return json({
+          data: { email: user.email, name: user.name, sysRoles: user.roles, isMaster: user.master },
+        });
       }
       if (path === "/api/me/permissions") {
         return json({
@@ -96,7 +111,9 @@ export function startFakeApp(switches: { chatEnabled?: boolean; chatOnlyMode?: b
       }
       if (path === "/api/sys/app-info") return json({ name: "CRM", ...switches });
       if (path === "/api/sys/tables") {
-        return json({ data: user.reads.map((table) => ({ table_name: table, name: LABELS[table] })) });
+        return json({
+          data: user.reads.map((table) => ({ table_name: table, name: LABELS[table] })),
+        });
       }
       const move = /^\/api\/bus\/([a-z_]+)\/([A-Za-z0-9_-]+)\/(actions|transition)$/.exec(path);
       if (move) {
@@ -110,7 +127,13 @@ export function startFakeApp(switches: { chatEnabled?: boolean; chatOnlyMode?: b
         if (!mayApprove) return json({ message: "TRANSITION_FORBIDDEN" }, 403);
         const ifMatch = request.headers.get("if-match");
         if (ifMatch !== '"1"') return json({ message: "VERSION_CONFLICT" }, 409);
-        writes.push({ method: "POST", path, ifMatch, body: await request.json(), user: user.email });
+        writes.push({
+          method: "POST",
+          path,
+          ifMatch,
+          body: await request.json(),
+          user: user.email,
+        });
         return json({ data: { id, stage: "approved" } });
       }
       const bus = /^\/api\/bus\/([a-z_]+)(?:\/([A-Za-z0-9_-]+))?$/.exec(path);
@@ -122,7 +145,13 @@ export function startFakeApp(switches: { chatEnabled?: boolean; chatOnlyMode?: b
           const ifMatch = request.headers.get("if-match");
           const current = rows.find((candidate) => candidate.id === id)?.version ?? 1;
           if (ifMatch !== `"${current}"`) return json({ message: "VERSION_CONFLICT" }, 409);
-          writes.push({ method: "PATCH", path, ifMatch, body: await request.json(), user: user.email });
+          writes.push({
+            method: "PATCH",
+            path,
+            ifMatch,
+            body: await request.json(),
+            user: user.email,
+          });
           return json({ data: { id } });
         }
         if (id) {
@@ -161,17 +190,29 @@ export function startFakeReport() {
       }
       if (path === "/report/api/reports/r1") {
         // The Support Agent's reporting role does not include this report.
-        return cookie.includes("support.agent") ? json({ error: "Forbidden" }, 403) : json({ id: "r1" });
+        return cookie.includes("support.agent")
+          ? json({ error: "Forbidden" }, 403)
+          : json({ id: "r1" });
       }
       // Definitions are readable by every reporting role; what a chart or report DRAWS is decided by the
       // tables its query reads, as on the real platform: the Support Agent may not read Opportunity.
       const agent = cookie.includes("support.agent");
-      const definitions: Record<string, string> = { "/report/api/charts/c1": "c1", "/report/api/charts/c2": "c2", "/report/api/reports/r2": "r2", "/report/api/reports/r3": "r3", "/report/api/dashboards/d1": "d1" };
+      const definitions: Record<string, string> = {
+        "/report/api/charts/c1": "c1",
+        "/report/api/charts/c2": "c2",
+        "/report/api/reports/r2": "r2",
+        "/report/api/reports/r3": "r3",
+        "/report/api/dashboards/d1": "d1",
+      };
       if (path in definitions) return json({ id: definitions[path] });
       const data = /^\/report\/api\/(charts|reports)\/(c1|c2|r1|r2|r3)\/data$/.exec(path);
       if (data) {
         const readsOpportunity = data[2] === "c1" || data[2] === "r2";
-        if (readsOpportunity && agent) return json({ error: { message: "You don't have permission to access: bus_opportunity" } }, 403);
+        if (readsOpportunity && agent)
+          return json(
+            { error: { message: "You don't have permission to access: bus_opportunity" } },
+            403
+          );
         return json({ data: [{ stage: "proposal", value: 3 }], total: 1 });
       }
       return json({ error: "Not found" }, 404);
@@ -191,7 +232,8 @@ export type ScriptStep =
   | { fail: number };
 
 export function startFakeModel(script: ScriptStep[]) {
-  const requests: any[] = [];
+  // The chat-completion requests the assistant sent, as JSON, for a test to search.
+  const requests: unknown[] = [];
   let turn = 0;
   const server = Bun.serve({
     port: 0,
@@ -221,7 +263,9 @@ export function startFakeModel(script: ScriptStep[]) {
               ],
             }) + chunk({}, "tool_calls")
           : chunk({ role: "assistant", content: step.text }) + chunk({}, "stop");
-      return new Response(`${body}data: [DONE]\n\n`, { headers: { "content-type": "text/event-stream" } });
+      return new Response(`${body}data: [DONE]\n\n`, {
+        headers: { "content-type": "text/event-stream" },
+      });
     },
   });
   return { server, requests };

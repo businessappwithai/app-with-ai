@@ -7,7 +7,7 @@ import { allowClientLog, clientLogSchema, withClientSource } from "@/lib/logging
 import { applyScope, scopeFor, shapeForViewer } from "@/lib/logging/log-access";
 import { json } from "@/lib/server/response";
 import { refuseWithoutPermission } from "@/lib/permissions/resource-guard";
-import { sqlEditorConfig, validatePageSize } from "@/lib/config/pagination";
+import { validatePageSize } from "@/lib/config/pagination";
 import { generateId } from "@/lib/utils";
 
 async function getSession(request: Request) {
@@ -77,7 +77,7 @@ export const Route = createFileRoute("/api/logs/")({
               level: body.level,
               message: body.message,
               component: body.component,
-              user_id: session.user.id as any,
+              user_id: session.user.id,
               metadata: JSON.stringify(withClientSource(body.metadata)),
               error_stack: body.errorStack,
             })
@@ -115,7 +115,7 @@ export const Route = createFileRoute("/api/logs/")({
           const db = getDb();
 
           // Determine admin status from session roles (roles are stored as strings)
-          const sessionRoles: string[] = (session.user as any).roles ?? [];
+          const sessionRoles: string[] = session.user.roles ?? [];
           const isAdmin = sessionRoles.some((r) => r.toLowerCase().includes("admin"));
 
           // What this viewer may read: an administrator everything, anyone else their own rows,
@@ -149,11 +149,11 @@ export const Route = createFileRoute("/api/logs/")({
           // Audit rows hold what a person did to a record. An ordinary user sees theirs; an
           // administrator sees everyone's, or one person's when they pick one.
           let auditQuery = db.selectFrom("audit_log").selectAll();
-          if (!isAdmin) auditQuery = auditQuery.where("user_id", "=", filterByUserId as any);
-          else if (userId) auditQuery = auditQuery.where("user_id", "=", userId as any);
+          if (!isAdmin) auditQuery = auditQuery.where("user_id", "=", filterByUserId);
+          else if (userId) auditQuery = auditQuery.where("user_id", "=", userId);
 
           if (component) {
-            auditQuery = auditQuery.where("resource_type", "=", component as any);
+            auditQuery = auditQuery.where("resource_type", "=", component);
           }
 
           // Audit rows carry no request id, so a lookup by reference has none to show.
@@ -198,11 +198,14 @@ export const Route = createFileRoute("/api/logs/")({
                 const user = await db
                   .selectFrom("users")
                   .select(["id", "email"])
-                  .where("id", "=", uid as any)
+                  .where("id", "=", uid)
                   .executeTakeFirst();
                 userCache.set(uid, user?.email ?? "unknown");
               }
-              return shapeForViewer(viewer, { ...log, user_email: userCache.get(uid) ?? "unknown" });
+              return shapeForViewer(viewer, {
+                ...log,
+                user_email: userCache.get(uid) ?? "unknown",
+              });
             })
           );
 

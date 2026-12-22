@@ -24,6 +24,27 @@ interface AvailableField {
   type: string;
 }
 
+/** The operator a filter of each field type starts with. */
+export function defaultOperatorFor(fieldType: FilterFieldType): FilterOperator {
+  switch (fieldType) {
+    case "id":
+      return "in";
+    case "date":
+      return "between";
+    case "number":
+      return "equals";
+    case "text":
+      return "contains";
+  }
+}
+
+/** A field type named in free text, or null when it is not one of the four. */
+export function parseFilterFieldType(value: string | undefined): FilterFieldType | null {
+  return value === "id" || value === "number" || value === "date" || value === "text"
+    ? value
+    : null;
+}
+
 export interface FilterFormData {
   name: string;
   description: string;
@@ -89,14 +110,7 @@ export function FilterFormFields({
           onValueChange={(value: FilterFieldType) =>
             set({
               field_type: value,
-              operator:
-                value === "id"
-                  ? "in"
-                  : value === "date"
-                    ? "between"
-                    : value === "number"
-                      ? "equals"
-                      : "contains",
+              operator: defaultOperatorFor(value),
             })
           }
         >

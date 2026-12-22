@@ -19,6 +19,16 @@ import {
   writeFiles,
 } from "../tools/e2b";
 
+/*
+ * @mastra/libsql and @mastra/memory resolve their own copy of @mastra/core (the same
+ * 1.80.0, installed twice under different peer sets), and a class with `#private`
+ * members is never assignable to its twin from the other copy. Each value is therefore
+ * handed over as the exact type the receiving constructor declares, read off that
+ * constructor, so a real change in either signature still fails the type check.
+ */
+type MemoryConfig = NonNullable<ConstructorParameters<typeof Memory>[0]>;
+type AgentMemory = NonNullable<ConstructorParameters<typeof Agent>[0]["memory"]>;
+
 export const codeAgent = new Agent({
   id: "code-agent",
   name: "ERD Code Generation Agent",
@@ -227,7 +237,7 @@ Remember: You are a professional code generation agent that transforms ERD diagr
     storage: new LibSQLStore({
       id: "code-agent-storage",
       url: "file:../../../../mastra-code-agent.db",
-    }) as any,
+    }) as unknown as MemoryConfig["storage"],
     options: {
       generateTitle: true,
       semanticRecall: true,
@@ -237,7 +247,7 @@ Remember: You are a professional code generation agent that transforms ERD diagr
     vector: new LibSQLVector({
       id: "code-agent-vector",
       url: "file:../../../../mastra-code-agent.db",
-    }) as any,
-  }) as any,
+    }) as unknown as MemoryConfig["vector"],
+  }) as unknown as AgentMemory,
   defaultStreamOptionsLegacy: { maxSteps: 25 },
 });

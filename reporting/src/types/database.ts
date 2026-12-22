@@ -144,14 +144,7 @@ export interface ColumnDefinition {
 }
 
 export type FormatterType =
-  | "text"
-  | "number"
-  | "currency"
-  | "percentage"
-  | "date"
-  | "datetime"
-  | "boolean"
-  | "custom";
+  "text" | "number" | "currency" | "percentage" | "date" | "datetime" | "boolean" | "custom";
 
 export interface FormatterDefinition {
   type: FormatterType;
@@ -203,14 +196,7 @@ export type CellRendererType = "default" | "link" | "badge" | "progress" | "cust
 
 // Chart Types
 export type ChartType =
-  | "bar"
-  | "line"
-  | "area"
-  | "pie"
-  | "scatter"
-  | "column"
-  | "doughnut"
-  | "composed";
+  "bar" | "line" | "area" | "pie" | "scatter" | "column" | "doughnut" | "composed";
 
 export interface ChartDefinition {
   id: string;
@@ -480,7 +466,8 @@ export type ResourceType =
   | "nl_builder"
   | "rag_context"
   | "schema_table_instruction"
-  | "schema_field_instruction";
+  | "schema_field_instruction"
+  | "nl_report_definition";
 
 export type PermissionLevel = "view" | "edit" | "execute" | "admin";
 
@@ -580,11 +567,11 @@ export interface DsEntityPermission {
   ds_role_id: string;
   entity_name: string;
   entity_type: DsEntityType;
-  entity_schema?: string;
+  entity_schema: string | null;
   permission_level: DsEntityPermissionLevel;
-  column_restrictions?: string; // JSON array of allowed columns
-  row_filter?: string;
-  created_by?: string;
+  column_restrictions: string | null; // JSON array of allowed columns
+  row_filter: string | null;
+  created_by: string | null;
   created_at: string;
   updated_at: string;
 }

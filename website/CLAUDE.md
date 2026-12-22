@@ -41,13 +41,20 @@ in Docker images and locally. There are no exceptions: the WASM build and the
 **Why 1.5.0.** It was published on 2026-12-18 (npm, `bun.sh/install`, GitHub
 releases and `oven/bun:1.5.0`, `-alpine` and `-slim` all answer), and checked
 before it was written anywhere, as the move to a new Bun always has to be
-(`curl -sI https://hub.docker.com/v2/repositories/oven/bun/tags/<v>`): the pin
-was once 1.4.6, which was never published, and every CI job failed at
-`setup-bun`. The move from 1.4.5 changed no lockfile resolution but
-`@types/bun`/`bun-types` (now `^1.5.0`), and the committed bundles by a few
-lines each.
+(`curl -sI https://hub.docker.com/v2/repositories/oven/bun/tags/<v>`): a pin on a
+version that is not published fails every CI job at `setup-bun`. Moving to 1.5.0
+changed no lockfile resolution but `@types/bun`/`bun-types` (now `^1.5.0`), and
+the committed bundles by a few lines each.
 
-- **Never use another Bun.** Not 1.3, not 1.4, not a newer release. Bun's
+**Getting it: `bun upgrade`.** `bun upgrade` moves the Bun already installed to the
+latest stable release in place, and 1.5.0 is that release. It takes no version, so
+whatever it lands on is compared with `.bun-version` afterwards: the session hook
+(`.claude/hooks/session-start.sh`) and `scripts/setup/setup.sh` run `bun upgrade`
+first, then install exactly `bun-v1.5.0` from `bun.sh/install` (or the GitHub
+release) if the result is anything else. `scripts/require-bun.ts` refuses every
+other version before a check runs. Confirm with `bun --version` → `1.5.0`.
+
+- **Never use another Bun.** No older release and no newer one: 1.5.0 is mandatory. Bun's
   bundler output depends on the exact version, so a committed bundle built on
   another one is byte-wrong for CI.
 - **The static checks are Bun's own: `bun check`, `bun lint` and `bun fmt`.**
@@ -56,10 +63,10 @@ lines each.
   the `[lint]` and `[fmt]` sections of each project's `bunfig.toml`. No repository
   carries Biome, ESLint, Prettier or any other linter or formatter as a
   dependency, and none runs `tsc` as its static check.
-- **A `lint` script runs `bun lint --no-script`, and a fail on more warnings than
-  its `--max-warnings` ceiling.** The ceiling is the count when the linter came
-  in; lower it when a change removes warnings, never raise it. An error always
-  fails.
+- **A `lint` script runs `bun lint --no-script --max-warnings=0`.** Every project
+  is at zero warnings — the root, `reporting/`, `intelligence/` and
+  `common/app_and_report/intelligence/` — and the ceiling stays at 0: a change that
+  adds a warning fixes it rather than raising the number. An error always fails.
 - **Formatting is held on what a change touches.** `format:check` is
   `bun fmt --check --changed=origin/main` over the code files a branch changed,
   so style converges file by file rather than in one commit that rewrites the

@@ -4,7 +4,7 @@
  */
 
 import { type Generated, Kysely, PostgresDialect, sql } from "kysely";
-import type { DatabaseClientType } from "@/types/database";
+import type { DatabaseClientType, DsEntityPermissionLevel, DsEntityType } from "@/types/database";
 import { Pool as PostgresPool } from "pg";
 import { bootstrapSchema } from "./bootstrap";
 import { setSinkWriter } from "@/lib/logging/db-sink";
@@ -53,12 +53,19 @@ export interface Database {
   nl_query_context: NLQueryContextTable;
   nl_query_role_stats: NLQueryRoleStatsTable;
   nl_query_feedback: NLQueryFeedbackTable;
+  nl_query_history: NlQueryHistoryTable;
   help_articles: HelpArticleRow;
   // Better Auth — see src/lib/auth/better-auth.ts. The `user` model is mapped
   // onto the existing `users` table above rather than getting one of its own.
   auth_sessions: AuthSessionsTable;
   auth_accounts: AuthAccountsTable;
   auth_verifications: AuthVerificationsTable;
+  monitoring_rules: MonitoringRulesTable;
+  monitoring_executions: MonitoringExecutionsTable;
+  adk_intents: AdkIntentsTable;
+  nl_report_definitions: NlReportDefinitionsTable;
+  generated_report_artifacts: GeneratedReportArtifactsTable;
+  ds_schema_cache: DsSchemaCacheTable;
 }
 
 export interface AgentKeysTable {
@@ -78,6 +85,21 @@ export interface McpStateNoncesTable {
   nonce: string;
   /** Epoch milliseconds. A BIGINT arrives from the driver as a string. */
   expires_at: string | number;
+}
+
+export interface NlQueryHistoryTable {
+  id: string;
+  data_source_id: string;
+  user_id: string;
+  natural_language_query: string;
+  generated_sql: string;
+  parsed_entities: string; // JSON
+  access_check_result: "granted" | "denied" | "error";
+  access_check_details: string; // JSON
+  execution_result: string | null; // JSON
+  execution_time_ms: number | null;
+  error_message: string | null;
+  created_at: Generated<string>;
 }
 
 export interface NotificationsTable {
@@ -277,7 +299,7 @@ export interface SavedQueriesTable {
   data_source_id: string;
   sql_content: string;
   parameters_schema: string | null; // JSON Schema
-  is_validated: boolean;
+  is_validated: Generated<boolean>;
   validation_result: string | null; // JSON
   is_deleted: boolean | null;
   deleted_at: string | null;
@@ -296,7 +318,7 @@ export interface ReportDefinitionsTable {
   filter_config: string | null; // JSON
   sort_config: string | null; // JSON
   pagination_config: string | null; // JSON
-  export_formats: string; // JSON array
+  export_formats: Generated<string>; // JSON array
   filename_template: string | null;
   color_theme: string | null; // JSON
   /**
@@ -368,7 +390,7 @@ export interface JobDefinitionsTable {
   schedule_cron: string | null;
   parameters: string | null; // JSON
   notification_config: string | null; // JSON
-  is_active: boolean;
+  is_active: Generated<boolean>;
   is_deleted: boolean | null;
   deleted_at: string | null;
   deleted_by: string | null;
@@ -534,9 +556,9 @@ export interface DsEntityPermissionsTable {
   data_source_id: string;
   ds_role_id: string;
   entity_name: string;
-  entity_type: string;
+  entity_type: DsEntityType;
   entity_schema: string | null;
-  permission_level: string;
+  permission_level: DsEntityPermissionLevel;
   column_restrictions: string | null; // JSON
   row_filter: string | null;
   created_by: string | null;
@@ -756,6 +778,146 @@ export interface HelpArticleRow {
   updated_at: string;
 }
 
+/** Mirrors monitoring_rules in bootstrapSchema(). JSON columns are stored as text. */
+export interface MonitoringRulesTable {
+  id: string;
+  name: string;
+  description: string | null;
+  report_definition_id: string;
+  job_definition_id: string | null;
+  data_source_id: string;
+  created_by: string;
+  metric_column: string;
+  threshold_operator: string;
+  threshold_value: string | number;
+  threshold_upper_bound: string | number | null;
+  escalation_threshold_pct: string | number;
+  cron_expression: string;
+  timezone: string;
+  trigger_schedule_id: string | null;
+  alert_channels: string; // JSON
+  alert_recipients: string; // JSON
+  webhook_url: string | null;
+  notify_on_pass: number | boolean;
+  notify_on_no_data: number | boolean;
+  rbac_snapshot: string; // JSON
+  rbac_snapshot_version: number;
+  is_active: number | boolean;
+  is_paused: number | boolean;
+  pause_reason: string | null;
+  original_nl_request: string | null;
+  adk_intent_id: string | null;
+  last_executed_at: string | null;
+  last_execution_status: string | null;
+  last_metric_value: string | number | null;
+  consecutive_breaches: number;
+  total_executions: number;
+  total_alerts_sent: number;
+  created_at: string;
+  updated_at: string;
+}
+
+/** Mirrors monitoring_executions in bootstrapSchema(). */
+export interface MonitoringExecutionsTable {
+  id: string;
+  monitoring_rule_id: string;
+  job_execution_id: string | null;
+  executed_at: string;
+  execution_ms: number | null;
+  rows_returned: number | null;
+  sql_executed: string | null;
+  metric_value: string | number | null;
+  previous_metric_value: string | number | null;
+  delta_pct: string | number | null;
+  evaluation_status: string;
+  evaluation_detail: string | null;
+  alert_dispatched: number | boolean;
+  alert_channels_used: string | null; // JSON
+  alert_recipients_sent: string | null; // JSON
+  alert_sent_at: string | null;
+  error_message: string | null;
+  error_phase: string | null;
+  created_at: string;
+}
+
+/** Mirrors adk_intents in bootstrapSchema(). */
+export interface AdkIntentsTable {
+  id: string;
+  user_id: string;
+  session_id: string | null;
+  raw_nl_request: string;
+  request_source: string;
+  intent_type: string;
+  confidence: string | number | null;
+  adk_intent_json: string; // JSON
+  pipeline_status: string;
+  report_definition_id: string | null;
+  monitoring_rule_id: string | null;
+  error_message: string | null;
+  classification_ms: number | null;
+  total_pipeline_ms: number | null;
+  created_at: string;
+}
+
+/** Mirrors nl_report_definitions in bootstrapSchema(). JSON columns are stored as text. */
+export interface NlReportDefinitionsTable {
+  id: string;
+  title: string;
+  created_by: string;
+  data_source_id: string;
+  nl_query: string;
+  generated_sql: string;
+  metric_columns: string;
+  dimension_columns: string;
+  filter_config: string | null;
+  date_range_from: string | null;
+  date_range_to: string | null;
+  chart_type: Generated<string>;
+  output_formats: string;
+  recipient_config: string;
+  schedule_cron: string | null;
+  schedule_timezone: Generated<string>;
+  schedule_enabled: Generated<boolean>;
+  rbac_snapshot: string;
+  rbac_snapshot_version: Generated<number>;
+  last_run_at: string | null;
+  last_run_status: string | null;
+  created_at: Generated<string>;
+  updated_at: Generated<string>;
+}
+
+/** Mirrors generated_report_artifacts in bootstrapSchema(). */
+export interface GeneratedReportArtifactsTable {
+  id: string;
+  report_definition_id: string;
+  execution_id: string;
+  created_by: string;
+  format: string;
+  file_path: string;
+  /** BIGINT: node-pg answers it as text. */
+  file_size_bytes: string | number | null;
+  row_count: number | null;
+  chart_type: string | null;
+  execution_ms: number | null;
+  status: Generated<string>;
+  error_message: string | null;
+  triggered_by: Generated<string>;
+  sql_executed: string | null;
+  created_at: Generated<string>;
+}
+
+/** Mirrors ds_schema_cache in bootstrapSchema(). */
+export interface DsSchemaCacheTable {
+  id: string;
+  data_source_id: string;
+  schema_metadata: string;
+  sample_data: string | null;
+  embedding_data: string | null;
+  last_introspected_at: Generated<string>;
+  created_at: Generated<string>;
+  updated_at: Generated<string>;
+}
+
 export type KyselyDB = Kysely<Database>;
 
 let db: KyselyDB | null = null;
@@ -831,10 +993,9 @@ export function getDb(): KyselyDB {
         // Log levels an administrator kept across restarts, now and every half minute.
         startLevelSync(db as KyselyDB);
       })
-      .catch((err) => getLogger("db").event("db.core.failed", { what: "Bootstrap failed", err: err }));
-
-    // internal bootstrap tracking
-    (db as any).__bootstrapPromise = bootstrapPromise;
+      .catch((err) =>
+        getLogger("db").event("db.core.failed", { what: "Bootstrap failed", err: err })
+      );
   }
   return db;
 }

@@ -6,7 +6,7 @@ import {
 import type { DecisionTable } from "@appwithai/editors/lib/workflow/bpmn-model";
 import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
 import { ArrowLeftIcon, CheckIcon, SaveIcon, XIcon } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -60,11 +60,7 @@ function RuleEditorPage() {
   } | null>(null);
   const [activeTab, setActiveTab] = useState<"edit" | "validate" | "history">("edit");
 
-  useEffect(() => {
-    fetchRule();
-  }, [ruleId]);
-
-  const fetchRule = async () => {
+  const fetchRule = useCallback(async () => {
     try {
       const response = await fetch(`/api/rules/${ruleId}`);
       if (!response.ok) throw new Error("Failed to fetch rule");
@@ -81,7 +77,11 @@ function RuleEditorPage() {
       toast.error("Failed to load rule");
       console.error(error);
     }
-  };
+  }, [ruleId]);
+
+  useEffect(() => {
+    fetchRule();
+  }, [fetchRule]);
 
   const handleSave = async () => {
     if (!table) return;

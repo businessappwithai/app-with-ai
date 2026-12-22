@@ -1,5 +1,12 @@
 # TanStack DB + ElectricSQL Implementation - Complete Summary
 
+> **Correction (2026-12-21).** No ElectricSQL sync was ever built. `electric-sync.ts` marked each
+> collection ready without loading or sending anything, so the sync, persistence across reloads,
+> cross-tab and cross-device claims below never held. It has been deleted: the seven collections in
+> `src/lib/tanstack-db/collections.ts` are TanStack DB `localOnlyCollectionOptions` collections —
+> state held in the open tab and lost on reload. Saved reports, charts and dashboards are read and
+> written through the API, not through these collections.
+
 **Status**: ✅ ALL PHASES COMPLETE  
 **Date**: May 13, 2026  
 **Commits**: 5 major feature commits  

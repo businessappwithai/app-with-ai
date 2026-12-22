@@ -34,7 +34,7 @@ import {
 } from "@/components/ui/table";
 import { formatDateTime } from "@/lib/utils";
 import type { Role, UserWithRoles } from "@/types/database";
-import { listUsers, listRoles, createUser, updateUser, deleteUser } from "@/server-fns/admin";
+import { listRoles, createUser, updateUser } from "@/server-fns/admin";
 import { PageHeader } from "@/components/layout/page-header";
 
 export const Route = createFileRoute("/_authed/admin/users/")({
@@ -78,8 +78,7 @@ function UsersManagementPage() {
   });
 
   // Map user roles to expected format
-  const userRoles =
-    selectedUser?.roles?.map((r: any) => ({ role_id: r.id, role_name: r.name })) || [];
+  const userRoles = selectedUser?.roles?.map((r) => ({ role_id: r.id, role_name: r.name })) || [];
   const refetchUserRoles = () => {
     queryClient.invalidateQueries({ queryKey: ["admin-users"] });
   };
@@ -114,7 +113,7 @@ function UsersManagementPage() {
   const assignRoleMutation = useMutation({
     mutationFn: async ({ roleId }: { roleId: string }) => {
       if (!selectedUser) return;
-      const currentRoleIds = selectedUser.roles?.map((r: any) => r.id) || [];
+      const currentRoleIds = selectedUser.roles?.map((r) => r.id) ?? [];
       return await updateUser({
         data: {
           id: selectedUser.id,
@@ -135,8 +134,8 @@ function UsersManagementPage() {
   const removeRoleMutation = useMutation({
     mutationFn: async ({ roleId }: { roleId: string }) => {
       if (!selectedUser) return;
-      const currentRoleIds = selectedUser.roles?.map((r: any) => r.id) || [];
-      const updatedRoleIds = currentRoleIds.filter((id: string) => id !== roleId);
+      const currentRoleIds = selectedUser.roles?.map((r) => r.id) ?? [];
+      const updatedRoleIds = currentRoleIds.filter((id) => id !== roleId);
       return await updateUser({
         data: {
           id: selectedUser.id,

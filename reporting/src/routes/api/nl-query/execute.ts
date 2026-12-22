@@ -7,7 +7,6 @@ import { getDb } from "@/lib/db/config";
 import { getConnection } from "@/lib/db/connection-manager";
 import { executeNlQueryPipeline } from "@/lib/mastra/nl-query-pipeline";
 import { storeQueryEmbedding } from "@/lib/mastra/rag-store";
-import type { DataSource } from "@/types/database";
 
 async function getSession(request: Request) {
   const { auth } = await import("@/lib/auth/config");
@@ -74,12 +73,12 @@ export const Route = createFileRoute("/api/nl-query/execute")({
             query,
             generated_sql,
             session.user.id,
-            dataSource as unknown as DataSource
+            dataSource
           );
 
           // Store successful query in RAG for future similarity search
           if (result.accessGranted && result.queryResults && !result.error) {
-            const ds = dataSource as unknown as DataSource;
+            const ds = dataSource;
             getConnection(ds)
               .then((conn) =>
                 storeQueryEmbedding(
@@ -92,7 +91,12 @@ export const Route = createFileRoute("/api/nl-query/execute")({
                   result.queryResults!.executionTimeMs
                 )
               )
-              .catch((e) => getLogger("nlquery").event("nlquery.embedding.store_failed", { target: "query", err: e }));
+              .catch((e) =>
+                getLogger("nlquery").event("nlquery.embedding.store_failed", {
+                  target: "query",
+                  err: e,
+                })
+              );
           }
 
           return json({

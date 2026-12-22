@@ -70,13 +70,20 @@ in Docker images and locally. There are no exceptions: the WASM build and the
 **Why 1.5.0.** It was published on 2026-12-18 (npm, `bun.sh/install`, GitHub
 releases and `oven/bun:1.5.0`, `-alpine` and `-slim` all answer), and checked
 before it was written anywhere, as the move to a new Bun always has to be
-(`curl -sI https://hub.docker.com/v2/repositories/oven/bun/tags/<v>`): the pin
-was once 1.4.6, which was never published, and every CI job failed at
-`setup-bun`. The move from 1.4.5 changed no lockfile resolution but
-`@types/bun`/`bun-types` (now `^1.5.0`), and the committed bundles by a few
-lines each.
+(`curl -sI https://hub.docker.com/v2/repositories/oven/bun/tags/<v>`): a pin on a
+version that is not published fails every CI job at `setup-bun`. Moving to 1.5.0
+changed no lockfile resolution but `@types/bun`/`bun-types` (now `^1.5.0`), and
+the committed bundles by a few lines each.
 
-- **Never use another Bun.** Not 1.3, not 1.4, not a newer release. Bun's
+**Getting it: `bun upgrade`.** `bun upgrade` moves the Bun already installed to the
+latest stable release in place, and 1.5.0 is that release. It takes no version, so
+whatever it lands on is compared with `.bun-version` afterwards: the session hook
+(`.claude/hooks/session-start.sh`) and `scripts/setup/setup.sh` run `bun upgrade`
+first, then install exactly `bun-v1.5.0` from `bun.sh/install` (or the GitHub
+release) if the result is anything else. `scripts/require-bun.ts` refuses every
+other version before a check runs. Confirm with `bun --version` → `1.5.0`.
+
+- **Never use another Bun.** No older release and no newer one: 1.5.0 is mandatory. Bun's
   bundler output depends on the exact version, so a committed bundle built on
   another one is byte-wrong for CI.
 - **The static checks are Bun's own: `bun check`, `bun lint` and `bun fmt`.**
@@ -85,10 +92,10 @@ lines each.
   the `[lint]` and `[fmt]` sections of each project's `bunfig.toml`. No repository
   carries Biome, ESLint, Prettier or any other linter or formatter as a
   dependency, and none runs `tsc` as its static check.
-- **A `lint` script runs `bun lint --no-script`, and a fail on more warnings than
-  its `--max-warnings` ceiling.** The ceiling is the count when the linter came
-  in; lower it when a change removes warnings, never raise it. An error always
-  fails.
+- **A `lint` script runs `bun lint --no-script --max-warnings=0`.** Every project
+  is at zero warnings — the root, `reporting/`, `intelligence/` and
+  `common/app_and_report/intelligence/` — and the ceiling stays at 0: a change that
+  adds a warning fixes it rather than raising the number. An error always fails.
 - **Formatting is held on what a change touches.** `format:check` is
   `bun fmt --check --changed=origin/main` over the code files a branch changed,
   so style converges file by file rather than in one commit that rewrites the
@@ -211,7 +218,7 @@ The active generated project is `packages/web/generated/proj_1793092671630_17aoi
 | `bun run dev:mastra` | Mastra AI → http://localhost:4111 |
 | `./scripts/start-llm.sh` | Local model server → :8000 |
 | `bun run build` | Build all packages |
-| `bun run lint` | `bun lint` with the `[lint]` rules in `bunfig.toml`; fails on an error or past its warning ceiling |
+| `bun run lint` | `bun lint` with the `[lint]` rules in `bunfig.toml`; fails on any error or warning |
 | `bun run format:check` | `bun fmt --check` on the code files this branch changed (`bun run format` fixes them) |
 | `bun run type-check` | TypeScript (root tsconfig only) — `bun check`, Bun's own type checker, after `scripts/require-bun.ts` refuses anything but Bun 1.5.0 |
 | `bun run type-check:language` | Type-check `common/language/**` (separate config) |
@@ -369,17 +376,17 @@ linter or formatter installed as a dependency:
 | Script | Runs | Fails on |
 |---|---|---|
 | `bun run type-check` | `bun check` — Bun's type checker (TypeScript 7.1), about 1 second at the root | any type error |
-| `bun run lint` | `bun lint --no-script --max-warnings=<n>` over everything `[lint].ignorePatterns` leaves | any error, or more warnings than the ceiling |
+| `bun run lint` | `bun lint --no-script --max-warnings=0` over everything `[lint].ignorePatterns` leaves | any error or any warning |
 | `bun run format:check` | `bun fmt --check --changed=origin/main` over the changed code files | a touched file that is not formatted |
 
 `[lint]` runs Bun's default rule set with one rule off, `no-regex-spaces`: the
 tests match generated source by its literal indentation (`/\n  # <e2e>/`), and two
 typed spaces read as what they match. Templates, the website, the committed bundles
 and `dist/` are ignored, as are the three projects with their own config
-(`reporting/`, `intelligence/`, `common/app_and_report/`). The 208 warnings it
-started with are `no-explicit-any`, `react-hooks/exhaustive-deps` and values
-assigned and never read; the `lint` script's `--max-warnings` is that count, and
-comes down as they are fixed. Turning on the linter found and fixed: errors
+(`reporting/`, `intelligence/`, `common/app_and_report/`). It started with 208
+warnings (`no-explicit-any`, `react-hooks/exhaustive-deps` and values assigned and
+never read); all are fixed, and the `lint` script runs with `--max-warnings=0`.
+Turning on the linter found and fixed: errors
 rethrown without their `cause`, suppression comments on the wrong line, and in
 both copies of the assistant a hook called in a loop (`useRenderTool`, now one
 component per tool).
@@ -619,6 +626,11 @@ before it was taught:
   under test.
 - **A suite never pins a column a refusing rule reads** — `firstUnruledNumericField`, as
   `firstTextField` already did for text. On a delivery line all four quantities are in one rule.
+- **A suite never edits a column the model fixes at create.** `%%field … updatable: false`
+  reaches `FieldMeta.updatable` (`withDeclaredBounds`), and both pickers skip it; the factory
+  still fills it on create. The API refuses an update that changes such a column and accepts it
+  sent back unchanged, so a suite that stamped a marker into `PATIENT.medical_record_number`
+  failed every update of a patient (`value-ceilings.test.ts` runs the generated harness).
 - **A suite that leaves a row behind never writes a constant into a unique column, and never
   lists more than it filters.** Suite 09 wrote `42` into the second text column of the first
   entity that had two — `Branch.code`, which is unique — so the first run passed and every re-run
@@ -765,7 +777,7 @@ Screenshots of both stacks are in `docs/screenshots/workflow-status/`.
 
 ### The generated application runs on Bun — except the frontend build
 
-The NestJS + TanStack templates start every tool on Bun 1.4 with `bun --bun` (a package's
+The NestJS + TanStack templates start every tool on Bun 1.5.0 with `bun --bun` (a package's
 bin on Bun's runtime instead of the Node its shebang names): the frontend's `dev`, `start`,
 `routes:generate` and `type-check`, and the backend's `build`; the backend already runs its
 TypeScript directly under Bun. Two exceptions, both measured rather than assumed:
@@ -774,6 +786,14 @@ TypeScript directly under Bun. Two exceptions, both measured rather than assumed
 |---|---|
 | frontend `build` | `NODE_OPTIONS=--max-old-space-size=8192 vinxi build`, on Node. **In the Dockerfiles it is run by an explicit `node` in a `node:22-alpine` stage** (bun copied in from `oven/bun:1.5.0-alpine`, heap from `BUILD_HEAP_MB`, default 4096; peak RSS ≈ 5.5 GB): `oven/bun` has no Node, so `bun run build` there ran vinxi on Bun, ignored the heap flag and was OOM-killed on Docker Desktop (client manifest never written, then `ENOENT .vite/manifest.json`). Held by `templates/__tests__/frontend-build-runtime.test.ts`. Bundling Monaco and the GoRules editor peaks at ~6.7 GB on Node with the heap raised (its default ~4 GB ceiling is what turned CI's "Generate an application and build it" red); under `bun --bun` the same build climbed past 10 GB and was killed on a 15 GB machine. Revisit when the editor bundle is trimmed (`@gorules/jdm-editor` imports the whole `monaco-editor`) |
 | frontend `dev` | `HOST=127.0.0.1 bun --bun vinxi dev`. vinxi asks get-port-please for a port, which binds `::` first; on a host with no IPv6 (this container) Node falls back to IPv4 and Bun throws "Failed to listen at ::", so the dev server never starts. With `HOST` set it probes that host only |
+
+**The backend compiles to one executable.** `bun build --compile backend/src/main.ts
+--outfile=<bin> --external @nestjs/microservices --external @nestjs/platform-express --external
+@nestjs/websockets/socket-module --external @fastify/view` (the four are optional Nest peers it
+never loads) bundles 2676 modules into a 190 MB binary in under a second. Started from `backend/`
+with its `.env` it signs in, lists and saves records with the `ETag`/409 contract, and reads its
+log spec off disk — so it runs from the directory holding `src/common/logging/log-spec.json`.
+Migrations are still `bun run migrate`, run first. Verified on the hospital model.
 
 The WASM overlay strips both prefixes (`bun --bun `, `HOST=127.0.0.1 bun --bun `), so the
 browser application's scripts are the plain Node commands they always were — CI's
@@ -806,7 +826,8 @@ application stays Bun-free.
 to be written an `eslint.config.mjs` whose packages it never depended on, so no linter
 could load it; it is gone, and the `[lint]` section of the `bunfig.toml` the backend
 already gets (its path alias) is what `bun lint` reads, with `no-explicit-any` off as
-that config had it. On drug-discovery: 0 errors. No generated manifest gains a `lint`
+that config had it. A generated backend lints clean — 0 errors and 0 warnings on the hospital
+model — and the templates are held there: a warning in generated code is fixed in its template. No generated manifest gains a `lint`
 script, because the WASM overlay would have to turn it into something Node runs, and
 CI's "No Bun left" check holds every generated `package.json` to that.
 

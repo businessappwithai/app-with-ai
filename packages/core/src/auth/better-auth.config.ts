@@ -114,11 +114,11 @@ export function createBetterAuth(options: AuthOptions) {
     emailAndPassword: {
       enabled: true,
       requireEmailVerification: false,
-      sendResetPassword: async ({ user, url }: { user: any; url: any }) => {
+      sendResetPassword: async ({ user, url }: { user: { email: string }; url: string }) => {
         // Implement email sending logic
         console.log("Password reset requested for:", user.email, url);
       },
-      sendVerificationEmail: async ({ user, url }: { user: any; url: any }) => {
+      sendVerificationEmail: async ({ user, url }: { user: { email: string }; url: string }) => {
         // Implement email verification logic
         console.log("Verification email sent to:", user.email, url);
       },

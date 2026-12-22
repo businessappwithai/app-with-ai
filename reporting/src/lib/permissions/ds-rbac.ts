@@ -1,4 +1,6 @@
+import type { ExpressionBuilder } from "kysely";
 import { getDb } from "@/lib/db/config";
+import type { Database } from "@/lib/db/kysely-db";
 import type {
   AccessCheckDetail,
   DsEntityPermission,
@@ -222,27 +224,27 @@ export async function upsertDsEntityPermission(
    * `entity_schema` is nullable, so the match is `IS NULL` rather than `= NULL`.
    */
   return db.transaction().execute(async (trx) => {
-    const matching = <Q extends { where: (...args: any[]) => Q }>(q: Q): Q => {
-      const keyed = q
-        .where("data_source_id", "=", dataSourceId)
-        .where("ds_role_id", "=", dsRoleId)
-        .where("entity_name", "=", entityName);
-      return entitySchema
-        ? keyed.where("entity_schema", "=", entitySchema)
-        : keyed.where("entity_schema", "is", null);
-    };
+    const sameKey = (eb: ExpressionBuilder<Database, "ds_entity_permissions">) =>
+      eb.and([
+        eb("data_source_id", "=", dataSourceId),
+        eb("ds_role_id", "=", dsRoleId),
+        eb("entity_name", "=", entityName),
+        entitySchema ? eb("entity_schema", "=", entitySchema) : eb("entity_schema", "is", null),
+      ]);
 
-    const updated = await matching(
-      trx.updateTable("ds_entity_permissions").set({
+    const updated = await trx
+      .updateTable("ds_entity_permissions")
+      .set({
         entity_type: entityType,
         permission_level: permissionLevel,
         column_restrictions: restrictions,
         row_filter: rowFilter || null,
         updated_at: now,
-      } as any) as any
-    ).executeTakeFirst();
+      })
+      .where(sameKey)
+      .executeTakeFirst();
 
-    if (Number((updated as { numUpdatedRows?: bigint })?.numUpdatedRows ?? 0) === 0) {
+    if (Number(updated.numUpdatedRows) === 0) {
       await trx
         .insertInto("ds_entity_permissions")
         .values({
@@ -258,13 +260,15 @@ export async function upsertDsEntityPermission(
           created_by: createdBy ? createdBy : null,
           created_at: now,
           updated_at: now,
-        } as any)
+        })
         .execute();
     }
 
-    const perm = await matching(trx.selectFrom("ds_entity_permissions").selectAll() as any)
+    return trx
+      .selectFrom("ds_entity_permissions")
+      .selectAll()
+      .where(sameKey)
       .executeTakeFirstOrThrow();
-    return perm as unknown as DsEntityPermission;
   });
 }
 

@@ -17,27 +17,16 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { NestJsBackendGenerator } from "../../generators/tanstack-start-nestjs/nestjs-backend.generator";
+import {
+  markMoveFacts,
+  type MoveFactAttribute,
+} from "../../generators/tanstack-start-nestjs/nestjs-backend.generator";
 
 const templates = join(import.meta.dirname, "../../../templates");
 
 describe("move facts for states written in capitals", () => {
   it("the seed marks <state>_at in lower case as a move fact", () => {
-    const marked = (NestJsBackendGenerator.prototype as any).withMoveFacts.call(
-      {
-        options: {
-          compiledWorkflows: [
-            {
-              name: "AdmissionLifecycle",
-              entity: "Admission",
-              states: [{ name: "REQUESTED" }, { name: "AUTHORIZED" }, { name: "DISCHARGED" }],
-              transitions: [],
-              initial: "REQUESTED",
-              terminal: ["DISCHARGED"],
-            },
-          ],
-        },
-      },
+    const marked = markMoveFacts(
       {
         now: "test",
         fkOverrides: [],
@@ -54,10 +43,16 @@ describe("move facts for states written in capitals", () => {
             ],
           },
         ],
-      }
+      },
+      [
+        {
+          entity: "Admission",
+          states: [{ name: "REQUESTED" }, { name: "AUTHORIZED" }, { name: "DISCHARGED" }],
+        },
+      ]
     );
-    const attributes = marked.entities[0].attributes;
-    const fact = (name: string) => attributes.find((a: any) => a.name === name).isMoveFact;
+    const attributes: MoveFactAttribute[] = marked.entities[0]?.attributes ?? [];
+    const fact = (name: string) => attributes.find((a) => a.name === name)?.isMoveFact;
     expect(fact("authorized_at")).toBe(true);
     expect(fact("discharged_at")).toBe(true);
     expect(fact("admitted_on")).toBeUndefined();

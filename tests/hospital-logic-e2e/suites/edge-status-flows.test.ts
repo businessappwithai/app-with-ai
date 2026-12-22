@@ -26,6 +26,7 @@ import {
   ready,
   remove,
   updateWorkflow,
+  type TransitionListing,
 } from "../setup/api";
 import {
   DOC_STATUS_FLOW_TABLE,
@@ -50,8 +51,8 @@ const lineOf = (list: string[], event = "go") =>
 
 /**
  * One test at a time. `describe.serial` alone is not enough: under the runner's
- * `--concurrent` flag Bun 1.4.5 still started two of these together, and one test's
- * flow was read as the other's. Each test waits for the one before it to finish.
+ * `--concurrent` flag two of these have started together, and one test's flow was read
+ * as the other's. Each test waits for the one before it to finish.
  */
 let previous: Promise<unknown> = Promise.resolve();
 const inTurn = (name: string, body: () => Promise<void>) =>
@@ -300,11 +301,10 @@ describe.serial(`status flows and buttons: edge cases [${flowTable}, ${pressTabl
   inTurn(
     "the transitions the application lists match the model once every edge case is done",
     async () => {
-      const listed = await admin().get(`/workflows/transitions?table=${pressTable}`);
-      const edges = (listed.data?.byTable?.[pressTable] ?? []) as Array<{
-        from: string;
-        to: string;
-      }>;
+      const listed = await admin().get<TransitionListing>(
+        `/workflows/transitions?table=${pressTable}`
+      );
+      const edges = listed.data?.byTable?.[pressTable] ?? [];
       expect(edges.map((e) => `${e.from}->${e.to}`).sort()).toEqual(
         machineOf(pressTable)
           .edges.map((e) => `${e.from}->${e.to}`)

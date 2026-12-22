@@ -33,7 +33,11 @@ const text = (content: unknown): string =>
   typeof content === "string"
     ? content
     : Array.isArray(content)
-      ? content.map((part) => (typeof part === "string" ? part : ((part as { text?: string })?.text ?? ""))).join("")
+      ? content
+          .map((part) =>
+            typeof part === "string" ? part : ((part as { text?: string })?.text ?? "")
+          )
+          .join("")
       : content == null
         ? ""
         : JSON.stringify(content);
@@ -42,12 +46,17 @@ export function buildPrompt(messages: Message[], tools: ToolDef[]): string {
   const catalogue = tools
     .map((tool) => tool.function)
     .filter((fn): fn is NonNullable<ToolDef["function"]> => Boolean(fn))
-    .map((fn) => `- ${fn.name}: ${fn.description ?? ""}\n  parameters (JSON Schema): ${JSON.stringify(fn.parameters ?? {})}`)
+    .map(
+      (fn) =>
+        `- ${fn.name}: ${fn.description ?? ""}\n  parameters (JSON Schema): ${JSON.stringify(fn.parameters ?? {})}`
+    )
     .join("\n");
   const transcript = messages
     .map((message) => {
       if (message.role === "assistant" && message.tool_calls?.length) {
-        const calls = message.tool_calls.map((call) => `${call.function?.name}(${call.function?.arguments})`).join("; ");
+        const calls = message.tool_calls
+          .map((call) => `${call.function?.name}(${call.function?.arguments})`)
+          .join("; ");
         return `[assistant called] ${calls}${text(message.content) ? ` — ${text(message.content)}` : ""}`;
       }
       if (message.role === "tool") return `[tool result] ${text(message.content)}`;
@@ -69,8 +78,18 @@ ${transcript}
 Your reply (one JSON object):`;
 }
 
+/** What the model is asked to reply with: a tool call, or text. Read, never trusted. */
+interface ModelReply {
+  tool?: unknown;
+  args?: unknown;
+  text?: unknown;
+}
+
+const asReply = (value: unknown): ModelReply | null =>
+  value !== null && typeof value === "object" ? (value as ModelReply) : null;
+
 /** The first balanced JSON object in `output`, parsed; null when there is none. */
-export function firstJson(output: string): any {
+export function firstJson(output: string): unknown {
   const start = output.indexOf("{");
   for (let end = output.lastIndexOf("}"); end > start; end = output.lastIndexOf("}", end - 1)) {
     try {
@@ -83,10 +102,21 @@ export function firstJson(output: string): any {
 }
 
 async function ask(prompt: string): Promise<string> {
-  const args = ["-p", "--tools", "", "--no-session-persistence", ...(claudeModel ? ["--model", claudeModel] : [])];
-  const child = Bun.spawn(["claude", ...args], { stdin: new Blob([prompt]), stdout: "pipe", stderr: "pipe" });
+  const args = [
+    "-p",
+    "--tools",
+    "",
+    "--no-session-persistence",
+    ...(claudeModel ? ["--model", claudeModel] : []),
+  ];
+  const child = Bun.spawn(["claude", ...args], {
+    stdin: new Blob([prompt]),
+    stdout: "pipe",
+    stderr: "pipe",
+  });
   const [out, code] = await Promise.all([new Response(child.stdout).text(), child.exited]);
-  if (code !== 0) throw new Error(`claude exited ${code}: ${await new Response(child.stderr).text()}`);
+  if (code !== 0)
+    throw new Error(`claude exited ${code}: ${await new Response(child.stderr).text()}`);
   return out;
 }
 
@@ -100,22 +130,46 @@ export function serve() {
     idleTimeout: 255,
     async fetch(request) {
       const url = new URL(request.url);
-      if (url.pathname.endsWith("/models")) return Response.json({ object: "list", data: [{ id: "claude-code", object: "model" }] });
-      if (!url.pathname.endsWith("/chat/completions") || request.method !== "POST") return new Response("Not found", { status: 404 });
+      if (url.pathname.endsWith("/models"))
+        return Response.json({ object: "list", data: [{ id: "claude-code", object: "model" }] });
+      if (!url.pathname.endsWith("/chat/completions") || request.method !== "POST")
+        return new Response("Not found", { status: 404 });
       const body = (await request.json()) as { messages: Message[]; tools?: ToolDef[] };
-      console.log(JSON.stringify({ event: "claude-model.request", messages: body.messages.length, tools: (body.tools ?? []).length, stream: (body as { stream?: boolean }).stream === true }));
-      let reply: any;
+      console.log(
+        JSON.stringify({
+          event: "claude-model.request",
+          messages: body.messages.length,
+          tools: (body.tools ?? []).length,
+          stream: (body as { stream?: boolean }).stream === true,
+        })
+      );
+      let reply: ModelReply | null;
       try {
-        reply = firstJson(await ask(buildPrompt(body.messages, body.tools ?? [])));
+        reply = asReply(firstJson(await ask(buildPrompt(body.messages, body.tools ?? []))));
       } catch (error) {
         return new Response(String(error), { status: 502 });
       }
       const known = new Set((body.tools ?? []).map((tool) => tool.function?.name));
       const sse =
         reply && typeof reply.tool === "string" && known.has(reply.tool)
-          ? chunk({ role: "assistant", tool_calls: [{ index: 0, id: `call_${crypto.randomUUID().slice(0, 8)}`, type: "function", function: { name: reply.tool, arguments: JSON.stringify(reply.args ?? {}) } }] }) + chunk({}, "tool_calls")
-          : chunk({ role: "assistant", content: typeof reply?.text === "string" ? reply.text : "I could not form an answer." }) + chunk({}, "stop");
-      return new Response(`${sse}data: [DONE]\n\n`, { headers: { "content-type": "text/event-stream" } });
+          ? chunk({
+              role: "assistant",
+              tool_calls: [
+                {
+                  index: 0,
+                  id: `call_${crypto.randomUUID().slice(0, 8)}`,
+                  type: "function",
+                  function: { name: reply.tool, arguments: JSON.stringify(reply.args ?? {}) },
+                },
+              ],
+            }) + chunk({}, "tool_calls")
+          : chunk({
+              role: "assistant",
+              content: typeof reply?.text === "string" ? reply.text : "I could not form an answer.",
+            }) + chunk({}, "stop");
+      return new Response(`${sse}data: [DONE]\n\n`, {
+        headers: { "content-type": "text/event-stream" },
+      });
     },
   });
 }

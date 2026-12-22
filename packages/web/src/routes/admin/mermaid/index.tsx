@@ -9,7 +9,7 @@ import {
   RefreshCw,
   Trash2,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { requestContext } from "@/lib/request-context";
 import type { MermaidFile } from "@/types/project";
 
@@ -39,7 +39,7 @@ function MermaidLibraryPage() {
   const [typeFilter, setTypeFilter] = useState<"" | "erd" | "rules">("");
   const [deletingFile, setDeletingFile] = useState<string | null>(null);
 
-  const fetchFiles = async () => {
+  const fetchFiles = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
@@ -54,11 +54,11 @@ function MermaidLibraryPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [typeFilter]);
 
   useEffect(() => {
     fetchFiles();
-  }, [typeFilter]);
+  }, [fetchFiles]);
 
   const handleDownload = (file: MermaidFile) => {
     const a = document.createElement("a");

@@ -8612,7 +8612,7 @@ async function applyWasmOverlay(options) {
     for (const [name, script] of Object.entries(backend.scripts ?? {})) {
       const next = nodeify(name, String(script));
       if (next !== script) {
-        backend.scripts[name] = next;
+        backend.scripts = { ...backend.scripts, [name]: next };
         debunned.push(`backend: ${name}`);
       }
     }
@@ -8630,7 +8630,7 @@ async function applyWasmOverlay(options) {
     for (const [name, script] of Object.entries(frontend.scripts ?? {})) {
       const next = nodeify(name, String(script));
       if (next !== script) {
-        frontend.scripts[name] = next;
+        frontend.scripts = { ...frontend.scripts, [name]: next };
         debunned.push(`frontend: ${name}`);
       }
     }
@@ -8648,7 +8648,7 @@ async function applyWasmOverlay(options) {
     for (const [name, script] of Object.entries(root.scripts ?? {})) {
       const next = nodeify(name, String(script));
       if (next !== script) {
-        root.scripts[name] = next;
+        root.scripts = { ...root.scripts, [name]: next };
         debunned.push(`root: ${name}`);
       }
     }
@@ -8980,7 +8980,6 @@ var ROOT_FILES = new Set([
   "tailwind.config.ts",
   "trigger.config.ts",
   "tsconfig.json",
-  "tsconfig.migrations.json",
   "tsconfig.seeds.json",
   "vite.config.ts"
 ]);
@@ -14491,14 +14490,6 @@ var log_spec_default = {
       ]
     },
     {
-      name: "jobs",
-      description: "Background tasks handed to the job runner.",
-      level: "info",
-      surfaces: [
-        "generated"
-      ]
-    },
-    {
       name: "notifications",
       description: "Notifications and the dictionary reads behind them.",
       level: "warn",
@@ -15544,17 +15535,6 @@ var log_spec_default = {
       message: "Record history degraded",
       fields: [
         "reason"
-      ]
-    },
-    {
-      id: "jobs.task.triggered",
-      channel: "jobs",
-      level: "info",
-      message: "Background task triggered",
-      fields: [
-        "task",
-        "handleId",
-        "target"
       ]
     },
     {
@@ -18331,6 +18311,24 @@ var COMMON_TEMPLATES = [
   "src/common/logging/logger.service.ts",
   "src/common/pipes/zod-validation.pipe.ts"
 ];
+function markMoveFacts(context, workflows) {
+  const byEntity = new Map;
+  for (const workflow of workflows) {
+    if (!byEntity.has(workflow.entity))
+      byEntity.set(workflow.entity, workflow);
+  }
+  const entities = (context.entities ?? []).map((entity) => {
+    const workflow = byEntity.get(entity.name) ?? (entity.className ? byEntity.get(entity.className) : undefined);
+    if (!workflow)
+      return entity;
+    const facts = new Set(workflow.states.map((state) => `${state.name.toLowerCase()}_at`));
+    return {
+      ...entity,
+      attributes: (entity.attributes ?? []).map((attribute) => facts.has(attribute.columnName ?? attribute.name) && !attribute.required ? { ...attribute, isMoveFact: true } : attribute)
+    };
+  });
+  return { ...context, entities };
+}
 
 class NestJsBackendGenerator extends BaseGenerator {
   options;
@@ -18412,7 +18410,6 @@ class NestJsBackendGenerator extends BaseGenerator {
       "src/modules/hooks",
       "src/modules/sys",
       "src/modules/bus",
-      "src/modules/jobs",
       "src/modules/rules/dto",
       "src/modules/rules/jdm",
       "src/modules/audit",
@@ -18426,9 +18423,7 @@ class NestJsBackendGenerator extends BaseGenerator {
       "src/trigger",
       "src/migrations",
       "seeds",
-      "test/modules/auth",
-      "test/modules/jobs",
-      "test/trigger"
+      "test/modules/auth"
     ];
     if (this.options.headless) {
       dirs.push("src/modules/mcp");
@@ -18756,13 +18751,7 @@ class NestJsBackendGenerator extends BaseGenerator {
     } catch (_e) {
       console.warn("Trigger.dev config template not found");
     }
-    const triggerTasks = [
-      "email",
-      "report",
-      "sync",
-      "entity-lifecycle-workflow",
-      "entity-promotion"
-    ];
+    const triggerTasks = ["entity-promotion"];
     for (const task of triggerTasks) {
       try {
         const taskContent = await this.renderTemplate(`src/trigger/${task}.task.ts.hbs`, context);
@@ -18776,28 +18765,6 @@ class NestJsBackendGenerator extends BaseGenerator {
       await writeFile(join(outputDir, "src/trigger/promotion-worker.module.ts"), workerModule);
     } catch (_e) {
       console.warn("Promotion worker module template not found");
-    }
-    const jobQueueFiles = [
-      {
-        tpl: "src/modules/jobs/job-queue.module.ts.hbs",
-        out: "src/modules/jobs/job-queue.module.ts"
-      },
-      {
-        tpl: "src/modules/jobs/job-queue.service.ts.hbs",
-        out: "src/modules/jobs/job-queue.service.ts"
-      },
-      {
-        tpl: "src/modules/jobs/job-queue.controller.ts.hbs",
-        out: "src/modules/jobs/job-queue.controller.ts"
-      }
-    ];
-    for (const { tpl, out } of jobQueueFiles) {
-      try {
-        const content = await this.renderTemplate(tpl, context);
-        await writeFile(join(outputDir, out), content);
-      } catch (_e) {
-        console.warn(`Job queue template not found: ${tpl}`);
-      }
     }
     const rulesFiles = [
       { tpl: "src/modules/rules/dto/rules.dto.ts.hbs", out: "src/modules/rules/dto/rules.dto.ts" },
@@ -18927,7 +18894,8 @@ ${additions}`);
     const contract = HOOK_CONTRACTS[hook.type];
     const scope = hook.field ? `
  * Scoped to \`${hook.field}\`.` : "";
-    const async = `export async function ${hook.handler}(${contract.param}: ${contract.paramType})`;
+    const param = contract.returns === "void" ? `_${contract.param}` : contract.param;
+    const async = `export async function ${hook.handler}(${param}: ${contract.paramType})`;
     const body = contract.returns === "void" ? `  // TODO: implement.
 ` : contract.returns === "boolean" ? `  // TODO: implement. Return false to block the delete.
   return true;
@@ -19575,22 +19543,7 @@ export async function seed(db: Kysely<any>): Promise<void> {
 `;
   }
   withMoveFacts(context) {
-    const byEntity = new Map;
-    for (const workflow of this.options.compiledWorkflows ?? []) {
-      if (!byEntity.has(workflow.entity))
-        byEntity.set(workflow.entity, workflow);
-    }
-    const entities = (context.entities ?? []).map((entity) => {
-      const workflow = byEntity.get(entity.name) ?? byEntity.get(entity.className);
-      if (!workflow)
-        return entity;
-      const facts = new Set(workflow.states.map((state) => `${state.name.toLowerCase()}_at`));
-      return {
-        ...entity,
-        attributes: (entity.attributes ?? []).map((attribute) => facts.has(attribute.columnName ?? attribute.name) && !attribute.required ? { ...attribute, isMoveFact: true } : attribute)
-      };
-    });
-    return { ...context, entities };
+    return markMoveFacts(context, this.options.compiledWorkflows ?? []);
   }
   renderStateFields(context) {
     const byEntity = new Map;
@@ -19915,12 +19868,6 @@ export async function seed(db: Kysely<any>): Promise<void> {
     } catch (_e) {
       console.warn("Trigger-workflow test template not found");
     }
-    try {
-      const jobQueueTestContent = await this.renderTemplate("test/modules/jobs/job-queue.service.test.ts.hbs", context);
-      await writeFile(join(outputDir, "test/modules/jobs/job-queue.service.test.ts"), jobQueueTestContent);
-    } catch (_e) {
-      console.warn("Job queue test template not found");
-    }
     const behaviourTestFiles = [
       {
         tpl: "test/workflow-multi-entity.test.ts.hbs",
@@ -19934,19 +19881,6 @@ export async function seed(db: Kysely<any>): Promise<void> {
         await writeFile(join(outputDir, out), content);
       } catch (_e) {
         console.warn(`Behaviour test template not found: ${tpl}`);
-      }
-    }
-    const triggerTestFiles = [
-      { tpl: "test/trigger/email.task.test.ts.hbs", out: "test/trigger/email.task.test.ts" },
-      { tpl: "test/trigger/report.task.test.ts.hbs", out: "test/trigger/report.task.test.ts" },
-      { tpl: "test/trigger/sync.task.test.ts.hbs", out: "test/trigger/sync.task.test.ts" }
-    ];
-    for (const { tpl, out } of triggerTestFiles) {
-      try {
-        const content = await this.renderTemplate(tpl, context);
-        await writeFile(join(outputDir, out), content);
-      } catch (_e) {
-        console.warn(`Trigger test template not found: ${tpl}`);
       }
     }
   }
@@ -21294,12 +21228,7 @@ var ROOT_FILES2 = [
   "Dockerfile.ui",
   ".dockerignore"
 ];
-var UI_FILES = [
-  "playwright.config.ts",
-  "helpers.ts",
-  "app.spec.ts",
-  "reporting.spec.ts"
-];
+var UI_FILES = ["playwright.config.ts", "helpers.ts", "app.spec.ts", "reporting.spec.ts"];
 var EXECUTABLE_FILES = ["run.ts", "cleanup.ts"];
 
 class BunE2ETestGenerator extends BaseGenerator {
@@ -21473,16 +21402,13 @@ class BunE2ETestGenerator extends BaseGenerator {
       entities: entities.map((entity) => entity.originalName || entity.name),
       adminEmail: this.options.adminEmail
     });
-    const byName = new Map(entities.map((entity) => [
-      String(entity.originalName || entity.name).toLowerCase(),
-      entity
-    ]));
+    const byName = new Map(entities.map((entity) => [String(entity.originalName || entity.name).toLowerCase(), entity]));
     const rbacRules = compiled.operations.map((rule) => {
       const entity = byName.get(rule.entity.toLowerCase());
       return {
         entity: rule.entity,
         tableName: rule.tableName,
-        route: entity ? entity.route || entity.tableName : rule.tableName,
+        route: entity ? entity.tableName : rule.tableName,
         operation: rule.operation,
         roles: rule.roles
       };
@@ -21657,11 +21583,13 @@ function withDeclaredBounds(busEntity, entity) {
       continue;
     const min = typeof props.min === "number" ? props.min : undefined;
     const max = typeof props.max === "number" ? props.max : undefined;
-    if (min === undefined && max === undefined)
+    const fixed = props.updatable === false;
+    if (min === undefined && max === undefined && !fixed)
       continue;
     bounds.set(attribute.name, {
       ...min === undefined ? {} : { minValue: min },
-      ...max === undefined ? {} : { maxValue: max }
+      ...max === undefined ? {} : { maxValue: max },
+      ...fixed ? { updatable: false } : {}
     });
   }
   if (bounds.size === 0)
@@ -24075,7 +24003,7 @@ function renderSkills(model, options) {
     for (const name of category.entities)
       categoryOf.set(name, category.name);
   }
-  let pack = null;
+  let pack;
   try {
     pack = buildReportingPack(model, {
       projectName: options.name || "app",
@@ -28837,7 +28765,11 @@ class CheckEngine {
       byEntity.get(d.entity)?.push(d);
     }
     for (const [entityName, list] of byEntity) {
-      const { cycle } = computeOrder(list.map((d) => ({ column_name: d.column, computed_kind: d.kind, computed_expression: d.expression })));
+      const { cycle } = computeOrder(list.map((d) => ({
+        column_name: d.column,
+        computed_kind: d.kind,
+        computed_expression: d.expression
+      })));
       if (cycle) {
         const first = list.find((d) => d.column === cycle[0]);
         this.error("EML192", `Calculated fields of ${entityName} read each other in a circle: ${cycle.join(" → ")}.`, {
@@ -30997,7 +30929,10 @@ class CheckEngine {
     for (const wf of this.model.workflows) {
       if (wf.kind !== "state" || !wf.entity)
         continue;
-      for (const state of new Set([...wf.states, ...wf.transitions.flatMap((t) => [t.from, t.to])])) {
+      for (const state of new Set([
+        ...wf.states,
+        ...wf.transitions.flatMap((t) => [t.from, t.to])
+      ])) {
         if (!RESERVED_STATE_NAMES.includes(state))
           continue;
         this.error("EML509", `State workflow "${wf.name}" draws a state named "${state}", which the record lifecycle reserves.`, {

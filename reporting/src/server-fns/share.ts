@@ -16,7 +16,10 @@ export type ShareResolution =
   | { kind: "public"; name: string; description: string | null }
   | { kind: "unavailable"; signedIn: boolean };
 
-const TABLE: Record<ShareResource, string> = {
+const TABLE: Record<
+  ShareResource,
+  "dashboard_layouts" | "chart_definitions" | "report_definitions"
+> = {
   dashboard: "dashboard_layouts",
   chart: "chart_definitions",
   report: "report_definitions",
@@ -52,24 +55,18 @@ export const resolveShareFn = createServerFn({ method: "GET" })
     const request = getRequest();
     const session = request ? await getSessionFromHeaders(request.headers) : null;
 
-    const row = (await (getDb() as any)
+    const row = (await getDb()
       .selectFrom(table)
       .where("id", "=", data.id)
       .select(["id", "name", "description", "is_public"])
       .executeTakeFirst()) as
-      | { id: string; name: string; description: string | null; is_public: boolean }
-      | undefined;
+      { id: string; name: string; description: string | null; is_public: boolean } | undefined;
 
     if (!row) return { kind: "unavailable", signedIn: Boolean(session) };
 
     if (
       session &&
-      hasPermission(
-        session.user.permissions ?? [],
-        data.resource,
-        "view",
-        session.user.roles ?? []
-      )
+      hasPermission(session.user.permissions ?? [], data.resource, "view", session.user.roles ?? [])
     ) {
       return { kind: "member", href: APP_PATH[data.resource](row.id) };
     }

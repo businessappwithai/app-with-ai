@@ -50,249 +50,258 @@ function deserializeRule(row: Record<string, unknown>) {
 export const Route = createFileRoute("/api/monitoring/rules/$id")({
   server: {
     handlers: {
-      GET: withApiHandler("/api/monitoring/rules/$id", async ({ request, params }: { request: Request; params: { id: string } }) => {
-        try {
-          const session = await getSession(request);
-          if (!session?.user) return json({ error: "Unauthorized" }, { status: 401 });
-          const denied = refuseWithoutPermission(session.user, "monitoring_rule", "view");
-          if (denied) return denied;
-          const { id } = params;
-          const db = getDb();
-          const isAdmin = isAdminUser(session.user);
+      GET: withApiHandler(
+        "/api/monitoring/rules/$id",
+        async ({ request, params }: { request: Request; params: { id: string } }) => {
+          try {
+            const session = await getSession(request);
+            if (!session?.user) return json({ error: "Unauthorized" }, { status: 401 });
+            const denied = refuseWithoutPermission(session.user, "monitoring_rule", "view");
+            if (denied) return denied;
+            const { id } = params;
+            const db = getDb();
+            const isAdmin = isAdminUser(session.user);
 
-          const rule = (await (db as any)
-            .selectFrom("monitoring_rules")
-            .where("id", "=", id)
-            .selectAll()
-            .executeTakeFirst()) as Record<string, unknown> | undefined;
+            const rule = (await db
+              .selectFrom("monitoring_rules")
+              .where("id", "=", id)
+              .selectAll()
+              .executeTakeFirst()) as Record<string, unknown> | undefined;
 
-          if (!rule) return json({ error: "Not found" }, { status: 404 });
-          if (!isAdmin && rule.created_by !== session.user.id)
-            return json({ error: "Forbidden" }, { status: 403 });
-          return json({ rule: deserializeRule(rule) });
-        } catch (err) {
-          return json({ error: err instanceof Error ? err.message : "Error" }, { status: 500 });
-        }
-      }),
-
-      PUT: withApiHandler("/api/monitoring/rules/$id", async ({ request, params }: { request: Request; params: { id: string } }) => {
-        try {
-          const session = await getSession(request);
-          if (!session?.user) return json({ error: "Unauthorized" }, { status: 401 });
-          const denied = refuseWithoutPermission(session.user, "monitoring_rule", "edit");
-          if (denied) return denied;
-          const { id } = params;
-          const db = getDb();
-          const isAdmin = isAdminUser(session.user);
-
-          const existing = (await (db as any)
-            .selectFrom("monitoring_rules")
-            .where("id", "=", id)
-            .selectAll()
-            .executeTakeFirst()) as Record<string, unknown> | undefined;
-          if (!existing) return json({ error: "Not found" }, { status: 404 });
-          if (!isAdmin && existing.created_by !== session.user.id)
-            return json({ error: "Forbidden" }, { status: 403 });
-
-          const body = (await request.json()) as {
-            name?: string;
-            description?: string;
-            metricColumn?: string;
-            thresholdOperator?: ThresholdOperator;
-            thresholdValue?: number;
-            thresholdUpperBound?: number;
-            escalationThresholdPct?: number;
-            alertChannels?: AlertChannel[];
-            alertRecipients?: AlertRecipient[];
-            webhookUrl?: string;
-            notifyOnPass?: boolean;
-            notifyOnNoData?: boolean;
-          };
-
-          const updates: Record<string, unknown> = {
-            updated_at: new Date().toISOString().slice(0, 19).replace("T", " "),
-          };
-          if (body.name !== undefined) updates.name = body.name;
-          if (body.description !== undefined) updates.description = body.description;
-          if (body.metricColumn !== undefined) updates.metric_column = body.metricColumn;
-          if (body.thresholdOperator !== undefined)
-            updates.threshold_operator = body.thresholdOperator;
-          if (body.thresholdValue !== undefined) updates.threshold_value = body.thresholdValue;
-          if (body.thresholdUpperBound !== undefined)
-            updates.threshold_upper_bound = body.thresholdUpperBound;
-          if (body.escalationThresholdPct !== undefined)
-            updates.escalation_threshold_pct = body.escalationThresholdPct;
-          if (body.alertChannels !== undefined)
-            updates.alert_channels = JSON.stringify(body.alertChannels);
-          if (body.alertRecipients !== undefined)
-            updates.alert_recipients = JSON.stringify(body.alertRecipients);
-          if (body.webhookUrl !== undefined) updates.webhook_url = body.webhookUrl;
-          if (body.notifyOnPass !== undefined) updates.notify_on_pass = body.notifyOnPass ? 1 : 0;
-          if (body.notifyOnNoData !== undefined)
-            updates.notify_on_no_data = body.notifyOnNoData ? 1 : 0;
-
-          await (db as any)
-            .updateTable("monitoring_rules")
-            .set(updates)
-            .where("id", "=", id)
-            .execute();
-          const updated = (await (db as any)
-            .selectFrom("monitoring_rules")
-            .where("id", "=", id)
-            .selectAll()
-            .executeTakeFirst()) as Record<string, unknown>;
-
-          await logAudit({
-            userId: session.user.id,
-            action: AUDIT_ACTIONS.MONITORING.RULE_UPDATED,
-            resourceType: "monitoring_rule" as any,
-            resourceId: id,
-            details: { updatedFields: Object.keys(updates) },
-          });
-
-          return json({ rule: deserializeRule(updated) });
-        } catch (err) {
-          return json({ error: err instanceof Error ? err.message : "Error" }, { status: 500 });
-        }
-      }),
-
-      DELETE: withApiHandler("/api/monitoring/rules/$id", async ({ request, params }: { request: Request; params: { id: string } }) => {
-        try {
-          const session = await getSession(request);
-          if (!session?.user) return json({ error: "Unauthorized" }, { status: 401 });
-          const denied = refuseWithoutPermission(session.user, "monitoring_rule", "delete");
-          if (denied) return denied;
-          const { id } = params;
-          const db = getDb();
-          const isAdmin = isAdminUser(session.user);
-
-          const rule = (await (db as any)
-            .selectFrom("monitoring_rules")
-            .where("id", "=", id)
-            .selectAll()
-            .executeTakeFirst()) as Record<string, unknown> | undefined;
-          if (!rule) return json({ error: "Not found" }, { status: 404 });
-          if (!isAdmin && rule.created_by !== session.user.id)
-            return json({ error: "Forbidden" }, { status: 403 });
-
-          if (rule.trigger_schedule_id) {
-            await unscheduleMonitoringRule(id, rule.trigger_schedule_id as string).catch(() => {});
+            if (!rule) return json({ error: "Not found" }, { status: 404 });
+            if (!isAdmin && rule.created_by !== session.user.id)
+              return json({ error: "Forbidden" }, { status: 403 });
+            return json({ rule: deserializeRule(rule) });
+          } catch (err) {
+            return json({ error: err instanceof Error ? err.message : "Error" }, { status: 500 });
           }
-
-          await (db as any).deleteFrom("monitoring_rules").where("id", "=", id).execute();
-
-          await logAudit({
-            userId: session.user.id,
-            action: AUDIT_ACTIONS.MONITORING.RULE_DELETED,
-            resourceType: "monitoring_rule" as any,
-            resourceId: id,
-            details: { name: rule.name },
-          });
-
-          return json({ success: true });
-        } catch (err) {
-          return json({ error: err instanceof Error ? err.message : "Error" }, { status: 500 });
         }
-      }),
+      ),
 
-      PATCH: withApiHandler("/api/monitoring/rules/$id", async ({ request, params }: { request: Request; params: { id: string } }) => {
-        try {
-          const session = await getSession(request);
-          if (!session?.user) return json({ error: "Unauthorized" }, { status: 401 });
-          const denied = refuseWithoutPermission(session.user, "monitoring_rule", "edit");
-          if (denied) return denied;
-          const { id } = params;
-          const url = new URL(request.url);
-          const action = url.searchParams.get("action");
-          const db = getDb();
-          const isAdmin = isAdminUser(session.user);
+      PUT: withApiHandler(
+        "/api/monitoring/rules/$id",
+        async ({ request, params }: { request: Request; params: { id: string } }) => {
+          try {
+            const session = await getSession(request);
+            if (!session?.user) return json({ error: "Unauthorized" }, { status: 401 });
+            const denied = refuseWithoutPermission(session.user, "monitoring_rule", "edit");
+            if (denied) return denied;
+            const { id } = params;
+            const db = getDb();
+            const isAdmin = isAdminUser(session.user);
 
-          const rule = (await (db as any)
-            .selectFrom("monitoring_rules")
-            .where("id", "=", id)
-            .selectAll()
-            .executeTakeFirst()) as Record<string, unknown> | undefined;
-          if (!rule) return json({ error: "Not found" }, { status: 404 });
-          if (!isAdmin && rule.created_by !== session.user.id)
-            return json({ error: "Forbidden" }, { status: 403 });
-
-          if (action === "pause") {
-            const body = (await request.json().catch(() => ({}))) as { reason?: string };
-            await (db as any)
-              .updateTable("monitoring_rules")
-              .set({
-                is_paused: 1,
-                pause_reason: body.reason ?? null,
-                updated_at: new Date().toISOString().slice(0, 19).replace("T", " "),
-              })
+            const existing = (await db
+              .selectFrom("monitoring_rules")
               .where("id", "=", id)
-              .execute();
-            if (rule.trigger_schedule_id) {
-              await pauseSchedule(rule.trigger_schedule_id as string).catch(() => {});
-            }
-            await logAudit({
-              userId: session.user.id,
-              action: AUDIT_ACTIONS.MONITORING.RULE_PAUSED,
-              resourceType: "monitoring_rule" as any,
-              resourceId: id,
-            });
-          } else if (action === "resume") {
-            await (db as any)
-              .updateTable("monitoring_rules")
-              .set({
-                is_paused: 0,
-                pause_reason: null,
-                updated_at: new Date().toISOString().slice(0, 19).replace("T", " "),
-              })
-              .where("id", "=", id)
-              .execute();
-            if (rule.trigger_schedule_id) {
-              await resumeSchedule(rule.trigger_schedule_id as string).catch(() => {});
-            }
-            await logAudit({
-              userId: session.user.id,
-              action: AUDIT_ACTIONS.MONITORING.RULE_RESUMED,
-              resourceType: "monitoring_rule" as any,
-              resourceId: id,
-            });
-          } else if (action === "run") {
-            const { executeMonitoringEvaluation } = await import(
-              "@/lib/jobs/workers/monitoring-worker"
-            );
-            const result = await executeMonitoringEvaluation({
-              ruleId: id,
-              triggeredBy: "manual",
-            });
-            await logAudit({
-              userId: session.user.id,
-              action: AUDIT_ACTIONS.MONITORING.RULE_UPDATED,
-              resourceType: "monitoring_rule" as any,
-              resourceId: id,
-              details: { operation: "manual_run", status: result.status },
-            });
-            const updated = (await (db as any)
+              .selectAll()
+              .executeTakeFirst()) as Record<string, unknown> | undefined;
+            if (!existing) return json({ error: "Not found" }, { status: 404 });
+            if (!isAdmin && existing.created_by !== session.user.id)
+              return json({ error: "Forbidden" }, { status: 403 });
+
+            const body = (await request.json()) as {
+              name?: string;
+              description?: string;
+              metricColumn?: string;
+              thresholdOperator?: ThresholdOperator;
+              thresholdValue?: number;
+              thresholdUpperBound?: number;
+              escalationThresholdPct?: number;
+              alertChannels?: AlertChannel[];
+              alertRecipients?: AlertRecipient[];
+              webhookUrl?: string;
+              notifyOnPass?: boolean;
+              notifyOnNoData?: boolean;
+            };
+
+            const updates: Record<string, unknown> = {
+              updated_at: new Date().toISOString().slice(0, 19).replace("T", " "),
+            };
+            if (body.name !== undefined) updates.name = body.name;
+            if (body.description !== undefined) updates.description = body.description;
+            if (body.metricColumn !== undefined) updates.metric_column = body.metricColumn;
+            if (body.thresholdOperator !== undefined)
+              updates.threshold_operator = body.thresholdOperator;
+            if (body.thresholdValue !== undefined) updates.threshold_value = body.thresholdValue;
+            if (body.thresholdUpperBound !== undefined)
+              updates.threshold_upper_bound = body.thresholdUpperBound;
+            if (body.escalationThresholdPct !== undefined)
+              updates.escalation_threshold_pct = body.escalationThresholdPct;
+            if (body.alertChannels !== undefined)
+              updates.alert_channels = JSON.stringify(body.alertChannels);
+            if (body.alertRecipients !== undefined)
+              updates.alert_recipients = JSON.stringify(body.alertRecipients);
+            if (body.webhookUrl !== undefined) updates.webhook_url = body.webhookUrl;
+            if (body.notifyOnPass !== undefined) updates.notify_on_pass = body.notifyOnPass ? 1 : 0;
+            if (body.notifyOnNoData !== undefined)
+              updates.notify_on_no_data = body.notifyOnNoData ? 1 : 0;
+
+            await db.updateTable("monitoring_rules").set(updates).where("id", "=", id).execute();
+            const updated = (await db
               .selectFrom("monitoring_rules")
               .where("id", "=", id)
               .selectAll()
               .executeTakeFirst()) as Record<string, unknown>;
-            return json({ result, rule: deserializeRule(updated) });
-          } else {
-            return json(
-              { error: "Invalid action. Use ?action=pause, ?action=resume, or ?action=run" },
-              { status: 400 }
-            );
-          }
 
-          const updated = (await (db as any)
-            .selectFrom("monitoring_rules")
-            .where("id", "=", id)
-            .selectAll()
-            .executeTakeFirst()) as Record<string, unknown>;
-          return json({ rule: deserializeRule(updated) });
-        } catch (err) {
-          return json({ error: err instanceof Error ? err.message : "Error" }, { status: 500 });
+            await logAudit({
+              userId: session.user.id,
+              action: AUDIT_ACTIONS.MONITORING.RULE_UPDATED,
+              resourceType: "monitoring_rule",
+              resourceId: id,
+              details: { updatedFields: Object.keys(updates) },
+            });
+
+            return json({ rule: deserializeRule(updated) });
+          } catch (err) {
+            return json({ error: err instanceof Error ? err.message : "Error" }, { status: 500 });
+          }
         }
-      }),
+      ),
+
+      DELETE: withApiHandler(
+        "/api/monitoring/rules/$id",
+        async ({ request, params }: { request: Request; params: { id: string } }) => {
+          try {
+            const session = await getSession(request);
+            if (!session?.user) return json({ error: "Unauthorized" }, { status: 401 });
+            const denied = refuseWithoutPermission(session.user, "monitoring_rule", "delete");
+            if (denied) return denied;
+            const { id } = params;
+            const db = getDb();
+            const isAdmin = isAdminUser(session.user);
+
+            const rule = (await db
+              .selectFrom("monitoring_rules")
+              .where("id", "=", id)
+              .selectAll()
+              .executeTakeFirst()) as Record<string, unknown> | undefined;
+            if (!rule) return json({ error: "Not found" }, { status: 404 });
+            if (!isAdmin && rule.created_by !== session.user.id)
+              return json({ error: "Forbidden" }, { status: 403 });
+
+            if (rule.trigger_schedule_id) {
+              await unscheduleMonitoringRule(id, rule.trigger_schedule_id as string).catch(
+                () => {}
+              );
+            }
+
+            await db.deleteFrom("monitoring_rules").where("id", "=", id).execute();
+
+            await logAudit({
+              userId: session.user.id,
+              action: AUDIT_ACTIONS.MONITORING.RULE_DELETED,
+              resourceType: "monitoring_rule",
+              resourceId: id,
+              details: { name: rule.name },
+            });
+
+            return json({ success: true });
+          } catch (err) {
+            return json({ error: err instanceof Error ? err.message : "Error" }, { status: 500 });
+          }
+        }
+      ),
+
+      PATCH: withApiHandler(
+        "/api/monitoring/rules/$id",
+        async ({ request, params }: { request: Request; params: { id: string } }) => {
+          try {
+            const session = await getSession(request);
+            if (!session?.user) return json({ error: "Unauthorized" }, { status: 401 });
+            const denied = refuseWithoutPermission(session.user, "monitoring_rule", "edit");
+            if (denied) return denied;
+            const { id } = params;
+            const url = new URL(request.url);
+            const action = url.searchParams.get("action");
+            const db = getDb();
+            const isAdmin = isAdminUser(session.user);
+
+            const rule = (await db
+              .selectFrom("monitoring_rules")
+              .where("id", "=", id)
+              .selectAll()
+              .executeTakeFirst()) as Record<string, unknown> | undefined;
+            if (!rule) return json({ error: "Not found" }, { status: 404 });
+            if (!isAdmin && rule.created_by !== session.user.id)
+              return json({ error: "Forbidden" }, { status: 403 });
+
+            if (action === "pause") {
+              const body = (await request.json().catch(() => ({}))) as { reason?: string };
+              await db
+                .updateTable("monitoring_rules")
+                .set({
+                  is_paused: 1,
+                  pause_reason: body.reason ?? null,
+                  updated_at: new Date().toISOString().slice(0, 19).replace("T", " "),
+                })
+                .where("id", "=", id)
+                .execute();
+              if (rule.trigger_schedule_id) {
+                await pauseSchedule(rule.trigger_schedule_id as string).catch(() => {});
+              }
+              await logAudit({
+                userId: session.user.id,
+                action: AUDIT_ACTIONS.MONITORING.RULE_PAUSED,
+                resourceType: "monitoring_rule",
+                resourceId: id,
+              });
+            } else if (action === "resume") {
+              await db
+                .updateTable("monitoring_rules")
+                .set({
+                  is_paused: 0,
+                  pause_reason: null,
+                  updated_at: new Date().toISOString().slice(0, 19).replace("T", " "),
+                })
+                .where("id", "=", id)
+                .execute();
+              if (rule.trigger_schedule_id) {
+                await resumeSchedule(rule.trigger_schedule_id as string).catch(() => {});
+              }
+              await logAudit({
+                userId: session.user.id,
+                action: AUDIT_ACTIONS.MONITORING.RULE_RESUMED,
+                resourceType: "monitoring_rule",
+                resourceId: id,
+              });
+            } else if (action === "run") {
+              const { executeMonitoringEvaluation } =
+                await import("@/lib/jobs/workers/monitoring-worker");
+              const result = await executeMonitoringEvaluation({
+                ruleId: id,
+                triggeredBy: "manual",
+              });
+              await logAudit({
+                userId: session.user.id,
+                action: AUDIT_ACTIONS.MONITORING.RULE_UPDATED,
+                resourceType: "monitoring_rule",
+                resourceId: id,
+                details: { operation: "manual_run", status: result.status },
+              });
+              const updated = (await db
+                .selectFrom("monitoring_rules")
+                .where("id", "=", id)
+                .selectAll()
+                .executeTakeFirst()) as Record<string, unknown>;
+              return json({ result, rule: deserializeRule(updated) });
+            } else {
+              return json(
+                { error: "Invalid action. Use ?action=pause, ?action=resume, or ?action=run" },
+                { status: 400 }
+              );
+            }
+
+            const updated = (await db
+              .selectFrom("monitoring_rules")
+              .where("id", "=", id)
+              .selectAll()
+              .executeTakeFirst()) as Record<string, unknown>;
+            return json({ rule: deserializeRule(updated) });
+          } catch (err) {
+            return json({ error: err instanceof Error ? err.message : "Error" }, { status: 500 });
+          }
+        }
+      ),
     },
   },
 });

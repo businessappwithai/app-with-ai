@@ -3,6 +3,8 @@
  * Handles CRUD operations for projects
  */
 
+import type { ProjectsTable } from "@appwithai/core/config/db.types";
+import type { Selectable } from "kysely";
 import { createFileRoute } from "@tanstack/react-router";
 import { getCurrentUser } from "@/lib/auth-server";
 
@@ -35,7 +37,7 @@ export const Route = createFileRoute("/api/projects/")({
           const url = new URL(request.url);
           const search = url.searchParams.get("search");
 
-          let projects: Array<Record<string, unknown>>;
+          let projects: Selectable<ProjectsTable>[];
 
           if (search) {
             projects = await db
@@ -80,7 +82,7 @@ export const Route = createFileRoute("/api/projects/")({
               .execute();
           }
 
-          const transformed = projects.map((p: any) => ({
+          const transformed = projects.map((p) => ({
             id: p.id,
             name: p.name,
             description: p.description,

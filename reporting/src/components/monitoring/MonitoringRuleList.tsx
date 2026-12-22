@@ -214,7 +214,7 @@ export function MonitoringRuleList() {
         result: { status: string; metricValue?: number | null; error?: string };
       }>;
     },
-    onSuccess: (data, id) => {
+    onSuccess: (data) => {
       const { result } = data;
       setRunningRuleId(null);
       queryClient.invalidateQueries({ queryKey: ["monitoring-rules"] });

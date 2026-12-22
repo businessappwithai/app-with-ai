@@ -14,13 +14,20 @@ in Docker images and locally. There are no exceptions: the WASM build and the
 **Why 1.5.0.** It was published on 2026-12-18 (npm, `bun.sh/install`, GitHub
 releases and `oven/bun:1.5.0`, `-alpine` and `-slim` all answer), and checked
 before it was written anywhere, as the move to a new Bun always has to be
-(`curl -sI https://hub.docker.com/v2/repositories/oven/bun/tags/<v>`): the pin
-was once 1.4.6, which was never published, and every CI job failed at
-`setup-bun`. The move from 1.4.5 changed no lockfile resolution but
-`@types/bun`/`bun-types` (now `^1.5.0`), and the committed bundles by a few
-lines each.
+(`curl -sI https://hub.docker.com/v2/repositories/oven/bun/tags/<v>`): a pin on a
+version that is not published fails every CI job at `setup-bun`. Moving to 1.5.0
+changed no lockfile resolution but `@types/bun`/`bun-types` (now `^1.5.0`), and
+the committed bundles by a few lines each.
 
-- **Never use another Bun.** Not 1.3, not 1.4, not a newer release. Bun's
+**Getting it: `bun upgrade`.** `bun upgrade` moves the Bun already installed to the
+latest stable release in place, and 1.5.0 is that release. It takes no version, so
+whatever it lands on is compared with `.bun-version` afterwards: the session hook
+(`.claude/hooks/session-start.sh`) and `scripts/setup/setup.sh` run `bun upgrade`
+first, then install exactly `bun-v1.5.0` from `bun.sh/install` (or the GitHub
+release) if the result is anything else. `scripts/require-bun.ts` refuses every
+other version before a check runs. Confirm with `bun --version` → `1.5.0`.
+
+- **Never use another Bun.** No older release and no newer one: 1.5.0 is mandatory. Bun's
   bundler output depends on the exact version, so a committed bundle built on
   another one is byte-wrong for CI.
 - **The static checks are Bun's own: `bun check`, `bun lint` and `bun fmt`.**
@@ -29,10 +36,10 @@ lines each.
   the `[lint]` and `[fmt]` sections of each project's `bunfig.toml`. No repository
   carries Biome, ESLint, Prettier or any other linter or formatter as a
   dependency, and none runs `tsc` as its static check.
-- **A `lint` script runs `bun lint --no-script`, and a fail on more warnings than
-  its `--max-warnings` ceiling.** The ceiling is the count when the linter came
-  in; lower it when a change removes warnings, never raise it. An error always
-  fails.
+- **A `lint` script runs `bun lint --no-script --max-warnings=0`.** Every project
+  is at zero warnings — the root, `reporting/`, `intelligence/` and
+  `common/app_and_report/intelligence/` — and the ceiling stays at 0: a change that
+  adds a warning fixes it rather than raising the number. An error always fails.
 - **Formatting is held on what a change touches.** `format:check` is
   `bun fmt --check --changed=origin/main` over the code files a branch changed,
   so style converges file by file rather than in one commit that rewrites the
@@ -82,11 +89,12 @@ three repositories together.
 # Development
 bun --bun vite dev            # dev server at http://localhost:4050
 bun --bun vite build          # production build
-bun run start                 # serve it — listens on :3000, PORT overrides
+bun run start                 # serve it (server-static-wrapper.mjs) — :3000, PORT overrides
+bun build --compile server-static-wrapper.mjs --outfile=reporting-server   # one executable
 
 # Code quality — Bun's own type checker, linter and formatter (Bun 1.5), set in bunfig.toml
 bun run typecheck             # bun check — Bun's own type checker
-bun run lint                  # bun lint — fails on an error, or past its --max-warnings ceiling
+bun run lint                  # bun lint — fails on any error or warning (--max-warnings=0)
 bun run format:check          # bun fmt --check on the code files this branch changed
 bun run test                  # bun test src — the unit tests (CI runs this too)
 bun run precommit             # typecheck, then the unit tests
@@ -124,6 +132,15 @@ bun run test:setup && playwright test       # setup test data then run all
 ### Framework and Runtime
 
 TanStack Start v1 (`@tanstack/react-start` ^1.167.65) with file-based routing. Requires Bun ≥ 1.5.0 (CI and both Dockerfiles pin 1.5.0). React 19, Vite 7, Tailwind 3, shadcn/ui over Radix. There is no linter or formatter — see **`bun run precommit`** below.
+
+**`bun run start` is `server-static-wrapper.mjs`.** `dist/server/server.js` alone renders
+pages and 404s every `/assets/*.js`, so nothing hydrates and Sign In does nothing; the wrapper
+serves `dist/client` and `public` (containment checked, `.wasm` typed `application/wasm`) and
+hands everything else to the server, with `idleTimeout: 255` because an NL query waits on the
+model longer than Bun's 10 seconds. `bun build --compile` of it bundles the server (11948 modules,
+215 MB) and reads `dist/client` and `public` from the working directory at run time — start the
+binary from the platform's root. Verified with the hospital pack seeded: sign-in, 931 reports
+listed and run, the dashboard drawn in Chromium.
 
 **The dev server and the production server are on different ports.** `vite dev`
 listens on **4050**; `bun run start` serves the build on **3000**, and `PORT`
@@ -589,7 +606,7 @@ recipient lists through the batch email worker, so they are installation configu
 Job processing runs on **Trigger.dev** (`@trigger.dev/sdk`), configured in `trigger.config.ts` (project `enterprise-reporting`, tasks discovered under `./src/lib/jobs`).
 
 - Task definitions: `src/lib/jobs/trigger-tasks.ts` — `report:generate`, `data:export`, `email:batch`, `scheduled:refresh`, plus monitoring evaluation
-- Enqueue via `src/lib/jobs/trigger-queue.ts`; the actual work lives in `src/lib/jobs/workers/`
+- Nothing enqueues a task ad hoc: `src/lib/jobs/job-definition-runner.ts` starts `job_definitions` rows on their schedule, and the work lives in `src/lib/jobs/workers/`. The two enqueue modules that used to sit beside it (`queue.ts`, `trigger-queue.ts`) had no caller and reported fixed job counts; they were deleted
 - `src/lib/jobs/worker-runner.ts` picks the backend: Trigger.dev when `TRIGGER_API_URL` is set, otherwise it starts the built-in on-premise cron runner (`src/lib/monitoring/monitoring-scheduler.ts`), a pure-Bun interval loop that polls `monitoring_rules` every minute
 - **BullMQ is gone.** `src/lib/queue/` — the dead legacy tree that imported `bullmq` and `ioredis`, neither of which was ever in `package.json` — has been deleted, along with the Bull Board routes it backed. Job payload types now live beside their consumers in `src/lib/jobs/types.ts`, and the workers take their payload directly rather than a BullMQ `Job` wrapper. `/bull-board` is `/trigger-board`
 
@@ -679,7 +696,7 @@ look first. A declined confirmation spends its `requestState`: it cannot be answ
 - **OpenKB** (`src/lib/openkb/`): knowledge-base client + embedding service for help content
 - **Export** (`src/lib/export/`): CSV, Excel via `exceljs`, PDF via `jspdf` + `jspdf-autotable`
 - **Logging** (`src/lib/logging/`): Pino; logs are also persisted to the config DB `logs` table
-- **Voice** (`src/lib/voice/`, `/api/voice/ws`): Qwen ASR and TTS clients over the llama.cpp endpoints, for spoken NL queries
+- **Voice** (`src/lib/voice/`, `/api/voice/transcribe`, `/api/voice/synthesize`): Qwen ASR and TTS clients over the llama.cpp endpoints, for spoken NL queries
 - **ADK pipeline** (`src/lib/adk/`): the agent/tool orchestration variant of NL query — `intent-classifier.ts`, `pipeline.ts` and `tools/`, against the same Mastra server
 - **Report generation** (`src/lib/report-generation/`): the worker that renders report definitions into stored artifacts, plus its cleanup job
 - **Record links** (`src/lib/reporting/record-link.ts`): opening a report row as a record in another application — see its own section below
@@ -983,7 +1000,7 @@ explicit `.ts` import specifiers. That copy is gone — the platform reads
 ## `bun run precommit` — the type-check and the unit tests
 
 `precommit` is `bun run typecheck && bun run test`. The first is **`bun check`** — the type checker
-built into Bun since 1.4.3. It reads `tsconfig.json`, reports the same errors as
+built into Bun (this project runs it on 1.5.0, where it is TypeScript 7.1). It reads `tsconfig.json`, reports the same errors as
 `tsc`, and runs on every core: about 6 seconds here against 35 for `tsc --noEmit`.
 It reports zero errors. `typescript` stays a dev dependency for editors; nothing
 in a script runs `tsc` any more.
@@ -999,8 +1016,8 @@ config, its dependency, its scripts, its CI steps and its suppression comments �
 and since Bun 1.5 `bun lint` and `bun fmt` fill the gap with no dependency at all.
 Both are set in `bunfig.toml`: `[lint]` runs Bun's default rules (the four `e2e/*.js`
 diagnostics hold TypeScript under a `.js` name and are not linted), and the `lint`
-script fails on any error or on more warnings than its `--max-warnings` ceiling,
-which is the count when the linter came in and only comes down. `[fmt]` is the
+script fails on any error or any warning (`--max-warnings=0`; the platform came in
+with 692 and all are fixed). `[fmt]` is the
 existing style — 2 spaces, double quotes, semicolons, ES5 trailing commas, 100
 columns — held by `format:check` on the code files a change touches.
 

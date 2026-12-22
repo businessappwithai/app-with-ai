@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { uuidSchema, limitOffsetSchema } from "./common";
+import { uuidSchema } from "./common";
 
 export const executeSqlSchema = z.object({
   sql: z.string().min(1, "SQL query is required").max(50000, "SQL query too large"),

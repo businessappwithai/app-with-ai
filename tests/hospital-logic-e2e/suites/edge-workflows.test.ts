@@ -20,6 +20,8 @@ import {
   runsNamed,
   signedInAs,
   updateWorkflow,
+  type Listing,
+  type WorkflowDefinitionRow,
 } from "../setup/api";
 import { CRUD_HOSTS, PRESS_TABLES, columnsOf, machineOf, statesOf } from "../setup/columns";
 import { markerFor, nameFor } from "../setup/run";
@@ -101,16 +103,17 @@ describe(`workflows: edge cases [${plain}, ${machineTable}]`, () => {
   );
 
   test.concurrent("a workflow the model declares cannot be deleted or rebound", async () => {
-    const listed = await admin().get("/workflow-definitions?entityName=bus_invoice&limit=200");
-    const declared = (listed.data.items as Array<Record<string, string>>).find(
-      (d) => d.name === "InvoiceCalculation"
+    const listed = await admin().get<Listing<WorkflowDefinitionRow>>(
+      "/workflow-definitions?entityName=bus_invoice&limit=200"
     );
+    const declared = (listed.data?.items ?? []).find((d) => d.name === "InvoiceCalculation");
     expect(declared, "the hospital model declares InvoiceCalculation").toBeTruthy();
-    expect((await deleteWorkflow(declared!.id!)).status).toBe(400);
-    expect((await updateWorkflow(declared!.id!, { operation: "DELETE" })).status).toBe(400);
-    expect((await admin().get(`/workflow-definitions/${declared!.id}`)).data.operation).toBe(
-      declared!.operation
-    );
+    expect((await deleteWorkflow(declared!.id)).status).toBe(400);
+    expect((await updateWorkflow(declared!.id, { operation: "DELETE" })).status).toBe(400);
+    expect(
+      (await admin().get<WorkflowDefinitionRow>(`/workflow-definitions/${declared!.id}`)).data
+        .operation
+    ).toBe(declared!.operation);
   });
 
   test.concurrent(

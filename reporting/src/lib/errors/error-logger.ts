@@ -7,14 +7,18 @@ export interface ErrorLog {
   userAgent: string;
   url: string;
   userId?: string;
-  metadata?: Record<string, any>;
+  metadata?: Record<string, unknown>;
 }
 
 class ErrorLogger {
   private logs: ErrorLog[] = [];
   private maxLogs = 50;
 
-  logError(error: Error, errorInfo?: React.ErrorInfo, metadata?: Record<string, any>): ErrorLog {
+  logError(
+    error: Error,
+    errorInfo?: React.ErrorInfo,
+    metadata?: Record<string, unknown>
+  ): ErrorLog {
     const errorLog: ErrorLog = {
       timestamp: new Date().toISOString(),
       errorMessage: error.message,
@@ -37,8 +41,11 @@ class ErrorLogger {
     // production a render error never left the browser: the first anyone heard of it was a
     // person describing a blank page. A warning or above is sent to the bounded /api/logs
     // route by the logger, and the System Logs screen shows it.
-    getLogger("client").event("client.ui.failed", { what: `Render error: ${error.message}`, stack: error.stack,
-      url: errorLog.url, });
+    getLogger("client").event("client.ui.failed", {
+      what: `Render error: ${error.message}`,
+      stack: error.stack,
+      url: errorLog.url,
+    });
 
     // Store in sessionStorage for persistence across page reloads
     try {

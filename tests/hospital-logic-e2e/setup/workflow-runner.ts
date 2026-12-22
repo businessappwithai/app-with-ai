@@ -24,6 +24,7 @@ import {
   remove,
   runsNamed,
   updateWorkflow,
+  errorOf,
   type Rec,
   type Run,
 } from "./api";
@@ -333,7 +334,7 @@ export async function runWorkflowScenario(s: WorkflowScenario): Promise<void> {
         const refused = await press(s.table, record.id, { to: move.to, data: { [effect]: typed } });
         expect(refused.status, explain(refused)).toBe(422);
         expect(codeOf(refused)).toBe("WORKFLOW_FAILED");
-        expect(refused.data.details?.phase).toBe("workflow");
+        expect(errorOf(refused).details?.phase).toBe("workflow");
         const after = await readRecord(s.table, record.id);
         expect(after[machine.statusField]).toBe(from);
         expect(after[effect]).toBe(typed);
@@ -363,7 +364,7 @@ export async function runWorkflowScenario(s: WorkflowScenario): Promise<void> {
       // `ranWorkflows` names the phases the press ran; which workflow ran is the run history's.
       const phase =
         s.kind === "transition-event" ? `transition:${move.trigger}` : `enter:${move.to}`;
-      expect((pressed.data.ranWorkflows ?? []).map((p: string) => p.toLowerCase())).toContain(
+      expect((pressed.data.ranWorkflows ?? []).map((p) => p.toLowerCase())).toContain(
         phase.toLowerCase()
       );
       expect(await effectOf(record.id)).toBe(value);
@@ -407,7 +408,7 @@ export async function runWorkflowScenario(s: WorkflowScenario): Promise<void> {
       expect((await readRecord(s.table, other.id))[effect]).not.toBe(value);
       exercised =
         "started by its trigger-workflow rule for the marked record only, " +
-          "never by the write itself";
+        "never by the write itself";
       break;
     }
   }

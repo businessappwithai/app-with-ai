@@ -106,7 +106,7 @@ export const MultiSelect = React.forwardRef<HTMLButtonElement, MultiSelectProps>
                           className="ml-1 h-3 w-3 cursor-pointer"
                           onClick={(e) => {
                             e.stopPropagation();
-                            handleRemove(v, e as any);
+                            handleRemove(v, e);
                           }}
                         />
                       </Badge>

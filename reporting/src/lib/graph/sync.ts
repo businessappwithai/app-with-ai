@@ -11,7 +11,7 @@
 import { getDb } from "@/lib/db/config";
 import { getConnection } from "@/lib/db/connection-manager";
 import { introspectSchema } from "@/lib/sql/schema-introspection";
-import { cypher, cypherWrite } from "./client";
+import { cypherWrite } from "./client";
 import { getLogger } from "@/lib/logging/logger";
 
 // --------------------------------------------------------------------------
@@ -57,7 +57,10 @@ async function syncSchemaForDataSource(
   try {
     schemaInfo = await introspectSchema(connection, clientType);
   } catch (err) {
-    getLogger("graph").event("graph.sync.degraded", { what: `Schema introspection failed for ${ds.id}`, detail: [err instanceof Error ? err.message : err] });
+    getLogger("graph").event("graph.sync.degraded", {
+      what: `Schema introspection failed for ${ds.id}`,
+      detail: [err instanceof Error ? err.message : err],
+    });
     return;
   }
 
@@ -240,5 +243,7 @@ export async function syncKnowledgeGraph(): Promise<void> {
   await syncCharts();
   await syncDashboards();
 
-  getLogger("graph").event("graph.sync.trace", { what: `Done — synced ${dataSources.length} data source(s).` });
+  getLogger("graph").event("graph.sync.trace", {
+    what: `Done — synced ${dataSources.length} data source(s).`,
+  });
 }

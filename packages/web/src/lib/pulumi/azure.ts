@@ -1,18 +1,8 @@
 import type { DeployInput, AzureCredentials } from "./types";
+import type { ContainerAppConfiguration, RegistryCredentials } from "./providers";
 import { installPlugins, loadPulumiSdk, type PulumiSdk } from "./sdk";
 
-/** The fields read from `listRegistryCredentialsOutput`. */
-interface RegistryCredentials {
-  username?: string;
-  passwords?: { value?: string }[];
-}
-
-/** The fields read from a container app's `configuration`. */
-interface ContainerAppConfiguration {
-  ingress?: { fqdn?: string };
-}
-
-function makeAzureProgram(input: DeployInput, sdk: PulumiSdk) {
+function makeAzureProgram(input: DeployInput, sdk: PulumiSdk<"azure">) {
   return async (): Promise<Record<string, unknown>> => {
     const { provider: azure, docker, pulumi } = sdk;
 
@@ -68,40 +58,52 @@ function makeAzureProgram(input: DeployInput, sdk: PulumiSdk) {
 
     // Container App
     const envVarArr = Object.entries(input.appEnvVars).map(([name, value]) => ({ name, value }));
-    const app = new azure.app.ContainerApp(`${slug}-app`, {
-      resourceGroupName: rg.name,
-      containerAppName: slug,
-      location: rg.location,
-      managedEnvironmentId: env.id,
-      configuration: {
-        ingress: {
-          external: true,
-          targetPort: input.frontendPort,
-          transport: "Auto",
+    const app = new azure.app.ContainerApp(
+      `${slug}-app`,
+      {
+        resourceGroupName: rg.name,
+        containerAppName: slug,
+        location: rg.location,
+        managedEnvironmentId: env.id,
+        configuration: {
+          ingress: {
+            external: true,
+            targetPort: input.frontendPort,
+            transport: "Auto",
+          },
+          registries: [
+            {
+              server: registry.loginServer,
+              username: creds.apply((c: RegistryCredentials) => c.username ?? ""),
+              passwordSecretRef: "acr-pass",
+            },
+          ],
+          secrets: [
+            {
+              name: "acr-pass",
+              value: creds.apply((c: RegistryCredentials) => c.passwords?.[0]?.value ?? ""),
+            },
+          ],
         },
-        registries: [{
-          server: registry.loginServer,
-          username: creds.apply((c: RegistryCredentials) => c.username ?? ""),
-          passwordSecretRef: "acr-pass",
-        }],
-        secrets: [{
-          name: "acr-pass",
-          value: creds.apply((c: RegistryCredentials) => c.passwords?.[0]?.value ?? ""),
-        }],
+        template: {
+          containers: [
+            {
+              name: slug,
+              image: image.imageName,
+              resources: { cpu: 0.5, memory: "1Gi" },
+              env: envVarArr,
+            },
+          ],
+          scale: { minReplicas: 1, maxReplicas: 3 },
+        },
       },
-      template: {
-        containers: [{
-          name: slug,
-          image: image.imageName,
-          resources: { cpu: 0.5, memory: "1Gi" },
-          env: envVarArr,
-        }],
-        scale: { minReplicas: 1, maxReplicas: 3 },
-      },
-    }, { dependsOn: [image] });
+      { dependsOn: [image] }
+    );
 
     return {
-      url: app.configuration.apply((c: ContainerAppConfiguration | undefined) => `https://${c?.ingress?.fqdn ?? "pending"}`),
+      url: app.configuration.apply(
+        (c: ContainerAppConfiguration | undefined) => `https://${c?.ingress?.fqdn ?? "pending"}`
+      ),
     };
   };
 }
@@ -114,20 +116,23 @@ export async function deployAzure(
   const sdk = await loadPulumiSdk("azure", onLog);
   const { LocalWorkspace } = sdk.automation;
 
-  const stack = await LocalWorkspace.createOrSelectStack({
-    stackName: input.stackName,
-    projectName: "appwithai",
-    program: makeAzureProgram(input, sdk),
-  }, {
-    envVars: {
-      PULUMI_BACKEND_URL: `file://${input.stateDir}`,
-      PULUMI_CONFIG_PASSPHRASE: process.env.PULUMI_CONFIG_PASSPHRASE ?? "",
-      ARM_CLIENT_ID: creds.clientId,
-      ARM_CLIENT_SECRET: creds.clientSecret,
-      ARM_TENANT_ID: creds.tenantId,
-      ARM_SUBSCRIPTION_ID: creds.subscriptionId,
+  const stack = await LocalWorkspace.createOrSelectStack(
+    {
+      stackName: input.stackName,
+      projectName: "appwithai",
+      program: makeAzureProgram(input, sdk),
     },
-  });
+    {
+      envVars: {
+        PULUMI_BACKEND_URL: `file://${input.stateDir}`,
+        PULUMI_CONFIG_PASSPHRASE: process.env.PULUMI_CONFIG_PASSPHRASE ?? "",
+        ARM_CLIENT_ID: creds.clientId,
+        ARM_CLIENT_SECRET: creds.clientSecret,
+        ARM_TENANT_ID: creds.tenantId,
+        ARM_SUBSCRIPTION_ID: creds.subscriptionId,
+      },
+    }
+  );
 
   await stack.setConfig("azure-native:clientId", { value: creds.clientId, secret: true });
   await stack.setConfig("azure-native:clientSecret", { value: creds.clientSecret, secret: true });

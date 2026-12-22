@@ -55,7 +55,15 @@ export function LogsViewer() {
   const [components, setComponents] = useState<string[]>([]);
 
   const { data, isLoading, refetch } = useQuery({
-    queryKey: ["logs", page, levelFilter, componentFilter, userFilter, categoryFilter, requestIdFilter],
+    queryKey: [
+      "logs",
+      page,
+      levelFilter,
+      componentFilter,
+      userFilter,
+      categoryFilter,
+      requestIdFilter,
+    ],
     queryFn: async () => {
       const params = new URLSearchParams({
         limit: PAGE_SIZE.toString(),
@@ -94,7 +102,10 @@ export function LogsViewer() {
           setComponents(data.data || []);
         }
       } catch (error) {
-        getLogger("client").event("client.ui.failed", { what: "Failed to fetch filters", err: error });
+        getLogger("client").event("client.ui.failed", {
+          what: "Failed to fetch filters",
+          err: error,
+        });
       }
     };
     fetchFilters();
@@ -313,7 +324,7 @@ export function LogsViewer() {
                             } else if (typeof log.metadata === "object") {
                               parsedMetadata = log.metadata;
                             }
-                          } catch (e) {
+                          } catch {
                             parsedMetadata = null;
                           }
 

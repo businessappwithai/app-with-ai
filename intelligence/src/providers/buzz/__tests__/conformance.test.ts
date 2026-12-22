@@ -27,6 +27,9 @@ if (relayUrl && operator) {
   });
 } else {
   describe("buzz provider", () => {
-    test.skip("conformance against a real relay (set BUZZ_TEST_RELAY_URL and BUZZ_TEST_OPERATOR_SECRET)", () => {});
+    test.skipIf(!relayUrl || !operator)(
+      "conformance against a real relay (set BUZZ_TEST_RELAY_URL and BUZZ_TEST_OPERATOR_SECRET)",
+      () => {}
+    );
   });
 }

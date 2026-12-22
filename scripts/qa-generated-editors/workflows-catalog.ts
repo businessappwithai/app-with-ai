@@ -18,7 +18,7 @@ import {
   type OperatorId,
   type StepType,
   type TriggerEvent,
-} from "@/lib/automation/model";
+} from "@appwithai/editors/lib/automation/model";
 
 export const TABLE_OF: Record<string, string> = {
   Lead: "bus_lead",
@@ -78,8 +78,12 @@ export interface WorkflowSpec {
   scenarios: Scenario[];
   /** Extra setup, such as a rule a Decision step names; returns a cleanup. */
   setup?: (env: {
-    post: (path: string, body: unknown) => Promise<any>;
-    del: (path: string) => Promise<any>;
+    /** Creates what the workflow needs; the answer carries the new row's id. */
+    post: (
+      path: string,
+      body: unknown
+    ) => Promise<{ status: number; body: { id?: string } | null }>;
+    del: (path: string) => Promise<{ status: number; body: unknown }>;
     marker: string;
   }) => Promise<() => Promise<void>>;
 }

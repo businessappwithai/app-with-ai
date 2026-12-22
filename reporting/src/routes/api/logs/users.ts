@@ -4,9 +4,7 @@ import { withApiHandler } from "@/lib/http/with-api-handler";
 import { readSessionToken, verifySession } from "@/lib/auth/session";
 import { getDb } from "@/lib/db/config";
 import { json } from "@/lib/server/response";
-import {
-  refuseWithoutPermission,
-} from "@/lib/permissions/resource-guard";
+import { refuseWithoutPermission } from "@/lib/permissions/resource-guard";
 
 async function getSession(request: Request) {
   const cookie = request.headers.get("cookie") || "";
@@ -33,7 +31,7 @@ export const Route = createFileRoute("/api/logs/users")({
 
           const db = getDb();
 
-          const sessionRoles: string[] = (session.user as any).roles ?? [];
+          const sessionRoles: string[] = session.user.roles ?? [];
           const isAdmin = sessionRoles.some((r: string) => r.toLowerCase().includes("admin"));
 
           // Only return user list for admins; return empty for non-admins

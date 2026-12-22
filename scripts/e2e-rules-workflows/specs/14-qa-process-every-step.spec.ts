@@ -15,7 +15,7 @@
  */
 
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { expect, type Locator, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, test, type TestInfo } from "@playwright/test";
 import { LogicPage, type StepScenario, stepSentence } from "../lib/logic-page";
 import { RuleGraph } from "../lib/rule-graph";
 import { buildTableRule, runTryIt, startRule, type TableRuleScenario } from "../lib/rule-table";
@@ -481,7 +481,7 @@ async function buildProcessStepByStep(
   name: string,
   startsFrom: "automatic" | "rule",
   steps: StepScenario[],
-  info: Parameters<Parameters<typeof test>[1]>[1]
+  info: TestInfo
 ) {
   // Start the process with no steps, then add them one at a time.
   await logic.createWorkflow({
@@ -492,8 +492,7 @@ async function buildProcessStepByStep(
     ...(startsFrom === "automatic" ? { operation: "UPDATE" as const } : {}),
     steps: [],
   });
-  // biome-ignore lint/suspicious/noExplicitAny: addStep is the harness's own step driver
-  const addStep = (logic as any).addStep.bind(logic) as (s: StepScenario) => Promise<void>;
+  const addStep = logic.addStep.bind(logic);
   for (const [i, step] of steps.entries()) {
     await test.step(`step ${i + 1}: ${step.type}`, async () => {
       await addStep(step);

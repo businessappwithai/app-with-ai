@@ -1,4 +1,4 @@
-import type { ColumnType } from "kysely";
+import type { ColumnType, Selectable } from "kysely";
 
 /**
  * A column the database fills in when an insert omits it (it has a DEFAULT).
@@ -188,24 +188,27 @@ export interface SettingsTable {
 export interface AuthUsersTable {
   id: string;
   email: string;
-  name: string | null;
-  image: string | null;
-  emailVerified: boolean;
-  status: string;
-  role: string;
+  name: Nullable<string>;
+  image: Nullable<string>;
+  emailVerified: Defaulted<boolean>;
+  status: Defaulted<string>;
+  role: Defaulted<string>;
   /** Added by runMigrations(); bcrypt hash, null for OAuth-only accounts. */
   passwordHash: Nullable<string>;
-  createdAt: string;
-  updatedAt: string;
+  createdAt: Defaulted<string>;
+  updatedAt: Defaulted<string>;
 }
+
+/** A row of `auth_users` as a read returns it. */
+export type AuthUserRow = Selectable<AuthUsersTable>;
 
 export interface AuthSessionsTable {
   id: string;
   userId: string;
   token: string;
   expiresAt: string;
-  createdAt: string;
-  updatedAt: string;
+  createdAt: Defaulted<string>;
+  updatedAt: Defaulted<string>;
 }
 
 export interface AuthAccountsTable {
@@ -213,17 +216,17 @@ export interface AuthAccountsTable {
   userId: string;
   provider: string;
   providerAccountId: string;
-  refreshToken: string | null;
-  accessToken: string | null;
-  expiresAt: number | null;
-  createdAt: string;
+  refreshToken: Nullable<string>;
+  accessToken: Nullable<string>;
+  expiresAt: Nullable<number>;
+  createdAt: Defaulted<string>;
 }
 
 export interface AuthVerificationTokensTable {
   token: string;
   email: string;
   expires: string;
-  createdAt: string;
+  createdAt: Defaulted<string>;
 }
 
 export interface RulesTable {

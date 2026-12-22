@@ -2,8 +2,6 @@
  * Type definitions for chart configuration and ECharts integration.
  */
 
-import type { ColumnSchema } from "./database";
-
 export type ChartType =
   // Basic
   | "bar"

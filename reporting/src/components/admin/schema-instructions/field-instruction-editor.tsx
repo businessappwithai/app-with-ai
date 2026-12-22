@@ -54,7 +54,7 @@ export function FieldInstructionEditor({
         });
         if (result.success && result.data) {
           const found = result.data.fieldInstructions.find(
-            (fi: any) => fi.table_name === tableName && fi.field_name === fieldName
+            (fi) => fi.table_name === tableName && fi.field_name === fieldName
           );
           if (found) {
             setExistingInstruction({
@@ -88,7 +88,10 @@ export function FieldInstructionEditor({
           }
         }
       } catch (err) {
-        getLogger("client").event("client.ui.failed", { what: "Failed to fetch instructions", err: err });
+        getLogger("client").event("client.ui.failed", {
+          what: "Failed to fetch instructions",
+          err: err,
+        });
       }
     };
 

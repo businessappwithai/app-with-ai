@@ -118,7 +118,7 @@ export async function pollWorkflowStatus(
   }
 
   let lastError: Error | null = null;
-  let attempts = 0;
+  let attempts: number;
 
   for (attempts = 0; attempts < maxAttempts; attempts++) {
     // Check timeout
@@ -191,7 +191,9 @@ export async function pollWorkflowStatus(
   return {
     success: false,
     status: "timeout",
-    error: `Polling timeout after ${maxAttempts} attempts (${elapsedMs}ms)`,
+    error: `Polling timeout after ${maxAttempts} attempts (${elapsedMs}ms)${
+      lastError ? `; last poll failed: ${lastError.message}` : ""
+    }`,
     errorCode: WORKFLOW_ERROR_CODES.POLL_TIMEOUT,
     attempts,
     durationMs: elapsedMs,

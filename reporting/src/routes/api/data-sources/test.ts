@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { driverCodeOf } from "@/lib/errors/app-error";
 import { getLogger } from "@/lib/logging/logger";
 import { setRequestContext } from "@/lib/logging/request-context";
 import { withApiHandler } from "@/lib/http/with-api-handler";
@@ -46,7 +47,11 @@ export const Route = createFileRoute("/api/data-sources/test")({
           const body = (await request.json().catch(() => null)) as TestConnectionRequest | null;
           // Checked before anything reads body.connectionConfig: this used to throw a TypeError
           // and answer 500 to a request that was simply missing a field.
-          if (!body?.clientType || typeof body.connectionConfig !== "object" || !body.connectionConfig) {
+          if (
+            !body?.clientType ||
+            typeof body.connectionConfig !== "object" ||
+            !body.connectionConfig
+          ) {
             return json(
               { error: { message: "clientType and connectionConfig are required" } },
               { status: 400 }
@@ -103,9 +108,9 @@ export const Route = createFileRoute("/api/data-sources/test")({
         } catch (error) {
           const duration = Date.now() - startTime;
           const errorMessage = error instanceof Error ? error.message : "Test connection failed";
-          const errorCode = error instanceof Error ? (error as any).code : "UNKNOWN";
+          const errorCode = driverCodeOf(error) || "UNKNOWN";
 
-          log.event("datasource.test.failed", { errorCode: String(errorCode ?? "UNKNOWN"), durationMs: duration });
+          log.event("datasource.test.failed", { errorCode, durationMs: duration });
 
           return json(
             {

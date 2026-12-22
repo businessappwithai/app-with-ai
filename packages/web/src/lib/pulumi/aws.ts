@@ -2,7 +2,7 @@ import type { DeployInput, AWSCredentials } from "./types";
 import { installPlugins, loadPulumiSdk, type PulumiSdk } from "./sdk";
 
 /** Pulumi inline program that deploys to AWS App Runner via ECR. */
-function makeAWSProgram(input: DeployInput, sdk: PulumiSdk) {
+function makeAWSProgram(input: DeployInput, sdk: PulumiSdk<"aws">) {
   return async (): Promise<Record<string, unknown>> => {
     const { provider: aws, docker, pulumi } = sdk;
 
@@ -20,8 +20,10 @@ function makeAWSProgram(input: DeployInput, sdk: PulumiSdk) {
 
     const authToken = aws.ecr.getAuthorizationTokenOutput({ registryId: repo.registryId });
 
-    const decodeUser = (token: string) => Buffer.from(token, "base64").toString().split(":")[0] ?? "";
-    const decodePass = (token: string) => Buffer.from(token, "base64").toString().split(":")[1] ?? "";
+    const decodeUser = (token: string) =>
+      Buffer.from(token, "base64").toString().split(":")[0] ?? "";
+    const decodePass = (token: string) =>
+      Buffer.from(token, "base64").toString().split(":")[1] ?? "";
 
     // Build and push image
     const image = new docker.Image(`${slug}-image`, {
@@ -32,8 +34,12 @@ function makeAWSProgram(input: DeployInput, sdk: PulumiSdk) {
       },
       registry: {
         server: repo.repositoryUrl,
-        username: authToken.apply((t: { authorizationToken: string }) => decodeUser(t.authorizationToken)),
-        password: authToken.apply((t: { authorizationToken: string }) => decodePass(t.authorizationToken)),
+        username: authToken.apply((t: { authorizationToken: string }) =>
+          decodeUser(t.authorizationToken)
+        ),
+        password: authToken.apply((t: { authorizationToken: string }) =>
+          decodePass(t.authorizationToken)
+        ),
       },
     });
 
@@ -41,11 +47,13 @@ function makeAWSProgram(input: DeployInput, sdk: PulumiSdk) {
     const role = new aws.iam.Role(`${slug}-ecr-role`, {
       assumeRolePolicy: JSON.stringify({
         Version: "2012-10-17",
-        Statement: [{
-          Effect: "Allow",
-          Principal: { Service: "build.apprunner.amazonaws.com" },
-          Action: "sts:AssumeRole",
-        }],
+        Statement: [
+          {
+            Effect: "Allow",
+            Principal: { Service: "build.apprunner.amazonaws.com" },
+            Action: "sts:AssumeRole",
+          },
+        ],
       }),
     });
     new aws.iam.RolePolicyAttachment(`${slug}-ecr-attach`, {
@@ -54,22 +62,26 @@ function makeAWSProgram(input: DeployInput, sdk: PulumiSdk) {
     });
 
     // App Runner service
-    const service = new aws.apprunner.Service(`${slug}-svc`, {
-      serviceName: slug,
-      sourceConfiguration: {
-        autoDeploymentsEnabled: false,
-        imageRepository: {
-          imageIdentifier: image.imageName,
-          imageRepositoryType: "ECR",
-          imageConfiguration: {
-            port: String(input.frontendPort),
-            runtimeEnvironmentVariables: input.appEnvVars,
+    const service = new aws.apprunner.Service(
+      `${slug}-svc`,
+      {
+        serviceName: slug,
+        sourceConfiguration: {
+          autoDeploymentsEnabled: false,
+          imageRepository: {
+            imageIdentifier: image.imageName,
+            imageRepositoryType: "ECR",
+            imageConfiguration: {
+              port: String(input.frontendPort),
+              runtimeEnvironmentVariables: input.appEnvVars,
+            },
           },
+          authenticationConfiguration: { accessRoleArn: role.arn },
         },
-        authenticationConfiguration: { accessRoleArn: role.arn },
+        instanceConfiguration: { cpu: "1024", memory: "2048" },
       },
-      instanceConfiguration: { cpu: "1024", memory: "2048" },
-    }, { dependsOn: [image] });
+      { dependsOn: [image] }
+    );
 
     return { url: service.serviceUrl.apply((u: string) => `https://${u}`) };
   };
@@ -83,20 +95,23 @@ export async function deployAWS(
   const sdk = await loadPulumiSdk("aws", onLog);
   const { LocalWorkspace } = sdk.automation;
 
-  const stack = await LocalWorkspace.createOrSelectStack({
-    stackName: input.stackName,
-    projectName: "appwithai",
-    program: makeAWSProgram(input, sdk),
-  }, {
-    envVars: {
-      PULUMI_BACKEND_URL: `file://${input.stateDir}`,
-      PULUMI_CONFIG_PASSPHRASE: process.env.PULUMI_CONFIG_PASSPHRASE ?? "",
-      AWS_ACCESS_KEY_ID: creds.accessKeyId,
-      AWS_SECRET_ACCESS_KEY: creds.secretAccessKey,
-      AWS_DEFAULT_REGION: creds.region,
-      AWS_REGION: creds.region,
+  const stack = await LocalWorkspace.createOrSelectStack(
+    {
+      stackName: input.stackName,
+      projectName: "appwithai",
+      program: makeAWSProgram(input, sdk),
     },
-  });
+    {
+      envVars: {
+        PULUMI_BACKEND_URL: `file://${input.stateDir}`,
+        PULUMI_CONFIG_PASSPHRASE: process.env.PULUMI_CONFIG_PASSPHRASE ?? "",
+        AWS_ACCESS_KEY_ID: creds.accessKeyId,
+        AWS_SECRET_ACCESS_KEY: creds.secretAccessKey,
+        AWS_DEFAULT_REGION: creds.region,
+        AWS_REGION: creds.region,
+      },
+    }
+  );
 
   await stack.setConfig("aws:region", { value: creds.region });
 

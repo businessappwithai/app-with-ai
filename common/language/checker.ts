@@ -1082,11 +1082,15 @@ class CheckEngine {
   ): void {
     const parsed = parseLogic(expression);
     if (!parsed.ok) {
-      this.error("EML156", `%%field ${entityName}.${attrName} ${key}: does not parse — ${parsed.error}`, {
-        line: lineNo,
-        hint: "Write Compiere logic: @column@=value, @column@!value (not equal), >, <, >=, <=, joined by & and | and read left to right. A Yes/No column is Y or N; an empty value is ''.",
-        context: expression,
-      });
+      this.error(
+        "EML156",
+        `%%field ${entityName}.${attrName} ${key}: does not parse — ${parsed.error}`,
+        {
+          line: lineNo,
+          hint: "Write Compiere logic: @column@=value, @column@!value (not equal), >, <, >=, <=, joined by & and | and read left to right. A Yes/No column is Y or N; an empty value is ''.",
+          context: expression,
+        }
+      );
       return;
     }
     const entity = this.model.entities.find((candidate) => candidate.name === entityName);
@@ -1105,14 +1109,10 @@ class CheckEngine {
       }
     }
     if (key === "display" && parsed.logic.variables.includes(attrName)) {
-      this.warn(
-        "EML158",
-        `%%field ${entityName}.${attrName} display: depends on its own value.`,
-        {
-          line: lineNo,
-          hint: "A field hidden by its own value can never be shown again from the form, because nobody can see it to change it. Make it depend on another column.",
-        }
-      );
+      this.warn("EML158", `%%field ${entityName}.${attrName} display: depends on its own value.`, {
+        line: lineNo,
+        hint: "A field hidden by its own value can never be shown again from the form, because nobody can see it to change it. Make it depend on another column.",
+      });
     }
   }
 
@@ -1160,7 +1160,13 @@ class CheckEngine {
    * both expressions; the generated application computes with a copy of it.
    */
   private checkComputedFields(): void {
-    type Declared = { entity: string; column: string; kind: "rollup" | "calculated"; expression: string; lineNo: number };
+    type Declared = {
+      entity: string;
+      column: string;
+      kind: "rollup" | "calculated";
+      expression: string;
+      lineNo: number;
+    };
     const declared: Declared[] = [];
     const otherKeys = new Map<string, Set<string>>();
     for (const { lineNo, text } of this.src.findAll(/^\s*%%field\b/)) {
@@ -1178,8 +1184,10 @@ class CheckEngine {
     if (!declared.length) return;
 
     const entityByName = new Map(this.model.entities.map((e) => [e.name, e]));
-    const numeric = (a: EmlAttribute | undefined) => !!a && (a.type === "integer" || a.type === "decimal");
-    const dated = (a: EmlAttribute | undefined) => !!a && (a.type === "date" || a.type === "datetime");
+    const numeric = (a: EmlAttribute | undefined) =>
+      !!a && (a.type === "integer" || a.type === "decimal");
+    const dated = (a: EmlAttribute | undefined) =>
+      !!a && (a.type === "date" || a.type === "datetime");
     const computed = new Map<string, Declared>();
 
     // EML196: one kind per column.
@@ -1237,12 +1245,20 @@ class CheckEngine {
         }
         if (!parsed.ok || problems.some((p) => p.code === "EML181")) continue;
         const rollup = parsed.rollup;
-        const result = rollup.fn === "count" || rollup.fn === "sum" || rollup.fn === "avg" ? "number" : "any";
-        if ((result === "number" && !numeric(attr)) || (result === "any" && !numeric(attr) && !dated(attr))) {
-          this.warn("EML186", `${where} answers a ${result === "number" ? "number" : "number or date"}, but ${d.entity}.${d.column} is ${attr.rawType}.`, {
-            line: d.lineNo,
-            hint: "Declare the column as the type the rollup answers (decimal for sum and avg, integer for count), so the screen formats it as one.",
-          });
+        const result =
+          rollup.fn === "count" || rollup.fn === "sum" || rollup.fn === "avg" ? "number" : "any";
+        if (
+          (result === "number" && !numeric(attr)) ||
+          (result === "any" && !numeric(attr) && !dated(attr))
+        ) {
+          this.warn(
+            "EML186",
+            `${where} answers a ${result === "number" ? "number" : "number or date"}, but ${d.entity}.${d.column} is ${attr.rawType}.`,
+            {
+              line: d.lineNo,
+              hint: "Declare the column as the type the rollup answers (decimal for sum and avg, integer for count), so the screen formats it as one.",
+            }
+          );
         }
       } else {
         const parsed = parseFormula(d.expression);
@@ -1257,62 +1273,98 @@ class CheckEngine {
         const columns = new Set(entity.attributes.map((a) => a.name));
         for (const variable of parsed.formula.variables) {
           if (!columns.has(variable)) {
-            this.error("EML191", `${where} reads @${variable}@, which ${d.entity} does not declare.`, {
-              line: d.lineNo,
-              hint: `A calculated field reads its own record: ${[...columns].join(", ")}.`,
-            });
+            this.error(
+              "EML191",
+              `${where} reads @${variable}@, which ${d.entity} does not declare.`,
+              {
+                line: d.lineNo,
+                hint: `A calculated field reads its own record: ${[...columns].join(", ")}.`,
+              }
+            );
           }
         }
         const kind = formulaResultKind(parsed.formula.root);
         const textColumn = attr.type === "string" || attr.type === "text";
         if ((kind === "number" && !numeric(attr)) || (kind === "text" && !textColumn)) {
-          this.warn("EML193", `${where} answers ${kind === "number" ? "a number" : "text"}, but ${d.entity}.${d.column} is ${attr.rawType}.`, {
-            line: d.lineNo,
-            hint: "Declare the column as the type the formula answers, so the screen formats it as one.",
-          });
+          this.warn(
+            "EML193",
+            `${where} answers ${kind === "number" ? "a number" : "text"}, but ${d.entity}.${d.column} is ${attr.rawType}.`,
+            {
+              line: d.lineNo,
+              hint: "Declare the column as the type the formula answers, so the screen formats it as one.",
+            }
+          );
         }
       }
 
       // EML195: a column with no storage cannot carry what needs storage.
       const reasons: string[] = [];
-      if (attr.isPrimaryKey || entity.primaryKey === d.column) reasons.push("it is the primary key");
+      if (attr.isPrimaryKey || entity.primaryKey === d.column)
+        reasons.push("it is the primary key");
       if (attr.isForeignKey) reasons.push("it is a foreign key");
       if (attr.required) reasons.push("it is required");
       if (attr.unique) reasons.push("it is unique");
       if (this.stateFields().get(d.entity) === d.column) reasons.push("it is the state field");
-      if (this.model.indexes.some((i) => i.entity === d.entity && i.columns.includes(d.column))) reasons.push("an %%index names it");
+      if (this.model.indexes.some((i) => i.entity === d.entity && i.columns.includes(d.column)))
+        reasons.push("an %%index names it");
       for (const { text } of this.src.findAll(/^\s*%%entity\b/)) {
         const m = text.trim().match(/^%%entity\s+(\w+)\s+identifier\s*:\s*(.+)$/);
-        if (m && m[1] === d.entity && (m[2] as string).split(",").map((c) => c.trim()).includes(d.column)) {
+        if (
+          m &&
+          m[1] === d.entity &&
+          (m[2] as string)
+            .split(",")
+            .map((c) => c.trim())
+            .includes(d.column)
+        ) {
           reasons.push("it is the record's identifier");
         }
       }
       for (const key of otherKeys.get(`${d.entity}.${d.column}`) ?? []) {
-        if (["enum", "default", "mandatory", "readonly", "min", "max"].includes(key)) reasons.push(`it has ${key}:`);
+        if (["enum", "default", "mandatory", "readonly", "min", "max"].includes(key))
+          reasons.push(`it has ${key}:`);
       }
       if (reasons.length) {
-        this.error("EML195", `${where} makes ${d.column} a column with no storage, but ${reasons.join(", ")}.`, {
-          line: d.lineNo,
-          hint: "A computed field is drawn by the screen and never stored or written. Remove what needs a stored value, or compute a different column.",
-        });
+        this.error(
+          "EML195",
+          `${where} makes ${d.column} a column with no storage, but ${reasons.join(", ")}.`,
+          {
+            line: d.lineNo,
+            hint: "A computed field is drawn by the screen and never stored or written. Remove what needs a stored value, or compute a different column.",
+          }
+        );
       }
 
       // EML197: what the server evaluates cannot read it.
       const pattern = new RegExp(`\\b${d.column}\\b`);
       for (const rule of this.model.rules) {
-        if (rule.entity === d.entity && pattern.test(rule.raw ?? rule.nodes.map((n) => n.label).join("\n"))) {
-          this.error("EML197", `%%rule ${rule.name} on ${d.entity} reads ${d.column}, a computed field the server never sees.`, {
-            line: d.lineNo,
-            hint: "Rules run in the API, where a computed field has no value. Test the stored columns it is computed from.",
-          });
+        if (
+          rule.entity === d.entity &&
+          pattern.test(rule.raw ?? rule.nodes.map((n) => n.label).join("\n"))
+        ) {
+          this.error(
+            "EML197",
+            `%%rule ${rule.name} on ${d.entity} reads ${d.column}, a computed field the server never sees.`,
+            {
+              line: d.lineNo,
+              hint: "Rules run in the API, where a computed field has no value. Test the stored columns it is computed from.",
+            }
+          );
         }
       }
       for (const report of this.model.reports) {
-        if (new RegExp(`\\b(bus_)?${entity.tableName}\\b`).test(report.sql) && pattern.test(report.sql)) {
-          this.error("EML197", `%%report ${report.name} reads ${d.column}, a computed field with no database column.`, {
-            line: d.lineNo,
-            hint: "A report runs SQL against the database, where the column does not exist. Aggregate the stored columns in the query instead.",
-          });
+        if (
+          new RegExp(`\\b(bus_)?${entity.tableName}\\b`).test(report.sql) &&
+          pattern.test(report.sql)
+        ) {
+          this.error(
+            "EML197",
+            `%%report ${report.name} reads ${d.column}, a computed field with no database column.`,
+            {
+              line: d.lineNo,
+              hint: "A report runs SQL against the database, where the column does not exist. Aggregate the stored columns in the query instead.",
+            }
+          );
         }
       }
     }
@@ -1325,14 +1377,22 @@ class CheckEngine {
     }
     for (const [entityName, list] of byEntity) {
       const { cycle } = computeOrder(
-        list.map((d) => ({ column_name: d.column, computed_kind: d.kind, computed_expression: d.expression }))
+        list.map((d) => ({
+          column_name: d.column,
+          computed_kind: d.kind,
+          computed_expression: d.expression,
+        }))
       );
       if (cycle) {
         const first = list.find((d) => d.column === cycle[0]);
-        this.error("EML192", `Calculated fields of ${entityName} read each other in a circle: ${cycle.join(" → ")}.`, {
-          line: first?.lineNo,
-          hint: "A formula can read another computed field only if that one does not, in the end, read it back.",
-        });
+        this.error(
+          "EML192",
+          `Calculated fields of ${entityName} read each other in a circle: ${cycle.join(" → ")}.`,
+          {
+            line: first?.lineNo,
+            hint: "A formula can read another computed field only if that one does not, in the end, read it back.",
+          }
+        );
       }
     }
   }
@@ -1508,7 +1568,10 @@ class CheckEngine {
       this.model.entities.find((e) => e.name === entity)?.attributes.find((a) => a.name === column);
 
     const declared = new Map<string, { lineNo: number; raw: string }>();
-    const values = new Map<string, Map<string, { value: string | number | boolean; lineNo: number }>>();
+    const values = new Map<
+      string,
+      Map<string, { value: string | number | boolean; lineNo: number }>
+    >();
 
     for (const { lineNo, text } of this.src.findAll(/^\s*%%field\b/)) {
       const uniqueMatch = text.trim().match(/^%%field\s+(\w+)\.(\w+)\s+unique\s*:\s*(\S+)/);
@@ -1935,7 +1998,8 @@ class CheckEngine {
         })
       );
 
-    if (["name", "full_name", "display_name", "title", "label", "subject"].some(has)) return undefined;
+    if (["name", "full_name", "display_name", "title", "label", "subject"].some(has))
+      return undefined;
     if (prefixed("name", "title", "label")) return undefined;
     if (has("first_name") && has("last_name")) return undefined;
     if (["code", "reference", "number"].some(has)) return undefined;
@@ -1943,9 +2007,7 @@ class CheckEngine {
 
     const references = entity.attributes.filter(
       (attribute) =>
-        !isOwnKey(attribute) &&
-        attribute.isForeignKey &&
-        isForeignKeyColumnName(attribute.name)
+        !isOwnKey(attribute) && attribute.isForeignKey && isForeignKeyColumnName(attribute.name)
     );
     if (references.length >= 2) {
       const pair = references.slice(0, 2).map((attribute) => attribute.name);
@@ -2388,10 +2450,14 @@ class CheckEngine {
         continue;
       }
       if (directive.entity && !declared.has(directive.entity)) {
-        this.error("EML173", `%%section names entity "${directive.entity}", which is not declared.`, {
-          line: directive.line,
-          hint: "Use the entity's name exactly as the erDiagram declares it — it is case-sensitive, like every other directive's.",
-        });
+        this.error(
+          "EML173",
+          `%%section names entity "${directive.entity}", which is not declared.`,
+          {
+            line: directive.line,
+            hint: "Use the entity's name exactly as the erDiagram declares it — it is case-sensitive, like every other directive's.",
+          }
+        );
       }
     }
 
@@ -2410,10 +2476,14 @@ class CheckEngine {
 
       if (!sections || sections.length === 0) {
         if (columns.length === 0) continue;
-        this.warn("EML170", `Entity "${entity.name}" declares no %%section, so its form is one flat list.`, {
-          line: entityLine,
-          hint: `Add \`%%section entity: ${entity.name}; name: <Label>; help: …; rows: <a>, <b> | <c>\` lines placing every column but the key — two per row, a row of one for text that needs the width. The sections are the form a person uses all day, and the model is the only place they are decided.`,
-        });
+        this.warn(
+          "EML170",
+          `Entity "${entity.name}" declares no %%section, so its form is one flat list.`,
+          {
+            line: entityLine,
+            hint: `Add \`%%section entity: ${entity.name}; name: <Label>; help: …; rows: <a>, <b> | <c>\` lines placing every column but the key — two per row, a row of one for text that needs the width. The sections are the form a person uses all day, and the model is the only place they are decided.`,
+          }
+        );
         continue;
       }
 
@@ -2428,10 +2498,14 @@ class CheckEngine {
             hint: "Add `help: …` — what this part of the form is for, and what has to be true before it is complete. It is printed under the section's heading.",
           });
         } else if (this.restatedSectionHelp(section.name, section.help)) {
-          this.warn("EML177", `%%section "${entity.name}.${section.name}" help: restates its name.`, {
-            line: section.lines[0],
-            hint: `"${section.help.trim().slice(0, 60)}" repeats the heading. Say what the person filling it in is doing there.`,
-          });
+          this.warn(
+            "EML177",
+            `%%section "${entity.name}.${section.name}" help: restates its name.`,
+            {
+              line: section.lines[0],
+              hint: `"${section.help.trim().slice(0, 60)}" repeats the heading. Say what the person filling it in is doing there.`,
+            }
+          );
         }
       }
 
@@ -2450,10 +2524,14 @@ class CheckEngine {
           }
           for (const column of row) {
             if (column === key) {
-              this.error("EML176", `%%section places "${entity.name}.${column}", the primary key.`, {
-                line: directive.line,
-                hint: "The key is a generated uuid that no form shows. Leave it out of every row.",
-              });
+              this.error(
+                "EML176",
+                `%%section places "${entity.name}.${column}", the primary key.`,
+                {
+                  line: directive.line,
+                  hint: "The key is a generated uuid that no form shows. Leave it out of every row.",
+                }
+              );
               continue;
             }
             if (!known.has(column)) {
@@ -2495,7 +2573,9 @@ class CheckEngine {
         }
       }
 
-      const unplaced = columns.map((attribute) => attribute.name).filter((name) => !placed.has(name));
+      const unplaced = columns
+        .map((attribute) => attribute.name)
+        .filter((name) => !placed.has(name));
       if (unplaced.length > 0) {
         const last = sections[sections.length - 1];
         this.warn(
@@ -2715,17 +2795,24 @@ class CheckEngine {
       const arrow = /^(\w+)->(\w+)$/.exec(target);
       const named = arrow
         ? moves.filter((move) => move.from === arrow[1] && move.to === arrow[2])
-        : moves.filter((move) => move.event && normalizeEvent(move.event) === normalizeEvent(target));
+        : moves.filter(
+            (move) => move.event && normalizeEvent(move.event) === normalizeEvent(target)
+          );
       if (named.length > 0) {
         for (const move of named) guarded.add(`${entity}:${move.from}->${move.to}`);
         continue;
       }
       const finals = this.finalStates(entity);
-      if (arrow && finals.includes(arrow[1]!) && arrow[2]!.toLowerCase() === LIFECYCLE_DRAFT) continue;
+      if (arrow && finals.includes(arrow[1]!) && arrow[2]!.toLowerCase() === LIFECYCLE_DRAFT)
+        continue;
       if (!arrow && normalizeEvent(target) === REOPEN_EVENT && finals.length > 0) continue;
 
       const offered = [
-        ...new Set(moves.map((move) => (move.event ? normalizeEvent(move.event) : `${move.from}->${move.to}`))),
+        ...new Set(
+          moves.map((move) =>
+            move.event ? normalizeEvent(move.event) : `${move.from}->${move.to}`
+          )
+        ),
       ];
       this.error(
         "EML214",
@@ -2748,7 +2835,9 @@ class CheckEngine {
         (move) => move.workflow === wf.name && !guarded.has(`${wf.entity}:${move.from}->${move.to}`)
       );
       if (open.length === 0) continue;
-      const names = open.map((move) => (move.event ? normalizeEvent(move.event) : `${move.from}->${move.to}`));
+      const names = open.map((move) =>
+        move.event ? normalizeEvent(move.event) : `${move.from}->${move.to}`
+      );
       this.info(
         "EML511",
         `${open.length} move${open.length === 1 ? "" : "s"} of "${wf.name}" ${open.length === 1 ? "is" : "are"} open to anyone who may update ${wf.entity}: ${[...new Set(names)].join(", ")}.`,
@@ -2826,10 +2915,14 @@ class CheckEngine {
                 : "where: is `column=operator:value`, comma-separated; operators: equals, notEquals, contains, startsWith, endsWith, gt, gte, lt, lte, isNull, isNotNull.",
           });
         } else if (onlyFirst.length > 0 && splitClauses(parsed.raw).length > 1) {
-          this.warn("EML623", `%%tab ${parsed.entity} order: only its first term orders the list.`, {
-            line: lineNo,
-            hint: "A list is ordered by one column; keep the one that matters.",
-          });
+          this.warn(
+            "EML623",
+            `%%tab ${parsed.entity} order: only its first term orders the list.`,
+            {
+              line: lineNo,
+              hint: "A list is ordered by one column; keep the one that matters.",
+            }
+          );
         }
       }
     }
@@ -2851,10 +2944,14 @@ class CheckEngine {
         .filter((r) => r.source === name && r.target !== name)
         .map((r) => r.target);
       if (children.length > 0) {
-        this.warn("EML625", `%%tab ${name} is locked, and ${[...new Set(children)].join(", ")} reference it.`, {
-          line: lineNo,
-          hint: `No ${name} can be created through the application, so a record that must point at one can only use those already seeded or imported. Lock a tab only on an entity nothing else needs a new one of.`,
-        });
+        this.warn(
+          "EML625",
+          `%%tab ${name} is locked, and ${[...new Set(children)].join(", ")} reference it.`,
+          {
+            line: lineNo,
+            hint: `No ${name} can be created through the application, so a record that must point at one can only use those already seeded or imported. Lock a tab only on an entity nothing else needs a new one of.`,
+          }
+        );
       }
     }
 
@@ -2862,10 +2959,14 @@ class CheckEngine {
     for (const { lineNo, text } of this.src.findAll(/^\s*%%entity\s+\w+\s+label\s*:/)) {
       const label = text.replace(/^\s*%%entity\s+\w+\s+label\s*:/, "").trim();
       if (!label || /['"<>&`\\]/.test(label)) {
-        this.warn("EML624", `%%entity label: "${label}" is empty or holds a quote, an angle bracket, an ampersand or a backslash.`, {
-          line: lineNo,
-          hint: "A label is the words on a window and a tab; write them plainly.",
-        });
+        this.warn(
+          "EML624",
+          `%%entity label: "${label}" is empty or holds a quote, an angle bracket, an ampersand or a backslash.`,
+          {
+            line: lineNo,
+            hint: "A label is the words on a window and a tab; write them plainly.",
+          }
+        );
       }
     }
   }
@@ -2884,10 +2985,14 @@ class CheckEngine {
         const label = (v.label ?? v.value).toLowerCase();
         const other = seen.get(label);
         if (other !== undefined && other !== v.value) {
-          this.warn("EML640", `%%enum values "${other}" and "${v.value}" are both shown as "${v.label ?? v.value}".`, {
-            line: lineNo,
-            hint: "Two values a person cannot tell apart in the dropdown are one choice too many. Give each its own label.",
-          });
+          this.warn(
+            "EML640",
+            `%%enum values "${other}" and "${v.value}" are both shown as "${v.label ?? v.value}".`,
+            {
+              line: lineNo,
+              hint: "Two values a person cannot tell apart in the dropdown are one choice too many. Give each its own label.",
+            }
+          );
         }
         seen.set(label, v.value);
       }
@@ -2903,7 +3008,10 @@ class CheckEngine {
     for (const { text } of this.src.findAll(/^\s*%%rbac\b/)) {
       const m = text.trim().match(/^%%rbac\s+(\S+)/);
       for (const part of (m?.[1] ?? "").split("|")) {
-        const name = part.replace(/^role:/, "").trim().toLowerCase();
+        const name = part
+          .replace(/^role:/, "")
+          .trim()
+          .toLowerCase();
         if (name) declared.add(name);
       }
     }
@@ -2921,9 +3029,13 @@ class CheckEngine {
         continue;
       }
       if (parsed.key === "master" && !/^(true|false|yes|no|y|n)$/i.test(parsed.raw)) {
-        this.error("EML642", `%%role ${parsed.role} master: takes true or false, not "${parsed.raw}".`, {
-          line: lineNo,
-        });
+        this.error(
+          "EML642",
+          `%%role ${parsed.role} master: takes true or false, not "${parsed.raw}".`,
+          {
+            line: lineNo,
+          }
+        );
         continue;
       }
       if (!declared.has(parsed.role.toLowerCase())) {
@@ -2933,10 +3045,14 @@ class CheckEngine {
         });
       }
       if (parsed.key === "master" && /^(true|yes|y)$/i.test(parsed.raw)) {
-        this.info("EML643", `%%role ${parsed.role} master: true — every account holding it bypasses every %%rbac restriction.`, {
-          line: lineNo,
-          hint: "That is the administrator's power. Keep it for a role that genuinely needs it.",
-        });
+        this.info(
+          "EML643",
+          `%%role ${parsed.role} master: true — every account holding it bypasses every %%rbac restriction.`,
+          {
+            line: lineNo,
+            hint: "That is the administrator's power. Keep it for a role that genuinely needs it.",
+          }
+        );
       }
     }
   }
@@ -2957,10 +3073,14 @@ class CheckEngine {
         continue;
       }
       if (isSecretConfigKey(parsed.key)) {
-        this.error("EML661", `%%config ${parsed.key} names a secret; a model is committed, shared and published.`, {
-          line: lineNo,
-          hint: "Set it in the deployment's environment or in Admin → System Config. The line is removed (auto-fixed).",
-        });
+        this.error(
+          "EML661",
+          `%%config ${parsed.key} names a secret; a model is committed, shared and published.`,
+          {
+            line: lineNo,
+            hint: "Set it in the deployment's environment or in Admin → System Config. The line is removed (auto-fixed).",
+          }
+        );
         continue;
       }
       const reading = readConfigValue(parsed.key, parsed.raw);
@@ -2970,10 +3090,14 @@ class CheckEngine {
       }
       const earlier = seen.get(parsed.key);
       if (earlier !== undefined) {
-        this.warn("EML662", `%%config ${parsed.key} is set twice; the later one (line ${lineNo}) wins.`, {
-          line: earlier,
-          hint: "Delete the earlier line (auto-fixed).",
-        });
+        this.warn(
+          "EML662",
+          `%%config ${parsed.key} is set twice; the later one (line ${lineNo}) wins.`,
+          {
+            line: earlier,
+            hint: "Delete the earlier line (auto-fixed).",
+          }
+        );
       }
       seen.set(parsed.key, lineNo);
     }
@@ -3093,7 +3217,11 @@ class CheckEngine {
       const ch = entity[i];
       const prev = entity[i - 1];
       const next = entity[i + 1];
-      if (isUpper(ch) && i > 0 && (isLower(prev) || isDigit(prev) || (isUpper(prev) && isLower(next)))) {
+      if (
+        isUpper(ch) &&
+        i > 0 &&
+        (isLower(prev) || isDigit(prev) || (isUpper(prev) && isLower(next)))
+      ) {
         out += "_";
       }
       out += ch;
@@ -3118,7 +3246,12 @@ class CheckEngine {
       const [roleExpr, entity, target] = caps(m, 3);
       const named = roleExpr
         .split("|")
-        .map((part) => part.trim().replace(/^role:/i, "").trim())
+        .map((part) =>
+          part
+            .trim()
+            .replace(/^role:/i, "")
+            .trim()
+        )
         .filter(Boolean);
       for (const role of named) roles.set(CheckEngine.roleKey(role), role);
       if (["read", "*", "all", "any"].includes(target.toLowerCase())) {
@@ -3173,10 +3306,14 @@ class CheckEngine {
       }
       for (const name of dashboard.reports) {
         if (!reportNames.has(name)) {
-          this.error("EML297", `%%dashboard "${dashboard.name}" lists "${name}", which is not a %%report.`, {
-            ...at,
-            hint: "Correct the name, or declare the %%report before listing it.",
-          });
+          this.error(
+            "EML297",
+            `%%dashboard "${dashboard.name}" lists "${name}", which is not a %%report.`,
+            {
+              ...at,
+              hint: "Correct the name, or declare the %%report before listing it.",
+            }
+          );
         }
       }
 
@@ -3186,10 +3323,14 @@ class CheckEngine {
           hint: "Add role: <role> — a role declared by a %%rbac line. A dashboard belongs to the role that opens it.",
         });
       } else if (roles.size > 0 && !roles.has(CheckEngine.roleKey(dashboard.role))) {
-        this.error("EML297", `%%dashboard "${dashboard.name}" is for role "${dashboard.role}", which no %%rbac line names.`, {
-          ...at,
-          hint: `Declared roles: ${[...roles.values()].join(", ")}.`,
-        });
+        this.error(
+          "EML297",
+          `%%dashboard "${dashboard.name}" is for role "${dashboard.role}", which no %%rbac line names.`,
+          {
+            ...at,
+            hint: `Declared roles: ${[...roles.values()].join(", ")}.`,
+          }
+        );
       }
     }
   }
@@ -3228,7 +3369,10 @@ class CheckEngine {
         );
       }
       const dashboards = this.model.dashboards.filter(
-        (d) => d.role && CheckEngine.roleKey(d.role) === roleKey && d.reports.length >= DASHBOARD_MIN_REPORTS
+        (d) =>
+          d.role &&
+          CheckEngine.roleKey(d.role) === roleKey &&
+          d.reports.length >= DASHBOARD_MIN_REPORTS
       ).length;
       if (dashboards < DASHBOARDS_PER_ROLE) {
         this.warn(
@@ -3345,13 +3489,17 @@ class CheckEngine {
         } else {
           const parsed = parseCron(expr);
           if (!parsed.ok) {
-            this.error("EML680", `%%trigger cron expression "${expr}" does not read: ${parsed.error}.`, {
-              line: triggerLine,
-              hint:
-                "Each field is *, a number, a range a-b, a step */n or a-b/n, or a comma list " +
-                "of those. Minute 0-59, hour 0-23, day 1-31, month 1-12 or jan-dec, " +
-                "weekday 0-7 or sun-sat.",
-            });
+            this.error(
+              "EML680",
+              `%%trigger cron expression "${expr}" does not read: ${parsed.error}.`,
+              {
+                line: triggerLine,
+                hint:
+                  "Each field is *, a number, a range a-b, a step */n or a-b/n, or a comma list " +
+                  "of those. Minute 0-59, hour 0-23, day 1-31, month 1-12 or jan-dec, " +
+                  "weekday 0-7 or sun-sat.",
+              }
+            );
           }
         }
       }
@@ -3513,9 +3661,7 @@ class CheckEngine {
       (wf) => wf.entity === entityName && wf.kind === "state"
     );
     const edges = machines.flatMap((wf) => wf.transitions);
-    const states = new Set(
-      edges.flatMap((t) => [t.from, t.to]).filter((state) => state !== "[*]")
-    );
+    const states = new Set(edges.flatMap((t) => [t.from, t.to]).filter((state) => state !== "[*]"));
     const known = [...states].map((state) => [stateToken(state), state] as const);
 
     // EML243: the state must be one the entity's status machine draws.
@@ -3967,7 +4113,9 @@ class CheckEngine {
                   line: lineNo,
                   hint: `Add ${missing
                     .map((name) => `"${name}"`)
-                    .join(", ")} to fields (a column of the triggering record, or a variable an earlier CreateEntity published with as:), or mark the column OPTIONAL in the erDiagram.`,
+                    .join(
+                      ", "
+                    )} to fields (a column of the triggering record, or a variable an earlier CreateEntity published with as:), or mark the column OPTIONAL in the erDiagram.`,
                 }
               );
             }
@@ -4834,12 +4982,19 @@ class CheckEngine {
     // name would store a value the application reads as something else.
     for (const wf of this.model.workflows) {
       if (wf.kind !== "state" || !wf.entity) continue;
-      for (const state of new Set([...wf.states, ...wf.transitions.flatMap((t) => [t.from, t.to])])) {
+      for (const state of new Set([
+        ...wf.states,
+        ...wf.transitions.flatMap((t) => [t.from, t.to]),
+      ])) {
         if (!(RESERVED_STATE_NAMES as readonly string[]).includes(state)) continue;
-        this.error("EML509", `State workflow "${wf.name}" draws a state named "${state}", which the record lifecycle reserves.`, {
-          line: this.src.findLine(new RegExp(`^\\s*(?:\\w+\\s*-->\\s*)?${state}\\b`)),
-          hint: `Rename it (e.g. ${state === "final" ? "completed" : "failed"}). Every state that ends the diagram (x --> [*]) is already Final, and Error is where a record whose workflows failed goes.`,
-        });
+        this.error(
+          "EML509",
+          `State workflow "${wf.name}" draws a state named "${state}", which the record lifecycle reserves.`,
+          {
+            line: this.src.findLine(new RegExp(`^\\s*(?:\\w+\\s*-->\\s*)?${state}\\b`)),
+            hint: `Rename it (e.g. ${state === "final" ? "completed" : "failed"}). Every state that ends the diagram (x --> [*]) is already Final, and Error is where a record whose workflows failed goes.`,
+          }
+        );
       }
     }
 
@@ -4867,7 +5022,8 @@ class CheckEngine {
     // EML512: a rule and saga pair that moves a record when a person records the
     // time of a move. A button is the move now, so these would move the record a
     // second time behind it. The fixer removes them (language/move-facts.ts).
-    for (const section of findRetiredMoves(this.src.text(), (entity) => stateFields.get(entity)).sections) {
+    for (const section of findRetiredMoves(this.src.text(), (entity) => stateFields.get(entity))
+      .sections) {
       this.warn(
         "EML512",
         section.kind === "saga"
@@ -4903,7 +5059,9 @@ class CheckEngine {
           "EML508",
           `A saga writes ${entity}.${field} = ${value}, a state ${entity}'s state machine does not draw.`,
           {
-            line: this.src.findLine(new RegExp(`UpdateEntity\\b.*\\bfield:\\s*${field}\\b.*\\bvalue:\\s*${value}\\b`)),
+            line: this.src.findLine(
+              new RegExp(`UpdateEntity\\b.*\\bfield:\\s*${field}\\b.*\\bvalue:\\s*${value}\\b`)
+            ),
             hint: `Draw ${value} in ${entity}'s stateDiagram-v2 with an edge into it, or write one of its states.`,
           }
         );
@@ -5221,7 +5379,7 @@ async function main(): Promise<void> {
   }
 
   // Collect files to check
-  let files: string[] = [];
+  let files: string[];
   const { statSync, readdirSync } = await import("node:fs");
   const stat = statSync(inputArg);
   if (stat.isDirectory()) {
