@@ -17,7 +17,9 @@ function Fig({ img, w, h, title }) {
       <a href={src} title="Open the full picture">
         <img src={src} width={w} height={h} alt={title} />
       </a>
-      <figcaption>{title}</figcaption>
+      <figcaption>
+        {title} <span className="sc-zoom">· select the picture to see it full size</span>
+      </figcaption>
     </figure>
   );
 }
