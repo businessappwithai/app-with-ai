@@ -1,0 +1,222 @@
+[
+  {
+    "name": "Starting the day",
+    "pages": [
+      [
+        "home",
+        "The home screen"
+      ]
+    ]
+  },
+  {
+    "name": "A customer’s breakdown",
+    "pages": [
+      [
+        "cases",
+        "Service requests"
+      ],
+      [
+        "case",
+        "One breakdown"
+      ],
+      [
+        "next-step",
+        "Taking the next step"
+      ],
+      [
+        "asset",
+        "The installed machine"
+      ],
+      [
+        "telemetry",
+        "Readings from machines"
+      ],
+      [
+        "work-orders",
+        "Work to be done"
+      ],
+      [
+        "work-order",
+        "One visit"
+      ],
+      [
+        "claims",
+        "Warranty claims"
+      ],
+      [
+        "claim",
+        "One claim"
+      ]
+    ]
+  },
+  {
+    "name": "Selling and delivering",
+    "pages": [
+      [
+        "account",
+        "One customer"
+      ],
+      [
+        "agreement",
+        "A sales agreement"
+      ],
+      [
+        "orders",
+        "Customer orders"
+      ],
+      [
+        "order",
+        "One order"
+      ],
+      [
+        "shipments",
+        "Shipments"
+      ],
+      [
+        "inventory",
+        "Stock"
+      ]
+    ]
+  },
+  {
+    "name": "Finding things and adding them",
+    "pages": [
+      [
+        "search",
+        "Searching"
+      ],
+      [
+        "new-record",
+        "Writing down a call"
+      ]
+    ]
+  },
+  {
+    "name": "Management and reports",
+    "pages": [
+      [
+        "reporting-home",
+        "The reporting tool"
+      ],
+      [
+        "report-library",
+        "The report library"
+      ],
+      [
+        "dashboards",
+        "Dashboards by role"
+      ],
+      [
+        "sales-dashboard",
+        "The sales view"
+      ],
+      [
+        "service-figures",
+        "Service in figures"
+      ],
+      [
+        "work-figures",
+        "Field work"
+      ],
+      [
+        "failure-cost",
+        "What failures cost"
+      ]
+    ]
+  },
+  {
+    "name": "Rules, access and records",
+    "pages": [
+      [
+        "rules",
+        "The company’s rules"
+      ],
+      [
+        "one-rule",
+        "Looking inside a rule"
+      ],
+      [
+        "runs",
+        "What ran"
+      ],
+      [
+        "access",
+        "Who can do what"
+      ],
+      [
+        "audit",
+        "Who did what"
+      ],
+      [
+        "phone-choice",
+        "Choosing what goes on phones"
+      ]
+    ]
+  },
+  {
+    "name": "On the phone",
+    "pages": [
+      [
+        "mobile-start",
+        "Signing in"
+      ],
+      [
+        "mobile-records",
+        "What he can see"
+      ],
+      [
+        "mobile-lists",
+        "On the road"
+      ],
+      [
+        "mobile-account",
+        "At the gate"
+      ],
+      [
+        "mobile-case",
+        "Beside the machine"
+      ],
+      [
+        "mobile-new",
+        "Adding on the spot"
+      ],
+      [
+        "mobile-reports",
+        "Reports in his pocket"
+      ]
+    ]
+  },
+  {
+    "name": "Just ask (chat)",
+    "pages": [
+      [
+        "chat-start",
+        "An assistant"
+      ],
+      [
+        "chat-safety",
+        "Kept inside your rules"
+      ],
+      [
+        "chat-list",
+        "Ask for a list"
+      ],
+      [
+        "chat-record",
+        "Find a case"
+      ],
+      [
+        "chat-new",
+        "Start a new record"
+      ],
+      [
+        "chat-change",
+        "A change, with a yes"
+      ],
+      [
+        "chat-figures",
+        "Ask for figures"
+      ]
+    ]
+  }
+]
