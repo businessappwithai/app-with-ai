@@ -339,6 +339,7 @@ mechanical faults the checker catches by reading, which a human eye slides past:
 | No `%%section` row places the state field — it is shown read-only in the form's header and always in the list grid | `EML178` |
 | A cross-entity step's `targetField` is a column of the target entity; a child reaching its parent uses `targetSource: <fk>` | `EML275` |
 | Every `kind: saga` marked `trigger: rule` is named by some `%%action` | `EML286` |
+| A `%%jdm-graph` cell that checks its column (`status == null`) is written bare, never wrapped in quotes | `EML288` |
 | A `status:` on a hook or saga workflow names a state the entity's machine draws, is started by an update, and has an arrow leading into it | `EML243` `EML244` `EML245` |
 | Every `%%rule` is bound with `on <Entity> event: <hookType>` | `EML506` |
 | Every Update or Delete step on another entity says which row — `targetSource` or `targetField` | `EML265` |
@@ -352,7 +353,7 @@ a document the generator will accept.
 | Module | URL | What it gives you |
 |---|---|---|
 | `checker.js` | `https://www.appwithai.org/guide/checker.js` | Every diagnostic `common/language/checker.ts` prints, as `check(source)` |
-| `fixer.js` | `https://www.appwithai.org/guide/fixer.js` | The eighteen auto-repairs, plus `checkAndFix(source)` — repair and re-check in one call |
+| `fixer.js` | `https://www.appwithai.org/guide/fixer.js` | The nineteen auto-repairs, plus `checkAndFix(source)` — repair and re-check in one call |
 
 ### 8.1 The API
 
@@ -430,7 +431,7 @@ entirely wrong answer produces. A long document of headings and bullet lists tha
 describes twelve entities perfectly contains zero entities as far as the parser is
 concerned. The fix is never to edit the prose — it is to write the `.mmd`.
 
-### 8.3 The eighteen auto-repairs
+### 8.3 The nineteen auto-repairs
 
 These, and only these, `checkAndFix` will repair without being told what was
 meant. Everything else needs a decision, which is why it is handed back untouched.
@@ -448,6 +449,7 @@ meant. Everything else needs a decision, which is why it is handed back untouche
 | `EML178` | A `%%section` row placing the state field | Removes it from the row (a section left empty goes); the state is shown in the form's header |
 | `EML512` | A rule and the sagas it starts that only move a record its buttons move | Deletes the rule and the sagas; keeps the `_at` columns and rewrites their help |
 | `EML287` | A `%%action when:` written in camelCase | Rewrites it as the snake_case column |
+| `EML288` | A `%%jdm-graph` cell holding its column's check as quoted text (`'status == null'`), so the row never fires | Removes the quotes |
 | `EML421` | State machine with no initial transition | Adds `[*] --> <first>` |
 | `EML422` | State machine with no terminal state | Adds `<last> --> [*]` |
 | `EML603` | `%%field … obscure:` written as an alias (`last4`, `last-4`) | Rewrites it as the mask's code (`A04`) |

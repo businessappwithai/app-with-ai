@@ -91,6 +91,88 @@ describe("a cell under a constrained column", () => {
   });
 });
 
+describe("a generated validation rule", () => {
+  // "Account validation", as seeded: a check of its own under each field's
+  // column, and the operation the engine adds. All three were reported.
+  const constraints = {
+    fields: ["account_type"],
+    values: { account_type: ["customer", "prospect"] },
+    workflowNames: [],
+  };
+  const seeded = (cell: string) => ({
+    nodes: [
+      {
+        id: "d1",
+        type: "decisionTableNode",
+        content: {
+          inputs: [
+            { id: "iop", field: "_operation" },
+            { id: "i5", field: "account_type" },
+          ],
+          outputs: [],
+          rules: [{ iop: "", i5: cell }],
+        },
+      },
+    ],
+  });
+
+  it("raises nothing", () => {
+    expect(graphProblems(seeded("account_type == null"), constraints)).toEqual([]);
+  });
+
+  it("still holds what a check names to the model", () => {
+    expect(graphProblems(seeded('account_type == "partner"'), constraints)).toEqual([
+      '"partner" is not a account_type this entity can have.',
+    ]);
+    expect(graphProblems(seeded("tier == null"), constraints)).toEqual([
+      '"tier" is not a field of this entity.',
+    ]);
+  });
+});
+
+describe("opening a table rule", () => {
+  // The checks were quoted into text on the way to the canvas, so saving an
+  // edited validation rule stored cells that nothing ever matched.
+  const cellsOf = (cell: string) => {
+    const graph = tableToGraph(
+      {
+        hitPolicy: "collect",
+        inputs: [{ id: "i1", name: "Status", field: "status" }],
+        outputs: [],
+        rules: [{ _id: "r1", i1: cell }],
+      },
+      "x"
+    );
+    return (graph.nodes[1] as { content: { rules: Array<Record<string, string>> } }).content
+      .rules[0]!.i1;
+  };
+
+  it.each([
+    "status == null",
+    'status == "open" and closed_on != null',
+    'contains(status, "x")',
+    '$ == "a"',
+    'not("open")',
+    '["a","b"]',
+    "!= null",
+  ])("leaves the expression %s as it is", (cell) => {
+    expect(cellsOf(cell)).toBe(cell);
+  });
+
+  it("repairs a column's check that was saved as text", () => {
+    expect(cellsOf("'status == null'")).toBe("status == null");
+    expect(cellsOf("'status != \\'open\\''")).toBe("status != 'open'");
+    expect(cellsOf("'other == null'")).toBe("'other == null'");
+  });
+
+  it.each(["open", "In progress", "Research and Development", "Closed (lost)"])(
+    "still quotes the value %s",
+    (cell) => {
+      expect(cellsOf(cell)).toBe(`'${cell}'`);
+    }
+  );
+});
+
 describe("a name an earlier node worked out", () => {
   // Found building a thirty-rule flow in the generated CRM's editor: the verdict
   // table read `score` (from a function) and `discountCap` (from an earlier table),
@@ -109,7 +191,10 @@ describe("a name an earlier node worked out", () => {
         type: "decisionTableNode",
         content: {
           inputs: [{ id: "a", field: "amount" }],
-          outputs: [{ id: "o1", field: "discountCap" }, { id: "o2", field: "tier" }],
+          outputs: [
+            { id: "o1", field: "discountCap" },
+            { id: "o2", field: "tier" },
+          ],
           rules: [{ a: ">= 500000", o1: "25", o2: '"platinum"' }],
         },
       },
@@ -156,7 +241,10 @@ describe("a name an earlier node worked out", () => {
       new Set(["isLarge", "discountCap", "tier", "score", "flag", "level"])
     );
     expect(
-      graphProblems(flow("discountCap >= 20 and score < 40 and isLarge and probability < 20"), constraints)
+      graphProblems(
+        flow("discountCap >= 20 and score < 40 and isLarge and probability < 20"),
+        constraints
+      )
     ).toEqual([]);
   });
 
