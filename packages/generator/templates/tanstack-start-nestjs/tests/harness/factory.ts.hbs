@@ -9,6 +9,7 @@
  * Project: {{project.name}}
  */
 
+import { randomUUID } from "node:crypto";
 import { faker } from "@faker-js/faker";
 import { config } from "./config.ts";
 import { refusals, stateMachines } from "./model.ts";
@@ -595,6 +596,12 @@ function drawRecord(entity: EntityMeta, options: BuildOptions): Record<string, u
   const paired = compositeUniqueColumns(entity);
   for (const field of fields) {
     if (isReference(entity, field)) continue;
+    // An identifier that points at no record: a uuid is one whatever type the column has, and it is
+    // new in every run, which a unique column needs.
+    if (field.name.endsWith("_id")) {
+      record[field.name] = randomUUID();
+      continue;
+    }
     record[field.name] = paired.has(field.name)
       ? distinctValue(field, options.uniqueSalt)
       : fakeValue(field, options.uniqueSalt);

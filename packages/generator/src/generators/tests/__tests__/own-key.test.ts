@@ -34,8 +34,9 @@ describe("which *_id columns point at another record", () => {
     expect(isReference("Encounter", "patient_id")).toBe(true);
     expect(isReference("Patient", "patient_id", true)).toBe(true);
   });
-  it("is an id naming no entity, as before", () => {
-    expect(isReference("Patient", "insurer_id")).toBe(true);
+  it("is not an outside system's number, which names no entity", () => {
+    expect(isReference("Payment", "transaction_id")).toBe(false);
+    expect(isReference("Payment", "transaction_id", true)).toBe(true);
     expect(isReference("Patient", "first_name")).toBe(false);
   });
 });
