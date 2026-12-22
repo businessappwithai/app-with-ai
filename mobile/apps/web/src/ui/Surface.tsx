@@ -4,7 +4,15 @@ import {
   A2UIProvider, A2UIRenderer, defaultTheme, initializeDefaultCatalog, injectStyles, useA2UIActions,
   type A2UIClientEventMessage,
 } from "@copilotkit/a2ui-renderer";
-import { A2UI_ACTIVITY_TYPE, A2UI_OPERATIONS_KEY, editTarget, promptForAction } from "../copilot/a2ui.js";
+import {
+  A2UI_ACTIVITY_TYPE, A2UI_OPERATIONS_KEY, editTarget, newTarget, pressTarget, promptForAction, type PressTarget,
+} from "../copilot/a2ui.js";
+
+/** What a button opens on this phone, rather than asks (ADR-0017, ADR-0018). */
+export type SurfaceScreen =
+  | { kind: "edit"; target: { entity: string; id: string; title?: string } }
+  | { kind: "new"; target: { entity: string } }
+  | { kind: "press"; target: PressTarget };
 
 /**
  * ADR-0016 — an answer's A2UI surface, drawn by CopilotKit's A2UI renderer
@@ -14,8 +22,8 @@ import { A2UI_ACTIVITY_TYPE, A2UI_OPERATIONS_KEY, editTarget, promptForAction } 
  * only exported from react-core's full `v2` entry, which also pulls in the web chat (and its KaTeX
  * fonts) that this app never shows (ADR-0008). Its action path forwards a pressed button to a
  * remote agent; here the button becomes the next question, in the words a person could type
- * (`promptForAction`). Edit opens the record's form (ADR-0017); a lifecycle move is never pressed
- * from the phone (ADR-0014 D1).
+ * (`promptForAction`). Edit and New open a form, and an action button opens its confirmation
+ * (ADR-0017, ADR-0018): each is a screen the person finishes, never a turn the model sees.
  */
 
 let initialised = false;
@@ -27,26 +35,26 @@ function ensureInitialised(): void {
 }
 
 export const SurfaceMessage = memo(function SurfaceMessage({
-  message, ask, edit,
+  message, ask, open,
 }: {
   message: ActivityMessage;
   ask: (question: string) => void;
-  /** ADR-0017: Edit opens the record's form rather than asking a question. */
-  edit: (target: { entity: string; id: string; title?: string }) => void;
+  open: (screen: SurfaceScreen) => void;
 }): ReactNode {
   ensureInitialised();
   const askRef = useRef(ask);
   askRef.current = ask;
-  const editRef = useRef(edit);
-  editRef.current = edit;
+  const openRef = useRef(open);
+  openRef.current = open;
   const onAction = useCallback((event: A2UIClientEventMessage) => {
     const action = event.userAction;
     if (action === undefined) return;
-    const target = editTarget(action);
-    if (target !== undefined) {
-      editRef.current(target);
-      return;
-    }
+    const edit = editTarget(action);
+    if (edit !== undefined) return openRef.current({ kind: "edit", target: edit });
+    const added = newTarget(action);
+    if (added !== undefined) return openRef.current({ kind: "new", target: added });
+    const press = pressTarget(action);
+    if (press !== undefined) return openRef.current({ kind: "press", target: press });
     const question = promptForAction(action);
     if (question !== undefined) askRef.current(question);
   }, []);

@@ -115,6 +115,23 @@ describe("HeuristicModel (ADR-0002)", () => {
     expect(proposal.citations[0]).toContain("shipping-service");
   });
 
+  it("answers a how-to from one section, and of a long list only what was asked about (ISSUE-005)", async () => {
+    const page = (section: string, content: string) => fakeContextItem({
+      kind: "knowledge", authority: "knowledge", content, score: 0.8,
+      provenance: { sourceType: "guide", sourceId: section, title: "Admission", section, retrievedAt: "2026-12-22T00:00:00.000Z" },
+    });
+    const evidence = fakeEvidence([
+      page("Buttons", "Open the record and press a button.\n\n- Authorized (authorize)\n- Admitted (admit)\n- Discharged (discharge)\n- Cancelled (cancel)"),
+      page("Reports", "- Report: admissions by discharge date"),
+    ]);
+    const ask = async (input: string) =>
+      (await model.generateStructured(request({ input, evidence, tools: [] }))).answer;
+    expect(await ask("How do I discharge an admission?"))
+      .toBe("Open the record and press a button.\n\n- Discharged (discharge)");
+    // Naming none of the items asks about all of them.
+    expect(await ask("What can I press on it?")).toContain("- Cancelled (cancel)");
+  });
+
   it("asks rather than answers when there is no evidence and no tool", async () => {
     const proposal = await model.generateStructured(request({ tools: [] }));
     expect(proposal.answer).toBeUndefined();

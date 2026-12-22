@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1.7
 #
-# ADR-0015 — the build-and-serve recipe for a MobileAI deployment in front of an AppWithAI-generated
+# ADR-0015 — the build-and-serve recipe for the phone app in front of an AppWithAI-generated
 # application. It lives here, beside the code it builds (D1); a generated project only supplies its
 # agent package and its environment.
 #
@@ -8,11 +8,10 @@
 #     --build-context agent=<path to the deployment's agent package> \
 #     --build-arg AGENT_CODE=<its code> \
 #     --target api|web \
-#     https://github.com/businessappwithai/MobileAI.git#<MOBILE_REF>
+#     <this directory's parent>
 #
-# The repository is private. Fetching it needs a read-only token passed as the BuildKit secret
-# GIT_AUTH_TOKEN (D2) — BuildKit reads it to fetch a git context and it never reaches a layer, an
-# ARG or an ENV. A generated project's compose overlay passes MOBILE_GIT_TOKEN as that secret.
+# A generated project carries this source as mobile/platform and its compose overlay builds from
+# there, so no repository is fetched and no token is needed (ADR-0018).
 #
 # Targets:
 #   api — agent-api (`AUTH_MODE=appwithai`) on Node 22, run with tsx as `pnpm dev:api` runs it.

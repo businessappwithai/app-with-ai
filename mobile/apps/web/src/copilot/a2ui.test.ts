@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { AgentResponse, ToolCallRecord } from "@lap/agent-domain";
 import { fakeEvidence, fakeProvenance } from "@lap/agent-domain/testing";
-import { BASIC_CATALOG_ID, display, editTarget, promptForAction, surfaceForResponse, type A2UIComponent } from "./a2ui.js";
+import {
+  BASIC_CATALOG_ID, display, editTarget, newTarget, pressTarget, promptForAction, surfaceForResponse, type A2UIComponent,
+} from "./a2ui.js";
 
 /** ADR-0016: an AppWithAI answer drawn as an A2UI v0.9 surface, from the tool data alone. */
 
@@ -66,28 +68,72 @@ describe("surfaceForResponse", () => {
     ]);
   });
 
-  it("draws one record by its form sections, and lists — never presses — what the person may do", () => {
+  it("draws one record by its form sections, with Edit and the buttons this person may press", () => {
     const record = call("appwithai.record.get", {
-      entity: "Admission", id: "a-1", title: "ADM-0002", status: "Authorized",
+      entity: "Admission", id: "a-1", title: "ADM-0002", status: "Authorized", version: 7, canEdit: true,
       fields: { "Admission Number": "ADM-0002", Patient: "Jane Doe", Reason: "Chest pain" },
       sections: [
         { title: "Identity and responsibility", fields: ["Admission Number", "Patient"] },
         { title: "Processing and outcome", fields: ["Reason"] },
       ],
     });
-    const actions = call("appwithai.record.actions", { entity: "Admission", id: "a-1", actions: [{ label: "Admit" }] });
+    const actions = call("appwithai.record.actions", { entity: "Admission", id: "a-1", actions: [{ event: "admit", label: "Admitted", to: "ADMITTED" }] });
     const cs = components(response(record, actions));
     expect(texts(cs)).toEqual([
       "Admission ADM-0002", "Authorized", "Identity and responsibility", "Admission Number", "ADM-0002",
       "Patient", "Jane Doe", "Processing and outcome", "Reason", "Chest pain",
-      "Edit", "What you can do next", "• Admit", "Press it in the application.",
+      "Edit", "What you can do next", "Admitted",
     ]);
-    // ADR-0017: the one button is Edit, which opens a form the person fills in and saves. The
-    // lifecycle moves stay listed, never pressed (ADR-0014 D1).
+    // Edit opens a form (ADR-0017); a move carries the version it was drawn at and opens its
+    // confirmation (ADR-0018).
     const buttons = cs.filter((c) => c.component === "Button");
     expect(buttons.map((b) => b["action"])).toEqual([
       { event: { name: "edit_record", context: { entity: "Admission", id: "a-1", title: "ADM-0002" } } },
+      { event: { name: "press_action", context: { entity: "Admission", id: "a-1", title: "ADM-0002",
+        version: 7, event: "admit", label: "Admitted", to: "ADMITTED" } } },
     ]);
+  });
+
+  it("draws no Edit on a record this person may not change", () => {
+    const cs = components(response(call("appwithai.record.get", { entity: "Admission", id: "a-1", version: 7, fields: { Reason: "x" } })));
+    expect(cs.filter((c) => c.component === "Button")).toEqual([]);
+  });
+
+  it("offers New under a list only where the application lets the person add one", () => {
+    const events = (data: unknown) => components(response(call("appwithai.record.search", data)))
+      .filter((c) => c.component === "Button").map((b) => (b["action"] as { event: { name: string } }).event.name);
+    expect(events({ ...ADMISSIONS, canCreate: true })).toEqual(["open_record", "open_record", "new_record"]);
+    expect(events(ADMISSIONS)).toEqual(["open_record", "open_record"]);
+  });
+
+  it("opens a report, chart or dashboard found by name, and nothing else", () => {
+    const cs = components(response(call("reporting.search", { items: [
+      { kind: "report", id: "r-1", name: "Open invoices" }, { kind: "query", id: "q-1", name: "A saved query" },
+    ] })));
+    expect(cs.filter((c) => c.component === "Button").map((b) => b["action"])).toEqual([
+      { event: { name: "open_item", context: { kind: "report", id: "r-1" } } },
+    ]);
+    expect(promptForAction({ name: "open_item", context: { kind: "report", id: "r-1" } })).toBe("Open report r-1");
+    expect(promptForAction({ name: "open_item", context: { kind: "query", id: "q-1" } })).toBeUndefined();
+  });
+
+  it("draws a report's rows as cards and a chart's as a list, saying how many are left out", () => {
+    const rows = Array.from({ length: 30 }, (_, i) => ({ invoice_no: `INV-${i}`, amount_due: i, days_overdue: null }));
+    const report = texts(components(response(call("reporting.report.run", { name: "Overdue", rows, totalRows: 75 }))));
+    expect(report.slice(0, 4)).toEqual(["Overdue · 75 rows", "INV-0", "Amount due", "0"]);
+    expect(report).not.toContain("Days overdue"); // nothing to show for it
+    expect(report.at(-1)).toBe("Showing 20 of 75.");
+    const chart = texts(components(response(call("reporting.chart.data", { name: "By status", rows: [{ status: "ADMITTED", total: 4 }], totalRows: 1 }))));
+    expect(chart).toEqual(["By status · 1 row", "Status", "Total", "ADMITTED", "4"]);
+    expect(texts(components(response(call("reporting.report.run", { rows: [], totalRows: 0 })))))
+      .toEqual(["Report · 0 rows", "It has no rows you can see."]);
+  });
+
+  it("lists what a dashboard holds, each opened on its own", () => {
+    const cs = components(response(call("reporting.dashboard.get", { name: "Ward", widgets: [
+      { type: "chart", title: "Beds", chartId: "ch-1" }, { type: "report", title: "Stays", reportId: "r-2" }] })));
+    expect(cs.filter((c) => c.component === "Button").map((b) => (b["action"] as { event: { context: unknown } }).event.context))
+      .toEqual([{ kind: "chart", id: "ch-1" }, { kind: "report", id: "r-2" }]);
   });
 
   it("lists the record types the person may read, each with Show", () => {
@@ -123,6 +169,17 @@ describe("promptForAction", () => {
     expect(editTarget(edit)).toEqual({ entity: "Admission", id: "a-1", title: "ADM-0002" });
     expect(editTarget({ name: "open_record", context: { entity: "Admission", id: "a-1" } })).toBeUndefined();
     expect(editTarget({ name: "edit_record", context: { entity: "Admission" } })).toBeUndefined();
+  });
+
+  it("asks no question for New or an action button: the person finishes those on a screen (ADR-0018)", () => {
+    const added = { name: "new_record", context: { entity: "Admission" } };
+    const press = { name: "press_action", context: { entity: "Admission", id: "a-1", version: 7, event: "admit", label: "Admitted" } };
+    expect([promptForAction(added), promptForAction(press)]).toEqual([undefined, undefined]);
+    expect(newTarget(added)).toEqual({ entity: "Admission" });
+    expect(pressTarget(press)).toEqual({ entity: "Admission", id: "a-1", version: 7, event: "admit", label: "Admitted" });
+    const { version: _version, ...unversioned } = press.context;
+    expect(pressTarget({ name: "press_action", context: unversioned })).toBeUndefined();
+    expect(pressTarget(added)).toBeUndefined();
   });
 });
 

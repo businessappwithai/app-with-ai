@@ -1,5 +1,5 @@
-# Read-only (MobileAI ADR-0014 D1): no grant here lets the agent press an action button or
-# change a record. Configuration only (I-12).
+# Every tool here only reads. A record changes when the person saves a form or presses a button
+# themselves (mobile/ADR 0017, 0018); the agent can do neither. Configuration only (I-12).
 version: "1"
 require_sources_for_business_facts: true
 min_confidence: 0.4
@@ -10,6 +10,7 @@ business_fact_intents:
   - "record_search"
   - "record_open"
   - "report_lookup"
+  - "report_open"
 allowed_tools:
   - "appwithai.entities.list"
   - "appwithai.dictionary.describe"

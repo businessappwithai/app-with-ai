@@ -226,7 +226,9 @@ export class DefaultContextManager implements ContextManager {
   private freshnessDisclosure(record: ToolCallRecord, freshness: Freshness): string {
     const at = record.result.provenance.retrievedAt;
     const when = Number.isNaN(Date.parse(at)) ? at : new Date(at).toISOString().slice(11, 16);
-    const source = record.result.provenance.sourceId ?? record.result.provenance.sourceType;
+    // In the reader's words ("the application"), never the service's internal name.
+    const { title, sourceType } = record.result.provenance;
+    const source = title === undefined || title === "" ? sourceType : `the ${title.charAt(0).toLowerCase()}${title.slice(1)}`;
     switch (freshness) {
       case "live":
         return `Live data from ${source}.`;

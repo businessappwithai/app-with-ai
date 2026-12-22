@@ -399,9 +399,9 @@ export class PGliteKnowledgeRepository implements KnowledgeRepository {
 
     const rows = await this.store.query<{
       id: string; document_id: string; content: string; title: string; section: string | null;
-      version: string; source_code: string; distance: number;
+      version: string; source_code: string; distance: number; sequence_no: number;
     }>(
-      `SELECT c.id, c.document_id, c.content, c.title, c.section, c.version, c.source_code,
+      `SELECT c.id, c.document_id, c.content, c.title, c.section, c.version, c.source_code, c.sequence_no,
               e.embedding <=> $1 AS distance
          FROM document_embedding e
          JOIN document_chunk c ON c.id = e.chunk_id
@@ -421,6 +421,7 @@ export class PGliteKnowledgeRepository implements KnowledgeRepository {
         content: r.content,
         score: 1 - r.distance,
         version: r.version,
+        position: r.sequence_no,
       }))
       .filter((e) => e.score >= minScore);
   }

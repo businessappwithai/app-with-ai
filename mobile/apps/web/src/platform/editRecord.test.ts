@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { AppError } from "@lap/agent-domain";
 import { TEST_AGENT, TEST_TENANT, TestRemoteAgentStore } from "@lap/agent-domain/testing";
-import { changedValues, loadEditForm, saveEdit, spokenValue, takesSpeech, type EditForm } from "./editRecord.js";
+import {
+  changedValues, createRecord, findReferences, loadEditForm, loadNewForm, missingFields, newValues, pressAction,
+  saveEdit, spokenValue, takesSpeech, type EditForm, type NewForm,
+} from "./editRecord.js";
 
 /** ADR-0017: the phone's edit form, through the RemoteAgentStore port's fake. */
 
@@ -91,5 +94,60 @@ describe("speaking into a field", () => {
 
   it("offers speech on words, numbers and choices, not on dates or yes/no", () => {
     expect(FORM.fields.filter(takesSpeech).map((f) => f.label)).toEqual(["Full Name", "Address", "Weight", "Blood Group"]);
+  });
+});
+
+describe("adding a record and pressing a button (ADR-0018)", () => {
+  const NEW: NewForm = { entity: "Admission", fields: [
+    { label: "Number", kind: "text", value: null, required: true },
+    { label: "Patient", kind: "reference", value: null, required: true },
+    { label: "Region", kind: "text", value: "North" },
+    { label: "Urgent", kind: "yesno", value: false },
+    { label: "Insured", kind: "yesno", value: true },
+  ] };
+
+  it("reads the empty form, with the application's defaults", async () => {
+    const remote = new TestRemoteAgentStore();
+    remote.live = live({ ...NEW });
+    const result = await loadNewForm(remote, SCOPE, "admissions");
+    expect(remote.requests[0]).toMatchObject({ operation: "new_form", arguments: { entity: "admissions" } });
+    expect(result.ok && result.value).toEqual(NEW);
+  });
+
+  it("sends what holds something, and leaves a yes/no nobody touched to the application", () => {
+    const draft = { Number: "ADM-9", Patient: "p-1", Region: "North", Urgent: false, Insured: true };
+    expect(newValues(NEW, draft)).toEqual({ Number: "ADM-9", Patient: "p-1", Region: "North", Insured: true });
+    expect(newValues(NEW, { ...draft, Region: "  ", Insured: false }))
+      .toEqual({ Number: "ADM-9", Patient: "p-1", Insured: false }); // a default the person turned off is said
+    expect(missingFields(NEW, { Number: " " })).toEqual(["Number", "Patient"]);
+    expect(missingFields(NEW, draft)).toEqual([]);
+  });
+
+  it("adds it on the save path and says which record it is", async () => {
+    const remote = new TestRemoteAgentStore();
+    remote.live = live({ entity: "Admission", id: "a-9", title: "ADM-9" });
+    const result = await createRecord(remote, SCOPE, NEW, { Number: "ADM-9" });
+    expect(remote.updates[0]).toMatchObject({ operation: "create_record", arguments: { entity: "Admission", values: { Number: "ADM-9" } } });
+    expect(remote.requests).toEqual([]);
+    expect(result.ok && result.value).toEqual({ entity: "Admission", id: "a-9", title: "ADM-9" });
+  });
+
+  it("presses the move at the version the button was drawn at, on the save path", async () => {
+    const remote = new TestRemoteAgentStore();
+    remote.live = live({ version: 8 });
+    const target = { entity: "Admission", id: "a-1", version: 7, event: "admit", label: "Admitted" };
+    expect((await pressAction(remote, SCOPE, target)).ok).toBe(true);
+    expect(remote.updates[0]).toMatchObject({ operation: "press_action", arguments: { entity: "Admission", id: "a-1", version: 7, event: "admit" } });
+    remote.failWith = AppError.of("policy_denied", "\"Admitted\" can be pressed by: Doctor.");
+    const refused = await pressAction(remote, SCOPE, target);
+    expect(!refused.ok && refused.error.message).toBe("\"Admitted\" can be pressed by: Doctor.");
+  });
+
+  it("looks up what a reference may point at, on the read path", async () => {
+    const remote = new TestRemoteAgentStore();
+    remote.live = live({ choices: [{ value: "p-1", label: "Mary Johnson" }, { value: 3 }], total: 40 });
+    const result = await findReferences(remote, SCOPE, "Admission", "Patient", " mary ");
+    expect(remote.requests[0]).toMatchObject({ operation: "reference_search", arguments: { entity: "Admission", field: "Patient", search: "mary" } });
+    expect(result.ok && result.value).toEqual({ choices: [{ value: "p-1", label: "Mary Johnson" }], total: 40 });
   });
 });

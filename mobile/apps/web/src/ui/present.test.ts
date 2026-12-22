@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   ageLabel, disclosureTone, groupRepeats, humanizeError, isRetryable, isTechnical, lastIndexWhere,
-  memoryLabel, memoryValueText, presentDisclosures, provenanceLabel, toolLabel,
+  memoryLabel, memoryValueText, notesBeside, presentDisclosures, provenanceLabel, toolLabel,
 } from "./present.js";
 import { conversationLabel } from "./sheets.js";
 
@@ -26,6 +26,14 @@ describe("humanizeError", () => {
   it("knows which messages are machine output", () => {
     expect(isTechnical("Failed to fetch")).toBe(true);
     expect(isTechnical("I couldn't reach the live shipping system (unavailable).")).toBe(false);
+  });
+});
+
+describe("notesBeside", () => {
+  it("does not repeat under an answer what the answer says", () => {
+    const refusal = "no record type called \"Payroll\" that you can see";
+    expect(notesBeside(`The application could not answer that: ${refusal}.`, [refusal, "Live data from the application."]))
+      .toEqual(["Live data from the application."]);
   });
 });
 

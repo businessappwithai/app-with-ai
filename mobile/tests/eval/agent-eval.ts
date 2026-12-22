@@ -10,6 +10,7 @@ import type { AgentResponse } from "@lap/agent-domain";
 import { buildPlatform, seedDevice, type Platform } from "@lap/agent-core";
 import { AgentApi, InMemoryServerStore } from "@lap/agent-api";
 import { DevHeaderAuthenticator } from "@lap/auth";
+import { fixtureShippingHttp } from "@lap/service-gateway";
 import { nullLogger } from "@lap/shared-kernel";
 import { isMainModule } from "../../scripts/is-main.js";
 import { FakeAppWithAI } from "../support/appwithai-products.js";
@@ -91,7 +92,7 @@ const SCENARIOS: Scenario[] = [
       ? "answered from stale memory instead of the live service"
       : undefined),
   },
-  // --- ADR-0014: the AppWithAI application, read as the person --------------------------------
+  // --- ADR-0014: the application, read as the person --------------------------------
   {
     name: "a record question is answered from the person's own live records, masked (I-6, I-8)",
     agent: BUSINESS,
@@ -158,6 +159,8 @@ export async function runAgentEval(): Promise<AgentEvalResult> {
       mobileBridgeSecret: MOBILE_SECRET, chatBridgeSecret: CHAT_SECRET,
     },
     fetchImpl: products.fetch,
+    // This evaluation holds the example shipping agent and an application's agent to one server.
+    shippingHttp: fixtureShippingHttp(),
   });
   const port = await api.listen(0);
 

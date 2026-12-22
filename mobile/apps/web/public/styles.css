@@ -557,7 +557,7 @@ button, textarea { touch-action: manipulation; }
 .edit__field { display: grid; gap: 4px; }
 .edit__field > label { font-size: 13px; color: var(--text-dim); font-weight: 500; }
 .edit__control { display: flex; gap: 8px; align-items: flex-start; }
-.edit__control input[type="text"], .edit__control input[type="date"], .edit__control input[type="datetime-local"],
+.edit__control input[type="text"], .edit__control input[type="password"], .edit__control input[type="date"], .edit__control input[type="datetime-local"],
 .edit__control select, .edit__control textarea {
   flex: 1; min-width: 0; min-height: var(--tap); padding: 10px 12px; font: inherit; font-size: 16px;
   color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 10px;
@@ -570,16 +570,30 @@ button, textarea { touch-action: manipulation; }
   border: 1px solid var(--line); background: var(--bg-soft); color: var(--text); cursor: pointer;
 }
 .edit__mic[data-listening="true"] { background: var(--stale-soft); color: var(--stale-ink); border-color: var(--stale-ink); }
+/* ADR-0018 — choosing the record a reference points at. */
+.pick { flex: 1; min-width: 0; display: grid; gap: 8px; }
+.pick__row { display: flex; gap: 8px; }
+.pick__chosen, .pick__choice {
+  flex: 1; min-width: 0; min-height: var(--tap); padding: 10px 12px; text-align: left; font: inherit;
+  color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 10px;
+  overflow-wrap: anywhere;
+}
+.pick__list { display: grid; gap: 6px; padding: 8px; border: 1px solid var(--line); border-radius: 10px; }
+.pick__choice[aria-pressed="true"] { border-color: var(--primary); }
 .edit__hint { font-size: 12px; color: var(--stale-ink); }
 .edit__help { font-size: 12px; color: var(--text-dim); }
 .edit__fixed summary { cursor: pointer; font-size: 13px; color: var(--text-dim); min-height: var(--tap); display: flex; align-items: center; }
 .edit__fixed dl { margin: 0; display: grid; gap: 8px; }
 .edit__fixed dt { font-size: 12px; color: var(--text-dim); }
 .edit__fixed dd { margin: 0; font-size: 14px; overflow-wrap: anywhere; }
-.edit__actions {
-  position: sticky; bottom: 0; display: grid; grid-template-columns: 1fr 2fr; gap: 8px;
-  padding: 10px 0 calc(4px + var(--safe-bottom)); background: var(--bg);
+.edit__actions { display: grid; grid-template-columns: 1fr 2fr; gap: 8px; }
+/* Pinned, with what went wrong: a refusal under the fold is one nobody reads. It covers the sheet's
+   own padding, or the fields scroll past beneath it. */
+.edit__foot {
+  position: sticky; bottom: -16px; display: grid; gap: 8px; margin-bottom: -16px;
+  padding: 10px 0 calc(16px + var(--safe-bottom)); background: var(--bg);
 }
+.edit__foot > p { margin: 0; }
 .btn {
   min-height: var(--tap); padding: 0 16px; border-radius: 10px; border: 1px solid var(--line);
   background: var(--bg-soft); color: var(--text); font: inherit; font-weight: 600; cursor: pointer;

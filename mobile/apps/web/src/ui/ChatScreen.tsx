@@ -14,9 +14,11 @@ import { AssistantMessage, PendingMessage, UserMessage } from "./messages.js";
 import { ChevronDownIcon, ChatIcon, MicIcon, NotebookIcon, SendIcon } from "./Icons.js";
 import { groupRepeats, isRetryable, lastIndexWhere } from "./present.js";
 import { Sheet } from "./Sheet.js";
-import { SurfaceMessage } from "./Surface.js";
+import { SurfaceMessage, type SurfaceScreen } from "./Surface.js";
 import { EditRecord } from "./EditRecord.js";
+import { PressAction } from "./PressAction.js";
 import { APPWITHAI_WRITE, type EditTarget } from "../platform/editRecord.js";
+import { suggestionsFor } from "../platform/suggestions.js";
 import {
   AgentPicker, ConversationList, EvidenceSheet, MemorySheet, Notice, SignOutPanel, initials,
   type MemorySnapshot,
@@ -28,7 +30,7 @@ type SheetContent =
   | { kind: "conversations"; conversations: readonly Conversation[] }
   | { kind: "memory"; memory: MemorySnapshot }
   | { kind: "voice"; message: string; error: boolean }
-  | { kind: "edit"; target: EditTarget };
+  | SurfaceScreen;
 
 const SHEET_TITLES: Record<SheetContent["kind"], string> = {
   evidence: "Where this came from",
@@ -37,6 +39,8 @@ const SHEET_TITLES: Record<SheetContent["kind"], string> = {
   memory: "What this agent remembers",
   voice: "Voice",
   edit: "Edit",
+  new: "New record",
+  press: "Confirm",
 };
 
 const NETWORK_LABELS: Record<NetworkState, string> = {
@@ -74,6 +78,7 @@ export function ChatScreen({ device, chat, onReady }: ChatScreenProps): ReactNod
   const [network, setNetwork] = useState<NetworkState>(() => device.platform.network.state());
   const [sheet, setSheet] = useState<SheetContent | undefined>(undefined);
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [sheetKey, setSheetKey] = useState(0);
   const [listening, setListening] = useState(false);
   const [hint, setHint] = useState<string | undefined>(undefined);
 
@@ -117,6 +122,16 @@ export function ChatScreen({ device, chat, onReady }: ChatScreenProps): ReactNod
   }, [openSession, onReady]);
 
   useEffect(() => device.platform.network.onChange(setNetwork), [device]);
+
+  // Starter questions this person can get an answer to; the general ones until the application says.
+  const [offered, setOffered] = useState<readonly string[]>(definition.suggestions ?? []);
+  useEffect(() => {
+    let live = true;
+    setOffered(definition.suggestions ?? []);
+    suggestionsFor(definition, device.platform.remote, { tenantId: device.tenantId, agentId: chat.agentId(code) })
+      .then((s) => { if (live) setOffered(s); }, (e: unknown) => console.warn("suggestions unavailable", e));
+    return () => { live = false; };
+  }, [chat, code, definition, device]);
 
   // The composer grows with its text — typed, dictated or cleared by a send — up to five lines.
   useEffect(() => {
@@ -205,8 +220,8 @@ export function ChatScreen({ device, chat, onReady }: ChatScreenProps): ReactNod
   sendRef.current = send;
   // A button on a surface asks its question as the next turn (ADR-0016).
   const askFromSurface = useCallback((question: string) => { void sendRef.current(question); }, []);
-  // ADR-0017: Edit on a record's surface opens its form in a sheet.
-  const editFromSurface = useCallback((target: EditTarget) => showSheetRef.current({ kind: "edit", target }), []);
+  // ADR-0017, ADR-0018: Edit, New and an action button open a sheet the person finishes.
+  const openFromSurface = useCallback((screen: SurfaceScreen) => showSheetRef.current(screen), []);
 
   // ------------------------------------------------------------------ voice
 
@@ -260,6 +275,7 @@ export function ChatScreen({ device, chat, onReady }: ChatScreenProps): ReactNod
 
   const showSheet = useCallback((content: SheetContent): void => {
     setSheet(content);
+    setSheetKey((k) => k + 1);
     setSheetOpen(true);
   }, []);
   const showSheetRef = useRef(showSheet);
@@ -303,6 +319,23 @@ export function ChatScreen({ device, chat, onReady }: ChatScreenProps): ReactNod
     });
   };
 
+  /** What a form or an action button writes with: the person's grant, their connection, the record after. */
+  const writing = (): {
+    remote: typeof device.platform.remote; scope: { tenantId: string; agentId: string };
+    canSave: boolean; online: boolean; onCancel: () => void;
+  } => ({
+    remote: device.platform.remote,
+    scope: { tenantId: device.tenantId, agentId: chat.agentId(code) },
+    canSave: definition.grants.includes(APPWITHAI_WRITE),
+    online: network === "online" || network === "syncing",
+    onCancel: closeSheet,
+  });
+  /** The record again, as the application now holds it. */
+  const reopen = (record: EditTarget): void => {
+    closeSheet();
+    void sendRef.current(`Open ${record.entity} ${record.id}`);
+  };
+
   const sheetBody = (): ReactNode => {
     switch (sheet?.kind) {
       case undefined:
@@ -336,25 +369,12 @@ export function ChatScreen({ device, chat, onReady }: ChatScreenProps): ReactNod
         );
       case "memory":
         return <MemorySheet memory={sheet.memory} />;
-      case "edit": {
-        const definition = device.agents.find((a) => a.code === code);
-        return (
-          <EditRecord
-            key={`${sheet.target.entity}:${sheet.target.id}`}
-            remote={device.platform.remote}
-            scope={{ tenantId: device.tenantId, agentId: chat.agentId(code) }}
-            target={sheet.target}
-            canSave={definition?.grants.includes(APPWITHAI_WRITE) === true}
-            online={network === "online" || network === "syncing"}
-            onCancel={closeSheet}
-            onSaved={(saved) => {
-              closeSheet();
-              // The record again, as the application now holds it.
-              void sendRef.current(`Open ${saved.entity} ${saved.id}`);
-            }}
-          />
-        );
-      }
+      case "edit":
+      case "new":
+        // Keyed by the opening, not the record: a form reopened starts from what is stored now.
+        return <EditRecord key={sheetKey} {...writing()} target={sheet.target} onSaved={reopen} />;
+      case "press":
+        return <PressAction key={sheetKey} {...writing()} target={sheet.target} onPressed={reopen} onReopen={reopen} />;
       case "voice":
         return sheet.error
           ? <Notice kind="error" test="voice-error">{sheet.message}</Notice>
@@ -402,7 +422,7 @@ export function ChatScreen({ device, chat, onReady }: ChatScreenProps): ReactNod
         );
       }
     } else if (m.role === "activity") {
-      rows.push(<SurfaceMessage key={m.id} message={m} ask={askFromSurface} edit={editFromSurface} />);
+      rows.push(<SurfaceMessage key={m.id} message={m} ask={askFromSurface} open={openFromSurface} />);
     }
   }
   const streamingText = agent.isRunning && agent.messages.at(-1)?.role === "assistant"
@@ -425,7 +445,7 @@ export function ChatScreen({ device, chat, onReady }: ChatScreenProps): ReactNod
   );
 
   const fresh = !agent.messages.some((m) => m.role === "user");
-  const suggestions = fresh && !running ? definition.suggestions ?? [] : [];
+  const suggestions = fresh && !running ? offered : [];
 
   // ------------------------------------------------------------------ layout
 

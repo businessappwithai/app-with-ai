@@ -39,4 +39,14 @@ export interface AgentDefinition {
   greeting: string;
   /** Starter prompts a channel may offer before the first turn (Part II §119). Display only. */
   suggestions?: readonly string[] | undefined;
+  /** Record types worth asking about first, ranked; offered only to a person who may read them. */
+  suggestedRecords?: readonly SuggestedRecord[] | undefined;
+}
+
+export interface SuggestedRecord {
+  /** The record type as the application names it. */
+  name: string;
+  plural: string;
+  /** It has action buttons, so some may be waiting for the person. */
+  moves: boolean;
 }

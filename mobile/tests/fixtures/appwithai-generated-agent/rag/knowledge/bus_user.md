@@ -3,28 +3,24 @@
 Someone who signs in and does the work — a rep, a manager, an agent. Every business record names one as its owner.
 
 ## Finding one
-A User is known by **First Name** (`first_name`) and **Last Name** (`last_name`). Search with `search_records` (recordType `bus_user`) using that value, then open the match with `get_record` (object `bus_user` and the id the search returned).
-If more than one record matches, list them by that value and ask which one is meant. Never guess an id.
+An User is known by **First Name** and **Last Name**. Ask to find User and give that value, then open the match.
 
 ## The form
 Opened in the **User** window, on the **User** tab.
 
 ### Person — Who this user is and how colleagues reach them — the name on every record they own.
-- **First Name** (`first_name`), Text, required — Given name, as it should appear on screen and in email.
-- **Last Name** (`last_name`), Text, required — Family name, as it should appear on screen and in email.
-- **Email** (`email`), Email address, required, unique — The address this user signs in with. It must be unique across the application.
-- **Phone** (`phone`), Telephone — A direct number for this user, for colleagues rather than customers.
-- **Job Title** (`job_title`), Text — The title shown on this user's profile. Presentation only — it grants nothing.
-- **Role** (`role`), Choice, required, one of `sales_rep`, `account_executive`, `sales_manager`, `sales_ops`, `marketing_manager`, `support_agent`, `support_manager`, `administrator` — What this user is allowed to do. The role decides which records they can see at all.
+- **First Name**, Text, required — Given name, as it should appear on screen and in email.
+- **Last Name**, Text, required — Family name, as it should appear on screen and in email.
+- **Email**, Email address, required, unique — The address this user signs in with. It must be unique across the application.
+- **Phone**, Telephone — A direct number for this user, for colleagues rather than customers.
+- **Job Title**, Text — The title shown on this user's profile. Presentation only — it grants nothing.
+- **Role**, Choice, required, one of Sales rep, Account executive, Sales manager, Sales ops, Marketing manager, Support agent, Support manager, Administrator — What this user is allowed to do. The role decides which records they can see at all.
 
 ### Team and target — Where the user sits in the sales organisation and what they are measured against
-- **Team** (`team_id`), Lookup, points at Team — The team this user belongs to, and whose quota their numbers roll up into.
-- **Quota Annual** (`quota_annual`), Amount — This user's own annual target, in the reporting currency.
-- **Is Active** (`is_active`), Yes / No, required — Clear this instead of deleting a user who has left — their records keep their owner.
-- **Last Login** (`last_login`), Date and time — When this account last signed in. Set by the application, not by hand.
-
-### Other fields
-- **Id** (`id`), Identifier, unique
+- **Team**, Lookup, points at Team — The team this user belongs to, and whose quota their numbers roll up into.
+- **Quota Annual**, Amount — This user's own annual target, in the reporting currency.
+- **Is Active**, Yes / No, required — Clear this instead of deleting a user who has left — their records keep their owner.
+- **Last Login**, Date and time — When this account last signed in. Set by the application, not by hand.
 
 ## Related records
 - Belongs to one Team.
@@ -43,7 +39,7 @@ Opened in the **User** window, on the **User** tab.
 Sales Manager, Sales Ops, Support Manager, and the Administrator. Other people do not see it at all.
 
 ## Reports and charts about it
-On the reporting platform. Find one by name with `search_reports`, then open it with `open_report`.
+On the reporting platform. Ask for one by its name.
 - Report: Deals with no activity in 14 days
 - Report: Overdue calls, tasks and meetings
 - Report: Quota attainment by rep

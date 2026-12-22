@@ -6,10 +6,9 @@ import { APPWITHAI_TOOL_IDS } from "@lap/tools";
 import { loadAgentPackage, parseAgentManifest } from "./agentPackage.js";
 
 /**
- * ADR-0015 — the agent AppWithAI's generator writes for `--with-mobile`, as it writes it for the CRM
- * example. The same bytes are a fixture in app-with-ai
- * (`generators/tanstack-start-nestjs/__tests__/fixtures/mobile-agent`), where a test holds the
- * generator to them; this holds them to the loader. Regenerate both together.
+ * ADR-0015 — the agent AppWithAI's generator writes into every application, as it writes it for the
+ * CRM example. The generator's own `mobile.test.ts` holds it to this fixture byte for byte; this
+ * holds the fixture to the loader, so a field either side renames fails the other.
  */
 const DIR = join(import.meta.dirname, "../../../tests/fixtures/appwithai-generated-agent");
 const yaml = (file: string): unknown => parse(readFileSync(join(DIR, file), "utf8"));
@@ -23,6 +22,8 @@ describe("a generated AppWithAI agent package", () => {
     expect(definition.code).toMatch(/^[a-z0-9-]+$/);
     expect(definition.grants).toContain("appwithai:read");
     expect(definition.suggestions?.length ?? 0).toBeGreaterThan(0);
+    // Ranked record types, offered after sign-in to those who may read them (ISSUE-004).
+    expect(definition.suggestedRecords?.some((r) => r.moves)).toBe(true);
   });
 
   it("names only tools this runtime registers, and its policy allows no others", () => {

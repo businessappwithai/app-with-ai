@@ -6,7 +6,7 @@ import { parseToolOutcome } from "../copilot/LocalRuntimeAgent.js";
 import { CheckIcon, CloseIcon, DotsIcon, InfoIcon, MicIcon } from "./Icons.js";
 import { useNow } from "./clock.js";
 import {
-  disclosureTone, humanizeError, presentDisclosures, provenanceLabel, toolLabel,
+  disclosureTone, humanizeError, notesBeside, provenanceLabel, toolLabel,
 } from "./present.js";
 
 /** Right-aligned bubble, as CopilotKit's React Native `UserMessage`. Plain text, never markup. */
@@ -42,13 +42,13 @@ export const AssistantMessage = memo(function AssistantMessage({
   return (
     <div className="msg msg--agent" data-test="msg-agent">
       <div className="msg__bubble">
-        {content}
+        {formatted(content)}
         {streaming ? <TypingIndicator /> : null}
       </div>
       {!streaming && response !== undefined ? (
         <>
           <Provenance response={response} onEvidence={onEvidence} />
-          {presentDisclosures(response.disclosures).map((d, i) => (
+          {notesBeside(content, response.disclosures).map((d, i) => (
             <div
               key={i} className={`msg__disclosure msg__disclosure--${disclosureTone(d)}`}
               data-test="disclosure"
@@ -62,6 +62,11 @@ export const AssistantMessage = memo(function AssistantMessage({
     </div>
   );
 });
+
+/** The emphasis the guide's pages are written with; everything else is text, shown as it is. */
+function formatted(content: string): ReactNode {
+  return content.split(/\*\*([^*\n]+)\*\*/).map((part, i) => (i % 2 === 1 ? <strong key={i}>{part}</strong> : part));
+}
 
 /** Three pulsing dots — `TypingIndicator` from the React Native package, in CSS. */
 export function TypingIndicator(): ReactNode {

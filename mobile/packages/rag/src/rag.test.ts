@@ -4,7 +4,7 @@ import { TestKnowledgeRepository, TestNetworkMonitor, TestRemoteAgentStore } fro
 import { nullLogger } from "@lap/shared-kernel";
 import { HashingEmbedder, FallbackEmbedder, RemoteEmbedder } from "./embedder.js";
 import { checksum, chunkDocument } from "./chunker.js";
-import { DEFAULT_RAG_PROFILE, DefaultRagService, dedupe, rerank } from "./RagService.js";
+import { DEFAULT_RAG_PROFILE, DefaultRagService, dedupe, rerank, wholeSection } from "./RagService.js";
 
 const embedder = new HashingEmbedder();
 
@@ -98,6 +98,13 @@ ${"The draft bill is issued within 24 hours. ".repeat(10)}`;
     for (const word of ["First", "Second", "Third"]) expect(joined).toContain(word);
   });
 
+  it("splits a long list between its items, never inside one, and repeats none (ISSUE-005)", () => {
+    const list = Array.from({ length: 20 }, (_, i) => `- **Step ${i}** (step): moves it on. Pressed by Doctor.`);
+    const chunks = chunkDocument(`## Buttons\n${list.join("\n")}`, { targetTokens: 60, overlapTokens: 20 });
+    expect(chunks.length).toBeGreaterThan(2);
+    expect(chunks.flatMap((c) => c.content.split("\n"))).toEqual(list);
+  });
+
   it("numbers chunks sequentially", () => {
     const chunks = chunkDocument(document);
     expect(chunks.map((c) => c.sequenceNo)).toEqual(chunks.map((_, i) => i + 1));
@@ -120,6 +127,23 @@ describe("rerank and dedupe (Part II §71)", () => {
   it("promotes the chunk that actually mentions the query terms", () => {
     const ranked = rerank(items, "documentation cutoff");
     expect(ranked[0]?.id).toBe("2");
+  });
+
+  it("puts the page the question names first, in the singular or the plural (ISSUE-005)", () => {
+    const pages = [
+      { id: "s", sourceId: "g", title: "Discharge Summary", content: "Reports: discharges", score: 0.5, version: "1" },
+      { id: "a", sourceId: "g", title: "Admission", content: "Buttons: discharge", score: 0.45, version: "1" },
+    ];
+    expect(rerank(pages, "How do I discharge an admission?")[0]?.id).toBe("a");
+    expect(rerank(pages, "How do I discharge admissions?")[0]?.id).toBe("a");
+  });
+
+  it("reads the best section whole and in order, before other sections (ISSUE-005)", () => {
+    const part = (position: number, section: string, score: number) => (
+      { id: `${section}${position}`, sourceId: "g", title: "Admission", section, position, content: "x", score, version: "1" });
+    const all = [part(5, "Buttons", 0.6), part(9, "Reports", 0.55), part(4, "Buttons", 0.5), part(6, "Buttons", 0.2)];
+    expect(wholeSection(all.slice(0, 3), all).map((e) => [e.id, e.score])).toEqual(
+      [["Buttons4", 0.6], ["Buttons5", 0.6], ["Buttons6", 0.6], ["Reports9", 0.55]]);
   });
 
   it("keeps the better-scored copy of a duplicate", () => {

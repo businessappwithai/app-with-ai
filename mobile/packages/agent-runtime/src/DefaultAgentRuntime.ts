@@ -275,8 +275,7 @@ export class DefaultAgentRuntime implements AgentRuntime {
       for (const call of succeeded) {
         const freshness = call.result.provenance.freshness ?? "live";
         if (freshness === "live") {
-          disclosures.push(`Live data from ${call.result.provenance.sourceId
-            ?? call.result.provenance.sourceType}.`);
+          disclosures.push(`Live data from ${systemName(call.result.provenance.title)}.`);
         } else {
           disclosures.push(
             `Based on information last synchronized at ${
@@ -455,7 +454,7 @@ export function describeToolResult(record: ToolCallRecord): string {
 /** Errors that are the upstream's answer rather than its absence (never retried, never "try again"). */
 const REFUSALS = new Set(["not_found", "policy_denied", "unauthorized", "validation"]);
 
-/** "Shipping system" → "the shipping system"; a proper name ("AppWithAI application") keeps its case. */
+/** "Shipping system" → "the shipping system"; a proper name ("ACME portal") keeps its case. */
 function systemName(title: string | undefined): string {
   if (title === undefined || title === "") return "the shipping system";
   const first = title.split(/\s+/)[0] ?? "";

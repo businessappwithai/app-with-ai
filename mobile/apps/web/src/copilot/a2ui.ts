@@ -28,7 +28,17 @@ export type SurfaceAction =
   | { name: "open_record"; context: { entity: string; id: string; title?: string } }
   | { name: "list_records"; context: { entity: string } }
   /** ADR-0017: opens the edit form for this record — a screen, not a question. */
-  | { name: "edit_record"; context: { entity: string; id: string; title?: string } };
+  | { name: "edit_record"; context: { entity: string; id: string; title?: string } }
+  /** ADR-0018: opens an empty form. */
+  | { name: "new_record"; context: { entity: string } }
+  /** ADR-0018: asks the person to confirm a move; only that confirmation presses it. */
+  | { name: "press_action"; context: {
+    entity: string; id: string; title?: string; version: number; event: string; label: string; to?: string;
+  } }
+  | { name: "open_item"; context: { kind: ReportingKind; id: string } };
+
+export type ReportingKind = "report" | "chart" | "dashboard";
+const REPORTING_KINDS = new Set<string>(["report", "chart", "dashboard"]);
 
 /** The v0.9 basic catalog — resolved inside the renderer, never fetched (I-13). */
 export const BASIC_CATALOG_ID = "https://a2ui.org/specification/v0_9/basic_catalog.json";
@@ -39,6 +49,9 @@ export const A2UI_OPERATIONS_KEY = "a2ui_operations";
 
 const MAX_CARDS = 10;
 const FIELDS_PER_CARD = 3;
+/** Rows of a report drawn as cards; a two-column one (a chart's) is a list and holds more. */
+const MAX_ROW_CARDS = 20;
+const FIELDS_PER_ROW = 6;
 const MAX_TEXT = 160;
 
 /**
@@ -62,6 +75,11 @@ export function surfaceForResponse(response: AgentResponse, answerId: string): A
 
 /** The question a pressed button asks — the same words a person could type (ADR-0016). */
 export function promptForAction(action: { name: string; context?: Record<string, unknown> }): string | undefined {
+  if (action.name === "open_item") {
+    const kind = text(action.context?.["kind"]);
+    const id = text(action.context?.["id"]);
+    return kind === undefined || id === undefined || !REPORTING_KINDS.has(kind) ? undefined : `Open ${kind} ${id}`;
+  }
   const entity = text(action.context?.["entity"]);
   if (entity === undefined) return undefined;
   if (action.name === "list_records") return `Show me ${entity}`;
@@ -84,12 +102,44 @@ export function editTarget(
   return { entity, id, ...(title === undefined ? {} : { title }) };
 }
 
+/** ADR-0018: the record type a New button adds to, or undefined for any other button. */
+export function newTarget(action: { name: string; context?: Record<string, unknown> }): { entity: string } | undefined {
+  const entity = text(action.context?.["entity"]);
+  return action.name !== "new_record" || entity === undefined ? undefined : { entity };
+}
+
+export interface PressTarget {
+  entity: string;
+  id: string;
+  title?: string;
+  /** The version the button was drawn at: a record someone else moved since is refused. */
+  version: number;
+  event: string;
+  label: string;
+}
+
+/** ADR-0018: the move an action button names, or undefined for any other button. */
+export function pressTarget(
+  action: { name: string; context?: Record<string, unknown> },
+): PressTarget | undefined {
+  if (action.name !== "press_action") return undefined;
+  const c = action.context ?? {};
+  const [entity, id, event, label, title] = ["entity", "id", "event", "label", "title"].map((k) => text(c[k]));
+  const version = Number(c["version"]);
+  if (entity === undefined || id === undefined || event === undefined || label === undefined
+    || !Number.isInteger(version)) return undefined;
+  return { entity, id, event, label, version, ...(title === undefined ? {} : { title }) };
+}
+
 type Builder = (b: SurfaceBuilder, d: Record<string, unknown>) => string | undefined;
 
 const BUILDERS: Record<string, Builder> = {
   "appwithai.record.search": (b, d) => b.records(d),
   "appwithai.entities.list": (b, d) => b.recordTypes(d),
   "reporting.search": (b, d) => b.reports(d),
+  "reporting.report.run": (b, d) => b.rows(d, "Report"),
+  "reporting.chart.data": (b, d) => b.rows(d, "Chart"),
+  "reporting.dashboard.get": (b, d) => b.dashboard(d),
 };
 
 class SurfaceBuilder {
@@ -121,6 +171,10 @@ class SurfaceBuilder {
     for (const r of list.slice(0, MAX_CARDS)) children.push(this.recordCard(entity, r));
     if (total > Math.min(list.length, MAX_CARDS)) {
       children.push(this.text(`Showing ${Math.min(list.length, MAX_CARDS)} of ${total}.`, "caption"));
+    }
+    // Offered only where the application lets this person add one (ADR-0018).
+    if (d["canCreate"] === true) {
+      children.push(this.button(`New ${entity}`, { name: "new_record", context: { entity } }));
     }
     return this.column(children);
   }
@@ -158,24 +212,33 @@ class SurfaceBuilder {
       if (section.title !== undefined) lines.push(this.text(section.title, "h5"));
       for (const label of shown) lines.push(this.field(label, fields[label]));
     }
-    // ADR-0017: Edit opens a form; the application judges the save, as the person.
+    // ADR-0017: Edit opens a form; the application judges the save, as the person. It is left off a
+    // record this person may not change, or one in an end state, which nobody can.
     const recordId = text(d["id"]);
-    if (recordId !== undefined) {
-      const named = text(d["title"]);
-      lines.push(this.button("Edit", {
-        name: "edit_record", context: { entity, id: recordId, ...(named === undefined ? {} : { title: named }) },
-      }));
+    const named = text(d["title"]);
+    const about = { entity, ...(named === undefined ? {} : { title: named }) };
+    if (recordId !== undefined && d["canEdit"] === true) {
+      lines.push(this.button("Edit", { name: "edit_record", context: { ...about, id: recordId } }));
     }
     const moves = actions !== undefined && Array.isArray(actions["actions"]) ? actions["actions"].filter(isRecord) : [];
     if (moves.length > 0) {
       lines.push(this.divider());
       lines.push(this.text("What you can do next", "h5"));
-      // D1 (ADR-0014): listed, never pressed from here — the application filtered them by role.
+      // ADR-0018: the application filtered them by role; tapping one asks the person to confirm.
+      const version = d["version"];
       for (const m of moves) {
         const label = text(m["label"]);
-        if (label !== undefined) lines.push(this.text(`• ${label}`, "body"));
+        const event = text(m["event"]);
+        const to = text(m["to"]);
+        if (label === undefined) continue;
+        if (recordId === undefined || event === undefined || typeof version !== "number") {
+          lines.push(this.text(`• ${label}`, "body"));
+          continue;
+        }
+        lines.push(this.button(label, { name: "press_action", context: {
+          ...about, id: recordId, version, event, label, ...(to === undefined ? {} : { to }),
+        } }));
       }
-      lines.push(this.text("Press it in the application.", "caption"));
     }
     return this.card(this.column(lines));
   }
@@ -183,16 +246,84 @@ class SurfaceBuilder {
   /** `reporting.search`: the reports, charts and dashboards this person may open. */
   reports(d: Record<string, unknown>): string | undefined {
     const items = Array.isArray(d["items"]) ? d["items"].filter(isRecord) : [];
-    const children = [this.text(`Reports · ${items.length}`, "h4")];
+    const total = typeof d["total"] === "number" ? d["total"] : items.length;
+    const heading = { report: "Reports", chart: "Charts", dashboard: "Dashboards" }[text(d["kind"]) ?? ""] ?? "Reports, charts and dashboards";
+    const children = [this.text(`${heading} · ${total}`, "h4")];
     for (const item of items.slice(0, MAX_CARDS)) {
       const name = text(item["name"]);
       if (name === undefined) continue;
       const lines = [this.headline(name, text(item["kind"]), "h5")];
       const description = text(item["description"]);
       if (description !== undefined) lines.push(this.text(clip(description), "caption"));
+      this.openItem(lines, text(item["kind"]), text(item["id"]));
       children.push(this.card(this.column(lines)));
     }
+    if (total > Math.min(items.length, MAX_CARDS)) {
+      children.push(this.text(`Showing ${Math.min(items.length, MAX_CARDS)} of ${total}. Name what it is about to narrow it down.`, "caption"));
+    }
     return this.column(children);
+  }
+
+  /**
+   * A report's or a chart's rows, as the platform returned them. Two columns (what a chart draws)
+   * read as a list; more read as one card per row, led by the first column.
+   */
+  rows(d: Record<string, unknown>, fallback: string): string {
+    const list = Array.isArray(d["rows"]) ? d["rows"].filter(isRecord) : [];
+    const total = typeof d["totalRows"] === "number" ? d["totalRows"] : list.length;
+    const children = [this.text(`${text(d["name"]) ?? fallback} · ${total} ${total === 1 ? "row" : "rows"}`, "h4")];
+    const columns = Object.keys(list[0] ?? {});
+    let drawn = 0;
+    if (list.length === 0) {
+      children.push(this.text("It has no rows you can see.", "body"));
+    } else if (columns.length <= 2) {
+      const [label = "", value] = columns;
+      const lines = value === undefined ? [] : [this.pair(columnName(label), columnName(value), "caption")];
+      for (const r of list) lines.push(value === undefined
+        ? this.text(cell(r[label]), "body") : this.pair(cell(r[label]), cell(r[value]), "body"));
+      children.push(this.card(this.column(lines)));
+      drawn = list.length;
+    } else {
+      const [lead = "", ...rest] = columns;
+      for (const r of list.slice(0, MAX_ROW_CARDS)) {
+        const lines = [this.text(cell(r[lead]), "h5")];
+        for (const c of rest.filter((k) => present(r[k])).slice(0, FIELDS_PER_ROW)) {
+          lines.push(this.pair(columnName(c), cell(r[c]), "body"));
+        }
+        children.push(this.card(this.column(lines)));
+        drawn += 1;
+      }
+    }
+    if (total > drawn && drawn > 0) children.push(this.text(`Showing ${drawn} of ${total}.`, "caption"));
+    return this.column(children);
+  }
+
+  /** A dashboard: what is on it, each opened on its own. */
+  dashboard(d: Record<string, unknown>): string {
+    const widgets = Array.isArray(d["widgets"]) ? d["widgets"].filter(isRecord) : [];
+    const children = [this.text(text(d["name"]) ?? "Dashboard", "h4")];
+    const description = text(d["description"]);
+    if (description !== undefined) children.push(this.text(clip(description), "caption"));
+    for (const w of widgets) {
+      const chart = text(w["chartId"]);
+      const report = text(w["reportId"]);
+      const kind = chart !== undefined ? "chart" : "report";
+      const lines = [this.headline(text(w["title"]) ?? columnName(text(w["type"]) ?? kind), kind, "h5")];
+      this.openItem(lines, kind, chart ?? report);
+      children.push(this.card(this.column(lines)));
+    }
+    if (widgets.length === 0) children.push(this.text("Nothing is on this dashboard yet.", "body"));
+    return this.column(children);
+  }
+
+  private openItem(lines: string[], kind: string | undefined, id: string | undefined): void {
+    if (kind === undefined || id === undefined || !REPORTING_KINDS.has(kind)) return;
+    lines.push(this.button("Open", { name: "open_item", context: { kind: kind as ReportingKind, id } }));
+  }
+
+  private pair(left: string, right: string, variant: "caption" | "body"): string {
+    return this.add({ component: "Row", justify: "spaceBetween", align: "center",
+      children: [this.text(left, variant), this.text(right, variant)] });
   }
 
   private recordCard(entity: string, r: Record<string, unknown>): string {
@@ -267,6 +398,16 @@ function text(value: unknown): string | undefined {
 
 function present(value: unknown): boolean {
   return value !== null && value !== undefined && value !== "" && typeof value !== "object";
+}
+
+/** A report's column, as a query names it (`days_overdue`), in words. */
+function columnName(name: string): string {
+  const words = name.replace(/_+/g, " ").trim();
+  return words === "" ? name : words.charAt(0).toUpperCase() + words.slice(1);
+}
+
+function cell(value: unknown): string {
+  return present(value) ? clip(display(value)) : "—";
 }
 
 /** Dates as a person reads them; everything else as the application sent it. The record card and

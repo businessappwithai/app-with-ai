@@ -857,7 +857,7 @@ async function main(): Promise<number> {
       // connectors return, in the Application Dictionary's labels.
       const operations: string[] = [];
       await appPage.route("**/api/v1/data/fetch", async (route) => {
-        const req = JSON.parse(route.request().postData() ?? "{}") as { operation?: string };
+        const req = JSON.parse(route.request().postData() ?? "{}") as { operation?: string; arguments?: Record<string, unknown> };
         operations.push(String(req.operation));
         const live = (data: Record<string, unknown>) => ({
           status: 200, contentType: "application/json",
@@ -867,15 +867,15 @@ async function main(): Promise<number> {
           case "list_entities":
             return route.fulfill(live({ entities: [{ name: "Fee Invoice", description: "An invoice for fees" }] }));
           case "search_records":
-            return route.fulfill(live({ entity: "Fee Invoice", total: 1, records: [
+            return route.fulfill(live({ entity: "Fee Invoice", total: 1, canCreate: true, records: [
               { id: "7c9e6679-7425-40de-944b-e07fc1f90ae7", title: "INV-001", status: "Draft", fields: { "Invoice Number": "INV-001", Account: "Acme Ltd", Amount: 120 } },
             ] }));
           case "get_record":
-            return route.fulfill(live({ entity: "Fee Invoice", id: "7c9e6679-7425-40de-944b-e07fc1f90ae7", title: "INV-001", status: "Draft",
+            return route.fulfill(live({ entity: "Fee Invoice", id: "7c9e6679-7425-40de-944b-e07fc1f90ae7", title: "INV-001", status: "Draft", version: 3, canEdit: true,
               fields: { "Invoice Number": "INV-001", Account: "Acme Ltd", Amount: 120 },
               sections: [{ title: "Billing", fields: ["Invoice Number", "Account", "Amount"] }] }));
           case "list_actions":
-            return route.fulfill(live({ entity: "Fee Invoice", id: "7c9e6679-7425-40de-944b-e07fc1f90ae7", actions: [{ label: "Issue", to: "issued" }] }));
+            return route.fulfill(live({ entity: "Fee Invoice", id: "7c9e6679-7425-40de-944b-e07fc1f90ae7", actions: [{ event: "issue", label: "Issued", to: "issued" }] }));
           case "edit_form":
             return route.fulfill(live({ entity: "Fee Invoice", id: "7c9e6679-7425-40de-944b-e07fc1f90ae7", title: "INV-001", version: 3,
               fields: [
@@ -884,6 +884,16 @@ async function main(): Promise<number> {
                 { label: "Priority", kind: "choice", value: "LOW", options: [{ value: "LOW", label: "Low" }, { value: "HIGH", label: "High" }] },
               ],
               fixed: [{ label: "Account", value: "Acme Ltd" }, { label: "Status", value: "Draft" }] }));
+          case "new_form":
+            return route.fulfill(live({ entity: "Fee Invoice", fields: [
+              { label: "Invoice Number", kind: "text", value: null, required: true },
+              { label: "Account", kind: "reference", value: null, required: true },
+              { label: "Paid", kind: "yesno", value: false },
+            ] }));
+          case "reference_search":
+            return route.fulfill(live({ choices: req.arguments?.["search"] === "acme"
+              ? [{ value: "acc-9", label: "Acme Ltd" }]
+              : [{ value: "acc-1", label: "Northwind" }, { value: "acc-9", label: "Acme Ltd" }], total: 2 }));
           default:
             return route.fulfill({ status: 404, contentType: "application/json", body: "{}" });
         }
@@ -906,17 +916,17 @@ async function main(): Promise<number> {
       const asked = await appPage.locator('[data-test="msg-user"]').last().innerText();
       if (!asked.includes("Open Fee Invoice 7c9e6679-7425-40de-944b-e07fc1f90ae7")) throw new Error(`Open asked ${asked}`);
       const detail = await appPage.locator('[data-test="surface"]').last().innerText();
-      for (const want of ["Billing", "What you can do next", "Issue", "Press it in the application."]) {
+      for (const want of ["Billing", "What you can do next", "Issued"]) {
         if (!detail.includes(want)) throw new Error(`the record surface lacks ${want}: ${detail}`);
       }
-      // D1 (ADR-0014): the lifecycle's next step is listed, never pressed. ADR-0017: the one button
-      // is Edit, which opens a form — it writes nothing by itself.
+      // Edit opens a form (ADR-0017) and the lifecycle's next step a confirmation (ADR-0018):
+      // neither writes anything by itself.
       const buttons = await appPage.locator('[data-test="surface"]').last().getByRole("button").allInnerTexts();
-      if (buttons.map((b) => b.trim()).join("|") !== "Edit") throw new Error(`the record surface offers ${buttons.join(",")}`);
+      if (buttons.map((b) => b.trim()).join("|") !== "Edit|Issued") throw new Error(`the record surface offers ${buttons.join(",")}`);
       if (!operations.includes("get_record")) throw new Error(`Open fetched ${operations.join(",")}`);
       if (appErrors.length > 0) throw new Error(`page errors: ${appErrors.join(" | ")}`);
       await appPage.screenshot({ path: `${ARTIFACTS}a2ui-record.png` });
-      console.log("  ok   A2UI: records drawn as cards, Open asks the next question, actions listed not pressed");
+      console.log("  ok   A2UI: records drawn as cards, Open asks the next question, Edit and the actions offered");
 
       // ADR-0017: Edit opens the record's form; Save sends only what changed, on the save path.
       const saves: Record<string, unknown>[] = [];
@@ -927,6 +937,7 @@ async function main(): Promise<number> {
           data: { entity: "Fee Invoice", id: "7c9e6679-7425-40de-944b-e07fc1f90ae7", title: "INV-001", version: 4, saved: ["Amount"] },
         }) });
       });
+      const lastSave = () => saves.at(-1) as { operation?: string; arguments?: Record<string, unknown> } | undefined;
       await appPage.locator('[data-test="surface"]').last().getByRole("button", { name: "Edit" }).click();
       await appPage.waitForSelector('[data-test="edit-form"]', { timeout: 20_000 });
       const labels = await appPage.locator('[data-test="edit-field"]').evaluateAll((els) => els.map((e) => e.getAttribute("data-label")));
@@ -946,6 +957,39 @@ async function main(): Promise<number> {
       if (!reopened.includes("Open Fee Invoice 7c9e6679-7425-40de-944b-e07fc1f90ae7")) throw new Error(`after Save asked ${reopened}`);
       if (appErrors.length > 0) throw new Error(`page errors: ${appErrors.join(" | ")}`);
       console.log("  ok   Edit: the record's form, speech on its fields, only the change saved, on the save path");
+
+      // ADR-0018: an action button asks first; only the confirmation presses it, on the save path.
+      const before = saves.length;
+      await appPage.locator('[data-test="surface"]').last().getByRole("button", { name: "Issued" }).click();
+      await appPage.waitForSelector('[data-test="press-confirm"]', { timeout: 20_000 });
+      if (saves.length !== before) throw new Error("the button wrote before it was confirmed");
+      await appPage.screenshot({ path: `${ARTIFACTS}press-action.png` });
+      await appPage.click('[data-test="press-confirm"]');
+      await answered(3);
+      if (lastSave()?.operation !== "press_action" || JSON.stringify(lastSave()?.arguments) !== JSON.stringify({
+        entity: "Fee Invoice", id: "7c9e6679-7425-40de-944b-e07fc1f90ae7", version: 3, event: "issue",
+      })) throw new Error(`pressed ${JSON.stringify(lastSave())}`);
+      console.log("  ok   Actions: a button asks, the confirmation presses it, the record is opened again");
+
+      // ADR-0018: a new record, its reference chosen from a list searched as the person types.
+      await appPage.locator('[data-test="surface"]').first().getByRole("button", { name: "New Fee Invoice" }).click();
+      await appPage.waitForSelector('[data-test="edit-form"]', { timeout: 20_000 });
+      await appPage.fill("#edit-Invoice-Number", "INV-002");
+      await appPage.click('[data-test="edit-save"]');
+      const needed = await appPage.locator('[data-test="edit-problem"]').innerText();
+      if (needed !== "Still needed: Account.") throw new Error(`with no account the form says ${needed}`);
+      await appPage.click('[data-test="pick-open"]');
+      await appPage.fill('[data-test="pick-search"]', "acme");
+      await appPage.waitForFunction(() => document.querySelectorAll('[data-test="pick-choice"]').length === 1, undefined, { timeout: 20_000 });
+      await appPage.screenshot({ path: `${ARTIFACTS}new-record.png` });
+      await appPage.click('[data-test="pick-choice"]');
+      await appPage.click('[data-test="edit-save"]');
+      await answered(4);
+      if (lastSave()?.operation !== "create_record" || JSON.stringify(lastSave()?.arguments) !== JSON.stringify({
+        entity: "Fee Invoice", values: { "Invoice Number": "INV-002", Account: "acc-9" },
+      })) throw new Error(`added ${JSON.stringify(lastSave())}`);
+      if (appErrors.length > 0) throw new Error(`page errors: ${appErrors.join(" | ")}`);
+      console.log("  ok   New: what is missing is named, a reference is chosen by name, one record added");
       await appPage.close();
     }
 

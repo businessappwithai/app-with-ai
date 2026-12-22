@@ -26,7 +26,7 @@ background reading. Resolve every design question in this order and stop at the 
 Never resolve a decision from model priors or another project's conventions when a source above
 answers it. If reality (an installed API, a device limit, a measured result) contradicts the spec:
 **stop, write an ADR** (`ADR/NNNN-title.md` from `ADR/0000-template.md`), then implement — this is
-protocol **P-7**. Seventeen ADRs already record such divergences; read them before assuming the spec's
+protocol **P-7**. Eighteen ADRs already record such divergences; read them before assuming the spec's
 snippets compile as written:
 
 | ADR | Divergence from the spec |
@@ -44,10 +44,11 @@ snippets compile as written:
 | 0011 | devices never call Electric: they request shapes by name via an authenticating proxy route in agent-api, which builds the predicate and HMAC-binds handles |
 | 0012 | sensitive device columns are sealed (AES-GCM, `FieldCipher` port) under a Keystore-wrapped key; backups closed; sealed columns can never appear in a SQL predicate |
 | 0013 | Android sign-in is authorization code + PKCE in the system browser; refresh token Keystore-wrapped, never in JS; tenant read (not verified) from the access token on the device |
-| 0014 | AppWithAI app + Enterprise Reporting as read-only, dictionary-driven connectors, read as the person via signed delegation by verified e-mail (`MOBILE_BRIDGE_SECRET` app, `CHAT_BRIDGE_SECRET` reporting) |
+| 0014 | AppWithAI app + Enterprise Reporting as dictionary-driven connectors (read-only until 0017 and 0018 added the person's own writes), read as the person via signed delegation by verified e-mail (`MOBILE_BRIDGE_SECRET` app, `CHAT_BRIDGE_SECRET` reporting) |
 | 0015 | `AUTH_MODE=appwithai`: the generated app's own session checked at its `/api/me`; one-origin `deploy/` recipe; browser device key; configurable agents |
 | 0016 | application answers are A2UI surfaces (CopilotKit 1.91 `@copilotkit/a2ui-renderer`) built from tool results in the Application Dictionary's terms; a button asks the next question, actions are listed never pressed |
 | 0017 | a record can be edited from the phone: Edit opens the application's own form, saved as the person through a separate write path (`/api/v1/data/update`, `writes` operations) no tool or model can reach; per-field speech |
+| 0018 | the person can press a record's action buttons (confirmed), add a record, choose a reference and open reports from the phone, through ADR-0017's write path; still no tool or model writes, and no delete |
 
 Code comments cite invariant IDs (`// I-5: …`) and ADR numbers. Keep that habit.
 

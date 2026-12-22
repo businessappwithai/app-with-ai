@@ -31,6 +31,11 @@ class FakeProducts {
   final = false;
   record: Record<string, unknown> = { ...INVOICE };
   patches: { ifMatch: string | null; body: unknown }[] = [];
+  /** ADR-0018: records added, moves pressed, and how the application answers them. */
+  posts: { path: string; ifMatch: string | null; body: unknown }[] = [];
+  refusePost: { status: number; body: unknown } | undefined;
+  /** `GET /me/permissions` → `access`; undefined: the application does not answer it. */
+  access: { isMaster: boolean; grants: string[]; restricted: string[] } | undefined;
 
   readonly fetch = async (url: string, init: RequestInit): Promise<Response> => {
     const u = new URL(url);
@@ -103,6 +108,14 @@ class FakeProducts {
         this.record = { ...this.record, ...body, version: Number(this.record["version"]) + 1 };
         return json(200, this.record);
       }
+      if (path === "/me/permissions" && this.access !== undefined) return json(200, { data: { access: this.access } });
+      if (init.method === "POST" && /^\/bus\/bus_fee_invoice(\/inv-1\/transition)?$/.test(path)) {
+        this.posts.push({ path, ifMatch: headers.get("if-match"), body: JSON.parse(String(init.body)) });
+        if (this.refusePost !== undefined) return json(this.refusePost.status, this.refusePost.body);
+        return path.endsWith("/transition")
+          ? json(200, { ...this.record, status: "approved", version: 4, lifecycle: {} })
+          : json(201, { id: "inv-2", _label: "INV-002", version: 1 });
+      }
       if (path === "/bus/bus_fee_invoice") {
         return json(200, { data: [INVOICE], meta: { total: 1 } });
       }
@@ -121,9 +134,13 @@ class FakeProducts {
     if (path === "/search") {
       return json(200, { success: true, items: [{ kind: "report", id: "rep-1", name: "Open invoices", sql: "SELECT secret" }] });
     }
+    if (path === "/reports/rep-1") return json(200, { success: true, data: { id: "rep-1", name: "Open invoices" } });
     if (path === "/reports/rep-1/data") {
       const rows = Array.from({ length: 60 }, (_, i) => ({ n: i }));
       return json(200, { success: true, data: { rows, totalRows: 75, pageIndex: 0, pageSize: 50 } });
+    }
+    if (path === "/dashboards") {
+      return json(200, { success: true, data: { items: [{ id: "dash-1", name: "Sales", description: null, layout_config: "{}" }], meta: { total: 31 } } });
     }
     if (path === "/dashboards/dash-1") return json(200, { success: true, data: { name: "Sales", layout_config: "{}" } });
     if (path === "/dashboards/dash-1/widgets") {
@@ -201,9 +218,13 @@ describe("createServiceRegistry (F2, F6)", () => {
   });
 
   it("registers both with configuration, and reporting only with its secret", () => {
-    expect(setup().gateway.connectors).toEqual(["shipping", "appwithai", "reporting"]);
+    expect(setup().gateway.connectors).toEqual(["appwithai", "reporting"]);
     const { chatBridgeSecret: _drop, ...appOnly } = CONFIG;
-    expect(setup(appOnly).gateway.connectors).toEqual(["shipping", "appwithai"]);
+    expect(setup(appOnly).gateway.connectors).toEqual(["appwithai"]);
+    // A real application is never answered beside the fixture's example containers (ADR-0018); a
+    // shipping service of its own still is.
+    expect(createServiceRegistry({ logger: nullLogger, appwithai: CONFIG, shippingBaseUrl: "http://ship.test" }).connectors)
+      .toEqual(["shipping", "appwithai", "reporting"]);
   });
 
   it("never hands the shipping credential to an AppWithAI call", async () => {
@@ -301,7 +322,7 @@ describe("AppWithAIConnector", () => {
     if (!result.ok) throw result.error;
     expect(result.value.data).toEqual({
       entity: "Fee Invoice", id: "inv-1", title: "INV-001", status: "Draft",
-      fields: { "Invoice No": "INV-001", Status: "Draft", Card: "************1111", Account: "Acme Ltd" },
+      version: 3, fields: { "Invoice No": "INV-001", Status: "Draft", Card: "************1111", Account: "Acme Ltd" },
       sections: [
         { title: "Billing", fields: ["Invoice No", "Status", "Account"] },
         { title: "Payment", fields: ["Card"] },
@@ -330,7 +351,7 @@ describe("AppWithAIConnector", () => {
     const { fake, call } = setup();
     const result = await call("appwithai", "list_actions", { entity: "Fee Invoice", id: "inv-1" });
     expect(result.ok && result.value.data).toEqual({
-      entity: "Fee Invoice", id: "inv-1", actions: [{ label: "Approved", to: "approved" }],
+      entity: "Fee Invoice", id: "inv-1", actions: [{ event: "approve", label: "Approved", to: "approved" }],
     });
     expect(fake.requests.every((r) => r.startsWith("GET") || r.includes("/chat/delegate"))).toBe(true);
   });
@@ -420,16 +441,17 @@ describe("editing a record (ADR-0017)", () => {
     expect(form).toMatchObject({ entity: "Fee Invoice", id: "inv-1", title: "INV-001", version: 3 });
     expect(form.fields).toEqual([
       { label: "Invoice No", kind: "text", value: "INV-001", required: true },
+      { label: "Account", kind: "reference", value: "acc-9", shown: "Acme Ltd" },
       { label: "Notes", kind: "long-text", value: "call first", help: "Anything the payer said" },
       { label: "Due", kind: "date", value: "2026-12-31" },
       { label: "Paid", kind: "yesno", value: false },
       { label: "Amount", kind: "number", value: "120.50", required: true },
       { label: "Priority", kind: "choice", value: "LOW", options: [{ value: "LOW", label: "Low" }, { value: "HIGH", label: "High" }] },
     ]);
-    // Status moves by its buttons; a masked, an encrypted, a reference, a read-only and a computed
+    // Status moves by its buttons; a masked, an encrypted, a read-only and a computed
     // field are shown, never offered for editing; the encrypted one is not shown at all.
     const fixed = form.fixed.map((f) => f.label);
-    expect(fixed).toEqual(expect.arrayContaining(["Status", "Card", "Account", "Approved By", "Total", "Approved At"]));
+    expect(fixed).toEqual(expect.arrayContaining(["Status", "Card", "Approved By", "Total", "Approved At"]));
     expect(fixed).not.toContain("PIN");
     // Where the record stands comes first, by its own label and value.
     expect(form.fixed[0]).toEqual({ label: "Status", value: "Draft" });
@@ -539,13 +561,175 @@ describe("editing a record (ADR-0017)", () => {
   });
 });
 
+// ADR-0018 — a person adds a record, chooses a reference and presses a button from the phone.
+const REQUESTED = { table: { state_field: "status", lifecycle: {
+  values: ["draft", "approved"], terminal: ["approved"], hasMachine: true } }, columns: [] };
+
+describe("using a record type (ADR-0018)", () => {
+  const OPEN = { isMaster: false, grants: [], restricted: [] };
+  const say = (data: unknown) => data as Record<string, unknown>;
+
+  it.each([
+    ["nothing restricts it", OPEN, true],
+    ["the person's roles are granted it",
+      { isMaster: false, restricted: ["op:bus_fee_invoice:create"], grants: ["op:bus_fee_invoice:create"] }, true],
+    ["other roles are", { isMaster: false, restricted: ["op:bus_fee_invoice:create"], grants: [] }, false],
+    ["an administrator asks", { isMaster: true, restricted: ["op:bus_fee_invoice:create"], grants: [] }, true],
+    ["the application does not say", undefined, false],
+  ])("offers New when %s: %#", async (_why, access, offered) => {
+    const { fake, call } = editing();
+    fake.access = access;
+    const list = await call("appwithai", "search_records", { entity: "Fee Invoice" });
+    expect(list.ok && say(list.value.data)["canCreate"]).toBe(offered ? true : undefined);
+    const form = await call("appwithai", "new_form", { entity: "Fee Invoice" });
+    expect(form.ok).toBe(offered);
+  });
+
+  it("offers no New where the window takes no new records", async () => {
+    const { fake, call } = editing();
+    fake.access = OPEN;
+    fake.meta = { ...REQUESTED, window: { tab_is_insert_record: false } };
+    const list = await call("appwithai", "search_records", { entity: "Fee Invoice" });
+    expect(list.ok && say(list.value.data)["canCreate"]).toBeUndefined();
+  });
+
+  it("offers Edit only where the person may change the record and it is not final", async () => {
+    const { fake, call } = editing();
+    fake.access = OPEN;
+    fake.meta = REQUESTED;
+    const canEdit = async () => {
+      const r = await call("appwithai", "get_record", { entity: "Fee Invoice", id: "inv-1" });
+      return r.ok && say(r.value.data)["canEdit"];
+    };
+    expect(await canEdit()).toBe(true);
+    fake.record = { ...fake.record, status: "approved" };
+    expect(await canEdit()).toBeUndefined();
+  });
+
+  it("gives an empty form: defaults filled in, what is fixed after saving included, status left out", async () => {
+    const { fake, call } = editing();
+    fake.access = OPEN;
+    fake.formFields = [
+      ...EDIT_FIELDS,
+      { name: "Region", column_name: "region", sys_reference_id: 10, default_value: "'North'", seq_no: 98 },
+      { name: "Raised On", column_name: "raised_on", sys_reference_id: 15, default_value: "@#Date@", is_mandatory: true, seq_no: 99 },
+      { name: "Code", column_name: "code", sys_reference_id: 10, is_updateable: false, is_mandatory: true, seq_no: 100 },
+    ];
+    const result = await call("appwithai", "new_form", { entity: "Fee Invoice" });
+    if (!result.ok) throw result.error;
+    const fields = say(result.value.data)["fields"] as { label: string }[];
+    const of = (label: string) => fields.find((f) => f.label === label);
+    expect(of("Region")).toMatchObject({ value: "North" });
+    expect(of("Raised On")).toEqual({ label: "Raised On", kind: "date", value: null, help: "Filled in by the application if left empty." });
+    expect(of("Code")).toMatchObject({ required: true });
+    expect(of("PIN")).toMatchObject({ secret: true, value: null });
+    for (const absent of ["Status", "Approved At", "Total", "Fee Invoice"]) expect(of(absent)).toBeUndefined();
+  });
+
+  it("adds a record as the person, and says which", async () => {
+    const { fake, call } = editing();
+    const result = await call("appwithai", "create_record", {
+      entity: "Fee Invoice", values: { "Invoice No": "INV-002", Account: "acc-9", Amount: "10" },
+    }, ADA, TEST_TENANT, true);
+    if (!result.ok) throw result.error;
+    expect(fake.posts).toEqual([{ path: "/bus/bus_fee_invoice", ifMatch: null,
+      body: { invoice_no: "INV-002", account_id: "acc-9", amount: 10 } }]);
+    expect(result.value.data).toEqual({ entity: "Fee Invoice", id: "inv-2", title: "INV-002" });
+  });
+
+  it.each([
+    [400, { message: "Validation failed", errors: ["Field 'Amount' (amount) is required"] }, "validation", "Field 'Amount' is required"],
+    [409, { message: "Invoice No is already in use" }, "validation", "Invoice No is already in use"],
+    [403, { message: "New Fee Invoice records cannot be created here." }, "policy_denied", "New Fee Invoice records cannot be created here."],
+    [422, { message: "Amount is over the limit" }, "validation", "Amount is over the limit"],
+  ])("passes on a %i to a new record in the application's words", async (status, body, kind, words) => {
+    const { fake, call } = editing();
+    fake.refusePost = { status, body };
+    const result = await call("appwithai", "create_record", { entity: "Fee Invoice", values: { Notes: "x" } }, ADA, TEST_TENANT, true);
+    expect(!result.ok && result.error.kind).toBe(kind);
+    expect(!result.ok && result.error.message).toBe(words);
+  });
+
+  it("refuses a value for a field no form offers, before anything is sent", async () => {
+    const { fake, call } = editing();
+    for (const values of [{ Status: "approved" }, { "Approved At": "2026-01-01T00:00" }, { Account: "../users" }]) {
+      const result = await call("appwithai", "create_record", { entity: "Fee Invoice", values }, ADA, TEST_TENANT, true);
+      expect(!result.ok && result.error.kind).toBe("validation");
+    }
+    expect(fake.posts).toEqual([]);
+  });
+
+  it("lists what a reference may point at, by display value, as the person sees it", async () => {
+    const { fake, call } = editing();
+    const result = await call("appwithai", "reference_search", { entity: "Fee Invoice", field: "Account", search: "acme" });
+    expect(result.ok && result.value.data).toEqual({ choices: [{ value: "acc-9", label: "Acme Ltd" }], total: 1 });
+    expect(fake.requests.at(-1)).toBe("GET app.test/api/bus/bus_account?limit=20&search=acme");
+    const text = await call("appwithai", "reference_search", { entity: "Fee Invoice", field: "Notes" });
+    expect(!text.ok && text.error.kind).toBe("validation");
+  });
+
+  it("says why nothing can be chosen when the person may not see the referenced type", async () => {
+    const { fake, call } = editing();
+    fake.accountsRefused = true;
+    const result = await call("appwithai", "reference_search", { entity: "Fee Invoice", field: "Account" });
+    expect(!result.ok && result.error.message)
+      .toContain("Your role does not let you see any Account records, so none can be chosen here.");
+  });
+
+  it("presses a button at the version the person saw", async () => {
+    const { fake, call } = editing();
+    const result = await call("appwithai", "press_action", { entity: "Fee Invoice", id: "inv-1", version: 3, event: "approve" }, ADA, TEST_TENANT, true);
+    if (!result.ok) throw result.error;
+    expect(fake.posts).toEqual([{ path: "/bus/bus_fee_invoice/inv-1/transition", ifMatch: "\"3\"", body: { event: "approve" } }]);
+    expect(result.value.data).toMatchObject({ id: "inv-1", version: 4 });
+  });
+
+  it.each([
+    [403, { message: "\"Approved\" can be pressed by: Doctor.", details: { code: "TRANSITION_FORBIDDEN" } }, "policy_denied", "\"Approved\" can be pressed by: Doctor."],
+    [409, { message: "x is not a move", details: { code: "INVALID_TRANSITION" } }, "conflict", "This record has changed since you opened it."],
+    [409, { message: "changed", details: { code: "VERSION_CONFLICT" } }, "conflict", "This record has changed since you opened it."],
+    [422, { message: "The bed is taken.", details: { code: "WORKFLOW_FAILED", phase: "workflow" } }, "validation", "The bed is taken."],
+  ])("passes on a %i to a button", async (status, body, kind, words) => {
+    const { fake, call } = editing();
+    fake.refusePost = { status, body };
+    const result = await call("appwithai", "press_action", { entity: "Fee Invoice", id: "inv-1", version: 3, event: "approve" }, ADA, TEST_TENANT, true);
+    expect(!result.ok && result.error.kind).toBe(kind);
+    expect(!result.ok && result.error.message).toBe(words);
+    expect(fake.posts).toHaveLength(1); // a write is never sent twice on a refusal
+  });
+
+  it.each(["create_record", "press_action"])("never runs %s from the read path a tool uses (I-4)", async (operation) => {
+    const { fake, call } = editing();
+    const result = await call("appwithai", operation, { entity: "Fee Invoice", id: "inv-1", version: 3, event: "approve", values: { Notes: "x" } });
+    expect(!result.ok && result.error.kind).toBe("policy_denied");
+    expect(fake.posts).toEqual([]);
+  });
+});
+
 describe("ReportingConnector", () => {
   it("delegates with the roles the application gives the person, never the device", async () => {
     const { fake, call } = setup();
     const result = await call("reporting", "search", { query: "invoices" });
     if (!result.ok) throw result.error;
     expect(fake.delegations.report).toEqual([{ sub: "ada@example.com", roles: ["Sales Manager"] }]);
-    expect(result.value.data).toEqual({ items: [{ kind: "report", id: "rep-1", name: "Open invoices" }] });
+    expect(result.value.data).toEqual({ total: 1, items: [{ kind: "report", id: "rep-1", name: "Open invoices" }] });
+  });
+
+  it("searches only the kind asked for, by the singular so a name matches either way", async () => {
+    const { fake, call } = setup();
+    const charts = await call("reporting", "search", { kind: "chart", query: "invoices" });
+    expect(charts.ok && charts.value.data).toEqual({ kind: "chart", total: 0, items: [] });
+    expect(fake.requests.at(-1)).toContain("/api/search?q=invoice&limit=50");
+    const other = await call("reporting", "search", { kind: "query", query: "invoices" });
+    expect(!other.ok && other.error.kind).toBe("validation");
+  });
+
+  it("lists every item of a kind when no words are given, without what is behind them", async () => {
+    const { call } = setup();
+    const result = await call("reporting", "search", { kind: "dashboard" });
+    expect(result.ok && result.value.data).toEqual({
+      kind: "dashboard", total: 31, items: [{ kind: "dashboard", id: "dash-1", name: "Sales" }],
+    });
   });
 
   it("bounds a report's rows and says it did", async () => {

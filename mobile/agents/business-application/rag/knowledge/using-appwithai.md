@@ -23,8 +23,9 @@ returned at a time; narrow the search if the one you want is not among them.
 ## Statuses and action buttons
 
 A record moves through its statuses only by its action buttons, and only the people the
-application allows may press each one. The assistant can tell you which buttons you may press
-on a record now, but it cannot press them. Open the record in the application to do that.
+application allows may press each one. Open a record here and its card
+shows the buttons you may press now; pressing one asks you to confirm. The assistant never presses
+one, or changes a record, by itself.
 
 ## Reports and dashboards
 

@@ -1,5 +1,5 @@
 # Part II §49, §135–136; ADR-0014. Loaded by DefaultPolicyEngine; config only (I-12).
-# Read-only (D1): no grant here lets the agent press an action button or change a record.
+# Every tool only reads (D1): the person changes a record or presses its buttons (ADR-0017, 0018).
 version: "1"
 require_sources_for_business_facts: true
 min_confidence: 0.4
@@ -8,7 +8,9 @@ business_fact_intents:
   - record_types
   - record_describe
   - record_search
+  - record_open
   - report_lookup
+  - report_open
 allowed_tools:
   - appwithai.entities.list
   - appwithai.dictionary.describe

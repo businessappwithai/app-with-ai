@@ -125,6 +125,9 @@ describe("business data tool (Playbook P-2)", () => {
     );
     expect(record.result.ok).toBe(false);
     expect(record.result.degraded).toBe(true);
+    // Said to a person: the system by name, never the cache's key.
+    expect(record.result.error?.message)
+      .toBe("there is no connection to the shipping system, and this has not been read on this device before");
   });
 
   it("does not serve a cached container status while online (Part II §41: max_age 0)", async () => {

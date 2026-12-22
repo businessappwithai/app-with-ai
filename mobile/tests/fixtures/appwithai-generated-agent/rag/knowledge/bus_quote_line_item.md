@@ -3,25 +3,21 @@
 One product on one quote, priced, in the order it appears on the document.
 
 ## Finding one
-A Quote Line Item is known by **Quote** (`quote_id`) and **Product** (`product_id`). Search with `search_records` (recordType `bus_quote_line_item`) using that value, then open the match with `get_record` (object `bus_quote_line_item` and the id the search returned).
-If more than one record matches, list them by that value and ask which one is meant. Never guess an id.
+A Quote Line Item is known by **Quote** and **Product**. Ask to find Quote Line Item and give that value, then open the match.
 
 ## The form
 Opened in the **Quote** window, on the **Quote Line Item** tab.
 
 ### Line — Which product this line prices and where it sits on the printed quote.
-- **Quote** (`quote_id`), Lookup, required, points at Quote — The quote this line appears on.
-- **Sort Order** (`sort_order`), Whole number — Where this line sits on the printed quote.
-- **Product** (`product_id`), Lookup, required, points at Product — What is being quoted on this line.
+- **Quote**, Lookup, required, points at Quote — The quote this line appears on.
+- **Sort Order**, Whole number — Where this line sits on the printed quote.
+- **Product**, Lookup, required, points at Product — What is being quoted on this line.
 
 ### Pricing — How many, at what price and discount, and what the line adds to the quote's subtotal.
-- **Quantity** (`quantity`), Amount, required — How many.
-- **Unit Price** (`unit_price`), Amount, required — The price for one, before any discount on this line.
-- **Discount Percent** (`discount_percent`), Amount — The discount applied to this line, as a percentage.
-- **Line Total** (`line_total`), Amount, required — Quantity times unit price, less the discount. Calculated — do not type into it.
-
-### Other fields
-- **Id** (`id`), Identifier, unique
+- **Quantity**, Amount, required — How many.
+- **Unit Price**, Amount, required — The price for one, before any discount on this line.
+- **Discount Percent**, Amount — The discount applied to this line, as a percentage.
+- **Line Total**, Amount, required — Quantity times unit price, less the discount. Calculated — do not type into it.
 
 ## Related records
 - Belongs to one Product.
@@ -31,7 +27,7 @@ Opened in the **Quote** window, on the **Quote Line Item** tab.
 Account Executive, Sales Manager, Sales Ops, Sales Rep, and the Administrator. Other people do not see it at all.
 
 ## Reports and charts about it
-On the reporting platform. Find one by name with `search_reports`, then open it with `open_report`.
+On the reporting platform. Ask for one by its name.
 - Report: Average quantity per month (Quote Line Item)
 - Report: Average unit price per month (Quote Line Item)
 - Report: Average discount percent per month (Quote Line Item)

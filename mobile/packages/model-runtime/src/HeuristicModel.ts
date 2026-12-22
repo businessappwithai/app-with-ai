@@ -59,12 +59,12 @@ export class HeuristicModel implements LanguageModel {
     }
 
     // Grounded draft: cite exactly the items the answer is built from (I-6).
-    const cited = [...live, ...knowledge].slice(0, 4);
+    const cited = live.length > 0 ? [...live, ...knowledge].slice(0, 4) : onePassage(knowledge);
     const citations = cited.map((item) => evidenceId(item, req.evidence.items.indexOf(item)));
     return {
       intent,
       entities,
-      answer: draftAnswer(cited),
+      answer: draftAnswer(cited, req.input),
       citations,
       confidence: live.length > 0 ? 0.9 : 0.7,
     } as ModelProposal as T;
@@ -148,11 +148,36 @@ function clarificationFor(intent: string, tools: readonly string[]): string {
   }
 }
 
+/**
+ * The section that answers, whole: the best passage and the rest of its own section. A passage from
+ * another section of the same page matched the page's name, not the question — quoting it as well
+ * buries the answer. Pages without sections keep what was retrieved.
+ */
+function onePassage(knowledge: readonly ContextItem[]): ContextItem[] {
+  const best = knowledge[0]?.provenance;
+  if (best?.section === undefined) return knowledge.slice(0, 4);
+  return knowledge.filter((i) => i.provenance.title === best.title && i.provenance.section === best.section)
+    .slice(0, 4);
+}
+
+const LIST_LINE = /^\s*(?:[-*]|\d+[.)])\s+/;
+const ASKED_ABOUT = /[a-z]{5,}/g;
+
+/** Of a quoted list, the items the question names ("discharge"), when it names any; else all of it. */
+function relevantLines(content: string, question: string): string {
+  const lines = content.split("\n");
+  const items = lines.filter((line) => LIST_LINE.test(line));
+  const terms = (question.toLowerCase().match(ASKED_ABOUT) ?? []).map((t) => t.replace(/(?:ies|s|ed|ing)$/, ""));
+  const named = (line: string): boolean => terms.some((t) => line.toLowerCase().includes(t));
+  if (items.length < 4 || !items.some(named)) return content;
+  return lines.filter((line) => !LIST_LINE.test(line) || named(line)).join("\n");
+}
+
 /** Renders only what the evidence says; no interpolation of unsupported claims (I-6). */
-function draftAnswer(items: readonly ContextItem[]): string {
+function draftAnswer(items: readonly ContextItem[], question: string): string {
   const live = items.filter((i) => i.kind === "live");
   if (live.length > 0) {
     return live.map((i) => i.content).join(" ");
   }
-  return items.map((i) => i.content).join(" ");
+  return items.map((i) => relevantLines(i.content, question)).filter((t) => t.trim() !== "").join("\n\n");
 }

@@ -27,6 +27,8 @@ export interface EvidenceItem {
   version: string;
   effectiveFrom?: string | undefined;
   effectiveUntil?: string | undefined;
+  /** Where the chunk stands in its document, so the parts of one section are read in order. */
+  position?: number | undefined;
 }
 
 export interface KnowledgeDocument {

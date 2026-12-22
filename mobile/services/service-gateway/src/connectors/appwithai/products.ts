@@ -103,15 +103,27 @@ async function readJson(response: Response): Promise<unknown> {
  * transient, so one person without an account cannot open the circuit for everyone.
  */
 export function errorForStatus(status: number, label: string): AppError {
+  // The path and the status are for the log. The message is read by a person (ISSUE-006).
+  const cause = `${label} answered ${status}`;
   if (status === 403 || status === 404) {
     // "Forbidden" and "does not exist" are one answer, as in intelligence.
-    return AppError.of("not_found", `${label}: nothing you can see`);
+    return AppError.of("not_found", "it does not exist, or your role does not let you see it", { cause });
   }
-  if (status === 401) return AppError.of("policy_denied", `${label}: AppWithAI refused this sign-in`);
+  if (status === 401) return AppError.of("policy_denied", "it did not accept this sign-in", { cause });
   if (status === 400 || status === 409 || status === 422) {
-    return AppError.of("validation", `${label}: AppWithAI refused the request (${status})`);
+    return AppError.of("validation", "it refused the request", { cause });
   }
-  return AppError.of("unavailable", `${label}: AppWithAI returned ${status}`, { invariant: "I-9" });
+  return AppError.of("unavailable", "it is not answering just now", { cause, invariant: "I-9" });
+}
+
+/** The application's reasons, for the person: labels stay, storage keys in parentheses go. */
+function reasonsIn(refusal: ProductRefusal): { said: string; code: unknown; phase: unknown } {
+  const body = (refusal.body ?? {}) as
+    { message?: unknown; errors?: unknown; details?: { code?: unknown; phase?: unknown } };
+  const reasons = (Array.isArray(body.errors) ? body.errors : [body.message])
+    .filter((m): m is string => typeof m === "string" && m !== "" && m !== "Validation failed")
+    .map((m) => m.replace(/\s*\([a-z][a-z0-9_]*\)/g, "").slice(0, 200));
+  return { said: reasons.slice(0, 5).join(" "), code: body.details?.code, phase: body.details?.phase };
 }
 
 /**
@@ -120,15 +132,11 @@ export function errorForStatus(status: number, label: string): AppError {
  * knows the label, never the column.
  */
 export function saveRefusal(refusal: ProductRefusal): AppError {
-  const body = (refusal.body ?? {}) as { message?: unknown; errors?: unknown; details?: { code?: unknown } };
-  const reasons = (Array.isArray(body.errors) ? body.errors : [body.message])
-    .filter((m): m is string => typeof m === "string" && m !== "" && m !== "Validation failed")
-    .map((m) => m.replace(/\s*\([a-z][a-z0-9_]*\)/g, "").slice(0, 200));
-  const said = reasons.slice(0, 5).join(" ");
+  const { said, code } = reasonsIn(refusal);
   switch (refusal.status) {
     case 409:
       // A final record is a refusal, not a race: reopening it shows nobody else's change.
-      if (body.details?.code === "RECORD_FINAL") {
+      if (code === "RECORD_FINAL") {
         return AppError.of("policy_denied", "This record is final and can no longer be changed.");
       }
       return AppError.of("conflict", said || "Someone else saved this record after you opened it.");
@@ -143,6 +151,36 @@ export function saveRefusal(refusal: ProductRefusal): AppError {
     default:
       return errorForStatus(refusal.status, "save");
   }
+}
+
+/** ADR-0018 — the application's refusal of an action button, which already says who may press it. */
+export function moveRefusal(refusal: ProductRefusal): AppError {
+  const { said, code } = reasonsIn(refusal);
+  switch (refusal.status) {
+    case 403:
+      return AppError.of("policy_denied", said || "The application does not let you press this.");
+    case 404:
+      return AppError.of("not_found", "This record is no longer there, or no longer yours to see.");
+    case 409:
+      return code === "VERSION_CONFLICT" || code === "INVALID_TRANSITION"
+        ? AppError.of("conflict", "This record has changed since you opened it.")
+        : saveRefusal(refusal);
+    default:
+      return saveRefusal(refusal);
+  }
+}
+
+/** ADR-0018 — the application's refusal of a new record. */
+export function createRefusal(refusal: ProductRefusal): AppError {
+  const { said } = reasonsIn(refusal);
+  if (refusal.status === 403 || refusal.status === 404) {
+    return AppError.of("policy_denied", said || "The application does not let you add this record.");
+  }
+  // Not a race: a new record has no version. The application names the value already in use.
+  if (refusal.status === 409) {
+    return AppError.of("validation", said || "The application already has a record with one of these values.");
+  }
+  return saveRefusal(refusal);
 }
 
 interface RequestOptions {
@@ -260,21 +298,46 @@ export class PersonSessions {
    */
   async patchApp(principal: ServicePrincipal | undefined, path: string,
     body: Record<string, unknown>, version: number): Promise<unknown> {
+    return this.writeApp(principal, "PATCH", path, body, version, saveRefusal);
+  }
+
+  /** ADR-0018: presses one of a record's action buttons, as this person, at the version they saw. */
+  async moveApp(principal: ServicePrincipal | undefined, path: string,
+    body: Record<string, unknown>, version: number): Promise<unknown> {
+    return this.writeApp(principal, "POST", path, body, version, moveRefusal);
+  }
+
+  /** ADR-0018: adds a record, as this person. */
+  async createApp(principal: ServicePrincipal | undefined, path: string,
+    body: Record<string, unknown>): Promise<unknown> {
+    return this.writeApp(principal, "POST", path, body, undefined, createRefusal);
+  }
+
+  /**
+   * One write. Only a 401 is tried again, once, with a new session: the application refused it at
+   * the door, so nothing was written. A timeout is never retried — the write may have happened.
+   */
+  private async writeApp(principal: ServicePrincipal | undefined, method: "POST" | "PATCH", path: string,
+    body: Record<string, unknown>, version: number | undefined,
+    refusal: (e: ProductRefusal) => AppError): Promise<unknown> {
     const email = PersonSessions.emailOf(principal);
-    const headers = { ...await this.bridgeHeader(), "if-match": `"${version}"` };
+    const headers = {
+      ...await this.bridgeHeader(),
+      ...(version === undefined ? {} : { "if-match": `"${version}"` }),
+    };
     const attempt = async () => this.appHttp.request(path, {
-      method: "PATCH", cookie: (await this.appSession(email)).cookie, body, headers,
+      method, cookie: (await this.appSession(email)).cookie, body, headers,
     });
     try {
       return await attempt();
     } catch (e) {
       if (!(e instanceof ProductRefusal)) throw e;
-      if (e.status !== 401) throw saveRefusal(e);
+      if (e.status !== 401) throw refusal(e);
       this.app.delete(email);
       try {
         return await attempt();
       } catch (again) {
-        throw again instanceof ProductRefusal ? saveRefusal(again) : again;
+        throw again instanceof ProductRefusal ? refusal(again) : again;
       }
     }
   }

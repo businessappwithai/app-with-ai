@@ -7,12 +7,13 @@ import { BusinessDataTool, type BusinessDataToolDeps } from "../shipping/Busines
  * called and which fields it has comes from the application's dictionary at call time, read as
  * the person asking, so administrators changing a window never changes these tools.
  *
- * Every tool is read-only (D1) and every answer depends on who asks, so every cache entry is
+ * Every tool is read-only (D1; the person's own writes take another path, ADR-0017, ADR-0018) and every answer depends on who asks, so every cache entry is
  * keyed by the session's subject (F3). A cold call is four sequential requests, hence 8 s (D5).
  */
 const TIMEOUT_MS = 8_000;
-const APP = "AppWithAI application";
-const REPORTS = "Enterprise Reporting";
+/** What a person calls it: they know their application by its own name, not by what generated it. */
+const APP = "Application";
+const REPORTS = "Reporting platform";
 
 /** A record type as the person sees it: its label ("Fee Invoice"), never a guessed table. */
 const EntitySchema = z.string().min(1).max(80)
@@ -76,7 +77,9 @@ export function createAppWithAITools(deps: BusinessDataToolDeps): Tool[] {
         awaiting: z.boolean().optional().describe("Only records waiting for this person"),
         limit: z.number().int().min(1).max(20).optional(),
       }),
-      maxAgeMs: 60_000,
+      // Always asked: a list answered from a minute ago would show a record as it was before the
+      // person's own edit or button (ADR-0018). What was read is still kept for offline (I-13).
+      maxAgeMs: 0,
       cacheKey: (a) => `appwithai:search:${norm(a["entity"])}:${norm(a["search"])}:` +
         `${a["awaiting"] === true ? "awaiting" : ""}:${String(a["limit"] ?? "")}`,
     }, deps),
@@ -97,7 +100,7 @@ export function createAppWithAITools(deps: BusinessDataToolDeps): Tool[] {
       id: "appwithai.record.actions",
       name: "List a record's actions",
       description: "Lists the action buttons this person may press on a record now. " +
-        "Pressing one is done in the application, not here.",
+        "Only the person presses one, on the record's card; no tool can.",
       operation: "list_actions",
       input: z.object({ entity: EntitySchema, id: IdSchema.describe("The record's id") }),
       maxAgeMs: 0,
@@ -108,10 +111,13 @@ export function createAppWithAITools(deps: BusinessDataToolDeps): Tool[] {
       ...reports,
       id: "reporting.search",
       name: "Find reports, charts and dashboards",
-      description: "Finds reports, charts, dashboards and saved queries by name. Names and ids only.",
+      description: "Lists reports, charts or dashboards, all of a kind or those matching some words. Names and ids only.",
       operation: "search",
-      input: z.object({ query: z.string().min(1).max(120).describe("Words from the name") }),
-      cacheKey: (a) => `reporting:search:${norm(a["query"])}`,
+      input: z.object({
+        kind: z.enum(["report", "chart", "dashboard"]).optional().describe("Leave out to search every kind"),
+        query: z.string().min(1).max(120).optional().describe("Words from the name; leave out to list the kind"),
+      }),
+      cacheKey: (a) => `reporting:search:${norm(a["kind"] ?? "any")}:${norm(a["query"] ?? "")}`,
     }, deps),
 
     new BusinessDataTool({

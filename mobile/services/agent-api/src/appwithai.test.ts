@@ -74,13 +74,15 @@ describe("Agent API → AppWithAI", () => {
     expect(seen).toEqual([]);
   });
 
-  it("still serves shipping from its own upstream, and never sends its key to AppWithAI", async () => {
+  it("serves shipping only from an upstream it was given, and never sends its key to AppWithAI", async () => {
     const base = await start();
     const shipping = await fetchData(base, "ada", {
       service: "shipping", operation: "get_container", arguments: { containerNo: "MSCU1234567" },
     });
-    expect(shipping.status).toBe(200);
-    expect(seen).toEqual([]); // the fixture shipping upstream answered; AppWithAI was not touched
+    // This deployment names no shipping service: a real application is never answered with the
+    // fixture's example containers (ADR-0018), and AppWithAI is not asked in its place.
+    expect(shipping.status).toBe(404);
+    expect(seen).toEqual([]);
     await fetchData(base, "ada", { service: "appwithai", operation: "list_entities" });
     expect(seen.length).toBeGreaterThan(0);
     expect(seen.every((s) => s.headers.get("authorization") === null)).toBe(true);

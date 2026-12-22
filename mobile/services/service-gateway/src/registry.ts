@@ -11,7 +11,10 @@ import { ApplicationDictionary } from "./connectors/appwithai/dictionary.js";
 import { AppWithAIConnector, ReportingConnector } from "./connectors/appwithai/connectors.js";
 
 export interface ServiceGatewayConfig {
-  /** A real shipping upstream. When unset, the in-process fixture upstream answers. */
+  /**
+   * A real shipping upstream. When unset, the in-process fixture upstream answers — except where the
+   * gateway serves a generated application, which has no shipping service at all (ADR-0018).
+   */
   shippingBaseUrl?: string | undefined;
   /** I-12: the gateway's shipping credential — handed to the shipping connector's HTTP alone. */
   shippingApiKey?: string | undefined;
@@ -48,15 +51,19 @@ export function createServiceRegistry(config: ServiceGatewayConfig = {}): Servic
   });
   const http = new Map<string, ServiceContext["http"]>();
 
-  registry.register(new ShippingServiceConnector());
-  http.set("shipping", config.shippingHttp ?? (config.shippingBaseUrl === undefined
-    ? fixtureShippingHttp()
-    : upstreamHttp({
+  const app = config.appwithai;
+  const shipping = config.shippingHttp ?? (config.shippingBaseUrl !== undefined
+    ? upstreamHttp({
       baseUrl: config.shippingBaseUrl,
       ...(config.shippingApiKey === undefined ? {} : { apiKey: config.shippingApiKey }),
-    })));
+    })
+    // Example data is for this repository's example agents, never beside a real application's.
+    : app === undefined ? fixtureShippingHttp() : undefined);
+  if (shipping !== undefined) {
+    registry.register(new ShippingServiceConnector());
+    http.set("shipping", shipping);
+  }
 
-  const app = config.appwithai;
   if (app !== undefined) {
     const fetchImpl: FetchLike = config.fetchImpl ?? ((url, init) => fetch(url, init));
     const timeout = app.requestTimeoutMs ?? 4_000;

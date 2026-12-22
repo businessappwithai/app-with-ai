@@ -3,6 +3,7 @@ import {
   AppError,
   type AuthContext, type Authenticator,
   type ContextItem, type DataRequest, type KnowledgeQuery, type MemoryItem, type MemoryQuery,
+  type ServiceContext,
 } from "@lap/agent-domain";
 import {
   type Clock, type Logger, ConsoleLogger, SECURITY_HEADERS, TokenBucketLimiter, type ServerRateLimits,
@@ -28,6 +29,8 @@ export interface AgentApiOptions {
   store?: ServerStore;
   /** When set, the gateway calls a real upstream; otherwise it uses the fixture upstream. */
   shippingBaseUrl?: string | undefined;
+  /** An in-process shipping upstream; the evaluation gives the fixture beside a fake application. */
+  shippingHttp?: ServiceContext["http"] | undefined;
   shippingApiKey?: string | undefined;
   /** ADR-0014: the AppWithAI deployment. Unset = no `appwithai` / `reporting` connectors. */
   appwithai?: AppWithAIConfig | undefined;
@@ -97,6 +100,7 @@ export class AgentApi {
     this.services = createServiceRegistry({
       logger: this.log,
       shippingBaseUrl: options.shippingBaseUrl,
+      shippingHttp: options.shippingHttp,
       shippingApiKey: options.shippingApiKey,
       appwithai: options.appwithai,
       fetchImpl: options.fetchImpl,

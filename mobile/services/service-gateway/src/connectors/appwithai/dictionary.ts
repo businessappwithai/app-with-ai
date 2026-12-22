@@ -50,6 +50,7 @@ export interface FieldInfo {
   is_read_only?: boolean;
   is_updateable?: boolean;
   computed_kind?: string | null;
+  default_value?: string | null;
   num_lines?: number | null;
 }
 
@@ -99,8 +100,10 @@ export const SYSTEM_COLUMNS = new Set([
 ]);
 
 const DICTIONARY_TTL_MS = 10 * 60_000;
-/** As many referenced records as the generated grid reads to name them (dynamic-table). */
-const REFERENCE_ROWS = 500;
+/** Roles change while people work; what is offered follows within this. The application decides anyway. */
+const ACCESS_TTL_MS = 60_000;
+/** The most ids the application takes in one `filter.id=in:` (bus.service). */
+const REFERENCE_IDS = 500;
 const MAX_CACHED = 2_000;
 
 interface Cached<T> { value: T; until: number }
@@ -116,12 +119,31 @@ export interface LifecycleInfo {
   label?: string;
   /** Every value the status may hold. */
   states: string[];
+  /** The states a record is locked in; only Reopen leaves one. */
+  terminal: string[];
+  /** Whether the record type's window takes new records, and changes to the ones it has. */
+  takesNew: boolean;
+  takesChanges: boolean;
+}
+
+/** What a person's roles allow on one record type (ADR-0018): decides what the phone offers. */
+export interface EntityAccess {
+  create: boolean;
+  update: boolean;
+}
+
+/** `GET /api/me/permissions` → `access`: the grants a person holds, and which are restricted at all. */
+interface GrantsView {
+  isMaster: boolean;
+  grants: ReadonlySet<string>;
+  restricted: ReadonlySet<string>;
 }
 
 export class ApplicationDictionary {
   private readonly entityCache = new Map<string, Cached<EntityInfo[]>>();
   private readonly fieldCache = new Map<string, Cached<FieldInfo[]>>();
   private readonly lifecycleCache = new Map<string, Cached<LifecycleInfo>>();
+  private readonly accessCache = new Map<string, Cached<GrantsView | undefined>>();
 
   constructor(
     private readonly sessions: PersonSessions,
@@ -162,8 +184,10 @@ export class ApplicationDictionary {
         || singular(normalise(e.table.replace(/^bus_/, ""))) === singular(wanted));
     if (match === undefined) {
       throw AppError.of("not_found",
-        `no record type called "${named.slice(0, 60)}" that you can see; ` +
-        `known: ${entities.map((e) => e.label).slice(0, 40).join(", ")}`);
+        `no record type called "${named.slice(0, 60)}" that you can see. ` + (entities.length <= 8
+          ? `You can see: ${entities.map((e) => e.label).join(", ")}`
+          : `Say what kind of record you mean, as in "find ${entities[0]?.label ?? ""} …", ` +
+            `or ask "what records can I see?" for all ${entities.length}`));
     }
     return match;
   }
@@ -224,21 +248,54 @@ export class ApplicationDictionary {
     return this.cached(this.lifecycleCache, `${email}|${entity.table}`, async () => {
       const body = await this.sessions.callApp(principal, `/bus/${entity.table}/meta`)
         .then(unwrap, () => undefined);
-      const meta = (body ?? {}) as { table?: { state_field?: unknown; lifecycle?: { values?: unknown } }; columns?: unknown };
+      const meta = (body ?? {}) as {
+        table?: { state_field?: unknown; lifecycle?: { values?: unknown; terminal?: unknown; hasMachine?: unknown } };
+        columns?: unknown;
+        window?: { tab_is_read_only?: unknown; tab_is_insert_record?: unknown } | null;
+      };
+      const takesChanges = meta.window?.tab_is_read_only !== true;
+      const window = { takesChanges, takesNew: takesChanges && meta.window?.tab_is_insert_record !== false };
       const column = meta.table?.state_field;
-      if (typeof column !== "string" || !SAFE_NAME.test(column)) return { states: [] };
-      const values = meta.table?.lifecycle?.values;
-      const states = (Array.isArray(values) ? values : [])
+      if (typeof column !== "string" || !SAFE_NAME.test(column)) return { states: [], terminal: [], ...window };
+      const lifecycle = meta.table?.lifecycle;
+      const named = (values: unknown): string[] => (Array.isArray(values) ? values : [])
         .filter((v): v is string => typeof v === "string" && STATE_VALUE.test(v));
+      const states = named(lifecycle?.values);
+      // A record with no flow is never locked: "final" there is where every save leaves it.
+      const terminal = lifecycle?.hasMachine === true ? named(lifecycle.terminal) : [];
       const columns = Array.isArray(meta.columns) ? meta.columns as { column_name?: unknown; name?: unknown }[] : [];
       const label = columns.find((c) => c.column_name === column)?.name;
-      return { column, ...(typeof label === "string" && label !== "" ? { label } : {}), states };
+      return { column, ...(typeof label === "string" && label !== "" ? { label } : {}), states, terminal, ...window };
     });
   }
 
   /**
+   * ADR-0018: whether this person's roles let them add or change this type of record, read the way
+   * the generated front end reads it (`use-user-access.ts`): an operation no grant names is open.
+   * It decides only which buttons the phone draws. An application that does not answer offers
+   * neither, and every write is judged by the application whatever was drawn.
+   */
+  async access(principal: ServicePrincipal | undefined, entity: EntityInfo): Promise<EntityAccess> {
+    const email = PersonSessions.emailOf(principal);
+    const view = await this.cached(this.accessCache, email, async (): Promise<GrantsView | undefined> => {
+      const body = await this.sessions.callApp(principal, "/me/permissions").then(unwrap, () => undefined);
+      const access = (body as { access?: { isMaster?: unknown; grants?: unknown; restricted?: unknown } } | undefined)?.access;
+      if (access === undefined || access === null) return undefined;
+      const keys = (v: unknown): ReadonlySet<string> =>
+        new Set((Array.isArray(v) ? v : []).filter((k): k is string => typeof k === "string"));
+      return { isMaster: access.isMaster === true, grants: keys(access.grants), restricted: keys(access.restricted) };
+    }, ACCESS_TTL_MS);
+    if (view === undefined) return { create: false, update: false };
+    const may = (operation: string): boolean => {
+      const key = `op:${entity.table}:${operation}`;
+      return view.isMaster || !view.restricted.has(key) || view.grants.has(key);
+    };
+    return { create: may("create"), update: may("update") };
+  }
+
+  /**
    * The display value of every record these rows refer to, the way the generated grid finds
-   * them: the referenced table's list, read **as this person**, keyed by id → `_label`. A table
+   * them: the referenced records by id, read **as this person**, keyed by id → `_label`. A table
    * the person may not read is refused by the application and stays unnamed (I-7); its ids are
    * then left out of the answer rather than shown raw.
    */
@@ -247,18 +304,26 @@ export class ApplicationDictionary {
     fields: readonly FieldInfo[],
     rows: readonly Record<string, unknown>[],
   ): Promise<ReferenceLabels> {
-    const byTable = new Map<string, string[]>();
+    const byTable = new Map<string, { columns: string[]; ids: Set<string> }>();
     for (const f of fields) {
       const table = f.ref_table_name;
       if (typeof table !== "string" || !SAFE_NAME.test(table)) continue;
-      if (!rows.some((r) => r[f.column_name] !== null && r[f.column_name] !== undefined)) continue;
-      byTable.set(table, [...(byTable.get(table) ?? []), f.column_name]);
+      const ids = rows.map((r) => r[f.column_name])
+        .filter((v): v is string => typeof v === "string" && SAFE_ID.test(v));
+      if (ids.length === 0) continue;
+      const wanted = byTable.get(table) ?? { columns: [], ids: new Set<string>() };
+      wanted.columns.push(f.column_name);
+      for (const id of ids) wanted.ids.add(id);
+      byTable.set(table, wanted);
     }
     const out = new Map<string, Map<string, string>>();
-    await Promise.all([...byTable].map(async ([table, columns]) => {
+    await Promise.all([...byTable].map(async ([table, { columns, ids }]) => {
+      const asked = [...ids].slice(0, REFERENCE_IDS);
       let listed: unknown;
       try {
-        listed = unwrap(await this.sessions.callApp(principal, `/bus/${table}`, { limit: String(REFERENCE_ROWS) }));
+        listed = unwrap(await this.sessions.callApp(principal, `/bus/${table}`, {
+          "filter.id": `in:${asked.join(",")}`, limit: String(asked.length),
+        }));
       } catch {
         return; // refused, or not reachable: the reference is not named, never guessed
       }
@@ -297,7 +362,9 @@ export class ApplicationDictionary {
     });
   }
 
-  private async cached<T>(cache: Map<string, Cached<T>>, key: string, load: () => Promise<T>): Promise<T> {
+  private async cached<T>(
+    cache: Map<string, Cached<T>>, key: string, load: () => Promise<T>, ttlMs: number = DICTIONARY_TTL_MS,
+  ): Promise<T> {
     const now = this.clock.now().getTime();
     const hit = cache.get(key);
     if (hit !== undefined && hit.until > now) return hit.value;
@@ -306,7 +373,7 @@ export class ApplicationDictionary {
       const oldest = cache.keys().next().value;
       if (oldest !== undefined) cache.delete(oldest);
     }
-    cache.set(key, { value, until: now + DICTIONARY_TTL_MS });
+    cache.set(key, { value, until: now + ttlMs });
     return value;
   }
 }

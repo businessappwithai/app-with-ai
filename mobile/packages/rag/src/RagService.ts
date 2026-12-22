@@ -55,7 +55,9 @@ export class DefaultRagService implements RagService {
     const local = await this.knowledge.search(
       {
         ...query,
-        limit: query.limit ?? profile.retrieveK,
+        // Retrieve wide, select few (§71): how many the caller wants back is not how many are worth
+        // reranking. Six candidates out of a thousand chunks left the right page out (ISSUE-005).
+        limit: Math.max(query.limit ?? 0, profile.retrieveK),
         minScore: 0,
         // The profile selects which sources are readable; the query names the profile.
         sources: query.sources ?? (profile.sources.length > 0 ? profile.sources : undefined),
@@ -73,9 +75,9 @@ export class DefaultRagService implements RagService {
 
     const merged = dedupe([...local, ...remote]);
     const reranked = rerank(merged, query.text);
-    const selected = reranked
-      .filter((e) => e.score >= (query.minScore ?? profile.minScore))
-      .slice(0, profile.selectK);
+    const selected = wholeSection(
+      reranked.filter((e) => e.score >= (query.minScore ?? profile.minScore)), reranked,
+    ).slice(0, profile.selectK);
 
     return {
       items: selected.map((e) => ({
@@ -138,23 +140,57 @@ export function dedupe(items: readonly EvidenceItem[]): EvidenceItem[] {
 }
 
 /**
+ * The best chunk's section, whole and in reading order, before anything else: a procedure or a list
+ * cut across chunks answers only when its parts are read together ("discharge" is the fifth button
+ * of seven). They take the best chunk's score — they are one passage. `candidates` is everything
+ * retrieved, so a part that says too little on its own to pass the floor is still kept.
+ */
+export function wholeSection(
+  selected: readonly EvidenceItem[], candidates: readonly EvidenceItem[],
+): EvidenceItem[] {
+  const best = selected[0];
+  if (best?.section === undefined || best.position === undefined) return [...selected];
+  const same = (e: EvidenceItem): boolean =>
+    e.sourceId === best.sourceId && e.title === best.title && e.section === best.section;
+  return [
+    ...candidates.filter(same).sort((a, b) => (a.position ?? 0) - (b.position ?? 0))
+      .map((e) => ({ ...e, score: best.score })),
+    ...selected.filter((e) => !same(e)),
+  ];
+}
+
+const TITLE_NAMED = 0.1;
+
+/** "admissions" → "admission": enough that a plural in the question names its page. */
+function stem(term: string): string {
+  if (term.length > 4 && term.endsWith("ies")) return `${term.slice(0, -3)}y`;
+  return term.length > 3 && term.endsWith("s") && !term.endsWith("ss") ? term.slice(0, -1) : term;
+}
+
+/**
  * Part II §71's rerank stage. A cross-encoder is out of budget on a 2 GB device, so this blends
  * the vector score with lexical coverage of the query terms — cheap, and it reliably demotes
- * chunks that are topically near but do not actually mention what was asked.
+ * chunks that are topically near but do not actually mention what was asked. A page whose whole
+ * title the question names ("discharge an admission" → Admission) outranks one that shares a word
+ * with it (Discharge Summary): the title says what the page is about.
  */
 export function rerank(items: readonly EvidenceItem[], queryText: string): EvidenceItem[] {
   const terms = queryText
     .toLowerCase()
     .replace(/[^a-z0-9\s]/g, " ")
     .split(/\s+/)
-    .filter((t) => t.length > 2);
+    .filter((t) => t.length > 2)
+    .map(stem);
+  const asked = new Set(terms);
 
   return [...items]
     .map((item) => {
       const haystack = `${item.title} ${item.section ?? ""} ${item.content}`.toLowerCase();
       const hits = terms.filter((t) => haystack.includes(t)).length;
       const coverage = terms.length === 0 ? 0 : hits / terms.length;
-      return { ...item, score: 0.7 * item.score + 0.3 * coverage };
+      const title = item.title.toLowerCase().split(/[^a-z0-9]+/).filter((t) => t !== "").map(stem);
+      const named = title.length > 0 && title.every((t) => asked.has(t)) ? TITLE_NAMED : 0;
+      return { ...item, score: Math.min(1, 0.7 * item.score + 0.3 * coverage + named) };
     })
     .sort((a, b) => b.score - a.score);
 }

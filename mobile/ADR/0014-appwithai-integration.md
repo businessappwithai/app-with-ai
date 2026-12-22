@@ -1,6 +1,7 @@
 # ADR-0014: AppWithAI integration — dictionary-driven connectors, read as the signed-in person
 Date: 2026-12-03
 Status: accepted (implemented against a protocol-faithful fake; not run against a generated app)
+Amended by ADR-0017 and ADR-0018: D1 (read-only) holds for every tool; the person may edit, add and move records.
 
 ## Context
 The spec's live-data path (Part II §39–41) has one upstream, the shipping fixture, behind

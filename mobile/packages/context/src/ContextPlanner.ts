@@ -52,12 +52,23 @@ const LIST_RE = new RegExp(String.raw`${LEAD}(?:show|list)(?: me)?\s+${TYPE}\s*[
  */
 const OPEN_RE = new RegExp(String.raw`${LEAD}(?:open|view|tell me about|show(?: me)?|details? (?:of|for))\s+${TYPE}\s+["“']?([A-Za-z0-9][A-Za-z0-9_-]{0,63})["”']?\s*[?.!]?$`, "i");
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** "Open report <id>", which an Open button asks (ADR-0018). By name, a report is searched for. */
+const OPEN_ITEM_RE = new RegExp(String.raw`${LEAD}open\s+(?:the\s+)?(report|chart|dashboard)\s+(\S+)\s*$`, "i");
+const REPORT_TOOLS = {
+  report: { tool: "reporting.report.run", operation: "run_report", argument: "reportId" },
+  chart: { tool: "reporting.chart.data", operation: "chart_data", argument: "chartId" },
+  dashboard: { tool: "reporting.dashboard.get", operation: "get_dashboard", argument: "dashboardId" },
+} as const;
+const isReportKind = (v: unknown): v is keyof typeof REPORT_TOOLS => typeof v === "string" && Object.hasOwn(REPORT_TOOLS, v);
 const DESCRIBE_RE = /\b(?:what fields (?:does|do|are on) (?:an? |the )?([a-z][a-z ]{1,40}?)(?: have| has)?|describe (?:an? |the )?([a-z][a-z ]{1,40}?)(?: record type)?)\s*[?.!]?$/i;
 const BUSINESS_KEYS = new Set([
   "recordTypes", "describeType", "recordType", "search", "awaiting", "reportQuery", "recordId",
+  "reportKind", "reportId",
 ]);
 const REPORT_RE = /\b(?:find|show|open|run|which|what|any|is there|are there|do (?:we|i) have)\b.*\b(reports?|dashboards?|charts?)\b/i;
-const REPORT_STOP = /\b(find|show|me|open|run|which|what|any|is|are|there|do|we|i|have|a|an|the|for|about|on|of|my|our|please|reports?|dashboards?|charts?)\b/gi;
+/** "Open report ward 3", "find charts about beds": a report by its name, never a record type "report". */
+const NAMED_REPORT_RE = new RegExp(String.raw`${LEAD}(?:find|search for|show(?: me)?|open|run|list|get|look up)\s+(?:me\s+)?(?:all\s+|the\s+|my\s+|a\s+)?(?:reports?|dashboards?|charts?)\b`, "i");
+const REPORT_STOP = /\b(find|show|me|open|run|which|what|any|is|are|there|do|we|i|have|a|an|the|for|about|on|of|my|our|please|can|could|you|see|get|list|all|look|up|search|to|reports?|dashboards?|charts?)\b/gi;
 
 /**
  * Part II §43 + §130 — deterministic routing. The planner decides which of the four data classes
@@ -155,12 +166,20 @@ export class DefaultContextPlanner implements ContextPlanner {
     if (mentioned["describeType"] !== undefined) return "record_describe";
     if (mentioned["recordType"] !== undefined && mentioned["recordId"] !== undefined) return "record_open";
     if (mentioned["recordType"] !== undefined) return "record_search";
+    if (mentioned["reportId"] !== undefined) return "report_open";
     if (mentioned["reportQuery"] !== undefined) return "report_lookup";
     return undefined;
   }
 
   /** ADR-0014: what an AppWithAI question names, read only when the agent can ask it. */
   private extractBusiness(input: string, mentioned: Record<string, unknown>): void {
+    const item = OPEN_ITEM_RE.exec(input);
+    const kind = item?.[1]?.toLowerCase();
+    if (item?.[2] !== undefined && isReportKind(kind) && UUID_RE.test(item[2]) && this.has(REPORT_TOOLS[kind].tool)) {
+      mentioned["reportKind"] = kind;
+      mentioned["reportId"] = item[2];
+      return;
+    }
     if (this.has("appwithai.dictionary.describe")) {
       const d = DESCRIBE_RE.exec(input);
       const named = (d?.[1] ?? d?.[2])?.trim();
@@ -169,7 +188,7 @@ export class DefaultContextPlanner implements ContextPlanner {
         return;
       }
     }
-    if (this.has("appwithai.record.search")) {
+    if (this.has("appwithai.record.search") && !(this.has("reporting.search") && NAMED_REPORT_RE.test(input))) {
       const awaiting = AWAITING_RE.exec(input);
       if (awaiting?.[1] !== undefined) {
         mentioned["recordType"] = awaiting[1].trim();
@@ -196,7 +215,10 @@ export class DefaultContextPlanner implements ContextPlanner {
       const report = REPORT_RE.exec(input);
       if (report !== null) {
         const words = input.replace(/[?.!,"“”']/g, " ").replace(REPORT_STOP, " ").replace(/\s+/g, " ").trim();
-        mentioned["reportQuery"] = words === "" ? (report[1] ?? "report").replace(/s$/, "") : words;
+        // The kind named is the kind listed; with no other word, all of that kind.
+        mentioned["reportQuery"] = {
+          kind: (report[1] ?? "report").toLowerCase().replace(/s$/, ""), ...(words === "" ? {} : { query: words }),
+        };
         return;
       }
     }
@@ -342,10 +364,15 @@ export class DefaultContextPlanner implements ContextPlanner {
         calls.push({ service: "appwithai.record.actions", operation: "list_actions", arguments: args, maxAgeMs: 0 });
       }
     }
-    if (intent === "report_lookup" && typeof entities["reportQuery"] === "string") {
+    const kind = entities["reportKind"];
+    if (intent === "report_open" && typeof entities["reportId"] === "string" && isReportKind(kind)) {
+      const { tool, operation, argument } = REPORT_TOOLS[kind];
+      calls.push({ service: tool, operation, arguments: { [argument]: entities["reportId"] }, maxAgeMs: 5 * 60_000 });
+    }
+    if (intent === "report_lookup" && typeof entities["reportQuery"] === "object" && entities["reportQuery"] !== null) {
       calls.push({
         service: "reporting.search", operation: "search",
-        arguments: { query: entities["reportQuery"] }, maxAgeMs: 5 * 60_000,
+        arguments: { ...entities["reportQuery"] }, maxAgeMs: 5 * 60_000,
       });
     }
     if (intent === "vessel_schedule" && can("shipping.vessel.schedule")) {

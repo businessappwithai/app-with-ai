@@ -13,6 +13,9 @@ const ManifestSchema = z.object({
     description: z.string().default(""),
     greeting: z.string().default("How can I help?"),
     suggestions: z.array(z.string().min(1)).max(6).default([]),
+    suggested_records: z.array(z.object({
+      name: z.string().min(1), plural: z.string().min(1), moves: z.boolean(),
+    })).max(12).default([]),
   }),
   model: z.object({
     name: z.string(),
@@ -104,6 +107,7 @@ export function loadAgentPackage(manifest: unknown): AgentDefinition {
     description: m.agent.description,
     greeting: m.agent.greeting,
     suggestions: m.agent.suggestions,
+    suggestedRecords: m.agent.suggested_records,
     model: {
       name: m.model.name,
       temperature: m.model.temperature,

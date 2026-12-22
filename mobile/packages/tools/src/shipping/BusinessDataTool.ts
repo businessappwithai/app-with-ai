@@ -92,7 +92,7 @@ export class BusinessDataTool implements Tool {
       });
     }
 
-    if (ctx.offline) return this.offlineResult(cached, cacheAgeMs, key ?? this.spec.id);
+    if (ctx.offline) return this.offlineResult(cached, cacheAgeMs);
 
     const request: DataRequest = {
       tenantId: ctx.tenantId,
@@ -133,7 +133,7 @@ export class BusinessDataTool implements Tool {
     } catch (e) {
       const error = AppError.from(e, "unavailable");
       // I-9's defined fallback: stale-but-labelled beats nothing, and beats guessing (I-6).
-      if (cached !== undefined) return this.offlineResult(cached, cacheAgeMs, key ?? this.spec.id, error);
+      if (cached !== undefined) return this.offlineResult(cached, cacheAgeMs, error);
       return {
         ok: false,
         provenance: {
@@ -157,7 +157,6 @@ export class BusinessDataTool implements Tool {
   private offlineResult(
     cached: Awaited<ReturnType<BusinessCache["get"]>>,
     cacheAgeMs: number,
-    key: string,
     cause?: AppError,
   ): ToolResult {
     if (cached === undefined) {
@@ -171,7 +170,9 @@ export class BusinessDataTool implements Tool {
         },
         error: {
           kind: cause?.kind ?? "unavailable",
-          message: `no live connection and nothing cached for ${key}`,
+          // For a person: the cache's own key names an account and a table (ISSUE-006).
+          message: `there is no connection to the ${(this.spec.sourceTitle ?? `${this.spec.service} service`).toLowerCase()}, ` +
+            "and this has not been read on this device before",
         },
       };
     }

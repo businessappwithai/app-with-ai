@@ -12,6 +12,8 @@ export interface TextChunk {
 
 const HEADING_RE = /^(#{1,6})\s+(.+)$/;
 
+const LIST_ITEM_RE = /^\s*(?:[-*]|\d+[.)])\s+/m;
+
 /**
  * Structure-aware chunking: split on headings first so a chunk keeps its section label
  * (Part II §133 requires section-level provenance), then pack paragraphs up to the token target
@@ -41,7 +43,7 @@ export function chunkDocument(text: string, options: ChunkOptions = {}): TextChu
     let buffer: string[] = [];
     let bufferTokens = 0;
 
-    const flush = (): void => {
+    const flush = (next: string): void => {
       if (buffer.length === 0) return;
       sequenceNo += 1;
       chunks.push({
@@ -49,9 +51,11 @@ export function chunkDocument(text: string, options: ChunkOptions = {}): TextChu
         content: buffer.join("\n\n"),
         ...(section.section === undefined ? {} : { section: section.section }),
       });
-      // Carry the tail forward so the next chunk has context (overlap).
+      // Carry the tail forward so the next chunk has context (overlap). A list carries nothing:
+      // each item stands alone, and half of one repeated reads as a broken line when quoted.
       const tail = buffer[buffer.length - 1] ?? "";
-      buffer = overlap > 0 && tail.length > 0 ? [tail.split(/\s+/).slice(-overlap).join(" ")] : [];
+      buffer = overlap > 0 && tail.length > 0 && !LIST_ITEM_RE.test(tail) && !LIST_ITEM_RE.test(next)
+        ? [tail.split(/\s+/).slice(-overlap).join(" ")] : [];
       bufferTokens = buffer.reduce((n, p) => n + Math.ceil(p.length / 4), 0);
     };
 
@@ -61,7 +65,7 @@ export function chunkDocument(text: string, options: ChunkOptions = {}): TextChu
       // retrieval precision and blows the context budget downstream (Part II §71).
       for (const piece of splitToTarget(paragraph, target)) {
         const tokens = Math.ceil(piece.length / 4);
-        if (bufferTokens + tokens > target && bufferTokens > 0) flush();
+        if (bufferTokens + tokens > target && bufferTokens > 0) flush(piece);
         buffer.push(piece);
         bufferTokens += tokens;
       }
@@ -79,8 +83,31 @@ export function chunkDocument(text: string, options: ChunkOptions = {}): TextChu
   return chunks;
 }
 
+/** Packs a list's lines into pieces no larger than `target` tokens: an item is never cut in two. */
+function splitList(paragraph: string, target: number): string[] {
+  const pieces: string[] = [];
+  let current = "";
+  for (const line of paragraph.split("\n")) {
+    if (current !== "" && Math.ceil((current.length + line.length) / 4) > target) {
+      pieces.push(current);
+      current = "";
+    }
+    current = current === "" ? line : `${current}\n${line}`;
+  }
+  if (current !== "") pieces.push(current);
+  return pieces;
+}
+
 /** Splits a paragraph into pieces no larger than `target` tokens, preferring sentence ends. */
 function splitToTarget(paragraph: string, target: number): string[] {
+  if (Math.ceil(paragraph.length / 4) <= target) return [paragraph];
+  if (LIST_ITEM_RE.test(paragraph)) {
+    return splitList(paragraph, target).flatMap((p) => (p.includes("\n") ? [p] : splitSentences(p, target)));
+  }
+  return splitSentences(paragraph, target);
+}
+
+function splitSentences(paragraph: string, target: number): string[] {
   if (Math.ceil(paragraph.length / 4) <= target) return [paragraph];
 
   const sentences = paragraph.match(/[^.!?]+[.!?]+\s*|[^.!?]+$/g) ?? [paragraph];

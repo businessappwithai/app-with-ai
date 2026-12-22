@@ -16,6 +16,7 @@ const scope: PlanScope = {
 const BUSINESS = [
   "appwithai.entities.list", "appwithai.dictionary.describe", "appwithai.record.search",
   "appwithai.record.get", "appwithai.record.actions", "reporting.search",
+  "reporting.report.run", "reporting.chart.data", "reporting.dashboard.get",
 ];
 const business = new DefaultContextPlanner({ availableTools: BUSINESS });
 const shipping = new DefaultContextPlanner({
@@ -92,8 +93,30 @@ describe("AppWithAI routing (ADR-0014)", () => {
   it("finds reports by the words in the question", async () => {
     const p = await plan("Is there a report on overdue invoices?");
     expect(p.serviceCalls[0]).toMatchObject({
-      service: "reporting.search", arguments: { query: "overdue invoices" },
+      service: "reporting.search", arguments: { kind: "report", query: "overdue invoices" },
     });
+  });
+
+  it.each([
+    ["report", "reporting.report.run", "reportId"],
+    ["chart", "reporting.chart.data", "chartId"],
+    ["dashboard", "reporting.dashboard.get", "dashboardId"],
+  ])("opens a %s by its id (ADR-0018)", async (kind, tool, argument) => {
+    const id = "21ae791b-471f-446b-a8a4-0e903ad2ee23";
+    const p = await plan(`Open ${kind} ${id}`);
+    expect(p.intent).toBe("report_open");
+    expect(p.serviceCalls).toEqual([expect.objectContaining({ service: tool, arguments: { [argument]: id } })]);
+    expect((await plan(`Open ${kind} ward 3`)).intent).toBe("report_lookup"); // by name, it is searched for
+  });
+
+  it.each([
+    ["Find charts about admissions", { kind: "chart", query: "admissions" }],
+    ["Find dashboards", { kind: "dashboard" }],
+    ["Which reports can I see?", { kind: "report" }],
+  ])("lists the kind that was named: %s", async (input, args) => {
+    expect((await plan(input)).serviceCalls).toEqual([
+      expect.objectContaining({ service: "reporting.search", arguments: args }),
+    ]);
   });
 
   it("still sends a how-to question to cited knowledge, not to the application", async () => {

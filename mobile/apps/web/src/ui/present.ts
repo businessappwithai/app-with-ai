@@ -48,6 +48,11 @@ export function presentDisclosures(items: readonly string[]): string[] {
   return plain.length > 0 ? plain : [...new Set(unique.map(humanizeError))];
 }
 
+/** The notes the answer has not already said: a refusal that is the answer is not repeated under it. */
+export function notesBeside(content: string, items: readonly string[]): string[] {
+  return presentDisclosures(items).filter((d) => !content.includes(d.replace(/[.\s]+$/, "")));
+}
+
 export type DisclosureTone = "info" | "caution";
 
 const CAUTION = /couldn.t|could not|unable|unavailable|offline|cached|stale|out of date|not synchroni[sz]ed|may be|might be|degraded/i;
