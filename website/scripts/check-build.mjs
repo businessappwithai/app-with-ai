@@ -78,6 +78,7 @@ for (const [base, chapters] of [
   ["showcase", "chapters.json"],
   ["showcase/crm", "crm-chapters.json"],
   ["showcase/manufacturing", "manufacturing-chapters.json"],
+  ["showcase/construction", "construction-chapters.json"],
 ]) {
   const slugs = JSON.parse(
     readFileSync(new URL(`../src/showcase/${chapters}`, import.meta.url), "utf8")
@@ -87,7 +88,7 @@ for (const [base, chapters] of [
     const built = path.join(BUILD, rel);
     const html = existsSync(built) ? readFileSync(built, "utf8") : "";
     const head = html.match(/<head[^>]*>([\s\S]*?)<\/head>/i)?.[1] ?? "";
-    const pictures = [...html.matchAll(/showcase-img\/(?:(?:crm|manufacturing)\/)?[\w-]+\.webp/g)].map((m) => m[0]);
+    const pictures = [...html.matchAll(/showcase-img\/(?:(?:crm|manufacturing|construction)\/)?[\w-]+\.webp/g)].map((m) => m[0]);
     held(
       lines(head).slice(0, tagLines.length).join("\n") === tagLines.join("\n") &&
         pictures.length > 0 &&
