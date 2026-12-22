@@ -9,7 +9,7 @@ its own memory, its own knowledge index and the agent runtime; the server stays 
 the phone holds a scoped subset. The agent answers business questions from **live service data**,
 procedure questions from **cited knowledge**, and says plainly when it has neither.
 
-TypeScript (strict) monorepo on pnpm workspaces + Node ≥ 20, plus a Kotlin Android shell.
+TypeScript (strict) monorepo on Bun 1.5.0 (runtime, workspaces and package manager; no Node, npm or pnpm), plus a Kotlin Android shell.
 Example domain: shipping/logistics.
 
 ## Authority — read this before designing anything
@@ -57,38 +57,38 @@ Code comments cite invariant IDs (`// I-5: …`) and ADR numbers. Keep that habi
 ## Commands
 
 ```bash
-pnpm install                      # required first; node_modules is not committed
+bun install                      # required first; node_modules is not committed
 
-pnpm qa                           # all 13 gates, in order — the shippability check (~2 min)
-pnpm qa --fast                    # 11 gates; skips Robolectric + the browser suite (~25s)
+bun run qa                           # all 13 gates, in order — the shippability check (~2 min)
+bun run qa --fast                    # 11 gates; skips Robolectric + the browser suite (~25s)
 
-pnpm typecheck                    # tsc -p tsconfig.json, zero errors required
-pnpm lint                         # eslint --max-warnings 0 + scripts/check-deps.ts
-pnpm test                         # unit tests (fakes only), 28 files / 341 tests
-pnpm test:int                     # integration: real PGlite; server suites need DATABASE_URL
-pnpm test:e2e                     # device app in Chromium (builds the bundle itself)
-pnpm test:android                 # the shell's Kotlin under Robolectric (Gradle, JVM) — ~90s
-pnpm exec tsx scripts/check-kotlin.ts   # Kotlin type-check gate; no pnpm alias
-pnpm eval:rag                     # retrieval recall/MRR floor (Part II §108)
-pnpm eval:agent                   # grounded/scoped/disclosed behavior (Part II §109)
+bun run typecheck                    # tsc -p tsconfig.json, zero errors required
+bun run lint                         # eslint --max-warnings 0 + scripts/check-deps.ts
+bun run test                         # unit tests (fakes only), 28 files / 341 tests
+bun run test:int                     # integration: real PGlite; server suites need DATABASE_URL
+bun run test:e2e                     # device app in Chromium (builds the bundle itself)
+bun run test:android                 # the shell's Kotlin under Robolectric (Gradle, JVM) — ~90s
+bun scripts/check-kotlin.ts   # Kotlin type-check gate; no script alias
+bun run eval:rag                     # retrieval recall/MRR floor (Part II §108)
+bun run eval:agent                   # grounded/scoped/disclosed behavior (Part II §109)
 
-pnpm dev:api                      # Agent API + fixture shipping upstream on :8787 (AUTH_MODE defaults to dev here only)
-pnpm dev:web                      # device app on :5173
-pnpm dev:gateway                  # service gateway
-pnpm build                        # = pnpm --filter @lap/web build → apps/web/dist
+bun run dev:api                      # Agent API + fixture shipping upstream on :8787 (AUTH_MODE defaults to dev here only)
+bun run dev:web                      # device app on :5173
+bun run dev:gateway                  # service gateway
+bun run build                        # = bun run build → apps/web/dist
 
-pnpm migrate                      # apply server migrations (needs DATABASE_URL) + parity guard
-pnpm migrate:check                # parity guard only, no database
-pnpm gen:migrations               # regenerate the mobile migration bundle
-pnpm gen:agents                   # regenerate the agent package bundle
-pnpm seed                         # seed data
+bun run migrate                      # apply server migrations (needs DATABASE_URL) + parity guard
+bun run migrate:check                # parity guard only, no database
+bun run gen:migrations               # regenerate the mobile migration bundle
+bun run gen:agents                   # regenerate the agent package bundle
+bun run seed                         # seed data
 ```
 
 Server-dependent suites **skip themselves** without `DATABASE_URL`, so the whole sweep runs on a
 laptop with nothing installed. To run everything:
 
 ```bash
-DATABASE_URL=postgres://user:pass@localhost:5432/agent pnpm migrate && pnpm qa
+DATABASE_URL=postgres://user:pass@localhost:5432/agent bun run migrate && bun run qa
 ```
 
 Copy `.env.example` for config; every knob (model runtime, embedding model/dim, timeouts, context
@@ -186,21 +186,21 @@ Each has enforcing code; violating one breaks a gate, not just a convention.
 
 - Every port ships a `Test<Port>` fake in `packages/agent-domain/testing/` (23 of them: `TestLLM`,
   `TestLocalAgentStore`, `TestPolicyEngine`, `TestRagService`, …) plus factories. Unit tests use
-  fakes only and live beside the code: `pnpm test` collects `packages/**`, `services/**`,
+  fakes only and live beside the code: `bun run test` collects `packages/**`, `services/**`,
   `infrastructure/**` and `apps/**` `*.test.ts` — the device app's platform layer and the shape
   catalogue are unit-tested too, not only the packages.
 - Integration tests in `tests/integration/` use a real ephemeral PGlite and, when `DATABASE_URL` is
   set, real Postgres + pgvector. They run serially (`pool: "forks"`, no file parallelism).
 - A new port is not done without (a) a production adapter, (b) a `Test*` fake, (c) unit tests
   through the fake.
-- RAG changes require `pnpm eval:rag` (recall@4 must hold a 75% floor over the golden set);
-  agent-behavior changes require `pnpm eval:agent` (8 scenarios covering grounding, provenance,
+- RAG changes require `bun run eval:rag` (recall@4 must hold a 75% floor over the golden set);
+  agent-behavior changes require `bun run eval:agent` (8 scenarios covering grounding, provenance,
   refusal, cross-turn context, authority order and the context budget — all must pass).
 
 ## Playbooks (Part IV — follow these, don't improvise)
 
 - **P-1 new agent type** → scaffold `agents/<name>/`, fill `agent.yaml` (no secrets), declare tools,
-  add `rag/rag.yaml` + knowledge, run `pnpm gen:agents`, prove with `eval:agent`.
+  add `rag/rag.yaml` + knowledge, run `bun run gen:agents`, prove with `eval:agent`.
 - **P-2 new tool** → `packages/tools/src/<domain>/<name>.ts` with `name`/`input`/`permission`/`run`;
   business facts go through `RemoteAgentStore.fetchBusinessData` with `withTimeout` and
   `freshness: "live"` provenance; add the permission to the agent's policy pack; register it; test
@@ -211,7 +211,7 @@ Each has enforcing code; violating one breaks a gate, not just a convention.
   bootstrap, define the conflict policy.
 - **P-4 new migration** → next-numbered `NNNN_<change>.sql` in `infrastructure/postgres/migrations/`,
   mirrored in `infrastructure/pglite/migrations/` if synced; vector columns use `EMBEDDING_DIM`,
-  never a literal `384`; run `pnpm migrate` (or `migrate:check`) and `pnpm gen:migrations`.
+  never a literal `384`; run `bun run migrate` (or `migrate:check`) and `bun run gen:migrations`.
 - **P-5 new model/speech runtime** → implement the port, select it in `pickModel`/the speech factory
   via config, keep the timeout + fallback, validate the 2 GB footprint.
 - **P-6 new channel** → adapter in `packages/channels/`, sharing the same runtime and conversation.
@@ -220,10 +220,10 @@ Each has enforcing code; violating one breaks a gate, not just a convention.
 ## Generated files — never hand-edit
 
 - `packages/local-store/src/migrations.generated.ts` ← `infrastructure/pglite/migrations/*.sql`
-  (`pnpm gen:migrations`)
-- `packages/agent-core/src/agents.generated.ts` ← `agents/*` (`pnpm gen:agents`)
+  (`bun run gen:migrations`)
+- `packages/agent-core/src/agents.generated.ts` ← `agents/*` (`bun run gen:agents`)
 
-Both are committed, and CI (plus the first two `pnpm qa` gates) fails if they drift from their
+Both are committed, and CI (plus the first two `bun run qa` gates) fails if they drift from their
 sources. Regenerate in the same commit as the source change.
 
 ## Known state and traps
@@ -249,7 +249,7 @@ sources. Regenerate in the same commit as the source change.
 - Web Speech does not exist in the Android WebView; `android.speech` is bridged instead.
 - **Authentication has no default mode.** `agent-api` and the gateway exit at startup unless
   `AUTH_MODE` is `oidc`, `appwithai` (ADR-0015) or `dev`, and `dev` (self-asserted `x-tenant-id`) is refused when
-  `NODE_ENV=production`. `pnpm dev:*` set `AUTH_MODE=dev` for you; nothing else does. Server tests
+  `NODE_ENV=production`. `bun run dev:*` set `AUTH_MODE=dev` for you; nothing else does. Server tests
   pass `DevHeaderAuthenticator` or `TestAuthenticator`, or a `TestIssuer` for real JWT paths.
   **Devices never call Electric** (ADR-0011): `ProxiedShapeTransport` requests a shape *by name*
   from `GET /api/v1/shapes/:name`, and `ShapeProxy` builds the predicate from the verified tenant,
@@ -267,19 +267,19 @@ sources. Regenerate in the same commit as the source change.
 - **Edge limits**: `CORS_ALLOWED_ORIGINS` (allowlist; `*` only with `AUTH_MODE=dev`) and per-identity
   token buckets (`RATE_LIMIT_*`) are in-process and per instance; a shared limiter belongs at the edge.
 - **Android sign-in and device key code are not device-verified** (ADR-0012, ADR-0013). Robolectric
-  runs them against JCE stand-ins because it has no `AndroidKeyStore`. `pnpm qa`'s *android kotlin*
+  runs them against JCE stand-ins because it has no `AndroidKeyStore`. `bun run qa`'s *android kotlin*
   gate reports ok when the compiler jars are absent (it prints "skipped"): a green gate is not proof
   `MainActivity.kt` compiles. Set `KOTLIN_COMPILER_HOME` to a directory with the jars to make it run.
-- **Never run two `pnpm qa` sweeps at once.** The Robolectric gate shares one Gradle build directory
+- **Never run two `bun run qa` sweeps at once.** The Robolectric gate shares one Gradle build directory
   (`apps/android/jvm-test/build`), and concurrent runs fail each other with a spurious
   `compileTestKotlin` error that looks like a real regression.
 
 ## Definition of Done (§0.2)
 
 Zero TypeScript errors, zero lint warnings, layering intact, generated bundles current, migrations
-in parity, `pnpm test` green with new behavior covered, every new port has adapter + fake + tests,
+in parity, `bun run test` green with new behavior covered, every new port has adapter + fake + tests,
 every external call path has a timeout/typed error/fallback, no hard-coded embedding dimension, and
-public behavior changes reflected back into the spec and/or a new ADR. In practice: **`pnpm qa`
+public behavior changes reflected back into the spec and/or a new ADR. In practice: **`bun run qa`
 passes** (13 gates). Do not report a task finished otherwise.
 
 Baseline: all 13 gates pass on a clean checkout with no `DATABASE_URL` — if a gate is red before

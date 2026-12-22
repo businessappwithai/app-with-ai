@@ -284,9 +284,10 @@ describe("the compose overlay", () => {
 });
 
 describe("run-mobile.ts", () => {
-  it("says which tool is missing, and asks for no token", () => {
-    expect(RUN_MOBILE_SOURCE).toContain('tool("node", 20)');
-    expect(RUN_MOBILE_SOURCE).toContain('tool("pnpm")');
+  it("builds and serves on Bun alone, and asks for no token", () => {
+    expect(RUN_MOBILE_SOURCE).toContain('run("bun", ["install"], BUILD)');
+    expect(RUN_MOBILE_SOURCE).toContain('spawn("bun", ["services/agent-api/src/main.ts"]');
+    expect(RUN_MOBILE_SOURCE).not.toMatch(/"node"|pnpm|npm/);
     expect(RUN_MOBILE_SOURCE).not.toMatch(/GIT_TOKEN|extraHeader|x-access-token/);
   });
 

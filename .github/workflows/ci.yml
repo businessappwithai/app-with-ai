@@ -279,7 +279,7 @@ jobs:
           expected=$(printf '%s\n' ./.appwithai.json ./README.md ./backend/.env ./backend/.env.example \
             ./backend/package.json ./backend/run-app.sh \
             ./backend/src/modules/audit/immudb.service.ts ./docker-start.sh \
-            ./frontend/package.json ./package.json | sort)
+            ./frontend/package.json ./package.json ./tests/package.json | sort)
           if [ "$changed" != "$expected" ]; then
             echo "::error::The overlay's footprint changed. Expected:"; echo "$expected"
             exit 1
@@ -479,26 +479,21 @@ jobs:
           --health-cmd pg_isready --health-interval 10s --health-timeout 5s --health-retries 5
     steps:
       - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
+      - uses: oven-sh/setup-bun@v2
         with:
-          package_json_file: mobile/package.json
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 20
-          cache: pnpm
-          cache-dependency-path: mobile/pnpm-lock.yaml
+          bun-version: ${{ env.BUN_VERSION }}
 
-      - run: pnpm install --frozen-lockfile
+      - run: bun install --frozen-lockfile
 
       # Generated artefacts must match their sources, or the device ships something the
       # repository does not describe.
       - name: Check generated bundles are current
         run: |
-          pnpm exec tsx scripts/gen-mobile-migrations.ts --check
-          pnpm exec tsx scripts/gen-agent-packages.ts --check
+          bun scripts/gen-mobile-migrations.ts --check
+          bun scripts/gen-agent-packages.ts --check
 
-      - run: pnpm typecheck
-      - run: pnpm lint                     # includes scripts/check-deps.ts (§0.5)
+      - run: bun run typecheck
+      - run: bun run lint                     # includes scripts/check-deps.ts (§0.5)
 
       # Type resolution against the real Android framework. Everything here comes from Maven
       # Central, so the job needs nothing from Google's Maven — which is the whole reason
@@ -529,7 +524,7 @@ jobs:
           fetch $base/org/robolectric/android-all/15-robolectric-13954326/android-all-15-robolectric-13954326.jar
 
       - name: Type-check the Android shell
-        run: pnpm exec tsx scripts/check-kotlin.ts
+        run: bun scripts/check-kotlin.ts
 
       # Executes the shell's Kotlin under Robolectric. Everything it needs comes from Maven
       # Central; the APK build (Android Gradle Plugin) still does not.
@@ -542,30 +537,30 @@ jobs:
           key: gradle-${{ hashFiles('mobile/apps/android/jvm-test/build.gradle.kts') }}
 
       - name: Android behavior tests (Robolectric)
-        run: pnpm test:android
+        run: bun run test:android
 
       - name: Migration parity (I-2)
-        run: pnpm migrate
+        run: bun run migrate
         env:
           DATABASE_URL: postgres://postgres:pass@localhost:5432/agent
 
-      - run: pnpm test                     # unit tests, fakes only
-      - run: pnpm test:int                 # real PGlite + pgvector
+      - run: bun run test                     # unit tests, fakes only
+      - run: bun run test:int                 # real PGlite + pgvector
         env:
           DATABASE_URL: postgres://postgres:pass@localhost:5432/agent
 
       # Behavior gates (Part II §108–109). A retrieval or grounding regression fails here rather
       # than in front of a user.
-      - run: pnpm eval:rag
-      - run: pnpm eval:agent
+      - run: bun run eval:rag
+      - run: bun run eval:agent
 
       - name: Build the device app
-        run: pnpm --filter @lap/web build
+        run: bun run build
 
       - name: Install the browser for the end-to-end suite
-        run: pnpm exec playwright install --with-deps chromium
+        run: bunx --bun playwright install --with-deps chromium
 
-      - run: pnpm test:e2e
+      - run: bun run test:e2e
 
       - name: Upload end-to-end artifacts
         if: always()
@@ -700,13 +695,6 @@ jobs:
       # The phone app every application ships with: built from the project's own
       # copy by the launcher ./start.sh uses, then signed in to with the
       # application's own account.
-      - uses: pnpm/action-setup@v4
-        with:
-          package_json_file: mobile/package.json
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "22"
-
       - name: Build the phone app and sign in through it
         working-directory: ${{ env.APP_DIR }}
         run: |
@@ -735,9 +723,8 @@ jobs:
       # so a crash cannot take the rest down. `bun test` runs all fifty-one
       # files together in one parallel process, which breaks both properties —
       # a delete asserted by one suite rolls back because another is holding a
-      # reference to the row, and the failure moves around between runs. Running
-      # it the documented way is also the last thing that needed Bun here: the
-      # suites are `node:test`.
+      # reference to the row, and the failure moves around between runs. The runner is Bun's, and gives
+      # each file a `bun test` process of its own.
       #
       # --no-server: the step above already started the backend and is watching
       # it, so the runner attaches rather than starting a second one.
@@ -746,7 +733,7 @@ jobs:
         env:
           E2E_BASE_URL: http://127.0.0.1:${{ env.BACKEND_PORT }}
           E2E_ORIGIN: http://localhost:${{ env.FRONTEND_PORT }}
-        run: node run.ts --no-server
+        run: bun run.ts --no-server
 
       - name: The application's own logs, whatever happened
         if: always()

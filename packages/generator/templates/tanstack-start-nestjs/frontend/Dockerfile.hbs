@@ -1,15 +1,5 @@
-# The build stage runs on real Node, with bun copied in for the install.
-#
-# `oven/bun` has no Node: `vinxi build` (a `#!/usr/bin/env node` script) ran on
-# Bun there, which ignores NODE_OPTIONS=--max-old-space-size and climbed past
-# 10 GB bundling Monaco and the GoRules editor. Docker Desktop's default VM is
-# smaller than that, so the build died with "cannot allocate memory" — and,
-# before that, with the client bundle half-written and the SSR build failing on
-# the missing `.vite/manifest.json`. On Node the same build peaks far lower and
-# the heap is a limit we can set. The runtime stage below stays on Bun.
-FROM oven/bun:1.5.0-alpine AS bun
-FROM node:22-alpine AS builder
-COPY --from=bun /usr/local/bin/bun /usr/local/bin/bun
+# Everything here runs on Bun 1.5.0: the install, the bundler and the server.
+FROM oven/bun:1.5.0-alpine AS builder
 
 WORKDIR /app
 
@@ -50,10 +40,12 @@ ENV VITE_API_URL=${VITE_API_URL}
 ENV VITE_APP_URL=${VITE_APP_URL}
 ENV VITE_ELECTRIC_PROXY_URL=${VITE_ELECTRIC_PROXY_URL}
 
-# Raise this if the build reports "heap out of memory"; lower it on a small
-# Docker VM. Docker Desktop: Settings > Resources > Memory.
-ARG BUILD_HEAP_MB=8192
-RUN NODE_OPTIONS=--max-old-space-size=${BUILD_HEAP_MB} node ./node_modules/.bin/vinxi build
+# How much memory the bundler may take the machine to have, in MB. Bun has no
+# --max-old-space-size: told nothing, it lets its heap grow with the machine and
+# passes 10 GB bundling Monaco and the GoRules editor; told 4096 the whole build
+# peaks near 7 GB. Docker Desktop: Settings > Resources > Memory.
+ARG BUILD_HEAP_MB=4096
+RUN BUN_JSC_forceRAMSize=$((BUILD_HEAP_MB * 1048576)) bun --bun vinxi build
 
 # Prune to production dependencies *here* rather than re-installing in the
 # runtime stage, and for the same reason as above: the runtime stage carries no

@@ -7,7 +7,7 @@ The Kotlin shell that hosts the device app (Part II §58–60).
 Kotlin owns the things the JS side cannot reach: lifecycle, permissions, audio routing, telecom,
 and the native model/speech runtimes. It owns **no agent logic**. The Agent Runtime, PGlite,
 context assembly, memory, RAG and Electric sync all run inside the WebView payload — the same
-bundle that `pnpm test:e2e` exercises in a real browser. That is deliberate: the code path proved
+bundle that `bun run test:e2e` exercises in a real browser. That is deliberate: the code path proved
 by the end-to-end suite is the code path that ships.
 
 ```
@@ -26,8 +26,8 @@ AgentCallScreeningService .... identifies an incoming caller (Part II §137)
 The APK embeds the web bundle, so build that first:
 
 ```bash
-pnpm install
-pnpm --filter @lap/web build          # produces apps/web/dist
+bun install
+bun run build          # produces apps/web/dist
 cd apps/android
 LAP_AGENT_CONFIG='{"AGENT_API_URL":"https://agent-api.internal", ...}' \
   ./gradlew assembleRelease
@@ -46,7 +46,7 @@ generate it, or build with a local `gradle`.
 >
 > Its Kotlin *is* type-checked on every CI run against the real Android 15 framework, and
 > `AgentBridge`, `PlatformSpeechRecognizer` and `CallerContext` are **executed** under Robolectric
-> (`jvm-test/`, 13 tests, run by `pnpm test:android`) — so the probes, the JSON that reaches the
+> (`jvm-test/`, 13 tests, run by `bun run test:android`) — so the probes, the JSON that reaches the
 > WebView, the error translation and the caller hand-over are behavior that has run, not code that
 > has been read. The rest of this note still stands:
 > (`scripts/check-kotlin.ts`, using Robolectric's `android-all` from Maven Central), so a wrong

@@ -6,14 +6,14 @@
   "type": "module",
   "scripts": {
     "dev": "HOST=127.0.0.1 bun --bun vinxi dev --port {{config.frontendPort}}",
-    "build": "NODE_OPTIONS=--max-old-space-size=8192 vinxi build",
+    "build": "BUN_JSC_forceRAMSize=4294967296 bun --bun vinxi build",
     "start": "PORT={{config.frontendPort}} bun --bun vinxi start",
     "routes:generate": "bun --bun tsr generate",
     "pretype-check": "bun run routes:generate",
     "type-check": "bun check",
-    "test": "vitest run",
-    "test:watch": "vitest",
-    "test:cov": "vitest run --coverage"
+    "test": "bun --bun vitest run",
+    "test:watch": "bun --bun vitest",
+    "test:cov": "bun --bun vitest run --coverage"
   },
   "dependencies": {
     "@tanstack/react-router": "1.97.1",
@@ -93,7 +93,6 @@
     "jsdom": "^24.0.0"
   },
   "engines": {
-    "node": ">=18.0.0",
     "bun": ">=1.5.0"
   }
 }

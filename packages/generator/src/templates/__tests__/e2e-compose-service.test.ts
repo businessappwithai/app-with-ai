@@ -70,9 +70,9 @@ describe("the reporting suites are registered", () => {
     expect(e2e).toContain("e2e-ui:");
     expect(e2e).toContain("dockerfile: Dockerfile.ui");
     const ui = readFileSync(join(TEMPLATES, "tests/Dockerfile.ui.hbs"), "utf8");
-    // The Playwright image is glibc; an Alpine bun copied into it exits 127.
-    expect(ui).toMatch(/^FROM oven\/bun:1\.5\.0 AS bun$/m);
-    expect(ui).not.toMatch(/^FROM oven\/bun:[^ ]*alpine/m);
+    // Playwright's Chromium needs glibc, which the Alpine image has not.
+    expect([...ui.matchAll(/^FROM (.+)$/gm)].map((m) => m[1])).toEqual(["oven/bun:1.5.0"]);
+    expect(ui).toContain("playwright install --with-deps chromium");
   });
 
   it("ships the reporting harness module and the tests Dockerfile", () => {

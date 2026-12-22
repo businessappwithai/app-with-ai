@@ -25,6 +25,21 @@ export interface ReportRows {
 /** The largest page the REST route serves. */
 export const REPORT_DATA_MAX_PAGE_SIZE = 1000;
 
+/**
+ * How one page of a query is read. A query with a LIMIT of its own ("the ten largest accounts")
+ * cannot take a second one, so it runs as written and `cut` takes the page out of its rows;
+ * without that, every page held every row.
+ */
+export function pageOf(
+  sql: string,
+  page: number,
+  pageSize: number
+): { sql: string; cut: <T>(rows: T[]) => T[] } {
+  const start = page * pageSize;
+  if (/\bLIMIT\s+\d+/i.test(sql)) return { sql, cut: (rows) => rows.slice(start, start + pageSize) };
+  return { sql: `${sql} LIMIT ${pageSize} OFFSET ${start}`, cut: (rows) => rows };
+}
+
 export async function reportRows(
   call: ServiceCall,
   reportId: string,
@@ -86,10 +101,12 @@ export async function reportRows(
     // The count failed; the rows are still worth returning.
   }
 
-  let querySql = cleanSql;
-  if (!/\bLIMIT\s+\d+/i.test(querySql)) {
-    querySql = `${querySql} LIMIT ${pageSize} OFFSET ${page * pageSize}`;
-  }
-  const { rows } = await kyselySql.raw(querySql).execute(connection);
-  return { rows: rows as Record<string, unknown>[], totalRows, pageIndex: page, pageSize };
+  const paged = pageOf(cleanSql, page, pageSize);
+  const { rows } = await kyselySql.raw(paged.sql).execute(connection);
+  return {
+    rows: paged.cut(rows as Record<string, unknown>[]),
+    totalRows,
+    pageIndex: page,
+    pageSize,
+  };
 }

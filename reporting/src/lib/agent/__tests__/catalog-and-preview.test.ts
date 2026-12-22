@@ -8,7 +8,7 @@
 
 import { describe, expect, test } from "bun:test";
 import { searchableKinds, searchCatalog } from "@/lib/services/catalog";
-import { reportRows } from "@/lib/services/report-data";
+import { pageOf, reportRows } from "@/lib/services/report-data";
 import { REPORT_PREVIEW_MAX_ROWS } from "../capabilities/reports";
 import { baseInputSchema, type JsonSchema } from "../json-schema";
 import { toolNameOf } from "@/lib/mcp/protocol";
@@ -63,6 +63,22 @@ describe("report.preview", () => {
     await expect(
       reportRows({ actor: nlQueryUser }, "any-report", { page: 0, pageSize: 20 })
     ).rejects.toMatchObject({ code: "FORBIDDEN" });
+  });
+});
+
+describe("a page of a report", () => {
+  test("is asked of the database when the query has no LIMIT", () => {
+    const page = pageOf("SELECT name FROM a", 2, 5);
+    expect(page.sql).toBe("SELECT name FROM a LIMIT 5 OFFSET 10");
+    expect(page.cut([1, 2])).toEqual([1, 2]);
+  });
+
+  test("is cut from the rows when the query has one, so page two is not page one again", () => {
+    const sql = "SELECT name FROM a ORDER BY revenue DESC LIMIT 10";
+    const ten = Array.from({ length: 10 }, (_, i) => i);
+    expect(pageOf(sql, 0, 4).sql).toBe(sql);
+    expect(pageOf(sql, 0, 4).cut(ten)).toEqual([0, 1, 2, 3]);
+    expect(pageOf(sql, 2, 4).cut(ten)).toEqual([8, 9]);
   });
 });
 

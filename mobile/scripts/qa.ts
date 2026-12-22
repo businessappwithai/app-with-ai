@@ -21,12 +21,12 @@ const GATES: Gate[] = [
   {
     name: "generated bundles",
     requirement: "committed bundles match their sources",
-    command: "tsx", args: ["scripts/gen-mobile-migrations.ts", "--check"],
+    command: "bun", args: ["scripts/gen-mobile-migrations.ts", "--check"],
   },
   {
     name: "generated agent packages",
     requirement: "agents/* and the shipped bundle agree",
-    command: "tsx", args: ["scripts/gen-agent-packages.ts", "--check"],
+    command: "bun", args: ["scripts/gen-agent-packages.ts", "--check"],
   },
   {
     name: "typecheck",
@@ -41,22 +41,22 @@ const GATES: Gate[] = [
   {
     name: "layering",
     requirement: "§0.5 — dependencies point inward; no SDK leaks (I-1)",
-    command: "tsx", args: ["scripts/check-deps.ts"],
+    command: "bun", args: ["scripts/check-deps.ts"],
   },
   {
     name: "migration parity",
     requirement: "I-2 — every synced table exists on both sides",
-    command: "tsx", args: ["scripts/migrate.ts", "--check-only"],
+    command: "bun", args: ["scripts/migrate.ts", "--check-only"],
   },
   {
     name: "android kotlin",
     requirement: "the shell type-checks against the Android framework (SDK needed for resources)",
-    command: "tsx", args: ["scripts/check-kotlin.ts"],
+    command: "bun", args: ["scripts/check-kotlin.ts"],
   },
   {
     name: "android behavior",
     requirement: "the shell's Kotlin runs under Robolectric, not just compiles",
-    command: "tsx", args: ["scripts/check-android-tests.ts"], slow: true,
+    command: "bun", args: ["scripts/check-android-tests.ts"], slow: true,
   },
   {
     name: "unit tests",
@@ -71,17 +71,17 @@ const GATES: Gate[] = [
   {
     name: "rag eval",
     requirement: "Part II §108 — retrieval above its floor",
-    command: "tsx", args: ["tests/eval/rag-eval.ts"],
+    command: "bun", args: ["tests/eval/rag-eval.ts"],
   },
   {
     name: "agent eval",
     requirement: "Part II §109 — grounded, scoped, disclosed behavior",
-    command: "tsx", args: ["tests/eval/agent-eval.ts"],
+    command: "bun", args: ["tests/eval/agent-eval.ts"],
   },
   {
     name: "device app end-to-end",
     requirement: "the app works in a real browser, including voice",
-    command: "tsx", args: ["tests/e2e/run-e2e.ts"], slow: true,
+    command: "bun", args: ["tests/e2e/run-e2e.ts"], slow: true,
   },
 ];
 
@@ -95,7 +95,9 @@ interface GateResult {
 function run(gate: Gate): Promise<GateResult> {
   return new Promise((resolve) => {
     const started = Date.now();
-    const child = spawn("pnpm", ["exec", gate.command, ...gate.args], {
+    // `--bun`: a package's own command runs on Bun, not on the Node its first line names.
+    const args = gate.command === "bun" ? gate.args : ["--bun", gate.command, ...gate.args];
+    const child = spawn("bun", args, {
       stdio: ["ignore", "pipe", "pipe"],
     });
 

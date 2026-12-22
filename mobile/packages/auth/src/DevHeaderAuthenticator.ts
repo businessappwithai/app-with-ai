@@ -8,7 +8,7 @@ const EMAIL = /^[^\s@]{1,64}@[^\s@]{1,190}$/;
 
 /**
  * Local development only: trusts a UUID in `x-tenant-id`. This is exactly the self-asserted
- * identity ADR-0010 replaces, kept so the fixtures, the e2e suite and `pnpm dev:*` need no identity
+ * identity ADR-0010 replaces, kept so the fixtures, the e2e suite and `bun run dev:*` need no identity
  * provider. `createAuthenticator` refuses to build it when NODE_ENV=production.
  */
 export class DevHeaderAuthenticator implements Authenticator {

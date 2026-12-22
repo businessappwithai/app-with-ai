@@ -1,9 +1,13 @@
 #!/usr/bin/env bash
-# Stop {{project.name}}: the API, the web front end and the phone app that ./start.sh started.
+# Stop {{project.name}} and the applications ./start.sh started beside it.
 #
-# It stops only the processes named in .app.pids, each with everything it spawned
-# (start.sh runs each server in a process group of its own). Anything else on
-# ports {{project.backendPort}} and {{project.frontendPort}} is reported, never killed.
+#   ./stop.sh               stop the local processes and the containers; every database is kept
+#   ./stop.sh --volumes     the same, and delete the containers' database (asks first)
+#
+# Of the local processes it stops only those named in .app.pids, each with everything it
+# spawned (start.sh runs each server in a process group of its own). Anything else on
+# ports {{project.backendPort}} and {{project.frontendPort}} is reported, never killed. Of the containers it stops only
+# this project's (`docker compose down`).
 set -uo pipefail
 
 cd "$(dirname "$0")"
@@ -13,26 +17,53 @@ PIDS=".app.pids"
 log() { echo "[$NAME] $*"; }
 alive() { [ -n "${1:-}" ] && kill -0 "$1" 2>/dev/null; }
 
-if [ ! -f "$PIDS" ]; then
-  log "not running (no $PIDS)."
-else
-  read -r backend_pid frontend_pid mobile_pid < "$PIDS" || true
-  for pid in ${backend_pid:-} ${frontend_pid:-} ${mobile_pid:-}; do
+volumes=
+case "${1:-}" in
+  "") ;;
+  --docker) ;; # accepted beside ./start.sh --docker; the containers are stopped either way
+  --volumes)
+    printf '[%s] This deletes the database in Docker: every record and every report. Type yes to go on: ' "$NAME"
+    read -r answer || answer=
+    [ "$answer" = yes ] || { log "nothing was changed."; exit 1; }
+    volumes=--volumes
+    ;;
+  *) echo "[$NAME] unknown option $1 — use ./stop.sh, or ./stop.sh --volumes." >&2; exit 1 ;;
+esac
+
+stopped=
+if [ -f "$PIDS" ]; then
+  pids=()
+  for word in $(cat "$PIDS"); do
+    case "$word" in *[!0-9]*) ;; *) pids+=("$word") ;; esac
+  done
+  for pid in ${pids[@]+"${pids[@]}"}; do
     # The negative id signals the whole process group; fall back to the process alone.
     kill -TERM -- "-$pid" 2>/dev/null || kill -TERM "$pid" 2>/dev/null || true
   done
   for _ in $(seq 1 15); do
-    alive "${backend_pid:-}" || alive "${frontend_pid:-}" || alive "${mobile_pid:-}" || break
+    running=
+    for pid in ${pids[@]+"${pids[@]}"}; do alive "$pid" && running=1; done
+    [ -n "$running" ] || break
     sleep 1
   done
-  for pid in ${backend_pid:-} ${frontend_pid:-} ${mobile_pid:-}; do
+  for pid in ${pids[@]+"${pids[@]}"}; do
     if alive "$pid"; then
       kill -KILL -- "-$pid" 2>/dev/null || kill -KILL "$pid" 2>/dev/null || true
     fi
   done
   rm -f "$PIDS"
-  log "stopped."
+  stopped=1
+  log "stopped the local processes."
 fi
+
+if command -v docker >/dev/null 2>&1 && [ -n "$(docker compose ps -aq 2>/dev/null)$volumes" ]; then
+  # shellcheck disable=SC2086
+  if docker compose --profile "*" down $volumes; then
+    stopped=1
+    log "stopped the containers.${volumes:+ Their database is deleted.}"
+  fi
+fi
+[ -n "$stopped" ] || log "not running."
 
 for port in {{project.backendPort}} {{project.frontendPort}}; do
   if curl -s -o /dev/null --max-time 2 "http://127.0.0.1:$port/"; then

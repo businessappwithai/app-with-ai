@@ -7824,6 +7824,541 @@ var DEFAULT_BACKEND_PORT = 4001;
 init_memory_fs();
 init_node_path();
 
+// packages/generator/src/generators/project-readme.ts
+var OPEN = `<!-- servers -->
+`;
+var CLOSE = `<!-- /servers -->
+`;
+var SERVERS = (text) => `${OPEN}${text}${CLOSE}`;
+var stripServerSections = (readme) => readme.replace(/<!-- servers -->\n[\s\S]*?<!-- \/servers -->\n/g, "");
+var table = (head, rows) => [head, head.map(() => "---"), ...rows.filter((row) => row !== false)].map((row) => `| ${row.join(" | ")} |`).join(`
+`);
+function renderProjectReadme(options) {
+  const { name, backendPort, frontendPort, chat, mobile, tests } = options;
+  const pack = options.reportingPack;
+  const database = name.toLowerCase().replace(/[^a-z0-9]+/g, "_");
+  const app = `http://localhost:${frontendPort}`;
+  const reports = chat ? "http://localhost:4080/report/" : "http://localhost:3100";
+  const appPassword = pack?.access.appPassword ?? "admin123";
+  const reportPassword = pack?.access.reportPassword ?? "admin";
+  const count = 1 + (pack ? 1 : 0) + (chat ? 1 : 0) + (mobile ? 1 : 0);
+  const applications = [
+    "one application",
+    "two applications",
+    "three applications",
+    "four applications"
+  ][count - 1];
+  const overview = `# ${name}
+
+${options.description}
+
+${SERVERS(`This project holds ${applications}, built from one model of your business:
+
+${table(["Application", "What it is for", "Where it is", "Its folder"], [
+    [
+      `**${name}**`,
+      "The business application: dashboard, lists, forms, rules, workflows, administration",
+      app,
+      "`backend/`, `frontend/`"
+    ],
+    !!pack && [
+      "**Enterprise Reporting**",
+      "Reports, charts and dashboards over the application's data",
+      reports,
+      "`reporting/`"
+    ],
+    chat && [
+      "**Chat assistant**",
+      "Ask for records and reports in plain words and work on them inside the conversation",
+      "http://localhost:4080/chat/",
+      "`assistant/`"
+    ],
+    mobile && [
+      "**Phone app**",
+      "Look up records and press their action buttons on the go",
+      "http://localhost:4090",
+      "`mobile/`"
+    ]
+  ])}
+
+## Contents
+
+1. [Start and stop everything](#start-and-stop-everything)
+2. [Sign in](#sign-in)
+3. [Start and stop one application](#start-and-stop-one-application)
+4. [Configure](#configure)
+5. [Before other people use it](#before-other-people-use-it)
+6. [When something does not work](#when-something-does-not-work)
+7. [Working on the code](#working-on-the-code)
+
+## Start and stop everything
+
+There are two ways to run it. Docker is the easier one; choose the other to change the code.
+
+### With Docker
+
+You need Docker with Compose 2.17 or later, 8 GB of memory for Docker (more is faster), about 20 GB of
+free disk, and an internet connection for the first build.
+
+\`\`\`bash
+./start.sh --docker
+\`\`\`
+
+It builds the images one at a time, starts everything in the background and prints the addresses. The
+first start takes a while (often 15 to 30 minutes, depending on the machine and the connection); later
+ones reuse the images.${pack ? ` The reporting application is empty until its loader has finished, a few minutes
+after the application answers.` : ""}
+
+The same thing in plain Docker commands, which builds the images together and so needs more memory:
+
+\`\`\`bash
+docker compose up --build -d
+\`\`\`
+
+Stop it. The data is kept:
+
+\`\`\`bash
+./stop.sh
+\`\`\`
+
+Stop it and delete the database, to begin again from nothing. It asks first:
+
+\`\`\`bash
+./stop.sh --volumes
+\`\`\`
+
+See what is running, and read the logs:
+
+\`\`\`bash
+docker compose ps
+\`\`\`
+
+\`\`\`bash
+docker compose logs -f
+\`\`\`
+
+If your unzip program did not keep the scripts executable, run \`chmod +x start.sh stop.sh\` once. On
+Windows, use WSL or the plain Docker commands.
+
+### Without Docker
+
+Everything runs on **Bun 1.5.0**, and on no other version; Node, npm and pnpm are not used. You also need
+PostgreSQL 14 or later with the \`pgvector\` extension available${chat ? `, and git for the chat assistant's first
+build` : ""}. To install that Bun:
+
+\`\`\`bash
+curl -fsSL https://bun.sh/install | bash -s bun-v1.5.0
+\`\`\`
+
+1. Create a database, and put its address in \`backend/.env\` as \`DATABASE_URL\`:
+
+   \`\`\`bash
+   createdb ${database}
+   \`\`\`
+
+   \`\`\`
+   DATABASE_URL=postgresql://<user>:<password>@localhost:5432/${database}
+   \`\`\`
+${pack ? `
+   The user must be allowed to create databases: the reporting platform keeps its own beside this one.
+` : ""}
+2. Start everything:
+
+   \`\`\`bash
+   ./start.sh
+   \`\`\`
+
+   It installs what is missing, creates the tables and sample data, starts the application and waits for
+   it, then builds and starts the others one after another. The first start takes several minutes.
+
+3. Stop everything it started:
+
+   \`\`\`bash
+   ./stop.sh
+   \`\`\`
+
+Do not run both ways at once: they use the same ports.
+
+### Compiled into single executables
+
+\`bun build --compile\` turns a server into one executable file that carries Bun and all of its code and
+dependencies. ${pack ? "The application and the reporting platform" : "The application"} can run that way. To compile what is not compiled yet and
+start it, with everything else as above:
+
+\`\`\`bash
+./start.sh --compiled
+\`\`\`
+
+To only compile:
+
+\`\`\`bash
+bun compile.ts
+\`\`\`
+
+\`bun compile.ts app\`${pack ? " and `bun compile.ts reporting` do one of them" : " does the same"}. Each executable is about 200 MB, and is started
+from the folder that holds its settings and static files:
+
+${table(["Executable", "What it is", "How to start it by hand"], [
+    ["`bin/app-api`", "The application's API", "`cd backend && ../bin/app-api`"],
+    [
+      "`bin/app-web`",
+      "The application's web front end",
+      `\`cd frontend && PORT=${frontendPort} BACKEND_URL=http://127.0.0.1:${backendPort} ../bin/app-web\``
+    ],
+    !!pack && [
+      "`bin/reporting`",
+      "The reporting platform",
+      "`bun reporting/run-reporting.ts --compiled`, which gives it its settings"
+    ]
+  ])}
+
+What to know before you ship one:
+
+- It runs on the kind of machine that compiled it: compile on Linux x64 for a Linux x64 server.
+- It is not the whole project. Copy \`backend/.env\`, \`backend/src/common/logging/log-spec.json\`,
+  \`model/\`, \`definition/\` and \`frontend/.output/public/\` beside it, in the same folders${pack ? ", and\n  `reporting/.build/dist/client/` and `reporting/.build/public/` for the reporting platform" : ""}.
+- It does not create the tables. Run \`cd backend && bun run migrate\` first, and after each new version.
+- It always runs in production mode, so set the secrets listed under
+  [Before other people use it](#before-other-people-use-it).
+
+The API alone, as the plain Bun command that \`compile.ts\` runs:
+
+\`\`\`bash
+cd backend && bun build --compile src/main.ts --outfile=../bin/app-api \\
+  --external @nestjs/microservices --external @nestjs/platform-express \\
+  --external @nestjs/websockets/socket-module --external @fastify/view
+\`\`\`
+
+## Sign in
+
+${table(["Application", "E-mail", "Password"], [
+    [
+      `${name}${mobile ? ", the phone app" : ""}${chat ? " and the chat assistant" : ""}`,
+      "`admin@admin.com`",
+      `\`${appPassword}\``
+    ],
+    !!pack && ["Enterprise Reporting", "`admin@admin.com`", `\`${reportPassword}\``]
+  ])}
+
+${pack ? `The reporting application has its own accounts: its password does not work in the application, nor the
+other way round. ${chat || mobile ? `${chat && mobile ? "The chat assistant and the phone app" : chat ? "The chat assistant" : "The phone app"} opens reports for you without a second sign-in.` : ""}` : ""}
+
+There is also one account for each role in the model${pack ? `, listed in \`reporting/README.md\`` : ""}. The application's sign-in page
+lists them while \`password_list.txt\` is in this folder.
+
+## Start and stop one application
+
+Leave one out when you start everything, with either way of running it:
+
+\`\`\`bash
+${[pack && "REPORTING=off", chat && "CHAT=off", mobile && "MOBILE=off"].filter(Boolean).join(" ") || "./start.sh"}${pack || chat || mobile ? " ./start.sh --docker" : ""}
+\`\`\`
+
+With Docker, one application is one or two services:
+
+${table(["Application", "Services", "Start", "Stop"], [
+    [
+      `**${name}**`,
+      "`backend`, `frontend` (with `postgres`, `electric`)",
+      "`docker compose up -d backend frontend`",
+      "`docker compose stop frontend backend`"
+    ],
+    !!pack && [
+      "**Enterprise Reporting**",
+      "`report`, `report-seeder` (loads the reports, then exits)",
+      "`docker compose up -d report report-seeder`",
+      "`docker compose stop report`"
+    ],
+    chat && [
+      "**Chat assistant**",
+      "`assistant`, `gateway`",
+      "`docker compose up -d assistant gateway`",
+      "`docker compose stop gateway assistant`"
+    ],
+    mobile && [
+      "**Phone app**",
+      "`mobile`, `mobile-api`",
+      "`docker compose up -d mobile`",
+      "`docker compose stop mobile mobile-api`"
+    ]
+  ])}
+
+After changing \`.env\`, run the start command again: Compose restarts only what changed. After changing
+code, add \`--build\`. One service's log: \`docker compose logs -f <service>\`.
+
+Without Docker, each runs in its own terminal and stops with Ctrl+C. The application has to be running
+for the others to be of use:
+
+${table(["Application", "Start", "Log, when `./start.sh` started it"], [
+    [
+      `**${name}**`,
+      `\`${[pack && "REPORTING=off", chat && "CHAT=off", mobile && "MOBILE=off", "./start.sh"].filter(Boolean).join(" ")}\``,
+      "`.backend.log`, `.frontend.log`"
+    ],
+    !!pack && ["**Enterprise Reporting**", "`bun reporting/run-reporting.ts`", "`.reporting.log`"],
+    chat && ["**Chat assistant**", "`bun assistant/scripts/run-chat.ts`", "`.chat.log`"],
+    mobile && ["**Phone app**", "`bun mobile/run-mobile.ts`", "`.mobile.log`"]
+  ])}
+
+## Configure
+
+Settings live in two files, neither of which is committed:
+
+- **\`.env\`** in this folder: everything Docker reads, and what the applications beside the main one read
+  either way.
+- **\`backend/.env\`**: the application's API when it runs without Docker.
+
+The generator has already written both, with secrets made for this project. Add lines to them; do not
+replace them. \`.env.example\` explains each setting of the first and \`backend/.env.example\` of the
+second. Every setting has a default, so nothing below is needed for a first look.
+
+### ${name}
+
+${table(["Setting", "File", "Default", "What it does"], [
+    ["`DATABASE_URL`", "`backend/.env`", "your local PostgreSQL", "The database, without Docker"],
+    [
+      "`DB_USER`, `DB_PASSWORD`",
+      "`.env`",
+      "`app`, `app`",
+      "The database container's account. Set before the first start"
+    ],
+    [
+      "`FRONTEND_PORT`, `BACKEND_PORT`",
+      "`.env`",
+      `\`${frontendPort}\`, \`${backendPort}\``,
+      `The ports Docker publishes. With another \`FRONTEND_PORT\`, add its address to ${mobile ? "`MOBILE_BACKEND_CORS_ORIGIN`" : "`CORS_ORIGIN`"}`
+    ],
+    [
+      "`ADMIN_PASSWORD`",
+      "both",
+      `\`${appPassword}\``,
+      "The administrator's password, at least 8 characters. Set before the first start"
+    ],
+    [
+      "`BETTER_AUTH_SECRET`, `JWT_SECRET`, `SESSION_SECRET`",
+      "both",
+      "a placeholder",
+      "Sign sessions. Change them before other people use it"
+    ],
+    [
+      mobile ? "`MOBILE_BACKEND_CORS_ORIGIN`" : "`CORS_ORIGIN`",
+      "`.env`",
+      "this machine's addresses",
+      "The addresses people may sign in from. Add yours when it is not localhost"
+    ],
+    ["`CORS_ORIGIN`", "`backend/.env`", "this machine's addresses", "The same, without Docker"],
+    ["`LOG_LEVEL`", "both", "`info`", "`debug`, `info`, `warn` or `error`"]
+  ])}
+
+Windows, tabs, fields, roles, rules and workflows are not in a file. An administrator changes them in the
+application, under **Admin**, and they take effect at once.
+${pack ? `
+### Enterprise Reporting
+
+${table(["Setting (`.env`)", "Default", "What it does"], [
+    ["`REPORT_PORT`", "`3100`", "The platform's own port"],
+    [
+      "`REPORT_ADMIN_PASSWORD`",
+      `\`${reportPassword}\``,
+      "The reporting administrator's password. Set before the first start"
+    ],
+    ["`REPORT_AUTH_SECRET`", "a placeholder", "Signs sessions; at least 32 characters"],
+    [
+      "`REPORT_ENCRYPTION_KEY`",
+      "a placeholder",
+      "Encrypts the stored database password; exactly 64 hex characters. Never change it afterwards"
+    ],
+    [
+      "`REPORT_DATABASE_URL`",
+      `\`${database}_reporting\` beside the application's`,
+      "The platform's own database, without Docker"
+    ]
+  ])}
+
+${chat ? `Open it at ${reports}, through the same address as the application. Its own port answers under
+\`/report/\` too, for checking it on its own.
+
+` : ""}\`reporting/reporting-pack.json\` holds the reports, charts and dashboards made from your model. After
+changing it, load it again with \`docker compose up report-seeder\`. More: \`reporting/README.md\`.
+` : ""}${chat ? `
+### Chat assistant
+
+The assistant needs a language model, which is **not** in this project: any server that speaks the OpenAI
+chat API, on your own machine or hosted, with a model that can call tools. Until one answers, the
+assistant opens and signs you in, and says that it could not reply.
+
+${table(["Setting (`.env`)", "Default", "What it does"], [
+    [
+      "`AI_BASE_URL`",
+      "`http://host.docker.internal:8000/v1`",
+      "The model server. `host.docker.internal` is this machine, seen from a container; `./start.sh` reads it as localhost"
+    ],
+    ["`AI_MODEL`", "`qwen3.6:27b-mlx`", "The model's name on that server"],
+    ["`AI_API_KEY`", "`local`", "The key, for a server that asks for one"],
+    [
+      "`GATEWAY_PORT`",
+      "`4080`",
+      "The port of the one address in front of the application, the assistant and the reports"
+    ],
+    [
+      "`PUBLIC_ORIGIN`",
+      "`http://localhost:4080`",
+      `That address as people type it. Change it with the port or the host name, and add it to ${mobile ? "`MOBILE_BACKEND_CORS_ORIGIN`" : "`CORS_ORIGIN`"}`
+    ]
+  ])}
+
+With [Ollama](https://ollama.com) on this machine, for example:
+
+\`\`\`
+AI_BASE_URL=http://host.docker.internal:11434/v1
+AI_MODEL=<the name \`ollama list\` shows>
+\`\`\`
+
+The assistant acts as the person signed in and can do nothing they could not. An administrator turns it
+off, or makes it the only way in, under **Admin → System Config** (\`CHAT_ENABLED\`, \`CHAT_ONLY_MODE\`).
+\`COMPOSE_PROFILES=chat\` in \`.env\` is what makes \`docker compose up\` start it. More:
+\`assistant/README.md\`.
+` : ""}${mobile ? `
+### Phone app
+
+${table(["Setting (`.env`)", "Default", "What it does"], [
+    [
+      "`MOBILE_PORT`",
+      "`4090`",
+      "The phone app's port. With another, also set `MOBILE_ORIGIN=http://localhost:<port>` and add that address to `MOBILE_BACKEND_CORS_ORIGIN`"
+    ],
+    [
+      "`MOBILE_PUBLIC_ORIGIN`",
+      "empty",
+      "The `https://` address real phones open. Empty means this machine only"
+    ],
+    [
+      "`MOBILE_BRIDGE_SECRET`, `APPWITHAI_TENANT_ID`",
+      "made for this project",
+      "Connect the phone app to the application. Leave them as they are"
+    ]
+  ])}
+
+**What appears on the phone is your choice, and it starts empty** unless the model says otherwise. An
+administrator turns on each window under **Admin → Windows** (*Mobile app*)${pack ? `, and each report, chart and
+dashboard with the same switch in the reporting application's lists` : ""}.
+
+**A real phone needs https.** Put a reverse proxy or a tunnel in front of port 4090, set its address as
+\`MOBILE_PUBLIC_ORIGIN\` and start again; browsers do not let the app protect its data on plain http. The
+phone app needs no language model. More: \`mobile/README.md\`.
+` : ""}
+## Before other people use it
+
+The defaults are for one person trying it on one machine. Before anyone else can reach it:
+
+1. Set these in \`.env\` **before the first start with real data**. Make a value with
+   \`openssl rand -hex 32\`, a different one each time:
+
+   \`\`\`
+   BETTER_AUTH_SECRET=
+   JWT_SECRET=
+   SESSION_SECRET=
+   DB_PASSWORD=
+   ADMIN_PASSWORD=${pack ? `
+   REPORT_AUTH_SECRET=
+   REPORT_ENCRYPTION_KEY=
+   REPORT_ADMIN_PASSWORD=` : ""}
+   \`\`\`
+
+2. Delete the sample accounts you do not need in **Admin → Users**, or change their passwords, and delete
+   \`password_list.txt\`${pack ? " and `reporting/password_list.txt`, then build again" : ""}.
+3. Put a reverse proxy with https in front, and set ${chat ? "`PUBLIC_ORIGIN`" : "the public address"}${mobile ? " and `MOBILE_PUBLIC_ORIGIN`" : ""}. Add the same address to
+   ${mobile ? "`MOBILE_BACKEND_CORS_ORIGIN`" : "`CORS_ORIGIN`"}, or signing in answers "Invalid origin".
+4. Back up the database. With Docker:
+
+   \`\`\`bash
+   docker compose exec -T postgres pg_dumpall -U app > backup.sql
+   \`\`\`
+
+## When something does not work
+
+${table(["What you see", "What to do"], [
+    [
+      '"port … is already answering"',
+      "Something else uses that port. Stop it, or set another port in `.env`"
+    ],
+    [
+      '"this project runs on Bun 1.5.0"',
+      "Another Bun is installed. Install 1.5.0 with the command under [Without Docker](#without-docker)"
+    ],
+    [
+      'A build stops with "Killed" or exit code 137',
+      "Docker ran out of memory. Give it more, and build with `./start.sh --docker`, which builds one image at a time"
+    ],
+    [
+      '"Invalid origin" when signing in',
+      `Open the address in the table at the top, or add yours to ${mobile ? "`MOBILE_BACKEND_CORS_ORIGIN`" : "`CORS_ORIGIN`"}`
+    ],
+    [
+      '"migration failed"',
+      "`DATABASE_URL` in `backend/.env` is wrong, or PostgreSQL is not running"
+    ],
+    !!pack && [
+      "The reporting application is empty",
+      "Its loader is still working, or failed: `docker compose logs report-seeder`, or `.reporting.log`"
+    ],
+    chat && [
+      "The chat assistant answers that it could not reply",
+      "No model answered at `AI_BASE_URL`, or it has no model called `AI_MODEL`"
+    ],
+    chat && [
+      "http://localhost:4080 answers 502",
+      "What is behind it is still starting. Try again in a minute"
+    ],
+    mobile && [
+      "The phone app shows nothing",
+      "Nothing is switched on for it yet: see [Phone app](#phone-app)"
+    ]
+  ])}
+${tests ? `
+The project carries its own tests. With Docker, they run against the running application and leave test
+records behind, so do not run them on real data:
+
+\`\`\`bash
+docker compose run --rm e2e
+\`\`\`
+` : ""}
+`)}`;
+  return `${overview}## Working on the code
+
+- **Backend**: NestJS + Fastify + Kysely, in \`backend/\`
+- **Frontend**: TanStack Start + Shadcn UI + TanStack Query/Table/Form, in \`frontend/\`
+- **The model** it was generated from: \`model/model.eml.mmd\`
+
+You need **Bun.js 1.5.0** (this exact version)
+
+\`\`\`bash
+# Install dependencies
+bun install
+
+# Create the tables and the sample data
+cd backend && bun run db:setup
+\`\`\`
+
+\`\`\`bash
+# Start both, reloading on a change
+bun run dev
+
+# Or one of them
+bun run dev:backend   # API on http://localhost:${backendPort}
+bun run dev:frontend  # App on ${app}
+\`\`\`
+
+\`\`\`bash
+bun run build
+\`\`\`
+
+The Application Dictionary (the \`sys_\` tables) describes every window, tab and field, and the screens are
+drawn from it; your business records are in the \`bus_\` tables. Generating the application again replaces
+the generated source. It never replaces \`.env\` or \`backend/.env\`.
+`;
+}
+
 // packages/generator/src/generators/wasm/overlay-assets.generated.ts
 var OVERLAY_ASSETS = Object.freeze({
   ".npmrc": `# The generated stack is installed with npm rather than Bun in this build, and
@@ -8582,6 +9117,13 @@ function nodeify(_name, script) {
   const wholeScript = [
     [/^bun run src\/([\w.-]+)\.ts(\s.*)?$/, "nest build && node -r dotenv/config dist/src/$1.js$2"],
     [/^bun run dist\/([\w.-]+)$/, "node -r dotenv/config dist/src/$1.js"],
+    [
+      /^BUN_JSC_forceRAMSize=\d+ bun --bun vinxi build$/,
+      "NODE_OPTIONS=--max-old-space-size=8192 vinxi build"
+    ],
+    [/^bun --watch src\/main\.ts$/, "nest start --watch"],
+    [/^bun --inspect --watch src\/main\.ts$/, "nest start --debug --watch"],
+    [/^bun test (?=.*suites)/, "node --test "],
     [/^bun test --watch$/, "vitest"],
     [/^bun test$/, "vitest run"]
   ];
@@ -8684,11 +9226,25 @@ async function applyWasmOverlay(options) {
     await writeJson(rootManifest, root);
     rewritten.push("package.json");
   }
+  const testsManifest = join(outputDir, "tests/package.json");
+  const tests = await readJson(testsManifest);
+  if (tests) {
+    for (const [name, script] of Object.entries(tests.scripts ?? {})) {
+      const next = nodeify(name, String(script));
+      if (next !== script) {
+        tests.scripts = { ...tests.scripts, [name]: next };
+        debunned.push(`tests: ${name}`);
+      }
+    }
+    tests.engines = { node: ">=22.18" };
+    await writeJson(testsManifest, tests);
+    rewritten.push("tests/package.json");
+  }
   for (const file of ["run-app.sh", "backend/run-app.sh", "docker-start.sh", "README.md"]) {
     const target = join(outputDir, file);
     try {
       const source = await readFile(target, "utf-8");
-      const next = source.replace(/\bbunx --bun /g, "npx ").replace(/\bbunx /g, "npx ").replace(/\bbun install\b/g, "npm install").replace(/\bbun run /g, "npm run ").replace(/\bbun test\b/g, "npm test").replace(/\bbun\b(?! install)/g, "node").replace(/\*\*Bun\.js[^*]*\*\*[^\n]*\n/g, `**Node.js 20+** (required runtime)
+      const next = stripServerSections(source).replace("exec bun /app/", "exec node -r tsconfig-paths/register /app/").replace(/\bbunx --bun /g, "npx ").replace(/\bbunx /g, "npx ").replace(/\bbun install\b/g, "npm install").replace(/\bbun run /g, "npm run ").replace(/\bbun test\b/g, "npm test").replace(/\bbun\b(?! install)/g, "node").replace(/\*\*Bun\.js[^*]*\*\*[^\n]*\n/g, `**Node.js 20+** (required runtime)
 `).replace(/# Install dependencies\nnpm install/g, `# Install dependencies — run from the workspace root so npm overrides apply
 npm install`);
       if (next !== source) {
@@ -8876,7 +9432,10 @@ async function copyTree(source, destination, relative = "") {
   return copied;
 }
 async function findAssistantSource(templatesDir) {
-  for (const candidate of [resolve(templatesDir, "../../../intelligence"), join(templatesDir, "assistant")]) {
+  for (const candidate of [
+    resolve(templatesDir, "../../../intelligence"),
+    join(templatesDir, "assistant")
+  ]) {
     if (await exists(join(candidate, MARKER)))
       return candidate;
   }
@@ -8893,12 +9452,16 @@ function chatEnvLines(existing, secret = newSecret()) {
   const lines = [];
   if (!has("COMPOSE_FILE"))
     lines.push(`COMPOSE_FILE=${CHAT_COMPOSE_FILE}`);
+  if (!has("COMPOSE_PROFILES"))
+    lines.push("COMPOSE_PROFILES=chat");
   if (!has("CHAT_BRIDGE_SECRET"))
     lines.push(`CHAT_BRIDGE_SECRET=${secret}`);
   if (!has("PUBLIC_ORIGIN"))
     lines.push(`PUBLIC_ORIGIN=${CHAT_ORIGIN}`);
   if (!has("GATEWAY_PORT"))
     lines.push("GATEWAY_PORT=4080");
+  if (!has("E2E_REPORT_URL"))
+    lines.push("E2E_REPORT_URL=http://report:3000/report");
   return lines;
 }
 function chatBackendEnv(existing, secret) {
@@ -9018,7 +9581,7 @@ var ROOT_FILES = new Set([
   "tsconfig.seeds.json",
   "vite.config.ts"
 ]);
-var SKIP2 = /(^|\/)(node_modules|dist|\.git|__tests__|test-results)(\/|$)|\.(test|spec)\.tsx?$|\.png$/;
+var SKIP2 = /(^|\/)(node_modules|dist|\.git|__tests__|test-results)(\/|$)|\.(test|spec)\.tsx?$|\.png$|\.sqlite-(wal|shm)$|^scripts\/([^/]+\.(sh|py)$|perf\/)/;
 async function exists2(target) {
   try {
     await access(target);
@@ -9068,6 +9631,8 @@ async function writeReportingPlatform(outputDir, source) {
 var REPORTING_DOCKERIGNORE = `platform/node_modules
 platform/dist
 platform/.env*
+.build
+.checkout
 `;
 function selectPlatformSource(content, vendored) {
   const keep = vendored ? "vendored" : "fetched";
@@ -21188,7 +21753,7 @@ class FullStackGenerator {
       private: true,
       workspaces: this.options.skipTests ? ["backend", "frontend"] : ["backend", "frontend", "tests"],
       scripts: {
-        dev: 'concurrently "bun run dev:backend" "bun run dev:frontend"',
+        dev: 'bun --bun concurrently "bun run dev:backend" "bun run dev:frontend"',
         "dev:backend": "cd backend && bun run start:dev",
         "dev:frontend": "cd frontend && bun run dev",
         build: "bun run build:backend && bun run build:frontend",
@@ -21219,7 +21784,16 @@ class FullStackGenerator {
       }
     };
     await writeFile(join(outputDir, "package.json"), JSON.stringify(rootPackageJson, null, 2));
-    const readme = this.generateReadme();
+    const readme = renderProjectReadme({
+      name: this.options.projectName,
+      description: this.options.projectDescription,
+      backendPort: this.options.port,
+      frontendPort: this.options.frontendPort ?? DEFAULT_FRONTEND_PORT,
+      chat: this.options.chat === true,
+      mobile: this.options.mobile === true,
+      tests: this.options.skipTests !== true,
+      reportingPack: this.options.reportingPack
+    });
     await writeFile(join(outputDir, "README.md"), readme);
     const gitignore = `# Dependencies
 node_modules/
@@ -21265,6 +21839,14 @@ tests/.e2e-seed-manifest.json
 # The phone app as it is built and run here (mobile/run-mobile.ts).
 mobile/.build/
 mobile/.checkout/
+# The reporting platform and the chat assistant, likewise.
+reporting/.build/
+reporting/.checkout/
+assistant/dist/
+# What compile.ts makes.
+bin/
+frontend/.compile/
+assistant/.checkouts/
 
 # Seeded accounts for the sign-in screen — demo data, never commit.
 password_list.txt
@@ -21293,6 +21875,7 @@ reporting/password_list.txt
       { template: "docker-start.sh.hbs", output: "docker-start.sh", executable: true },
       { template: "start.sh.hbs", output: "start.sh", executable: true },
       { template: "stop.sh.hbs", output: "stop.sh", executable: true },
+      { template: "compile.ts", output: "compile.ts" },
       {
         template: "observability/otel-collector.yaml.hbs",
         output: "observability/otel-collector.yaml"
@@ -21356,7 +21939,7 @@ reporting/password_list.txt
   }
   async writeAssistantFiles(outputDir) {
     const { files } = await writeAssistant(outputDir, await this.findTemplatesDir());
-    console.log(`\uD83D\uDCAC Chat assistant: ${files} files in assistant/ — docker compose --profile chat up --build`);
+    console.log(`\uD83D\uDCAC Chat assistant: ${files} files in assistant/ — ./start.sh starts it, and so does docker compose up`);
   }
   async writeReportingFiles(outputDir) {
     const pack = this.options.reportingPack;
@@ -21389,7 +21972,8 @@ reporting/password_list.txt
         output: "reporting/pg-init/01-reporting-database.sh",
         executable: true
       },
-      { template: "reporting/README.md.hbs", output: "reporting/README.md" }
+      { template: "reporting/README.md.hbs", output: "reporting/README.md" },
+      { template: "reporting/run-reporting.ts", output: "reporting/run-reporting.ts" }
     ];
     if (this.options.chat) {
       templates.push({
@@ -21509,125 +22093,6 @@ reporting/password_list.txt
   }
   renderWorkflowTemplate(content) {
     return content.replace(/\{\{project\.name\}\}/g, this.options.projectName).replace(/\{\{project\.id\}\}/g, this.options.projectName.toLowerCase().replace(/[^a-z0-9]+/g, "-")).replace(/\{\{project\.version\}\}/g, this.options.projectVersion).replace(/\{\{project\.description\}\}/g, this.options.projectDescription);
-  }
-  generateReadme() {
-    const stackInfo = `- **Backend**: NestJS + Fastify + Kysely
-- **Frontend**: TanStack Start + Shadcn UI + TanStack Query/Table/Form`;
-    return `# ${this.options.projectName}
-
-${this.options.projectDescription}
-
-## Tech Stack
-
-${stackInfo}
-
-## Two applications
-
-\`docker compose up --build\` brings up **two** applications, not one:
-
-| | |
-|---|---|
-| http://localhost:${this.options.frontendPort ?? DEFAULT_FRONTEND_PORT} | **${this.options.projectName}** — this application |
-| http://localhost:3100 | **Enterprise Reporting** — its reports, charts and dashboard |
-
-The second is the Enterprise Reporting platform, pointed at this application's
-database and seeded with the reporting layer derived from the same model. It has
-**its own sign-in and its own accounts**: a role here decides which of this
-application's tables your queries may *read*, where a role in the application
-decides what you may *do* to a record. The names line up; neither password works
-on the other side.
-
-\`reporting/README.md\` names both sets of accounts, says what is in the pack,
-and explains what to set before the first start.
-${this.options.mobile ? `
-## On a phone
-
-This application also has a phone app, on http://localhost:4090. \`./start.sh\` starts it, and so
-does \`docker compose up --build\`. Sign in with the same e-mail and password: it shows and does what
-your roles allow here, and nothing more. \`mobile/README.md\` says how to open it on a real phone.
-` : ""}
-## Features
-
-- **Compiere-style Application Dictionary**: Runtime-configurable UI via sys_field metadata
-- **sys_ Tables**: System/dictionary tables for configuration
-- **bus_ Tables**: Business entity tables generated from ERD
-- **Dynamic UI**: Form and table layouts driven by seq_no ordering
-- **Admin Interface**: Drag-drop field reordering with immediate effect
-- **ETag Concurrency**: Optimistic locking for safe concurrent edits
-
-## Getting Started
-
-### Prerequisites
-
-- **Bun.js 1.5.0** (REQUIRED runtime — exact version)
-- PostgreSQL 14+
-
-### Installation
-
-\`\`\`bash
-# Install dependencies (run from the workspace root)
-bun install
-
-# Setup environment
-cp backend/.env.example backend/.env
-# Edit .env with your database credentials
-
-# Run migrations and seed
-cd backend && bun run db:setup
-\`\`\`
-
-### Development
-
-\`\`\`bash
-# Start both backend and frontend
-bun run dev
-
-# Or start individually
-bun run dev:backend   # API on http://localhost:${this.options.port}
-bun run dev:frontend  # App on http://localhost:${this.options.frontendPort ?? DEFAULT_FRONTEND_PORT}
-\`\`\`
-
-### Production Build
-
-\`\`\`bash
-bun run build
-\`\`\`
-
-## Project Structure
-
-\`\`\`
-${this.options.projectName}/
-├── backend/           # NestJS API
-│   ├── src/
-│   │   ├── modules/
-│   │   │   ├── sys/   # Application Dictionary modules
-│   │   │   └── bus/   # Business entity modules
-│   │   └── ...
-│   ├── migrations/    # Database migrations
-│   └── seeds/         # Seed data
-├── frontend/          # TanStack Start App
-│   ├── src/routes/
-│   └── ...
-└── package.json       # Root workspace config
-\`\`\`
-
-## Runtime UI Configuration
-
-The UI layout can be modified at runtime through the admin interface:
-
-1. Navigate to /admin
-2. Select an entity to configure
-3. Drag and drop fields to reorder
-4. Changes take effect immediately
-
-Field ordering is controlled by:
-- \`seq_no\`: Order in detail forms
-- \`seq_no_grid\`: Order in list/table views
-
-## License
-
-MIT
-`;
   }
   getStackDescription() {
     return "tanstackjs-nestjs - Modern Web (TanStack Start + NestJS)";
@@ -23693,7 +24158,7 @@ var RUN_MOBILE_SOURCE = `#!/usr/bin/env bun
  *
  * 1. Takes the phone app's source: mobile/platform, or — in a project written without that copy —
  *    the same directory of the public app-with-ai repository at MOBILE_REF.
- * 2. Builds it with mobile/agent in mobile/.build (git-ignored), with Node 20+ and pnpm. A build is
+ * 2. Builds it with mobile/agent in mobile/.build (git-ignored). A build is
  *    reused until the source or the agent changes.
  * 3. Starts its server (AUTH_MODE=appwithai) against the API and serves the phone app on one
  *    origin, routed as deploy/nginx routes it: the application's sign-in, the agent server, and the
@@ -23748,19 +24213,14 @@ function run(cmd: string, args: string[], cwd: string, extra: Record<string, str
   if (r.status !== 0) fail(\`\${cmd} \${args.join(" ")} failed (exit \${r.status ?? r.signal}).\`);
 }
 
-function tool(cmd: string, minimumMajor = 0): void {
+function tool(cmd: string): void {
   const r = spawnSync(cmd, ["--version"], { encoding: "utf8" });
-  if (r.status !== 0) fail(\`The phone app is built with \${cmd}, which is not installed here.\`);
-  if (Number(/(\\d+)/.exec(r.stdout)?.[1] ?? 0) < minimumMajor) {
-    fail(\`The phone app needs \${cmd} \${minimumMajor} or later; this is \${r.stdout.trim()}.\`);
-  }
+  if (r.status !== 0) fail(\`Fetching the phone app needs \${cmd}, which is not installed here.\`);
 }
 
 const TENANT = need("APPWITHAI_TENANT_ID");
 const MOBILE_SECRET = need("MOBILE_BRIDGE_SECRET");
 const CHAT_SECRET = need("CHAT_BRIDGE_SECRET");
-tool("node", 20);
-tool("pnpm");
 
 // 1. The source.
 function source(): string {
@@ -23808,14 +24268,15 @@ if (!existsSync(stamp) || readFileSync(stamp, "utf8") !== wanted) {
   // This application's agent, and no other.
   rmSync(join(BUILD, "agents"), { recursive: true, force: true });
   cpSync(AGENT, join(BUILD, "agents", CODE), { recursive: true });
-  run("pnpm", ["install", "--frozen-lockfile"], BUILD, { CI: "1" });
-  run("pnpm", ["gen:agents"], BUILD);
-  run("pnpm", ["build"], BUILD);
+  // Not frozen: this application's agent is one more workspace than the lockfile was written with.
+  run("bun", ["install"], BUILD);
+  run("bun", ["run", "gen:agents"], BUILD);
+  run("bun", ["run", "build"], BUILD);
   writeFileSync(stamp, wanted);
 }
 
 // 3. The phone app's server, signed in through the application's own session.
-const api = spawn("node", ["--import", "tsx", "services/agent-api/src/main.ts"], {
+const api = spawn("bun", ["services/agent-api/src/main.ts"], {
   cwd: BUILD,
   stdio: "inherit",
   env: {
@@ -23903,15 +24364,13 @@ var MOBILE_REPOSITORY = "https://github.com/businessappwithai/app-with-ai.git";
 var MARKER4 = "deploy/Dockerfile";
 var ROOT = new Set([
   ".dockerignore",
-  ".npmrc",
   "LICENSE",
+  "bun.lock",
   "apps",
   "deploy",
   "infrastructure",
   "package.json",
   "packages",
-  "pnpm-lock.yaml",
-  "pnpm-workspace.yaml",
   "scripts",
   "services",
   "tsconfig.base.json",
@@ -24332,9 +24791,9 @@ assistant that answers questions cannot. Records are not deleted from the phone.
 
 ## Run it locally
 
-\`./start.sh\` starts it with the application, on ${MOBILE_ORIGIN}. It needs Node 20 or later and pnpm;
-without them the application starts and the phone app is left out, and the script says so. The first
-start builds it, which takes a few minutes; later ones reuse the build until something changes.
+\`./start.sh\` starts it with the application, on ${MOBILE_ORIGIN}. The first start builds it,
+which takes a minute or two; later ones reuse the build until something changes. Its build and its
+server run on Bun 1.5.0, like the rest of the project.
 
 - \`MOBILE=off ./start.sh\` starts the application alone.
 - \`bun mobile/run-mobile.ts\` runs the phone app alone, beside an application already running.
@@ -24350,8 +24809,9 @@ Only what has been switched on for it, and of that only what the person's roles 
 A model sets where a switch starts with \`mobile: true\` on its \`%%entity\`, \`%%report\` and
 \`%%dashboard\` lines; without that it is off. What an administrator changes afterwards is kept.
 
-Reports appear when the reporting platform is running: set \`MOBILE_LOCAL_REPORT_URL\` in \`.env\` to
-its address and give it this project's \`CHAT_BRIDGE_SECRET\`. Under Docker both are already set.
+Reports appear when the reporting platform is running. \`./start.sh\` and Docker both connect the two;
+to use another one, set \`MOBILE_LOCAL_REPORT_URL\` in \`.env\` to its address and give it this project's
+\`CHAT_BRIDGE_SECRET\`.
 
 ## Run it with Docker
 
@@ -31523,6 +31983,10 @@ async function generateFullStack(options) {
   const withOverlay = options.overlay !== false;
   reset();
   seed(options.templates, TEMPLATE_ROOT);
+  const sources = withOverlay ? undefined : options.sources;
+  for (const [path, text] of Object.entries(sources ?? {})) {
+    writeFileSync(`/${path}`, text);
+  }
   report("check", "Checking the model");
   const review = reviewModel(options.source);
   if (!review.ok) {
@@ -31548,6 +32012,7 @@ async function generateFullStack(options) {
     port: DEFAULT_BACKEND_PORT,
     frontendPort: DEFAULT_FRONTEND_PORT,
     mobile: !withOverlay,
+    chat: sources !== undefined,
     manifest: {
       input: ["model.eml.mmd"],
       packageManager: withOverlay ? "npm" : "bun"
@@ -31588,8 +32053,18 @@ async function loadTemplates(url = "assets/stack-templates.json") {
   }
   return await response.json();
 }
+async function loadProjectSources(url) {
+  const response = await fetch(url, { cache: "no-cache" });
+  if (!response.ok)
+    throw new Error(`the applications' source: HTTP ${response.status}`);
+  const bytes = new Uint8Array(await response.arrayBuffer());
+  const packed = bytes[0] === 31 && bytes[1] === 139;
+  const text = packed ? await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"))).text() : new TextDecoder().decode(bytes);
+  return JSON.parse(text);
+}
 export {
   ModelCheckError,
   generateFullStack,
+  loadProjectSources,
   loadTemplates
 };

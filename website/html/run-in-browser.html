@@ -363,18 +363,27 @@
       <p class="hint" id="download-stack-hint">
         <b>Two different applications, from the one model.</b> <i>Download as files</i> writes out the
         browser application above &mdash; the one running in the frame, no install and no build.
-        <i>Download the deployable app</i> assembles the other one: the real NestJS and TanStack Start
-        source the command-line generator writes, about five hundred files, with a
-        <code>docker-compose.yml</code> beside them. Unzip it and
-        <code>docker compose up --build</code> brings up PostgreSQL, the API, the web front end
-        &mdash; <b>and the Enterprise Reporting platform beside them</b>, on its own port, holding
-        this model&rsquo;s reports, charts and dashboard and one reporting role per role the model
-        declares. <code>reporting/README.md</code> in the archive names both sets of accounts.
+        <i>Download the deployable app</i> assembles the other one, as source you can run on your own
+        server. The archive holds four applications: <b>the generated application</b> (NestJS and
+        TanStack Start on PostgreSQL), the <b>Enterprise Reporting</b> platform holding this
+        model&rsquo;s reports, charts and dashboards, the <b>chat assistant</b> that finds and opens
+        your records and reports in a conversation, and the <b>phone app</b>.
+      </p>
+      <p class="hint">
+        Unzip it and run <code>./start.sh --docker</code>, which builds and starts all four with
+        Docker Compose; <code>./stop.sh</code> stops them. Without Docker, <code>./start.sh</code>
+        runs them on Bun 1.5.0 and your own PostgreSQL, and <code>./start.sh --compiled</code> runs
+        the application and the reporting platform as single executables. <code>README.md</code> at
+        the top of the archive explains how to start, stop and configure each one, and lists the
+        accounts. The chat assistant needs a language model of yours, named in <code>.env</code>;
+        the other three do not.
+      </p>
+      <p class="hint">
         The archive also tests itself: <code>docker compose run --rm e2e</code> runs a suite
         generated from the model against the application and its reporting platform together, and
         <code>docker compose run --rm e2e-ui</code> drives both in a real browser.
         It is assembled here in your browser when you press the button, which takes a few seconds and
-        fetches the stack templates from this site.
+        fetches about nine megabytes of source from this site.
       </p>
 
       <div class="result" id="result"></div>
@@ -537,8 +546,7 @@
 </p>
 <p>
   <b>This is a preview of the platform, and it says so on every screen.</b> Deployed, Enterprise
-  Reporting is a separate product &mdash; <code>enterprise_reporting_tanstack</code>, a server over
-  PostgreSQL &mdash; and the <i>Download the deployable app</i> archive builds it from its own source,
+  Reporting is a separate product, a server over PostgreSQL, and the <i>Download the deployable app</i> archive builds it from its own source,
   unmodified, on its own port beside the application. A browser tab cannot run that server, so here
   the same reports, roles and accounts are served from this tab and drawn in the platform's own
   layout: its sidebar, its header, its cards and tables, its colours. What needs the platform's

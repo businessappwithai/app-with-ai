@@ -1,30 +1,35 @@
 {
   "name": "local-agent-platform",
   "private": true,
-  "packageManager": "pnpm@10.33.0",
   "engines": {
-    "node": ">=20"
+    "bun": ">=1.5.0"
   },
   "type": "module",
+  "workspaces": [
+    "packages/*",
+    "services/*",
+    "apps/*",
+    "agents/*"
+  ],
   "scripts": {
-    "build": "pnpm --filter @lap/web build",
-    "lint": "eslint . --max-warnings 0 && tsx scripts/check-deps.ts",
-    "test": "vitest run",
-    "test:int": "vitest run --config vitest.integration.config.ts",
-    "test:e2e": "tsx tests/e2e/run-e2e.ts",
-    "test:android": "tsx scripts/check-android-tests.ts",
-    "migrate": "tsx scripts/migrate.ts",
-    "migrate:check": "tsx scripts/migrate.ts --check-only",
-    "gen:migrations": "tsx scripts/gen-mobile-migrations.ts",
-    "seed": "tsx scripts/seed.ts",
-    "eval:rag": "tsx tests/eval/rag-eval.ts",
-    "eval:agent": "tsx tests/eval/agent-eval.ts",
-    "typecheck": "tsc -p tsconfig.json --pretty",
-    "dev:api": "AUTH_MODE=${AUTH_MODE:-dev} tsx services/agent-api/src/main.ts",
-    "dev:gateway": "AUTH_MODE=${AUTH_MODE:-dev} tsx services/service-gateway/src/main.ts",
-    "dev:web": "pnpm --filter @lap/web dev",
-    "qa": "tsx scripts/qa.ts",
-    "gen:agents": "tsx scripts/gen-agent-packages.ts"
+    "build": "bun apps/web/build.ts",
+    "lint": "bun --bun eslint . --max-warnings 0 && bun scripts/check-deps.ts",
+    "test": "bun --bun vitest run",
+    "test:int": "bun --bun vitest run --config vitest.integration.config.ts",
+    "test:e2e": "bun tests/e2e/run-e2e.ts",
+    "test:android": "bun scripts/check-android-tests.ts",
+    "migrate": "bun scripts/migrate.ts",
+    "migrate:check": "bun scripts/migrate.ts --check-only",
+    "gen:migrations": "bun scripts/gen-mobile-migrations.ts",
+    "seed": "bun scripts/seed.ts",
+    "eval:rag": "bun tests/eval/rag-eval.ts",
+    "eval:agent": "bun tests/eval/agent-eval.ts",
+    "typecheck": "bun --bun tsc -p tsconfig.json --pretty",
+    "dev:api": "AUTH_MODE=${AUTH_MODE:-dev} bun services/agent-api/src/main.ts",
+    "dev:gateway": "AUTH_MODE=${AUTH_MODE:-dev} bun services/service-gateway/src/main.ts",
+    "dev:web": "bun apps/web/build.ts --serve",
+    "qa": "bun scripts/qa.ts",
+    "gen:agents": "bun scripts/gen-agent-packages.ts"
   },
   "devDependencies": {
     "@eslint/js": "9.18.0",
@@ -37,14 +42,11 @@
     "glob": "11.0.0",
     "pg": "8.13.1",
     "playwright": "1.49.1",
-    "tsx": "4.19.2",
     "typescript": "5.7.3",
     "vitest": "2.1.9",
     "yaml": "2.6.1"
   },
-  "pnpm": {
-    "onlyBuiltDependencies": [
-      "esbuild"
-    ]
-  }
+  "trustedDependencies": [
+    "esbuild"
+  ]
 }

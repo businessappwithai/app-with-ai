@@ -46,7 +46,7 @@ export async function waitForServer(
 
   throw new Error(
     `Backend at ${config.baseUrl} was not ready within ${timeoutMs}ms (last: ${lastError}). ` +
-      `Start it with "npm run dev" in the project root, or let the runner start it for you.`
+      `Start it with "bun run dev" in the project root, or let the runner start it for you.`
   );
 }
 

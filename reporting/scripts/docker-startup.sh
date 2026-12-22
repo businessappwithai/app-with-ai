@@ -36,4 +36,4 @@ echo "Starting application..."
 echo "========================================"
 
 # Start the application
-exec node server.js
+exec bun server-static-wrapper.mjs

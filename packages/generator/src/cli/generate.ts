@@ -13,7 +13,7 @@ import * as path from "node:path";
 import * as readline from "node:readline";
 import { getLogger } from "@appwithai/core/logging";
 import type { Entity, EntityEnum, Relationship } from "@appwithai/core/types";
-import { Command } from "commander";
+import { Command, Option } from "commander";
 import { extractRuleSections } from "../eml";
 import type { StackOption } from "../generators/full-stack.generator";
 import { NestJsBackendGenerator } from "../generators/tanstack-start-nestjs/nestjs-backend.generator";
@@ -498,7 +498,11 @@ program
     "Scaffold with `bun create tanstack-start` / `nest new` before overlaying templates (network, interactive)"
   )
   // Package manager
-  .option("--package-manager <pm>", "Package manager: bun | npm | pnpm | yarn", "bun")
+  .addOption(
+    new Option("--package-manager <pm>", "A generated project runs on Bun alone")
+      .choices(["bun"])
+      .default("bun")
+  )
   // Output verbosity
   .option("--verbose", "Print each file as it is written")
   .option("--quiet", "Suppress all non-error output")
@@ -1708,15 +1712,6 @@ program
       const swaggerInput = (await ask("Enable Swagger UI? [Y/n]: ")).toLowerCase();
       const noSwagger = swaggerInput === "n" || swaggerInput === "no";
 
-      console.log("\nSelect package manager:");
-      console.log("  1. bun (recommended)");
-      console.log("  2. npm");
-      console.log("  3. pnpm");
-      console.log("  4. yarn");
-      const pmChoice = (await ask("Choice [1]: ")) || "1";
-      const pmMap: Record<string, string> = { "1": "bun", "2": "npm", "3": "pnpm", "4": "yarn" };
-      const packageManager = pmMap[pmChoice] ?? "bun";
-
       rl.close();
       console.log("\n📦 Generating project...\n");
 
@@ -1736,8 +1731,6 @@ program
         portStr,
         "--frontend-port",
         frontendPortStr,
-        "--package-manager",
-        packageManager,
         "--force",
       ];
       if (darkMode) args.push("--dark-mode");
@@ -1774,7 +1767,7 @@ program
     console.log("  sqlite         — Zero-config for development\n");
 
     console.log("📦 Package Managers\n");
-    console.log("  bun (default), npm, pnpm, yarn\n");
+    console.log("  bun 1.5.0\n");
 
     console.log("🔑 Key Features\n");
     console.log("  • Compiere-style Application Dictionary (sys_ tables)");

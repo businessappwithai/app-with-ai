@@ -706,7 +706,7 @@ async function main(): Promise<number> {
       const signInErrors: string[] = [];
       signInPage.on("pageerror", (e) => signInErrors.push(String(e)));
       await signInPage.addInitScript((port: number) => {
-        // tsx compiles with keepNames, which wraps named functions in a `__name` helper the page lacks.
+        // A compiler that keeps names (keepNames) wraps named functions in a `__name` helper the page lacks.
         (window as unknown as Record<string, unknown>)["__name"] = (f: unknown) => f;
         window.__LAP_ENV__ = {
           AGENT_API_URL: `http://127.0.0.1:${port}`, ELECTRIC_URL: "http://localhost:5133",

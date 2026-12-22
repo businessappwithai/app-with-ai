@@ -48,11 +48,19 @@ the default for every task, and it holds until the user says something else for 
 
 - **Start:** `cd <generated-dir> && ./start.sh` — runs migrations, starts the backend on
   port **4001** and the frontend on port **4000**, waits for both to be ready, writes a PID
-  file for clean shutdown.
-- **Stop:** `cd <generated-dir> && ./stop.sh` — kills both servers and cleans up.
+  file for clean shutdown. Then, one after another, the reporting platform (:3100, `reporting/run-reporting.ts`),
+  the chat assistant (:4080) and the phone app (:4090), whichever the project has; `REPORTING=off`,
+  `CHAT=off` and `MOBILE=off` leave one out.
+- **`./start.sh --docker`** builds the images one at a time and starts all of them with compose.
+  **`./start.sh --compiled`** runs the application and the reporting platform as single executables
+  (`compile.ts`, `bun build --compile`, into `bin/`).
+- **Stop:** `cd <generated-dir> && ./stop.sh` — stops what either of them started; `--volumes` also
+  deletes the containers' database, after asking.
 - **Ports are fixed:** frontend **4000**, backend **4001**. These are hardcoded in
   `app-meta.ts` and in the proxy routes. Do not change them.
-- **Logs:** `.backend.log` and `.frontend.log` in the generated project root.
+- **Logs:** `.backend.log`, `.frontend.log`, `.reporting.log`, `.chat.log` and `.mobile.log` in the generated project root.
+- **The root `README.md`** (`generators/project-readme.ts`) explains all of this to the person who has the
+  project. The part between its `servers` markers is what the WASM overlay strips.
 - After generating an application and running `bun install`, always use `./start.sh` to
   bring it up and `./stop.sh` to bring it down.
 
@@ -120,10 +128,10 @@ other version before a check runs. Confirm with `bun --version` → `1.5.0`.
   `idleTimeout: 255`; `--frozen-lockfile` names the dependency that moved; an
   async `.resolves`, `.rejects` or `toThrow` in `bun test` must be awaited; and in
   a script, `A=1 cmd` sets `A` for that one command.
-- **What a generated application runs on is a separate question.** The browser
-  (WASM) application the generator writes is Bun-free by design — its overlay
-  swaps bun for node — and that is about the *output*, not the toolchain that
-  produced it.
+- **A generated project runs on Bun 1.5.0 alone** — the application, the reporting platform, the
+  chat assistant, the phone app, the tests and every image. No Node, npm or pnpm. The one exception
+  is the browser (WASM) application, which is Bun-free by design: a tab has only Node's API, and its
+  overlay swaps bun for node.
 
 **Here:** `BUN_VERSION` in `.github/workflows/ci.yml` (every job, the WASM ones
 included), `engines` in every manifest, and `scripts/require-bun.ts`, which
@@ -351,7 +359,7 @@ One remains, and it is not ours to fix here:
 ### What CI runs, and what each job is there to catch
 
 `.github/workflows/ci.yml` runs these jobs on every pull request. The first
-is reproducible from a plain `bun run`, and the phone app's from `pnpm qa` in `mobile/`; the others generate an application
+is reproducible from a plain `bun run`, and the phone app's from `bun run qa` in `mobile/`; the others generate an application
 and then use it, which is the whole point: type-checking *this* repository says
 nothing about whether a generated one compiles.
 
@@ -360,8 +368,8 @@ nothing about whether a generated one compiles.
 | **Type-check and unit tests** | `bun check` on the root and on `common/language/**`, `bun lint`, `bun fmt --check` on what changed, the five `--check` artifact comparisons, `test:language-tools` and `test:llmtext` |
 | **Generate a browser application and run its backend** | Generates the stack twice (with and without the overlay) and diffs; asserts the overlay's exact footprint; asserts **no `bun`/`bunx` survives** in any generated `package.json`; migrates and seeds on WebAssembly Postgres with no Postgres on the runner |
 | **Drive the browser stack in Chromium** | The only job that *opens* the result — Service Worker, Node-API shim, worker host |
-| **The phone app's own checks** | `mobile/`'s gates on Node 20 and pnpm: layering, types, Kotlin, Robolectric, unit, integration, evals and its browser suite. GitHub never runs a workflow nested under `mobile/`, so this is the copy that does; keep the two in step |
-| **Generate an application and build it** | Builds the generated backend **and** frontend, builds the phone app and signs in through it, type-checks the generated `tests/`, then runs that suite against real Postgres (pgvector) with `node run.ts --no-server` |
+| **The phone app's own checks** | `mobile/`'s gates on Bun: layering, types, Kotlin, Robolectric, unit, integration, evals and its browser suite. GitHub never runs a workflow nested under `mobile/`, so this is the copy that does; keep the two in step |
+| **Generate an application and build it** | Builds the generated backend **and** frontend, builds the phone app and signs in through it, type-checks the generated `tests/`, then runs that suite against real Postgres (pgvector) with `bun run.ts --no-server` |
 
 Two details of the last job worth copying locally when reproducing a failure: it
 generates from `common/language/examples/drug-discovery.eml.mmd` with `--records-per-entity 25`,
@@ -776,17 +784,22 @@ The NestJS side lives in `transition.service.ts.hbs`, `workflow.service.ts.hbs` 
 `lib/automation/__tests__/status-binding.test.ts` and `lib/eml/__tests__/status-choices.test.ts`.
 Screenshots of both stacks are in `docs/screenshots/workflow-status/`.
 
-### The generated application runs on Bun — except the frontend build
+### The generated application runs on Bun, the frontend build included
 
 The NestJS + TanStack templates start every tool on Bun 1.5.0 with `bun --bun` (a package's
 bin on Bun's runtime instead of the Node its shebang names): the frontend's `dev`, `start`,
 `routes:generate` and `type-check`, and the backend's `build`; the backend already runs its
-TypeScript directly under Bun. Two exceptions, both measured rather than assumed:
+TypeScript directly under Bun. Two scripts carry a setting, both measured rather than assumed:
 
-| Script | Why it is not plain `bun --bun …` |
+| Script | Why |
 |---|---|
-| frontend `build` | `NODE_OPTIONS=--max-old-space-size=8192 vinxi build`, on Node. **In the Dockerfiles it is run by an explicit `node` in a `node:22-alpine` stage** (bun copied in from `oven/bun:1.5.0-alpine`, heap from `BUILD_HEAP_MB`, default 4096; peak RSS ≈ 5.5 GB): `oven/bun` has no Node, so `bun run build` there ran vinxi on Bun, ignored the heap flag and was OOM-killed on Docker Desktop (client manifest never written, then `ENOENT .vite/manifest.json`). Held by `templates/__tests__/frontend-build-runtime.test.ts`. Bundling Monaco and the GoRules editor peaks at ~6.7 GB on Node with the heap raised (its default ~4 GB ceiling is what turned CI's "Generate an application and build it" red); under `bun --bun` the same build climbed past 10 GB and was killed on a 15 GB machine. Revisit when the editor bundle is trimmed (`@gorules/jdm-editor` imports the whole `monaco-editor`) |
+| frontend `build` | `BUN_JSC_forceRAMSize=4294967296 bun --bun vinxi build`. Bun ignores `--max-old-space-size`, and told nothing its heap grows with the machine: bundling Monaco and the GoRules editor passed 10 GB. Told the machine has 4 GB, the build peaks near 7 GB (2 GB lowers it no further) and takes about 140 s. The Dockerfiles take the figure as `BUILD_HEAP_MB`. Held by `templates/__tests__/frontend-build-runtime.test.ts` |
 | frontend `dev` | `HOST=127.0.0.1 bun --bun vinxi dev`. vinxi asks get-port-please for a port, which binds `::` first; on a host with no IPv6 (this container) Node falls back to IPv4 and Bun throws "Failed to listen at ::", so the dev server never starts. With `HOST` set it probes that host only |
+
+**The web front end compiles too** (`compile.ts` in a generated project does both). Nitro's `.output/server`
+carries a trimmed `node_modules` the compiler cannot follow, so the script copies the server without it to
+`frontend/.compile`, where the installed packages resolve, and replaces `import.meta.url` — inside an
+executable not a real directory — with the working directory's `.output`, where the static files are.
 
 **The backend compiles to one executable.** `bun build --compile backend/src/main.ts
 --outfile=<bin> --external @nestjs/microservices --external @nestjs/platform-express --external
@@ -799,7 +812,8 @@ Migrations are still `bun run migrate`, run first. Verified on the hospital mode
 The WASM overlay strips both prefixes (`bun --bun `, `HOST=127.0.0.1 bun --bun `), so the
 browser application's scripts are the plain Node commands they always were — CI's
 "No Bun left" check and the overlay footprint are unchanged. The generated test suite
-(`tests/`) stays on `node --test` by design; CI type-checks it with `bun check`.
+(`tests/`) is written against `node:test`, which both runtimes run: `bun run.ts` here, `node run.ts` after
+the overlay.
 
 **A generated application has no lockfile, so its pins are the lockfile.** `bun install`
 resolves every range on the day it runs. Two families are held: TanStack Start 1.97 by the
@@ -834,7 +848,7 @@ CI's "No Bun left" check holds every generated `package.json` to that.
 
 ### WASM stack
 
-`appwithai-wasm` runs the same pipeline as `appwithai`, then applies an overlay replacing `pg` with WebAssembly Postgres and swapping `bun` for `node`. The overlay changes exactly 10 files and adds 6 — CI asserts this footprint exactly. **After editing `templates/wasm/` or `templates/wasm-overlay/`, run `bun run build:wasm-runtime` from repo root.**
+`appwithai-wasm` runs the same pipeline as `appwithai`, then applies an overlay replacing `pg` with WebAssembly Postgres and swapping `bun` for `node`. The overlay changes exactly 11 files and adds 6 — CI asserts this footprint exactly. **After editing `templates/wasm/` or `templates/wasm-overlay/`, run `bun run build:wasm-runtime` from repo root.**
 
 `--standalone` mode generates a self-contained browser app (model compiled to `model.json` + SQL, no per-entity source). Regular mode generates the full NestJS + TanStack stack (~413 files).
 
@@ -1110,10 +1124,20 @@ Both images also carry `model/model.eml.mmd`. Without it the model-context
 assistant logs `No model/model.eml.mmd shipped with this application` on every
 start and answers nothing.
 
+### The downloaded zip — four applications, all as source
+
+*Download the deployable app* on `run-in-browser.html` writes what `appwithai generate --with-chat` does: the
+application, `reporting/platform/`, `assistant/` and `mobile/platform/`. A browser has no checkout to copy the last
+three from, so `scripts/project-sources.ts` runs the same copiers into `website/assets/vendor/project-sources.json.gz`
+(about 5 MB, text only; `sync:common` writes it, git ignores it, the site's deploy writes it again).
+`generateFullStack({ sources })` puts the files at the root of the memory filesystem, where the pipeline looks for a
+checkout, and turns chat on. **A new directory a copier takes is in the zip with no change here; a binary file is not
+carried and fails the pack.** Held by group 9b of `website/scripts/website-e2e.mjs`.
+
 ### `docker compose run --rm e2e` — every generated application tests itself, with its reporting platform
 
 The compose file has an `e2e` service behind the `test` profile (`docker compose up` never starts it). It builds the
-generated `tests/` project (`tests/Dockerfile`: Node runs the suites, bun only installs) and attaches to the running
+generated `tests/` project (`tests/Dockerfile`: Bun installs and runs the suites) and attaches to the running
 stack (`E2E_ATTACH=1`) once the backend and `report` are healthy, the front end has started and `report-seeder` has
 exited 0. `--skip-tests` drops the project and the service together (the `# <e2e>` markers in the compose template).
 
@@ -1123,10 +1147,10 @@ platform held to `reporting/reporting-pack.json` — names, widgets, every repor
 when its tables admit the query) and **29** (records written through the application show up in the platform's register
 report). `harness/reporting.ts` reads the pack off disk; **never re-derive what it expects**.
 
-`docker compose run --rm e2e-ui` is the browser layer (`tests/ui`, Playwright 1.62 on `mcr.microsoft.com/playwright`):
+`docker compose run --rm e2e-ui` is the browser layer (`tests/ui`, Playwright 1.62 on `oven/bun:1.5.0`):
 sign-in and dashboard, an entity list, the rules & workflows editor, a record's action buttons and the reporting
-platform's dashboards. Its image copies a **Debian** bun (`oven/bun:1.5.0`) in to install — an Alpine one fails with
-exit 127 in the glibc Playwright image — and the backend's compose `CORS_ORIGIN` default lists `http://frontend:<port>`
+platform's dashboards. Its image is the **Debian** Bun, because Playwright's Chromium needs glibc and the Alpine image has
+none, and the backend's compose `CORS_ORIGIN` default lists `http://frontend:<port>`
 because that is the origin its browser signs in from.
 
 Things learned bringing it up on the CRM model (63/63 API suites, 7/7 browser specs, run from the containers):
@@ -1136,7 +1160,8 @@ Things learned bringing it up on the CRM model (63/63 API suites, 7/7 browser sp
 - **`tables: []` in a pack role means every table for the administrator only.** The generated `User` role in a model
   that restricts every entity has none, and the platform correctly refuses it everything; the browser build reads it by
   `isAdmin` too. A helper that treats empty as "all" for everyone reports a bug that is not there.
-- **Node's strip-only mode rejects TypeScript parameter properties** (`constructor(readonly x)`) in harness code.
+- **The harness still runs under Node in the browser edition, whose strip-only mode rejects TypeScript parameter
+  properties** (`constructor(readonly x)`).
 - Reporting sign-in is rate limited (5 a minute): one client per account, no sign-out, wait out a 429.
 
 ### The chat assistant's side of a generated application — two switches, embed mode, chat-only
@@ -1200,14 +1225,14 @@ gets, from `generators/tanstack-start-nestjs/vendor-assistant.ts`:
 | Written | What it does |
 |---|---|
 | `assistant/` | The service's source, with its `deploy/` bundle (compose overlay, nginx gateway) and `scripts/` (`gateway.ts`, `run-chat.ts`) — no tests, previews, QA output or dependencies |
-| `.env` | `COMPOSE_FILE=docker-compose.yml:assistant/deploy/docker-compose.chat.yml`, one `CHAT_BRIDGE_SECRET`, `PUBLIC_ORIGIN`, `GATEWAY_PORT`. Never replaces a secret; `.env` is git-ignored |
+| `.env` | `COMPOSE_FILE=docker-compose.yml:assistant/deploy/docker-compose.chat.yml`, `COMPOSE_PROFILES=chat`, one `CHAT_BRIDGE_SECRET`, `PUBLIC_ORIGIN`, `GATEWAY_PORT`. Never replaces a secret; `.env` is git-ignored |
 | `backend/.env` | The gateway origin added to `CORS_ORIGIN` (Better Auth refuses a sign-in from an unknown one) and the same secret |
 | `reporting/Dockerfile`, `reporting/subpath-overlay.ts` | The platform built for the `/report` prefix, using the orchestrator's overlay verbatim (`# <chat>` markers; absent without chat) |
 
 Run it **locally** (see "Run locally" above): the application on :4000/:4001, then `bun assistant/scripts/run-chat.ts`
 from the project. One origin at http://localhost:4080 — `/` the application, `/chat/` the assistant — through
 `scripts/gateway.ts`, which sets `X-Real-IP` itself and relays the conversation-events WebSocket. Docker:
-`docker compose --profile chat up --build` (the `.env` makes compose merge the overlay). Held by
+`docker compose up --build` (the `.env` makes compose merge the overlay and turns the `chat` profile on). Held by
 `generators/tanstack-start-nestjs/__tests__/vendor-assistant.test.ts` and `intelligence/src/deploy/__tests__/`.
 **The front end's dev server peaks near 14 GB** and is killed on a 16 GB machine; run a production build
 (`cd frontend && bun run build && bun run start`) when anything else is running.
@@ -1241,8 +1266,8 @@ reads `openbot-app/appwithai/` too), and `e2e/client.e2e.ts` (offline) plus the 
 
 Every application the `appwithai` CLI or `/api/generate` writes comes with its phone app
 (`GenerationSettings.mobile`, default true; `--with-mobile` is still accepted). **`mobile/` in this repository
-is its one source** — the separate MobileAI repository is not read — and it is built with Node and pnpm, never
-Bun: read `mobile/CLAUDE.md` before changing anything in it. The person signs in with the **application's own
+is its one source** — the separate MobileAI repository is not read — and it is built and run on Bun 1.5.0 like
+everything else: read `mobile/CLAUDE.md` before changing anything in it. The person signs in with the **application's own
 session** (`AUTH_MODE=appwithai`, its ADR-0015) and everything is read and written **as that person**, so the
 application's own access guards decide. The browser (WASM) stack never has one: a tab has no server for it.
 
@@ -1263,8 +1288,7 @@ Things to keep true:
   operations are marked `writes: true` and no tool call can reach them (`mobile/ADR/0018`). What `/me/permissions`
   says decides only what is *offered*: the application judges every write.
 - **Secrets are never replaced** and the two files always agree; a second run changes nothing.
-- **A phone app that cannot start never takes the application down.** `start.sh` says why (no Node 20+, no pnpm,
-  a port in use) and leaves the rest running; `MOBILE=off` skips it.
+- **A phone app that cannot start never takes the application down.** `start.sh` says why (a port in use, a failed build) and leaves the rest running; `MOBILE=off` skips it.
 - **A real phone needs `MOBILE_PUBLIC_ORIGIN`, an `https://` address.** The device key uses Web Crypto, which a
   browser withholds from plain HTTP on anything but localhost.
 - **One fixture holds the two halves together:** `mobile/tests/fixtures/appwithai-generated-agent/` is the package

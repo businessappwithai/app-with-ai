@@ -38,9 +38,19 @@ setCheckerDefinition(languageDefinition as unknown as Parameters<typeof setCheck
 export { ModelCheckError } from "./model-check-error";
 export type { ModelReview };
 
-/** Where the templates are seeded and the application is written, in the map. */
+/**
+ * Where the templates are seeded and the application is written, in the map. The project sources go at
+ * the root: the generator looks for `reporting/`, `mobile/` and `intelligence/` three levels above its
+ * templates, and above `/templates` that is `/`.
+ */
 const TEMPLATE_ROOT = "/templates";
 const OUTPUT_ROOT = "/app";
+
+/**
+ * The source of the three applications that ship beside the generated one, keyed by its path in this
+ * repository (`reporting/…`, `mobile/…`, `intelligence/…`). Written by `scripts/project-sources.ts`.
+ */
+export type ProjectSources = Record<string, string>;
 
 export interface FullStackOptions {
   /** The EML document. */
@@ -67,6 +77,12 @@ export interface FullStackOptions {
    * open a PGlite directory instead.
    */
   overlay?: boolean;
+  /**
+   * With `overlay: false`: put the source of the reporting platform, the phone app and the chat
+   * assistant in the project, and turn the assistant on. Without it the project fetches the first two
+   * when it is built and has no assistant.
+   */
+  sources?: ProjectSources;
 }
 
 export interface FullStackResult {
@@ -105,6 +121,10 @@ export async function generateFullStack(options: FullStackOptions): Promise<Full
   // the second would otherwise inherit every file the first wrote.
   memfs.reset();
   memfs.seed(options.templates, TEMPLATE_ROOT);
+  const sources = withOverlay ? undefined : options.sources;
+  for (const [path, text] of Object.entries(sources ?? {})) {
+    memfs.writeFileSync(`/${path}`, text);
+  }
   report("check", "Checking the model");
 
   const review = reviewModel(options.source);
@@ -137,6 +157,8 @@ export async function generateFullStack(options: FullStackOptions): Promise<Full
     frontendPort: DEFAULT_FRONTEND_PORT,
     // The archive is a deployable project and has its phone app; the overlay's runs in a tab.
     mobile: !withOverlay,
+    // The assistant is copied in, never fetched, so it is there exactly when its source is.
+    chat: sources !== undefined,
     // Installing and migrating is the CLI's step, not the pipeline's — which is
     // exactly right here, since the WebContainer does both afterwards.
     //
@@ -197,4 +219,22 @@ export async function loadTemplates(
     );
   }
   return (await response.json()) as Record<string, string>;
+}
+
+/**
+ * Fetch the three applications' source, one gzipped JSON file written beside the page by
+ * `bun run sync:common`. A server that labels a `.gz` file as an encoding has already unpacked it,
+ * so the first two bytes decide.
+ */
+export async function loadProjectSources(url: string): Promise<ProjectSources> {
+  const response = await fetch(url, { cache: "no-cache" });
+  if (!response.ok) throw new Error(`the applications' source: HTTP ${response.status}`);
+  const bytes = new Uint8Array(await response.arrayBuffer());
+  const packed = bytes[0] === 0x1f && bytes[1] === 0x8b;
+  const text = packed
+    ? await new Response(
+        new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"))
+      ).text()
+    : new TextDecoder().decode(bytes);
+  return JSON.parse(text) as ProjectSources;
 }

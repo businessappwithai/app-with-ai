@@ -20,10 +20,10 @@ agents/ ──────────► agent packages (config + prompts + kno
 ## Quick start
 
 ```bash
-pnpm install
-pnpm --filter @lap/web build      # build the device app
-pnpm dev:api                      # Agent API + fixture shipping upstream on :8787
-pnpm dev:web                      # device app on :5173
+bun install
+bun run build      # build the device app
+bun run dev:api                      # Agent API + fixture shipping upstream on :8787
+bun run dev:web                      # device app on :5173
 ```
 
 Open <http://localhost:5173> and ask *"Where is MSCU1234567?"* The first boot creates the device
@@ -35,7 +35,7 @@ app works with the API stopped.
 | Capability | State |
 |---|---|
 | PGlite + pgvector on device, persisted | working (Node and browser/IndexedDB) |
-| Local RAG over agent-package knowledge | working, gated by `pnpm eval:rag` |
+| Local RAG over agent-package knowledge | working, gated by `bun run eval:rag` |
 | Persistent scoped memory, conflict resolution, server outbox | working |
 | Live business data with freshness disclosure and offline cache | working (fixture upstream) |
 | Chat + voice on one runtime, one conversation | working |
@@ -54,8 +54,8 @@ shape *protocol* rather than against Electric itself.
 ## Quality gates
 
 ```bash
-pnpm qa            # every gate below, in order
-pnpm qa --fast     # skip the browser suite
+bun run qa            # every gate below, in order
+bun run qa --fast     # skip the browser suite
 ```
 
 | Gate | What it protects |
@@ -79,7 +79,7 @@ The server suites skip themselves without `DATABASE_URL`, so the whole sweep run
 with nothing installed; point it at a Postgres with pgvector to run everything:
 
 ```bash
-DATABASE_URL=postgres://user:pass@localhost:5432/agent pnpm migrate && pnpm qa
+DATABASE_URL=postgres://user:pass@localhost:5432/agent bun run migrate && bun run qa
 ```
 
 ## The rules the code actually enforces
@@ -110,8 +110,8 @@ Changes to the architecture go through `ADR/`, and the ADRs already there record
 found while building against the pinned toolchain.
 
 ```bash
-pnpm gen:migrations   # regenerate the mobile migration bundle from infrastructure/pglite
-pnpm gen:agents       # regenerate the agent package bundle from agents/
+bun run gen:migrations   # regenerate the mobile migration bundle from infrastructure/pglite
+bun run gen:agents       # regenerate the agent package bundle from agents/
 ```
 
 Both bundles are committed and CI fails if they drift from their sources.

@@ -295,7 +295,7 @@
           <div class="card-icon">&#9654;&#65039;</div>
           <h3>3. Try it in the browser — then download the real thing</h3>
           <p>Upload that file and watch it become a working <strong>demo</strong> — PostgreSQL compiled to WebAssembly, an API, forms laid out the way the model says, business rules and workflows running. No install. No signup. Nothing leaves your machine.</p>
-          <p class="text-muted text-sm">The demo lives in one tab and is gone when you clear it. When it looks right, press <strong>Download the deployable app (.zip)</strong> on the same page: that is the production application, and it runs under Docker. <a href="#deploy">How to run it &rarr;</a></p>
+          <p class="text-muted text-sm">The demo lives in one tab and is gone when you clear it. When it looks right, press <strong>Download the deployable app (.zip)</strong> on the same page: that is the production application, with its reporting platform, chat assistant and phone app, and it runs under Docker. <a href="#deploy">How to run it &rarr;</a></p>
         </div>
       </div>
     </div>
@@ -585,28 +585,35 @@ node audit-model.mjs my-business.mmd</pre>
         <div class="card">
           <div class="card-icon">&#128230;</div>
           <h3>What is in the zip</h3>
-          <p>About five hundred files &mdash; what the command-line generator writes, assembled in your browser when you press the button:</p>
+          <p>Four applications and everything needed to run them, assembled in your browser when you press the button:</p>
           <ul>
             <li><code>backend/</code> &mdash; the NestJS API: one module per entity, the rules engine, workflows, access control, database migrations and seeds, and its <code>Dockerfile</code></li>
             <li><code>frontend/</code> &mdash; the TanStack Start web application, its <code>Dockerfile</code>, and <code>public/manual.html</code>, the user manual generated from your model</li>
-            <li><code>reporting/</code> &mdash; the reporting pack derived from your model (saved queries, reports, charts, a dashboard and one reporting role per role), the <code>Dockerfile</code> that builds the platform, and a <code>README.md</code> listing every account</li>
-            <li><code>tests/</code> &mdash; an end-to-end test suite that drives the API</li>
+            <li><code>reporting/</code> &mdash; the reporting pack derived from your model (saved queries, reports, charts, a dashboard and one reporting role per role), the platform&rsquo;s own source, and a <code>README.md</code> listing every account</li>
+            <li><code>assistant/</code> &mdash; the chat assistant: ask for a record or a report in plain words and work on it inside the conversation</li>
+            <li><code>mobile/</code> &mdash; the phone app, with an agent made from your model</li>
+            <li><code>start.sh</code>, <code>stop.sh</code> and <code>README.md</code> &mdash; start and stop everything, and how to start, stop and configure each application</li>
+            <li><code>tests/</code> &mdash; an end-to-end test suite that drives the application and its reporting platform</li>
             <li><code>docker-compose.yml</code>, <code>.env.example</code>, a single-image <code>Dockerfile</code>, <code>model/model.eml.mmd</code> and GitHub Actions workflows under <code>.github/</code></li>
           </ul>
-          <p class="text-muted text-sm">There is no <code>bun.lock</code>: the Docker build installs the dependencies and writes it.</p>
+          <p class="text-muted text-sm">Everything in it runs on Bun 1.5.0. Node, npm and pnpm are not used.</p>
         </div>
         <div class="card">
           <div class="card-icon">&#128051;</div>
-          <h3>What <code>docker compose up</code> starts</h3>
+          <h3>What <code>./start.sh --docker</code> starts</h3>
           <pre style="background: var(--gray-900); color: var(--gray-100); padding: var(--spacing-lg); border-radius: var(--radius-lg); font-size: var(--text-sm); line-height: 1.7; overflow-x: auto;">postgres        PostgreSQL 18 + pgvector
 electric        syncs the dictionary to browsers
                 (internal, never published)
-backend         the API             :4001
-frontend        the application     :4000
-report          Enterprise Reporting :3100
-report-seeder   loads your reports, then exits</pre>
-          <p class="text-sm">Open <strong>http://localhost:4000</strong> for the application and <strong>http://localhost:3100</strong> for reporting. They have separate sign-ins. In the application, <code>admin@admin.com</code> / <code>admin123</code> or one account per role your model declares; in reporting, <code>admin@admin.com</code> / <code>admin</code> or one <code>&hellip;@&lt;app&gt;.reports.example.com</code> account per role. <code>reporting/README.md</code> lists every one.</p>
-          <p class="text-muted text-sm">The browser only ever talks to port 4000 &mdash; the front end forwards <code>/api</code> to the API itself. 4001 is published for <code>curl</code> and health checks.</p>
+backend         the API                :4001
+frontend        the application        :4000
+report          Enterprise Reporting   :3100
+report-seeder   loads your reports, then exits
+gateway         one address for all    :4080
+assistant       the chat assistant
+mobile          the phone app          :4090
+mobile-api      its server</pre>
+          <p class="text-sm">Open <strong>http://localhost:4000</strong> for the application, <strong>http://localhost:4080/report/</strong> for reporting, <strong>http://localhost:4080/chat/</strong> for the chat assistant and <strong>http://localhost:4090</strong> for the phone app. Reporting has a sign-in of its own; the other three share the application&rsquo;s. In the application, <code>admin@admin.com</code> / <code>admin123</code> or one account per role your model declares; in reporting, <code>admin@admin.com</code> / <code>admin</code> or one <code>&hellip;@&lt;app&gt;.reports.example.com</code> account per role. <code>reporting/README.md</code> lists every one.</p>
+          <p class="text-muted text-sm">The chat assistant needs a language model of yours: name it in <code>.env</code> as <code>AI_BASE_URL</code> and <code>AI_MODEL</code>. The other three applications need none. The phone app shows what an administrator switches on for it.</p>
         </div>
       </div>
 
@@ -617,31 +624,29 @@ report-seeder   loads your reports, then exits</pre>
           <ol>
             <li>Install <a href="https://www.docker.com/products/docker-desktop/">Docker Desktop</a> (Windows, macOS or Linux). In <em>Settings &rarr; Resources</em>, give it <strong>at least 8&nbsp;GB of memory</strong> &mdash; building the front end bundles the rule editor and peaks at around 7&nbsp;GB.</li>
             <li>Unzip the download and open a terminal in that folder.</li>
-            <li>Copy the settings file, then build and start:</li>
+            <li>Build and start everything:</li>
           </ol>
-          <pre style="background: var(--gray-900); color: var(--gray-100); padding: var(--spacing-lg); border-radius: var(--radius-lg); font-size: var(--text-sm); line-height: 1.7; overflow-x: auto;">cp .env.example .env
-docker compose up --build</pre>
-          <p class="text-sm">The first build takes several minutes and needs internet access: it downloads the dependencies, and the reporting image fetches the platform&rsquo;s source. The application migrates and seeds itself on first start. Reporting is up but empty until <code>report-seeder</code> finishes &mdash; <code>docker compose logs -f report-seeder</code> shows it working.</p>
-          <p class="text-muted text-sm"><code>docker compose down</code> stops everything and keeps the data; <code>docker compose down -v</code> deletes the databases too. On Windows, use PowerShell and <code>copy .env.example .env</code>.</p>
+          <pre style="background: var(--gray-900); color: var(--gray-100); padding: var(--spacing-lg); border-radius: var(--radius-lg); font-size: var(--text-sm); line-height: 1.7; overflow-x: auto;">./start.sh --docker</pre>
+          <p class="text-sm">It builds the images one at a time, so the memory above is enough. The first build often takes 15 to 30 minutes and needs internet access for the dependencies. The application migrates and seeds itself on first start. Reporting is up but empty until <code>report-seeder</code> finishes &mdash; <code>docker compose logs -f report-seeder</code> shows it working.</p>
+          <p class="text-muted text-sm"><code>./stop.sh</code> stops everything and keeps the data; <code>./stop.sh --volumes</code> deletes the databases too, after asking. On Windows, run the scripts in WSL. The archive comes with a <code>.env</code> holding secrets made for it: add your settings to that file, and do not replace it.</p>
         </div>
         <div class="card">
           <div class="card-icon">&#9729;&#65039;</div>
           <h3>Run it in the cloud &mdash; any server with Docker</h3>
-          <p>Use any Linux virtual machine that runs Docker Engine with the Compose plugin &mdash; an AWS EC2 instance, an Azure or Google Cloud VM, a DigitalOcean droplet, a Hetzner server &mdash; with at least <strong>8&nbsp;GB of memory</strong> (or 4&nbsp;GB plus swap). Copy the folder to it and run the same two commands.</p>
+          <p>Use any Linux virtual machine that runs Docker Engine with the Compose plugin &mdash; an AWS EC2 instance, an Azure or Google Cloud VM, a DigitalOcean droplet, a Hetzner server &mdash; with at least <strong>8&nbsp;GB of memory</strong> (or 4&nbsp;GB plus swap). Copy the folder to it and run the same command.</p>
           <p class="text-sm"><strong>Before anyone else can reach it</strong>, edit <code>.env</code>:</p>
           <ul class="text-sm">
             <li>Set real secrets in <code>BETTER_AUTH_SECRET</code>, <code>JWT_SECRET</code>, <code>SESSION_SECRET</code> and <code>REPORT_AUTH_SECRET</code> (<code>openssl rand -base64 32</code>), and <code>REPORT_ENCRYPTION_KEY</code> (<code>openssl rand -hex 32</code>). <strong>Never change <code>REPORT_ENCRYPTION_KEY</code> afterwards</strong> &mdash; it encrypts the stored database password, and a new one leaves reporting unable to connect.</li>
-            <li>Set <code>CORS_ORIGIN</code> to the address people will use, such as <code>https://crm.example.com</code>, or sign-in answers <em>Invalid origin</em>.</li>
+            <li>Add the address people will use, such as <code>https://crm.example.com</code>, to <code>MOBILE_BACKEND_CORS_ORIGIN</code>, or sign-in answers <em>Invalid origin</em>. Set <code>PUBLIC_ORIGIN</code> to the address of the chat assistant and <code>MOBILE_PUBLIC_ORIGIN</code> to that of the phone app, which needs <code>https</code> on a real phone.</li>
             <li>Set <code>REPORT_ADMIN_PASSWORD</code>, and change the application&rsquo;s seeded passwords after the first sign-in.</li>
-            <li>Pin <code>REPORT_REF</code> to a commit, so a rebuild cannot pick up a newer reporting platform.</li>
           </ul>
-          <p class="text-sm">Put HTTPS in front with a reverse proxy (Caddy, nginx or your cloud&rsquo;s load balancer) forwarding to ports 4000 and 3100, and open only 80 and 443 in the firewall.</p>
-          <p class="text-muted text-sm">Services that run a single container rather than a Compose file need the stack split up by hand: a managed PostgreSQL, and the <code>backend</code>, <code>frontend</code> and <code>report</code> images deployed separately.</p>
+          <p class="text-sm">Put HTTPS in front with a reverse proxy (Caddy, nginx or your cloud&rsquo;s load balancer) forwarding to ports 4000, 4080 and 4090, and open only 80 and 443 in the firewall.</p>
+          <p class="text-muted text-sm">Services that run a single container rather than a Compose file need the stack split up by hand: a managed PostgreSQL, and each application&rsquo;s images deployed separately. The application and the reporting platform can also be compiled into single executables with <code>bun compile.ts</code>.</p>
         </div>
       </div>
 
       <div class="text-center mt-5">
-        <p class="text-muted text-sm">The archive explains itself as well: <code>README.md</code> and <code>reporting/README.md</code> name the addresses and accounts, and every service in <code>docker-compose.yml</code> carries a comment saying why it is set up the way it is.</p>
+        <p class="text-muted text-sm">The archive explains itself as well: <code>README.md</code> explains how to start, stop and configure each application, <code>reporting/README.md</code> lists the accounts, and every service in <code>docker-compose.yml</code> carries a comment saying why it is set up the way it is.</p>
         <a href="guide/run-in-browser.html#download-stack" class="btn btn-accent btn-lg mt-3">Generate a model and download the app</a>
       </div>
     </div>

@@ -56,7 +56,7 @@ export const reportConfig = {
    * The Origin sent to the platform. Not the application's: Better Auth refuses
    * an origin it does not trust, and the platform trusts its own address.
    */
-  origin: str("E2E_REPORT_ORIGIN", str("E2E_REPORT_URL", "http://localhost:3100").replace(/\/+$/, "")),
+  origin: str("E2E_REPORT_ORIGIN", new URL(str("E2E_REPORT_URL", "http://localhost:3100")).origin),
   /** Where the pack the seeder loaded lives. */
   packPath: str(
     "E2E_REPORT_PACK",

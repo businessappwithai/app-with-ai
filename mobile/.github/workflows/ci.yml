@@ -19,24 +19,20 @@ jobs:
           --health-cmd pg_isready --health-interval 10s --health-timeout 5s --health-retries 5
     steps:
       - uses: actions/checkout@v4
-      # No `version:` here on purpose. action-setup@v4 errors out when the version is given
-      # twice, and the root package.json already pins `packageManager: pnpm@10.33.0` — which is
-      # the stricter of the two, so CI runs the exact pnpm the lockfile was written by.
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 20, cache: pnpm }
+      - uses: oven-sh/setup-bun@v2
+        with: { bun-version: 1.5.0 }
 
-      - run: pnpm install --frozen-lockfile
+      - run: bun install --frozen-lockfile
 
       # Generated artefacts must match their sources, or the device ships something the
       # repository does not describe.
       - name: Check generated bundles are current
         run: |
-          pnpm exec tsx scripts/gen-mobile-migrations.ts --check
-          pnpm exec tsx scripts/gen-agent-packages.ts --check
+          bun scripts/gen-mobile-migrations.ts --check
+          bun scripts/gen-agent-packages.ts --check
 
-      - run: pnpm typecheck
-      - run: pnpm lint                     # includes scripts/check-deps.ts (§0.5)
+      - run: bun run typecheck
+      - run: bun run lint                     # includes scripts/check-deps.ts (§0.5)
 
       # Type resolution against the real Android framework. Everything here comes from Maven
       # Central, so the job needs nothing from Google's Maven — which is the whole reason
@@ -67,7 +63,7 @@ jobs:
           fetch $base/org/robolectric/android-all/15-robolectric-13954326/android-all-15-robolectric-13954326.jar
 
       - name: Type-check the Android shell
-        run: pnpm exec tsx scripts/check-kotlin.ts
+        run: bun scripts/check-kotlin.ts
 
       # Executes the shell's Kotlin under Robolectric. Everything it needs comes from Maven
       # Central; the APK build (Android Gradle Plugin) still does not.
@@ -80,30 +76,30 @@ jobs:
           key: gradle-${{ hashFiles('apps/android/jvm-test/build.gradle.kts') }}
 
       - name: Android behavior tests (Robolectric)
-        run: pnpm test:android
+        run: bun run test:android
 
       - name: Migration parity (I-2)
-        run: pnpm migrate
+        run: bun run migrate
         env:
           DATABASE_URL: postgres://postgres:pass@localhost:5432/agent
 
-      - run: pnpm test                     # unit tests, fakes only
-      - run: pnpm test:int                 # real PGlite + pgvector
+      - run: bun run test                     # unit tests, fakes only
+      - run: bun run test:int                 # real PGlite + pgvector
         env:
           DATABASE_URL: postgres://postgres:pass@localhost:5432/agent
 
       # Behavior gates (Part II §108–109). A retrieval or grounding regression fails here rather
       # than in front of a user.
-      - run: pnpm eval:rag
-      - run: pnpm eval:agent
+      - run: bun run eval:rag
+      - run: bun run eval:agent
 
       - name: Build the device app
-        run: pnpm --filter @lap/web build
+        run: bun run build
 
       - name: Install the browser for the end-to-end suite
-        run: pnpm exec playwright install --with-deps chromium
+        run: bunx --bun playwright install --with-deps chromium
 
-      - run: pnpm test:e2e
+      - run: bun run test:e2e
 
       - name: Upload end-to-end artifacts
         if: always()

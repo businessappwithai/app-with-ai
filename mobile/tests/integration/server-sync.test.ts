@@ -3,7 +3,7 @@
  * the device's PGlite database over HTTP.
  *
  * Skipped unless `DATABASE_URL` points at a Postgres with pgvector. CI provides one; locally,
- * `pnpm migrate` against a running Postgres is enough.
+ * `bun run migrate` against a running Postgres is enough.
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import pg from "pg";
@@ -58,7 +58,7 @@ beforeAll(async () => {
   server = new pg.Client({ connectionString: DATABASE_URL });
   await server.connect();
 
-  // A clean slate for this suite's tenants; the schema itself is applied by `pnpm migrate`.
+  // A clean slate for this suite's tenants; the schema itself is applied by `bun run migrate`.
   await server.query("DELETE FROM agent_memory WHERE tenant_id = ANY($1::uuid[])",
     [[TENANT, OTHER_TENANT]]);
   await server.query(

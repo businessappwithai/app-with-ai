@@ -3,8 +3,8 @@
  * for its phone app. Kept as a string (not a template file) so the pipeline needs no template
  * directory to write it: the zip built in a browser carries it too.
  *
- * The launcher runs on Bun, like everything else in a generated project. The phone app itself is
- * built with Node 20+ and pnpm; those run only inside `mobile/.build`.
+ * The launcher, the phone app's build and its server all run on Bun, like everything else in a
+ * generated project.
  */
 export const RUN_MOBILE_SOURCE = `#!/usr/bin/env bun
 /**
@@ -14,7 +14,7 @@ export const RUN_MOBILE_SOURCE = `#!/usr/bin/env bun
  *
  * 1. Takes the phone app's source: mobile/platform, or — in a project written without that copy —
  *    the same directory of the public app-with-ai repository at MOBILE_REF.
- * 2. Builds it with mobile/agent in mobile/.build (git-ignored), with Node 20+ and pnpm. A build is
+ * 2. Builds it with mobile/agent in mobile/.build (git-ignored). A build is
  *    reused until the source or the agent changes.
  * 3. Starts its server (AUTH_MODE=appwithai) against the API and serves the phone app on one
  *    origin, routed as deploy/nginx routes it: the application's sign-in, the agent server, and the
@@ -69,19 +69,14 @@ function run(cmd: string, args: string[], cwd: string, extra: Record<string, str
   if (r.status !== 0) fail(\`\${cmd} \${args.join(" ")} failed (exit \${r.status ?? r.signal}).\`);
 }
 
-function tool(cmd: string, minimumMajor = 0): void {
+function tool(cmd: string): void {
   const r = spawnSync(cmd, ["--version"], { encoding: "utf8" });
-  if (r.status !== 0) fail(\`The phone app is built with \${cmd}, which is not installed here.\`);
-  if (Number(/(\\d+)/.exec(r.stdout)?.[1] ?? 0) < minimumMajor) {
-    fail(\`The phone app needs \${cmd} \${minimumMajor} or later; this is \${r.stdout.trim()}.\`);
-  }
+  if (r.status !== 0) fail(\`Fetching the phone app needs \${cmd}, which is not installed here.\`);
 }
 
 const TENANT = need("APPWITHAI_TENANT_ID");
 const MOBILE_SECRET = need("MOBILE_BRIDGE_SECRET");
 const CHAT_SECRET = need("CHAT_BRIDGE_SECRET");
-tool("node", 20);
-tool("pnpm");
 
 // 1. The source.
 function source(): string {
@@ -129,14 +124,15 @@ if (!existsSync(stamp) || readFileSync(stamp, "utf8") !== wanted) {
   // This application's agent, and no other.
   rmSync(join(BUILD, "agents"), { recursive: true, force: true });
   cpSync(AGENT, join(BUILD, "agents", CODE), { recursive: true });
-  run("pnpm", ["install", "--frozen-lockfile"], BUILD, { CI: "1" });
-  run("pnpm", ["gen:agents"], BUILD);
-  run("pnpm", ["build"], BUILD);
+  // Not frozen: this application's agent is one more workspace than the lockfile was written with.
+  run("bun", ["install"], BUILD);
+  run("bun", ["run", "gen:agents"], BUILD);
+  run("bun", ["run", "build"], BUILD);
   writeFileSync(stamp, wanted);
 }
 
 // 3. The phone app's server, signed in through the application's own session.
-const api = spawn("node", ["--import", "tsx", "services/agent-api/src/main.ts"], {
+const api = spawn("bun", ["services/agent-api/src/main.ts"], {
   cwd: BUILD,
   stdio: "inherit",
   env: {

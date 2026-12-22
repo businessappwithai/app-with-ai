@@ -28,6 +28,7 @@ import type { CompiledReport } from "../reports";
 import type { CompiledRule } from "../rules";
 import type { CompiledSaga, CompiledWorkflow } from "../workflows";
 import { DEFAULT_FRONTEND_PORT } from "./ports";
+import { renderProjectReadme } from "./project-readme";
 import type { StackOption } from "./stack-option";
 import {
   NestJsBackendGenerator,
@@ -305,7 +306,7 @@ export class FullStackGenerator {
         ? ["backend", "frontend"]
         : ["backend", "frontend", "tests"],
       scripts: {
-        dev: 'concurrently "bun run dev:backend" "bun run dev:frontend"',
+        dev: 'bun --bun concurrently "bun run dev:backend" "bun run dev:frontend"',
         "dev:backend": "cd backend && bun run start:dev",
         "dev:frontend": "cd frontend && bun run dev",
         build: "bun run build:backend && bun run build:frontend",
@@ -343,7 +344,16 @@ export class FullStackGenerator {
     );
 
     // README.md
-    const readme = this.generateReadme();
+    const readme = renderProjectReadme({
+      name: this.options.projectName,
+      description: this.options.projectDescription,
+      backendPort: this.options.port,
+      frontendPort: this.options.frontendPort ?? DEFAULT_FRONTEND_PORT,
+      chat: this.options.chat === true,
+      mobile: this.options.mobile === true,
+      tests: this.options.skipTests !== true,
+      reportingPack: this.options.reportingPack,
+    });
     await fs.writeFile(path.join(outputDir, "README.md"), readme);
 
     // .gitignore
@@ -391,6 +401,14 @@ tests/.e2e-seed-manifest.json
 # The phone app as it is built and run here (mobile/run-mobile.ts).
 mobile/.build/
 mobile/.checkout/
+# The reporting platform and the chat assistant, likewise.
+reporting/.build/
+reporting/.checkout/
+assistant/dist/
+# What compile.ts makes.
+bin/
+frontend/.compile/
+assistant/.checkouts/
 
 # Seeded accounts for the sign-in screen — demo data, never commit.
 password_list.txt
@@ -450,6 +468,7 @@ reporting/password_list.txt
       { template: "docker-start.sh.hbs", output: "docker-start.sh", executable: true },
       { template: "start.sh.hbs", output: "start.sh", executable: true },
       { template: "stop.sh.hbs", output: "stop.sh", executable: true },
+      { template: "compile.ts", output: "compile.ts" },
       // The collector the `observability` compose profile mounts. Plain YAML: no placeholders.
       {
         template: "observability/otel-collector.yaml.hbs",
@@ -562,7 +581,7 @@ reporting/password_list.txt
   private async writeAssistantFiles(outputDir: string): Promise<void> {
     const { files } = await writeAssistant(outputDir, await this.findTemplatesDir());
     console.log(
-      `💬 Chat assistant: ${files} files in assistant/ — docker compose --profile chat up --build`
+      `💬 Chat assistant: ${files} files in assistant/ — ./start.sh starts it, and so does docker compose up`
     );
   }
 
@@ -631,6 +650,7 @@ reporting/password_list.txt
         executable: true,
       },
       { template: "reporting/README.md.hbs", output: "reporting/README.md" },
+      { template: "reporting/run-reporting.ts", output: "reporting/run-reporting.ts" },
     ];
 
     // The gateway serves the platform under /report, so with chat it is built for that prefix.
@@ -835,134 +855,6 @@ reporting/password_list.txt
       )
       .replace(/\{\{project\.version\}\}/g, this.options.projectVersion)
       .replace(/\{\{project\.description\}\}/g, this.options.projectDescription);
-  }
-
-  /**
-   * Generate README content
-   */
-  private generateReadme(): string {
-    const stackInfo =
-      "- **Backend**: NestJS + Fastify + Kysely\n- **Frontend**: TanStack Start + Shadcn UI + TanStack Query/Table/Form";
-
-    return `# ${this.options.projectName}
-
-${this.options.projectDescription}
-
-## Tech Stack
-
-${stackInfo}
-
-## Two applications
-
-\`docker compose up --build\` brings up **two** applications, not one:
-
-| | |
-|---|---|
-| http://localhost:${this.options.frontendPort ?? DEFAULT_FRONTEND_PORT} | **${this.options.projectName}** — this application |
-| http://localhost:3100 | **Enterprise Reporting** — its reports, charts and dashboard |
-
-The second is the Enterprise Reporting platform, pointed at this application's
-database and seeded with the reporting layer derived from the same model. It has
-**its own sign-in and its own accounts**: a role here decides which of this
-application's tables your queries may *read*, where a role in the application
-decides what you may *do* to a record. The names line up; neither password works
-on the other side.
-
-\`reporting/README.md\` names both sets of accounts, says what is in the pack,
-and explains what to set before the first start.
-${
-  this.options.mobile
-    ? `
-## On a phone
-
-This application also has a phone app, on http://localhost:4090. \`./start.sh\` starts it, and so
-does \`docker compose up --build\`. Sign in with the same e-mail and password: it shows and does what
-your roles allow here, and nothing more. \`mobile/README.md\` says how to open it on a real phone.
-`
-    : ""
-}
-## Features
-
-- **Compiere-style Application Dictionary**: Runtime-configurable UI via sys_field metadata
-- **sys_ Tables**: System/dictionary tables for configuration
-- **bus_ Tables**: Business entity tables generated from ERD
-- **Dynamic UI**: Form and table layouts driven by seq_no ordering
-- **Admin Interface**: Drag-drop field reordering with immediate effect
-- **ETag Concurrency**: Optimistic locking for safe concurrent edits
-
-## Getting Started
-
-### Prerequisites
-
-- **Bun.js 1.5.0** (REQUIRED runtime — exact version)
-- PostgreSQL 14+
-
-### Installation
-
-\`\`\`bash
-# Install dependencies (run from the workspace root)
-bun install
-
-# Setup environment
-cp backend/.env.example backend/.env
-# Edit .env with your database credentials
-
-# Run migrations and seed
-cd backend && bun run db:setup
-\`\`\`
-
-### Development
-
-\`\`\`bash
-# Start both backend and frontend
-bun run dev
-
-# Or start individually
-bun run dev:backend   # API on http://localhost:${this.options.port}
-bun run dev:frontend  # App on http://localhost:${this.options.frontendPort ?? DEFAULT_FRONTEND_PORT}
-\`\`\`
-
-### Production Build
-
-\`\`\`bash
-bun run build
-\`\`\`
-
-## Project Structure
-
-\`\`\`
-${this.options.projectName}/
-├── backend/           # NestJS API
-│   ├── src/
-│   │   ├── modules/
-│   │   │   ├── sys/   # Application Dictionary modules
-│   │   │   └── bus/   # Business entity modules
-│   │   └── ...
-│   ├── migrations/    # Database migrations
-│   └── seeds/         # Seed data
-├── frontend/          # TanStack Start App
-│   ├── src/routes/
-│   └── ...
-└── package.json       # Root workspace config
-\`\`\`
-
-## Runtime UI Configuration
-
-The UI layout can be modified at runtime through the admin interface:
-
-1. Navigate to /admin
-2. Select an entity to configure
-3. Drag and drop fields to reorder
-4. Changes take effect immediately
-
-Field ordering is controlled by:
-- \`seq_no\`: Order in detail forms
-- \`seq_no_grid\`: Order in list/table views
-
-## License
-
-MIT
-`;
   }
 
   /**

@@ -4,8 +4,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "tsx build.ts",
-    "dev": "tsx build.ts --serve"
+    "build": "bun build.ts",
+    "dev": "bun build.ts --serve"
   },
   "dependencies": {
     "@ag-ui/client": "1.0.5",
