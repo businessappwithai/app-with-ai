@@ -1,0 +1,185 @@
+[
+  {
+    "name": "The front desk",
+    "pages": [
+      [
+        "home",
+        "The home screen"
+      ],
+      [
+        "find-patient",
+        "Finding a patient"
+      ],
+      [
+        "filter",
+        "Narrowing the list"
+      ],
+      [
+        "patient-record",
+        "The patient record"
+      ],
+      [
+        "new-patient",
+        "Registering a patient"
+      ]
+    ]
+  },
+  {
+    "name": "Appointments",
+    "pages": [
+      [
+        "day-list",
+        "The day’s appointments"
+      ],
+      [
+        "booking",
+        "Booking"
+      ],
+      [
+        "consultation",
+        "In the consulting room"
+      ]
+    ]
+  },
+  {
+    "name": "Wards and beds",
+    "pages": [
+      [
+        "beds",
+        "The bed list"
+      ],
+      [
+        "bed-picture",
+        "How full are we?"
+      ],
+      [
+        "bed-dashboard",
+        "The bed manager’s view"
+      ],
+      [
+        "admission",
+        "An admission"
+      ]
+    ]
+  },
+  {
+    "name": "Management and reports",
+    "pages": [
+      [
+        "reporting-home",
+        "The reporting tool"
+      ],
+      [
+        "report-library",
+        "The report library"
+      ],
+      [
+        "dashboards",
+        "Dashboards by role"
+      ],
+      [
+        "facility-dashboard",
+        "The facility manager"
+      ],
+      [
+        "departments",
+        "Where patients are"
+      ],
+      [
+        "register",
+        "The detail behind it"
+      ]
+    ]
+  },
+  {
+    "name": "Rules, access and records",
+    "pages": [
+      [
+        "rules",
+        "The hospital’s rules"
+      ],
+      [
+        "one-rule",
+        "Looking inside a rule"
+      ],
+      [
+        "access",
+        "Who can do what"
+      ],
+      [
+        "audit",
+        "Who did what"
+      ],
+      [
+        "printing",
+        "Printed documents"
+      ],
+      [
+        "phone-choice",
+        "Choosing what goes on phones"
+      ]
+    ]
+  },
+  {
+    "name": "On the phone",
+    "pages": [
+      [
+        "mobile-start",
+        "Signing in"
+      ],
+      [
+        "mobile-records",
+        "What he can see"
+      ],
+      [
+        "mobile-lists",
+        "On the corridor"
+      ],
+      [
+        "mobile-patient",
+        "Finding a patient"
+      ],
+      [
+        "mobile-bedside",
+        "At the bedside"
+      ],
+      [
+        "mobile-edit",
+        "Adding and correcting"
+      ],
+      [
+        "mobile-reports",
+        "Reports in his pocket"
+      ]
+    ]
+  },
+  {
+    "name": "Just ask (chat)",
+    "pages": [
+      [
+        "chat-start",
+        "An assistant"
+      ],
+      [
+        "chat-list",
+        "Ask for a list"
+      ],
+      [
+        "chat-patient",
+        "Find a person"
+      ],
+      [
+        "chat-figures",
+        "Ask for figures"
+      ],
+      [
+        "chat-new",
+        "Add something"
+      ],
+      [
+        "chat-change",
+        "Change something"
+      ]
+    ]
+  }
+]

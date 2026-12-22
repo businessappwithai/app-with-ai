@@ -122,40 +122,34 @@ export const PATCHES: Patch[] = [
     optional: true,
     done: (s) => s.includes(MARKER),
     apply: (s, base) => {
-      const anchor = "    const pathname = url.pathname;";
-      if (!s.includes(anchor)) {
-        throw new Error(
-          "server-static-wrapper.mjs: no `const pathname = url.pathname;` to anchor on"
-        );
-      }
-      // `pathname` keeps the prefix, because the router downstream needs it.
-      // Only the two branches that map a URL to a file on disk look at the
-      // stripped form.
-      return s
-        .replace(
-          anchor,
-          `${anchor}\n    ${MARKER}\n` +
-            `    const BASE_PATH = ${JSON.stringify(base)};\n` +
-            `    const filePathname = pathname.startsWith(BASE_PATH + '/')\n` +
-            `      ? pathname.slice(BASE_PATH.length)\n` +
-            `      : pathname;`
-        )
-        .replace(
-          "    if (pathname.startsWith('/assets/')) {",
-          "    if (filePathname.startsWith('/assets/')) {"
-        )
-        .replace(
-          "      const relPath = pathname.substring(1);",
-          "      const relPath = filePathname.substring(1);"
-        )
-        .replace(
-          "    if (pathname === '/favicon.ico' || pathname === '/icon.svg' || pathname.startsWith('/vs/')) {",
-          "    if (filePathname === '/favicon.ico' || filePathname === '/icon.svg' || filePathname.startsWith('/vs/')) {"
-        )
-        .replace(
-          "      const publicPath = resolve(process.cwd(), 'public', pathname.replace(/^\\//, ''));",
-          "      const publicPath = resolve(process.cwd(), 'public', filePathname.replace(/^\\//, ''));"
-        );
+      // Every replacement is required. A partial patch builds, serves pages and 404s
+      // their assets, which reads as a blank application rather than as a stale overlay.
+      const replace = (src: string, from: string, to: string): string => {
+        if (!src.includes(from)) {
+          throw new Error(`server-static-wrapper.mjs: no \`${from}\` to anchor on`);
+        }
+        return src.replace(from, to);
+      };
+      // `pathname` keeps the prefix, because the router downstream needs it. Only the
+      // branches that map a URL to a file on disk look at the stripped form.
+      const anchor = "const { pathname } = new URL(request.url);";
+      let out = replace(
+        s,
+        anchor,
+        `${anchor}\n    ${MARKER}\n` +
+          `    const BASE_PATH = ${JSON.stringify(base)};\n` +
+          `    const filePathname = pathname.startsWith(BASE_PATH + "/")\n` +
+          `      ? pathname.slice(BASE_PATH.length)\n` +
+          `      : pathname;`
+      );
+      out = replace(out, 'pathname.startsWith("/assets/")', 'filePathname.startsWith("/assets/")');
+      out = replace(out, "fileUnder(STATIC_DIR, pathname)", "fileUnder(STATIC_DIR, filePathname)");
+      out = replace(
+        out,
+        'pathname === "/favicon.ico" || pathname === "/icon.svg" || pathname.startsWith("/vs/")',
+        'filePathname === "/favicon.ico" || filePathname === "/icon.svg" || filePathname.startsWith("/vs/")'
+      );
+      return replace(out, "fileUnder(PUBLIC_DIR, pathname)", "fileUnder(PUBLIC_DIR, filePathname)");
     },
   },
 ];

@@ -27,5 +27,8 @@ export default {
   baseUrlIssueBanner: false,
   i18n: { defaultLocale: "en", locales: ["en"] },
   ssrTemplate,
-  plugins: ["./plugins/site-pages.mjs"],
+  // The showcase is written as Docusaurus pages (src/pages/showcase/*.jsx); every
+  // other page is an HTML document that plugins/site-pages.mjs routes. Its pictures
+  // are in static/, which Docusaurus copies to the root of the build.
+  plugins: ["./plugins/site-pages.mjs", "@docusaurus/plugin-content-pages"],
 };

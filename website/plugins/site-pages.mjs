@@ -29,6 +29,8 @@ export const NOT_PUBLISHED = new Set([
   "node_modules",
   "plugins",
   "src",
+  // Docusaurus copies this folder to the root of the build itself.
+  "static",
   "bun.lock",
   "docusaurus.config.mjs",
   "package.json",
