@@ -1538,3 +1538,16 @@ pre {
         grid-row: 1 / span 2;
     }
 }
+
+/* The home page's way into the showcase: what can be built, with a picture of it. */
+.showcase-strip { padding: 1rem 1rem; }
+.showcase-banner { display: flex; align-items: center; gap: 1.5rem; margin: 0 auto; max-width: 940px; padding: 1.1rem 1.25rem; border: 2px solid #818cf8; border-radius: 14px; background: linear-gradient(135deg, rgba(99, 102, 241, 0.28), rgba(168, 85, 247, 0.22)); box-shadow: 0 0 38px rgba(99, 102, 241, 0.35); text-align: left; }
+.showcase-banner:hover { border-color: #c4b5fd; }
+.showcase-banner__text { display: flex; flex-direction: column; gap: 0.35rem; flex: 1 1 260px; color: #cbd5e1; }
+.showcase-banner__text strong { font-size: 1.45rem; line-height: 1.25; color: #fff; }
+.showcase-banner img { width: 200px; max-width: 35%; height: auto; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.18); }
+@media (max-width: 640px) {
+  .showcase-banner { flex-direction: column; text-align: center; }
+  .showcase-banner img { display: none; }
+  .showcase-banner__text { flex: 0 0 auto; }
+}

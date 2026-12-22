@@ -73,5 +73,19 @@ for (const { rel } of pages) {
   held(opening.join("\n") === tagLines.join("\n"), `${rel}: the Google tag is the first thing in <head>`);
 }
 
+console.log("\n5. The showcase, written as Docusaurus pages");
+for (const slug of ["overview", "describe", "application", "reporting", "chat", "mobile"]) {
+  const rel = `showcase/${slug}.html`;
+  const built = path.join(BUILD, rel);
+  const html = existsSync(built) ? readFileSync(built, "utf8") : "";
+  const head = html.match(/<head[^>]*>([\s\S]*?)<\/head>/i)?.[1] ?? "";
+  const pictures = [...html.matchAll(/showcase-img\/[\w-]+\.webp/g)].map((m) => m[0]);
+  held(
+    lines(head).slice(0, tagLines.length).join("\n") === tagLines.join("\n") &&
+      pictures.every((p) => existsSync(path.join(BUILD, p))),
+    `${rel} is built, carries the Google tag and has every picture it names`
+  );
+}
+
 console.log(`\n${failed === 0 ? "OK — the build serves the site unchanged." : `${failed} check(s) failed.`}`);
 process.exit(failed === 0 ? 0 : 1);
