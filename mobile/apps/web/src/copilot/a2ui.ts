@@ -183,6 +183,8 @@ class SurfaceBuilder {
   recordTypes(d: Record<string, unknown>): string | undefined {
     const list = Array.isArray(d["entities"]) ? d["entities"].filter(isRecord) : [];
     const children = [this.text(`Record types you can see · ${list.length}`, "h4")];
+    // ADR-0019: which ones are here is an administrator's choice, off until it is made.
+    if (list.length === 0) children.push(this.text("Nothing you can see is in the phone app yet. An administrator chooses what is.", "body"));
     for (const e of list) {
       const name = text(e["name"]);
       if (name === undefined) continue;
@@ -249,6 +251,7 @@ class SurfaceBuilder {
     const total = typeof d["total"] === "number" ? d["total"] : items.length;
     const heading = { report: "Reports", chart: "Charts", dashboard: "Dashboards" }[text(d["kind"]) ?? ""] ?? "Reports, charts and dashboards";
     const children = [this.text(`${heading} · ${total}`, "h4")];
+    if (items.length === 0) children.push(this.text("None in the phone app that you can see. An administrator chooses which are.", "body"));
     for (const item of items.slice(0, MAX_CARDS)) {
       const name = text(item["name"]);
       if (name === undefined) continue;

@@ -114,8 +114,8 @@ export class AppWithAIConnector implements ServiceConnector {
       id: opId, permission: "appwithai:read", maxAgeMs, timeoutMs: APPWITHAI_TIMEOUT_MS,
     });
     return [
-      op("list_entities", 10 * 60_000),
-      op("describe_entity", 10 * 60_000),
+      op("list_entities", 60_000),
+      op("describe_entity", 60_000),
       op("search_records", 60_000),
       op("get_record", 0),
       op("list_actions", 0),
@@ -329,7 +329,7 @@ export class AppWithAIConnector implements ServiceConnector {
           // they point at, and then the application would refuse the record from them as well.
           const error = AppError.from(e);
           throw error.kind === "not_found"
-            ? AppError.of("not_found", `Your role does not let you see any ${field.name} records, so none can be chosen here.`)
+            ? AppError.of("not_found", `You cannot see any ${field.name} records on the phone, so none can be chosen here.`)
             : error;
         });
         const envelope = body as { data?: unknown; meta?: { total?: unknown } } | null;
@@ -432,7 +432,7 @@ export class ReportingConnector implements ServiceConnector {
 
   operations(): readonly ServiceOperation[] {
     const op = (opId: string): ServiceOperation => ({
-      id: opId, permission: "reporting:read", maxAgeMs: 5 * 60_000, timeoutMs: APPWITHAI_TIMEOUT_MS,
+      id: opId, permission: "reporting:read", maxAgeMs: 60_000, timeoutMs: APPWITHAI_TIMEOUT_MS,
     });
     return [op("search"), op("run_report"), op("chart_data"), op("get_dashboard")];
   }

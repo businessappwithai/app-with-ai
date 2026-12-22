@@ -26,7 +26,7 @@ background reading. Resolve every design question in this order and stop at the 
 Never resolve a decision from model priors or another project's conventions when a source above
 answers it. If reality (an installed API, a device limit, a measured result) contradicts the spec:
 **stop, write an ADR** (`ADR/NNNN-title.md` from `ADR/0000-template.md`), then implement — this is
-protocol **P-7**. Eighteen ADRs already record such divergences; read them before assuming the spec's
+protocol **P-7**. Nineteen ADRs already record such divergences; read them before assuming the spec's
 snippets compile as written:
 
 | ADR | Divergence from the spec |
@@ -49,6 +49,7 @@ snippets compile as written:
 | 0016 | application answers are A2UI surfaces (CopilotKit 1.91 `@copilotkit/a2ui-renderer`) built from tool results in the Application Dictionary's terms; a button asks the next question, actions are listed never pressed |
 | 0017 | a record can be edited from the phone: Edit opens the application's own form, saved as the person through a separate write path (`/api/v1/data/update`, `writes` operations) no tool or model can reach; per-field speech |
 | 0018 | the person can press a record's action buttons (confirmed), add a record, choose a reference and open reports from the phone, through ADR-0017's write path; still no tool or model writes, and no delete |
+| 0019 | each window, report, chart and dashboard has a switch in its own product deciding whether it is on the phone, off by default; the products enforce it on a session marked as the phone's |
 
 Code comments cite invariant IDs (`// I-5: …`) and ADR numbers. Keep that habit.
 

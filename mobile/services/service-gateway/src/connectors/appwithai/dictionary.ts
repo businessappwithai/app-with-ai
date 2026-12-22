@@ -100,8 +100,14 @@ export const SYSTEM_COLUMNS = new Set([
 ]);
 
 const DICTIONARY_TTL_MS = 10 * 60_000;
-/** Roles change while people work; what is offered follows within this. The application decides anyway. */
+/**
+ * Roles change, and an administrator switches record types on and off for the phone (ADR-0019),
+ * while people work. What is offered follows within this; the application refuses at once.
+ */
 const ACCESS_TTL_MS = 60_000;
+/** ADR-0019: an application whose administrator, and model, have put nothing on the phone yet. */
+export const NOTHING_ON_THE_PHONE =
+  "Nothing you can see is in the phone app yet. An administrator chooses what is, in the application's Windows screen.";
 /** The most ids the application takes in one `filter.id=in:` (bus.service). */
 const REFERENCE_IDS = 500;
 const MAX_CACHED = 2_000;
@@ -168,7 +174,7 @@ export class ApplicationDictionary {
           description: typeof r["description"] === "string" ? r["description"] : "",
         }];
       });
-    });
+    }, ACCESS_TTL_MS);
   }
 
   /**
@@ -183,8 +189,9 @@ export class ApplicationDictionary {
       ?? entities.find((e) => singular(normalise(e.label)) === singular(wanted)
         || singular(normalise(e.table.replace(/^bus_/, ""))) === singular(wanted));
     if (match === undefined) {
+      if (entities.length === 0) throw AppError.of("not_found", NOTHING_ON_THE_PHONE);
       throw AppError.of("not_found",
-        `no record type called "${named.slice(0, 60)}" that you can see. ` + (entities.length <= 8
+        `no record type called "${named.slice(0, 60)}" that you can see in the phone app. ` + (entities.length <= 8
           ? `You can see: ${entities.map((e) => e.label).join(", ")}`
           : `Say what kind of record you mean, as in "find ${entities[0]?.label ?? ""} …", ` +
             `or ask "what records can I see?" for all ${entities.length}`));
