@@ -99,6 +99,28 @@ function quotedOutputCell(raw: string): string {
 }
 
 /**
+ * A cell that is a check of its own — `account_type == null`, as generated
+ * validation rules write under a field's column, a whole-record check, a call —
+ * rather than a value the column holds (`open`, `!= "open"`, `not("open")`).
+ */
+export function isOwnCheck(cell: string): boolean {
+  return /^\s*(?:not\s*\(\s*)?(?:\$|(?!not\s*\()[A-Za-z_][\w.]*(?:\s*(?:==|!=|>=|<=|>|<)|\())/.test(
+    cell
+  );
+}
+
+/**
+ * A column's own null or comparison check that an earlier editor saved as a
+ * piece of text (`'account_type == null'`), given back as the check it was.
+ */
+function unquotedOwnCheck(cell: string, field: string | undefined): string {
+  const inner = /^'([\s\S]*)'$/.exec(cell.trim())?.[1]?.replace(/\\'/g, "'");
+  if (!field || !inner) return cell;
+  const named = /^([A-Za-z_]\w*)\s*(?:==|!=|>=|<=|>|<)\s*\S/.exec(inner)?.[1];
+  return named === field ? inner : cell;
+}
+
+/**
  * Quote an input cell value for the zen decision-table engine.
  *
  * Leading comparison operators (`>= 0`, `< 1`, `!= null`) are preserved;
@@ -108,6 +130,9 @@ function quotedOutputCell(raw: string): string {
 function quotedInputCell(raw: string): string {
   const value = raw.trim();
   if (!value) return "";
+  // Quoting an expression makes it a piece of text that nothing ever equals, so
+  // the rule silently stops firing.
+  if (isOwnCheck(value) || /^(?:not\s*\(|\[)/.test(value)) return value;
   const match = value.match(/^(>=|<=|!=|=|>|<)\s*(.*)/);
   if (match) {
     const [, op, operand] = match as [string, string, string];
@@ -121,7 +146,9 @@ function quotedInputCell(raw: string): string {
 export function tableToGraph(table: DecisionTable, name: string): TemplateGraph {
   const quotedRules: DecisionRow[] = table.rules.map((row) => {
     const quoted: DecisionRow = { _id: row._id };
-    for (const input of table.inputs) quoted[input.id] = quotedInputCell(row[input.id] ?? "");
+    for (const input of table.inputs) {
+      quoted[input.id] = quotedInputCell(unquotedOwnCheck(row[input.id] ?? "", input.field));
+    }
     for (const output of table.outputs) quoted[output.id] = quotedOutputCell(row[output.id] ?? "");
     return quoted;
   });

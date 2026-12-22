@@ -73,22 +73,27 @@ for (const { rel } of pages) {
   held(opening.join("\n") === tagLines.join("\n"), `${rel}: the Google tag is the first thing in <head>`);
 }
 
-console.log("\n5. The showcase, written as Docusaurus pages");
-for (const slug of [
-  "overview",
-  ...JSON.parse(readFileSync(new URL("../src/showcase/chapters.json", import.meta.url), "utf8"))
-    .flatMap((c) => c.pages.map(([slug]) => slug)),
+console.log("\n5. The showcases, written as Docusaurus pages");
+for (const [base, chapters] of [
+  ["showcase", "chapters.json"],
+  ["showcase/crm", "crm-chapters.json"],
 ]) {
-  const rel = `showcase/${slug}.html`;
-  const built = path.join(BUILD, rel);
-  const html = existsSync(built) ? readFileSync(built, "utf8") : "";
-  const head = html.match(/<head[^>]*>([\s\S]*?)<\/head>/i)?.[1] ?? "";
-  const pictures = [...html.matchAll(/showcase-img\/[\w-]+\.webp/g)].map((m) => m[0]);
-  held(
-    lines(head).slice(0, tagLines.length).join("\n") === tagLines.join("\n") &&
-      pictures.every((p) => existsSync(path.join(BUILD, p))),
-    `${rel} is built, carries the Google tag and has every picture it names`
-  );
+  const slugs = JSON.parse(
+    readFileSync(new URL(`../src/showcase/${chapters}`, import.meta.url), "utf8")
+  ).flatMap((c) => c.pages.map(([slug]) => slug));
+  for (const slug of ["overview", ...slugs]) {
+    const rel = `${base}/${slug}.html`;
+    const built = path.join(BUILD, rel);
+    const html = existsSync(built) ? readFileSync(built, "utf8") : "";
+    const head = html.match(/<head[^>]*>([\s\S]*?)<\/head>/i)?.[1] ?? "";
+    const pictures = [...html.matchAll(/showcase-img\/(?:crm\/)?[\w-]+\.webp/g)].map((m) => m[0]);
+    held(
+      lines(head).slice(0, tagLines.length).join("\n") === tagLines.join("\n") &&
+        pictures.length > 0 &&
+        pictures.every((p) => existsSync(path.join(BUILD, p))),
+      `${rel} is built, carries the Google tag and has every picture it names`
+    );
+  }
 }
 
 console.log(`\n${failed === 0 ? "OK — the build serves the site unchanged." : `${failed} check(s) failed.`}`);

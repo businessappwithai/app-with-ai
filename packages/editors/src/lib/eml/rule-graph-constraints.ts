@@ -11,9 +11,13 @@
  */
 
 import type { RuleConstraints } from "./rule-constraints";
+import { isOwnCheck } from "./rule-templates";
 
 /** What a rule may answer. Starting a process is chosen in the workflow editor. */
 export const ANSWERS = ["validation-error", "transform", "allow"] as const;
+
+/** What the engine adds to every record a rule reads: the write being made. */
+const RUNTIME_INPUTS = ["_operation"];
 
 interface Column {
   id?: string;
@@ -221,6 +225,28 @@ export function derivedNamesBefore(graph: Graph, nodeId: string | undefined): Se
   return names;
 }
 
+/** The fields and values named on either side of each comparison in an expression. */
+function checkComparisons(
+  expression: string,
+  fields: ReadonlySet<string>,
+  constraints: RuleConstraints,
+  problems: Set<string>
+): void {
+  for (const m of expression.matchAll(
+    /([A-Za-z_]\w*)\s*(?:==|!=|>=|<=|>|<)\s*("[^"]*"|'[^']*'|[^\s)]+)/g
+  )) {
+    const [, name, raw] = m as unknown as [string, string, string];
+    if (!fields.has(name)) {
+      problems.add(`"${name}" is not a field of this entity.`);
+      continue;
+    }
+    const allowed = constraints.values[name];
+    if (allowed && /^["']/.test(raw) && !allowed.includes(unquote(raw))) {
+      problems.add(`"${unquote(raw)}" is not a ${name} this entity can have.`);
+    }
+  }
+}
+
 /**
  * What the graph names that the model does not have.
  *
@@ -230,7 +256,7 @@ export function derivedNamesBefore(graph: Graph, nodeId: string | undefined): Se
  */
 export function graphProblems(graph: Graph, constraints: RuleConstraints): string[] {
   const problems = new Set<string>();
-  const entityFields = new Set(constraints.fields);
+  const entityFields = new Set([...constraints.fields, ...RUNTIME_INPUTS]);
 
   for (const node of graph.nodes ?? []) {
     if (node.type !== "decisionTableNode") continue;
@@ -254,6 +280,10 @@ export function graphProblems(graph: Graph, constraints: RuleConstraints): strin
       for (const row of content.rules ?? []) {
         const cell = row[c.id];
         if (!cell || !cell.trim()) continue;
+        if (kind === "input" && isOwnCheck(cell)) {
+          checkComparisons(cell, fields, constraints, problems);
+          continue;
+        }
         for (const value of cellValues(cell)) {
           // zen's null-check cells ("null", "!= null") are always valid — they
           // mean "field is null / is not null", not the string literal "null".
@@ -275,20 +305,7 @@ export function graphProblems(graph: Graph, constraints: RuleConstraints): strin
       for (const column of content.inputs ?? []) {
         if (column.field || !column.id) continue;
         const cell = row[column.id];
-        if (!cell) continue;
-        for (const m of cell.matchAll(
-          /([A-Za-z_]\w*)\s*(?:==|!=|>=|<=|>|<)\s*("[^"]*"|'[^']*'|[^\s)]+)/g
-        )) {
-          const [, name, raw] = m as unknown as [string, string, string];
-          if (!fields.has(name)) {
-            problems.add(`"${name}" is not a field of this entity.`);
-            continue;
-          }
-          const allowed = constraints.values[name];
-          if (allowed && /^["']/.test(raw) && !allowed.includes(unquote(raw))) {
-            problems.add(`"${unquote(raw)}" is not a ${name} this entity can have.`);
-          }
-        }
+        if (cell) checkComparisons(cell, fields, constraints, problems);
       }
     }
   }

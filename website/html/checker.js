@@ -2008,6 +2008,7 @@ var appwithai_language_default = {
       EML174: "A %%section row with more than two columns - splits it into rows of two.",
       EML175: "A column placed in two %%section rows - removes the later placement.",
       EML178: "The state field placed in a %%section row - removes it from the row (a section left empty is removed).",
+      EML288: "A %%jdm-graph cell holds its column check as quoted text - removes the quotes.",
       EML287: "Rule condition names a camelCase identifier - rewrites it as the snake_case column.",
       EML421: "State workflow has no initial transition - inserts `[*] --> <firstState>`.",
       EML422: "State workflow has no terminal state - appends `<lastState> --> [*]`.",
@@ -3697,6 +3698,46 @@ function computeOrder(fields) {
   return { order, cycle };
 }
 
+// common/language/quoted-check.ts
+var PREFIX = /^(\s*%%jdm-graph\s+)(\{.*\})\s*$/;
+function unquoted(cell, field) {
+  if (typeof cell !== "string")
+    return null;
+  const inner = /^'([\s\S]*)'$/.exec(cell.trim())?.[1]?.replace(/\\'/g, "'");
+  if (!inner)
+    return null;
+  const named = /^([A-Za-z_]\w*)\s*(?:==|!=|>=|<=|>|<)\s*\S/.exec(inner)?.[1];
+  return named === field ? inner : null;
+}
+function repairQuotedChecks(line) {
+  const found = [];
+  const match = PREFIX.exec(line);
+  if (!match)
+    return { line, found };
+  let graph;
+  try {
+    graph = JSON.parse(match[2]);
+  } catch {
+    return { line, found };
+  }
+  for (const node of Array.isArray(graph?.nodes) ? graph.nodes : []) {
+    if (node?.type !== "decisionTableNode")
+      continue;
+    for (const input of node.content?.inputs ?? []) {
+      if (!input.id || !input.field)
+        continue;
+      for (const row of node.content?.rules ?? []) {
+        const check = unquoted(row[input.id], input.field);
+        if (check === null)
+          continue;
+        row[input.id] = check;
+        found.push({ table: node.name ?? "Decision table", field: input.field, check });
+      }
+    }
+  }
+  return found.length ? { line: match[1] + JSON.stringify(graph), found } : { line, found };
+}
+
 // common/language/sections.ts
 var KEYS = new Set(["entity", "name", "help", "rows", "collapsed"]);
 var REQUIRED = ["entity", "name", "rows"];
@@ -4138,6 +4179,7 @@ class CheckEngine {
     this.checkWorkflowDirectives();
     this.checkStepDirectives();
     this.checkActionDirectives();
+    this.checkGraphCells();
     this.checkTabDirectives();
     this.checkEnumLabels();
     this.checkRoleDirectives();
@@ -6209,6 +6251,16 @@ class CheckEngine {
       });
     }
   }
+  checkGraphCells() {
+    for (const { lineNo, text } of this.src.findAll(/^\s*%%jdm-graph\s/)) {
+      for (const { table, field, check } of repairQuotedChecks(text).found) {
+        this.error("EML288", `"${table}" holds the check \`${check}\` on ${field} as quoted text, so its row never fires.`, {
+          line: lineNo,
+          hint: `Remove the quotes around the cell: ${check}. The fixer does this.`
+        });
+      }
+    }
+  }
   checkStepDirectives() {
     const stepTypes = new Map(stepNodeTypes().map((step) => [step.name, step]));
     const entitySpellings = this.entitySpellings();
@@ -7012,6 +7064,7 @@ var AUTO_FIXABLE_CODES = new Set([
   "EML114",
   "EML112",
   "EML103",
+  "EML288",
   "EML287",
   "EML172",
   "EML174",

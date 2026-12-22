@@ -34,6 +34,7 @@
  *   EML175  A column placed in two %%section rows → remove the later placement
  *   EML178  The state field placed in a %%section row → remove it (the state is
  *           shown read-only in the form's header); a section left empty goes too
+ *   EML288  A %%jdm-graph check saved as quoted text → remove the quotes
  *   EML512  A move rule or saga an action button replaces → remove the section,
  *           and rewrite the stock help on the <state>_at columns it left behind
  *   EML603  obscure: spelled as words or in the wrong case → the mask's code
@@ -45,6 +46,7 @@
  * All other codes are reported but left for the developer to fix manually.
  */
 
+import { repairQuotedChecks } from "./quoted-check";
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { isPersonRoleColumn } from "./checker";
@@ -165,6 +167,8 @@ function applyFix(lines: string[], issue: Issue): FixResult {
       return fixMissingTerminalTransition(lines, issue, base);
     case "EML287":
       return fixCamelCaseRuleCondition(lines, issue, base);
+    case "EML288":
+      return fixQuotedCheck(lines, issue, base);
     case "EML172":
       return fixUnplacedColumns(lines, issue, base);
     case "EML174":
@@ -487,6 +491,23 @@ function fixRetiredMove(lines: string[], issue: Issue, base: FixResult): FixResu
     after: "",
     action: "delete" as const,
   }));
+  return base;
+}
+
+/** EML288: a check inside a `%%jdm-graph` saved as quoted text. */
+function fixQuotedCheck(lines: string[], issue: Issue, base: FixResult): FixResult {
+  const index = (issue.line ?? 0) - 1;
+  const before = lines[index] ?? "";
+  const { line, found } = repairQuotedChecks(before);
+  if (!found.length) {
+    // One line can carry several; the first issue repairs them all.
+    base.description = `Line ${issue.line ?? "?"} holds no quoted check.`;
+    return base;
+  }
+  lines[index] = line;
+  base.applied = true;
+  base.description = `Removed the quotes around ${found.length} check${found.length === 1 ? "" : "s"}.`;
+  base.changes = [{ lineNo: index + 1, before, after: line, action: "replace" as const }];
   return base;
 }
 
@@ -1118,6 +1139,7 @@ ${c.bold("AUTO-FIXABLE CODES")}
             a plain string that renders as a raw UUID)
   EML112   Duplicate attribute → delete the later line, keeping the stronger constraints
   EML103   A column the generator adds anyway → delete the line
+  EML288   quoted check in a %%jdm-graph → remove the quotes
   EML287   camelCase in a %%action when: → rewrite it as the snake_case column
   EML172   columns no %%section row places → append them to the last section
   EML174   a %%section row of three or more → split it into rows of two

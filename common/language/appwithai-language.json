@@ -1892,6 +1892,7 @@
       "EML174": "A %%section row with more than two columns - splits it into rows of two.",
       "EML175": "A column placed in two %%section rows - removes the later placement.",
       "EML178": "The state field placed in a %%section row - removes it from the row (a section left empty is removed).",
+      "EML288": "A %%jdm-graph cell holds its column check as quoted text - removes the quotes.",
       "EML287": "Rule condition names a camelCase identifier - rewrites it as the snake_case column.",
       "EML421": "State workflow has no initial transition - inserts `[*] --> <firstState>`.",
       "EML422": "State workflow has no terminal state - appends `<lastState> --> [*]`.",

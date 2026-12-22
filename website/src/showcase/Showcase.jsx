@@ -1,17 +1,19 @@
 import Head from "@docusaurus/Head";
 import useBaseUrl from "@docusaurus/useBaseUrl";
 import { useEffect, useRef } from "react";
-import chapters from "./chapters.json";
+import hospital from "./hospital.jsx";
 import "./showcase.css";
 
-const PAGES = [["overview", "The story"], ...chapters.flatMap((c) => c.pages)];
+// A story is one set of pages: where they live, its chapters and the words that are
+// about that business rather than about the page frame (hospital.jsx, crm.jsx).
+const pagesOf = (story) => [["overview", "The story"], ...story.chapters.flatMap((c) => c.pages)];
 
 function A({ to, ...rest }) {
   return <a href={useBaseUrl(to)} {...rest} />;
 }
 
-function Fig({ img, w, h, title }) {
-  const src = useBaseUrl(`showcase-img/${img}.webp`);
+function Fig({ img, w, h, title, dir }) {
+  const src = useBaseUrl(`${dir}/${img}.webp`);
   return (
     <figure className={img.startsWith("m-") ? "sc-phone" : "sc-shot"}>
       <a href={src} title="Open the full picture">
@@ -24,17 +26,17 @@ function Fig({ img, w, h, title }) {
   );
 }
 
-function Contents({ page }) {
+function Contents({ story, page }) {
   return (
     <>
-      {chapters.map((c) => (
+      {story.chapters.map((c) => (
         <div key={c.name}>
           <p className="sc-menu__cat">{c.name}</p>
           <ul>
             {c.pages.map(([slug, title]) => (
               <li key={slug}>
                 <A
-                  to={`showcase/${slug}.html`}
+                  to={`${story.base}/${slug}.html`}
                   aria-current={slug === page ? "page" : undefined}
                 >
                   {title}
@@ -50,32 +52,34 @@ function Contents({ page }) {
 
 // The top of a page: where you are, and the pages either side, without competing
 // with the headline. The full buttons stay at the bottom.
-function Steps({ page }) {
+function Steps({ story, page }) {
+  const PAGES = pagesOf(story);
   const at = PAGES.findIndex(([slug]) => slug === page);
   const prev = PAGES[at - 1];
   const next = PAGES[at + 1];
   return (
     <nav className="sc-steps" aria-label="Previous and next page">
-      {prev ? <A to={`showcase/${prev[0]}.html`}>← {prev[1]}</A> : <span />}
+      {prev ? <A to={`${story.base}/${prev[0]}.html`}>← {prev[1]}</A> : <span />}
       <span className="sc-steps__at">{at ? `${at} of ${PAGES.length - 1}` : ""}</span>
-      {next ? <A to={`showcase/${next[0]}.html`}>{next[1]} →</A> : <span />}
+      {next ? <A to={`${story.base}/${next[0]}.html`}>{next[1]} →</A> : <span />}
     </nav>
   );
 }
 
-function Pager({ page }) {
+function Pager({ story, page }) {
+  const PAGES = pagesOf(story);
   const at = PAGES.findIndex(([slug]) => slug === page);
   const prev = PAGES[at - 1];
   const next = PAGES[at + 1];
   return (
     <nav className="sc-actions" aria-label="Pages of the story">
       {prev && (
-        <A className="btn btn-outline" to={`showcase/${prev[0]}.html`}>
+        <A className="btn btn-outline" to={`${story.base}/${prev[0]}.html`}>
           ← {prev[1]}
         </A>
       )}
       {next && (
-        <A className="btn btn-accent" to={`showcase/${next[0]}.html`}>
+        <A className="btn btn-accent" to={`${story.base}/${next[0]}.html`}>
           Next: {next[1]} →
         </A>
       )}
@@ -83,10 +87,18 @@ function Pager({ page }) {
   );
 }
 
-export default function Showcase({ page, heading, story, pictures, see, why }) {
+export default function Showcase({
+  of: book = hospital,
+  page,
+  heading,
+  story,
+  pictures,
+  see,
+  why,
+}) {
   const overview = page === "overview";
-  const category = chapters.find((c) => c.pages.some(([slug]) => slug === page));
-  const title = overview ? "A day at your hospital, with AppWithAI" : heading;
+  const category = book.chapters.find((c) => c.pages.some(([slug]) => slug === page));
+  const title = overview ? book.title : heading;
   const phones = !overview && pictures[0].img.startsWith("m-");
   // Every page is its own document, so the menu would start at its top each time:
   // bring the page being read into the middle of it.
@@ -104,11 +116,7 @@ export default function Showcase({ page, heading, story, pictures, see, why }) {
         <title>{`${title} — AppWithAI`}</title>
         <meta
           name="description"
-          content={
-            overview
-              ? "How a hospital could run on software generated from its own description, told as a story for doctors and hospital administrators."
-              : story
-          }
+          content={overview ? book.description : story}
         />
         <link rel="icon" href={useBaseUrl("favicon.svg")} type="image/svg+xml" />
         <link rel="stylesheet" href={useBaseUrl("assets/css/style.css")} />
@@ -125,7 +133,7 @@ export default function Showcase({ page, heading, story, pictures, see, why }) {
           </span>
         </A>
         <nav aria-label="Site">
-          <A to="showcase/overview.html">The story</A>
+          <A to={`${book.base}/overview.html`}>The story</A>
           <A to="try-it-yourself.html">Try It Yourself</A>
           <A to="contact.html">Talk to us</A>
         </nav>
@@ -133,55 +141,46 @@ export default function Showcase({ page, heading, story, pictures, see, why }) {
       <div className={overview ? "sc sc--overview" : "sc"}>
         <details className="sc-menu sc-menu--small">
           <summary>All pages of the story</summary>
-          <Contents page={page} />
+          <Contents story={book} page={page} />
         </details>
         <aside className="sc-menu sc-menu--wide" ref={menu}>
-          <A to="showcase/overview.html" aria-current={overview ? "page" : undefined}>
+          <A to={`${book.base}/overview.html`} aria-current={overview ? "page" : undefined}>
             The story
           </A>
-          <Contents page={page} />
+          <Contents story={book} page={page} />
         </aside>
         <main className="sc-main">
-          <Steps page={page} />
+          <Steps story={book} page={page} />
           {overview ? (
             <>
-              <p className="sc-eyebrow">For doctors and hospital administrators</p>
-              <h1>One morning at Riverside General</h1>
-              <p className="sc-lede">
-                A patient arrives, a doctor is between wards, someone needs a bed. Follow that
-                morning, screen by screen, in software generated from a description of how the
-                hospital works.
-              </p>
+              <p className="sc-eyebrow">{book.audience}</p>
+              <h1>{book.headline}</h1>
+              <p className="sc-lede">{book.lede}</p>
               <section className="sc-shortcuts" aria-labelledby="shortcuts">
                 <h2 id="shortcuts">There is also a phone app and a chat assistant</h2>
                 <p>
-                  Besides the screens on a computer, staff can use the hospital system from a phone,
-                  or simply ask a chat assistant for what they need. To see these first, skip the
+                  Besides the screens on a computer, staff can use {book.system} from a phone, or
+                  simply ask a chat assistant for what they need. To see these first, skip the
                   computer screens:
                 </p>
                 <p>
                   Can an agent do something it should not? See{" "}
-                  <A to="showcase/chat-safety.html">how it is kept inside your workflows</A>.
+                  <A to={`${book.base}/chat-safety.html`}>how it is kept inside your workflows</A>.
                 </p>
                 <p className="sc-shortcuts__links">
-                  <A className="btn btn-accent" to="showcase/mobile-start.html">
+                  <A className="btn btn-accent" to={`${book.base}/mobile-start.html`}>
                     See the phone app →
                   </A>
-                  <A className="btn btn-accent" to="showcase/chat-start.html">
+                  <A className="btn btn-accent" to={`${book.base}/chat-start.html`}>
                     See the chat assistant →
                   </A>
                 </p>
               </section>
               <div className="sc-pictures">
-                <Fig
-                  img="app-record-appointment"
-                  w={1600}
-                  h={1000}
-                  title="A patient’s visit in the hospital system: checked in, with the next step as a button"
-                />
+                <Fig dir={book.images} {...book.hero} />
               </div>
               <div className="sc-chapters">
-                <Contents page={page} />
+                <Contents story={book} page={page} />
               </div>
             </>
           ) : (
@@ -191,7 +190,7 @@ export default function Showcase({ page, heading, story, pictures, see, why }) {
               <p className="sc-lede">{story}</p>
               <div className={phones ? "sc-pictures sc-pictures--phones" : "sc-pictures"}>
                 {pictures.map((p) => (
-                  <Fig key={p.img} {...p} />
+                  <Fig key={p.img} dir={book.images} {...p} />
                 ))}
               </div>
               <h2>What you are looking at</h2>
@@ -205,13 +204,10 @@ export default function Showcase({ page, heading, story, pictures, see, why }) {
               </p>
             </>
           )}
-          <Pager page={page} />
+          <Pager story={book} page={page} />
           <section className="sc-end">
-            <h2>Would this suit your hospital?</h2>
-            <p>
-              Tell us how your hospital works. The software is generated from that description, so it
-              can follow your way of working.
-            </p>
+            <h2>{book.ask}</h2>
+            <p>{book.askText}</p>
             <p className="sc-actions">
               <A className="btn btn-accent" to="contact.html">
                 Talk to us
@@ -220,14 +216,7 @@ export default function Showcase({ page, heading, story, pictures, see, why }) {
                 Try it yourself
               </A>
             </p>
-            <p className="sc-note">
-              The story is illustrative: Riverside General Hospital and everyone in it are invented,
-              and the pictures are screenshots of software generated by AppWithAI with made-up data.
-              Record names were set in normal case, some demo records were adjusted, and the phone’s
-              screens and reports were chosen, before the pictures were taken. AppWithAI is
-              experimental software, not fully tested, and is not a certified medical or clinical
-              system.
-            </p>
+            <p className="sc-note">{book.note}</p>
           </section>
         </main>
       </div>

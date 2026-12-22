@@ -59,6 +59,7 @@ import {
   parseRollup,
   rollupProblems,
 } from "./field-compute";
+import { repairQuotedChecks } from "./quoted-check";
 import { parseSectionDirectives, sectionsByEntity, UNPLACED_SECTION } from "./sections";
 import { findRetiredMoves } from "./move-facts";
 import {
@@ -517,6 +518,7 @@ class CheckEngine {
     this.checkWorkflowDirectives();
     this.checkStepDirectives();
     this.checkActionDirectives();
+    this.checkGraphCells();
     this.checkTabDirectives();
     this.checkEnumLabels();
     this.checkRoleDirectives();
@@ -3960,6 +3962,22 @@ class CheckEngine {
     }
   }
 
+  /** EML288: a `%%jdm-graph` cell that holds its column's check as a piece of text. */
+  private checkGraphCells(): void {
+    for (const { lineNo, text } of this.src.findAll(/^\s*%%jdm-graph\s/)) {
+      for (const { table, field, check } of repairQuotedChecks(text).found) {
+        this.error(
+          "EML288",
+          `"${table}" holds the check \`${check}\` on ${field} as quoted text, so its row never fires.`,
+          {
+            line: lineNo,
+            hint: `Remove the quotes around the cell: ${check}. The fixer does this.`,
+          }
+        );
+      }
+    }
+  }
+
   // -------------------------------------------------------------------------
   // EML260-EML279: %%step directive checks (saga workflows)
   // -------------------------------------------------------------------------
@@ -5287,6 +5305,7 @@ export const AUTO_FIXABLE_CODES = new Set([
   "EML114", // FK not ending in _id → append the suffix (_by columns then resolve to bus_user)
   "EML112", // duplicate attribute → delete the later line, keeping the stronger constraints
   "EML103", // a column the generator adds → delete the line
+  "EML288", // a %%jdm-graph check saved as quoted text → remove the quotes
   "EML287", // camelCase identifier in a rule condition → rewrite it snake_case
   "EML172", // columns no %%section row places → append them to the entity's last section
   "EML174", // a %%section row of three or more → split it into rows of two
