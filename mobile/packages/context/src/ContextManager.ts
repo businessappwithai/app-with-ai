@@ -4,7 +4,7 @@ import {
   type ContextRequest, type ConversationRepository, type ConversationStateSnapshot,
   type ConversationTurn, type EvidencePack, type MemoryItem, type MemoryManager,
   type NetworkMonitor, type Provenance, type RagService, type ToolCallRecord,
-  type ToolRegistry, type Freshness,
+  type ToolRegistry, type Freshness, type AgentSession, type KnowledgePages,
 } from "@lap/agent-domain";
 import {
   type Clock, type Logger, estimateTokens, nullLogger, systemClock, truncateToTokens,
@@ -20,6 +20,17 @@ export interface ContextManagerOptions {
   clock?: Clock;
   /** System prompt from the active agent package; counted against the budget. */
   systemPrompt?: string;
+  /**
+   * ADR-0019: which pages of the application's guide this person may be answered from, asked each
+   * time knowledge is consulted. Absent for an agent whose knowledge is not about record types.
+   */
+  guidePages?: (session: AgentSession, offline: boolean) => Promise<GuidePages>;
+}
+
+export interface GuidePages {
+  pages: KnowledgePages;
+  /** Said with the answer when what is on the phone could not be checked (I-13). */
+  disclosure?: string;
 }
 
 /**
@@ -97,7 +108,11 @@ export class DefaultContextManager implements ContextManager {
 
     // --- KNOWLEDGE ---------------------------------------------------------------------------
     if (plan.knowledgeQuery !== undefined) {
-      const { items: evidence, degraded } = await this.rag.search(plan.knowledgeQuery);
+      const guide = await this.options.guidePages?.(session, offline);
+      if (guide?.disclosure !== undefined) disclosures.push(guide.disclosure);
+      const { items: evidence, degraded } = await this.rag.search(
+        guide === undefined ? plan.knowledgeQuery : { ...plan.knowledgeQuery, pages: guide.pages },
+      );
       for (const e of evidence) {
         items.push({
           kind: "knowledge",

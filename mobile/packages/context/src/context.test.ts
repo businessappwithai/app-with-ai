@@ -6,7 +6,7 @@ import {
 } from "@lap/agent-domain/testing";
 import { FixedClock, nullLogger } from "@lap/shared-kernel";
 import { DefaultContextPlanner } from "./ContextPlanner.js";
-import { DefaultContextManager, renderLiveData } from "./ContextManager.js";
+import { DefaultContextManager, renderLiveData, type ContextManagerOptions } from "./ContextManager.js";
 
 const scope: PlanScope = {
   tenantId: "11111111-1111-7111-8111-111111111111",
@@ -81,7 +81,9 @@ describe("intent routing (Part II §130)", () => {
 });
 
 describe("evidence assembly (I-5, Part II §69)", () => {
-  async function build(options: { budget?: number; knowledgeChunks?: number } = {}) {
+  async function build(
+    options: { budget?: number; knowledgeChunks?: number; guidePages?: ContextManagerOptions["guidePages"] } = {},
+  ) {
     const conversation = new TestConversationRepository();
     const memory = new TestMemoryManager();
     memory.items = [fakeMemory({ key: "organization", value: "ABC Logistics" })];
@@ -106,9 +108,10 @@ describe("evidence assembly (I-5, Part II §69)", () => {
         logger: nullLogger,
         clock: new FixedClock(new Date("2026-08-12T08:00:00Z")),
         systemPrompt: "system",
+        ...(options.guidePages === undefined ? {} : { guidePages: options.guidePages }),
       },
     );
-    return { manager, tools, conversation };
+    return { manager, tools, conversation, rag };
   }
 
   it("puts live service data above memory and knowledge", async () => {
@@ -120,6 +123,18 @@ describe("evidence assembly (I-5, Part II §69)", () => {
     const authorities = pack.items.map((i) => i.authority);
     expect(authorities[0]).toBe("live_service");
     expect(authorities.indexOf("live_service")).toBeLessThan(authorities.indexOf("memory"));
+  });
+
+  it("reads only the guide pages on offer, and says when it could not check (ADR-0019)", async () => {
+    const pages = { source: "application_guide", titles: ["Patient"] };
+    const { manager, rag } = await build({
+      guidePages: async () => ({ pages, disclosure: "could not check" }),
+    });
+    const pack = await manager.build({
+      session: fakeSession(), input: "How do I discharge an admission?", channel: "chat",
+    });
+    expect(rag.queries.at(-1)?.pages).toEqual(pages);
+    expect(pack.disclosures).toContain("could not check");
   });
 
   it("attaches provenance to every item (I-6)", async () => {

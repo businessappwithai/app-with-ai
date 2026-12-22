@@ -194,6 +194,21 @@ describe("DefaultRagService (Part II §34)", () => {
     expect(received).toEqual(["shipping_sop"]);
   });
 
+  it("holds the server's half to the pages on offer (ADR-0019)", async () => {
+    const { service, remote } = build("hybrid");
+    const item = (title: string) => ({
+      kind: "knowledge" as const, authority: "knowledge" as const, content: `${title} help page`, tokens: 4, score: 0.9,
+      provenance: { sourceType: "application_guide", sourceId: title, title, retrievedAt: "2026-12-03T08:00:00.000Z" },
+    });
+    remote.retrieveKnowledge = async () => [item("Patient"), item("Invoice")];
+    const { items } = await service.search({
+      tenantId: "t", agentId: "a", text: "help page", limit: 6,
+      pages: { source: "application_guide", titles: ["Patient"] },
+    });
+    expect(items.map((i) => i.title)).toContain("Patient");
+    expect(items.map((i) => i.title)).not.toContain("Invoice");
+  });
+
   it("reports degraded when the remote half is unreachable but still answers (I-13)", async () => {
     const { service, remote } = build("hybrid");
     remote.retrieveKnowledge = async () => { throw new Error("offline"); };

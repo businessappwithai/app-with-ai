@@ -69,7 +69,7 @@ export class DefaultRagService implements RagService {
     let degraded = false;
     if (this.wantsRemote(profile)) {
       const result = await this.searchRemote(query);
-      remote = result.items;
+      remote = result.items.filter((e) => onOffer(e, query.pages));
       degraded = result.degraded;
     }
 
@@ -126,6 +126,12 @@ function toEvidenceItem(item: ContextItem): EvidenceItem {
     score: item.score ?? 0.5,
     version: item.provenance.version ?? "remote",
   };
+}
+
+/** ADR-0019: the server's index knows nothing of what is on this phone, so its half is held here. */
+function onOffer(item: EvidenceItem, pages: KnowledgeQuery["pages"]): boolean {
+  return pages === undefined || item.sourceId !== pages.source
+    || pages.titles.some((t) => t.trim().toLowerCase() === item.title.trim().toLowerCase());
 }
 
 /** The same chunk can arrive from both halves of a hybrid search; keep the better-scored copy. */

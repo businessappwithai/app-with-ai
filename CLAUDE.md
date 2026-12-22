@@ -1299,6 +1299,9 @@ reporting platform's own lists. A model sets where each starts: `mobile: true` o
 - **A new route the phone calls** goes in the product's allow-list too, or it answers 403 to a phone only.
 - **A refusal is never answered from the phone's saved copy** (`BusinessDataTool`, `REFUSALS`): with the switch off,
   the last list still came back labelled "cached" until the browser test caught it.
+- **Help follows the switch too**: the assistant is answered only from the guide pages of the record types the
+  application lists for this person (`mobile/packages/tools/src/appwithai/guide.ts`), and from none when that cannot
+  be read. The text itself still ships in the app's files.
 - A window's switch is written back to `definition/` by the model sync; the reporting platform's are not.
 
 Held by `generators/__tests__/{mobile-exposure,dictionary-round-trip}.test.ts`, generated suite `32-mobile-delegate`
