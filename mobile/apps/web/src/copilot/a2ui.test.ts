@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { AgentResponse, ToolCallRecord } from "@lap/agent-domain";
 import { fakeEvidence, fakeProvenance } from "@lap/agent-domain/testing";
 import {
-  BASIC_CATALOG_ID, display, editTarget, newTarget, pressTarget, promptForAction, surfaceForResponse, type A2UIComponent,
+  BASIC_CATALOG_ID, display, editTarget, newTarget, pressTarget, promptForAction, surfaceForResponse, hasCards, type A2UIComponent,
 } from "./a2ui.js";
 
 /** ADR-0016: an AppWithAI answer drawn as an A2UI v0.9 surface, from the tool data alone. */
@@ -35,6 +35,15 @@ const ADMISSIONS = {
     { id: "a-2", title: "ADM-0003", fields: {} },
   ],
 };
+
+describe("hasCards", () => {
+  it("is true only where a card layout can be drawn, so other answers keep their wording", () => {
+    expect(hasCards(response(call("appwithai.record.search", ADMISSIONS)))).toBe(true);
+    expect(hasCards(response(call("appwithai.record.search", ADMISSIONS, false)))).toBe(false);
+    expect(hasCards(response())).toBe(false);
+    expect(hasCards(undefined)).toBe(false);
+  });
+});
 
 describe("surfaceForResponse", () => {
   it("opens a v0.9 surface on the basic catalog, rooted at \"root\", one per answer", () => {

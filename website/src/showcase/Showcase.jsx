@@ -148,14 +148,9 @@ export default function Showcase({ page, heading, story, pictures, see, why }) {
               <p className="sc-eyebrow">For doctors and hospital administrators</p>
               <h1>One morning at Riverside General</h1>
               <p className="sc-lede">
-                A patient arrives, a doctor is between two wards, someone needs a free bed, and a
-                manager wants to know how the week is going. This is that morning, screen by screen.
-                Riverside is an invented hospital, and yours will differ.
-              </p>
-              <p className="sc-lede">
-                Its software was not written by hand. The hospital was described: what it records,
-                the steps each case goes through, and who may do what. AppWithAI generated the
-                hospital system, a reporting tool, a phone app and a chat assistant from that.
+                A patient arrives, a doctor is between wards, someone needs a bed. Follow that
+                morning, screen by screen, in software generated from a description of how the
+                hospital works.
               </p>
               <section className="sc-shortcuts" aria-labelledby="shortcuts">
                 <h2 id="shortcuts">There is also a phone app and a chat assistant</h2>

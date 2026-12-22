@@ -73,6 +73,12 @@ export function surfaceForResponse(response: AgentResponse, answerId: string): A
   return root === undefined ? undefined : builder.operations(root);
 }
 
+/** ADR-0020: whether an answer has a card layout. When it has, the cards are the answer and its
+ *  wording is not drawn; when it has none, the wording is all there is to read. */
+export function hasCards(response: AgentResponse | undefined): boolean {
+  return response !== undefined && surfaceForResponse(response, "probe") !== undefined;
+}
+
 /** The question a pressed button asks — the same words a person could type (ADR-0016). */
 export function promptForAction(action: { name: string; context?: Record<string, unknown> }): string | undefined {
   if (action.name === "open_item") {
