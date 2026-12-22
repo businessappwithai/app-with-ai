@@ -5,6 +5,7 @@ import { json } from "@/lib/server/response";
 import { refuseWithoutPermission } from "@/lib/permissions/resource-guard";
 import { auth } from "@/lib/auth/config";
 import { type CreateChartFields, createChart, listCharts } from "@/lib/services/charts";
+import { catalogFiltersFrom } from "@/lib/services/mobile";
 
 async function getSession(request: Request) {
   return auth(request);
@@ -30,7 +31,10 @@ export const Route = createFileRoute("/api/charts/")({
           const page = parseInt(searchParams.get("page") || "0", 10);
           const pageSize = parseInt(searchParams.get("pageSize") || "20", 10);
 
-          const data = await listCharts({ actor: session.user }, { page, pageSize });
+          const data = await listCharts(
+            { actor: session.user },
+            { page, pageSize, ...catalogFiltersFrom(searchParams) }
+          );
           return json({ success: true, data });
         } catch (error) {
           throw serverFailure(error, "Failed to fetch charts");

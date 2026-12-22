@@ -38,7 +38,7 @@ export function createAppWithAITools(deps: BusinessDataToolDeps): Tool[] {
   const app = { service: "appwithai", sourceTitle: APP, permissions: ["appwithai:read"],
     timeoutMs: TIMEOUT_MS, perSubject: true } as const;
   const reports = { service: "reporting", sourceTitle: REPORTS, permissions: ["reporting:read"],
-    timeoutMs: TIMEOUT_MS, perSubject: true, maxAgeMs: 5 * 60_000 } as const;
+    timeoutMs: TIMEOUT_MS, perSubject: true, maxAgeMs: 60_000 } as const;
 
   return [
     new BusinessDataTool({
@@ -48,7 +48,7 @@ export function createAppWithAITools(deps: BusinessDataToolDeps): Tool[] {
       description: "Lists the record types (entities) this person may read in the application.",
       operation: "list_entities",
       input: z.object({}),
-      maxAgeMs: 10 * 60_000,
+      maxAgeMs: 60_000,
       cacheKey: () => "appwithai:entities",
     }, deps),
 
@@ -60,7 +60,7 @@ export function createAppWithAITools(deps: BusinessDataToolDeps): Tool[] {
         "required, status, the values a closed list allows, and what a reference points at.",
       operation: "describe_entity",
       input: z.object({ entity: EntitySchema }),
-      maxAgeMs: 10 * 60_000,
+      maxAgeMs: 60_000,
       cacheKey: (a) => `appwithai:describe:${norm(a["entity"])}`,
     }, deps),
 

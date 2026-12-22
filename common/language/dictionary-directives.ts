@@ -21,6 +21,13 @@
  * role bypasses access the way the administrator does, and a setting is the
  * sys_system row the application reads at start and on every change.
  *
+ *   %%entity Patient mobile: true
+ *
+ * `mobile:` (also a key of %%report and %%dashboard) switches a record type, a
+ * report or a dashboard on in the phone app. Everything starts off; an
+ * administrator turns it on and off afterwards in the Window screen, or on the
+ * reporting platform's own lists.
+ *
  * Pure — no node:fs — because the browser bundles reach it.
  */
 
@@ -279,6 +286,28 @@ export function parseEnumValues(raw: string): EnumValue[] {
 }
 
 // ---------------------------------------------------------------------------
+// mobile: — what the phone app offers
+// ---------------------------------------------------------------------------
+
+const ENTITY_MOBILE_LINE = /^\s*%%entity\s+([A-Za-z_]\w*)\s+mobile\s*:\s*(.*)$/;
+
+export interface EntityMobileLine {
+  entity: string;
+  raw: string;
+}
+
+export function parseEntityMobileLine(line: string): EntityMobileLine | null {
+  const match = line.match(ENTITY_MOBILE_LINE);
+  if (!match?.[1]) return null;
+  return { entity: match[1], raw: (match[2] ?? "").trim() };
+}
+
+/** `true` or `false`, in the spellings every yes/no key takes; undefined when it is neither. */
+export function readMobileValue(raw: string): boolean | undefined {
+  return readBoolean(raw);
+}
+
+// ---------------------------------------------------------------------------
 // The whole document
 // ---------------------------------------------------------------------------
 
@@ -287,6 +316,8 @@ export interface ApplicationDirectives {
   /** Keyed by role name, lower-case — roles are matched case-insensitively. */
   roles: Map<string, RoleSettings>;
   config: Record<string, string>;
+  /** Entity name → whether the phone app offers it. Only what the model states. */
+  mobile: Map<string, boolean>;
 }
 
 /**
@@ -298,7 +329,14 @@ export function readApplicationDirectives(source: string): ApplicationDirectives
   const tabs = new Map<string, TabSettings>();
   const roles = new Map<string, RoleSettings>();
   const config: Record<string, string> = {};
+  const mobile = new Map<string, boolean>();
   for (const line of source.split("\n")) {
+    const onPhone = parseEntityMobileLine(line);
+    if (onPhone) {
+      const value = readMobileValue(onPhone.raw);
+      if (value !== undefined) mobile.set(onPhone.entity, value);
+      continue;
+    }
     const tab = parseTabLine(line);
     if (tab) {
       const reading = readTabValue(tab.key, tab.raw);
@@ -326,7 +364,7 @@ export function readApplicationDirectives(source: string): ApplicationDirectives
       if (reading.ok) config[setting.key] = reading.value;
     }
   }
-  return { tabs, roles, config };
+  return { tabs, roles, config, mobile };
 }
 
 function readBoolean(raw: string): boolean | undefined {

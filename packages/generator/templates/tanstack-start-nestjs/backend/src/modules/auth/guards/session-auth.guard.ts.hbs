@@ -17,6 +17,7 @@ import { setRequestContext } from '../../../common/logging/logger.service';
 import { CapabilityService } from '../capability.service';
 import { getLogger } from '../../../common/logging/logger.service';
 import { CHAT_ONLY_CODE, chatOnlyRefuses } from '../../../common/chat-bridge';
+import { isMobileSession, mobileMayReach, NOT_ON_MOBILE_CODE } from '../../../common/mobile-channel';
 
 @Injectable()
 export class SessionAuthGuard implements CanActivate {
@@ -63,6 +64,19 @@ export class SessionAuthGuard implements CanActivate {
       });
       request.session = session;
 
+      // A session the phone app's server opened reaches the phone's routes and
+      // the windows switched on for it (common/mobile-channel.ts), nothing else.
+      if (isMobileSession(session)) {
+        if (!mobileMayReach(String(request.method ?? ''), String(request.url ?? ''))) {
+          throw new ForbiddenException({
+            message: 'This part of the application is not available in the phone app.',
+            error: 'Forbidden',
+            details: { code: NOT_ON_MOBILE_CODE },
+          });
+        }
+        request.user.mobile = true;
+      }
+
       // Everything the user's roles grant, in one query through
       // sys_user_capability and cached per user (CapabilityService). The guards
       // after this one — entity access, the moves — only look it up.
@@ -79,6 +93,7 @@ export class SessionAuthGuard implements CanActivate {
             id: (session.user as any)?.id ?? null,
             roles: (session.user as any)?.roles,
             role: (session.user as any)?.role,
+            mobile: request.user.mobile === true,
           });
           request.capabilities = capabilities;
           request.user.sysRoles = capabilities.roles;

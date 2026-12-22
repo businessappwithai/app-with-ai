@@ -6512,6 +6512,9 @@ var appwithai_language_default = {
       EML163: "error — `%%entity <E> identifier:` names a column the entity does not declare, or names none. The parser drops the unknown column, and a declaration left with none falls back to the derivation.",
       EML164: "warning — `%%entity <E> identifier:` names the primary key (a uuid, which a display value exists to hide), names only columns bound to a %%enum (every row would read the same few words), or names only optional columns of the entity's own (a record with them empty has no name of its own).",
       EML165: "info — an entity with no column that names it (no name, no first_name + last_name, no code/reference/number) and no `identifier:` declaration. Names the columns the derivation would choose - its first two references, its first text column, or a parent and a date - and the declaration that would fix it. Answer every one before delivering: declare what people call the record.",
+      EML166: "error — `mobile:` on a %%entity, %%report or %%dashboard is neither true nor false. Anything else would leave it off the phone without saying so.",
+      EML167: "warning — `%%entity <E> mobile:` on a line item. It has no window of its own, so it is on the phone exactly when its parent's window is; put the line on the parent.",
+      EML168: "warning — a `%%dashboard` with `mobile: true` lists %%report directives that are not `mobile: true`. Those tiles are left out of the dashboard on the phone; mark the reports too, or take them off the list.",
       EML155: "info — a line item of a line item: parent: names an entity that is itself declared parent:. The dictionary has two levels, so the deeper entity is generated as a top-level one (own window and dashboard card, foreign key kept) rather than as a tab. Mirrors flattenNestedLineItems in the generator's parser; only a parent: that takes effect (declared parent, foreign key to it) counts.",
       EML150: "warning — an entity declared parent: is also named in a %%category. The category asks for a dashboard card the directive has taken away.",
       EML151: "warning — entity or column help that restates its own name instead of describing it. See helpText.mustBeDomainKnowledge.",
@@ -7219,20 +7222,22 @@ var appwithai_language_default = {
         form: "%%entity <Name> <key>: <value>",
         status: "compiled",
         consumedBy: [
-          "packages/generator/src/parsers/mermaid.parser.ts (help:/description:, icon:, identifier:, parent: and label: are compiled; prefix:, softDelete: and audited: are validated only)",
-          "language/checker.ts (EML160, EML161, EML162, and EML163-EML165 for identifier:)"
+          "packages/generator/src/parsers/mermaid.parser.ts (help:/description:, icon:, identifier:, parent:, label: and mobile: are compiled; prefix:, softDelete: and audited: are validated only)",
+          "language/checker.ts (EML160, EML161, EML162, EML163-EML165 for identifier:, and EML166-EML167 for mobile:)"
         ],
-        purpose: "Attach entity-level metadata not expressible in the ERD block: the sentence that explains the entity to whoever opens its screen, the icon that represents it, the columns its records are called by (identifier: - its display value, compiled to sys_column.is_identifier; see applicationDictionary.displayValue), the parent it is a line item of, plus table prefix (bus/sys), soft delete, label, audited.",
+        purpose: "Attach entity-level metadata not expressible in the ERD block: the sentence that explains the entity to whoever opens its screen, the icon that represents it, the columns its records are called by (identifier: - its display value, compiled to sys_column.is_identifier; see applicationDictionary.displayValue), the parent it is a line item of, whether the phone app shows its records (mobile: - compiled to sys_window.is_mobile, off unless it says true), plus table prefix (bus/sys), soft delete, label, audited.",
         examples: [
           "%%entity Account help: A company you sell to. One account holds many contacts and every deal you run with them.",
           "%%entity Patient icon: stethoscope",
           "%%entity InventoryTransaction identifier: sample_id, performed_by",
+          "%%entity Patient mobile: true",
           "%%entity Order audited: true",
           "%%entity ICU_ADMISSION label: ICU admission",
           "%%entity Account prefix: bus",
           "%%entity Session softDelete: false"
         ],
-        iconNaming: "`icon:` is a lucide icon name (https://lucide.dev/icons). PascalCase, kebab-case and snake_case all resolve to the same icon - LayoutGrid, layout-grid and layout_grid are one. A name lucide does not have is NOT a diagnostic (the checker does not carry lucide's catalogue) and renders a placeholder instead: `icon: flask` is the common trap, because lucide has `flask-conical` and no `flask`. Compiled to sys_table.icon, which is what the entity's dashboard card, its window heading and the navigation all draw. An administrator can override it afterwards in Table and Column, including by uploading an image - the same column holds both. In the browser (--standalone) stack the value is carried into model.json and served by /model, but that interface draws a text glyph and does not render it."
+        iconNaming: "`icon:` is a lucide icon name (https://lucide.dev/icons). PascalCase, kebab-case and snake_case all resolve to the same icon - LayoutGrid, layout-grid and layout_grid are one. A name lucide does not have is NOT a diagnostic (the checker does not carry lucide's catalogue) and renders a placeholder instead: `icon: flask` is the common trap, because lucide has `flask-conical` and no `flask`. Compiled to sys_table.icon, which is what the entity's dashboard card, its window heading and the navigation all draw. An administrator can override it afterwards in Table and Column, including by uploading an image - the same column holds both. In the browser (--standalone) stack the value is carried into model.json and served by /model, but that interface draws a text glyph and does not render it.",
+        mobile: "`mobile: true` puts an entity's window in the phone app that comes with every generated application, line items included; anything else, or no line, leaves it out. It is the starting position of the switch 'Show in mobile app' on the Window (sys_window.is_mobile), which an administrator changes in the running application and which survives a regeneration. The switch only takes away: a role must still admit the record, and with it off nobody reaches the records from a phone, an administrator included. The generated API enforces it on the session the phone's server opens. On a line item it does nothing (EML167): a line item follows its parent's window. %%report and %%dashboard take the same key for the reporting platform's own switches. The browser (--standalone) stack has no phone app and ignores it."
       },
       {
         keyword: "%%field",
@@ -7353,10 +7358,7 @@ var appwithai_language_default = {
           "language/checker.ts (EML660-EML662)"
         ],
         purpose: "The application's own settings, over the seeded defaults: CHAT_ENABLED, CHAT_ONLY_MODE and AUDIT_READS (true/false) - the sys_system settings the running application reads while it runs, so an administrator changes them on Admin -> System Config without a restart. Settings read from the process environment at start (the rate limit, the log level) are not offered: a row for them would change nothing. Written to sys_system on a fresh database only, so an administrator's later change survives a re-seed. A secret - any setting whose name says key, token, password, secret, credential or private - is refused (EML661, auto-fixed by deleting the line), because a model is committed, shared and published.",
-        examples: [
-          "%%config CHAT_ENABLED: false",
-          "%%config AUDIT_READS: true"
-        ]
+        examples: ["%%config CHAT_ENABLED: false", "%%config AUDIT_READS: true"]
       },
       {
         keyword: "%%index",
@@ -7472,7 +7474,7 @@ var appwithai_language_default = {
       },
       {
         keyword: "%%report",
-        form: "%%report <name> title: <Title> [entity: <Entity>] [chart: bar|line|pie|area x: <col> y: <col>] [help: <why it is asked>] sql: <query>",
+        form: "%%report <name> title: <Title> [entity: <Entity>] [chart: bar|line|pie|area x: <col> y: <col>] [mobile: true] [help: <why it is asked>] sql: <query>",
         status: "compiled",
         consumedBy: [
           "packages/generator/src/reports/index.ts -> sys_report (NestJS) and model.json reports (browser)",
@@ -7488,6 +7490,7 @@ var appwithai_language_default = {
           sqlIsLast: "`sql:` takes the rest of the line, because a query contains spaces and colons and would otherwise be shredded by the key scan. Every other key is read from the head, ahead of it.",
           readOnly: "A report may only read, and this is refused three times: by the checker at authoring time (EML293), by the compiler before the query can reach a seed file or model.json, and by each runtime before it executes - because sys_report is an ordinary table and model.json an ordinary file, so neither reader trusts what it is handed. A single trailing semicolon is allowed; a second statement behind it is not. Anything that writes belongs in a rule or a hook.",
           foreignKeysAreUuid: "A foreign key and a primary key are both UUID, in both stacks, so a join is written plainly: ON c.account_id = p.id. Do not cast. `::text` was needed while the browser stack typed a foreign key as VARCHAR; it does not any more, and PostgreSQL has no implicit cast back, so a cast that is no longer needed is now the thing that breaks the query.",
+          mobile: "`mobile: true` puts the report, and the chart drawn from it, in the phone app: the starting position of the switch 'Mobile app' in the reporting platform's Reports and Charts lists (is_mobile), which its owner or an administrator changes there and which survives a reload of the pack. Off without it. It gives nobody a table: the report still runs as the person asking. EML166 refuses any value but true or false.",
           chartNeedsAxes: "`chart:` without both `x:` and `y:` is an error (EML294) rather than a silent fall back to a table: a chart that cannot say what it plots renders empty, which reads as no data rather than as a missing declaration.",
           namesAreKeys: "The name is the pack key, so a duplicate silently replaces the earlier report. Declared twice is an error (EML292). The title is what the platform upserts a query, report and chart by, so two reports with one title collapse into one row and the pack is refused: that is an error too (EML292).",
           againstWhichSchema: "The query runs against the *generated application's* database, so it names `bus_` tables. It is not checked against a live schema at author time - the checker has no database - but `check-reporting-pack.ts in the orchestrator` executes every query in the pack against a real generated schema in CI.",
@@ -7496,7 +7499,7 @@ var appwithai_language_default = {
       },
       {
         keyword: "%%dashboard",
-        form: "%%dashboard <name> title: <Title> role: <role> reports: <report-name>, <report-name>, ... [help: <who opens it and what they decide>]",
+        form: "%%dashboard <name> title: <Title> role: <role> reports: <report-name>, <report-name>, ... [mobile: true] [help: <who opens it and what they decide>]",
         status: "compiled",
         consumedBy: [
           "packages/generator/src/reports/index.ts -> compileDashboards -> reporting pack dashboards",
@@ -7509,6 +7512,7 @@ var appwithai_language_default = {
         ],
         notes: {
           roleIsRequired: "role: must name a role some %%rbac line declares; a dashboard with no role, or an unknown one, is an error (EML297). A dashboard that no role owns is nobody's.",
+          mobile: "`mobile: true` puts the dashboard in the phone app (the switch 'Mobile app' in the platform's Dashboards list). A tile whose report is not in the phone app is left out of it there, so mark the reports it lists as well: EML168 warns, naming those that are not.",
           reportsMustExist: "Every name in reports: must be a %%report in the model (EML297). A dashboard may list a report another role also runs, but it should list reports its own role can run: every table the report names must be on that role's read list, or the tile answers 403.",
           namesAreKeys: "The name is the pack key; declared twice is an error (EML297). The title is what the platform upserts by, so two dashboards with one title would collapse into one row and the pack is refused: that is an error too (EML297).",
           coverageMinimums: "Reporting is mandatory and covers the whole domain. Every declared %%rbac role needs at least 50 charted %%report directives it can run - one charted report is a report and a chart - and at least 10 dashboards of its own, each listing at least 3 reports so that ten one-report dashboards cannot stand in for ten. The checker warns below either minimum (EML298 for reports, EML299 for dashboards) and audit-model.mjs fails while a warning stands. A role is counted over the %%report directives whose every bus_ table it may read: %%rbac read (or *) lines decide, an entity with no read line is open to every role, and a role called administrator reads everything and, inheriting every other role's reports and dashboards, owes no minimum of its own.",
@@ -7675,12 +7679,30 @@ var appwithai_language_default = {
         "test:ui": "the browser layer (the e2e-ui service)"
       },
       derivedFrom: [
-        { declares: "an entity", yields: "CRUD, listing, filtering, sorting, pagination, optimistic locking and validation suites for it" },
-        { declares: "%%rule or %%action", yields: "per-entity rule suites: a refusing rule refuses, a transform transforms, a trigger-workflow starts its process" },
-        { declares: "%%workflow or %%step", yields: "workflow-run, multi-step and status-bound workflow suites (a failing ENTER:<state> workflow leaves the typed values saved and the status unmoved)" },
-        { declares: "a state diagram", yields: "every drawn edge walked, every undrawn one refused, an end state locked, and the action buttons each role is offered" },
-        { declares: "%%rbac", yields: "one sign-in per declared role, driven against every restricted operation and every move a role is given" },
-        { declares: "%%report and %%dashboard, and every derived report", yields: "the reporting platform held to the pack: every report, chart and dashboard present by name, every widget, every report and chart run, and each role let in exactly when its tables admit the query" }
+        {
+          declares: "an entity",
+          yields: "CRUD, listing, filtering, sorting, pagination, optimistic locking and validation suites for it"
+        },
+        {
+          declares: "%%rule or %%action",
+          yields: "per-entity rule suites: a refusing rule refuses, a transform transforms, a trigger-workflow starts its process"
+        },
+        {
+          declares: "%%workflow or %%step",
+          yields: "workflow-run, multi-step and status-bound workflow suites (a failing ENTER:<state> workflow leaves the typed values saved and the status unmoved)"
+        },
+        {
+          declares: "a state diagram",
+          yields: "every drawn edge walked, every undrawn one refused, an end state locked, and the action buttons each role is offered"
+        },
+        {
+          declares: "%%rbac",
+          yields: "one sign-in per declared role, driven against every restricted operation and every move a role is given"
+        },
+        {
+          declares: "%%report and %%dashboard, and every derived report",
+          yields: "the reporting platform held to the pack: every report, chart and dashboard present by name, every widget, every report and chart run, and each role let in exactly when its tables admit the query"
+        }
       ],
       reportingTables: "In the pack, an empty 'tables' list means every table for the administrator only. For any other role it means %%rbac left that role no entity to read, and the platform correctly refuses it every report.",
       needs: "A reporting pack (the reporting suites skip themselves loudly without one) and the tests/ project (--skip-tests omits both the project and the service)."
@@ -13988,114 +14010,84 @@ var log_spec_default = {
   errorCategories: [
     {
       name: "validation",
-      statuses: [
-        400,
-        422
-      ],
+      statuses: [400, 422],
       level: "warn",
       expose: "message",
       description: "The request was understood but its data is not acceptable: a bad payload, an unparseable value, a field-logic violation."
     },
     {
       name: "authentication",
-      statuses: [
-        401
-      ],
+      statuses: [401],
       level: "warn",
       expose: "generic",
       description: "The caller is not signed in, or the session has ended."
     },
     {
       name: "authorization",
-      statuses: [
-        403
-      ],
+      statuses: [403],
       level: "warn",
       expose: "code",
       description: "The caller is signed in and is not allowed to do this: a role, an entity grant, a move no grant names."
     },
     {
       name: "not_found",
-      statuses: [
-        404
-      ],
+      statuses: [404],
       level: "info",
       expose: "message",
       description: "The record, report or route named does not exist, or is not visible to the caller."
     },
     {
       name: "conflict",
-      statuses: [
-        409,
-        428
-      ],
+      statuses: [409, 428],
       level: "info",
       expose: "message",
       description: "The request is fine but the record is not in a state that accepts it: a stale version, a Final record, a unique key already taken."
     },
     {
       name: "business_rule",
-      statuses: [
-        422
-      ],
+      statuses: [422],
       level: "info",
       expose: "message",
       description: "A business rule of the model refused the write. Expected behaviour, worded by the model's author."
     },
     {
       name: "workflow",
-      statuses: [
-        409,
-        422
-      ],
+      statuses: [409, 422],
       level: "warn",
       expose: "message",
       description: "A drawn edge is missing, or a process bound to a move failed. Names the workflow and the phase."
     },
     {
       name: "rate_limit",
-      statuses: [
-        429
-      ],
+      statuses: [429],
       level: "warn",
       expose: "message",
       description: "The caller is over a throttle. Carries when to retry."
     },
     {
       name: "integration",
-      statuses: [
-        502,
-        503,
-        504
-      ],
+      statuses: [502, 503, 504],
       level: "error",
       expose: "generic",
       description: "Something this application depends on failed: a model server, a mail relay, a job queue, an external data source."
     },
     {
       name: "database",
-      statuses: [
-        500,
-        503
-      ],
+      statuses: [500, 503],
       level: "error",
       expose: "generic",
       description: "The application's own database failed in a way no constraint explains: a pool exhausted, a connection dropped."
     },
     {
       name: "configuration",
-      statuses: [
-        500
-      ],
+      statuses: [500],
       level: "error",
       expose: "generic",
       description: "The deployment is wrong: a required setting is missing or malformed. Fatal at boot, an error at run time."
     },
     {
       name: "internal",
-      statuses: [
-        500
-      ],
+      statuses: [500],
       level: "error",
       expose: "generic",
       description: "Anything unexpected. The caller gets a reference, never the cause."
@@ -14107,297 +14099,238 @@ var log_spec_default = {
       category: "validation",
       status: 400,
       message: "The request data is not valid.",
-      surfaces: [
-        "generated"
-      ]
+      surfaces: ["generated"]
     },
     {
       code: "FIELD_LOGIC_VIOLATION",
       category: "validation",
       status: 400,
       message: "A field is required, hidden or read-only under the record's current values.",
-      surfaces: [
-        "generated"
-      ]
+      surfaces: ["generated"]
     },
     {
       code: "COMPUTED_FIELD_NOT_QUERYABLE",
       category: "validation",
       status: 400,
       message: "A computed field is drawn on the screen and never stored, so a list cannot be filtered or sorted by it.",
-      surfaces: [
-        "generated"
-      ]
+      surfaces: ["generated"]
     },
     {
       code: "UNAUTHENTICATED",
       category: "authentication",
       status: 401,
       message: "Sign in to continue.",
-      surfaces: [
-        "generated"
-      ]
+      surfaces: ["generated"]
     },
     {
       code: "FORBIDDEN",
       category: "authorization",
       status: 403,
       message: "You do not have permission to do this.",
-      surfaces: [
-        "generated"
-      ]
+      surfaces: ["generated"]
     },
     {
       code: "ENTITY_ACCESS_DENIED",
       category: "authorization",
       status: 403,
       message: "You do not have access to this kind of record.",
-      surfaces: [
-        "generated"
-      ]
+      surfaces: ["generated"]
     },
     {
       code: "TRANSITION_FORBIDDEN",
       category: "authorization",
       status: 403,
       message: "You may not make this move.",
-      surfaces: [
-        "generated"
-      ]
+      surfaces: ["generated"]
     },
     {
       code: "WEBHOOK_SIGNATURE_INVALID",
       category: "authentication",
       status: 401,
       message: "The webhook's signature does not match.",
-      surfaces: [
-        "generated"
-      ]
+      surfaces: ["generated"]
     },
     {
       code: "WEBHOOK_NOT_FOUND",
       category: "not_found",
       status: 404,
       message: "No webhook by that name.",
-      surfaces: [
-        "generated"
-      ]
+      surfaces: ["generated"]
     },
     {
       code: "WEBHOOK_NOT_CONFIGURED",
       category: "integration",
       status: 503,
       message: "This webhook has no secret configured, so it accepts nothing.",
-      surfaces: [
-        "generated"
-      ]
+      surfaces: ["generated"]
     },
     {
       code: "CHAT_ONLY",
       category: "authorization",
       status: 403,
       message: "This application is used through the assistant.",
-      surfaces: [
-        "generated"
-      ]
+      surfaces: ["generated"]
+    },
+    {
+      code: "NOT_ON_MOBILE",
+      category: "authorization",
+      status: 403,
+      message: "This is not switched on in the phone app.",
+      surfaces: ["generated"]
     },
     {
       code: "STATE_FIELD_SYSTEM_MANAGED",
       category: "authorization",
       status: 403,
       message: "The status moves only by its action buttons.",
-      surfaces: [
-        "generated"
-      ]
+      surfaces: ["generated"]
     },
     {
       code: "NOT_FOUND",
       category: "not_found",
       status: 404,
       message: "Not found.",
-      surfaces: [
-        "generated"
-      ]
+      surfaces: ["generated"]
     },
     {
       code: "ENTITY_NOT_FOUND",
       category: "not_found",
       status: 404,
       message: "This kind of record does not exist.",
-      surfaces: [
-        "generated"
-      ]
+      surfaces: ["generated"]
     },
     {
       code: "CONFLICT",
       category: "conflict",
       status: 409,
       message: "The request conflicts with the current state.",
-      surfaces: [
-        "generated"
-      ]
+      surfaces: ["generated"]
     },
     {
       code: "UNIQUE_VIOLATION",
       category: "conflict",
       status: 409,
       message: "A record with the same value already exists.",
-      surfaces: [
-        "generated"
-      ]
+      surfaces: ["generated"]
     },
     {
       code: "REFERENCE_VIOLATION",
       category: "conflict",
       status: 409,
       message: "The record is still referenced by another record.",
-      surfaces: [
-        "generated"
-      ]
+      surfaces: ["generated"]
     },
     {
       code: "VERSION_CONFLICT",
       category: "conflict",
       status: 409,
       message: "Someone else saved this record first.",
-      surfaces: [
-        "generated"
-      ]
+      surfaces: ["generated"]
     },
     {
       code: "RECORD_FINAL",
       category: "conflict",
       status: 409,
       message: "This record is Final and can no longer be changed.",
-      surfaces: [
-        "generated"
-      ]
+      surfaces: ["generated"]
     },
     {
       code: "LIFECYCLE_STATES_IN_USE",
       category: "conflict",
       status: 409,
       message: "Records are still in a status that this change would remove.",
-      surfaces: [
-        "generated"
-      ]
+      surfaces: ["generated"]
     },
     {
       code: "PRECONDITION_REQUIRED",
       category: "conflict",
       status: 428,
       message: "This request needs the version it was based on.",
-      surfaces: [
-        "generated"
-      ]
+      surfaces: ["generated"]
     },
     {
       code: "RULE_REFUSED",
       category: "business_rule",
       status: 422,
       message: "A business rule refused this change.",
-      surfaces: [
-        "generated"
-      ]
+      surfaces: ["generated"]
     },
     {
       code: "INVALID_TRANSITION",
       category: "workflow",
       status: 409,
       message: "This move is not drawn from the record's current status.",
-      surfaces: [
-        "generated"
-      ]
+      surfaces: ["generated"]
     },
     {
       code: "WORKFLOW_FAILED",
       category: "workflow",
       status: 422,
       message: "A process bound to this move failed.",
-      surfaces: [
-        "generated"
-      ]
+      surfaces: ["generated"]
     },
     {
       code: "RATE_LIMITED",
       category: "rate_limit",
       status: 429,
       message: "Too many requests. Try again shortly.",
-      surfaces: [
-        "generated"
-      ]
+      surfaces: ["generated"]
     },
     {
       code: "INTEGRATION_FAILED",
       category: "integration",
       status: 502,
       message: "A service this application depends on failed.",
-      surfaces: [
-        "generated"
-      ]
+      surfaces: ["generated"]
     },
     {
       code: "SERVICE_UNAVAILABLE",
       category: "integration",
       status: 503,
       message: "A service this application depends on is unavailable.",
-      surfaces: [
-        "generated"
-      ]
+      surfaces: ["generated"]
     },
     {
       code: "INTEGRATION_TIMEOUT",
       category: "integration",
       status: 504,
       message: "A service this application depends on did not answer in time.",
-      surfaces: [
-        "generated"
-      ]
+      surfaces: ["generated"]
     },
     {
       code: "SESSION_UNAVAILABLE",
       category: "database",
       status: 503,
       message: "Your sign-in could not be checked. Try again.",
-      surfaces: [
-        "generated"
-      ]
+      surfaces: ["generated"]
     },
     {
       code: "DATABASE_UNAVAILABLE",
       category: "database",
       status: 503,
       message: "The database is unavailable. Try again shortly.",
-      surfaces: [
-        "generated"
-      ]
+      surfaces: ["generated"]
     },
     {
       code: "DATABASE_ERROR",
       category: "database",
       status: 500,
       message: "Something went wrong. Quote the reference if you ask for help.",
-      surfaces: [
-        "generated"
-      ]
+      surfaces: ["generated"]
     },
     {
       code: "CONFIGURATION_ERROR",
       category: "configuration",
       status: 500,
       message: "Something went wrong. Quote the reference if you ask for help.",
-      surfaces: [
-        "generated"
-      ]
+      surfaces: ["generated"]
     },
     {
       code: "INTERNAL_ERROR",
       category: "internal",
       status: 500,
       message: "Something went wrong. Quote the reference if you ask for help.",
-      surfaces: [
-        "generated"
-      ]
+      surfaces: ["generated"]
     }
   ],
   channels: [
@@ -14405,133 +14338,97 @@ var log_spec_default = {
       name: "http",
       description: "Inbound HTTP request lifecycle — one completion line per request, plus failures.",
       level: "info",
-      surfaces: [
-        "generator",
-        "generated"
-      ]
+      surfaces: ["generator", "generated"]
     },
     {
       name: "auth",
       description: "Authentication and authorization outcomes: sign-in, sign-out, denial, rate limiting.",
       level: "info",
-      surfaces: [
-        "generator",
-        "generated"
-      ]
+      surfaces: ["generator", "generated"]
     },
     {
       name: "db",
       description: "Database connection lifecycle, migrations and query failures. Individual successful queries are trace.",
       level: "info",
-      surfaces: [
-        "generator",
-        "generated"
-      ]
+      surfaces: ["generator", "generated"]
     },
     {
       name: "pipeline",
       description: "The code-generation pipeline: parse, compile, emit, verify.",
       level: "info",
-      surfaces: [
-        "generator"
-      ]
+      surfaces: ["generator"]
     },
     {
       name: "ai",
       description: "Model calls, embeddings and retrieval. Prompts and completions are never logged at info.",
       level: "debug",
-      surfaces: [
-        "generator"
-      ]
+      surfaces: ["generator"]
     },
     {
       name: "rules",
       description: "Business-rule evaluation and the actions a matched rule performed.",
       level: "debug",
-      surfaces: [
-        "generated"
-      ]
+      surfaces: ["generated"]
     },
     {
       name: "workflow",
       description: "State-machine transitions and saga execution, including refusals.",
       level: "debug",
-      surfaces: [
-        "generated"
-      ]
+      surfaces: ["generated"]
     },
     {
       name: "hooks",
       description: "Entity lifecycle hook execution.",
       level: "debug",
-      surfaces: [
-        "generated"
-      ]
+      surfaces: ["generated"]
     },
     {
       name: "entity",
       description: "Business-entity reads and writes in a generated application.",
       level: "debug",
-      surfaces: [
-        "generated"
-      ]
+      surfaces: ["generated"]
     },
     {
       name: "cache",
       description: "The generated application's in-process caches: the expiry each one runs with, and settings that could not be read.",
       level: "info",
-      surfaces: [
-        "generated"
-      ]
+      surfaces: ["generated"]
     },
     {
       name: "app",
       description: "Process lifecycle: startup, readiness, configuration, shutdown.",
       level: "info",
-      surfaces: [
-        "generator",
-        "generated"
-      ]
+      surfaces: ["generator", "generated"]
     },
     {
       name: "audit",
       description: "Audit trail and record history: the PostgreSQL log and, when enabled, immudb proofs.",
       level: "info",
-      surfaces: [
-        "generated"
-      ]
+      surfaces: ["generated"]
     },
     {
       name: "notifications",
       description: "Notifications and the dictionary reads behind them.",
       level: "warn",
-      surfaces: [
-        "generated"
-      ]
+      surfaces: ["generated"]
     },
     {
       name: "modelcontext",
       description: "The model-context assistant's index of this application's model.",
       level: "info",
-      surfaces: [
-        "generated"
-      ]
+      surfaces: ["generated"]
     },
     {
       name: "client",
       description: "What the browser tells the server about itself: render errors, unhandled rejections, failed queries. Reported, never stored.",
       level: "info",
-      surfaces: [
-        "generated"
-      ]
+      surfaces: ["generated"]
     },
     {
       name: "logging",
       description: "The logging system itself: level changes made through the administrator endpoint.",
       level: "warn",
-      surfaces: [
-        "generated"
-      ]
+      surfaces: ["generated"]
     }
   ],
   events: [
@@ -14540,87 +14437,57 @@ var log_spec_default = {
       channel: "app",
       level: "info",
       message: "Application starting",
-      fields: [
-        "name",
-        "version",
-        "env",
-        "nodeVersion"
-      ]
+      fields: ["name", "version", "env", "nodeVersion"]
     },
     {
       id: "app.started",
       channel: "app",
       level: "info",
       message: "Application listening",
-      fields: [
-        "url",
-        "port",
-        "env"
-      ]
+      fields: ["url", "port", "env"]
     },
     {
       id: "app.config.missing",
       channel: "app",
       level: "warn",
       message: "Optional configuration is absent; the feature it enables is off",
-      fields: [
-        "key",
-        "feature"
-      ]
+      fields: ["key", "feature"]
     },
     {
       id: "app.config.invalid",
       channel: "app",
       level: "error",
       message: "Configuration is present but unusable",
-      fields: [
-        "key",
-        "reason"
-      ]
+      fields: ["key", "reason"]
     },
     {
       id: "app.shutdown",
       channel: "app",
       level: "info",
       message: "Application shutting down",
-      fields: [
-        "signal",
-        "uptimeMs"
-      ]
+      fields: ["signal", "uptimeMs"]
     },
     {
       id: "app.unhandled_rejection",
       channel: "app",
       level: "error",
       message: "Unhandled promise rejection",
-      fields: [
-        "err"
-      ],
-      surfaces: [
-        "generated"
-      ]
+      fields: ["err"],
+      surfaces: ["generated"]
     },
     {
       id: "app.uncaught",
       channel: "app",
       level: "fatal",
       message: "Unhandled error reached the top of the process",
-      fields: [
-        "err"
-      ]
+      fields: ["err"]
     },
     {
       id: "http.request.completed",
       channel: "http",
       level: "info",
       message: "Request completed",
-      fields: [
-        "method",
-        "path",
-        "status",
-        "durationMs",
-        "requestId"
-      ]
+      fields: ["method", "path", "status", "durationMs", "requestId"]
     },
     {
       id: "http.request.client_error",
@@ -14653,9 +14520,7 @@ var log_spec_default = {
         "errorCategory",
         "errorCode"
       ],
-      surfaces: [
-        "generated"
-      ]
+      surfaces: ["generated"]
     },
     {
       id: "http.request.failed",
@@ -14678,1136 +14543,710 @@ var log_spec_default = {
       channel: "http",
       level: "warn",
       message: "Request exceeded its latency budget",
-      fields: [
-        "method",
-        "path",
-        "durationMs",
-        "budgetMs",
-        "requestId"
-      ]
+      fields: ["method", "path", "durationMs", "budgetMs", "requestId"]
     },
     {
       id: "auth.signin.succeeded",
       channel: "auth",
       level: "info",
       message: "Sign-in succeeded",
-      fields: [
-        "email",
-        "userId",
-        "ip"
-      ]
+      fields: ["email", "userId", "ip"]
     },
     {
       id: "auth.signin.failed",
       channel: "auth",
       level: "warn",
       message: "Sign-in failed",
-      fields: [
-        "email",
-        "ip",
-        "reason"
-      ]
+      fields: ["email", "ip", "reason"]
     },
     {
       id: "auth.signout",
       channel: "auth",
       level: "info",
       message: "Sign-out",
-      fields: [
-        "userId"
-      ]
+      fields: ["userId"]
     },
     {
       id: "auth.signout.failed",
       channel: "auth",
       level: "error",
       message: "Sign-out could not reach the session store; the token may still be valid",
-      fields: [
-        "userId",
-        "err"
-      ]
+      fields: ["userId", "err"]
     },
     {
       id: "auth.access.denied",
       channel: "auth",
       level: "warn",
       message: "Access denied",
-      fields: [
-        "userId",
-        "resource",
-        "operation",
-        "requiredRoles"
-      ]
+      fields: ["userId", "resource", "operation", "requiredRoles"]
     },
     {
       id: "auth.ratelimit.exceeded",
       channel: "auth",
       level: "warn",
       message: "Rate limit exceeded",
-      fields: [
-        "bucket",
-        "ip",
-        "limit",
-        "windowMs"
-      ]
+      fields: ["bucket", "ip", "limit", "windowMs"]
     },
     {
       id: "db.connected",
       channel: "db",
       level: "info",
       message: "Database connection established",
-      fields: [
-        "host",
-        "database",
-        "poolMax"
-      ]
+      fields: ["host", "database", "poolMax"]
     },
     {
       id: "db.connection.failed",
       channel: "db",
       level: "error",
       message: "Database connection failed",
-      fields: [
-        "host",
-        "database",
-        "err"
-      ]
+      fields: ["host", "database", "err"]
     },
     {
       id: "db.query.failed",
       channel: "db",
       level: "error",
       message: "Query failed",
-      fields: [
-        "operation",
-        "table",
-        "err"
-      ]
+      fields: ["operation", "table", "err"]
     },
     {
       id: "db.query.slow",
       channel: "db",
       level: "warn",
       message: "Query exceeded its latency budget",
-      fields: [
-        "operation",
-        "table",
-        "durationMs",
-        "budgetMs"
-      ]
+      fields: ["operation", "table", "durationMs", "budgetMs"]
     },
     {
       id: "db.migration.applied",
       channel: "db",
       level: "info",
       message: "Migration applied",
-      fields: [
-        "name",
-        "durationMs"
-      ]
+      fields: ["name", "durationMs"]
     },
     {
       id: "db.migration.failed",
       channel: "db",
       level: "error",
       message: "Migration failed",
-      fields: [
-        "name",
-        "err"
-      ]
+      fields: ["name", "err"]
     },
     {
       id: "pipeline.generation.started",
       channel: "pipeline",
       level: "info",
       message: "Generation started",
-      fields: [
-        "project",
-        "stack",
-        "input",
-        "output"
-      ]
+      fields: ["project", "stack", "input", "output"]
     },
     {
       id: "pipeline.model.parsed",
       channel: "pipeline",
       level: "info",
       message: "Model parsed",
-      fields: [
-        "entities",
-        "rules",
-        "workflows",
-        "sagas",
-        "hooks",
-        "enums"
-      ]
+      fields: ["entities", "rules", "workflows", "sagas", "hooks", "enums"]
     },
     {
       id: "pipeline.model.warning",
       channel: "pipeline",
       level: "warn",
       message: "The model parsed, but something in it will not do what its author expects",
-      fields: [
-        "code",
-        "detail",
-        "line"
-      ]
+      fields: ["code", "detail", "line"]
     },
     {
       id: "pipeline.files.written",
       channel: "pipeline",
       level: "info",
       message: "Files written",
-      fields: [
-        "count",
-        "output",
-        "durationMs"
-      ]
+      fields: ["count", "output", "durationMs"]
     },
     {
       id: "pipeline.generation.completed",
       channel: "pipeline",
       level: "info",
       message: "Generation completed",
-      fields: [
-        "project",
-        "files",
-        "durationMs"
-      ]
+      fields: ["project", "files", "durationMs"]
     },
     {
       id: "pipeline.generation.failed",
       channel: "pipeline",
       level: "error",
       message: "Generation failed",
-      fields: [
-        "project",
-        "stage",
-        "err"
-      ]
+      fields: ["project", "stage", "err"]
     },
     {
       id: "pipeline.mobile.written",
       channel: "pipeline",
       level: "info",
       message: "The phone app's files were written",
-      fields: [
-        "files"
-      ]
+      fields: ["files"]
     },
     {
       id: "pipeline.artifact.write_failed",
       channel: "pipeline",
       level: "warn",
       message: "A non-essential generated artifact could not be written",
-      fields: [
-        "artifact",
-        "err"
-      ]
+      fields: ["artifact", "err"]
     },
     {
       id: "ai.request.started",
       channel: "ai",
       level: "debug",
       message: "Model request started",
-      fields: [
-        "model",
-        "operation"
-      ]
+      fields: ["model", "operation"]
     },
     {
       id: "ai.request.completed",
       channel: "ai",
       level: "info",
       message: "Model request completed",
-      fields: [
-        "model",
-        "operation",
-        "durationMs",
-        "promptTokens",
-        "completionTokens"
-      ]
+      fields: ["model", "operation", "durationMs", "promptTokens", "completionTokens"]
     },
     {
       id: "ai.request.failed",
       channel: "ai",
       level: "error",
       message: "Model request failed",
-      fields: [
-        "model",
-        "operation",
-        "durationMs",
-        "err"
-      ]
+      fields: ["model", "operation", "durationMs", "err"]
     },
     {
       id: "ai.retrieval.completed",
       channel: "ai",
       level: "debug",
       message: "Retrieval completed",
-      fields: [
-        "index",
-        "projectId",
-        "matches",
-        "durationMs"
-      ]
+      fields: ["index", "projectId", "matches", "durationMs"]
     },
     {
       id: "rules.evaluated",
       channel: "rules",
       level: "debug",
       message: "Rule set evaluated",
-      fields: [
-        "entity",
-        "event",
-        "matched",
-        "durationMs"
-      ]
+      fields: ["entity", "event", "matched", "durationMs"]
     },
     {
       id: "rules.action.performed",
       channel: "rules",
       level: "info",
       message: "Rule action performed",
-      fields: [
-        "entity",
-        "rule",
-        "action",
-        "detail"
-      ]
+      fields: ["entity", "rule", "action", "detail"]
     },
     {
       id: "rules.write.prevented",
       channel: "rules",
       level: "warn",
       message: "A rule refused the write",
-      fields: [
-        "entity",
-        "rule",
-        "reason"
-      ]
+      fields: ["entity", "rule", "reason"]
     },
     {
       id: "rules.evaluation.failed",
       channel: "rules",
       level: "error",
       message: "Rule evaluation failed",
-      fields: [
-        "entity",
-        "rule",
-        "err"
-      ]
+      fields: ["entity", "rule", "err"]
     },
     {
       id: "cache.configured",
       channel: "cache",
       level: "info",
       message: "Cache configured",
-      fields: [
-        "cache",
-        "ttlMs",
-        "source"
-      ]
+      fields: ["cache", "ttlMs", "source"]
     },
     {
       id: "cache.config.invalid",
       channel: "cache",
       level: "warn",
       message: "Cache expiry setting is not a number of milliseconds; using the default",
-      fields: [
-        "cache",
-        "variable",
-        "defaultMs"
-      ]
+      fields: ["cache", "variable", "defaultMs"]
     },
     {
       id: "workflow.transition.applied",
       channel: "workflow",
       level: "info",
       message: "State transition applied",
-      fields: [
-        "entity",
-        "recordId",
-        "from",
-        "to",
-        "userId"
-      ]
+      fields: ["entity", "recordId", "from", "to", "userId"]
     },
     {
       id: "workflow.transition.refused",
       channel: "workflow",
       level: "warn",
       message: "State transition refused",
-      fields: [
-        "entity",
-        "recordId",
-        "from",
-        "to",
-        "reason"
-      ]
+      fields: ["entity", "recordId", "from", "to", "reason"]
     },
     {
       id: "workflow.step.completed",
       channel: "workflow",
       level: "debug",
       message: "Workflow step completed",
-      fields: [
-        "workflow",
-        "step",
-        "type",
-        "durationMs",
-        "detail"
-      ]
+      fields: ["workflow", "step", "type", "durationMs", "detail"]
     },
     {
       id: "workflow.step.failed",
       channel: "workflow",
       level: "error",
       message: "Workflow step failed",
-      fields: [
-        "workflow",
-        "step",
-        "type",
-        "err"
-      ]
+      fields: ["workflow", "step", "type", "err"]
     },
     {
       id: "workflow.loop.exhausted",
       channel: "workflow",
       level: "warn",
       message: "A loop hit its declared maximum without its condition going false",
-      fields: [
-        "workflow",
-        "loop",
-        "max"
-      ]
+      fields: ["workflow", "loop", "max"]
     },
     {
       id: "hooks.executed",
       channel: "hooks",
       level: "debug",
       message: "Lifecycle hook executed",
-      fields: [
-        "entity",
-        "event",
-        "handler",
-        "durationMs"
-      ]
+      fields: ["entity", "event", "handler", "durationMs"]
     },
     {
       id: "hooks.failed",
       channel: "hooks",
       level: "error",
       message: "Lifecycle hook failed",
-      fields: [
-        "entity",
-        "event",
-        "handler",
-        "err"
-      ]
+      fields: ["entity", "event", "handler", "err"]
     },
     {
       id: "entity.created",
       channel: "entity",
       level: "info",
       message: "Record created",
-      fields: [
-        "entity",
-        "recordId",
-        "userId"
-      ]
+      fields: ["entity", "recordId", "userId"]
     },
     {
       id: "entity.updated",
       channel: "entity",
       level: "info",
       message: "Record updated",
-      fields: [
-        "entity",
-        "recordId",
-        "userId",
-        "changedFields"
-      ]
+      fields: ["entity", "recordId", "userId", "changedFields"]
     },
     {
       id: "entity.deleted",
       channel: "entity",
       level: "info",
       message: "Record deleted",
-      fields: [
-        "entity",
-        "recordId",
-        "userId"
-      ]
+      fields: ["entity", "recordId", "userId"]
     },
     {
       id: "entity.validation.failed",
       channel: "entity",
       level: "warn",
       message: "Record failed validation",
-      fields: [
-        "entity",
-        "mode",
-        "count"
-      ]
+      fields: ["entity", "mode", "count"]
     },
     {
       id: "http.proxy.failed",
       channel: "http",
       level: "error",
       message: "Proxy request failed",
-      fields: [
-        "target",
-        "err"
-      ],
-      surfaces: [
-        "generated"
-      ]
+      fields: ["target", "err"],
+      surfaces: ["generated"]
     },
     {
       id: "workflow.step.skipped",
       channel: "workflow",
       level: "warn",
       message: "Workflow step skipped",
-      fields: [
-        "workflow",
-        "step",
-        "type",
-        "reason"
-      ]
+      fields: ["workflow", "step", "type", "reason"]
     },
     {
       id: "workflow.schedule.started",
       channel: "workflow",
       level: "info",
       message: "Trigger scheduler started",
-      fields: [
-        "schedules",
-        "webhooks"
-      ]
+      fields: ["schedules", "webhooks"]
     },
     {
       id: "workflow.schedule.fired",
       channel: "workflow",
       level: "info",
       message: "Trigger ran",
-      fields: [
-        "trigger",
-        "handler",
-        "entity",
-        "durationMs"
-      ]
+      fields: ["trigger", "handler", "entity", "durationMs"]
     },
     {
       id: "workflow.schedule.failed",
       channel: "workflow",
       level: "error",
       message: "Trigger handler failed",
-      fields: [
-        "trigger",
-        "handler",
-        "entity",
-        "err"
-      ]
+      fields: ["trigger", "handler", "entity", "err"]
     },
     {
       id: "workflow.run.completed",
       channel: "workflow",
       level: "info",
       message: "Workflow completed",
-      fields: [
-        "workflow",
-        "entity",
-        "recordId",
-        "mutations",
-        "trigger"
-      ]
+      fields: ["workflow", "entity", "recordId", "mutations", "trigger"]
     },
     {
       id: "workflow.run.failed",
       channel: "workflow",
       level: "error",
       message: "Workflow failed",
-      fields: [
-        "workflow",
-        "entity",
-        "recordId",
-        "trigger",
-        "err"
-      ]
+      fields: ["workflow", "entity", "recordId", "trigger", "err"]
     },
     {
       id: "workflow.definition.unavailable",
       channel: "workflow",
       level: "warn",
       message: "Workflow definition could not be loaded",
-      fields: [
-        "workflow",
-        "entity",
-        "err"
-      ]
+      fields: ["workflow", "entity", "err"]
     },
     {
       id: "workflow.run.unrecorded",
       channel: "workflow",
       level: "warn",
       message: "Workflow run could not be recorded",
-      fields: [
-        "workflow",
-        "err"
-      ]
+      fields: ["workflow", "err"]
     },
     {
       id: "workflow.trigger.ignored",
       channel: "workflow",
       level: "debug",
       message: "Workflow trigger ignored",
-      fields: [
-        "workflow",
-        "entity",
-        "recordId",
-        "reason"
-      ]
+      fields: ["workflow", "entity", "recordId", "reason"]
     },
     {
       id: "workflow.lifecycle.unavailable",
       channel: "workflow",
       level: "warn",
       message: "Stored status flows could not be read",
-      fields: [
-        "reason"
-      ]
+      fields: ["reason"]
     },
     {
       id: "workflow.lifecycle.ignored",
       channel: "workflow",
       level: "warn",
       message: "Stored status flow ignored",
-      fields: [
-        "entity",
-        "reason"
-      ]
+      fields: ["entity", "reason"]
     },
     {
       id: "rules.definition.changed",
       channel: "rules",
       level: "info",
       message: "Rule changed",
-      fields: [
-        "rule",
-        "entity",
-        "operation",
-        "change",
-        "version"
-      ]
+      fields: ["rule", "entity", "operation", "change", "version"]
     },
     {
       id: "rules.migration.completed",
       channel: "rules",
       level: "info",
       message: "Rule migrated",
-      fields: [
-        "rule",
-        "file",
-        "outcome"
-      ]
+      fields: ["rule", "file", "outcome"]
     },
     {
       id: "rules.migration.failed",
       channel: "rules",
       level: "error",
       message: "Rule migration failed",
-      fields: [
-        "file",
-        "err"
-      ]
+      fields: ["file", "err"]
     },
     {
       id: "rules.action.skipped",
       channel: "rules",
       level: "warn",
       message: "Rule action skipped",
-      fields: [
-        "entity",
-        "rule",
-        "action",
-        "reason"
-      ]
+      fields: ["entity", "rule", "action", "reason"]
     },
     {
       id: "rules.action.failed",
       channel: "rules",
       level: "error",
       message: "Rule action failed",
-      fields: [
-        "entity",
-        "rule",
-        "action",
-        "err"
-      ]
+      fields: ["entity", "rule", "action", "err"]
     },
     {
       id: "rules.definition.missing",
       channel: "rules",
       level: "warn",
       message: "Rule definition file missing",
-      fields: [
-        "entity",
-        "path"
-      ]
+      fields: ["entity", "path"]
     },
     {
       id: "rules.engine.skipped",
       channel: "rules",
       level: "debug",
       message: "Rule evaluation skipped",
-      fields: [
-        "entity",
-        "reason"
-      ]
+      fields: ["entity", "reason"]
     },
     {
       id: "rules.warning.raised",
       channel: "rules",
       level: "warn",
       message: "Rule raised a warning",
-      fields: [
-        "entity",
-        "event",
-        "warning"
-      ]
+      fields: ["entity", "event", "warning"]
     },
     {
       id: "entity.window.clause_dropped",
       channel: "entity",
       level: "warn",
       message: "Window clause dropped",
-      fields: [
-        "entity",
-        "clause",
-        "reason"
-      ]
+      fields: ["entity", "clause", "reason"]
     },
     {
       id: "entity.reread.failed",
       channel: "entity",
       level: "warn",
       message: "Record could not be re-read",
-      fields: [
-        "entity",
-        "recordId",
-        "err"
-      ]
+      fields: ["entity", "recordId", "err"]
     },
     {
       id: "entity.labels.unresolved",
       channel: "entity",
       level: "warn",
       message: "Reference labels could not be resolved",
-      fields: [
-        "entity",
-        "err"
-      ]
+      fields: ["entity", "err"]
     },
     {
       id: "entity.dictionary.provisioned",
       channel: "entity",
       level: "info",
       message: "Dictionary provisioned for entity",
-      fields: [
-        "entity",
-        "created"
-      ]
+      fields: ["entity", "created"]
     },
     {
       id: "entity.promotion.completed",
       channel: "entity",
       level: "debug",
       message: "Record promotion completed",
-      fields: [
-        "entity",
-        "recordId",
-        "operation",
-        "outcome",
-        "steps"
-      ]
+      fields: ["entity", "recordId", "operation", "outcome", "steps"]
     },
     {
       id: "entity.promotion.failed",
       channel: "entity",
       level: "error",
       message: "Record promotion failed",
-      fields: [
-        "entity",
-        "recordId",
-        "step",
-        "err"
-      ]
+      fields: ["entity", "recordId", "step", "err"]
     },
     {
       id: "entity.promotion.refused",
       channel: "entity",
       level: "warn",
       message: "Record promotion refused",
-      fields: [
-        "entity",
-        "recordId",
-        "reason"
-      ]
+      fields: ["entity", "recordId", "reason"]
     },
     {
       id: "entity.promotion.queued",
       channel: "entity",
       level: "info",
       message: "Record promotion queued",
-      fields: [
-        "entity",
-        "recordId",
-        "operation",
-        "runId"
-      ]
+      fields: ["entity", "recordId", "operation", "runId"]
     },
     {
       id: "entity.promotion.dispatch_failed",
       channel: "entity",
       level: "error",
       message: "Record promotion could not be queued",
-      fields: [
-        "entity",
-        "recordId",
-        "err"
-      ]
+      fields: ["entity", "recordId", "err"]
     },
     {
       id: "entity.transition.unlogged",
       channel: "entity",
       level: "warn",
       message: "Move could not be logged",
-      fields: [
-        "entity",
-        "recordId",
-        "err"
-      ]
+      fields: ["entity", "recordId", "err"]
     },
     {
       id: "audit.ready",
       channel: "audit",
       level: "info",
       message: "Audit store ready",
-      fields: [
-        "store"
-      ]
+      fields: ["store"]
     },
     {
       id: "audit.write.failed",
       channel: "audit",
       level: "error",
       message: "Audit write failed",
-      fields: [
-        "store",
-        "err"
-      ]
+      fields: ["store", "err"]
     },
     {
       id: "audit.immudb.connected",
       channel: "audit",
       level: "info",
       message: "immudb connected",
-      fields: [
-        "host",
-        "port",
-        "database"
-      ]
+      fields: ["host", "port", "database"]
     },
     {
       id: "audit.immudb.unavailable",
       channel: "audit",
       level: "warn",
       message: "immudb unavailable",
-      fields: [
-        "host",
-        "port",
-        "reason"
-      ]
+      fields: ["host", "port", "reason"]
     },
     {
       id: "audit.immudb.failed",
       channel: "audit",
       level: "error",
       message: "immudb operation failed",
-      fields: [
-        "operation",
-        "err"
-      ]
+      fields: ["operation", "err"]
     },
     {
       id: "audit.history.degraded",
       channel: "audit",
       level: "warn",
       message: "Record history degraded",
-      fields: [
-        "reason"
-      ]
+      fields: ["reason"]
     },
     {
       id: "notifications.send.failed",
       channel: "notifications",
       level: "warn",
       message: "Notification step failed",
-      fields: [
-        "step",
-        "err"
-      ]
+      fields: ["step", "err"]
     },
     {
       id: "modelcontext.ready",
       channel: "modelcontext",
       level: "info",
       message: "Model context ready",
-      fields: [
-        "chunks"
-      ]
+      fields: ["chunks"]
     },
     {
       id: "modelcontext.unavailable",
       channel: "modelcontext",
       level: "warn",
       message: "Model context unavailable",
-      fields: [
-        "reason"
-      ]
+      fields: ["reason"]
     },
     {
       id: "auth.session.unavailable",
       channel: "auth",
       level: "error",
       message: "Session could not be checked",
-      fields: [
-        "step",
-        "err"
-      ],
-      surfaces: [
-        "generated"
-      ]
+      fields: ["step", "err"],
+      surfaces: ["generated"]
     },
     {
       id: "auth.guard.unavailable",
       channel: "auth",
       level: "error",
       message: "Access guard could not decide",
-      fields: [
-        "step",
-        "reason"
-      ],
-      surfaces: [
-        "generated"
-      ]
+      fields: ["step", "reason"],
+      surfaces: ["generated"]
     },
     {
       id: "auth.capability.unsynced",
       channel: "auth",
       level: "warn",
       message: "Not listening for access changes",
-      fields: [
-        "err"
-      ],
-      surfaces: [
-        "generated"
-      ]
+      fields: ["err"],
+      surfaces: ["generated"]
     },
     {
       id: "app.admin.bootstrap",
       channel: "app",
       level: "info",
       message: "Administrator account ensured",
-      fields: [
-        "email",
-        "step"
-      ],
-      surfaces: [
-        "generated"
-      ]
+      fields: ["email", "step"],
+      surfaces: ["generated"]
     },
     {
       id: "app.admin.password_generated",
       channel: "app",
       level: "warn",
       message: "Administrator password generated",
-      fields: [
-        "email"
-      ],
-      surfaces: [
-        "generated"
-      ]
+      fields: ["email"],
+      surfaces: ["generated"]
     },
     {
       id: "app.admin.failed",
       channel: "app",
       level: "warn",
       message: "Administrator account could not be ensured",
-      fields: [
-        "err"
-      ],
-      surfaces: [
-        "generated"
-      ]
+      fields: ["err"],
+      surfaces: ["generated"]
     },
     {
       id: "app.model_sync.completed",
       channel: "app",
       level: "info",
       message: "Model synced: {rules} rules, {workflows} workflows",
-      fields: [
-        "rules",
-        "workflows"
-      ],
-      surfaces: [
-        "generated"
-      ]
+      fields: ["rules", "workflows"],
+      surfaces: ["generated"]
     },
     {
       id: "app.model_sync.skipped",
       channel: "app",
       level: "warn",
       message: "Model sync left out {entry}",
-      fields: [
-        "entry"
-      ],
-      surfaces: [
-        "generated"
-      ]
+      fields: ["entry"],
+      surfaces: ["generated"]
     },
     {
       id: "app.model_sync.failed",
       channel: "app",
       level: "warn",
       message: "Model sync failed (non-fatal): {reason}",
-      fields: [
-        "reason"
-      ],
-      surfaces: [
-        "generated"
-      ]
+      fields: ["reason"],
+      surfaces: ["generated"]
     },
     {
       id: "app.admin.password_ignored",
       channel: "app",
       level: "warn",
       message: "ADMIN_PASSWORD ignored",
-      fields: [
-        "reason"
-      ],
-      surfaces: [
-        "generated"
-      ]
+      fields: ["reason"],
+      surfaces: ["generated"]
     },
     {
       id: "db.seed.completed",
       channel: "db",
       level: "info",
       message: "Seed completed",
-      fields: [
-        "name",
-        "durationMs"
-      ],
-      surfaces: [
-        "generated"
-      ]
+      fields: ["name", "durationMs"],
+      surfaces: ["generated"]
     },
     {
       id: "db.seed.failed",
       channel: "db",
       level: "error",
       message: "Seed failed",
-      fields: [
-        "name",
-        "err"
-      ],
-      surfaces: [
-        "generated"
-      ]
+      fields: ["name", "err"],
+      surfaces: ["generated"]
     },
     {
       id: "auth.email.not_sent",
       channel: "auth",
       level: "warn",
       message: "Email delivery is not configured; the email was not sent",
-      fields: [
-        "kind",
-        "userId"
-      ],
-      surfaces: [
-        "generated"
-      ]
+      fields: ["kind", "userId"],
+      surfaces: ["generated"]
     },
     {
       id: "client.error.reported",
       channel: "client",
       level: "warn",
       message: "Browser reported an error",
-      fields: [
-        "source",
-        "message",
-        "url",
-        "component",
-        "code",
-        "ref",
-        "stack",
-        "userId"
-      ]
+      fields: ["source", "message", "url", "component", "code", "ref", "stack", "userId"]
     },
     {
       id: "client.report.received",
       channel: "client",
       level: "info",
       message: "Browser reported a message",
-      fields: [
-        "level",
-        "source",
-        "message",
-        "url",
-        "component",
-        "userId"
-      ]
+      fields: ["level", "source", "message", "url", "component", "userId"]
     },
     {
       id: "logging.level.changed",
       channel: "logging",
       level: "warn",
       message: "Log level changed",
-      fields: [
-        "channel",
-        "from",
-        "to",
-        "by"
-      ],
-      surfaces: [
-        "generated"
-      ]
+      fields: ["channel", "from", "to", "by"],
+      surfaces: ["generated"]
     },
     {
       id: "logging.overrides.unavailable",
       channel: "logging",
       level: "warn",
       message: "Stored log levels could not be read or written",
-      fields: [
-        "err"
-      ],
-      surfaces: [
-        "generated"
-      ]
+      fields: ["err"],
+      surfaces: ["generated"]
     },
     {
       id: "telemetry.start_failed",
       channel: "app",
       level: "warn",
       message: "Tracing could not be started; requests run untraced",
-      fields: [
-        "err"
-      ],
-      surfaces: [
-        "generated"
-      ]
+      fields: ["err"],
+      surfaces: ["generated"]
     }
   ]
 };
@@ -19359,6 +18798,11 @@ export async function executeCustomValidateHooks(
         slug: "trigger_runs",
         template: "src/migrations/028_trigger_runs.ts.hbs",
         required: true
+      },
+      {
+        slug: "window_mobile",
+        template: "src/migrations/029_window_mobile.ts.hbs",
+        required: true
       }
     ];
     const scaffoldSlugs = new Set(scaffold.map((m) => m.slug));
@@ -19420,6 +18864,7 @@ export async function executeCustomValidateHooks(
     await copyFile(join(this.resolvedTemplateDir, "src/common/ttl-cache.ts"), join(outputDir, "src/common/ttl-cache.ts"));
     await copyFile(join(this.resolvedTemplateDir, "src/common/chat-bridge.ts"), join(outputDir, "src/common/chat-bridge.ts"));
     await copyFile(join(this.resolvedTemplateDir, "src/common/app-delegate.ts"), join(outputDir, "src/common/app-delegate.ts"));
+    await copyFile(join(this.resolvedTemplateDir, "src/common/mobile-channel.ts"), join(outputDir, "src/common/mobile-channel.ts"));
     await copyFile(join(this.resolvedTemplateDir, "../../common/field-logic.ts"), join(outputDir, "src/common/field-logic.ts"));
     await copyFile(join(this.resolvedTemplateDir, "src/common/field-properties.ts"), join(outputDir, "src/common/field-properties.ts"));
     await copyFile(join(this.resolvedTemplateDir, "../../common/cron.ts"), join(outputDir, "src/common/cron.ts"));
@@ -23048,7 +22493,16 @@ function addAuthoredReports(ctx) {
       { field: r.x, label: labelOf(r.x) },
       { field: r.y, label: labelOf(r.y) }
     ] : [];
-    ctx.reports.push({ key, name: r.title, description, queryKey: key, columns, pageSize: 50 });
+    const mobile = r.mobile ? { mobile: true } : {};
+    ctx.reports.push({
+      key,
+      name: r.title,
+      description,
+      queryKey: key,
+      columns,
+      pageSize: 50,
+      ...mobile
+    });
     if (r.chart && r.x && r.y) {
       ctx.charts.push({
         key,
@@ -23057,7 +22511,8 @@ function addAuthoredReports(ctx) {
         queryKey: key,
         chartType: r.chart,
         xField: r.x,
-        yField: r.y
+        yField: r.y,
+        ...mobile
       });
     }
   }
@@ -23193,6 +22648,7 @@ function deriveAuthoredDashboards(ctx) {
       name: d.title,
       description: d.help?.trim() ?? (d.role ? `${d.title} — a dashboard for the ${d.role} role, declared in the model as %%dashboard ${d.name}.` : `Declared in the model as %%dashboard ${d.name}.`),
       ...d.role ? { role: d.role } : {},
+      ...d.mobile ? { mobile: true } : {},
       widgets
     });
   }
@@ -24883,6 +24339,16 @@ start builds it, which takes a few minutes; later ones reuse the build until som
 - \`bun mobile/run-mobile.ts\` runs the phone app alone, beside an application already running.
 - The log is \`.mobile.log\`.
 
+## What it shows
+
+Only what has been switched on for it, and of that only what the person's roles allow:
+
+- **Records:** Admin → Windows, the *Mobile app* switch on each window.
+- **Reports, charts and dashboards:** the *Mobile app* switch in each of the reporting platform's lists.
+
+A model sets where a switch starts with \`mobile: true\` on its \`%%entity\`, \`%%report\` and
+\`%%dashboard\` lines; without that it is off. What an administrator changes afterwards is kept.
+
 Reports appear when the reporting platform is running: set \`MOBILE_LOCAL_REPORT_URL\` in \`.env\` to
 its address and give it this project's \`CHAT_BRIDGE_SECRET\`. Under Docker both are already set.
 
@@ -25877,12 +25343,30 @@ function parseEnumValues(raw) {
     return label ? { value, label } : { value };
   });
 }
+var ENTITY_MOBILE_LINE = /^\s*%%entity\s+([A-Za-z_]\w*)\s+mobile\s*:\s*(.*)$/;
+function parseEntityMobileLine(line) {
+  const match = line.match(ENTITY_MOBILE_LINE);
+  if (!match?.[1])
+    return null;
+  return { entity: match[1], raw: (match[2] ?? "").trim() };
+}
+function readMobileValue(raw) {
+  return readBoolean(raw);
+}
 function readApplicationDirectives(source) {
   const tabs = new Map;
   const roles = new Map;
   const config = {};
+  const mobile = new Map;
   for (const line of source.split(`
 `)) {
+    const onPhone = parseEntityMobileLine(line);
+    if (onPhone) {
+      const value = readMobileValue(onPhone.raw);
+      if (value !== undefined)
+        mobile.set(onPhone.entity, value);
+      continue;
+    }
     const tab = parseTabLine(line);
     if (tab) {
       const reading = readTabValue(tab.key, tab.raw);
@@ -25913,7 +25397,7 @@ function readApplicationDirectives(source) {
         config[setting.key] = reading.value;
     }
   }
-  return { tabs, roles, config };
+  return { tabs, roles, config, mobile };
 }
 function readBoolean(raw) {
   const lower = raw.trim().toLowerCase();
@@ -26247,7 +25731,17 @@ class MermaidParser {
         continue;
       const kept = { ...props };
       if (attribute.name === entity.primaryKey) {
-        for (const key of ["obscure", "encrypted", "lines", "width", "grid", "sort", "heading", "labelless", "active"]) {
+        for (const key of [
+          "obscure",
+          "encrypted",
+          "lines",
+          "width",
+          "grid",
+          "sort",
+          "heading",
+          "labelless",
+          "active"
+        ]) {
           delete kept[key];
         }
       }
@@ -26267,10 +25761,16 @@ class MermaidParser {
       if (entity)
         entity.label = label;
     }
-    for (const [name, tab] of readApplicationDirectives(source).tabs) {
+    const directives = readApplicationDirectives(source);
+    for (const [name, tab] of directives.tabs) {
       const entity = entities.find((candidate) => candidate.name === name);
       if (entity)
         entity.tab = { ...entity.tab, ...tab };
+    }
+    for (const [name, mobile] of directives.mobile) {
+      const entity = entities.find((candidate) => candidate.name === name);
+      if (entity)
+        entity.mobile = mobile;
     }
   }
   attachFieldLogic(entities, logic) {
@@ -26442,7 +25942,7 @@ class MermaidParser {
 // packages/generator/src/reports/index.ts
 var REPORT_CHART_TYPES = ["bar", "line", "pie", "area"];
 var CHART_TYPE_SET = new Set(REPORT_CHART_TYPES);
-var KEYS2 = ["title", "entity", "chart", "x", "y", "help"];
+var KEYS2 = ["title", "entity", "chart", "x", "y", "mobile", "help"];
 var READ_ONLY = /^\s*(?:with|select)\b/i;
 function hasStatementBreak(sql) {
   const body = sql.replace(/;\s*$/, "");
@@ -26507,6 +26007,7 @@ function parseReportDirective(line) {
     x,
     y,
     help: read("help"),
+    ...readMobileValue(read("mobile") ?? "") === true ? { mobile: true } : {},
     sql
   };
 }
@@ -26534,7 +26035,7 @@ function compileReports(source, entityNames, warn = () => {}) {
   }
   return [...byName.values()];
 }
-var DASHBOARD_KEYS = ["title", "role", "reports", "help"];
+var DASHBOARD_KEYS = ["title", "role", "reports", "mobile", "help"];
 function scanKeys(text, keys) {
   const marks = [...text.matchAll(new RegExp(`(?:^|\\s)(${keys.join("|")}):`, "g"))];
   const out = {};
@@ -26569,7 +26070,8 @@ function parseDashboardDirective(line) {
     title: read("title") ?? name.replace(/[_-]+/g, " "),
     role: read("role"),
     reports,
-    help: read("help")
+    help: read("help"),
+    ...readMobileValue(read("mobile") ?? "") === true ? { mobile: true } : {}
   };
 }
 function compileDashboards(source, reportNames, warn = () => {}) {
@@ -27584,7 +27086,7 @@ function parseDirective(line, n, model) {
       const [name] = caps(nameMatch, 1);
       const keys = head.slice(nameMatch[0].length);
       const read = (key) => {
-        const m2 = keys.match(new RegExp(`\\b${key}:\\s*(.*?)(?=\\s+(?:title|entity|chart|x|y|help):|$)`, "s"));
+        const m2 = keys.match(new RegExp(`\\b${key}:\\s*(.*?)(?=\\s+(?:title|entity|chart|x|y|mobile|help):|$)`, "s"));
         return m2?.[1]?.trim() || undefined;
       };
       const chartRaw = read("chart");
@@ -27605,6 +27107,7 @@ function parseDirective(line, n, model) {
         x: read("x"),
         y: read("y"),
         help: read("help"),
+        mobile: read("mobile"),
         sql: sql.trim()
       });
       return;
@@ -27622,7 +27125,7 @@ function parseDirective(line, n, model) {
       }
       const [name] = caps(nameMatch, 1);
       const keys = rest.slice(nameMatch[0].length);
-      const marks = [...keys.matchAll(/(?:^|\s)(title|role|reports|help):/g)];
+      const marks = [...keys.matchAll(/(?:^|\s)(title|role|reports|mobile|help):/g)];
       const values = {};
       marks.forEach((mark, i) => {
         const key = mark[1];
@@ -27639,7 +27142,8 @@ function parseDirective(line, n, model) {
         title: read("title") ?? name.replace(/[_-]+/g, " "),
         role: read("role"),
         reports: (read("reports") ?? "").split(",").map((r) => r.trim()).filter(Boolean),
-        help: read("help")
+        help: read("help"),
+        mobile: read("mobile")
       });
       return;
     }
@@ -28332,7 +27836,8 @@ class CheckEngine {
     "help",
     "description",
     "parent",
-    "identifier"
+    "identifier",
+    "mobile"
   ]);
   validFieldKeys = new Set([
     "enum",
@@ -29206,7 +28711,8 @@ class CheckEngine {
   }
   checkEntityDirectives() {
     const entityNames = new Set(this.model.entities.map((e) => e.name));
-    const entityLines = this.src.findAll(/^%%entity\b/);
+    const entityLines = this.src.findAll(/^\s*%%entity\b/);
+    const parents = this.declaredParents();
     for (const { lineNo, text } of entityLines) {
       const m = text.trim().match(/^%%entity\s+(\w+)\s+([A-Za-z_]\w*)\s*:\s*(.+)$/);
       if (!m) {
@@ -29228,6 +28734,20 @@ class CheckEngine {
           line: lineNo,
           hint: `Known keys: ${[...this.validEntityKeys].join(", ")}.`
         });
+      }
+      if (key === "mobile") {
+        const raw = (m[3] ?? "").trim();
+        if (readMobileValue(raw) === undefined) {
+          this.error("EML166", `%%entity ${entityName} mobile: "${raw}" is neither true nor false.`, {
+            line: lineNo,
+            hint: "Write `mobile: true` to offer these records in the phone app; leave the line out to keep them off it."
+          });
+        } else if (parents.has(entityName)) {
+          this.warn("EML167", `%%entity ${entityName} mobile: has no effect: ${entityName} is a line item of ${parents.get(entityName)}.`, {
+            line: lineNo,
+            hint: `A line item is shown inside its parent's window and follows its switch. Set \`%%entity ${parents.get(entityName)} mobile:\` instead and remove this line.`
+          });
+        }
       }
       if (key === "parent") {
         const parentName = (m[3] ?? "").trim();
@@ -30046,6 +29566,7 @@ class CheckEngine {
           hint: "A chart needs the two result columns it draws: x: <column> y: <column>. Drop chart: to keep it as a table."
         });
       }
+      this.checkMobileValue("report", report.name, report.mobile, lineNo);
       if (report.entity && !entityNames.has(report.entity)) {
         this.warn("EML295", `%%report "${report.name}" names entity "${report.entity}", which this model does not declare.`, {
           line: lineNo,
@@ -30132,6 +29653,19 @@ class CheckEngine {
           });
         }
       }
+      this.checkMobileValue("dashboard", dashboard.name, dashboard.mobile, lineNo);
+      if (dashboard.mobile !== undefined && readMobileValue(dashboard.mobile) === true) {
+        const hidden = dashboard.reports.filter((name) => {
+          const report = this.model.reports.find((r) => r.name === name);
+          return report !== undefined && readMobileValue(report.mobile ?? "") !== true;
+        });
+        if (hidden.length > 0) {
+          this.warn("EML168", `%%dashboard "${dashboard.name}" is in the phone app, but ${hidden.length} of its ${dashboard.reports.length} reports are not: ${hidden.join(", ")}.`, {
+            ...at,
+            hint: "The phone leaves those tiles off. Add `mobile: true` to each %%report it should show there, or drop it from the dashboard."
+          });
+        }
+      }
       if (!dashboard.role) {
         this.error("EML297", `%%dashboard "${dashboard.name}" names no role.`, {
           ...at,
@@ -30144,6 +29678,14 @@ class CheckEngine {
         });
       }
     }
+  }
+  checkMobileValue(kind, name, raw, line) {
+    if (raw === undefined || readMobileValue(raw) !== undefined)
+      return;
+    this.error("EML166", `%%${kind} "${name}" mobile: "${raw}" is neither true nor false.`, {
+      ...line === undefined ? {} : { line },
+      hint: "Write `mobile: true` to offer it in the phone app; leave the key out to keep it off."
+    });
   }
   checkReportingCoverage() {
     const { roles, readers } = this.rbacReaders();

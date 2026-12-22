@@ -37,6 +37,7 @@ import { DeleteConfirmDialog } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Switch } from "@/components/ui/switch";
 import {
   Table,
   TableBody,
@@ -85,6 +86,19 @@ interface DynamicTableProps {
    * the unfiltered table.
    */
   exportParams?: Record<string, unknown>;
+  /** Yes/No columns drawn as a switch that changes the row where it stands, without opening it. */
+  toggles?: GridToggle[];
+}
+
+export interface GridToggle {
+  column: string;
+  /** What the switch does, read out before the row's name: "Show in mobile app". */
+  label: string;
+  /** Rows it applies to; the others show nothing there. */
+  appliesTo?: (row: Record<string, unknown>) => boolean;
+  onChange: (row: Record<string, unknown>, value: boolean) => void;
+  /** The row being saved, whose switch waits. */
+  isPending?: (row: Record<string, unknown>) => boolean;
 }
 
 // ============================================================================
@@ -320,6 +334,7 @@ export function DynamicTable({
   selectedId,
   exportEndpoint,
   exportParams,
+  toggles,
 }: DynamicTableProps) {
   const { t } = useTranslations();
   const {
@@ -578,6 +593,28 @@ export function DynamicTable({
   const columns = useMemo(() => {
     const baseColumns = !fields ? [] : generateColumns(fields, lookupMap);
 
+    for (const toggle of toggles ?? []) {
+      const column = baseColumns.find(
+        (c) => c.id === toggle.column || (c as { accessorKey?: string }).accessorKey === toggle.column
+      );
+      if (!column) continue;
+      column.cell = ({ row }) => {
+        if (toggle.appliesTo && !toggle.appliesTo(row.original)) return null;
+        const label = `${toggle.label}: ${String(row.original.name ?? "")}`;
+        return (
+          // The row opens on a click, and the switch is not the row.
+          <span onClick={(event) => event.stopPropagation()}>
+            <Switch
+              aria-label={label}
+              checked={row.original[toggle.column] === true}
+              disabled={toggle.isPending?.(row.original) ?? false}
+              onCheckedChange={(value) => toggle.onChange(row.original, value)}
+            />
+          </span>
+        );
+      };
+    }
+
     // Add actions column FIRST if callbacks are provided
     if (onView || onEdit || _onDelete) {
       baseColumns.unshift({
@@ -622,7 +659,7 @@ export function DynamicTable({
     }
 
     return baseColumns;
-  }, [fields, onView, onEdit, _onDelete, tableName, t, lookupMap]);
+  }, [fields, onView, onEdit, _onDelete, tableName, t, lookupMap, toggles]);
 
   const table = useReactTable({
     data: rows,

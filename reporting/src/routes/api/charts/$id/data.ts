@@ -31,18 +31,8 @@ export const Route = createFileRoute("/api/charts/$id/data")({
           const { getDb } = await import("@/lib/db/config");
           const db = getDb();
 
-          const chart = await db
-            .selectFrom("chart_definitions")
-            .selectAll()
-            .where("id", "=", chartId)
-            .executeTakeFirst();
-
-          if (!chart) {
-            return json(
-              { success: false, error: { code: "NOT_FOUND", message: "Chart not found" } },
-              { status: 404 }
-            );
-          }
+          const { getChart } = await import("@/lib/services/charts");
+          const chart = await getChart({ actor: session.user }, chartId);
 
           if (!chart.saved_query_id) {
             return json({

@@ -31,6 +31,7 @@ import { DatabaseService } from '../../database/database.service';
 import { getLogger } from '../../common/logging/logger.service';
 import { STATE_FIELD_REFUSAL_CODE, stateFieldOf } from '../../common/state-fields';
 import { isLocked, lifecycleOf } from '../../common/lifecycle';
+import { NOT_ON_MOBILE_CODE } from '../../common/mobile-channel';
 import { CapabilityService, type Capabilities } from './capability.service';
 
 /** `details.code` of the 409 a write to a Final record receives. */
@@ -131,6 +132,13 @@ export class EntityAccessPolicy {
         operation,
         requiredRoles: decision.roles,
       });
+      if (decision.offMobile) {
+        throw new AccessDenied({
+          message: 'These records are not switched on in the phone app. An administrator can switch them on.',
+          error: 'Forbidden',
+          details: { code: NOT_ON_MOBILE_CODE },
+        });
+      }
       throw new AccessDenied(
         `Access denied. "${operation}" on "${tableName}" requires one of: ` +
           `${decision.roles.join(', ')}. Your roles: ${capabilities.roles.join(', ') || 'none'}.`,

@@ -46,6 +46,7 @@ import {
   parseRoleLine,
   parseTabLine,
   readConfigValue,
+  readMobileValue,
   readTabValue,
   ROLE_KEYS,
   splitClauses,
@@ -394,6 +395,9 @@ class CheckEngine {
     /* `identifier` names the columns a record is called by — its display value,
        compiled to sys_column.is_identifier. Checked by EML163-EML165. */
     "identifier",
+    /* `mobile` switches the record type on in the phone app, compiled to
+       sys_window.is_mobile. Checked by EML166 and EML167. */
+    "mobile",
   ]);
   private validFieldKeys = new Set([
     "enum",
@@ -1765,7 +1769,8 @@ class CheckEngine {
 
   private checkEntityDirectives(): void {
     const entityNames = new Set(this.model.entities.map((e) => e.name));
-    const entityLines = this.src.findAll(/^%%entity\b/);
+    const entityLines = this.src.findAll(/^\s*%%entity\b/);
+    const parents = this.declaredParents();
 
     for (const { lineNo, text } of entityLines) {
       const m = text.trim().match(/^%%entity\s+(\w+)\s+([A-Za-z_]\w*)\s*:\s*(.+)$/);
@@ -1792,6 +1797,31 @@ class CheckEngine {
           line: lineNo,
           hint: `Known keys: ${[...this.validEntityKeys].join(", ")}.`,
         });
+      }
+
+      /* `mobile:` — anything but a yes or a no would be read as neither, and the
+         record type would quietly stay off the phone. */
+      if (key === "mobile") {
+        const raw = (m[3] ?? "").trim();
+        if (readMobileValue(raw) === undefined) {
+          this.error(
+            "EML166",
+            `%%entity ${entityName} mobile: "${raw}" is neither true nor false.`,
+            {
+              line: lineNo,
+              hint: "Write `mobile: true` to offer these records in the phone app; leave the line out to keep them off it.",
+            }
+          );
+        } else if (parents.has(entityName)) {
+          this.warn(
+            "EML167",
+            `%%entity ${entityName} mobile: has no effect: ${entityName} is a line item of ${parents.get(entityName)}.`,
+            {
+              line: lineNo,
+              hint: `A line item is shown inside its parent's window and follows its switch. Set \`%%entity ${parents.get(entityName)} mobile:\` instead and remove this line.`,
+            }
+          );
+        }
       }
 
       /*
@@ -3165,6 +3195,8 @@ class CheckEngine {
         );
       }
 
+      this.checkMobileValue("report", report.name, report.mobile, lineNo);
+
       // EML295: an entity that does not exist is almost always a typo, and it
       // silently drops the report out of that entity's group.
       if (report.entity && !entityNames.has(report.entity)) {
@@ -3317,6 +3349,28 @@ class CheckEngine {
         }
       }
 
+      this.checkMobileValue("dashboard", dashboard.name, dashboard.mobile, lineNo);
+
+      // EML168: a tile whose report is not on the phone is left off the phone's
+      // copy of the dashboard, so an author who switched on only the dashboard
+      // would find it empty there.
+      if (dashboard.mobile !== undefined && readMobileValue(dashboard.mobile) === true) {
+        const hidden = dashboard.reports.filter((name) => {
+          const report = this.model.reports.find((r) => r.name === name);
+          return report !== undefined && readMobileValue(report.mobile ?? "") !== true;
+        });
+        if (hidden.length > 0) {
+          this.warn(
+            "EML168",
+            `%%dashboard "${dashboard.name}" is in the phone app, but ${hidden.length} of its ${dashboard.reports.length} reports are not: ${hidden.join(", ")}.`,
+            {
+              ...at,
+              hint: "The phone leaves those tiles off. Add `mobile: true` to each %%report it should show there, or drop it from the dashboard.",
+            }
+          );
+        }
+      }
+
       if (!dashboard.role) {
         this.error("EML297", `%%dashboard "${dashboard.name}" names no role.`, {
           ...at,
@@ -3333,6 +3387,20 @@ class CheckEngine {
         );
       }
     }
+  }
+
+  /** EML166 for a `mobile:` on a %%report or a %%dashboard. */
+  private checkMobileValue(
+    kind: "report" | "dashboard",
+    name: string,
+    raw: string | undefined,
+    line: number | undefined
+  ): void {
+    if (raw === undefined || readMobileValue(raw) !== undefined) return;
+    this.error("EML166", `%%${kind} "${name}" mobile: "${raw}" is neither true nor false.`, {
+      ...(line === undefined ? {} : { line }),
+      hint: "Write `mobile: true` to offer it in the phone app; leave the key out to keep it off.",
+    });
   }
 
   private checkReportingCoverage(): void {

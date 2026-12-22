@@ -335,12 +335,12 @@ export class DefaultContextPlanner implements ContextPlanner {
     // ADR-0014 — the AppWithAI calls, each through its own tool (I-4: the planner only plans calls
     // the agent can make; the tool still re-checks the permission when it runs).
     if (intent === "record_types" && this.has("appwithai.entities.list")) {
-      calls.push({ service: "appwithai.entities.list", operation: "list_entities", arguments: {}, maxAgeMs: 10 * 60_000 });
+      calls.push({ service: "appwithai.entities.list", operation: "list_entities", arguments: {}, maxAgeMs: 60_000 });
     }
     if (intent === "record_describe" && typeof entities["describeType"] === "string") {
       calls.push({
         service: "appwithai.dictionary.describe", operation: "describe_entity",
-        arguments: { entity: entities["describeType"] }, maxAgeMs: 10 * 60_000,
+        arguments: { entity: entities["describeType"] }, maxAgeMs: 60_000,
       });
     }
     if (intent === "record_search" && typeof entities["recordType"] === "string"
@@ -367,12 +367,12 @@ export class DefaultContextPlanner implements ContextPlanner {
     const kind = entities["reportKind"];
     if (intent === "report_open" && typeof entities["reportId"] === "string" && isReportKind(kind)) {
       const { tool, operation, argument } = REPORT_TOOLS[kind];
-      calls.push({ service: tool, operation, arguments: { [argument]: entities["reportId"] }, maxAgeMs: 5 * 60_000 });
+      calls.push({ service: tool, operation, arguments: { [argument]: entities["reportId"] }, maxAgeMs: 60_000 });
     }
     if (intent === "report_lookup" && typeof entities["reportQuery"] === "object" && entities["reportQuery"] !== null) {
       calls.push({
         service: "reporting.search", operation: "search",
-        arguments: { ...entities["reportQuery"] }, maxAgeMs: 5 * 60_000,
+        arguments: { ...entities["reportQuery"] }, maxAgeMs: 60_000,
       });
     }
     if (intent === "vessel_schedule" && can("shipping.vessel.schedule")) {

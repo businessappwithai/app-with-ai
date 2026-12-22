@@ -12,6 +12,7 @@ import { getDb } from "@/lib/db/config";
 import { appError } from "@/lib/errors/app-error";
 import { assertPermission } from "@/lib/permissions/resource-guard";
 import { decideQueryRun } from "@/lib/permissions/runnable-query";
+import { visibleToCaller } from "./mobile";
 import type { ServiceCall } from "./service-call";
 
 export interface ReportRows {
@@ -37,12 +38,15 @@ export async function reportRows(
   );
   const db = getDb();
 
-  const report = await db
-    .selectFrom("report_definitions")
-    .selectAll()
-    .where("id", "=", reportId)
-    .executeTakeFirst();
-  if (!report) throw appError("NOT_FOUND", { message: "Report not found" });
+  const report = visibleToCaller(
+    call,
+    await db
+      .selectFrom("report_definitions")
+      .selectAll()
+      .where("id", "=", reportId)
+      .executeTakeFirst(),
+    "Report not found"
+  );
 
   if (!report.saved_query_id) return { rows: [], totalRows: 0, pageIndex: page, pageSize };
 

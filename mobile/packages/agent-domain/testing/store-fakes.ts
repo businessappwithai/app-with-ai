@@ -103,6 +103,9 @@ export class TestBusinessCache implements BusinessCache {
   async put(e: BusinessCacheEntryInput): Promise<void> {
     this.entries.set(`${e.tenantId}:${e.key}`, { ...e, stale: false });
   }
+  async remove(tenantId: TenantId, key: string): Promise<void> {
+    this.entries.delete(`${tenantId}:${key}`);
+  }
   async purgeExpired(): Promise<number> { return 0; }
 }
 

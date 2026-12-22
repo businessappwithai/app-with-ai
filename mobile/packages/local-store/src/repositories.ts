@@ -522,6 +522,13 @@ export class PGliteBusinessCache implements BusinessCache {
     );
   }
 
+  async remove(tenantId: TenantId, key: string): Promise<void> {
+    assertTenant(tenantId);
+    await this.store.execute(
+      "DELETE FROM local_business_cache WHERE tenant_id = $1 AND key = $2", [tenantId, key],
+    );
+  }
+
   async purgeExpired(now: string): Promise<number> {
     const rows = await this.store.query<{ key: string }>(
       "DELETE FROM local_business_cache WHERE expires_at IS NOT NULL AND expires_at <= $1 RETURNING key",

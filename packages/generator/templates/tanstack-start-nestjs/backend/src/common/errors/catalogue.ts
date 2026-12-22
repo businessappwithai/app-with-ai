@@ -53,6 +53,7 @@ export const ERROR_CATALOGUE = {
   WEBHOOK_NOT_FOUND: { category: "not_found", status: 404, message: "No webhook by that name." },
   WEBHOOK_NOT_CONFIGURED: { category: "integration", status: 503, message: "This webhook has no secret configured, so it accepts nothing." },
   CHAT_ONLY: { category: "authorization", status: 403, message: "This application is used through the assistant." },
+  NOT_ON_MOBILE: { category: "authorization", status: 403, message: "This is not switched on in the phone app." },
   STATE_FIELD_SYSTEM_MANAGED: { category: "authorization", status: 403, message: "The status moves only by its action buttons." },
   NOT_FOUND: { category: "not_found", status: 404, message: "Not found." },
   ENTITY_NOT_FOUND: { category: "not_found", status: 404, message: "This kind of record does not exist." },

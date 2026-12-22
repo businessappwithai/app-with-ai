@@ -11,8 +11,9 @@ import { getDb } from "@/lib/db/config";
 import type { ChartDefinitionsTable } from "@/lib/db/kysely-db";
 import { appError, ServerFunctionError } from "@/lib/errors/app-error";
 import { assertOwnerOrAdmin, assertPermission } from "@/lib/permissions/resource-guard";
+import { type CatalogRequest, catalogWhere, visibleToCaller, writeMobile } from "./mobile";
 import { runSavedQuery } from "./queries";
-import { audit, type Page, type PageRequest, pageOf, type ServiceCall } from "./service-call";
+import { audit, type Page, pageOf, type ServiceCall } from "./service-call";
 import { readVisibility } from "./visibility";
 
 export type ChartRow = Selectable<ChartDefinitionsTable>;
@@ -68,12 +69,14 @@ async function chartToChange(call: ServiceCall, id: string, action: "edit" | "de
   return existing;
 }
 
-export async function listCharts(call: ServiceCall, request: PageRequest): Promise<Page<ChartRow>> {
+export async function listCharts(call: ServiceCall, request: CatalogRequest): Promise<Page<ChartRow>> {
   assertPermission(call.actor, "chart", "view");
   const db = getDb();
+  const where = catalogWhere(call, request);
   const items = await db
     .selectFrom("chart_definitions")
     .selectAll()
+    .where(where)
     .orderBy("created_at", "desc")
     // A tie-breaker: rows seeded together share a timestamp, and without one the order of equal
     // rows is not stable between pages, so offset pagination skips some and repeats others.
@@ -84,6 +87,7 @@ export async function listCharts(call: ServiceCall, request: PageRequest): Promi
   const counted = await db
     .selectFrom("chart_definitions")
     .select(db.fn.count<number>("id").as("count"))
+    .where(where)
     .executeTakeFirstOrThrow();
   return pageOf(items, Number(counted.count), request);
 }
@@ -91,8 +95,7 @@ export async function listCharts(call: ServiceCall, request: PageRequest): Promi
 export async function getChart(call: ServiceCall, id: string): Promise<ChartRow> {
   assertPermission(call.actor, "chart", "view");
   const chart = await readChart(id);
-  if (!chart) throw appError("NOT_FOUND", { message: NOT_FOUND });
-  return chart;
+  return visibleToCaller(call, chart, NOT_FOUND);
 }
 
 /** The most rows `showChart` hands back; `rowCount` always says how many the query returned. */
@@ -234,6 +237,16 @@ export async function setChartVisibility(
     details: { is_public: isPublic },
   });
   return { id, is_public: isPublic };
+}
+
+/** Put this chart in the phone app, or take it out. */
+export async function setChartMobile(
+  call: ServiceCall,
+  id: string,
+  isMobile: boolean
+): Promise<{ id: string; is_mobile: boolean }> {
+  await chartToChange(call, id, "edit");
+  return writeMobile(call, "chart", id, isMobile);
 }
 
 export async function deleteChart(call: ServiceCall, id: string): Promise<void> {

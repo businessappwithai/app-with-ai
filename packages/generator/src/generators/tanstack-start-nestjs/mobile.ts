@@ -527,6 +527,16 @@ start builds it, which takes a few minutes; later ones reuse the build until som
 - \`bun mobile/run-mobile.ts\` runs the phone app alone, beside an application already running.
 - The log is \`.mobile.log\`.
 
+## What it shows
+
+Only what has been switched on for it, and of that only what the person's roles allow:
+
+- **Records:** Admin → Windows, the *Mobile app* switch on each window.
+- **Reports, charts and dashboards:** the *Mobile app* switch in each of the reporting platform's lists.
+
+A model sets where a switch starts with \`mobile: true\` on its \`%%entity\`, \`%%report\` and
+\`%%dashboard\` lines; without that it is off. What an administrator changes afterwards is kept.
+
 Reports appear when the reporting platform is running: set \`MOBILE_LOCAL_REPORT_URL\` in \`.env\` to
 its address and give it this project's \`CHAT_BRIDGE_SECRET\`. Under Docker both are already set.
 

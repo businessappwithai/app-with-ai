@@ -1,0 +1,46 @@
+/**
+ * `sys_window.is_mobile` — whether the phone app offers a window's records.
+ *
+ * Off by default. The model can switch a record type on (`%%entity <E> mobile:
+ * true`), and an administrator switches any of them on or off afterwards on the
+ * Windows screen. A line item is a tab in its parent's window, so it follows
+ * that window's switch.
+ *
+ * `is_mobile_declared` is what the model said when the dictionary was last
+ * seeded. The seed rewrites every window, so this is how it tells an
+ * administrator's choice (the two differ) from the model's: the first is kept,
+ * the second follows the model.
+ *
+ * The switch is part of what a signed-in phone may reach (CapabilityService),
+ * so a change to a window or a tab announces `access_changed` as a change to a
+ * role does, and every backend instance drops its cached answer.
+ *
+ * Generated: {{now}}
+ * Project: {{project.name}}
+ */
+
+import { type Kysely, sql } from 'kysely';
+
+const ANNOUNCED = ['sys_window', 'sys_tab'];
+
+export async function up(db: Kysely<any>): Promise<void> {
+  await sql`ALTER TABLE sys_window ADD COLUMN IF NOT EXISTS is_mobile BOOLEAN NOT NULL DEFAULT FALSE`.execute(db);
+  await sql`ALTER TABLE sys_window ADD COLUMN IF NOT EXISTS is_mobile_declared BOOLEAN NOT NULL DEFAULT FALSE`.execute(db);
+
+  for (const table of ANNOUNCED) {
+    await sql.raw(`DROP TRIGGER IF EXISTS trg_${table}_access_changed ON ${table}`).execute(db);
+    await sql.raw(`
+      CREATE TRIGGER trg_${table}_access_changed
+      AFTER INSERT OR UPDATE OR DELETE OR TRUNCATE ON ${table}
+      FOR EACH STATEMENT EXECUTE FUNCTION sys_access_changed()
+    `).execute(db);
+  }
+}
+
+export async function down(db: Kysely<any>): Promise<void> {
+  for (const table of ANNOUNCED) {
+    await sql.raw(`DROP TRIGGER IF EXISTS trg_${table}_access_changed ON ${table}`).execute(db);
+  }
+  await sql`ALTER TABLE sys_window DROP COLUMN IF EXISTS is_mobile_declared`.execute(db);
+  await sql`ALTER TABLE sys_window DROP COLUMN IF EXISTS is_mobile`.execute(db);
+}

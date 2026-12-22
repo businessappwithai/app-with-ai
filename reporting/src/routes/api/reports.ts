@@ -5,6 +5,7 @@ import { json } from "@/lib/server/response";
 import { refuseWithoutPermission } from "@/lib/permissions/resource-guard";
 import { createReportSchema } from "@/lib/schemas/reports";
 import { createReport, listReports } from "@/lib/services/reports";
+import { catalogFiltersFrom } from "@/lib/services/mobile";
 
 async function getSession(request: Request) {
   const { auth } = await import("@/lib/auth/config");
@@ -31,7 +32,10 @@ export const Route = createFileRoute("/api/reports")({
           const page = parseInt(searchParams.get("page") || "0", 10);
           const pageSize = parseInt(searchParams.get("pageSize") || "20", 10);
 
-          const data = await listReports({ actor: session.user }, { page, pageSize });
+          const data = await listReports(
+            { actor: session.user },
+            { page, pageSize, ...catalogFiltersFrom(searchParams) }
+          );
           return json({ success: true, data });
         } catch (error) {
           throw serverFailure(error, "Failed to fetch reports");

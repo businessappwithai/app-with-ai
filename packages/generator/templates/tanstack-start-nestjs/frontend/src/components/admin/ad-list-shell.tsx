@@ -1,7 +1,7 @@
 import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { Home, Inbox, Plus, Search, X } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { DynamicForm } from "@/components/forms/dynamic-form";
 import { DynamicTable } from "@/components/tables/dynamic-table";
@@ -413,6 +413,34 @@ export function ADListShell({
     },
   });
 
+  // A switch drawn in the list changes that one column of that one row.
+  const switchMutation = useMutation({
+    mutationFn: ({ row, column, value }: { row: AnyRecord; column: string; value: boolean; said: string }) =>
+      apiClient.patch<AnyRecord>(`${level.endpoint}/${String(row[level.idField])}`, { [column]: value }),
+    onSuccess: (_saved, { row, said }) => {
+      toast.success(`${String(row[level.nameField] ?? level.label)} ${said}`);
+      queryClient.invalidateQueries({ queryKey: ["ad-list", level.endpoint] });
+      queryClient.invalidateQueries({ queryKey: ["ad-detail-record", level.endpoint] });
+    },
+    onError: (err: any) => toast.error(err?.message ?? "Could not change it"),
+  });
+  const switching = switchMutation.isPending ? switchMutation.variables?.row[level.idField] : undefined;
+  const { mutate: switchRow } = switchMutation;
+  const toggles = useMemo(
+    () =>
+      viewOnly
+        ? undefined
+        : level.listSwitches?.map((s) => ({
+            column: s.column,
+            label: s.label,
+            appliesTo: s.appliesTo,
+            onChange: (row: AnyRecord, value: boolean) =>
+              switchRow({ row, column: s.column, value, said: value ? s.said.on : s.said.off }),
+            isPending: (row: AnyRecord) => switching !== undefined && row[level.idField] === switching,
+          })),
+    [viewOnly, level, switching, switchRow]
+  );
+
   // Breadcrumbs built purely from metadata + fetched parent names
   const crumbs: { label: string; href?: string }[] = [];
   for (let i = 0; i < parentContext.length; i++) {
@@ -608,6 +636,7 @@ export function ADListShell({
               }
               exportEndpoint={level.endpoint}
               exportParams={exportParams}
+              toggles={toggles}
             />
           </div>
         )}

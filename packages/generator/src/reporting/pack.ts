@@ -78,6 +78,8 @@ export interface ReportSpec {
   queryKey: string;
   columns: { field: string; label: string }[];
   pageSize: number;
+  /** The model switched it on in the phone app; absent is off. The platform keeps an administrator's own choice. */
+  mobile?: boolean;
 }
 
 export interface ChartSpec {
@@ -88,6 +90,8 @@ export interface ChartSpec {
   chartType: "bar" | "line" | "pie" | "area";
   xField: string;
   yField: string;
+  /** As its report's. */
+  mobile?: boolean;
 }
 
 export interface DashboardWidgetSpec {
@@ -106,6 +110,8 @@ export interface DashboardSpec {
   description: string;
   /** The declared `%%rbac` role an authored `%%dashboard` is for; absent on the overview. */
   role?: string;
+  /** The model switched it on in the phone app; absent is off. */
+  mobile?: boolean;
   widgets: DashboardWidgetSpec[];
 }
 
@@ -473,12 +479,66 @@ interface Ctx {
  * the label changes nothing PostgreSQL returns (the column is still `case`).
  */
 const RESERVED_ALIASES = [
-  "all", "analyse", "analyze", "and", "any", "array", "asc", "both", "case", "cast", "check",
-  "collate", "column", "constraint", "create", "default", "desc", "distinct", "do", "else",
-  "end", "except", "false", "fetch", "for", "foreign", "from", "grant", "group", "having", "in",
-  "initially", "intersect", "into", "leading", "limit", "not", "null", "offset", "on", "only",
-  "or", "order", "primary", "references", "select", "some", "table", "then", "to", "trailing",
-  "true", "union", "unique", "user", "using", "when", "where", "window", "with",
+  "all",
+  "analyse",
+  "analyze",
+  "and",
+  "any",
+  "array",
+  "asc",
+  "both",
+  "case",
+  "cast",
+  "check",
+  "collate",
+  "column",
+  "constraint",
+  "create",
+  "default",
+  "desc",
+  "distinct",
+  "do",
+  "else",
+  "end",
+  "except",
+  "false",
+  "fetch",
+  "for",
+  "foreign",
+  "from",
+  "grant",
+  "group",
+  "having",
+  "in",
+  "initially",
+  "intersect",
+  "into",
+  "leading",
+  "limit",
+  "not",
+  "null",
+  "offset",
+  "on",
+  "only",
+  "or",
+  "order",
+  "primary",
+  "references",
+  "select",
+  "some",
+  "table",
+  "then",
+  "to",
+  "trailing",
+  "true",
+  "union",
+  "unique",
+  "user",
+  "using",
+  "when",
+  "where",
+  "window",
+  "with",
 ];
 const RESERVED_ALIAS = new RegExp(`(\\bAS\\s+)(${RESERVED_ALIASES.join("|")})(?![\\w"])`, "gi");
 
@@ -705,7 +765,16 @@ function addAuthoredReports(ctx: Ctx): void {
           ]
         : [];
 
-    ctx.reports.push({ key, name: r.title, description, queryKey: key, columns, pageSize: 50 });
+    const mobile = r.mobile ? { mobile: true } : {};
+    ctx.reports.push({
+      key,
+      name: r.title,
+      description,
+      queryKey: key,
+      columns,
+      pageSize: 50,
+      ...mobile,
+    });
 
     if (r.chart && r.x && r.y) {
       ctx.charts.push({
@@ -716,6 +785,7 @@ function addAuthoredReports(ctx: Ctx): void {
         chartType: r.chart,
         xField: r.x,
         yField: r.y,
+        ...mobile,
       });
     }
   }
@@ -887,6 +957,7 @@ function deriveAuthoredDashboards(ctx: Ctx): DashboardSpec[] {
           ? `${d.title} — a dashboard for the ${d.role} role, declared in the model as %%dashboard ${d.name}.`
           : `Declared in the model as %%dashboard ${d.name}.`),
       ...(d.role ? { role: d.role } : {}),
+      ...(d.mobile ? { mobile: true } : {}),
       widgets,
     });
   }

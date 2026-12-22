@@ -15,11 +15,11 @@ import { getDb } from "@/lib/db/config";
 import type { DashboardLayoutsTable, DashboardWidgetsTable } from "@/lib/db/kysely-db";
 import { appError, ServerFunctionError } from "@/lib/errors/app-error";
 import { assertOwnerOrAdmin, assertPermission } from "@/lib/permissions/resource-guard";
+import { type CatalogRequest, catalogWhere, visibleToCaller, writeMobile } from "./mobile";
 import {
   audit,
   auditWithoutFailing,
   type Page,
-  type PageRequest,
   pageOf,
   type ServiceCall,
 } from "./service-call";
@@ -90,13 +90,15 @@ export async function assertDashboardChangeable(call: ServiceCall, id: string): 
 
 export async function listDashboards(
   call: ServiceCall,
-  request: PageRequest
+  request: CatalogRequest
 ): Promise<Page<DashboardRow>> {
   assertPermission(call.actor, "dashboard", "view");
   const db = getDb();
+  const where = catalogWhere(call, request);
   const items = await db
     .selectFrom("dashboard_layouts")
     .selectAll()
+    .where(where)
     .orderBy("created_at", "desc")
     // A tie-breaker: rows seeded together share a timestamp, and without one the order of equal
     // rows is not stable between pages, so offset pagination skips some and repeats others.
@@ -107,6 +109,7 @@ export async function listDashboards(
   const counted = await db
     .selectFrom("dashboard_layouts")
     .select(db.fn.count<number>("id").as("count"))
+    .where(where)
     .executeTakeFirstOrThrow();
   return pageOf(items, Number(counted.count), request);
 }
@@ -114,8 +117,7 @@ export async function listDashboards(
 export async function getDashboard(call: ServiceCall, id: string): Promise<DashboardRow> {
   assertPermission(call.actor, "dashboard", "view");
   const dashboard = await readDashboard(id);
-  if (!dashboard) throw appError("NOT_FOUND", { message: NOT_FOUND });
-  return dashboard;
+  return visibleToCaller(call, dashboard, NOT_FOUND);
 }
 
 /**
@@ -210,6 +212,16 @@ export async function setDashboardVisibility(
   return { id, is_public: isPublic };
 }
 
+/** Put this dashboard in the phone app, or take it out. */
+export async function setDashboardMobile(
+  call: ServiceCall,
+  id: string,
+  isMobile: boolean
+): Promise<{ id: string; is_mobile: boolean }> {
+  await dashboardToChange(call, id, "edit");
+  return writeMobile(call, "dashboard", id, isMobile);
+}
+
 export async function deleteDashboard(call: ServiceCall, id: string): Promise<void> {
   await dashboardToChange(call, id, "delete");
   // `dashboard_widgets.dashboard_id` has no foreign key, so deleting only the layout left every one
@@ -231,16 +243,28 @@ export async function listWidgets(
   const db = getDb();
   const dashboard = await db
     .selectFrom("dashboard_layouts")
-    .select("id")
+    .select(["id", "is_mobile"])
     .where("id", "=", dashboardId)
     .executeTakeFirst();
-  if (!dashboard) throw appError("NOT_FOUND", { message: NOT_FOUND });
-  const items = await db
-    .selectFrom("dashboard_widgets")
-    .selectAll()
-    .where("dashboard_id", "=", dashboardId)
-    .execute();
-  return { items };
+  visibleToCaller(call, dashboard, NOT_FOUND);
+  let widgets = db.selectFrom("dashboard_widgets").selectAll().where("dashboard_id", "=", dashboardId);
+  if (call.actor.channel === "mobile") {
+    // A tile whose chart or report is not in the phone app is left out rather than drawn as a refusal.
+    widgets = widgets
+      .where((eb) =>
+        eb.or([
+          eb("chart_id", "is", null),
+          eb("chart_id", "in", eb.selectFrom("chart_definitions").select("id").where("is_mobile", "=", true)),
+        ])
+      )
+      .where((eb) =>
+        eb.or([
+          eb("report_id", "is", null),
+          eb("report_id", "in", eb.selectFrom("report_definitions").select("id").where("is_mobile", "=", true)),
+        ])
+      );
+  }
+  return { items: await widgets.execute() };
 }
 
 export async function addWidget(

@@ -8,14 +8,7 @@
  */
 
 export type CanonicalType =
-  | "string"
-  | "text"
-  | "integer"
-  | "decimal"
-  | "boolean"
-  | "date"
-  | "datetime"
-  | "json";
+  "string" | "text" | "integer" | "decimal" | "boolean" | "date" | "datetime" | "json";
 
 export type CardinalityKind = "oneToOne" | "oneToMany" | "manyToOne" | "manyToMany";
 
@@ -36,11 +29,7 @@ export type HookType =
 
 export type RuleNodeShape = "stadium" | "diamond" | "circle" | "rounded" | "rect";
 export type JdmNodeRole =
-  | "inputNode"
-  | "outputNode"
-  | "switchNode"
-  | "functionNode"
-  | "expressionNode";
+  "inputNode" | "outputNode" | "switchNode" | "functionNode" | "expressionNode";
 
 export interface EmlAttribute {
   name: string;
@@ -216,6 +205,8 @@ export interface EmlReport {
   y?: string;
   /** Who asks this question and why — shown as the report's description. */
   help?: string;
+  /** `mobile:` exactly as written; the report and its chart are offered on the phone when it is true. */
+  mobile?: string;
   /** The query, exactly as it will be run. */
   sql: string;
 }
@@ -241,6 +232,8 @@ export interface EmlDashboard {
   reports: string[];
   /** Who opens this dashboard and what they decide from it. */
   help?: string;
+  /** `mobile:` exactly as written; the dashboard is offered on the phone when it is true. */
+  mobile?: string;
 }
 
 export interface EmlModel {

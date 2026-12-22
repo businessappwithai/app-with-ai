@@ -16,6 +16,7 @@
 
 import { getDb } from "@/lib/db/config";
 import { getAuth, SESSION_COOKIE_NAME } from "./better-auth";
+import { MOBILE_SESSION_AGENT } from "./mobile-session";
 import { SESSION_UNAVAILABLE_MESSAGE } from "./session-errors";
 import { getLogger } from "@/lib/logging/logger";
 
@@ -30,6 +31,8 @@ export interface SessionUser {
    * means a person. An agent is never an administrator, whatever its roles say.
    */
   kind?: "person" | "agent";
+  /** `mobile` for the phone app's session (`mobile-session.ts`). Absent means the person's own. */
+  channel?: "mobile";
 }
 
 export interface Session {
@@ -137,9 +140,11 @@ async function lookUpWithOneRetry(
   }
 }
 
-async function resolveSession(headers: Headers): Promise<Session | null> {
+async function resolveSession(headers: Headers, admitMobile: boolean): Promise<Session | null> {
   const result = await getAuth().api.getSession({ headers });
   if (!result?.user?.id) return null;
+  const mobile = result.session?.userAgent === MOBILE_SESSION_AGENT;
+  if (mobile && !admitMobile) return null;
 
   const user = result.user as { id: string; email: string; name?: string | null };
   const { roles, permissions } = await loadRolesAndPermissions(user.id);
@@ -152,6 +157,7 @@ async function resolveSession(headers: Headers): Promise<Session | null> {
       name: user.name ?? user.email,
       roles,
       permissions,
+      ...(mobile && { channel: "mobile" as const }),
     },
     expires: expiresAt ? new Date(expiresAt).toISOString() : new Date().toISOString(),
   };
@@ -166,9 +172,15 @@ async function resolveSession(headers: Headers): Promise<Session | null> {
  * `null` only when there is no session. Better Auth answers a missing, expired or
  * forged cookie with `null`; it *throws* when it cannot reach the database, and so
  * does the role lookup. A throw becomes `SessionUnavailableError`, not "signed out".
+ *
+ * The phone app's session is `null` too, unless `admitMobile` says this request is one the phone
+ * may make — which only `auth()` does, by its list of routes.
  */
-export async function getSessionFromHeaders(headers: Headers): Promise<Session | null> {
-  return lookUpWithOneRetry(() => resolveSession(headers));
+export async function getSessionFromHeaders(
+  headers: Headers,
+  { admitMobile = false }: { admitMobile?: boolean } = {}
+): Promise<Session | null> {
+  return lookUpWithOneRetry(() => resolveSession(headers, admitMobile));
 }
 
 /**
@@ -182,6 +194,8 @@ export async function getSessionFromHeaders(headers: Headers): Promise<Session |
  * Better Auth stores the cookie as `<token>.<signature>`; only the part before
  * the first dot is the token, so a caller passing the whole cookie value still
  * resolves.
+ *
+ * The phone app's session does not resolve here: none of these callers is a route it uses.
  */
 export async function verifySession(token: string): Promise<Session | null> {
   if (!token) return null;
@@ -200,10 +214,11 @@ export async function verifySession(token: string): Promise<Session | null> {
         "users.email as email",
         "users.display_name as display_name",
         "auth_sessions.expires_at as expires_at",
+        "auth_sessions.user_agent as user_agent",
       ])
       .executeTakeFirst();
 
-    if (!row) return null;
+    if (!row || row.user_agent === MOBILE_SESSION_AGENT) return null;
     if (new Date(row.expires_at).getTime() <= Date.now()) return null;
 
     const { roles, permissions } = await loadRolesAndPermissions(row.id);

@@ -876,6 +876,8 @@ the model matches the business — and for the reasoning behind the ones it can.
    a particular role's — closing a deal, approving a quote, reopening a closed
    record — names that role (`%%rbac role:<roles> on <Entity>.<event>`). A move
    no line names is open to whoever may update the record (`EML511` lists them).
+   What the phone app may show was asked, not assumed, and each answer is a
+   `mobile: true` (§3.7.15); clear any `EML166`, `EML167` and `EML168`.
 18. Every entity is named by at least one `%%rbac … .read` directive, so it
    belongs to a functional role — and every role that may act on an entity can
    also read it (§6). A model where one role sees all forty tables is the same

@@ -6,10 +6,12 @@ import { refuseWithoutPermission } from "@/lib/permissions/resource-guard";
 import {
   deleteChart,
   getChart,
+  setChartMobile,
   setChartVisibility,
   type UpdateChartFields,
   updateChart,
 } from "@/lib/services/charts";
+import { readMobile } from "@/lib/services/mobile";
 
 async function getSession(request: Request) {
   const { auth } = await import("@/lib/auth/config");
@@ -66,7 +68,8 @@ export const Route = createFileRoute("/api/charts/$id")({
       }),
 
       /*
-       * Visibility is the only thing PATCH changes here. The Share dialog sends { isPublic } to
+       * PATCH changes one switch: { isMobile } puts it in the phone app or takes it out, and
+       * { isPublic } its visibility. The Share dialog sends { isPublic } to
        * this URL; with no PATCH handler the request fell through to the application's HTML page
        * — a 200 that changed nothing — so a chart could not be made public or private at all.
        */
@@ -79,7 +82,11 @@ export const Route = createFileRoute("/api/charts/$id")({
           if (denied) return denied;
 
           const body: unknown = await request.json().catch(() => null);
-          const data = await setChartVisibility({ actor: session.user }, params.id, body);
+          const isMobile = readMobile(body);
+          const data =
+            isMobile === undefined
+              ? await setChartVisibility({ actor: session.user }, params.id, body)
+              : await setChartMobile({ actor: session.user }, params.id, isMobile);
           return json({ success: true, data });
         } catch (error) {
           throw serverFailure(error, "Failed to update visibility");

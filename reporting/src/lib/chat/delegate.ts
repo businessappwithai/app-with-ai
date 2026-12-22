@@ -28,6 +28,10 @@
  *    must not turn into somebody's access: an application administrator is not
  *    signed in as an ordinary local user who happens to share their address.
  *
+ * The generated application's phone app uses the same door, and asks for less: a statement carrying
+ * `channel: "mobile"` gets a session that reaches only what is switched on for the phone
+ * (`src/lib/auth/mobile-session.ts`).
+ *
  * Every query they then run goes through `decideQueryRun` like anyone's.
  */
 import { randomUUID } from "node:crypto";

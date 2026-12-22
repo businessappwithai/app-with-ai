@@ -451,6 +451,9 @@ appears on the dashboard, and a child does not.
   to it. It becomes `sys_column.is_identifier` on those columns. Declare it on
   every entity with no `name`, no `first_name` + `last_name` and no code
   (`EML165` names each one and the columns it would guess); see §3.7.3.
+- **`%%entity <Name> mobile: true`** puts the entity's window in the phone app.
+  Without it the window stays off the phone until an administrator switches it
+  on; see §3.7.15.
 
 **Help is not optional. Write `%%entity <Name> help:` for every entity and
 `%%field <Entity>.<column> help:` for every column, without exception.**
@@ -1295,7 +1298,7 @@ the checker reads it.
 | `%%rbac` | `%%rbac <roleExpr> on <E>.<op>` | compiled |
 | `%%guard` | `%%guard <field> <operator> <jsonValue>` | compiled *(see below)* |
 | `%%loop` | `%%loop <id> while: <f> <op> <v> max: <n>` | compiled |
-| `%%entity` | `%%entity <E> <k>: <v>` | compiled *(`help:` / `description:`, `icon:`, `parent:`, `identifier:`, `label:`; the rest **validated**)* |
+| `%%entity` | `%%entity <E> <k>: <v>` | compiled *(`help:` / `description:`, `icon:`, `parent:`, `identifier:`, `label:`, `mobile:`; the rest **validated**)* |
 | `%%rule` | `%%rule <name> on <E> event: <hook> priority: <n>` | compiled *(the header; §4.4)* |
 | `%%jdm-graph` | `%%jdm-graph <json>` | compiled *(a whole GoRules graph inside a `%%rule` section — what the rule decides)* |
 | `%%trigger` | `%%trigger <source> -> <handler> on <E>` | compiled *(`cron:` and `webhook:`; `message:` validated only — §5.4)* |

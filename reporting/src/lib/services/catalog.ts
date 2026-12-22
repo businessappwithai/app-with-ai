@@ -12,6 +12,7 @@
 import { getDb } from "@/lib/db/config";
 import { hasPermission } from "@/lib/permissions/permissions";
 import type { ResourceType } from "@/types/database";
+import { catalogWhere } from "./mobile";
 import type { ServiceCall } from "./service-call";
 
 export const CATALOG_KINDS = [
@@ -35,8 +36,11 @@ export const CATALOG_SEARCH_MAX_LIMIT = 50;
 
 /** The kinds this caller may view, in catalogue order. */
 export function searchableKinds(actor: ServiceCall["actor"]): CatalogKind[] {
-  return CATALOG_KINDS.filter(({ resource }) =>
-    hasPermission(actor.permissions ?? [], resource, "view", actor.roles ?? [])
+  return CATALOG_KINDS.filter(
+    ({ kind, resource }) =>
+      // The phone app has no screen for a saved query, and no switch puts one there.
+      !(actor.channel === "mobile" && kind === "query") &&
+      hasPermission(actor.permissions ?? [], resource, "view", actor.roles ?? [])
   ).map(({ kind }) => kind);
 }
 
@@ -50,8 +54,6 @@ export async function searchCatalog(
 
   const allowed = new Set(searchableKinds(call.actor));
   const db = getDb();
-  // `%` and `_` in what somebody typed are text, not wildcards.
-  const pattern = `%${q.replace(/[\\%_]/g, (char) => `\\${char}`)}%`;
 
   const items: CatalogItem[] = [];
   for (const { kind, table } of CATALOG_KINDS) {
@@ -59,7 +61,7 @@ export async function searchCatalog(
     const rows = await db
       .selectFrom(table)
       .select(["id", "name", "description"])
-      .where((eb) => eb.or([eb("name", "ilike", pattern), eb("description", "ilike", pattern)]))
+      .where(catalogWhere(call, { q }))
       .orderBy("name")
       .limit(limit)
       .execute();

@@ -107,7 +107,7 @@ export function errorForStatus(status: number, label: string): AppError {
   const cause = `${label} answered ${status}`;
   if (status === 403 || status === 404) {
     // "Forbidden" and "does not exist" are one answer, as in intelligence.
-    return AppError.of("not_found", "it does not exist, or your role does not let you see it", { cause });
+    return AppError.of("not_found", "it does not exist, or you cannot see it on the phone", { cause });
   }
   if (status === 401) return AppError.of("policy_denied", "it did not accept this sign-in", { cause });
   if (status === 400 || status === 409 || status === 422) {
@@ -414,6 +414,9 @@ export class PersonSessions {
     const now = this.clock.now().getTime();
     const assertion = await signStatement(secret, {
       aud: "report-delegate", sub: email, name: person.name, roles: person.roles, admin: person.isMaster,
+      // ADR-0019: a session that reaches only what is switched on for the phone. The chat assistant
+      // signs with the same secret and does not say this.
+      channel: "mobile",
     }, 60, now);
     return this.remember(this.report, email, await this.delegate(http, "/chat/delegate", assertion, now));
   }

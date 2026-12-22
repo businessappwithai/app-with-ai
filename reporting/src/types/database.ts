@@ -123,6 +123,8 @@ export interface ReportDefinition {
   created_at: string;
   updated_at: string;
   is_public?: boolean;
+  /** Shown in the phone app. */
+  is_mobile?: boolean;
 }
 
 export interface ColumnDefinition {
@@ -212,6 +214,8 @@ export interface ChartDefinition {
   created_by?: string;
   created_at: string;
   updated_at: string;
+  /** Shown in the phone app. */
+  is_mobile?: boolean;
 }
 
 export interface ChartConfig {
@@ -338,6 +342,8 @@ export interface DashboardLayout {
   created_by?: string;
   created_at: string;
   updated_at: string;
+  /** Shown in the phone app. */
+  is_mobile?: boolean;
 }
 
 export interface DashboardLayoutConfig {

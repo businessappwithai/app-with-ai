@@ -36,6 +36,9 @@ export interface BusinessDataToolDeps {
   clock?: Clock;
 }
 
+/** What a service says when it was reached and will not answer, as opposed to not being reached. */
+const REFUSALS: ReadonlySet<string> = new Set(["not_found", "policy_denied"]);
+
 /**
  * Playbook P-2 in code: a business-fact tool goes to the service gateway for LIVE data, is
  * bounded (I-9), attaches provenance (I-6), and — when the network is gone — answers from the
@@ -132,17 +135,28 @@ export class BusinessDataTool implements Tool {
       });
     } catch (e) {
       const error = AppError.from(e, "unavailable");
+      // The service was reached and said no: the record is gone, or this person may no longer see it
+      // (a role taken away, a switch turned off, ADR-0019). An answer kept from before is not a
+      // fallback for that, and must not come back offline either.
+      if (REFUSALS.has(error.kind)) {
+        if (cached !== undefined && key !== undefined) await cache?.remove(ctx.tenantId, key);
+        return this.failed(error, now);
+      }
       // I-9's defined fallback: stale-but-labelled beats nothing, and beats guessing (I-6).
       if (cached !== undefined) return this.offlineResult(cached, cacheAgeMs, error);
-      return {
-        ok: false,
-        provenance: {
-          sourceType: this.spec.service, retrievedAt: now.toISOString(),
-          ...(this.spec.sourceTitle === undefined ? {} : { title: this.spec.sourceTitle }),
-        },
-        error: { kind: error.kind, message: error.message },
-      };
+      return this.failed(error, now);
     }
+  }
+
+  private failed(error: AppError, now: Date): ToolResult {
+    return {
+      ok: false,
+      provenance: {
+        sourceType: this.spec.service, retrievedAt: now.toISOString(),
+        ...(this.spec.sourceTitle === undefined ? {} : { title: this.spec.sourceTitle }),
+      },
+      error: { kind: error.kind, message: error.message },
+    };
   }
 
   /** Undefined means "do not cache this call" (a per-subject answer with no subject). */

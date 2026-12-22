@@ -84,6 +84,8 @@ export interface BusinessCacheEntryInput {
 export interface BusinessCache {
   get(tenantId: TenantId, key: string): Promise<BusinessCacheEntry | undefined>;
   put(entry: BusinessCacheEntryInput): Promise<void>;
+  /** Forgets one answer: the service has since refused it, so it may not be shown again, offline included. */
+  remove(tenantId: TenantId, key: string): Promise<void>;
   purgeExpired(now: string): Promise<number>;
 }
 

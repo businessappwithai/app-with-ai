@@ -1,6 +1,6 @@
 /**
  * After an administrator's successful change to the dictionary — a column, a
- * field, a tab, a role or a setting — write the model again, so the next
+ * field, a window, a tab, a role or a setting — write the model again, so the next
  * generation from definition/model.eml.mmd gives back what the administrator
  * set. Best-effort and after the response: the database is what the running
  * application reads, and a model that cannot be written never fails the change.
@@ -11,7 +11,7 @@ import type { Observable } from "rxjs";
 import { tap } from "rxjs/operators";
 import { ModelSyncService } from "./model-sync.service";
 
-const DICTIONARY_WRITE = /\/sys\/(columns|fields|tabs|roles|system-config)\b/;
+const DICTIONARY_WRITE = /\/sys\/(columns|fields|windows|tabs|roles|system-config)\b/;
 
 @Injectable()
 export class ModelSyncInterceptor implements NestInterceptor {

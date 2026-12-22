@@ -21,6 +21,8 @@
  * application whose reports section is empty, and says so.
  */
 
+import { readMobileValue } from "../../../../common/language/dictionary-directives";
+
 /** The chart types `%%report chart:` may name. Mirrors `appwithai-language.json`. */
 export const REPORT_CHART_TYPES = ["bar", "line", "pie", "area"] as const;
 
@@ -43,6 +45,8 @@ export interface CompiledReport {
   y?: string;
   /** Who asks this question and why — shown as the report's description. */
   help?: string;
+  /** `mobile: true` — the report, and its chart, start switched on in the phone app. */
+  mobile?: boolean;
   /** The query, exactly as it will be run. */
   sql: string;
 }
@@ -53,7 +57,7 @@ export interface CompiledReport {
  * `sql:` is deliberately absent: it is split off the line first, because SQL
  * contains both spaces and colons and a key/value scan would shred it.
  */
-const KEYS = ["title", "entity", "chart", "x", "y", "help"] as const;
+const KEYS = ["title", "entity", "chart", "x", "y", "mobile", "help"] as const;
 
 /**
  * A report may only read.
@@ -158,6 +162,7 @@ export function parseReportDirective(line: string): CompiledReport | { error: st
     x,
     y,
     help: read("help"),
+    ...(readMobileValue(read("mobile") ?? "") === true ? { mobile: true } : {}),
     sql,
   };
 }
@@ -221,10 +226,12 @@ export interface CompiledDashboard {
   reports: string[];
   /** Who opens this dashboard and what they decide from it. */
   help?: string;
+  /** `mobile: true` — the dashboard starts switched on in the phone app. */
+  mobile?: boolean;
 }
 
 /** The keys `%%dashboard` understands, in the order a value scan has to stop at. */
-const DASHBOARD_KEYS = ["title", "role", "reports", "help"] as const;
+const DASHBOARD_KEYS = ["title", "role", "reports", "mobile", "help"] as const;
 
 /**
  * Split `key: value key: value` text at its keys.
@@ -281,6 +288,7 @@ export function parseDashboardDirective(line: string): CompiledDashboard | { err
     role: read("role"),
     reports,
     help: read("help"),
+    ...(readMobileValue(read("mobile") ?? "") === true ? { mobile: true } : {}),
   };
 }
 

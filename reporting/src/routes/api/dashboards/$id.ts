@@ -6,9 +6,11 @@ import { refuseWithoutPermission } from "@/lib/permissions/resource-guard";
 import {
   deleteDashboard,
   getDashboard,
+  setDashboardMobile,
   setDashboardVisibility,
   updateDashboard,
 } from "@/lib/services/dashboards";
+import { readMobile } from "@/lib/services/mobile";
 
 async function getSession(request: Request) {
   const { auth } = await import("@/lib/auth/config");
@@ -69,7 +71,8 @@ export const Route = createFileRoute("/api/dashboards/$id")({
       }),
 
       /*
-       * Visibility is the only thing PATCH changes here. The Share dialog sends { isPublic } to
+       * PATCH changes one switch: { isMobile } puts it in the phone app or takes it out, and
+       * { isPublic } its visibility. The Share dialog sends { isPublic } to
        * this URL; with no PATCH handler the request fell through to the application's HTML page
        * — a 200 that changed nothing — so a dashboard could not be made public or private.
        */
@@ -82,7 +85,11 @@ export const Route = createFileRoute("/api/dashboards/$id")({
           if (denied) return denied;
 
           const body: unknown = await request.json().catch(() => null);
-          const data = await setDashboardVisibility({ actor: session.user }, params.id, body);
+          const isMobile = readMobile(body);
+          const data =
+            isMobile === undefined
+              ? await setDashboardVisibility({ actor: session.user }, params.id, body)
+              : await setDashboardMobile({ actor: session.user }, params.id, isMobile);
           return json({ success: true, data });
         } catch (error) {
           throw serverFailure(error, "Failed to update visibility");

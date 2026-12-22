@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { ToolContext } from "@lap/agent-domain";
+import { AppError, type ToolContext } from "@lap/agent-domain";
 import { TestBusinessCache, TestRemoteAgentStore, fakeSession } from "@lap/agent-domain/testing";
 import { FixedClock, nullLogger } from "@lap/shared-kernel";
 import { DefaultToolRegistry } from "../ToolRegistry.js";
@@ -89,6 +89,29 @@ describe("AppWithAI tools (ADR-0014)", () => {
     expect(ada.result.provenance?.freshness).toBe("cached");
     expect(remote.requests).toHaveLength(1);
   });
+
+  it.each(["not_found", "policy_denied"] as const)(
+    "shows a refusal (%s) instead of the answer it kept, and forgets that answer (ADR-0019)", async (kind) => {
+      const { registry, remote, cache } = build();
+      await registry.execute(SEARCH, context());
+      expect(cache.entries.size).toBe(1);
+      remote.failWith = AppError.of(kind, "it does not exist, or you cannot see it on the phone");
+      const refused = await registry.execute(SEARCH, context());
+      expect(refused.result.ok).toBe(false);
+      expect(refused.result.data).toBeUndefined();
+      expect(cache.entries.size).toBe(0);
+      expect((await registry.execute(SEARCH, context({ offline: true }))).result.ok).toBe(false);
+    });
+
+  it.each(["unavailable", "timeout"] as const)(
+    "still answers from what it kept when the service cannot be reached (%s)", async (kind) => {
+      const { registry, remote } = build();
+      await registry.execute(SEARCH, context());
+      remote.failWith = AppError.of(kind, "no answer");
+      const kept = await registry.execute(SEARCH, context());
+      expect(kept.result.ok).toBe(true);
+      expect(kept.result.degraded).toBe(true);
+    });
 
   it("does not cache at all for a session with no subject", async () => {
     const { registry, cache } = build();

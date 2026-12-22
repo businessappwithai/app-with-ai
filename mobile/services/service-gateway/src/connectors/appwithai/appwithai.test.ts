@@ -15,12 +15,14 @@ const ADA: ServicePrincipal = { subjectId: "sub-ada", email: "ada@example.com" }
  * envelopes and the refusals the real ones give (bus.controller, sys.controller, reporting api).
  */
 class FakeProducts {
-  delegations: { app: string[]; report: { sub: string; roles: unknown }[] } = { app: [], report: [] };
+  delegations: { app: string[]; report: { sub: string; roles: unknown; channel: unknown }[] } = { app: [], report: [] };
   requests: string[] = [];
   /** People the application knows, by e-mail; `false` = deactivated. */
   people = new Map<string, boolean>([["ada@example.com", true], ["gone@example.com", false]]);
   validCookies = new Set<string>();
   shippingKeySeen = false;
+  /** ADR-0019: the record types switched on for the phone; the application lists no others. */
+  onPhone: string[] = ["bus_fee_invoice", "bus_account"];
   /** The person's roles do not admit the referenced table. */
   accountsRefused = false;
   failNext: number | undefined;
@@ -54,7 +56,7 @@ class FakeProducts {
       const { assertion } = JSON.parse(String(init.body)) as { assertion: string };
       const [body = "", mac = ""] = assertion.split(".");
       const claims = JSON.parse(Buffer.from(body ?? "", "base64url").toString()) as
-        { aud: string; sub: string; roles?: unknown };
+        { aud: string; sub: string; roles?: unknown; channel?: unknown };
       const expected = isApp ? { aud: "app-delegate", secret: MOBILE } : { aud: "report-delegate", secret: CHAT };
       const genuine = toBase64Url(await hmacSha256(expected.secret, body)) === mac;
       if (!genuine || claims.aud !== expected.aud) return json(401, { error: "bad assertion" });
@@ -62,7 +64,7 @@ class FakeProducts {
         if (this.people.get(claims.sub) !== true) return json(403, { error: "no active account" });
         this.delegations.app.push(claims.sub);
       } else {
-        this.delegations.report.push({ sub: claims.sub, roles: claims.roles });
+        this.delegations.report.push({ sub: claims.sub, roles: claims.roles, channel: claims.channel });
       }
       const cookie = `${isApp ? "crm_app" : "ers"}.session_token=${claims.sub}-${this.validCookies.size}`;
       this.validCookies.add(cookie);
@@ -79,7 +81,7 @@ class FakeProducts {
         return json(200, { data: [
           { table_name: "bus_fee_invoice", name: "Fee Invoice", description: "An invoice for fees" },
           { table_name: "bus_account", name: "Account", description: "" },
-        ] });
+        ].filter((t) => this.onPhone.includes(t.table_name)) });
       }
       if (path === "/bus/bus_fee_invoice/meta" && this.meta !== undefined) return json(200, this.meta);
       if (path === "/bus/bus_fee_invoice/fields/form" && this.formFields !== undefined) {
@@ -668,12 +670,21 @@ describe("using a record type (ADR-0018)", () => {
     expect(!text.ok && text.error.kind).toBe("validation");
   });
 
+  it("says who can put something on the phone when nothing is (ADR-0019)", async () => {
+    const { fake, call } = editing();
+    fake.onPhone = [];
+    const listed = await call("appwithai", "list_entities", {});
+    expect(listed.ok && listed.value.data).toEqual({ entities: [] });
+    const named = await call("appwithai", "search_records", { entity: "invoices" });
+    expect(!named.ok && named.error.message).toContain("An administrator chooses what is");
+  });
+
   it("says why nothing can be chosen when the person may not see the referenced type", async () => {
     const { fake, call } = editing();
     fake.accountsRefused = true;
     const result = await call("appwithai", "reference_search", { entity: "Fee Invoice", field: "Account" });
     expect(!result.ok && result.error.message)
-      .toContain("Your role does not let you see any Account records, so none can be chosen here.");
+      .toContain("You cannot see any Account records on the phone, so none can be chosen here.");
   });
 
   it("presses a button at the version the person saw", async () => {
@@ -707,11 +718,11 @@ describe("using a record type (ADR-0018)", () => {
 });
 
 describe("ReportingConnector", () => {
-  it("delegates with the roles the application gives the person, never the device", async () => {
+  it("delegates as the phone (ADR-0019), with the roles the application gives the person, never the device", async () => {
     const { fake, call } = setup();
     const result = await call("reporting", "search", { query: "invoices" });
     if (!result.ok) throw result.error;
-    expect(fake.delegations.report).toEqual([{ sub: "ada@example.com", roles: ["Sales Manager"] }]);
+    expect(fake.delegations.report).toEqual([{ sub: "ada@example.com", roles: ["Sales Manager"], channel: "mobile" }]);
     expect(result.value.data).toEqual({ total: 1, items: [{ kind: "report", id: "rep-1", name: "Open invoices" }] });
   });
 

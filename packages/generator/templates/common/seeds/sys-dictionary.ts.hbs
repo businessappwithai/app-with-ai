@@ -382,6 +382,19 @@ export async function seed(db: Kysely<any>): Promise<void> {
   const now = new Date();
   const createdBy = '{{config.createdBy}}';
 
+  // Which windows an administrator has switched on or off for the phone app
+  // since the last seed — read before the windows are rewritten, and put back.
+  // Where the switch still says what the model said, the model decides again.
+  const phoneChoices = new Map<string, boolean>();
+  for (const row of await db
+    .selectFrom('sys_table as t')
+    .innerJoin('sys_window as w', 'w.sys_window_id', 't.sys_window_id')
+    .select(['t.table_name as table_name', 'w.is_mobile as is_mobile'])
+    .whereRef('w.is_mobile', '<>', 'w.is_mobile_declared')
+    .execute()) {
+    phoneChoices.set(String(row.table_name), row.is_mobile === true);
+  }
+
   // Truncate sys_ tables so the seed is idempotent (safe to re-run)
   await sql`TRUNCATE sys_field, sys_tab, sys_window, sys_column, sys_table, sys_field_group CASCADE`.execute(db).catch(() => {});
 
@@ -557,6 +570,9 @@ export async function seed(db: Kysely<any>): Promise<void> {
     // backend/src/modules/bus/window-list-defaults.ts for the grammars.
     where_clause: null,
     order_by_clause: 'updated_at DESC',
+    // `%%entity {{name}} mobile:`, unless an administrator has said otherwise.
+    is_mobile: phoneChoices.get('{{tableName}}') ?? {{#if mobile}}true{{else}}false{{/if}},
+    is_mobile_declared: {{#if mobile}}true{{else}}false{{/if}},
     entity_type: 'U',
     is_active: true,
     created_by: createdBy,

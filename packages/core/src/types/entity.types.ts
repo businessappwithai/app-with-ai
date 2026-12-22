@@ -79,7 +79,9 @@ export interface AttributeRollup {
 }
 
 /** Whether a column is computed on screen and has no storage. */
-export function isComputedAttribute(attribute: { computedKind?: string | null } | null | undefined): boolean {
+export function isComputedAttribute(
+  attribute: { computedKind?: string | null } | null | undefined
+): boolean {
   return attribute?.computedKind === "rollup" || attribute?.computedKind === "calculated";
 }
 
@@ -138,6 +140,12 @@ export interface Entity {
    * called on screen, in place of the name derived from its identifier.
    */
   label?: string;
+  /**
+   * `%%entity <E> mobile: true` — the phone app offers these records. Lands in
+   * `sys_window.is_mobile`, which an administrator changes afterwards; undefined
+   * is off. A line item follows its parent's window.
+   */
+  mobile?: boolean;
   /**
    * `%%tab <E> order: | where: | readOnly: | insert:` — the entity's tab:
    * how its lists are filtered and ordered, and whether it may be written

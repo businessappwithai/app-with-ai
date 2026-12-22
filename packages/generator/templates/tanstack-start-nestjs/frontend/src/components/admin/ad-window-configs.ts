@@ -38,6 +38,14 @@ export interface ADLevel {
   formFields: FieldMetadata[];
   gridFields: FieldMetadata[];
   childTabs?: ADChildTabConfig[];
+  /** Yes/No columns that can be switched in the list itself, a row at a time. */
+  listSwitches?: Array<{
+    column: string;
+    label: string;
+    appliesTo?: (row: Record<string, unknown>) => boolean;
+    /** How the change is reported, after the row's name. */
+    said: { on: string; off: string };
+  }>;
   /** Optional: when set, overrides admin-style URL construction.
    *  Detail URL → `${baseRoutePath}/${id}`, List URL → `${baseRoutePath}` */
   baseRoutePath?: string;
@@ -137,6 +145,15 @@ export const WINDOW_LEVEL: ADLevel = {
   searchField: "name",
   formFields: SYS_WINDOW_FORM_FIELDS,
   gridFields: SYS_WINDOW_GRID_FIELDS,
+  listSwitches: [
+    {
+      column: "is_mobile",
+      label: "Show in mobile app",
+      // The application's own administrative windows hold no business records.
+      appliesTo: (row) => row.entity_type !== "S",
+      said: { on: "is now in the mobile app", off: "is no longer in the mobile app" },
+    },
+  ],
 };
 
 export const TAB_LEVEL: ADLevel = {

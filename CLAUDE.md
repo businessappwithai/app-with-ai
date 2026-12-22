@@ -1278,6 +1278,32 @@ Held by `__tests__/{mobile,vendor-mobile}.test.ts`, generated suite `32-mobile-d
 `MOBILE_BRIDGE_SECRET`; written only with the phone app), CI's *The phone app's own checks* job, and the phone
 build and sign-in in *Generate an application and build it*.
 
+#### What is on the phone — a switch on each window, report, chart and dashboard
+
+Off until something says so (`mobile/ADR/0019`). An administrator turns a window on in **Admin → Windows** (the
+list's *Mobile app* switch, or *Show in mobile app* on the form) and a report, chart or dashboard on in the
+reporting platform's own lists. A model sets where each starts: `mobile: true` on `%%entity`, `%%report` and
+`%%dashboard` (`EML166`–`EML168`). A model with none gives a phone app that says to ask an administrator.
+
+| | Application | Reporting platform (`reporting/`) |
+|---|---|---|
+| The switch, and what the model said | `sys_window.is_mobile`, `is_mobile_declared` (migration `029_window_mobile`) | the same two columns on `report_definitions`, `chart_definitions`, `dashboard_layouts` |
+| Who is on a phone | the session's stored `userAgent` is `appwithai-mobile`, set when `delegate.controller` opens it | the same mark, set when the delegation claims `channel: "mobile"` — the chat assistant shares the secret and claims nothing |
+| Which routes it may call | `common/mobile-channel.ts`, asked by `SessionAuthGuard` | `lib/auth/mobile-session.ts` — a route that does not `admitMobile` sees no session |
+| Which records or reports | `CapabilityService.decide`, **before** the administrator's bypass: 403 `NOT_ON_MOBILE` | `catalogWhere` / `visibleToCaller` in `lib/services/mobile.ts`: 404 |
+
+- **The two columns are how a choice survives.** Where they differ, an administrator decided, and the seeds keep
+  it; where they agree, the model's new word is taken.
+- **The products enforce it, never the phone.** The phone's lists are a minute old at most and decide nothing.
+- **A line item follows its parent's window**, and the switch only takes away: a role must still admit the record.
+- **A new route the phone calls** goes in the product's allow-list too, or it answers 403 to a phone only.
+- **A refusal is never answered from the phone's saved copy** (`BusinessDataTool`, `REFUSALS`): with the switch off,
+  the last list still came back labelled "cached" until the browser test caught it.
+- A window's switch is written back to `definition/` by the model sync; the reporting platform's are not.
+
+Held by `generators/__tests__/{mobile-exposure,dictionary-round-trip}.test.ts`, generated suite `32-mobile-delegate`
+("to what"), and `reporting/src/lib/{auth,services}/__tests__/mobile*.test.ts`.
+
 ### Project wizard flow
 
 ```
@@ -2035,6 +2061,7 @@ directive has an effect. Every one is `compiled` today; what is not is a
 |---|---|---|---|
 | `%%field <E>.<c> default: \| min: \| max: \| length: \| updatable: \| obscure: \| encrypted: \| lines: \| width: \| grid: \| sort: \| heading: \| labelless: \| active:` | `common/language/field-properties.ts` | `sys_column` / `sys_field` (seed: `sys-dictionary.ts.hbs`'s `columnProperties`/`fieldProperties`); `bus.service` enforces `min`/`max` | `EML600`–`EML607` |
 | `%%tab <E> order: \| where: \| readOnly: \| insert:` | `common/language/dictionary-directives.ts` | `sys_tab`; `bus.service` `assertTabAllows` answers 403 | `EML620`–`EML625` |
+| `%%entity <E> mobile: true` | same | `sys_window.is_mobile`; `CapabilityService` refuses a phone with it off | `EML166`, `EML167` |
 | `%%enum E: value=Label` | same | `sys_ref_list.name` | `EML640` |
 | `%%role <role> help: \| master:` | same | `sys_role` via `rbac/roles.ts` | `EML641`–`EML643` |
 | `%%config CHAT_ENABLED \| CHAT_ONLY_MODE \| AUDIT_READS` | same | `sys_system` (`system-config.ts.hbs`); `AuditService.auditReads()` reads it live | `EML660`–`EML662` |

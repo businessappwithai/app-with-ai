@@ -154,8 +154,12 @@ export class MermaidParser {
       kind: "rollup" | "calculated";
       expression: string;
     }> = [];
-    const fieldLogic: Array<{ entity: string; column: string; kind: FieldLogicKey; logic: string }> =
-      [];
+    const fieldLogic: Array<{
+      entity: string;
+      column: string;
+      kind: FieldLogicKey;
+      logic: string;
+    }> = [];
     const entityHelpText = new Map<string, string>();
     const entityIcons = new Map<string, string>();
     const entityIdentifiers = new Map<string, string[]>();
@@ -535,7 +539,12 @@ export class MermaidParser {
    */
   private attachComputed(
     entities: Entity[],
-    computed: Array<{ entity: string; column: string; kind: "rollup" | "calculated"; expression: string }>
+    computed: Array<{
+      entity: string;
+      column: string;
+      kind: "rollup" | "calculated";
+      expression: string;
+    }>
   ): void {
     const seen = new Set<string>();
     for (const { entity: name, column, kind, expression } of computed) {
@@ -597,7 +606,17 @@ export class MermaidParser {
       const kept = { ...props };
       // The key is on no screen: a screen property there is EML605, dropped.
       if (attribute.name === entity.primaryKey) {
-        for (const key of ["obscure", "encrypted", "lines", "width", "grid", "sort", "heading", "labelless", "active"]) {
+        for (const key of [
+          "obscure",
+          "encrypted",
+          "lines",
+          "width",
+          "grid",
+          "sort",
+          "heading",
+          "labelless",
+          "active",
+        ]) {
           delete kept[key];
         }
       }
@@ -622,9 +641,14 @@ export class MermaidParser {
       const entity = entities.find((candidate) => candidate.name === match[1]);
       if (entity) entity.label = label;
     }
-    for (const [name, tab] of readApplicationDirectives(source).tabs) {
+    const directives = readApplicationDirectives(source);
+    for (const [name, tab] of directives.tabs) {
       const entity = entities.find((candidate) => candidate.name === name);
       if (entity) entity.tab = { ...entity.tab, ...tab };
+    }
+    for (const [name, mobile] of directives.mobile) {
+      const entity = entities.find((candidate) => candidate.name === name);
+      if (entity) entity.mobile = mobile;
     }
   }
 

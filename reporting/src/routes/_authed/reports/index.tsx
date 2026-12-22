@@ -5,6 +5,7 @@ import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { AgentFormPanel } from "@/components/agent/AgentFormPanel";
+import { CatalogFilters, CatalogPager, MobileAppSwitch } from "@/components/catalog/catalog-list";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -39,6 +40,8 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { useCatalogList, useMobileSwitch } from "@/lib/hooks/use-catalog-list";
+import { useCanEdit } from "@/lib/hooks/usePermissions";
 import { formatDateTime } from "@/lib/utils";
 import type { ReportDefinition, SavedQuery } from "@/types/database";
 import { PageHeader } from "@/components/layout/page-header";
@@ -63,14 +66,9 @@ function ReportsContent() {
   const [selectedQueryId, setSelectedQueryId] = useState("");
   const createButtonRef = useRef<HTMLButtonElement>(null);
 
-  const { data: reports, isLoading } = useQuery<ReportDefinition[]>({
-    queryKey: ["reports"],
-    queryFn: async () => {
-      const res = await fetch("/api/reports");
-      const data = await res.json();
-      return data.data?.items || [];
-    },
-  });
+  const { items: reports, isLoading, state: list } = useCatalogList<ReportDefinition>("reports");
+  const mobileSwitch = useMobileSwitch("reports");
+  const canEditReports = useCanEdit("report");
 
   const { data: queries } = useQuery<SavedQuery[]>({
     queryKey: ["queries"],
@@ -308,11 +306,14 @@ function ReportsContent() {
             </CardTitle>
           </CardHeader>
           <CardContent>
+            <CatalogFilters kind="reports" list={list} />
             {isLoading ? (
               <div className="text-center py-8 text-muted-foreground">Loading reports...</div>
             ) : reports?.length === 0 ? (
               <div className="text-center py-8 text-muted-foreground">
-                No reports created yet. Create your first report to get started.
+                {list.unfiltered
+                  ? "No reports created yet. Create your first report to get started."
+                  : "No reports match."}
               </div>
             ) : (
               <Table>
@@ -321,6 +322,7 @@ function ReportsContent() {
                     <TableHead>Name</TableHead>
                     <TableHead>Description</TableHead>
                     <TableHead>Query</TableHead>
+                    <TableHead>Mobile app</TableHead>
                     <TableHead>Created</TableHead>
                     <TableHead>Modified</TableHead>
                     <TableHead className="w-[100px]">Actions</TableHead>
@@ -346,6 +348,9 @@ function ReportsContent() {
                         ) : (
                           <Badge variant="outline">No Query</Badge>
                         )}
+                      </TableCell>
+                      <TableCell>
+                        <MobileAppSwitch row={report} canEdit={canEditReports} mutation={mobileSwitch} />
                       </TableCell>
                       <TableCell className="text-tremor-content">
                         {formatDateTime(report.created_at)}
@@ -388,6 +393,7 @@ function ReportsContent() {
                 </TableBody>
               </Table>
             )}
+            <CatalogPager list={list} />
           </CardContent>
         </Card>
       </div>

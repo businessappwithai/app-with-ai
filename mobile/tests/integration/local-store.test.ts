@@ -234,6 +234,19 @@ describe("business cache + sync queue", () => {
     expect(await cache.purgeExpired(clock.now().toISOString())).toBe(1);
   });
 
+  it("forgets one tenant's answer once the service has refused it (ADR-0019)", async () => {
+    const cache = new PGliteBusinessCache(store, new FixedClock(new Date("2026-12-22T08:00:00Z")));
+    const entry = {
+      key: "appwithai:list", entityType: "appwithai", payload: { total: 1 }, source: "appwithai",
+      retrievedAt: "2026-12-22T08:00:00.000Z",
+    };
+    await cache.put({ ...entry, tenantId: TENANT_A });
+    await cache.put({ ...entry, tenantId: TENANT_B });
+    await cache.remove(TENANT_A, entry.key);
+    expect(await cache.get(TENANT_A, entry.key)).toBeUndefined();
+    expect(await cache.get(TENANT_B, entry.key)).toBeDefined();
+  });
+
   it("queues device writes for the server (I-2, Part II §125)", async () => {
     const queue = new PGliteSyncQueue(store, new SeededIdGen("bbbbbbbb-0000-7000-8000"));
     await queue.enqueue({
