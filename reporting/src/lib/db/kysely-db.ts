@@ -327,6 +327,9 @@ export interface ReportDefinitionsTable {
    */
   record_link_config: string | null;
   is_public: boolean | null;
+  /** Shown in the phone app, and what the model said of it: src/lib/services/mobile.ts. */
+  is_mobile: Generated<boolean>;
+  is_mobile_declared: Generated<boolean>;
   is_deleted: boolean | null;
   deleted_at: string | null;
   deleted_by: string | null;
@@ -346,6 +349,9 @@ export interface ChartDefinitionsTable {
   refresh_interval: number | null;
   color_theme: string | null; // JSON
   is_public: boolean | null;
+  /** Shown in the phone app, and what the model said of it: src/lib/services/mobile.ts. */
+  is_mobile: Generated<boolean>;
+  is_mobile_declared: Generated<boolean>;
   is_deleted: boolean | null;
   deleted_at: string | null;
   deleted_by: string | null;
@@ -362,6 +368,9 @@ export interface DashboardLayoutsTable {
   theme_config: string | null; // JSON
   refresh_config: string | null; // JSON
   is_public: boolean;
+  /** Shown in the phone app, and what the model said of it: src/lib/services/mobile.ts. */
+  is_mobile: Generated<boolean>;
+  is_mobile_declared: Generated<boolean>;
   is_deleted: boolean | null;
   deleted_at: string | null;
   deleted_by: string | null;

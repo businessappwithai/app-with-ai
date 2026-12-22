@@ -1,3 +1,4 @@
+import { mobileMayReach } from "./mobile-session";
 import { getSessionFromHeaders, type Session } from "./session";
 
 export type { Session };
@@ -22,7 +23,7 @@ export async function auth(request?: Request): Promise<Session | null> {
     }
   }
   if (!req) return null;
-  return getSessionFromHeaders(req.headers);
+  return getSessionFromHeaders(req.headers, { admitMobile: mobileMayReach(req) });
 }
 
 export async function getAuthSession(request?: Request): Promise<Session | null> {

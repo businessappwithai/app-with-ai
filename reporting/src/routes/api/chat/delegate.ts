@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { withApiHandler } from "@/lib/http/with-api-handler";
+import { MOBILE_CHANNEL, MOBILE_SESSION_AGENT } from "@/lib/auth/mobile-session";
 import { json } from "@/lib/server/response";
 
 /**
@@ -52,7 +53,12 @@ export const Route = createFileRoute("/api/chat/delegate")({
 
         // Better Auth creates the session and names the cookie; the value is signed the way it signs its own.
         const context = await getAuth().$context;
-        const session = await context.internalAdapter.createSession(synced.userId);
+        const session = await context.internalAdapter.createSession(
+          synced.userId,
+          false,
+          // The phone app's own, narrower session: src/lib/auth/mobile-session.ts.
+          claims.channel === MOBILE_CHANNEL ? { userAgent: MOBILE_SESSION_AGENT } : undefined
+        );
         if (!session) return refused(500, "The session could not be created.");
         const cookie = context.authCookies.sessionToken;
         const { signedSessionCookie } = await import("@/lib/chat/session-cookie");
@@ -63,7 +69,7 @@ export const Route = createFileRoute("/api/chat/delegate")({
           action: "chat:delegated_sign_in",
           resourceType: "user",
           resourceId: synced.userId,
-          details: { roles: synced.roles, created: synced.created, admin: person.admin },
+          details: { roles: synced.roles, created: synced.created, admin: person.admin, mobile: claims.channel === MOBILE_CHANNEL },
         }).catch(() => undefined);
 
         return json({

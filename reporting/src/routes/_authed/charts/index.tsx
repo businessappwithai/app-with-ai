@@ -22,6 +22,7 @@ import { useCopilotAction, useCopilotReadable } from "@copilotkit/react-core";
 import "@copilotkit/react-ui/styles.css";
 import { nlBuildPreview, nlSaveChart, nlBuilderListDataSources } from "@/server-fns/admin-builder";
 import { Badge } from "@/components/ui/badge";
+import { CatalogFilters, CatalogPager, MobileAppSwitch } from "@/components/catalog/catalog-list";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -57,6 +58,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { useCanCreate, useCanDelete, useCanEdit } from "@/lib/hooks/usePermissions";
+import { useCatalogList, useMobileSwitch } from "@/lib/hooks/use-catalog-list";
 import { formatDateTime } from "@/lib/utils";
 import type { ChartDefinition, ChartType, SavedQuery } from "@/types/database";
 import { PageHeader } from "@/components/layout/page-header";
@@ -99,14 +101,8 @@ function ChartsContent() {
     []
   );
 
-  const { data: charts, isLoading } = useQuery<ChartDefinition[]>({
-    queryKey: ["charts"],
-    queryFn: async () => {
-      const res = await fetch("/api/charts");
-      const data = await res.json();
-      return data.data?.items || [];
-    },
-  });
+  const { items: charts, isLoading, state: list } = useCatalogList<ChartDefinition>("charts");
+  const mobileSwitch = useMobileSwitch("charts");
 
   const { data: queries } = useQuery<SavedQuery[]>({
     queryKey: ["queries"],
@@ -370,11 +366,14 @@ RULES:
             </CardTitle>
           </CardHeader>
           <CardContent>
+            <CatalogFilters kind="charts" list={list} />
             {isLoading ? (
               <div className="text-center py-8 text-muted-foreground">Loading charts...</div>
             ) : charts?.length === 0 ? (
               <div className="text-center py-8 text-muted-foreground">
-                No charts created yet. Create your first chart to get started.
+                {list.unfiltered
+                  ? "No charts created yet. Create your first chart to get started."
+                  : "No charts match."}
               </div>
             ) : (
               <Table>
@@ -382,6 +381,7 @@ RULES:
                   <TableRow>
                     <TableHead>Name</TableHead>
                     <TableHead>Query</TableHead>
+                    <TableHead>Mobile app</TableHead>
                     <TableHead>Created</TableHead>
                     <TableHead>Type</TableHead>
                     <TableHead className="w-[100px]">Actions</TableHead>
@@ -397,6 +397,9 @@ RULES:
                         ) : (
                           <Badge variant="outline">No Query</Badge>
                         )}
+                      </TableCell>
+                      <TableCell>
+                        <MobileAppSwitch row={chart} canEdit={canEditCharts} mutation={mobileSwitch} />
                       </TableCell>
                       <TableCell className="text-tremor-content">
                         {formatDateTime(chart.created_at)}
@@ -446,6 +449,7 @@ RULES:
                 </TableBody>
               </Table>
             )}
+            <CatalogPager list={list} />
           </CardContent>
         </Card>
       </div>

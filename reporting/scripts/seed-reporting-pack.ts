@@ -82,6 +82,8 @@ interface ReportSpec {
   queryKey: string;
   columns: { field: string; label: string }[];
   pageSize: number;
+  /** The model puts it in the phone app (`mobile: true`). */
+  mobile?: boolean;
 }
 interface ChartSpec {
   key: string;
@@ -91,6 +93,8 @@ interface ChartSpec {
   chartType: string;
   xField: string;
   yField: string;
+  /** The model puts it in the phone app (`mobile: true`). */
+  mobile?: boolean;
 }
 interface DashboardWidgetSpec {
   chartKey?: string;
@@ -106,6 +110,8 @@ interface DashboardSpec {
   name: string;
   description: string;
   widgets: DashboardWidgetSpec[];
+  /** The model puts it in the phone app (`mobile: true`). */
+  mobile?: boolean;
 }
 interface AccessRoleSpec {
   name: string;
@@ -460,6 +466,18 @@ async function upsertQueries(
   return ids;
 }
 
+/**
+ * The phone app's switch on a row that is already there. Where it still says what the model said
+ * last time, it follows the model; where somebody has set it on the platform, theirs is kept.
+ */
+function mobileSwitch(declared: boolean | undefined) {
+  const says = declared ?? false;
+  return {
+    is_mobile: sql<boolean>`CASE WHEN is_mobile = is_mobile_declared THEN ${says} ELSE is_mobile END`,
+    is_mobile_declared: says,
+  };
+}
+
 async function upsertReports(
   db: Db,
   pack: ReportingPack,
@@ -488,7 +506,7 @@ async function upsertReports(
     if (existing) {
       await db
         .updateTable("report_definitions")
-        .set(values)
+        .set({ ...values, ...mobileSwitch(r.mobile) })
         .where("id", "=", existing.id)
         .execute();
       ids.set(r.key, existing.id as string);
@@ -506,6 +524,8 @@ async function upsertReports(
         filename_template: null,
         color_theme: null,
         is_public: false,
+        is_mobile: r.mobile ?? false,
+        is_mobile_declared: r.mobile ?? false,
         is_deleted: false,
         deleted_at: null,
         deleted_by: null,
@@ -552,7 +572,11 @@ async function upsertCharts(
       .where("created_by", "=", ownerId)
       .executeTakeFirst();
     if (existing) {
-      await db.updateTable("chart_definitions").set(values).where("id", "=", existing.id).execute();
+      await db
+        .updateTable("chart_definitions")
+        .set({ ...values, ...mobileSwitch(c.mobile) })
+        .where("id", "=", existing.id)
+        .execute();
       ids.set(c.key, existing.id as string);
       continue;
     }
@@ -566,6 +590,8 @@ async function upsertCharts(
         refresh_interval: null,
         color_theme: null,
         is_public: false,
+        is_mobile: c.mobile ?? false,
+        is_mobile_declared: c.mobile ?? false,
         is_deleted: false,
         deleted_at: null,
         deleted_by: null,
@@ -637,6 +663,7 @@ async function upsertDashboards(
           description: d.description,
           layout_config: JSON.stringify(layout),
           updated_at: stamp,
+          ...mobileSwitch(d.mobile),
         })
         .where("id", "=", dashboardId)
         .execute();
@@ -655,6 +682,8 @@ async function upsertDashboards(
           theme_config: null,
           refresh_config: null,
           is_public: false,
+          is_mobile: d.mobile ?? false,
+          is_mobile_declared: d.mobile ?? false,
           is_deleted: false,
           deleted_at: null,
           deleted_by: null,

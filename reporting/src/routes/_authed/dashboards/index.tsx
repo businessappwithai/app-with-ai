@@ -1,9 +1,10 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Edit, Eye, Globe, LayoutDashboard, Lock, MoreHorizontal, Plus, Trash } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
+import { CatalogFilters, CatalogPager, MobileAppSwitch } from "@/components/catalog/catalog-list";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -33,6 +34,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { useCanCreate, useCanDelete, useCanEdit } from "@/lib/hooks/usePermissions";
+import { useCatalogList, useMobileSwitch } from "@/lib/hooks/use-catalog-list";
 import { formatDateTime } from "@/lib/utils";
 import type { DashboardLayout } from "@/types/database";
 import { PageHeader } from "@/components/layout/page-header";
@@ -54,14 +56,8 @@ function DashboardsPage() {
   const canEditDashboards = useCanEdit("dashboard");
   const canDeleteDashboards = useCanDelete("dashboard");
 
-  const { data: dashboards, isLoading } = useQuery<DashboardLayout[]>({
-    queryKey: ["dashboards"],
-    queryFn: async () => {
-      const res = await fetch("/api/dashboards");
-      const data = await res.json();
-      return data.data?.items || [];
-    },
-  });
+  const { items: dashboards, isLoading, state: list } = useCatalogList<DashboardLayout>("dashboards");
+  const mobileSwitch = useMobileSwitch("dashboards");
 
   const createMutation = useMutation({
     mutationFn: async () => {
@@ -261,11 +257,14 @@ function DashboardsPage() {
           </CardTitle>
         </CardHeader>
         <CardContent>
+          <CatalogFilters kind="dashboards" list={list} />
           {isLoading ? (
             <div className="text-center py-8 text-muted-foreground">Loading dashboards...</div>
           ) : dashboards?.length === 0 ? (
             <div className="text-center py-8 text-muted-foreground">
-              No dashboards created yet. Create your first dashboard to get started.
+              {list.unfiltered
+                ? "No dashboards created yet. Create your first dashboard to get started."
+                : "No dashboards match."}
             </div>
           ) : (
             <Table>
@@ -274,6 +273,7 @@ function DashboardsPage() {
                   <TableHead>Name</TableHead>
                   <TableHead>Description</TableHead>
                   <TableHead>Visibility</TableHead>
+                  <TableHead>Mobile app</TableHead>
                   <TableHead>Created</TableHead>
                   <TableHead>Modified</TableHead>
                   <TableHead className="w-[100px]">Actions</TableHead>
@@ -298,6 +298,9 @@ function DashboardsPage() {
                           Private
                         </Badge>
                       )}
+                    </TableCell>
+                    <TableCell>
+                      <MobileAppSwitch row={dashboard} canEdit={canEditDashboards} mutation={mobileSwitch} />
                     </TableCell>
                     <TableCell className="text-tremor-content">
                       {formatDateTime(dashboard.created_at)}
@@ -342,6 +345,7 @@ function DashboardsPage() {
               </TableBody>
             </Table>
           )}
+          <CatalogPager list={list} />
         </CardContent>
       </Card>
     </div>

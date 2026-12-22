@@ -11,7 +11,8 @@ import { getDb } from "@/lib/db/config";
 import type { ReportDefinitionsTable } from "@/lib/db/kysely-db";
 import { appError } from "@/lib/errors/app-error";
 import { assertOwnerOrAdmin, assertPermission } from "@/lib/permissions/resource-guard";
-import { audit, type Page, type PageRequest, pageOf, type ServiceCall } from "./service-call";
+import { type CatalogRequest, catalogWhere, visibleToCaller, writeMobile } from "./mobile";
+import { audit, type Page, pageOf, type ServiceCall } from "./service-call";
 
 export type ReportRow = Selectable<ReportDefinitionsTable>;
 
@@ -64,12 +65,14 @@ async function reportToChange(call: ServiceCall, id: string, action: "edit" | "d
   return existing;
 }
 
-export async function listReports(call: ServiceCall, request: PageRequest): Promise<Page<ReportRow>> {
+export async function listReports(call: ServiceCall, request: CatalogRequest): Promise<Page<ReportRow>> {
   assertPermission(call.actor, "report", "view");
   const db = getDb();
+  const where = catalogWhere(call, request);
   const items = await db
     .selectFrom("report_definitions")
     .selectAll()
+    .where(where)
     .orderBy("created_at", "desc")
     // A tie-breaker: rows seeded together share a timestamp, and without one the order of equal
     // rows is not stable between pages, so offset pagination skips some and repeats others.
@@ -80,6 +83,7 @@ export async function listReports(call: ServiceCall, request: PageRequest): Prom
   const counted = await db
     .selectFrom("report_definitions")
     .select(db.fn.count<number>("id").as("count"))
+    .where(where)
     .executeTakeFirstOrThrow();
   return pageOf(items, Number(counted.count), request);
 }
@@ -87,8 +91,7 @@ export async function listReports(call: ServiceCall, request: PageRequest): Prom
 export async function getReport(call: ServiceCall, id: string): Promise<ReportRow> {
   assertPermission(call.actor, "report", "view");
   const report = await readReport(id);
-  if (!report) throw appError("NOT_FOUND", { message: NOT_FOUND });
-  return report;
+  return visibleToCaller(call, report, NOT_FOUND);
 }
 
 export async function createReport(call: ServiceCall, fields: CreateReportFields): Promise<ReportRow> {
@@ -193,6 +196,16 @@ export async function setReportColorTheme(
   const updated = await readReport(id);
   if (!updated) throw appError("NOT_FOUND", { message: NOT_FOUND });
   return updated;
+}
+
+/** Put this report in the phone app, or take it out. */
+export async function setReportMobile(
+  call: ServiceCall,
+  id: string,
+  isMobile: boolean
+): Promise<{ id: string; is_mobile: boolean }> {
+  await reportToChange(call, id, "edit");
+  return writeMobile(call, "report", id, isMobile);
 }
 
 export async function deleteReport(call: ServiceCall, id: string): Promise<void> {

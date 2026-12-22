@@ -7,9 +7,11 @@ import {
   deleteReport,
   getReport,
   setReportColorTheme,
+  setReportMobile,
   type UpdateReportFields,
   updateReport,
 } from "@/lib/services/reports";
+import { readMobile } from "@/lib/services/mobile";
 
 async function getSession(request: Request) {
   const { auth } = await import("@/lib/auth/config");
@@ -76,7 +78,12 @@ export const Route = createFileRoute("/api/reports/$id")({
           const denied = refuseWithoutPermission(session.user, "report", "edit");
           if (denied) return denied;
 
-          const body = (await request.json()) as { colorTheme?: unknown };
+          const body = (await request.json()) as { colorTheme?: unknown; isMobile?: unknown };
+          const isMobile = readMobile(body);
+          if (isMobile !== undefined) {
+            const data = await setReportMobile({ actor: session.user }, params.id, isMobile);
+            return json({ success: true, data });
+          }
           const report = await setReportColorTheme({ actor: session.user }, params.id, body.colorTheme);
           return json({ success: true, data: report });
         } catch (error) {
