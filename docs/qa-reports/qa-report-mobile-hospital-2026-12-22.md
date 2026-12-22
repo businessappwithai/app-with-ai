@@ -2,9 +2,9 @@
 
 22 December 2026. Generated from `common/language/examples/hospital-management-system.eml.mmd` (88 entities and
 30 roles in `%%rbac`) with **no mobile flag**, on PostgreSQL 16 with 25 records per entity, and driven in
-Chromium at 390 × 844 through the phone app `./start.sh` serves on :4090.
+Chromium at 390 × 844 through the launcher `./start.sh` runs (`mobile/run-mobile.ts`, :4090).
 
-**Result: it works, on the hospital and on a second model (CRM).** Nothing below was stubbed: every record came
+**Result: it works, on the hospital and on a second model (CRM).** Every record came
 from the running application, and every write was read back from PostgreSQL.
 
 ## What was driven on the phone
