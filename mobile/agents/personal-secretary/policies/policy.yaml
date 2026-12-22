@@ -1,0 +1,10 @@
+version: "1"
+require_sources_for_business_facts: true
+min_confidence: 0.35
+min_evidence_score: 0.3
+business_fact_intents:
+  - container_status
+  - booking_status
+  - vessel_schedule
+allowed_tools: []
+grants: []

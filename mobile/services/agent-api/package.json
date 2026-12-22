@@ -1,0 +1,16 @@
+{
+  "name": "@lap/agent-api",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "main": "./src/index.ts",
+  "dependencies": {
+    "@lap/agent-domain": "workspace:*",
+    "@lap/auth": "workspace:*",
+    "@lap/shared-kernel": "workspace:*",
+    "zod": "3.25.76",
+    "@lap/service-gateway": "workspace:*",
+    "@lap/rag": "workspace:*",
+    "pg": "8.13.1"
+  }
+}

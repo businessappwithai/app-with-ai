@@ -1,0 +1,53 @@
+package:
+  id: personal-secretary
+  version: 1.1.0
+
+agent:
+  code: personal-secretary
+  name: Personal Secretary
+  description: Personal assistant for reminders, preferences and day-to-day questions.
+  greeting: Hello — what can I take care of for you?
+  suggestions:
+    - How do I set my preferred language?
+    - What happens when I'm offline?
+    - How do I make you forget a preference?
+
+model:
+  name: qwen3-0.6b
+  temperature: 0.3
+  max_output_tokens: 220
+
+rag:
+  profile: personal_secretary
+  version: "2026.08.12"
+  retrieve_k: 8
+  select_k: 3
+  min_score: 0.3
+  max_chunk_tokens: 200
+  strategy: local_only
+  sources:
+    - personal_notes
+
+tools: []
+
+grants: []
+
+memory:
+  scopes:
+    - user
+    - conversation
+
+channels:
+  - chat
+  - voice
+
+policies:
+  version: "1"
+  require_sources_for_business_facts: true
+  min_confidence: 0.35
+
+minimum_runtime:
+  version: 1.0.0
+
+prompts:
+  system: prompts/system.md

@@ -1,0 +1,30 @@
+{
+  "name": "@lap/web",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsx build.ts",
+    "dev": "tsx build.ts --serve"
+  },
+  "dependencies": {
+    "@ag-ui/client": "1.0.5",
+    "@copilotkit/a2ui-renderer": "1.91.0",
+    "@copilotkit/core": "1.91.0",
+    "@copilotkit/react-core": "1.91.0",
+    "@copilotkit/shared": "1.91.0",
+    "@electric-sql/pglite": "0.3.11",
+    "@lap/agent-core": "workspace:*",
+    "@lap/agent-domain": "workspace:*",
+    "@lap/channels": "workspace:*",
+    "@lap/local-store": "workspace:*",
+    "@lap/shared-kernel": "workspace:*",
+    "react": "19.1.0",
+    "react-dom": "19.1.0",
+    "rxjs": "7.8.1"
+  },
+  "devDependencies": {
+    "@types/react": "19.1.8",
+    "@types/react-dom": "19.1.6"
+  }
+}

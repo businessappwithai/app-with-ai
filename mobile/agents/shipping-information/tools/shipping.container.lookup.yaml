@@ -1,0 +1,12 @@
+id: shipping.container.lookup
+version: "1"
+service: shipping
+operation: get_container
+permission: shipping:read
+freshness:
+  max_age: 0s          # Part II §41 — container status is never answered from cache while online
+input:
+  containerNo:
+    type: string
+    pattern: "^[A-Z]{4}[0-9]{7}$"
+    description: ISO 6346 container number

@@ -1,0 +1,11 @@
+node_modules/
+dist/
+build/
+.pglite/
+*.tsbuildinfo
+.env
+apps/android/app/src/main/assets/www/
+apps/android/.gradle/
+tests/e2e/artifacts/
+apps/android/jvm-test/.gradle/
+apps/android/jvm-test/.kotlin/

@@ -1,0 +1,8 @@
+profile: yard_operations
+version: "2026.08.12"
+sources:
+  - code: yard_sop
+    name: Yard standard operating procedures
+    type: manual
+    documents:
+      - rag/knowledge/yard-procedures.md

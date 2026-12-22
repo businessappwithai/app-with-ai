@@ -1,0 +1,8 @@
+profile: personal_secretary
+version: "2026.08.12"
+sources:
+  - code: personal_notes
+    name: Personal notes
+    type: manual
+    documents:
+      - rag/knowledge/getting-started.md

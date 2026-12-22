@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ContainerStatus",
+  "type": "object",
+  "required": ["containerNo", "status", "source", "retrievedAt"],
+  "properties": {
+    "containerNo": { "type": "string", "pattern": "^[A-Z]{4}[0-9]{7}$" },
+    "status": { "type": "string" },
+    "terminal": {
+      "type": "object",
+      "properties": { "code": { "type": "string" }, "name": { "type": "string" } }
+    },
+    "lastEvent": {
+      "type": "object",
+      "properties": { "type": { "type": "string" }, "timestamp": { "type": "string" } }
+    },
+    "vesselName": { "type": "string" },
+    "source": { "type": "string" },
+    "retrievedAt": { "type": "string" }
+  }
+}

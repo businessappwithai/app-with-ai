@@ -1,0 +1,52 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "composite": false,
+    "declaration": false,
+    "noEmit": true,
+    "types": ["node"],
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "jsx": "react-jsx",
+    "baseUrl": ".",
+    "paths": {
+      "@lap/agent-domain": ["packages/agent-domain/src/index.ts"],
+      "@lap/agent-domain/testing": ["packages/agent-domain/testing/index.ts"],
+      "@lap/shared-kernel": ["packages/shared-kernel/src/index.ts"],
+      "@lap/agent-core": ["packages/agent-core/src/index.ts"],
+      "@lap/agent-runtime": ["packages/agent-runtime/src/index.ts"],
+      "@lap/context": ["packages/context/src/index.ts"],
+      "@lap/memory": ["packages/memory/src/index.ts"],
+      "@lap/rag": ["packages/rag/src/index.ts"],
+      "@lap/tools": ["packages/tools/src/index.ts"],
+      "@lap/policies": ["packages/policies/src/index.ts"],
+      "@lap/channels": ["packages/channels/src/index.ts"],
+      "@lap/model-runtime": ["packages/model-runtime/src/index.ts"],
+      "@lap/speech": ["packages/speech/src/index.ts"],
+      "@lap/local-store": ["packages/local-store/src/index.ts"],
+      "@lap/sync": ["packages/sync/src/index.ts"],
+      "@lap/electric-shapes": ["infrastructure/electric/shapes.ts"],
+      "@lap/auth/testing": ["packages/auth/testing/index.ts"],
+      "@lap/auth": ["packages/auth/src/index.ts"],
+      "@lap/agent-api": ["services/agent-api/src/index.ts"],
+      "@lap/service-gateway": ["services/service-gateway/src/index.ts"],
+      "@lap/rag-service": ["services/rag-service/src/index.ts"],
+      "@lap/memory-service": ["services/memory-service/src/index.ts"],
+      "@lap/ingestion-service": ["services/ingestion-service/src/index.ts"]
+    }
+  },
+  "include": [
+    "packages/*/src/**/*.ts",
+    "packages/*/testing/**/*.ts",
+    "services/*/src/**/*.ts",
+    "apps/web/src/**/*.ts",
+    "apps/web/src/**/*.tsx",
+    "infrastructure/**/*.ts",
+    "deploy/**/*.ts",
+    "scripts/**/*.ts",
+    "tests/**/*.ts",
+    "apps/web/build.ts",
+    "vitest.config.ts",
+    "vitest.integration.config.ts",
+    "vitest.aliases.ts"
+  ]
+}
