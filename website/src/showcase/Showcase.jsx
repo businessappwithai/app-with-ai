@@ -1,5 +1,6 @@
 import Head from "@docusaurus/Head";
 import useBaseUrl from "@docusaurus/useBaseUrl";
+import { useEffect, useRef } from "react";
 import chapters from "./chapters.json";
 import "./showcase.css";
 
@@ -70,6 +71,15 @@ export default function Showcase({ page, heading, story, pictures, see, why }) {
   const category = chapters.find((c) => c.pages.some(([slug]) => slug === page));
   const title = overview ? "A day at your hospital, with AppWithAI" : heading;
   const phones = !overview && pictures[0].img.startsWith("m-");
+  // Every page is its own document, so the menu would start at its top each time:
+  // bring the page being read into the middle of it.
+  const menu = useRef(null);
+  useEffect(() => {
+    const current = menu.current?.querySelector('[aria-current="page"]');
+    if (current) {
+      menu.current.scrollTop = current.offsetTop - menu.current.clientHeight / 2;
+    }
+  }, []);
   return (
     <>
       <Head>
@@ -108,13 +118,14 @@ export default function Showcase({ page, heading, story, pictures, see, why }) {
           <summary>All pages of the story</summary>
           <Contents page={page} />
         </details>
-        <aside className="sc-menu sc-menu--wide">
+        <aside className="sc-menu sc-menu--wide" ref={menu}>
           <A to="showcase/overview.html" aria-current={overview ? "page" : undefined}>
             The story
           </A>
           <Contents page={page} />
         </aside>
         <main className="sc-main">
+          <Pager page={page} />
           {overview ? (
             <>
               <p className="sc-eyebrow">For doctors and hospital administrators</p>
