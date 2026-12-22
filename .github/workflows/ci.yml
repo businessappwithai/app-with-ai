@@ -721,8 +721,10 @@ jobs:
             sleep 1
           done
           jar=$(mktemp)
+          # The seeded password: the application ignores an ADMIN_PASSWORD
+          # under 8 characters, which the one above is.
           curl -fsS -c "$jar" -H 'content-type: application/json' -H 'origin: http://localhost:4090' \
-            -d '{"email":"admin@admin.com","password":"admin"}' \
+            -d '{"email":"admin@admin.com","password":"admin123"}' \
             http://localhost:4090/api/auth/sign-in/email -o /dev/null
           curl -fsS -b "$jar" http://localhost:4090/api/auth/get-session | grep -q admin@admin.com
           kill "$pid"
