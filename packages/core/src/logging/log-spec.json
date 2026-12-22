@@ -581,14 +581,6 @@
       ]
     },
     {
-      "name": "jobs",
-      "description": "Background tasks handed to the job runner.",
-      "level": "info",
-      "surfaces": [
-        "generated"
-      ]
-    },
-    {
       "name": "notifications",
       "description": "Notifications and the dictionary reads behind them.",
       "level": "warn",
@@ -1634,17 +1626,6 @@
       "message": "Record history degraded",
       "fields": [
         "reason"
-      ]
-    },
-    {
-      "id": "jobs.task.triggered",
-      "channel": "jobs",
-      "level": "info",
-      "message": "Background task triggered",
-      "fields": [
-        "task",
-        "handleId",
-        "target"
       ]
     },
     {

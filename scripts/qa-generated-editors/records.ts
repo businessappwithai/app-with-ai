@@ -5,7 +5,7 @@
  */
 
 import { readFileSync } from "node:fs";
-import type { Session } from "./client";
+import type { BusRecord, Refusal, Session } from "./client";
 
 /** The model's own enums, read from the file the generator wrote for the rule editor. */
 const GEN_DIR = process.env.GEN_DIR ?? "/var/tmp/gen2";
@@ -32,7 +32,7 @@ const ENUMS: Record<string, string[]> = Object.fromEntries(
 
 export async function owner(s: Session): Promise<string> {
   if (!ownerId) {
-    const users = await s.get("/bus/bus_user?limit=1");
+    const users = await s.get<{ data?: BusRecord[] } | null>("/bus/bus_user?limit=1");
     ownerId = users.body?.data?.[0]?.id;
   }
   return ownerId as string;
@@ -75,11 +75,14 @@ export async function make(
   s: Session,
   table: string,
   values: Record<string, unknown> = {}
-): Promise<{ status: number; body: any; id?: string }> {
+): Promise<{ status: number; body: unknown; id?: string }> {
   const payload: Record<string, unknown> = { ...values };
   const filled: string[] = [];
   for (let attempt = 0; attempt < 8; attempt++) {
-    const res = await s.post(`/bus/${table}`, payload);
+    const res = await s.post<(BusRecord & Refusal & { data?: BusRecord }) | null>(
+      `/bus/${table}`,
+      payload
+    );
     // A shared parent can be taken: one contract per quote, say. Give the
     // columns this call filled for itself a parent of their own and try again.
     if (res.status === 409 && filled.length > 0) {

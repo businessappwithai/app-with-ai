@@ -139,3 +139,67 @@ describe("declared %%field bounds", () => {
     expect(entities).toMatch(/name: "replicates"[\s\S]*?minValue: 0,/);
   });
 });
+
+describe("declared %%field updatable: false", () => {
+  /*
+   * `PATIENT.medical_record_number updatable: false` was the first text column, so every
+   * suite that stamps a marker into `firstTextField` on update — CRUD's PATCH and PUT, the
+   * optimistic-locking cases, rule scope, the write benchmark — was refused with 400 "is not
+   * updateable" by an API doing what the model asked.
+   */
+  it("reaches the suites' metadata, and no update picker chooses the column", async () => {
+    const { mkdtemp, readFile } = await import("node:fs/promises");
+    const { tmpdir } = await import("node:os");
+    const path = await import("node:path");
+    const { MermaidParser } = await import("../../../parsers/mermaid.parser");
+    const source = [
+      "erDiagram",
+      "  Patient {",
+      "    uuid id PK",
+      "    string medical_record_number",
+      "    string full_name",
+      "    integer registration_sequence",
+      "    integer visit_count",
+      "  }",
+      "%%field Patient.medical_record_number updatable: false",
+      "%%field Patient.registration_sequence updatable: false",
+    ].join("\n");
+    const parsed = new MermaidParser().parse(source);
+    const generator = new BunE2ETestGenerator({
+      projectName: "t",
+      projectVersion: "1",
+      projectDescription: "",
+      port: 1,
+      frontendPort: 2,
+    });
+    const out = await mkdtemp(path.join(tmpdir(), "updatable-"));
+    await generator.generate(parsed.entities, parsed.relationships, out);
+    const file = path.join(out, "tests/harness/entities.ts");
+    const text = await readFile(file, "utf8");
+    expect(text).toMatch(/name: "medical_record_number"[\s\S]*?updatable: false,\s*\}/);
+    expect(text).not.toMatch(/name: "full_name"[^}]*updatable/);
+
+    // The generated harness is run, not read: vitest will not load a module outside the
+    // project, so a Bun child imports it and reports what each picker chose.
+    const { spawnSync } = await import("node:child_process");
+    const probe = `
+      const h = await import(${JSON.stringify(file)});
+      const p = h.getEntity("Patient");
+      console.log(JSON.stringify({
+        text: h.firstTextField(p)?.name,
+        numeric: h.firstUnruledNumericField(p)?.name,
+        writable: h.writableFields(p).map((f) => f.name),
+      }));`;
+    const run = spawnSync("bun", ["-e", probe], { encoding: "utf8" });
+    expect(run.status, run.stderr).toBe(0);
+    const chosen = JSON.parse(run.stdout.trim().split("\n").pop()!) as {
+      text?: string;
+      numeric?: string;
+      writable: string[];
+    };
+    expect(chosen.text).toBe("full_name");
+    expect(chosen.numeric).toBe("visit_count");
+    // Still written on create: the factory has to fill it once.
+    expect(chosen.writable).toContain("medical_record_number");
+  });
+});

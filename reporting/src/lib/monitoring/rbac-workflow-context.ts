@@ -1,5 +1,5 @@
 import { getDb } from "@/lib/db/config";
-import { canAccessResource, getAccessibleResourceIds } from "@/lib/auth/rbac";
+import { getAccessibleResourceIds } from "@/lib/auth/rbac";
 import type { SecurityContext } from "@/lib/auth/rbac";
 import { getUserAccessibleEntities } from "@/lib/permissions/ds-rbac";
 import type {
@@ -32,11 +32,7 @@ export async function resolveRBACContext(
 
   // Get all data source IDs the user can view
   // An empty array from getAccessibleResourceIds means "admin – all sources"
-  const accessibleIds = await getAccessibleResourceIds(
-    securityContext,
-    "data_source" as any,
-    "view"
-  );
+  const accessibleIds = await getAccessibleResourceIds(securityContext, "data_source", "view");
 
   // Fetch the data source records we need to build the snapshot
   let dataSourceQuery = db
@@ -175,7 +171,6 @@ export async function detectRBACDrift(
     if (!currentDs) continue;
 
     const currentTableSet = new Set(currentDs.allowedTables);
-    const snapshotTableSet = new Set(snapshotDs.allowedTables);
 
     // Tables that snapshot had but current does not
     const revokedTables = snapshotDs.allowedTables.filter((t) => !currentTableSet.has(t));

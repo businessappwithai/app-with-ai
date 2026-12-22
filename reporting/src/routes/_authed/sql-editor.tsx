@@ -47,11 +47,6 @@ function SQLEditorContent() {
   const [dataSourceCollapsed, setDataSourceCollapsed] = useState(false);
   const [schemaBrowserCollapsed, setSchemaBrowserCollapsed] = useState(false);
 
-  const [accumulatedRows, setAccumulatedRows] = useState<Record<string, unknown>[]>([]);
-  const [currentOffset, setCurrentOffset] = useState(0);
-  const [_totalRows, setTotalRows] = useState<number | null>(null);
-  const [hasMore, setHasMore] = useState(false);
-  const [isLoadingMore, _setIsLoadingMore] = useState(false);
   const [warning, setWarning] = useState<{ message: string; suggestion: string } | null>(null);
 
   const [saveQueryModal, setSaveQueryModal] = useState(false);
@@ -80,7 +75,10 @@ function SQLEditorContent() {
           }
         })
         .catch((error) => {
-          getLogger("client").event("client.ui.failed", { what: "Failed to load query", err: error });
+          getLogger("client").event("client.ui.failed", {
+            what: "Failed to load query",
+            err: error,
+          });
         });
     } else {
       setEditingQueryId(null);
@@ -184,18 +182,10 @@ function SQLEditorContent() {
           setWarning(result.warning);
           setQueryResult(null);
           setExecutionError(null);
-          setAccumulatedRows([]);
-          setCurrentOffset(0);
-          setTotalRows(null);
-          setHasMore(false);
           logger.warn("Query warning", { warning: result.warning.message });
           setQueryLogs((prev) => [`[${timestamp}] Warning: ${result.warning.message}`, ...prev]);
           setActiveTab("logs");
         } else {
-          setAccumulatedRows(result.rows || []);
-          setCurrentOffset(0);
-          setTotalRows(result.totalRows || null);
-          setHasMore(result.pagination?.hasMore || false);
           setWarning(null);
           setExecutionError(null);
           const finalResult = { ...result, rows: result.rows || [] };
@@ -230,53 +220,6 @@ function SQLEditorContent() {
     },
   });
 
-  const loadMoreMutation = useMutation({
-    mutationFn: async () => {
-      if (!selectedDataSource || !sqlContent) throw new Error("No data source or query");
-      const nextOffset = currentOffset + (accumulatedRows.length || 0);
-      const res = await fetch("/api/sql/execute", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          sql: sqlContent,
-          dataSourceId: selectedDataSource,
-          limit: sqlEditorConfig.serverPageSize,
-          offset: nextOffset,
-        }),
-      });
-      if (!res.ok) {
-        const errData = await res.json().catch(() => ({}));
-        throw new Error(errData.error?.message || `HTTP ${res.status}: Failed to load more rows`);
-      }
-      return res.json();
-    },
-    onSuccess: (data) => {
-      if (data.success && !data.data.warning) {
-        const newRows = data.data.rows || [];
-        const nextOffset = currentOffset + accumulatedRows.length;
-        setAccumulatedRows((prev) => [...prev, ...newRows]);
-        setCurrentOffset(nextOffset);
-        setHasMore(data.data.pagination?.hasMore || false);
-        setTotalRows(data.data.pagination?.totalRows || null);
-        setQueryResult((prev) =>
-          prev
-            ? {
-                ...prev,
-                rows: [...accumulatedRows, ...newRows],
-                rowCount: [...accumulatedRows, ...newRows].length,
-              }
-            : null
-        );
-      }
-    },
-  });
-
-  const _handleLoadMore = useCallback(() => {
-    if (hasMore && !isLoadingMore && accumulatedRows.length < sqlEditorConfig.maxClientRows) {
-      loadMoreMutation.mutate();
-    }
-  }, [hasMore, isLoadingMore, accumulatedRows.length, loadMoreMutation.mutate]);
-
   const handleExecute = useCallback(() => {
     if (!selectedDataSource) {
       setExecutionError("Please select a data source");
@@ -308,8 +251,6 @@ function SQLEditorContent() {
       const data = await res.json();
       if (data.success && !data.data.warning) {
         setQueryResult({ ...data.data, rows: data.data.rows || [] });
-        setCurrentOffset(offset);
-        setHasMore(data.data.pagination?.hasMore || false);
       }
     },
     [sqlContent, selectedDataSource]
@@ -814,7 +755,8 @@ RULES:
                       }),
                       set: (field, value) => {
                         if (field === "name") setQueryName(String(value));
-                        else if (field === "description") setQueryDescription(value === null ? "" : String(value));
+                        else if (field === "description")
+                          setQueryDescription(value === null ? "" : String(value));
                       },
                     }}
                     requestSave={() => saveQueryButtonRef.current?.click()}

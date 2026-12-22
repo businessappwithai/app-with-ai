@@ -64,19 +64,17 @@ try {
       throw new Error("Failed to retrieve data source from database");
     }
 
-    const connection = await getConnection(fullDataSourceForConnection as any);
+    const connection = await getConnection(fullDataSourceForConnection);
 
     // Execute a simple query to test the connection
-    const result = await (connection as any)
-      .selectFrom(
-        sql`(SELECT COUNT(*) as table_count FROM information_schema.tables WHERE table_schema = 'public')`
-      )
-      .selectAll()
-      .execute();
+    const result = await sql<{ table_count: string | number }>`
+      SELECT COUNT(*) AS table_count FROM information_schema.tables WHERE table_schema = 'public'
+    `.execute(connection);
 
     console.log("✅ Connection test successful!");
-    if (result[0]) {
-      console.log(`Tables in database: ${(result[0] as any).table_count}`);
+    const counted = result.rows[0];
+    if (counted) {
+      console.log(`Tables in database: ${Number(counted.table_count)}`);
     }
   } catch (testError) {
     console.error("❌ Connection test failed!");

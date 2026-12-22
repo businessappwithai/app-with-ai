@@ -58,7 +58,7 @@ export function useNLQueryHistory(): UseNLQueryHistoryReturn {
           rowCount: newEntry.rowCount,
           durationMs: newEntry.durationMs,
           error: newEntry.error,
-        } as any);
+        });
       } finally {
         setIsSavingPreference(false);
       }

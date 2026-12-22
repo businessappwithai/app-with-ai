@@ -239,8 +239,10 @@ function ChartEditorContent() {
       else if (field === "description") setChartDescription(value === null ? "" : String(value));
       else if (field === "chart_type") setChartType(value as ChartType);
       else if (field === "saved_query_id") setSelectedQueryId(value === null ? "" : String(value));
-      else if (field === "chart_config") setChartConfig((prev) => ({ ...prev, ...(value as ChartConfig) }));
-      else if (field === "data_mapping") setDataMapping((prev) => ({ ...prev, ...(value as DataMapping) }));
+      else if (field === "chart_config")
+        setChartConfig((prev) => ({ ...prev, ...(value as ChartConfig) }));
+      else if (field === "data_mapping")
+        setDataMapping((prev) => ({ ...prev, ...(value as DataMapping) }));
     },
   });
 
@@ -367,7 +369,7 @@ function ChartEditorContent() {
       defaultOpen={false}
       labels={{
         title: "Chart Assistant",
-        initial: "Describe the chart you want to create and I\'ll configure it for you.",
+        initial: "Describe the chart you want to create and I'll configure it for you.",
         placeholder: "e.g. Bar chart of revenue by region…",
       }}
     >
@@ -382,7 +384,7 @@ function ChartEditorContent() {
               </Link>
               <PageHeader
                 title="Chart Editor"
-                description="{chartId === &quot;new&quot; ? &quot;Create a new chart&quot; : &quot;Edit chart configuration&quot;}"
+                description='{chartId === "new" ? "Create a new chart" : "Edit chart configuration"}'
               />
             </div>
             <div className="flex items-center gap-2">

@@ -43,7 +43,8 @@ function exercise(): {
     const detail = error as { stderr?: Buffer | string; stdout?: Buffer | string };
     throw new Error(
       `The saga fixture failed.\n--- stderr ---\n${String(detail.stderr ?? "")}` +
-        `\n--- stdout ---\n${String(detail.stdout ?? "")}`
+        `\n--- stdout ---\n${String(detail.stdout ?? "")}`,
+      { cause: error }
     );
   }
 }

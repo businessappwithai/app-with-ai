@@ -74,7 +74,7 @@ try {
   for (const table of tablesToDrop) {
     try {
       await client.query(`DROP TABLE IF EXISTS ${table} CASCADE`);
-    } catch (e) {
+    } catch {
       // Ignore errors if table doesn't exist
     }
   }
@@ -575,7 +575,7 @@ try {
   for (const index of indexes) {
     try {
       await client.query(index);
-    } catch (e) {
+    } catch {
       // Ignore if index already exists
     }
   }

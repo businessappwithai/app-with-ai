@@ -9,12 +9,14 @@ Run, in the repo root, and **read the output** (do not pipe to `tail -1`):
 
 ```bash
 bun install --frozen-lockfile            # first; the type-check lies without it
-bun run type-check                       # bun check — there is no linter
+bun run type-check                       # bun check, the type checker
 bun run type-check:language
+bun run lint                             # bun lint — fails on an error or past its warning ceiling
+bun run format:check                     # bun fmt --check on the code this branch changed
 bun --filter @appwithai/web test
 ```
 
-- **`bun check`:** success is `✓ No type errors in N files`; a failure ends `Found N errors in M files`, with the errors above it. There is no linter or formatter, so keep the existing style by hand.
+- **`bun check`:** success is `✓ No type errors in N files`; a failure ends `Found N errors in M files`, with the errors above it. `bun run lint` ends `Linted N files`; it fails on any error, or when the warnings pass the `--max-warnings` ceiling in the script — fix the new warning rather than raise the ceiling. `bun run format:check` ends `All N files are formatted.`; `bun run format` fixes what it lists.
 - **Vitest** is run from `packages/web` (`bun --filter @appwithai/web test`); a file path filter from the repo root finds nothing.
 - If you touched `packages/generator`, `common/language/**` or `templates/**`, run the five `--check` builds from the `generate-and-run-app` skill.
 - If you touched the rule or workflow editors, run `rule-editor-e2e` specs 07 and 09.

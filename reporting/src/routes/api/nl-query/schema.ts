@@ -8,7 +8,6 @@ import { readSessionToken, verifySession } from "@/lib/auth/session";
 import { getDb } from "@/lib/db/config";
 import { getConnection } from "@/lib/db/connection-manager";
 import { storeSchemaEmbeddings } from "@/lib/mastra/rag-store";
-import type { DataSource } from "@/types/database";
 
 async function getSession(request: Request) {
   const cookie = request.headers.get("cookie") || "";
@@ -51,7 +50,7 @@ async function fetchSchema(request: Request) {
     return json({ success: false, error: { message: "Data source not found" } }, { status: 404 });
   }
 
-  const connection = await getConnection(dataSource as unknown as DataSource);
+  const connection = await getConnection(dataSource);
 
   const allColumnsResult = await sql<{
     table_name: string;
@@ -113,7 +112,7 @@ async function fetchSchema(request: Request) {
     }
   }
 
-  const instructions = await (db as any)
+  const instructions = await db
     .selectFrom("schema_table_instructions")
     .where("data_source_id", "=", dataSourceId)
     .selectAll()

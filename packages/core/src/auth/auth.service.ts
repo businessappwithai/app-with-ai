@@ -4,6 +4,7 @@
  */
 
 import type { Kysely } from "kysely";
+import type { Database } from "../config/db.types.js";
 import type {
   AuthSession,
   EntityOperation,
@@ -19,12 +20,21 @@ import { createKyselyAdapter } from "./better-auth-adapter.js";
 /**
  * Auth service implementation
  */
+/**
+ * The Application Dictionary's role tables (database/migrations/007). They are not part
+ * of the modelling tool's own schema, so the role methods widen the handle to reach them.
+ */
+type RoleTables = {
+  ad_role: { ad_role_id: string; name: string };
+  ad_user_roles: { ad_user_id: string; ad_role_id: string; created_at: Date };
+};
+
 export class AuthService implements IAuthService {
   private auth: ReturnType<typeof createBetterAuth>;
-  private db: Kysely<any>;
+  private db: Kysely<Database>;
 
   constructor(config: {
-    db: Kysely<any>;
+    db: Kysely<Database>;
     secret: string;
     baseURL: string;
     sessionMaxAge?: number;
@@ -51,7 +61,6 @@ export class AuthService implements IAuthService {
    */
   async login(credentials: LoginCredentials): Promise<AuthSession> {
     // Better Auth API returns a dynamic response object — cast to access data
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const result = (await this.auth.api.signInEmail({
       body: credentials,
     })) as any; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -72,7 +81,6 @@ export class AuthService implements IAuthService {
    */
   async register(data: RegisterData): Promise<AuthSession> {
     // Better Auth API returns a dynamic response object — cast to access data
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const result = (await this.auth.api.signUpEmail({
       body: {
         email: data.email,
@@ -103,7 +111,6 @@ export class AuthService implements IAuthService {
    */
   async registerPending(data: RegisterData): Promise<{ userId: string; email: string }> {
     // Better Auth API returns a dynamic response object — cast to access data
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const result = (await this.auth.api.signUpEmail({
       body: {
         email: data.email,
@@ -155,7 +162,6 @@ export class AuthService implements IAuthService {
    */
   async getSession(sessionToken: string): Promise<AuthSession | null> {
     // Better Auth API returns a dynamic response object — cast to access data
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const result = (await this.auth.api.getSession({
       headers: {
         authorization: `Bearer ${sessionToken}`,
@@ -199,10 +205,10 @@ export class AuthService implements IAuthService {
    * Assign role to user
    */
   async assignRole(userId: string, role: UserRole): Promise<void> {
-    // Get role ID
-    const roleRecord = await this.db
-      .selectFrom("ad_role" as any)
-      .selectAll()
+    const db = this.roleDb();
+    const roleRecord = await db
+      .selectFrom("ad_role")
+      .select("ad_role_id")
       .where("name", "=", role)
       .executeTakeFirst();
 
@@ -211,25 +217,20 @@ export class AuthService implements IAuthService {
     }
 
     // Check if already assigned
-    const existing = await this.db
-      .selectFrom("ad_user_roles" as any)
-      .selectAll()
+    const existing = await db
+      .selectFrom("ad_user_roles")
+      .select("ad_user_id")
       .where("ad_user_id", "=", userId)
-      .where("ad_role_id" as any, "=", (roleRecord as any).ad_role_id)
+      .where("ad_role_id", "=", roleRecord.ad_role_id)
       .executeTakeFirst();
 
     if (existing) {
       return; // Already assigned
     }
 
-    // Assign role
-    await this.db
-      .insertInto("ad_user_roles" as any)
-      .values({
-        ad_user_id: userId,
-        ad_role_id: (roleRecord as any).ad_role_id,
-        created_at: new Date(),
-      } as any)
+    await db
+      .insertInto("ad_user_roles")
+      .values({ ad_user_id: userId, ad_role_id: roleRecord.ad_role_id, created_at: new Date() })
       .execute();
   }
 
@@ -237,10 +238,10 @@ export class AuthService implements IAuthService {
    * Remove role from user
    */
   async removeRole(userId: string, role: UserRole): Promise<void> {
-    // Get role ID
-    const roleRecord = await this.db
-      .selectFrom("ad_role" as any)
-      .selectAll()
+    const db = this.roleDb();
+    const roleRecord = await db
+      .selectFrom("ad_role")
+      .select("ad_role_id")
       .where("name", "=", role)
       .executeTakeFirst();
 
@@ -248,11 +249,10 @@ export class AuthService implements IAuthService {
       throw new Error(`ROLE_NOT_FOUND: ${role}`);
     }
 
-    // Remove role
-    await this.db
-      .deleteFrom("ad_user_roles" as any)
+    await db
+      .deleteFrom("ad_user_roles")
       .where("ad_user_id", "=", userId)
-      .where("ad_role_id" as any, "=", (roleRecord as any).ad_role_id)
+      .where("ad_role_id", "=", roleRecord.ad_role_id)
       .execute();
   }
 
@@ -260,14 +260,18 @@ export class AuthService implements IAuthService {
    * Get user roles
    */
   async getUserRoles(userId: string): Promise<UserRole[]> {
-    const roles = await this.db
-      .selectFrom("ad_user_roles as ur" as any)
-      .innerJoin("ad_role as r", (eb) => eb.on("ur.ad_role_id" as any, "=", "r.ad_role_id" as any))
+    const roles = await this.roleDb()
+      .selectFrom("ad_user_roles as ur")
+      .innerJoin("ad_role as r", "ur.ad_role_id", "r.ad_role_id")
       .where("ur.ad_user_id", "=", userId)
       .select("r.name")
       .execute();
 
-    return roles.map((r: any) => r.name as UserRole);
+    return roles.map((r) => r.name as UserRole);
+  }
+
+  private roleDb(): Kysely<Database & RoleTables> {
+    return this.db.withTables<RoleTables>();
   }
 }
 
@@ -275,7 +279,7 @@ export class AuthService implements IAuthService {
  * Create auth service instance
  */
 export function createAuthService(config: {
-  db: Kysely<any>;
+  db: Kysely<Database>;
   secret: string;
   baseURL: string;
   sessionMaxAge?: number;

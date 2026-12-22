@@ -1,4 +1,4 @@
-import { Page, Locator } from '@playwright/test';
+import { Page, Locator } from "@playwright/test";
 
 export class TestHelpers {
   constructor(private page: Page) {}
@@ -7,59 +7,61 @@ export class TestHelpers {
    * Verify authentication - called by tests to ensure logged in
    * In most cases, global setup handles auth, this is just for verification
    */
-  async login(email = 'admin@admin.com', password = process.env.E2E_ADMIN_PASSWORD ?? 'admin') {
-    const BASE_URL = process.env.BASE_URL || 'http://localhost:4050';
+  async login(email = "admin@admin.com", password = process.env.E2E_ADMIN_PASSWORD ?? "admin") {
+    const BASE_URL = process.env.BASE_URL || "http://localhost:4050";
 
     // Navigate to home
-    await this.page.goto(`${BASE_URL}/`, { waitUntil: 'domcontentloaded' }).catch(() => {});
+    await this.page.goto(`${BASE_URL}/`, { waitUntil: "domcontentloaded" }).catch(() => {});
 
     // Check current state
     const currentUrl = this.page.url();
 
     // If not on login page, already authenticated
-    if (!currentUrl.includes('/login')) {
-      console.log('✓ Already authenticated via global setup');
+    if (!currentUrl.includes("/login")) {
+      console.log("✓ Already authenticated via global setup");
       return;
     }
 
     // If here, emergency re-auth is needed
-    console.log('⏳ Performing emergency re-authentication...');
+    console.log("⏳ Performing emergency re-authentication...");
 
     try {
-      await this.page.getByPlaceholder('name@example.com').fill(email);
-      await this.page.getByLabel('Password').fill(password);
-      await this.page.getByRole('button', { name: 'Sign In' }).click();
+      await this.page.getByPlaceholder("name@example.com").fill(email);
+      await this.page.getByLabel("Password").fill(password);
+      await this.page.getByRole("button", { name: "Sign In" }).click();
 
       // Wait for successful login (multiple indicators for reliability)
       await Promise.race([
         this.page.waitForURL(/\/(dashboard|)/, { timeout: 15000 }),
-        this.page.getByRole('heading', { name: /dashboard/i }).waitFor({ state: 'visible', timeout: 15000 }),
-        this.page.getByRole('navigation').waitFor({ state: 'visible', timeout: 15000 }),
+        this.page
+          .getByRole("heading", { name: /dashboard/i })
+          .waitFor({ state: "visible", timeout: 15000 }),
+        this.page.getByRole("navigation").waitFor({ state: "visible", timeout: 15000 }),
       ]).catch(() => this.page.waitForTimeout(3000));
 
-      console.log('✓ Emergency re-authentication successful');
+      console.log("✓ Emergency re-authentication successful");
     } catch (error) {
-      console.error('⚠️  Emergency re-auth failed:', error);
+      console.error("⚠️  Emergency re-auth failed:", error);
       throw error;
     }
 
-    await this.page.waitForLoadState('domcontentloaded', { timeout: 10000 }).catch(() => {});
+    await this.page.waitForLoadState("domcontentloaded", { timeout: 10000 }).catch(() => {});
   }
 
   /**
    * Navigate to a specific page by name
    * Uses direct URL navigation for reliability
    */
-  async navigateToPage(pageName: 'Dashboard' | 'SQL Editor' | 'Reports' | 'Charts' | 'Dashboards') {
-    const BASE_URL = process.env.BASE_URL || 'http://localhost:4050';
+  async navigateToPage(pageName: "Dashboard" | "SQL Editor" | "Reports" | "Charts" | "Dashboards") {
+    const BASE_URL = process.env.BASE_URL || "http://localhost:4050";
 
     // Map page names to their routes
     const routes: Record<string, string> = {
-      'Dashboard': '/dashboard',
-      'SQL Editor': '/sql-editor',
-      'Reports': '/reports',
-      'Charts': '/charts',
-      'Dashboards': '/dashboards',
+      Dashboard: "/dashboard",
+      "SQL Editor": "/sql-editor",
+      Reports: "/reports",
+      Charts: "/charts",
+      Dashboards: "/dashboards",
     };
 
     const route = routes[pageName];
@@ -68,19 +70,19 @@ export class TestHelpers {
     }
 
     // Use direct URL navigation - most reliable
-    await this.page.goto(`${BASE_URL}${route}`, { waitUntil: 'domcontentloaded' });
+    await this.page.goto(`${BASE_URL}${route}`, { waitUntil: "domcontentloaded" });
 
     // Wait for page to be fully loaded
-    await this.page.waitForLoadState('domcontentloaded', { timeout: 10000 }).catch(() => {});
+    await this.page.waitForLoadState("domcontentloaded", { timeout: 10000 }).catch(() => {});
     await this.page.waitForTimeout(1000);
   }
 
   /**
    * Wait for and verify toast notification
    */
-  async verifyToast(message: string, type: 'success' | 'error' = 'success') {
+  async verifyToast(message: string, _type: "success" | "error" = "success") {
     const toast = this.page.getByText(message).first();
-    await toast.waitFor({ state: 'visible', timeout: 5000 });
+    await toast.waitFor({ state: "visible", timeout: 5000 });
     return toast;
   }
 
@@ -91,22 +93,22 @@ export class TestHelpers {
   async selectDropdown(triggerText: string, optionText: string, timeout = 10000) {
     // Click the dropdown trigger
     const trigger = this.page.getByText(triggerText).first();
-    await trigger.waitFor({ state: 'visible', timeout });
+    await trigger.waitFor({ state: "visible", timeout });
     await trigger.click();
 
     // Wait for dropdown content to appear - Radix UI uses portals
     await this.page.waitForTimeout(500);
 
     // Try to find the option with multiple selectors for robustness
-    const option = this.page.getByRole('option', { name: optionText }).first();
+    const option = this.page.getByRole("option", { name: optionText }).first();
 
     try {
-      await option.waitFor({ state: 'visible', timeout: 5000 });
+      await option.waitFor({ state: "visible", timeout: 5000 });
       await option.click();
-    } catch (error) {
+    } catch {
       // Fallback: try clicking by text if role='option' didn't work
       const textOption = this.page.getByText(optionText).first();
-      await textOption.waitFor({ state: 'visible', timeout: 5000 });
+      await textOption.waitFor({ state: "visible", timeout: 5000 });
       await textOption.click();
     }
 
@@ -126,8 +128,8 @@ export class TestHelpers {
    * Waits for button to be visible and enabled before clicking
    */
   async clickButton(text: string, timeout = 10000) {
-    const button = this.page.getByRole('button', { name: text }).first();
-    await button.waitFor({ state: 'visible', timeout });
+    const button = this.page.getByRole("button", { name: text }).first();
+    await button.waitFor({ state: "visible", timeout });
     await button.click();
   }
 
@@ -145,9 +147,9 @@ export class TestHelpers {
    * Wait for loading to complete (spinner disappears)
    */
   async waitForLoading() {
-    const spinners = this.page.locator('.animate-spin');
-    if (await spinners.count() > 0) {
-      await spinners.first().waitFor({ state: 'hidden', timeout: 10000 });
+    const spinners = this.page.locator(".animate-spin");
+    if ((await spinners.count()) > 0) {
+      await spinners.first().waitFor({ state: "hidden", timeout: 10000 });
     }
   }
 
@@ -155,8 +157,8 @@ export class TestHelpers {
    * Get table rows count
    */
   async getTableRowCount(tableLocator?: Locator) {
-    const table = tableLocator || this.page.locator('table').first();
-    const rows = await table.locator('tbody tr').all();
+    const table = tableLocator || this.page.locator("table").first();
+    const rows = await table.locator("tbody tr").all();
     return rows.length;
   }
 
@@ -175,14 +177,14 @@ export class TestHelpers {
    */
   async clickMenuItem(menuTriggerText: string, menuItemText: string) {
     // Click the menu trigger (usually a button with icon)
-    const trigger = this.page.getByRole('button').filter({ hasText: menuTriggerText }).first();
+    const trigger = this.page.getByRole("button").filter({ hasText: menuTriggerText }).first();
     await trigger.click();
 
     // Wait for menu to appear
     await this.page.waitForTimeout(200);
 
     // Click the menu item
-    const menuItem = this.page.getByRole('menuitem').filter({ hasText: menuItemText }).first();
+    const menuItem = this.page.getByRole("menuitem").filter({ hasText: menuItemText }).first();
     await menuItem.click();
   }
 
@@ -190,8 +192,8 @@ export class TestHelpers {
    * Wait for Monaco Editor to be ready
    */
   async waitForMonacoEditor() {
-    const editor = this.page.locator('.monaco-editor').first();
-    await editor.waitFor({ state: 'visible', timeout: 5000 });
+    const editor = this.page.locator(".monaco-editor").first();
+    await editor.waitFor({ state: "visible", timeout: 5000 });
   }
 
   /**
@@ -201,13 +203,13 @@ export class TestHelpers {
     await this.waitForMonacoEditor();
 
     // Click in the editor to focus it
-    const editor = this.page.locator('.monaco-editor').first();
+    const editor = this.page.locator(".monaco-editor").first();
     await editor.click();
 
     if (!append) {
       // Select all and delete existing content
-      await this.page.keyboard.press('ControlOrMeta+A');
-      await this.page.keyboard.press('Delete');
+      await this.page.keyboard.press("ControlOrMeta+A");
+      await this.page.keyboard.press("Delete");
     }
 
     // Type the new content
@@ -221,10 +223,10 @@ export class TestHelpers {
     await this.waitForMonacoEditor();
 
     // Select all content
-    await this.page.keyboard.press('ControlOrMeta+A');
+    await this.page.keyboard.press("ControlOrMeta+A");
 
     // Copy to clipboard
-    await this.page.keyboard.press('ControlOrMeta+C');
+    await this.page.keyboard.press("ControlOrMeta+C");
 
     // Get from clipboard
     return await this.page.evaluate(() => navigator.clipboard.readText());
@@ -234,7 +236,7 @@ export class TestHelpers {
    * Switch to a specific tab by text
    */
   async switchTab(tabText: string) {
-    const tab = this.page.getByRole('tab', { name: tabText });
+    const tab = this.page.getByRole("tab", { name: tabText });
     await tab.click();
     await this.page.waitForTimeout(200);
   }
@@ -245,8 +247,8 @@ export class TestHelpers {
   async verifyNoConsoleErrors() {
     const errors: string[] = [];
 
-    this.page.on('console', msg => {
-      if (msg.type() === 'error') {
+    this.page.on("console", (msg) => {
+      if (msg.type() === "error") {
         errors.push(msg.text());
       }
     });
@@ -261,7 +263,7 @@ export class TestHelpers {
    * Handle a dialog (confirm/alert)
    */
   async handleDialog(accept: boolean, promptText?: string) {
-    this.page.once('dialog', async dialog => {
+    this.page.once("dialog", async (dialog) => {
       if (promptText) {
         await dialog.accept(promptText);
       } else if (accept) {
@@ -276,7 +278,7 @@ export class TestHelpers {
    * Verify element visibility with timeout
    */
   async verifyVisible(selector: string, timeout = 5000) {
-    await this.page.locator(selector).first().waitFor({ state: 'visible', timeout });
+    await this.page.locator(selector).first().waitFor({ state: "visible", timeout });
   }
 
   /**
@@ -285,10 +287,13 @@ export class TestHelpers {
    */
   async selectDataSource(dataSourceName?: string) {
     // Wait for data source dropdown to be available
-    const selectTrigger = this.page.locator('button').filter({ hasText: /Select data source/i }).first();
+    const selectTrigger = this.page
+      .locator("button")
+      .filter({ hasText: /Select data source/i })
+      .first();
 
     // Wait for trigger to be visible
-    await selectTrigger.waitFor({ state: 'visible', timeout: 10000 });
+    await selectTrigger.waitFor({ state: "visible", timeout: 10000 });
 
     // Wait for React state to settle
     await this.page.waitForTimeout(1000);
@@ -302,34 +307,39 @@ export class TestHelpers {
     }
 
     if (isDisabled) {
-      throw new Error('No data sources available - button is disabled');
+      throw new Error("No data sources available - button is disabled");
     }
 
     // Click using JavaScript (more reliable for Radix UI)
-    await selectTrigger.dispatchEvent('click');
+    await selectTrigger.dispatchEvent("click");
 
     // Wait for options to appear with a longer timeout
-    await this.page.waitForSelector('[role="option"]', { state: 'visible', timeout: 5000 });
+    await this.page.waitForSelector('[role="option"]', { state: "visible", timeout: 5000 });
     await this.page.waitForTimeout(300);
 
     // Select first option or specific data source by name using JavaScript
     if (dataSourceName) {
-      const option = this.page.locator('[role="option"]').filter({ hasText: dataSourceName }).first();
-      await option.waitFor({ state: 'visible', timeout: 5000 });
-      await option.dispatchEvent('click');
+      const option = this.page
+        .locator('[role="option"]')
+        .filter({ hasText: dataSourceName })
+        .first();
+      await option.waitFor({ state: "visible", timeout: 5000 });
+      await option.dispatchEvent("click");
     } else {
       const firstOption = this.page.locator('[role="option"]').first();
-      await firstOption.waitFor({ state: 'visible', timeout: 5000 });
-      await firstOption.dispatchEvent('click');
+      await firstOption.waitFor({ state: "visible", timeout: 5000 });
+      await firstOption.dispatchEvent("click");
     }
 
     // Wait for selection to complete and schema to start loading
     await this.page.waitForTimeout(1000);
 
     // Wait for the dropdown to close
-    await this.page.waitForSelector('[role="option"]', { state: 'hidden', timeout: 5000 }).catch(() => {
-      // Dropdown might close immediately, which is fine
-    });
+    await this.page
+      .waitForSelector('[role="option"]', { state: "hidden", timeout: 5000 })
+      .catch(() => {
+        // Dropdown might close immediately, which is fine
+      });
 
     // Additional wait for schema loading to start
     await this.page.waitForTimeout(500);
@@ -338,11 +348,7 @@ export class TestHelpers {
   /**
    * Retry a function with delay
    */
-  async retry<T>(
-    fn: () => Promise<T>,
-    retries = 3,
-    delay = 1000
-  ): Promise<T> {
+  async retry<T>(fn: () => Promise<T>, retries = 3, delay = 1000): Promise<T> {
     let lastError: Error | undefined;
 
     for (let i = 0; i < retries; i++) {
@@ -364,7 +370,7 @@ export class TestHelpers {
  * SQL queries for testing
  */
 export const TEST_QUERIES = {
-  simple: 'SELECT * FROM users LIMIT 10;',
+  simple: "SELECT * FROM users LIMIT 10;",
   join: `
     SELECT
       u.name,

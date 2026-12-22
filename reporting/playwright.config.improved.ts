@@ -1,5 +1,4 @@
-import { defineConfig, devices } from '@playwright/test';
-import path from 'path';
+import { defineConfig, devices } from "@playwright/test";
 
 /**
  * IMPROVED Playwright Configuration
@@ -9,7 +8,7 @@ import path from 'path';
  * - Better debugging (more detailed failure information)
  */
 export default defineConfig({
-  testDir: './e2e',
+  testDir: "./e2e",
 
   /* Run tests in files in parallel */
   fullyParallel: true,
@@ -25,25 +24,25 @@ export default defineConfig({
 
   /* Reporter to use - multiple reporters for better feedback */
   reporter: [
-    ['html', { open: 'never', outputFolder: 'playwright-report' }],
-    ['list', { printSteps: true }],
-    ['json', { outputFile: 'test-results/test-results.json' }],
-    ['junit', { outputFile: 'test-results/junit.xml' }],
+    ["html", { open: "never", outputFolder: "playwright-report" }],
+    ["list", { printSteps: true }],
+    ["json", { outputFile: "test-results/test-results.json" }],
+    ["junit", { outputFile: "test-results/junit.xml" }],
   ],
 
   /* Shared settings for all projects */
   use: {
     /* Base URL to use in actions like `await page.goto('/')`. */
-    baseURL: 'http://localhost:4050',
+    baseURL: "http://localhost:4050",
 
     /* Collect trace on failure for debugging */
-    trace: 'retain-on-failure',
+    trace: "retain-on-failure",
 
     /* Screenshot on failure */
-    screenshot: 'only-on-failure',
+    screenshot: "only-on-failure",
 
     /* Video recording for failures */
-    video: 'retain-on-failure',
+    video: "retain-on-failure",
 
     /* Reduce default timeouts for faster failure detection */
     actionTimeout: 10000, // 10s for actions (click, fill, etc.)
@@ -55,8 +54,8 @@ export default defineConfig({
     /* Wait for network idle after actions */
     launchOptions: {
       args: [
-        '--disable-web-security', // Only for local testing
-        '--disable-features=IsolateOrigins,site-per-process',
+        "--disable-web-security", // Only for local testing
+        "--disable-features=IsolateOrigins,site-per-process",
       ],
     },
   },
@@ -72,9 +71,9 @@ export default defineConfig({
   /* Configure projects for major browsers */
   projects: [
     {
-      name: 'chromium',
+      name: "chromium",
       use: {
-        ...devices['Desktop Chrome'],
+        ...devices["Desktop Chrome"],
         // Chrome-specific settings
         viewport: { width: 1280, height: 720 },
         contextOptions: {
@@ -103,8 +102,8 @@ export default defineConfig({
 
   /* Run your local dev server before starting the tests */
   webServer: {
-    command: 'npm run dev',
-    url: 'http://localhost:4050',
+    command: "npm run dev",
+    url: "http://localhost:4050",
     reuseExistingServer: !process.env.CI,
     timeout: 120 * 1000, // 2 minutes to start
   },

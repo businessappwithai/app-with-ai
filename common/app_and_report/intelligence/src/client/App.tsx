@@ -1,7 +1,17 @@
 import { CopilotChat, CopilotKitProvider, useRenderTool } from "@copilotkit/react-core/v2";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { z } from "zod";
-import { BASE, decide, type Decision, type Intent, loadSession, type Session, type SessionState, signIn, signOut } from "./api";
+import {
+  BASE,
+  decide,
+  type Decision,
+  type Intent,
+  loadSession,
+  type Session,
+  type SessionState,
+  signIn,
+  signOut,
+} from "./api";
 import { useWorkspace, Workspace, WorkspaceProvider } from "./Workspace";
 
 const OPEN_TOOLS = ["open_record", "open_page", "open_report"] as const;
@@ -15,20 +25,31 @@ const LABELS: Record<string, string> = {
   run_report: "Running the report",
 };
 
-function parseResult(result: unknown): any {
-  if (typeof result !== "string") return result;
-  try {
-    return JSON.parse(result);
-  } catch {
-    return null;
+/** What the assistant's own tools answer, as far as these chips read it. */
+interface ToolResult {
+  available?: boolean;
+  opened?: Intent;
+  awaitingConfirmation?: boolean;
+  proposal?: { id: string; summary: string };
+}
+
+function parseResult(result: unknown): ToolResult | null {
+  let value = result;
+  if (typeof result === "string") {
+    try {
+      value = JSON.parse(result);
+    } catch {
+      return null;
+    }
   }
+  return value !== null && typeof value === "object" ? (value as ToolResult) : null;
 }
 
 /** The chip a completed "open" tool leaves in the conversation. Opens the page once, then offers it again. */
 function OpenedChip({ result }: { result: unknown }) {
   const workspace = useWorkspace();
   const parsed = parseResult(result);
-  const intent: Intent | null = parsed?.available === true ? parsed.opened : null;
+  const intent: Intent | null = parsed?.available === true ? (parsed.opened ?? null) : null;
   const done = useRef(false);
 
   useEffect(() => {
@@ -49,7 +70,9 @@ function OpenedChip({ result }: { result: unknown }) {
 /** A change the assistant proposes. It runs only when this card's Confirm is pressed. */
 function ProposalCard({ result }: { result: unknown }) {
   const parsed = parseResult(result);
-  const proposal: { id: string; summary: string } | null = parsed?.awaitingConfirmation ? parsed.proposal : null;
+  const proposal: { id: string; summary: string } | null = parsed?.awaitingConfirmation
+    ? (parsed.proposal ?? null)
+    : null;
   const [outcome, setOutcome] = useState<Decision | null>(null);
   const [busy, setBusy] = useState(false);
   if (!proposal) return <div className="aw-chip aw-chip-refused">Not available to you</div>;
@@ -71,7 +94,12 @@ function ProposalCard({ result }: { result: unknown }) {
           <button type="button" disabled={busy} onClick={() => void press("confirm")}>
             Confirm
           </button>
-          <button type="button" className="aw-secondary" disabled={busy} onClick={() => void press("decline")}>
+          <button
+            type="button"
+            className="aw-secondary"
+            disabled={busy}
+            onClick={() => void press("decline")}
+          >
             Decline
           </button>
         </div>
@@ -82,38 +110,43 @@ function ProposalCard({ result }: { result: unknown }) {
 
 const PROPOSAL_TOOLS = ["propose_move", "propose_update"] as const;
 
+/** One proposal tool's card. One component per tool, so each calls its hook exactly once. */
+function ProposalToolRenderer({ name }: { name: (typeof PROPOSAL_TOOLS)[number] }) {
+  useRenderTool(
+    {
+      name,
+      parameters: z.object({ title: z.string().optional() }).passthrough(),
+      render: (props) =>
+        props.status === "complete" ? (
+          <ProposalCard result={props.result} />
+        ) : (
+          <div className="aw-chip">Preparing a change…</div>
+        ),
+    },
+    []
+  );
+  return null;
+}
+
+/** One navigation tool's chip. */
+function OpenToolRenderer({ name }: { name: (typeof OPEN_TOOLS)[number] }) {
+  useRenderTool(
+    {
+      name,
+      parameters: z.object({ title: z.string().optional() }).passthrough(),
+      render: (props) =>
+        props.status === "complete" ? (
+          <OpenedChip result={props.result} />
+        ) : (
+          <div className="aw-chip">Opening {props.parameters?.title ?? "…"}</div>
+        ),
+    },
+    []
+  );
+  return null;
+}
+
 function ToolRenderers() {
-  for (const name of PROPOSAL_TOOLS) {
-    useRenderTool(
-      {
-        name,
-        parameters: z.object({ title: z.string().optional() }).passthrough(),
-        render: (props) =>
-          props.status === "complete" ? (
-            <ProposalCard result={props.result} />
-          ) : (
-            <div className="aw-chip">Preparing a change…</div>
-          ),
-      },
-      []
-    );
-  }
-  for (const name of OPEN_TOOLS) {
-    // The list is fixed, so the hooks run in the same order on every render.
-    useRenderTool(
-      {
-        name,
-        parameters: z.object({ title: z.string().optional() }).passthrough(),
-        render: (props) =>
-          props.status === "complete" ? (
-            <OpenedChip result={props.result} />
-          ) : (
-            <div className="aw-chip">Opening {props.parameters?.title ?? "…"}</div>
-          ),
-      },
-      []
-    );
-  }
   useRenderTool(
     {
       name: "*",
@@ -126,7 +159,16 @@ function ToolRenderers() {
     },
     []
   );
-  return null;
+  return (
+    <>
+      {PROPOSAL_TOOLS.map((name) => (
+        <ProposalToolRenderer key={name} name={name} />
+      ))}
+      {OPEN_TOOLS.map((name) => (
+        <OpenToolRenderer key={name} name={name} />
+      ))}
+    </>
+  );
 }
 
 function SignIn({ onDone }: { onDone: () => void }) {
@@ -146,7 +188,9 @@ function SignIn({ onDone }: { onDone: () => void }) {
     <main className="gate">
       <form className="card" onSubmit={submit}>
         <h1>Sign in</h1>
-        <p className="muted">Use your application account. What you can reach here is what that account can reach.</p>
+        <p className="muted">
+          Use your application account. What you can reach here is what that account can reach.
+        </p>
         <label>
           E-mail
           <input name="email" type="email" autoComplete="username" required />

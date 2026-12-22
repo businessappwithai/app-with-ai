@@ -19,6 +19,7 @@ import { CopilotKit } from "@copilotkit/react-core";
 import { copilotRuntimeUrl, onCopilotError } from "@/lib/copilot/runtime-url";
 import { CREATE_JOB_ACTION, createJobByName } from "@/lib/jobs/create-job-client";
 import { CopilotSidebar } from "@copilotkit/react-ui";
+import type { JobPage } from "@/lib/services/jobs";
 import { useCopilotAction, useCopilotReadable } from "@copilotkit/react-core";
 import "@copilotkit/react-ui/styles.css";
 
@@ -64,17 +65,17 @@ function QueueManagementContent() {
     refetch,
   } = useQuery({
     queryKey: ["job-definitions"],
-    queryFn: async () => {
+    queryFn: async (): Promise<JobPage["items"]> => {
       const res = await fetch("/api/jobs?pageSize=50");
       if (!res.ok) throw new Error(`HTTP ${res.status}: Failed to load jobs`);
-      const data = await res.json();
-      return data.data?.items || [];
+      const data = (await res.json()) as { data?: JobPage };
+      return data.data?.items ?? [];
     },
     refetchInterval: 30000,
   });
 
-  const activeJobs = jobs.filter((j: any) => j.is_active && !j.is_deleted);
-  const scheduledJobs = activeJobs.filter((j: any) => j.schedule_cron);
+  const activeJobs = jobs.filter((j) => j.is_active);
+  const scheduledJobs = activeJobs.filter((j) => j.schedule_cron);
 
   useCopilotReadable({
     description: "Registered Trigger.dev task types available in this application",
@@ -83,7 +84,7 @@ function QueueManagementContent() {
 
   useCopilotReadable({
     description: "Active scheduled job definitions",
-    value: scheduledJobs.map((j: any) => ({
+    value: scheduledJobs.map((j) => ({
       id: j.id,
       name: j.name,
       type: j.job_type,
@@ -232,7 +233,7 @@ function QueueManagementContent() {
               </div>
             ) : (
               <div className="space-y-2">
-                {scheduledJobs.map((job: any) => (
+                {scheduledJobs.map((job) => (
                   <div
                     key={job.id}
                     className="flex items-center justify-between p-3 border rounded-lg"
@@ -268,7 +269,7 @@ function QueueManagementContent() {
             </CardHeader>
             <CardContent>
               <div className="space-y-2">
-                {activeJobs.map((job: any) => (
+                {activeJobs.map((job) => (
                   <div
                     key={job.id}
                     className="flex items-center justify-between p-3 border rounded-lg"

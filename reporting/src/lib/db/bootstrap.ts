@@ -471,6 +471,26 @@ export async function bootstrapSchema(db: Kysely<Database>): Promise<void> {
       created_at VARCHAR(255) DEFAULT CURRENT_TIMESTAMP
     )`,
 
+    // One row per question asked through the intelligent-UI pipeline: what was asked, the SQL
+    // it became, which entities that SQL names and whether the asker may read them, and how the
+    // run ended. The pipeline wrote to this table for as long as it existed, but the table did
+    // not, and the writes were never executed, so nothing was recorded.
+    sql`CREATE TABLE IF NOT EXISTS nl_query_history (
+      id VARCHAR(255) PRIMARY KEY,
+      data_source_id VARCHAR(255) NOT NULL,
+      user_id VARCHAR(255) NOT NULL,
+      natural_language_query TEXT NOT NULL,
+      generated_sql TEXT NOT NULL,
+      parsed_entities TEXT NOT NULL,
+      access_check_result VARCHAR(20) NOT NULL,
+      access_check_details TEXT NOT NULL,
+      execution_result TEXT,
+      execution_time_ms INT,
+      error_message TEXT,
+      created_at VARCHAR(255) DEFAULT CURRENT_TIMESTAMP
+    )`,
+    sql`CREATE INDEX IF NOT EXISTS idx_nl_query_history_user ON nl_query_history (user_id, created_at)`,
+
     sql`CREATE TABLE IF NOT EXISTS metadata_entity_header (
       id VARCHAR(255) PRIMARY KEY,
       data_source_id VARCHAR(255) NOT NULL,
@@ -884,7 +904,10 @@ export async function bootstrapSchema(db: Kysely<Database>): Promise<void> {
     try {
       await table.execute(db);
     } catch (err) {
-      getLogger("db").event("db.bootstrap.degraded", { what: "Table create warning", detail: [(err as Error).message?.slice(0, 120)] });
+      getLogger("db").event("db.bootstrap.degraded", {
+        what: "Table create warning",
+        detail: [(err as Error).message?.slice(0, 120)],
+      });
     }
   }
 
@@ -892,7 +915,10 @@ export async function bootstrapSchema(db: Kysely<Database>): Promise<void> {
     try {
       await alter.execute(db);
     } catch (err) {
-      getLogger("db").event("db.bootstrap.degraded", { what: "Alter warning", detail: [(err as Error).message?.slice(0, 120)] });
+      getLogger("db").event("db.bootstrap.degraded", {
+        what: "Alter warning",
+        detail: [(err as Error).message?.slice(0, 120)],
+      });
     }
   }
 
@@ -901,7 +927,10 @@ export async function bootstrapSchema(db: Kysely<Database>): Promise<void> {
     try {
       await idx.execute(db);
     } catch (err) {
-      getLogger("db").event("db.bootstrap.degraded", { what: "Index create warning", detail: [(err as Error).message?.slice(0, 120)] });
+      getLogger("db").event("db.bootstrap.degraded", {
+        what: "Index create warning",
+        detail: [(err as Error).message?.slice(0, 120)],
+      });
     }
   }
 
@@ -924,7 +953,10 @@ export async function bootstrapSchema(db: Kysely<Database>): Promise<void> {
       ON ds_entity_permissions (data_source_id, ds_role_id, entity_name, entity_schema)
       NULLS NOT DISTINCT`.execute(db);
   } catch (err) {
-    getLogger("db").event("db.bootstrap.degraded", { what: "Ds_entity_permissions unique index warning", detail: [(err as Error).message?.slice(0, 160)] });
+    getLogger("db").event("db.bootstrap.degraded", {
+      what: "Ds_entity_permissions unique index warning",
+      detail: [(err as Error).message?.slice(0, 160)],
+    });
   }
 
   /*
@@ -946,7 +978,10 @@ export async function bootstrapSchema(db: Kysely<Database>): Promise<void> {
     try {
       await stmt.execute(db);
     } catch (err) {
-      getLogger("db").event("db.bootstrap.degraded", { what: "Email_templates column warning", detail: [(err as Error).message?.slice(0, 120)] });
+      getLogger("db").event("db.bootstrap.degraded", {
+        what: "Email_templates column warning",
+        detail: [(err as Error).message?.slice(0, 120)],
+      });
     }
   }
 
@@ -989,7 +1024,10 @@ export async function bootstrapSchema(db: Kysely<Database>): Promise<void> {
     .onConflict((oc) => oc.column("id").doUpdateSet({ permissions: ADMIN_PERMISSIONS }))
     .execute()
     .catch((err) => {
-      getLogger("db").event("db.bootstrap.degraded", { what: "Admin role upsert warning", detail: [(err as Error).message?.slice(0, 120)] });
+      getLogger("db").event("db.bootstrap.degraded", {
+        what: "Admin role upsert warning",
+        detail: [(err as Error).message?.slice(0, 120)],
+      });
     });
 
   const userCount = await db
@@ -1014,7 +1052,10 @@ export async function bootstrapSchema(db: Kysely<Database>): Promise<void> {
       })
       .execute()
       .catch((err) => {
-        getLogger("db").event("db.bootstrap.degraded", { what: "Admin user insert warning", detail: [(err as Error).message?.slice(0, 120)] });
+        getLogger("db").event("db.bootstrap.degraded", {
+          what: "Admin user insert warning",
+          detail: [(err as Error).message?.slice(0, 120)],
+        });
       });
 
     await db
@@ -1022,7 +1063,10 @@ export async function bootstrapSchema(db: Kysely<Database>): Promise<void> {
       .values({ user_id: ADMIN_ID, role_id: adminRoleId, assigned_at: now })
       .execute()
       .catch((err) => {
-        getLogger("db").event("db.bootstrap.degraded", { what: "Admin user_roles insert warning", detail: [(err as Error).message?.slice(0, 120)] });
+        getLogger("db").event("db.bootstrap.degraded", {
+          what: "Admin user_roles insert warning",
+          detail: [(err as Error).message?.slice(0, 120)],
+        });
       });
 
     getLogger("db").event("db.bootstrap.trace", { what: "Admin created: admin@admin.com" });
@@ -1043,7 +1087,10 @@ export async function bootstrapSchema(db: Kysely<Database>): Promise<void> {
     .onConflict((oc) => oc.column("id").doUpdateSet({ permissions: nlQueryPermissions }))
     .execute()
     .catch((err) => {
-      getLogger("db").event("db.bootstrap.degraded", { what: "Nlquery role insert warning", detail: [(err as Error).message?.slice(0, 120)] });
+      getLogger("db").event("db.bootstrap.degraded", {
+        what: "Nlquery role insert warning",
+        detail: [(err as Error).message?.slice(0, 120)],
+      });
     });
 
   /*
@@ -1080,7 +1127,10 @@ export async function bootstrapSchema(db: Kysely<Database>): Promise<void> {
       .onConflict((oc) => oc.column("id").doNothing())
       .execute()
       .catch((err) => {
-        getLogger("db").event("db.bootstrap.degraded", { what: "Nlquery user insert warning", detail: [(err as Error).message?.slice(0, 120)] });
+        getLogger("db").event("db.bootstrap.degraded", {
+          what: "Nlquery user insert warning",
+          detail: [(err as Error).message?.slice(0, 120)],
+        });
       });
   }
 
@@ -1090,10 +1140,15 @@ export async function bootstrapSchema(db: Kysely<Database>): Promise<void> {
     .onConflict((oc) => oc.columns(["user_id", "role_id"]).doNothing())
     .execute()
     .catch((err) => {
-      getLogger("db").event("db.bootstrap.degraded", { what: "Nlquery user_roles insert warning", detail: [(err as Error).message?.slice(0, 120)] });
+      getLogger("db").event("db.bootstrap.degraded", {
+        what: "Nlquery user_roles insert warning",
+        detail: [(err as Error).message?.slice(0, 120)],
+      });
     });
 
-  getLogger("db").event("db.bootstrap.trace", { what: "NL Query user ensured: nlquery@nlquery.com" });
+  getLogger("db").event("db.bootstrap.trace", {
+    what: "NL Query user ensured: nlquery@nlquery.com",
+  });
 
   // ── Credentials into Better Auth ──────────────────────────────────────────
   //
@@ -1142,12 +1197,17 @@ export async function bootstrapSchema(db: Kysely<Database>): Promise<void> {
       .onConflict((oc) => oc.column("id").doNothing())
       .execute()
       .catch((err) => {
-        getLogger("db").event("db.bootstrap.degraded", { what: "Credential migration warning", detail: [(err as Error).message?.slice(0, 120)] });
+        getLogger("db").event("db.bootstrap.degraded", {
+          what: "Credential migration warning",
+          detail: [(err as Error).message?.slice(0, 120)],
+        });
       });
   }
 
   if (usersNeedingCredential.length > 0) {
-    getLogger("db").event("db.bootstrap.trace", { what: `Migrated ${usersNeedingCredential.length} credential(s) into Better Auth` });
+    getLogger("db").event("db.bootstrap.trace", {
+      what: `Migrated ${usersNeedingCredential.length} credential(s) into Better Auth`,
+    });
   }
 
   getLogger("db").event("db.bootstrap.trace", { what: "Seeding help articles..." });

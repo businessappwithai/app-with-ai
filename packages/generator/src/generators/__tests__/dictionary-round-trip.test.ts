@@ -13,9 +13,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
-import {
-  readApplicationDirectives,
-} from "../../../../../common/language/dictionary-directives";
+import { readApplicationDirectives } from "../../../../../common/language/dictionary-directives";
 import type { Entity, Relationship } from "../../../../core/src/types/entity.types";
 import {
   applyDictionaryBlock,
@@ -42,29 +40,36 @@ const FIELD_TARGETS = [
   "is_field_only",
   "is_active",
 ];
-const MANAGED = new Set(["id", "version", "created_by", "updated_by", "created_at", "updated_at", "deleted_at", "is_active"]);
+const MANAGED = new Set([
+  "id",
+  "version",
+  "created_by",
+  "updated_by",
+  "created_at",
+  "updated_at",
+  "deleted_at",
+  "is_active",
+]);
 
 function derive(source: string) {
   const parsed = new MermaidParser().parse(source);
-  const context: any = new DictionaryGenerator({ randomizeFieldOrder: false }).generateDictionaryContext(
+  const context = new DictionaryGenerator({ randomizeFieldOrder: false }).generateDictionaryContext(
     parsed.entities as Entity[],
     parsed.relationships as Relationship[]
   );
-  const tables = new Map<string, string>(
-    context.sysTables.map((t: any) => [t._tempId, t.table_name])
-  );
+  const tables = new Map<string, string>(context.sysTables.map((t) => [t._tempId, t.table_name]));
   const ownTab = new Map<string, string>(
-    context.sysTabs.filter((t: any) => t.tab_level === 0).map((t: any) => [t._tableRef, t._tempId])
+    context.sysTabs.filter((t) => t.tab_level === 0).map((t) => [t._tableRef, t._tempId])
   );
   const application = readApplicationDirectives(source);
 
   const snapshot: DictionarySnapshot = {
-    columns: context.sysColumns.map((column: any) => ({
+    columns: context.sysColumns.map((column) => ({
       table: tables.get(column._tableRef) as string,
       column: column.column_name,
       columnRow: column,
       fieldRow: context.sysFields.find(
-        (f: any) => f._columnRef === column._tempId && f._tabRef === ownTab.get(column._tableRef)
+        (f) => f._columnRef === column._tempId && f._tabRef === ownTab.get(column._tableRef)
       ),
     })),
     tabs: (parsed.entities as Entity[])
@@ -116,7 +121,8 @@ describe("the model sync writes the dictionary back as EML", () => {
   });
 
   it("the field-properties module is one reading: the backend's copy is byte-identical", () => {
-    const copy = "packages/generator/templates/tanstack-start-nestjs/backend/src/common/field-properties.ts";
+    const copy =
+      "packages/generator/templates/tanstack-start-nestjs/backend/src/common/field-properties.ts";
     expect(readFileSync(join(ROOT, copy), "utf8")).toBe(
       readFileSync(join(ROOT, "common/language/field-properties.ts"), "utf8")
     );
@@ -142,7 +148,12 @@ describe("the model sync writes the dictionary back as EML", () => {
       text
         .split("\n")
         .filter((line) => !/^\s*%%(tab|role|config)\b/.test(line))
-        .filter((line) => !/^\s*%%field\s+\S+\s+(default|min|max|length|updatable|obscure|encrypted|lines|width|grid|sort|heading|labelless|active):/.test(line))
+        .filter(
+          (line) =>
+            !/^\s*%%field\s+\S+\s+(default|min|max|length|updatable|obscure|encrypted|lines|width|grid|sort|heading|labelless|active):/.test(
+              line
+            )
+        )
         .filter((line) => !line.startsWith("%% ---- "))
         .filter((line) => line.trim() !== "");
     expect(untouched(rewritten)).toEqual(untouched(source));
@@ -150,7 +161,9 @@ describe("the model sync writes the dictionary back as EML", () => {
 
   it("carries an administrator's change into the next generation", () => {
     const changed: DictionarySnapshot = structuredClone(before.snapshot);
-    const fee = changed.columns.find((c) => c.table === "bus_invoice_line" && c.column === "unit_price");
+    const fee = changed.columns.find(
+      (c) => c.table === "bus_invoice_line" && c.column === "unit_price"
+    );
     expect(fee).toBeDefined();
     if (fee) fee.columnRow = { ...fee.columnRow, value_max: "100000", default_value: "250" };
     changed.config.CHAT_ONLY_MODE = "true";
@@ -158,7 +171,11 @@ describe("the model sync writes the dictionary back as EML", () => {
     const unitPrice = next.snapshot.columns.find(
       (c) => c.table === "bus_invoice_line" && c.column === "unit_price"
     );
-    expect(unitPrice?.columnRow).toMatchObject({ value_max: "100000", default_value: "250", value_min: "0" });
+    expect(unitPrice?.columnRow).toMatchObject({
+      value_max: "100000",
+      default_value: "250",
+      value_min: "0",
+    });
     expect(next.snapshot.config.CHAT_ONLY_MODE).toBe("true");
   });
 });

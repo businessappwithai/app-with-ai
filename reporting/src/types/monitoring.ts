@@ -1,5 +1,3 @@
-import type { ColumnDefinition } from "./database";
-
 export type ThresholdOperator = "gt" | "gte" | "lt" | "lte" | "eq" | "neq" | "between";
 export type ThresholdStatus = "PASS" | "BREACH" | "ESCALATE" | "NO_DATA" | "ERROR";
 export type AlertChannel = "email" | "in_app" | "webhook";

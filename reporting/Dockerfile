@@ -4,7 +4,7 @@
 # ==========================================
 
 # Build stage - Pure Bun
-FROM oven/bun:1.4.4 AS builder
+FROM oven/bun:1.5.0 AS builder
 
 WORKDIR /app
 
@@ -26,7 +26,7 @@ RUN bun install --frozen-lockfile && bun pm cache rm
 RUN bun run build
 
 # Production stage - Runtime only
-FROM oven/bun:1.4.4-slim
+FROM oven/bun:1.5.0-slim
 
 WORKDIR /app
 

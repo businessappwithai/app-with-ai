@@ -37,7 +37,7 @@ export interface ParsedSqlEntity {
  * 3. Row filters (role-based)
  */
 export async function validateQueryAccess(
-  manager: User,
+  manager: Pick<User, "id">,
   sql: string,
   dataSourceId: string
 ): Promise<QueryAccessValidation> {
@@ -181,7 +181,10 @@ export async function getAccessibleEntities(
     const entities = await getUserAccessibleEntities(userId, dataSourceId);
     return entities.map((e) => e.entity_name);
   } catch (error) {
-    getLogger("auth").event("auth.check.failed", { what: "Failed to get accessible entities", err: error });
+    getLogger("auth").event("auth.check.failed", {
+      what: "Failed to get accessible entities",
+      err: error,
+    });
     return [];
   }
 }
@@ -208,7 +211,10 @@ export async function getColumnRestrictions(
 
     return JSON.parse(tableEntity.column_restrictions);
   } catch (error) {
-    getLogger("auth").event("auth.check.failed", { what: "Failed to get column restrictions", err: error });
+    getLogger("auth").event("auth.check.failed", {
+      what: "Failed to get column restrictions",
+      err: error,
+    });
     return undefined;
   }
 }

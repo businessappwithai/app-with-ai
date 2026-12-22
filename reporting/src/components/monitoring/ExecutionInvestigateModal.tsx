@@ -7,7 +7,6 @@ import {
   Clock,
   Code2,
   Database,
-  Loader2,
   MailCheck,
   MailX,
   Search,

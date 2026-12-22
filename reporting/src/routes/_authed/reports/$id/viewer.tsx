@@ -6,7 +6,6 @@ import { toast } from "sonner";
 import { Breadcrumb } from "@/components/layout/breadcrumb";
 import { RecordViewDialog } from "@/components/nl-query/RecordViewDialog";
 import { DataTable } from "@/components/reporting/data-table";
-import { FilterBar } from "@/components/reporting/filter-bar";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";

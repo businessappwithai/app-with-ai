@@ -40,7 +40,9 @@ export async function signIn(page: Page, email = ADMIN_EMAIL, password = PASSWOR
     await page.waitForLoadState("networkidle");
     await page.locator('input[type="email"]').fill(email);
     await page.locator('input[type="password"]').fill(password);
-    const answer = page.waitForResponse((r) => r.url().includes("/sign-in/email"), { timeout: 60_000 });
+    const answer = page.waitForResponse((r) => r.url().includes("/sign-in/email"), {
+      timeout: 60_000,
+    });
     await page.locator('button[type="submit"]').first().click();
     if ((await answer).status() === 429) {
       await page.waitForTimeout(61_000);
@@ -52,10 +54,22 @@ export async function signIn(page: Page, email = ADMIN_EMAIL, password = PASSWOR
   throw new Error(`could not sign in as ${email}: rate limited three times`);
 }
 
+/** A record as the API answers it: its columns by name, with the two every table carries. */
+export type ApiRecord = Record<string, unknown> & { id: string; version: number };
+
+/** Each call names the body the route answers; nothing checks it at run time. */
 export interface Api {
-  get<T = any>(path: string): Promise<{ status: number; data: T }>;
-  patch<T = any>(path: string, body: unknown, headers?: Record<string, string>): Promise<{ status: number; data: T }>;
-  post<T = any>(path: string, body: unknown, headers?: Record<string, string>): Promise<{ status: number; data: T }>;
+  get<T = unknown>(path: string): Promise<{ status: number; data: T }>;
+  patch<T = unknown>(
+    path: string,
+    body: unknown,
+    headers?: Record<string, string>
+  ): Promise<{ status: number; data: T }>;
+  post<T = unknown>(
+    path: string,
+    body: unknown,
+    headers?: Record<string, string>
+  ): Promise<{ status: number; data: T }>;
   context: APIRequestContext;
 }
 
@@ -71,29 +85,33 @@ export async function apiAs(email = ADMIN_EMAIL, password = PASSWORD): Promise<A
     signed = await context.post("/api/auth/sign-in/email", { data: { email, password } });
   }
   expect(signed.status(), `sign-in as ${email}`).toBe(200);
-  const wrap = async (response: Awaited<ReturnType<APIRequestContext["get"]>>) => {
+  const wrap = async <T>(response: Awaited<ReturnType<APIRequestContext["get"]>>) => {
     const text = await response.text();
-    let data: any = text;
+    let data: unknown = text;
     try {
       data = JSON.parse(text);
     } catch {
       /* not JSON */
     }
-    return { status: response.status(), data };
+    return { status: response.status(), data: data as T };
   };
   return {
     context,
-    get: async (path) => wrap(await context.get(`/api${path}`)),
-    patch: async (path, body, headers) =>
-      wrap(await context.patch(`/api${path}`, { data: body, headers })),
-    post: async (path, body, headers) =>
-      wrap(await context.post(`/api${path}`, { data: body, headers })),
+    get: async <T>(path: string) => wrap<T>(await context.get(`/api${path}`)),
+    patch: async <T>(path: string, body: unknown, headers?: Record<string, string>) =>
+      wrap<T>(await context.patch(`/api${path}`, { data: body, headers })),
+    post: async <T>(path: string, body: unknown, headers?: Record<string, string>) =>
+      wrap<T>(await context.post(`/api${path}`, { data: body, headers })),
   };
 }
 
 /** Rows of a list answer, whatever its envelope. */
-export function rowsOf(data: any): Array<Record<string, any>> {
-  return Array.isArray(data) ? data : (data?.data ?? []);
+export function rowsOf<T extends object = ApiRecord>(data: unknown): T[] {
+  if (Array.isArray(data)) return data as T[];
+  if (data && typeof data === "object" && "data" in data && Array.isArray(data.data)) {
+    return data.data as T[];
+  }
+  return [];
 }
 
 /**
@@ -110,7 +128,9 @@ export function watchErrors(page: Page): () => string[] {
     // the client falls back to the HTTP API. Every other 5xx is a failure.
     if (response.status() === 503 && new URL(response.url()).pathname === "/api/v1/shape") return;
     if (response.url().includes("/api/") && response.status() >= 500) {
-      problems.push(`${response.status()} ${response.request().method()} ${new URL(response.url()).pathname}`);
+      problems.push(
+        `${response.status()} ${response.request().method()} ${new URL(response.url()).pathname}`
+      );
     }
   });
   return () => problems;

@@ -124,7 +124,7 @@ because the Rust port replaced only the backend. The screenshots below are paire
 
 | # | Severity | Applies to | Finding |
 |---|---|---|---|
-| 1 | High | both | `bun run start` (`bun dist/server/server.js`) serves the SSR HTML but **404s every `/assets/*.js`**, so the page never hydrates and **Sign In does nothing**. `bun server-static-wrapper.mjs` works, and was used for everything here. |
+| 1 | High (fixed) | both | `bun run start` used to run `bun dist/server/server.js`, which serves the SSR HTML but **404s every `/assets/*.js`**, so the page never hydrated and **Sign In did nothing**. `start` now runs `bun server-static-wrapper.mjs`, which serves the build's files and was used for everything here. |
 | 2 | Medium | TanStack only | CSV export formats `DATE` columns with JS `Date.toString()` (see above). |
 | 3 | Medium | both | The `/reports` list has a TTFB of 1.1–1.2 s on both editions, 10–50× every other page, so the cost is in SSR rather than the backend. |
 | 4 | Medium (env) | both | 15–17 console errors on Reports, Charts, SQL editor and Data sources: CopilotKit agent runs fail (`onRunFailed`) because no Mastra server is running here. They come from the environment and appear identically on both. |

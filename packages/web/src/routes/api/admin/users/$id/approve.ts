@@ -32,10 +32,10 @@ export const Route = createFileRoute("/api/admin/users/$id/approve")({
           const currentUser = await db
             .selectFrom("auth_users")
             .selectAll()
-            .where("id", "=", (session as any).userId)
+            .where("id", "=", session.userId)
             .executeTakeFirst();
 
-          if (!currentUser || (currentUser as any).role !== "admin") {
+          if (!currentUser || currentUser.role !== "admin") {
             return new Response(JSON.stringify({ error: "Forbidden" }), {
               status: 403,
               headers: { "Content-Type": "application/json" },
@@ -56,14 +56,21 @@ export const Route = createFileRoute("/api/admin/users/$id/approve")({
             .where("id", "=", userId)
             .executeTakeFirst();
 
+          if (!user) {
+            return new Response(JSON.stringify({ error: "User not found" }), {
+              status: 404,
+              headers: { "Content-Type": "application/json" },
+            });
+          }
+
           return new Response(
             JSON.stringify({
               user: {
-                id: (user as any).id,
-                email: (user as any).email,
-                name: (user as any).name,
-                status: (user as any).status,
-                role: (user as any).role,
+                id: user.id,
+                email: user.email,
+                name: user.name,
+                status: user.status,
+                role: user.role,
               },
             }),
             {

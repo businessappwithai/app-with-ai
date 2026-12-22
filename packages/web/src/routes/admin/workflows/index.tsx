@@ -1,6 +1,6 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
 import { AlertCircle, CheckCircle2Icon, Clock, RefreshCwIcon, RotateCwIcon } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { requestContext } from "@/lib/request-context";
 
 interface WorkflowRun {
@@ -54,7 +54,7 @@ function WorkflowMonitorPage() {
   const [steps, setSteps] = useState<WorkflowStep[]>([]);
   const [activeTab, setActiveTab] = useState<"overview" | "steps" | "logs">("overview");
 
-  const fetchWorkflows = async () => {
+  const fetchWorkflows = useCallback(async () => {
     setLoading(true);
     try {
       const params = new URLSearchParams();
@@ -71,7 +71,11 @@ function WorkflowMonitorPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [filter]);
+
+  useEffect(() => {
+    fetchWorkflows();
+  }, [fetchWorkflows]);
 
   const fetchWorkflowSteps = async (workflowId: string) => {
     try {
@@ -86,10 +90,6 @@ function WorkflowMonitorPage() {
   };
 
   useEffect(() => {
-    fetchWorkflows();
-  }, [filter]);
-
-  useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key === "r") {
         e.preventDefault();
@@ -98,7 +98,7 @@ function WorkflowMonitorPage() {
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, []);
+  }, [fetchWorkflows]);
 
   const handleSelectWorkflow = (workflow: WorkflowRun) => {
     setSelectedWorkflow(workflow);

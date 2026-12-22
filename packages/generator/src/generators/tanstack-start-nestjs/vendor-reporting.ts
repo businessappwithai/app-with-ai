@@ -43,13 +43,13 @@ const ROOT_FILES = new Set([
   "tailwind.config.ts",
   "trigger.config.ts",
   "tsconfig.json",
-  "tsconfig.migrations.json",
   "tsconfig.seeds.json",
   "vite.config.ts",
 ]);
 
 /** Inside those directories: no dependencies, build output, tests or screenshots. */
-const SKIP = /(^|\/)(node_modules|dist|\.git|__tests__|test-results)(\/|$)|\.(test|spec)\.tsx?$|\.png$/;
+const SKIP =
+  /(^|\/)(node_modules|dist|\.git|__tests__|test-results)(\/|$)|\.(test|spec)\.tsx?$|\.png$/;
 
 async function exists(target: string): Promise<boolean> {
   try {
@@ -92,7 +92,11 @@ export async function writeReportingPlatform(outputDir: string, source: string):
   let copied = 0;
   for (const entry of await fs.readdir(source, { withFileTypes: true })) {
     if (entry.isDirectory() && DIRECTORIES.has(entry.name)) {
-      copied += await copyTree(path.join(source, entry.name), path.join(destination, entry.name), entry.name);
+      copied += await copyTree(
+        path.join(source, entry.name),
+        path.join(destination, entry.name),
+        entry.name
+      );
     } else if (entry.isFile() && ROOT_FILES.has(entry.name)) {
       await fs.copyFile(path.join(source, entry.name), path.join(destination, entry.name));
       copied++;

@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
  * Tremor inputs are `rounded-tremor-default`, carry `shadow-tremor-input`, and
  * focus by stepping the border to `brand-subtle` with a 2px `brand-muted` ring.
  */
-export interface InputProps extends React.InputHTMLAttributes<HTMLInputElement> {}
+export type InputProps = React.InputHTMLAttributes<HTMLInputElement>;
 
 const Input = React.forwardRef<HTMLInputElement, InputProps>(
   ({ className, type, ...props }, ref) => {

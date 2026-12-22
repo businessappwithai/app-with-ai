@@ -38,9 +38,9 @@ and a real browser (Chromium, Playwright). Two ways of running it, the same scri
 
 ## Limits
 
-- **Bun 1.4.6 is not published** (npm's latest is 1.4.5, no 1.4.6 tag). Every Dockerfile pins `oven/bun:1.4.6`; for the Docker run
-  the `1.4.5` images were retagged locally as `1.4.6`, with a CA layer for this sandbox's proxy. The full-stack bundle was built
-  with Bun 1.4.4; `--check` passes locally, which proves only that the file matches what this Bun builds.
+- **Bun 1.5.0** is the pin, and it is published: every Dockerfile pins `oven/bun:1.5.0`, and the Docker run needs only a CA
+  layer for this sandbox's proxy. The full-stack bundle is built on Bun 1.5.0 on linux-x64, where CI builds it, so its `--check`
+  here is the same comparison CI makes.
 - The Docker run used `overlay2` after `vfs` ran out of disk, and the model shim listened on all interfaces for the containers.
 - The model is Claude Code behind an OpenAI-style shim: a real model, but not the local Qwen the product defaults to.
 - Not covered: the Buzz relay (threads and memory are in memory here), the WebSocket sidebar updates, a second replica, `chat` against a

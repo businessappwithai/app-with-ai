@@ -10,7 +10,6 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { queryHistoryCollection } from "@/lib/tanstack-db/collections";
-import type { QueryHistory } from "@/lib/tanstack-db/collections";
 
 export interface QueryHistoryEntry {
   id: string;
@@ -78,7 +77,7 @@ export function useQueryHistory(): UseQueryHistoryReturn {
 
     try {
       setIsSyncing(true);
-      await queryHistoryCollection.insert(newEntry as any);
+      await queryHistoryCollection.insert(newEntry);
     } finally {
       setIsSyncing(false);
     }

@@ -647,7 +647,6 @@ export async function seed(db: Kysely<any>): Promise<void> {
     };
   }> = [];
 
-  let {{camelCase name}}ColumnSeqNo = 10;
   {{#each attributes}}
   {{!-- Skip system columns — is_active, created_by, created_at, updated_by, updated_at are
         added deterministically by the system fields block below, regardless of what the model
@@ -710,7 +709,8 @@ export async function seed(db: Kysely<any>): Promise<void> {
     is_encrypted: false,
     is_allow_logging: true,
     is_allow_copy: {{#if (eq name ../primaryKey)}}false{{else}}true{{/if}},
-    seq_no: {{camelCase ../name}}ColumnSeqNo,
+    {{!-- Each column is pushed just above, so the count so far is its place: 10, 20, 30… --}}
+    seq_no: {{camelCase ../name}}Columns.length * 10,
     {{!-- `%%field <E>.<c> default: | min: | max: | length: | updatable:` —
           the column's own properties, over anything derived above. --}}
     ...columnProperties({{camelCase ../name}}_{{camelCase name}}_props),
@@ -721,7 +721,6 @@ export async function seed(db: Kysely<any>): Promise<void> {
     created_at: now,
     updated_at: now,
   }).execute();
-  {{camelCase ../name}}ColumnSeqNo += 10;
   {{/unless}}
   {{/each}}
 
@@ -770,9 +769,9 @@ export async function seed(db: Kysely<any>): Promise<void> {
    * column order describes — the parity with the browser build that the note
    * on GRID_NOISE is about.
    */
-  // System group id — declared before the branch so both paths can reference it
-  // when inserting the system fields (is_active, created_by/at, updated_by/at).
-  let {{camelCase name}}SystemGroupId: string;
+  // System group id — made before the branch so both paths insert the group under it and
+  // place the system fields (is_active, created_by/at, updated_by/at) in it.
+  const {{camelCase name}}SystemGroupId = uuidv4();
   {{#if formGroups}}
   /*
    * The model's `%%section` groups — headed sections of two-column rows, in the
@@ -824,7 +823,6 @@ export async function seed(db: Kysely<any>): Promise<void> {
     }).execute();
   }
   {{/each}}
-  {{camelCase name}}SystemGroupId = uuidv4();
   await db.insertInto('sys_field_group').values({
     sys_field_group_id: {{camelCase name}}SystemGroupId,
     sys_tab_id: {{camelCase name}}TabId,
@@ -843,7 +841,6 @@ export async function seed(db: Kysely<any>): Promise<void> {
     updated_at: now,
   }).execute();
   {{else}}
-  {{camelCase name}}SystemGroupId = uuidv4();
   await db.insertInto('sys_field_group').values([
     {
       sys_field_group_id: uuidv4(),

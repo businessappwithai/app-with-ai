@@ -61,7 +61,8 @@ class ZenEngineSingleton {
         ZenEngineSingleton.initialized = true;
       } catch (error) {
         throw new Error(
-          `ENGINE_COMPILATION_ERROR: Failed to initialize ZenEngine: ${error instanceof Error ? error.message : String(error)}`
+          `ENGINE_COMPILATION_ERROR: Failed to initialize ZenEngine: ${error instanceof Error ? error.message : String(error)}`,
+          { cause: error }
         );
       }
     }

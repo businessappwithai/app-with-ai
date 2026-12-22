@@ -1,4 +1,10 @@
+import type { Selectable } from "kysely";
 import { getDb } from "@/lib/db/config";
+import type {
+  AdkIntentsTable,
+  MonitoringExecutionsTable,
+  MonitoringRulesTable,
+} from "@/lib/db/kysely-db";
 
 function isoNow(): string {
   return new Date().toISOString().slice(0, 19).replace("T", " ");
@@ -20,83 +26,11 @@ import type { ADKIntent } from "@/types/adk";
 // Type helpers for raw DB rows (LONGTEXT JSON columns stored as strings)
 // ---------------------------------------------------------------------------
 
-interface RawMonitoringRuleRow {
-  id: string;
-  name: string;
-  description: string | null;
-  report_definition_id: string;
-  job_definition_id: string | null;
-  data_source_id: string;
-  created_by: string;
-  metric_column: string;
-  threshold_operator: string;
-  threshold_value: string | number;
-  threshold_upper_bound: string | number | null;
-  escalation_threshold_pct: string | number;
-  cron_expression: string;
-  timezone: string;
-  trigger_schedule_id: string | null;
-  alert_channels: string; // JSON
-  alert_recipients: string; // JSON
-  webhook_url: string | null;
-  notify_on_pass: number | boolean;
-  notify_on_no_data: number | boolean;
-  rbac_snapshot: string; // JSON
-  rbac_snapshot_version: number;
-  is_active: number | boolean;
-  is_paused: number | boolean;
-  pause_reason: string | null;
-  original_nl_request: string | null;
-  adk_intent_id: string | null;
-  last_executed_at: string | null;
-  last_execution_status: string | null;
-  last_metric_value: string | number | null;
-  consecutive_breaches: number;
-  total_executions: number;
-  total_alerts_sent: number;
-  created_at: string;
-  updated_at: string;
-}
+type RawMonitoringRuleRow = Selectable<MonitoringRulesTable>;
 
-interface RawExecutionRow {
-  id: string;
-  monitoring_rule_id: string;
-  job_execution_id: string | null;
-  executed_at: string;
-  execution_ms: number | null;
-  rows_returned: number | null;
-  sql_executed: string | null;
-  metric_value: string | number | null;
-  previous_metric_value: string | number | null;
-  delta_pct: string | number | null;
-  evaluation_status: string;
-  evaluation_detail: string | null;
-  alert_dispatched: number | boolean;
-  alert_channels_used: string | null; // JSON
-  alert_recipients_sent: string | null; // JSON
-  alert_sent_at: string | null;
-  error_message: string | null;
-  error_phase: string | null;
-  created_at: string;
-}
+type RawExecutionRow = Selectable<MonitoringExecutionsTable>;
 
-interface RawAdkIntentRow {
-  id: string;
-  user_id: string;
-  session_id: string | null;
-  raw_nl_request: string;
-  request_source: string;
-  intent_type: string;
-  confidence: string | number | null;
-  adk_intent_json: string; // JSON
-  pipeline_status: string;
-  report_definition_id: string | null;
-  monitoring_rule_id: string | null;
-  error_message: string | null;
-  classification_ms: number | null;
-  total_pipeline_ms: number | null;
-  created_at: string;
-}
+type RawAdkIntentRow = Selectable<AdkIntentsTable>;
 
 // ---------------------------------------------------------------------------
 // Deserialization helpers
@@ -203,7 +137,7 @@ export async function createMonitoringRule(
   const id = crypto.randomUUID();
   const now = isoNow();
 
-  await (db as any)
+  await db
     .insertInto("monitoring_rules")
     .values({
       id,
@@ -253,14 +187,14 @@ export async function createMonitoringRule(
 
 export async function getMonitoringRule(id: string): Promise<MonitoringRule | null> {
   const db = getDb();
-  const row = await (db as any)
+  const row = await db
     .selectFrom("monitoring_rules")
     .selectAll()
     .where("id", "=", id)
     .executeTakeFirst();
 
   if (!row) return null;
-  return deserializeRule(row as RawMonitoringRuleRow);
+  return deserializeRule(row);
 }
 
 export async function listMonitoringRules(
@@ -272,17 +206,17 @@ export async function listMonitoringRules(
   const db = getDb();
   const offset = (page - 1) * pageSize;
 
-  let baseQuery = (db as any).selectFrom("monitoring_rules").where("is_active", "=", true);
+  let baseQuery = db.selectFrom("monitoring_rules").where("is_active", "=", true);
 
   if (!isAdmin) {
     baseQuery = baseQuery.where("created_by", "=", userId);
   }
 
   const countResult = await baseQuery
-    .select((eb: any) => eb.fn.countAll().as("count"))
+    .select((eb) => eb.fn.countAll().as("count"))
     .executeTakeFirst();
 
-  const total = Number((countResult as any)?.count ?? 0);
+  const total = Number(countResult?.count ?? 0);
 
   const rows = await baseQuery
     .selectAll()
@@ -315,7 +249,7 @@ export async function updateMonitoringRule(
     }
   }
 
-  await (db as any).updateTable("monitoring_rules").set(serialized).where("id", "=", id).execute();
+  await db.updateTable("monitoring_rules").set(serialized).where("id", "=", id).execute();
 
   return getMonitoringRule(id);
 }
@@ -324,13 +258,13 @@ export async function deleteMonitoringRule(id: string): Promise<boolean> {
   const db = getDb();
 
   // Soft delete by deactivating the rule
-  const result = await (db as any)
+  const result = await db
     .updateTable("monitoring_rules")
     .set({ is_active: false, updated_at: isoNow() })
     .where("id", "=", id)
-    .execute();
+    .executeTakeFirst();
 
-  return ((result as any)?.numChangedRows ?? (result as any)?.numUpdatedRows ?? 0) > 0;
+  return Number(result.numUpdatedRows) > 0;
 }
 
 export async function pauseMonitoringRule(
@@ -340,7 +274,7 @@ export async function pauseMonitoringRule(
   const db = getDb();
   const now = isoNow();
 
-  await (db as any)
+  await db
     .updateTable("monitoring_rules")
     .set({
       is_paused: true,
@@ -357,7 +291,7 @@ export async function resumeMonitoringRule(id: string): Promise<MonitoringRule |
   const db = getDb();
   const now = isoNow();
 
-  await (db as any)
+  await db
     .updateTable("monitoring_rules")
     .set({
       is_paused: false,
@@ -381,7 +315,7 @@ export async function recordExecution(
   const id = crypto.randomUUID();
   const now = isoNow();
 
-  await (db as any)
+  await db
     .insertInto("monitoring_executions")
     .values({
       id,
@@ -410,7 +344,7 @@ export async function recordExecution(
     })
     .execute();
 
-  const created = await (db as any)
+  const created = await db
     .selectFrom("monitoring_executions")
     .selectAll()
     .where("id", "=", id)
@@ -431,15 +365,15 @@ export async function getExecutionHistory(
   const db = getDb();
   const offset = (page - 1) * pageSize;
 
-  const countResult = await (db as any)
+  const countResult = await db
     .selectFrom("monitoring_executions")
     .where("monitoring_rule_id", "=", ruleId)
-    .select((eb: any) => eb.fn.countAll().as("count"))
+    .select((eb) => eb.fn.countAll().as("count"))
     .executeTakeFirst();
 
-  const total = Number((countResult as any)?.count ?? 0);
+  const total = Number(countResult?.count ?? 0);
 
-  const rows = await (db as any)
+  const rows = await db
     .selectFrom("monitoring_executions")
     .selectAll()
     .where("monitoring_rule_id", "=", ruleId)
@@ -456,7 +390,7 @@ export async function getExecutionHistory(
 export async function getLastExecution(ruleId: string): Promise<MonitoringExecution | null> {
   const db = getDb();
 
-  const row = await (db as any)
+  const row = await db
     .selectFrom("monitoring_executions")
     .selectAll()
     .where("monitoring_rule_id", "=", ruleId)
@@ -482,7 +416,7 @@ export async function updateRuleAfterExecution(
   const now = isoNow();
 
   // Read current counters so we can increment atomically-ish
-  const current = await (db as any)
+  const current = await db
     .selectFrom("monitoring_rules")
     .select(["consecutive_breaches", "total_executions", "total_alerts_sent"])
     .where("id", "=", ruleId)
@@ -497,7 +431,7 @@ export async function updateRuleAfterExecution(
     ? (current.total_alerts_sent as number) + 1
     : (current.total_alerts_sent as number);
 
-  await (db as any)
+  await db
     .updateTable("monitoring_rules")
     .set({
       last_executed_at: now,
@@ -523,7 +457,7 @@ export async function storeADKIntent(
   const id = crypto.randomUUID();
   const now = isoNow();
 
-  await (db as any)
+  await db
     .insertInto("adk_intents")
     .values({
       id,
@@ -544,7 +478,7 @@ export async function storeADKIntent(
     })
     .execute();
 
-  const created = await (db as any)
+  const created = await db
     .selectFrom("adk_intents")
     .selectAll()
     .where("id", "=", id)
@@ -575,5 +509,5 @@ export async function updateADKIntent(
 
   if (Object.keys(serialized).length === 0) return;
 
-  await (db as any).updateTable("adk_intents").set(serialized).where("id", "=", id).execute();
+  await db.updateTable("adk_intents").set(serialized).where("id", "=", id).execute();
 }

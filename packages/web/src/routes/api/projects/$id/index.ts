@@ -1,4 +1,6 @@
+import type { ProjectsTable } from "@appwithai/core/config/db.types";
 import { createFileRoute } from "@tanstack/react-router";
+import type { Selectable } from "kysely";
 import { getCurrentUser } from "@/lib/auth-server";
 
 let _dbReady = false;
@@ -11,7 +13,7 @@ async function ensureDb() {
 }
 
 async function checkProjectAccess(
-  db: any,
+  db: ReturnType<(typeof import("@appwithai/core/services"))["getDatabase"]>,
   projectId: string,
   userId: string,
   requiredPermission?: "read_write"
@@ -99,7 +101,9 @@ export const EDITABLE_PROJECT_COLUMNS: Record<string, string> = {
  * `erdCode` is not included: it lives in `erd_versions` and each caller decides
  * whether the extra query is worth it.
  */
-export function toProjectResponse(row: Record<string, any>): Record<string, unknown> {
+export function toProjectResponse(
+  row: Partial<Selectable<ProjectsTable>>
+): Record<string, unknown> {
   return {
     id: row.id,
     name: row.name,
@@ -193,7 +197,7 @@ export const Route = createFileRoute("/api/projects/$id/")({
             .executeTakeFirst();
           const project = {
             gitCommit: gitState?.model_commit ?? null,
-            ...toProjectResponse(dbProject as Record<string, any>),
+            ...toProjectResponse(dbProject),
             erdCode: gitState?.model_code ?? currentVersion?.mermaid_code ?? "",
           };
 
@@ -263,7 +267,7 @@ export const Route = createFileRoute("/api/projects/$id/")({
             .where("id", "=", id)
             .executeTakeFirst();
 
-          const project = dbProject ? toProjectResponse(dbProject as Record<string, any>) : null;
+          const project = dbProject ? toProjectResponse(dbProject) : null;
 
           return new Response(JSON.stringify({ project }), {
             status: 200,

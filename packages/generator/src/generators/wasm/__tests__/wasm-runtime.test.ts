@@ -331,10 +331,7 @@ describe("the generated application", () => {
 
 describe("the model bundle", () => {
   const parsed = parseModel(MODEL);
-  const { model, schema } = buildModelBundle(parsed, settings) as {
-    model: Record<string, any>;
-    schema: string;
-  };
+  const { model, schema } = buildModelBundle(parsed, settings);
 
   it("emits a table per entity with the managed columns", () => {
     expect(schema).toContain("CREATE TABLE IF NOT EXISTS bus_order (");
@@ -369,13 +366,13 @@ describe("the model bundle", () => {
     // marker, skipped its own, and ran the wrong database behind the right
     // model — with no error anywhere.
     const other = parseModel(MODEL.replace("Order {", "Invoice {").replace(/Order/g, "Invoice"));
-    const otherBundle = buildModelBundle(other, settings) as { model: Record<string, any> };
+    const otherBundle = buildModelBundle(other, settings);
     expect(model.project.dataKey).toMatch(/^test-app-[a-z0-9]+$/);
     expect(otherBundle.model.project.dataKey).not.toBe(model.project.dataKey);
   });
 
   it("reattaches to the same database when the same model is regenerated", () => {
-    const again = buildModelBundle(parseModel(MODEL), settings) as { model: Record<string, any> };
+    const again = buildModelBundle(parseModel(MODEL), settings);
     expect(again.model.project.dataKey).toBe(model.project.dataKey);
   });
 

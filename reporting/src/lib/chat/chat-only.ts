@@ -96,7 +96,7 @@ export async function chatOnlyRedirect(request: Request): Promise<string | null>
   // itself will say so — and anything else is a fault that must not pass for nobody
   // being signed in, which would switch chat-only mode off for everyone without a word.
   const { getSessionFromHeaders, SessionUnavailableError } = await import("@/lib/auth/session");
-  let session: Awaited<ReturnType<typeof getSessionFromHeaders>> = null;
+  let session: Awaited<ReturnType<typeof getSessionFromHeaders>>;
   try {
     session = await getSessionFromHeaders(request.headers);
   } catch (error) {
@@ -105,7 +105,11 @@ export async function chatOnlyRedirect(request: Request): Promise<string | null>
   }
   const roles = session?.user.roles ?? [];
   const permissions = session?.user.permissions ?? [];
-  const embed = await verifyStatement(secret, cookieValue(request.headers.get("cookie"), "chat_embed"), "embed");
+  const embed = await verifyStatement(
+    secret,
+    cookieValue(request.headers.get("cookie"), "chat_embed"),
+    "embed"
+  );
 
   const verdict = decideChatOnly({
     chatOnly: true,

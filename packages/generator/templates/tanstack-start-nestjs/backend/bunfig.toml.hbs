@@ -1,2 +1,11 @@
 [alias]
 "@/*" = "dist/src/*"
+
+# `bun lint`, the linter built into Bun 1.5. Formatting is `bun fmt`, which reads
+# .prettierrc beside this file.
+[lint]
+ignorePatterns = ["dist/**"]
+
+[lint.rules]
+# Handlers and the dynamic bus service pass records whose shape is the model's.
+"@typescript-eslint/no-explicit-any" = "off"

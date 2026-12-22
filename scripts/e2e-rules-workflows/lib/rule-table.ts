@@ -36,7 +36,7 @@ export interface TableRuleScenario {
   tryIt: Array<{ sample: Record<string, unknown>; expect: TryItAnswer; message?: string }>;
 }
 
-async function clickCell(page: Page, graph: RuleGraph, row: number, col: number, x: number) {
+async function clickCell(graph: RuleGraph, row: number, col: number, x: number) {
   await graph.editor
     .locator("tbody tr")
     .nth(row)
@@ -58,7 +58,7 @@ export async function setCondition(
 ) {
   const [tab, op, ...rest] = spec.split(":");
   const value = rest.join(":");
-  await clickCell(page, graph, row, col, 22);
+  await clickCell(graph, row, col, 22);
   const popover = page.locator(".op-dropdown-popover:not(.ant-popover-hidden)").last();
   // A column the model types (a status, say) offers only its own kind, with no tab bar.
   const tabButton = popover.locator(".op-type-btn", { hasText: new RegExp(`^${tab}$`) });
@@ -67,7 +67,7 @@ export async function setCondition(
   await operator.dispatchEvent("click");
   await page.waitForTimeout(300);
   if (!value) return;
-  await clickCell(page, graph, row, col, 90);
+  await clickCell(graph, row, col, 90);
   if (value === "true" || value === "false") {
     // A boolean's value is a pick between two words, not a text box.
     const option = page.getByText(value, { exact: true }).last();
@@ -122,7 +122,7 @@ async function openOutputFieldDialog(page: Page, graph: RuleGraph) {
  */
 async function focusCellEditor(page: Page, graph: RuleGraph, row: number, col: number) {
   for (let attempt = 0; attempt < 5; attempt++) {
-    await clickCell(page, graph, row, col, 90);
+    await clickCell(graph, row, col, 90);
     await page.waitForTimeout(300);
     const inEditor = await page.evaluate(() => {
       const active = document.activeElement;
@@ -157,10 +157,10 @@ export async function setAnswer(
 ) {
   const choice = page.getByText(answer, { exact: true }).last();
   for (let attempt = 0; attempt < 3; attempt++) {
-    await clickCell(page, graph, row, col, 90);
+    await clickCell(graph, row, col, 90);
     if (await choice.isVisible().catch(() => false)) break;
     await page.keyboard.press("Escape");
-    await clickCell(page, graph, row, col, 22);
+    await clickCell(graph, row, col, 22);
   }
   await choice.click();
 }

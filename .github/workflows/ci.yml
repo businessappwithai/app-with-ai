@@ -28,7 +28,7 @@ permissions:
 # forward is a deliberate step: bump it, run the four build scripts, and commit
 # the bundles they rewrite in the same change.
 env:
-  BUN_VERSION: "1.4.5"
+  BUN_VERSION: "1.5.0"
 
 # A newer push makes an in-flight run redundant, except on main, where each
 # commit's result is worth keeping.
@@ -73,6 +73,9 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
+        with:
+          # The format check compares against main, so it needs main's history.
+          fetch-depth: 0
 
       - uses: oven-sh/setup-bun@v2
         with:
@@ -84,11 +87,31 @@ jobs:
       - name: Type-check
         run: bun run type-check
 
+      # `bun lint`, the linter built into Bun 1.5, with the rules and ignores in
+      # bunfig.toml. An error fails the job, and so does a warning count above the
+      # ceiling in the `lint` script, which only ever moves down.
+      - name: Lint
+        run: bun run lint
+
+      # `bun fmt` with the house style in bunfig.toml (100 columns, double quotes,
+      # semicolons, ES5 trailing commas). Held on the files a change touches rather
+      # than on the whole tree, so style converges without one commit that rewrites
+      # every file at once.
+      - name: Formatting of the code this change touches
+        run: |
+          git fetch --no-tags origin main
+          bun run format:check
+
       # common/language/** has its own tsconfig, which the root type-check does not
       # read. Unchecked, it went red when the flowchart parser moved into
       # packages/editors and nothing noticed.
       - name: Type-check the language package
         run: bun run type-check:language
+
+      # The E2E and QA scripts are four projects of their own (scripts/*/tsconfig.json);
+      # the root check does not reach them, and one imported a module that had moved.
+      - name: Type-check the E2E and QA scripts
+        run: bun run type-check:scripts
 
       - name: Unit tests
         run: bun run test

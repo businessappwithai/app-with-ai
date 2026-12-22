@@ -80,8 +80,10 @@ export function referenceIdToAttributeType(refId: number): EntityAttribute["type
 /**
  * Business entity with bus_ prefix applied
  */
-export interface BusEntity extends Omit<Entity, "tableName"> {
+export interface BusEntity extends Omit<Entity, "tableName" | "attributes"> {
   tableName: string; // Will have bus_ prefix
+  /** The model's attributes with their physical column, label and reference (entityToBusEntity). */
+  attributes: BusEntityAttribute[];
   originalName: string; // Original entity name from ERD
   displayName: string; // Human-readable name
   /** The entity whose window holds this one's tab — itself, or its `parent:`. */
@@ -145,9 +147,7 @@ export function entityToBusEntity(entity: Entity, declared?: Map<string, string>
   // Strip any user-declared attributes whose names match system-managed columns;
   // the migration adds those columns unconditionally, so a declaration would
   // produce a duplicate column in CREATE TABLE.
-  const userAttributes = entity.attributes.filter(
-    (attr) => !SYSTEM_COLUMN_NAMES.has(attr.name)
-  );
+  const userAttributes = entity.attributes.filter((attr) => !SYSTEM_COLUMN_NAMES.has(attr.name));
 
   return {
     ...entity,

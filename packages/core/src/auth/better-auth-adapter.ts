@@ -2,134 +2,144 @@
  * Better Auth database adapter using Kysely
  */
 
-import type { Kysely } from "kysely";
+import type { Insertable, Kysely, Selectable, Updateable } from "kysely";
+import type {
+  AuthAccountsTable,
+  AuthSessionsTable,
+  AuthUsersTable,
+  AuthVerificationTokensTable,
+  Database,
+} from "../config/db.types.js";
 
-interface AuthUser {
+type AuthUser = Selectable<AuthUsersTable>;
+type AuthSession = Selectable<AuthSessionsTable>;
+type AuthAccount = Selectable<AuthAccountsTable>;
+type AuthVerificationToken = Selectable<AuthVerificationTokensTable>;
+
+/** What a sign-up hands the adapter: the identity, never the timestamps or the flags. */
+export interface NewAuthUser {
   id: string;
   email: string;
   name?: string | null;
   image?: string | null;
-  emailVerified: boolean;
-  createdAt: Date;
-  updatedAt: Date;
 }
 
-interface AuthSession {
+export interface NewAuthSession {
   id: string;
   userId: string;
   token: string;
-  expiresAt: Date;
-  createdAt: Date;
-  updatedAt: Date;
+  /** A Date from the auth library, or the ISO text the column stores. */
+  expiresAt: Date | string;
+}
+
+/** The timestamp columns are `varchar(64)`: they hold ISO 8601 text. */
+function timestamp(value: Date | string = new Date()): string {
+  return typeof value === "string" ? value : value.toISOString();
 }
 
 /**
  * Create a Kysely adapter for Better Auth
  */
-export function createKyselyAdapter(db: Kysely<any>): any {
+export function createKyselyAdapter(db: Kysely<Database>) {
   return {
     // User operations
-    createUser: async (user: any) => {
-      const newUser = await db
+    createUser: async (user: NewAuthUser): Promise<AuthUser | undefined> => {
+      const now = timestamp();
+      return await db
         .insertInto("auth_users")
         .values({
           id: user.id,
           email: user.email,
-          name: user.name,
-          image: user.image,
+          name: user.name ?? null,
+          image: user.image ?? null,
           emailVerified: false,
-          createdAt: new Date(),
-          updatedAt: new Date(),
+          createdAt: now,
+          updatedAt: now,
         })
         .returningAll()
         .executeTakeFirst();
-      return newUser as AuthUser;
     },
 
-    getUser: async (id: any) => {
-      const user = await db
-        .selectFrom("auth_users")
-        .selectAll()
-        .where("id", "=", id)
-        .executeTakeFirst();
-      return user as AuthUser | undefined;
+    getUser: async (id: string): Promise<AuthUser | undefined> => {
+      return await db.selectFrom("auth_users").selectAll().where("id", "=", id).executeTakeFirst();
     },
 
-    getUserByEmail: async (email: any) => {
-      const user = await db
+    getUserByEmail: async (email: string): Promise<AuthUser | undefined> => {
+      return await db
         .selectFrom("auth_users")
         .selectAll()
         .where("email", "=", email)
         .executeTakeFirst();
-      return user as AuthUser | undefined;
     },
 
-    updateUser: async (id: any, data: any) => {
-      const updated = await db
+    updateUser: async (
+      id: string,
+      data: Omit<Updateable<AuthUsersTable>, "id" | "createdAt" | "updatedAt">
+    ): Promise<AuthUser | undefined> => {
+      return await db
         .updateTable("auth_users")
-        .set({
-          ...data,
-          updatedAt: new Date(),
-        })
+        .set({ ...data, updatedAt: timestamp() })
         .where("id", "=", id)
         .returningAll()
         .executeTakeFirst();
-      return updated as AuthUser;
     },
 
-    deleteUser: async (id: any) => {
+    deleteUser: async (id: string): Promise<void> => {
       await db.deleteFrom("auth_users").where("id", "=", id).execute();
     },
 
     // Session operations
-    createSession: async (session: any) => {
-      const newSession = await db
+    createSession: async (session: NewAuthSession): Promise<AuthSession | undefined> => {
+      const now = timestamp();
+      return await db
         .insertInto("auth_sessions")
         .values({
           id: session.id,
           userId: session.userId,
           token: session.token,
-          expiresAt: session.expiresAt,
-          createdAt: new Date(),
-          updatedAt: new Date(),
+          expiresAt: timestamp(session.expiresAt),
+          createdAt: now,
+          updatedAt: now,
         })
         .returningAll()
         .executeTakeFirst();
-      return newSession as AuthSession;
     },
 
-    getSession: async (token: any) => {
-      const session = await db
+    getSession: async (token: string): Promise<AuthSession | undefined> => {
+      return await db
         .selectFrom("auth_sessions")
         .selectAll()
         .where("token", "=", token)
         .executeTakeFirst();
-      return session as AuthSession | undefined;
     },
 
-    updateSession: async (token: any, data: any) => {
-      const updated = await db
+    updateSession: async (
+      token: string,
+      data: { expiresAt?: Date | string }
+    ): Promise<AuthSession | undefined> => {
+      return await db
         .updateTable("auth_sessions")
         .set({
-          ...data,
-          updatedAt: new Date(),
+          ...(data.expiresAt === undefined ? {} : { expiresAt: timestamp(data.expiresAt) }),
+          updatedAt: timestamp(),
         })
         .where("token", "=", token)
         .returningAll()
         .executeTakeFirst();
-      return updated as AuthSession;
     },
 
-    deleteSession: async (token: any) => {
+    deleteSession: async (token: string): Promise<void> => {
       await db.deleteFrom("auth_sessions").where("token", "=", token).execute();
     },
 
     // Account operations (for OAuth)
-    createAccount: async (account: any) => {
+    createAccount: async (
+      account: Insertable<AuthAccountsTable>
+    ): Promise<AuthAccount | undefined> => {
       return await db.insertInto("auth_accounts").values(account).returningAll().executeTakeFirst();
     },
 
-    getAccount: async (userId: any, provider: any) => {
+    getAccount: async (userId: string, provider: string): Promise<AuthAccount | undefined> => {
       return await db
         .selectFrom("auth_accounts")
         .selectAll()
@@ -138,7 +148,7 @@ export function createKyselyAdapter(db: Kysely<any>): any {
         .executeTakeFirst();
     },
 
-    deleteAccount: async (userId: any, provider: any) => {
+    deleteAccount: async (userId: string, provider: string): Promise<void> => {
       await db
         .deleteFrom("auth_accounts")
         .where("userId", "=", userId)
@@ -147,7 +157,9 @@ export function createKyselyAdapter(db: Kysely<any>): any {
     },
 
     // Verification token operations
-    createVerificationToken: async (token: any) => {
+    createVerificationToken: async (
+      token: Insertable<AuthVerificationTokensTable>
+    ): Promise<AuthVerificationToken | undefined> => {
       return await db
         .insertInto("auth_verification_tokens")
         .values(token)
@@ -155,7 +167,7 @@ export function createKyselyAdapter(db: Kysely<any>): any {
         .executeTakeFirst();
     },
 
-    getVerificationToken: async (token: any) => {
+    getVerificationToken: async (token: string): Promise<AuthVerificationToken | undefined> => {
       return await db
         .selectFrom("auth_verification_tokens")
         .selectAll()
@@ -163,7 +175,7 @@ export function createKyselyAdapter(db: Kysely<any>): any {
         .executeTakeFirst();
     },
 
-    deleteVerificationToken: async (token: any) => {
+    deleteVerificationToken: async (token: string): Promise<void> => {
       await db.deleteFrom("auth_verification_tokens").where("token", "=", token).execute();
     },
   };

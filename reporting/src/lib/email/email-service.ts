@@ -162,7 +162,7 @@ export function escapeHtml(value: unknown): string {
  */
 export function renderTemplate(
   template: string,
-  variables: Record<string, any>,
+  variables: Record<string, unknown>,
   queryResults?: Record<string, unknown>[] | null,
   options: { html?: boolean } = {}
 ): string {
@@ -201,7 +201,8 @@ export function renderTemplate(
   const firstRow = queryResults && queryResults.length > 0 ? queryResults[0] : undefined;
   result = result.replace(/{{(\w+)}}/g, (whole, name: string) => {
     if (Object.prototype.hasOwnProperty.call(variables, name)) return out(variables[name]);
-    if (firstRow && Object.prototype.hasOwnProperty.call(firstRow, name)) return out(firstRow[name]);
+    if (firstRow && Object.prototype.hasOwnProperty.call(firstRow, name))
+      return out(firstRow[name]);
     return whole;
   });
 
@@ -230,8 +231,10 @@ export async function sendEmail(
   template: {
     subject: string;
     htmlBody: string;
+    /** A plain-text alternative, sent beside the HTML for clients that do not render it. */
+    textBody?: string;
   },
-  variables: Record<string, any>,
+  variables: Record<string, unknown>,
   queryResults?: Record<string, unknown>[] | null,
   attachments?: EmailAttachment[]
 ): Promise<{ success: boolean; error?: string; messageId?: string }> {
@@ -244,12 +247,17 @@ export async function sendEmail(
     // Render template with variables and query results
     const html = renderTemplate(template.htmlBody, variables, queryResults);
     const subject = renderTemplate(template.subject, variables, null, { html: false });
+    const text =
+      template.textBody === undefined
+        ? undefined
+        : renderTemplate(template.textBody, variables, null, { html: false });
 
     const mailOptions = {
       from,
       to: Array.isArray(to) ? to.join(", ") : to,
       subject,
       html,
+      text,
       attachments: attachments?.map((att) => ({
         filename: att.filename,
         path: att.path,
@@ -276,7 +284,7 @@ export async function sendEmail(
 export async function sendEmailWithTemplate(
   to: string | string[],
   templateName: keyof typeof builtInTemplates,
-  variables: Record<string, any>,
+  variables: Record<string, unknown>,
   queryResults?: Record<string, unknown>[] | null,
   attachments?: EmailAttachment[]
 ): Promise<{ success: boolean; error?: string; messageId?: string }> {

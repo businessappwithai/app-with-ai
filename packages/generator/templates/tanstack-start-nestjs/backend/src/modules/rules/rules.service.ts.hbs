@@ -856,7 +856,7 @@ export class RulesService {
       const match = String(mutation.matchedOn ?? '').match(/^([A-Za-z_]\w*)=(.+)$/);
       if (!match) continue;
       const db = options.db ?? this.db;
-      let rows: Array<Record<string, any>> = [];
+      let rows: Array<Record<string, any>>;
       try {
         rows = await db
           .selectFrom(table as any)
@@ -904,7 +904,7 @@ export class RulesService {
       results = await this.evaluate(entityName, data, operation, db);
     } catch (err: any) {
       if (options.throwOnError) {
-        throw new Error(`Could not evaluate business rules for ${entityName}: ${err?.message ?? err}`);
+        throw new Error(`Could not evaluate business rules for ${entityName}: ${err?.message ?? err}`, { cause: err });
       }
       this.log.event('rules.evaluation.failed', { entity: entityName, rule: null, err });
       return;
@@ -1055,6 +1055,7 @@ export class RulesService {
           if (options.throwOnError) {
             throw new Error(
               `Rule "${result.ruleName}" action "${action.type}" failed: ${err?.message ?? err}`,
+              { cause: err },
             );
           }
           this.log.event('rules.action.failed', {

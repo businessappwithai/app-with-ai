@@ -14,7 +14,7 @@ import {
   SagaFailure,
 } from "../../../../../templates/wasm/server/lib/sagas.js";
 
-const { PGlite } = (await import("@electric-sql/pglite")) as { PGlite: any };
+const { PGlite } = await import("@electric-sql/pglite");
 
 const pg = await PGlite.create();
 const db = new Database(pg);
@@ -40,8 +40,16 @@ const note = { name: "Note", tableName: "bus_note", attributes: [{ columnName: "
 
 /** A step that cannot fail and writes nothing: the browser skips a REST step. */
 const quiet = [{ nodeId: "A", type: "REST", props: {} }];
-const note1 = [{ nodeId: "A", type: "CreateEntity", props: { entity: "Note", fields: '{"body":"kept?"}' } }];
-const breaks = [{ nodeId: "B", type: "CreateEntity", props: { entity: "Note", fields: '{"no_such_column":"x"}' } }];
+const note1 = [
+  { nodeId: "A", type: "CreateEntity", props: { entity: "Note", fields: '{"body":"kept?"}' } },
+];
+const breaks = [
+  {
+    nodeId: "B",
+    type: "CreateEntity",
+    props: { entity: "Note", fields: '{"no_such_column":"x"}' },
+  },
+];
 
 const saga = (name: string, operation: string, steps: unknown[]) => ({
   name,
@@ -99,7 +107,9 @@ try {
   failure = { workflow: error.workflow, operation: error.operation, reason: error.reason };
   await recordFailedSaga(db, order, record, error, user);
 }
-const notes = (await db.query("SELECT body FROM bus_note ORDER BY body")) as Array<{ body: string }>;
+const notes = (await db.query("SELECT body FROM bus_note ORDER BY body")) as Array<{
+  body: string;
+}>;
 const failedRuns = (await db.query(
   "SELECT workflow_name, status, detail FROM sys_workflow_runs WHERE status = 'failed'"
 )) as Array<{ workflow_name: string; status: string; detail: { operation?: string } | string }>;

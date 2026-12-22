@@ -63,5 +63,5 @@ export async function requireUser(
     return { response: json({ error: "Unauthorized" }, 401) };
   }
 
-  return { user: { id: user.id, role: (user as { role?: string | null }).role ?? null } };
+  return { user: { id: user.id, role: user.role ?? null } };
 }

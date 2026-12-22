@@ -23,7 +23,10 @@ import {
   tryCreate,
   updateRule,
   admin,
+  errorOf,
   type Rec,
+  type RuleRow,
+  type StoredRecord,
 } from "./api";
 import { columnsOf, machineOf, statesOf } from "./columns";
 import {
@@ -40,14 +43,14 @@ import type { ApiResponse } from "./app";
 
 /** The reasons a refusal gives, from the `errors` list or the message. */
 export function reasonsOf(response: ApiResponse): string[] {
-  const body = response.data ?? {};
+  const body = errorOf(response);
   if (Array.isArray(body.errors)) return body.errors.map(String);
   return [String(body.message ?? "")];
 }
 
 /** The machine-readable code of an error answer. */
 export const codeOf = (response: ApiResponse): string | undefined =>
-  response.data?.details?.code ?? response.data?.code;
+  errorOf(response).details?.code ?? errorOf(response).code;
 
 function expectRefused(response: ApiResponse, reason: string): void {
   expect(response.status, explain(response)).toBe(400);
@@ -64,8 +67,7 @@ function expectAccepted(response: ApiResponse): void {
  * (409 REFERENCE_VIOLATION) was still accepted by the rule under test.
  */
 function expectDeletePassedRule(response: ApiResponse): void {
-  const refusedByReference =
-    response.status === 409 && codeOf(response) === "REFERENCE_VIOLATION";
+  const refusedByReference = response.status === 409 && codeOf(response) === "REFERENCE_VIOLATION";
   expect(response.ok || refusedByReference, explain(response)).toBe(true);
 }
 
@@ -178,7 +180,7 @@ export async function runRuleScenario(s: RuleScenario): Promise<void> {
           },
         ]),
       });
-      let record: Rec;
+      let record: StoredRecord;
       if (operation === "CREATE") {
         record = await createRecord(s.table, flagged);
       } else {
@@ -236,7 +238,7 @@ export async function runRuleScenario(s: RuleScenario): Promise<void> {
       const id = await refuse("CREATE");
       const revisedMarker = `${marker}-v2`;
       expectRefused(await tryCreate(s.table, flagged), reason);
-      const before = await admin().get(`/rules/${id}`);
+      const before = await admin().get<RuleRow>(`/rules/${id}`);
       const revised = await updateRule(id, {
         jdmContent: collectTable([
           {
@@ -247,7 +249,7 @@ export async function runRuleScenario(s: RuleScenario): Promise<void> {
         ]),
       });
       expectAccepted(revised);
-      const after = await admin().get(`/rules/${id}`);
+      const after = await admin().get<RuleRow>(`/rules/${id}`);
       expect(Number(after.data.version)).toBe(Number(before.data.version) + 1);
       expectAccepted(await tryCreate(s.table, flagged));
       expectRefused(await tryCreate(s.table, { [column]: revisedMarker }), `${reason} (revised)`);

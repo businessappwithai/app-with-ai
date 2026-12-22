@@ -53,7 +53,24 @@ export const isSafeName = (value: unknown): value is string =>
 export const isSafeId = (value: unknown): value is string =>
   typeof value === "string" && SAFE_ID.test(value);
 
-async function readJson(response: Response): Promise<any> {
+/** A JSON object an API answered with. Its values are read, never trusted. */
+export type JsonObject = Record<string, unknown>;
+
+/** The value when it is a JSON object, else an empty one. */
+export const asObject = (value: unknown): JsonObject =>
+  value !== null && typeof value === "object" && !Array.isArray(value) ? (value as JsonObject) : {};
+
+/** A list answer's rows: the array itself, or the `data` of an envelope; each row an object. */
+const rowsOf = (body: unknown): JsonObject[] => {
+  const list = Array.isArray(body) ? body : asObject(body).data;
+  return Array.isArray(list) ? list.map(asObject) : [];
+};
+
+/** A refusal's reason: the first of these that is text. */
+const messageOf = (...candidates: unknown[]): string | undefined =>
+  candidates.find((candidate): candidate is string => typeof candidate === "string");
+
+async function readJson(response: Response): Promise<unknown> {
   const text = await response.text();
   if (!text) return null;
   try {
@@ -88,7 +105,7 @@ export class AppClient {
     private readonly cookie: string
   ) {}
 
-  private async call(path: string, init: RequestInit = {}): Promise<any> {
+  private async call(path: string, init: RequestInit = {}): Promise<unknown> {
     const response = await fetch(`${this.config.appApiUrl}/api${path}`, {
       ...init,
       headers: {
@@ -102,88 +119,103 @@ export class AppClient {
     });
     const body = await readJson(response);
     if (!response.ok) {
-      const message = body?.message ?? body?.error ?? response.statusText;
-      throw new ProductError(response.status, typeof message === "string" ? message : "Refused");
+      const answer = asObject(body);
+      const message = messageOf(answer.message, answer.error) ?? response.statusText;
+      throw new ProductError(response.status, message);
     }
     return body;
   }
 
   async me(): Promise<Person | null> {
     try {
-      const body = await this.call("/me");
-      const user = body?.data;
-      if (!user?.email) return null;
-      const permissions = await this.call("/me/permissions").catch(() => null);
-      const roles: string[] = Array.isArray(user.sysRoles)
+      const user = asObject(asObject(await this.call("/me")).data);
+      if (!user.email) return null;
+      const permissions = asObject(await this.call("/me/permissions").catch(() => null));
+      const granted = asObject(permissions.access).roles;
+      const roles: unknown[] = Array.isArray(user.sysRoles)
         ? user.sysRoles
-        : permissions?.access?.roles ?? [];
+        : Array.isArray(granted)
+          ? granted
+          : [];
       return {
         email: String(user.email).toLowerCase(),
         name: String(user.name ?? user.email),
         roles: roles.map(String),
-        isMaster: user.isMaster === true || permissions?.isMaster === true,
+        isMaster: user.isMaster === true || permissions.isMaster === true,
       };
     } catch (error) {
-      if (error instanceof ProductError && (error.status === 401 || error.status === 403)) return null;
+      if (error instanceof ProductError && (error.status === 401 || error.status === 403))
+        return null;
       throw error;
     }
   }
 
   async switches(): Promise<ChatSwitches> {
-    const info = await this.call("/sys/app-info");
+    const info = asObject(await this.call("/sys/app-info"));
     return {
       // An application generated before the switches existed has neither key;
       // the container being deployed is then the whole decision.
-      enabled: info?.chatEnabled !== false,
-      chatOnly: info?.chatOnlyMode === true,
-      appName: String(info?.name ?? "Application"),
+      enabled: info.chatEnabled !== false,
+      chatOnly: info.chatOnlyMode === true,
+      appName: String(info.name ?? "Application"),
     };
   }
 
   /** The business entities this person may read. The application scopes the list. */
   async entities(): Promise<EntityInfo[]> {
-    const body = await this.call("/sys/tables?prefix=bus_&limit=500");
-    const rows: any[] = Array.isArray(body) ? body : (body?.data ?? []);
-    return rows
-      .filter((row) => isSafeName(row?.table_name))
-      .map((row) => ({
-        table: row.table_name as string,
-        label: String(row.name ?? row.table_name),
-        description: String(row.description ?? ""),
-      }));
+    const rows = rowsOf(await this.call("/sys/tables?prefix=bus_&limit=500"));
+    return rows.flatMap((row) => {
+      const table = row.table_name;
+      if (!isSafeName(table)) return [];
+      return [
+        {
+          table,
+          label: String(row.name ?? table),
+          description: String(row.description ?? ""),
+        },
+      ];
+    });
   }
 
   async adminPages(): Promise<AdminPage[]> {
-    const body = await this.call("/me/permissions");
-    const windows: any[] = body?.windows ?? [];
-    return windows
-      .filter((w) => w?.category === "admin" && typeof w.route === "string" && w.route.startsWith("/"))
-      .map((w) => ({ label: String(w.name), route: String(w.route) }));
+    const windows = asObject(await this.call("/me/permissions")).windows;
+    return (Array.isArray(windows) ? windows : [])
+      .map(asObject)
+      .flatMap((w) =>
+        w.category === "admin" && typeof w.route === "string" && w.route.startsWith("/")
+          ? [{ label: String(w.name), route: w.route }]
+          : []
+      );
   }
 
   async list(
     table: string,
     query: { search?: string; awaiting?: boolean; limit?: number }
-  ): Promise<{ rows: any[]; total: number }> {
+  ): Promise<{ rows: JsonObject[]; total: number }> {
     const params = new URLSearchParams({ limit: String(Math.min(query.limit ?? 10, 50)) });
     if (query.search) params.set("search", query.search);
     if (query.awaiting) params.set("awaiting", "me");
-    const body = await this.call(`/bus/${table}?${params}`);
-    return { rows: body?.data ?? [], total: Number(body?.meta?.total ?? body?.data?.length ?? 0) };
+    const body = asObject(await this.call(`/bus/${table}?${params}`));
+    const rows = rowsOf(body);
+    return { rows, total: Number(asObject(body.meta).total ?? rows.length) };
   }
 
-  async record(table: string, id: string): Promise<any> {
-    const body = await this.call(`/bus/${table}/${id}`);
-    return body?.data ?? body;
+  async record(table: string, id: string): Promise<JsonObject> {
+    const body = asObject(await this.call(`/bus/${table}/${id}`));
+    return body.data !== undefined && body.data !== null ? asObject(body.data) : body;
   }
 
   /** The moves this person may press on the record now. */
-  async actions(table: string, id: string): Promise<{ event: string; to: string; label: string }[]> {
-    const body = await this.call(`/bus/${table}/${id}/actions`);
-    const rows: any[] = Array.isArray(body) ? body : (body?.data ?? []);
-    return rows
-      .filter((row) => typeof row?.event === "string")
-      .map((row) => ({ event: row.event, to: String(row.to ?? ""), label: String(row.label ?? row.event) }));
+  async actions(
+    table: string,
+    id: string
+  ): Promise<{ event: string; to: string; label: string }[]> {
+    const rows = rowsOf(await this.call(`/bus/${table}/${id}/actions`));
+    return rows.flatMap((row) =>
+      typeof row.event === "string"
+        ? [{ event: row.event, to: String(row.to ?? ""), label: String(row.label ?? row.event) }]
+        : []
+    );
   }
 
   /** Press an action button, naming the version the record was read at. */
@@ -196,7 +228,12 @@ export class AppClient {
   }
 
   /** Save some fields, naming the version the record was read at. */
-  async update(table: string, id: string, data: Record<string, unknown>, version: number): Promise<void> {
+  async update(
+    table: string,
+    id: string,
+    data: Record<string, unknown>,
+    version: number
+  ): Promise<void> {
     await this.call(`/bus/${table}/${id}`, {
       method: "PATCH",
       headers: { "if-match": `"${version}"` },
@@ -212,36 +249,42 @@ export class ReportClient {
     private readonly session: ReportSession
   ) {}
 
-  private async call(path: string, init: RequestInit = {}): Promise<any> {
-    const response = await fetch(`${this.config.reportUrl}${this.config.reportBasePath}/api${path}`, {
-      ...init,
-      headers: {
-        accept: "application/json",
-        cookie: this.session.cookie,
-        origin: this.config.publicOrigin,
-        ...(init.body ? { "content-type": "application/json" } : {}),
-      },
-    });
+  private async call(path: string, init: RequestInit = {}): Promise<unknown> {
+    const response = await fetch(
+      `${this.config.reportUrl}${this.config.reportBasePath}/api${path}`,
+      {
+        ...init,
+        headers: {
+          accept: "application/json",
+          cookie: this.session.cookie,
+          origin: this.config.publicOrigin,
+          ...(init.body ? { "content-type": "application/json" } : {}),
+        },
+      }
+    );
     const body = await readJson(response);
     if (!response.ok) {
-      const message = body?.error?.message ?? body?.error ?? body?.message ?? response.statusText;
-      throw new ProductError(response.status, typeof message === "string" ? message : "Refused");
+      const answer = asObject(body);
+      const message =
+        messageOf(asObject(answer.error).message, answer.error, answer.message) ??
+        response.statusText;
+      throw new ProductError(response.status, message);
     }
     return body;
   }
 
-  async search(query: string, limit = 10): Promise<any[]> {
+  async search(query: string, limit = 10): Promise<JsonObject[]> {
     const params = new URLSearchParams({ q: query, limit: String(limit) });
-    const body = await this.call(`/search?${params}`);
-    return body?.items ?? [];
+    const items = asObject(await this.call(`/search?${params}`)).items;
+    return Array.isArray(items) ? items.map(asObject) : [];
   }
 
-  async definition(kind: "report" | "chart" | "dashboard", id: string): Promise<any> {
+  async definition(kind: "report" | "chart" | "dashboard", id: string): Promise<unknown> {
     const collection = { report: "reports", chart: "charts", dashboard: "dashboards" }[kind];
     return this.call(`/${collection}/${id}`);
   }
 
-  async reportData(id: string, pageSize = 20): Promise<any> {
+  async reportData(id: string, pageSize = 20): Promise<unknown> {
     return this.call(`/reports/${id}/data?page=0&pageSize=${pageSize}`);
   }
 }
@@ -281,8 +324,8 @@ export async function delegateReportSession(
     headers: { "content-type": "application/json", origin: config.publicOrigin },
     body: JSON.stringify({ assertion }),
   });
-  const body = await readJson(response);
-  if (!response.ok || !Array.isArray(body?.setCookie) || body.setCookie.length === 0) {
+  const body = asObject(await readJson(response));
+  if (!response.ok || !Array.isArray(body.setCookie) || body.setCookie.length === 0) {
     throw new ProductError(response.status, "The reporting platform did not accept the sign-in");
   }
   const setCookie: string[] = body.setCookie.map(String);

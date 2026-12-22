@@ -11,7 +11,7 @@
  *   bun run test:e2e:hospital-logic:cleanup
  */
 
-import { admin, deleteRule, deleteWorkflow, ready } from "./setup/api";
+import { admin, deleteRule, deleteWorkflow, type Listing, ready } from "./setup/api";
 import { PREFIX } from "./setup/run";
 
 await ready();
@@ -19,11 +19,11 @@ await ready();
 async function listAll(path: string): Promise<Array<Record<string, string>>> {
   const items: Array<Record<string, string>> = [];
   for (let offset = 0; ; offset += 200) {
-    const page = await admin().get(
+    const page = await admin().get<Listing<Record<string, string>>>(
       `${path}${path.includes("?") ? "&" : "?"}limit=200&offset=${offset}`
     );
-    items.push(...(page.data.items ?? []));
-    if (!page.data.hasMore) return items;
+    items.push(...(page.data?.items ?? []));
+    if (!page.data?.hasMore) return items;
   }
 }
 

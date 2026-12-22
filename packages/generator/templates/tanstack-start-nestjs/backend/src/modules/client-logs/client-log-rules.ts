@@ -37,8 +37,18 @@ export function admit(userId: string, now = Date.now()): boolean {
 
 export function text(value: unknown, max: number): string | null {
   if (typeof value !== "string" || value.length === 0) return null;
-  // Control characters out: a report is written into a log line.
-  return value.replace(/[\u0000-\u001f\u007f]+/g, " ").slice(0, max);
+  // Control characters out: a report is written into a log line. Each run of them becomes
+  // one space, so a forged line break cannot start a second log line.
+  let cleaned = "";
+  let inControlRun = false;
+  for (const char of value) {
+    const code = char.charCodeAt(0);
+    const isControl = code <= 0x1f || code === 0x7f;
+    if (isControl && !inControlRun) cleaned += " ";
+    if (!isControl) cleaned += char;
+    inControlRun = isControl;
+  }
+  return cleaned.slice(0, max);
 }
 
 /** The path only. A query string or fragment can carry what the user was searching for. */

@@ -126,3 +126,54 @@ export interface ReportBuilderState {
   errorMessage?: string;
   historyReports?: ReportHistoryEntry[];
 }
+
+/**
+ * A report definition as `GET /api/report-generation/definitions` lists it: the stored row with
+ * its JSON columns decoded, the data source's name, and — in history mode — how many artifacts
+ * it has produced. Only the columns a history list reads are named here.
+ */
+export interface ReportDefinitionListItem {
+  id: string;
+  title: string;
+  nl_query: string;
+  chart_type: string;
+  created_at: string;
+  last_run_at: string | null;
+  last_run_status: string | null;
+  output_formats: OutputFormat[];
+  data_source_name: string | null;
+  artifactCount?: number;
+}
+
+/** One row of the report history, from a listed definition. */
+export function toHistoryEntry(definition: ReportDefinitionListItem): ReportHistoryEntry {
+  return {
+    id: definition.id,
+    title: definition.title,
+    nlQuery: definition.nl_query,
+    dataSourceName: definition.data_source_name ?? "Unknown",
+    chartType: definition.chart_type,
+    createdAt: definition.created_at,
+    lastRunAt: definition.last_run_at,
+    lastRunStatus: definition.last_run_status,
+    artifactCount: definition.artifactCount ?? 0,
+    formats: definition.output_formats ?? [],
+  };
+}
+
+/** One run of a report definition and the files it produced, as the history list shows it. */
+export interface ArtifactExecution {
+  executionId: string;
+  createdAt: string;
+  status: string;
+  rowCount: number | null;
+  executionMs: number | null;
+  triggeredBy: string | null;
+  artifacts: Array<{
+    id: string;
+    format: string;
+    fileSizeBytes: number | null;
+    downloadUrl: string;
+    filename: string;
+  }>;
+}

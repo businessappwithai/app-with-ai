@@ -5,14 +5,18 @@
  * http://localhost:4300/chat/ (any e-mail and password sign in as the Support
  * Agent). The stand-ins are the ones the tests use.
  */
-import { existsSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { resolve } from "node:path";
 import { createAssistant } from "../src/server/app";
 import { createClientServer } from "../src/server/static";
 import { MemoryAuditLog } from "../src/server/audit";
 import { loadConfig } from "../src/server/config";
 import { MemoryTicketStore, TicketService } from "../src/server/tickets";
-import { SECRET, startFakeApp, startFakeModel, startFakeReport } from "../src/server/__tests__/fakes";
+import {
+  SECRET,
+  startFakeApp,
+  startFakeModel,
+  startFakeReport,
+} from "../src/server/__tests__/fakes";
 
 // Open-source CopilotKit only: nothing is sent to CopilotKit.
 process.env.COPILOTKIT_TELEMETRY_DISABLED = "true";
@@ -27,18 +31,28 @@ const model = startFakeModel(
   process.env.PREVIEW_SCENARIO === "model-down"
     ? [{ fail: 500 }]
     : process.env.PREVIEW_SCENARIO === "propose"
-    ? [
-        {
-          tool: "propose_update",
-          args: { object: "bus_account", id: "a1", title: "Acme Corporation", changes: { industry: "Retail" } },
-        },
-        { text: "I have prepared that change. It will not happen until you confirm it on the card." },
-      ]
-    : [
-        { tool: "search_records", args: { query: "acme" } },
-        { tool: "open_record", args: { object: "bus_account", id: "a1", title: "Acme Corporation" } },
-        { text: "I found Acme Corporation and opened it beside this conversation." },
-      ]
+      ? [
+          {
+            tool: "propose_update",
+            args: {
+              object: "bus_account",
+              id: "a1",
+              title: "Acme Corporation",
+              changes: { industry: "Retail" },
+            },
+          },
+          {
+            text: "I have prepared that change. It will not happen until you confirm it on the card.",
+          },
+        ]
+      : [
+          { tool: "search_records", args: { query: "acme" } },
+          {
+            tool: "open_record",
+            args: { object: "bus_account", id: "a1", title: "Acme Corporation" },
+          },
+          { text: "I found Acme Corporation and opened it beside this conversation." },
+        ]
 );
 
 const config = loadConfig({
@@ -72,7 +86,8 @@ Bun.serve({
   fetch(request) {
     const url = new URL(request.url);
     if (url.pathname.startsWith("/chat")) return assistant(request);
-    if (url.pathname.startsWith("/app/")) return page("Account — Acme Corporation", "<p>Industry: Manufacturing</p>");
+    if (url.pathname.startsWith("/app/"))
+      return page("Account — Acme Corporation", "<p>Industry: Manufacturing</p>");
     if (url.pathname.startsWith("/report/")) return page("Report", "<p>Accounts by status</p>");
     return new Response("Not found", { status: 404 });
   },

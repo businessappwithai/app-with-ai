@@ -1,30 +1,28 @@
 import { useCopilotAction, useCopilotReadable } from "@copilotkit/react-core";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-  BarChart3,
-  Clock,
-  Download,
-  FileSpreadsheet,
-  FileText,
-  Loader2,
-  Table2,
-} from "lucide-react";
+import { Clock, Download, FileSpreadsheet, Loader2, Table2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { Card, CardContent } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import type { ReportBuilderState, ReportHistoryEntry } from "@/lib/report-generation/types";
+import {
+  type ArtifactExecution,
+  type ReportBuilderState,
+  type ReportDefinitionListItem,
+  type ReportHistoryEntry,
+  toHistoryEntry,
+} from "@/lib/report-generation/types";
 import { ReportHistoryPanel } from "./ReportHistoryPanel";
 import { ReportPreviewPanel } from "./ReportPreviewPanel";
+
+/** The fields of a listed data source this panel shows the assistant. */
+interface DataSourceListItem {
+  id: string;
+  name: string;
+  client_type: string;
+}
 
 export function ReportBuilderPanel() {
   const queryClient = useQueryClient();
@@ -36,10 +34,9 @@ export function ReportBuilderPanel() {
     queryKey: ["data-sources-list"],
     queryFn: async () => {
       const res = await fetch("/api/data-sources?pageSize=100");
-      if (!res.ok) return { dataSources: [] };
-      const json = await res.json();
-      // API returns { success, data: { items, meta } } — normalise to { dataSources }
-      return { dataSources: json.data?.items ?? json.dataSources ?? [] };
+      if (!res.ok) throw new Error(`Could not load the data sources (HTTP ${res.status})`);
+      const json = (await res.json()) as { data?: { items?: DataSourceListItem[] } };
+      return { dataSources: json.data?.items ?? [] };
     },
   });
 
@@ -48,10 +45,10 @@ export function ReportBuilderPanel() {
     description: "Available data sources the user can generate reports from",
     value: {
       dataSources:
-        dataSources?.dataSources?.map((ds: any) => ({
+        dataSources?.dataSources?.map((ds) => ({
           id: ds.id,
           name: ds.name,
-          type: ds.type,
+          type: ds.client_type,
         })) ?? [],
       currentPhase: state.phase,
       hasPreview: !!state.previewRows,
@@ -270,19 +267,8 @@ export function ReportBuilderPanel() {
       const res = await fetch(`/api/report-generation/definitions?${params}`);
       if (!res.ok) return { success: false, error: "Failed to fetch report history" };
 
-      const data = await res.json();
-      const reports: ReportHistoryEntry[] = data.definitions.map((d: any) => ({
-        id: d.id,
-        title: d.title,
-        nlQuery: d.nl_query,
-        dataSourceName: d.data_source_name ?? "Unknown",
-        chartType: d.chart_type,
-        createdAt: d.created_at,
-        lastRunAt: d.last_run_at,
-        lastRunStatus: d.last_run_status,
-        artifactCount: d.artifactCount ?? 0,
-        formats: d.output_formats,
-      }));
+      const data = (await res.json()) as { definitions: ReportDefinitionListItem[] };
+      const reports: ReportHistoryEntry[] = data.definitions.map(toHistoryEntry);
 
       setState((s) => ({ ...s, historyReports: reports }));
       setActiveTab("history");
@@ -318,17 +304,17 @@ export function ReportBuilderPanel() {
       const res = await fetch(`/api/report-generation/artifacts/${reportId}`);
       if (!res.ok) return { success: false, error: "Failed to fetch artifacts" };
 
-      const data = await res.json();
-      if (data.executions.length === 0) {
+      const data = (await res.json()) as { executions: ArtifactExecution[] };
+      const latest = data.executions[0];
+      if (!latest) {
         return { success: false, error: "No artifacts found. The report may not have run yet." };
       }
 
-      const latest = data.executions[0];
       return {
         success: true,
         executionId: latest.executionId,
         createdAt: latest.createdAt,
-        artifacts: latest.artifacts.map((a: any) => ({
+        artifacts: latest.artifacts.map((a) => ({
           format: a.format,
           downloadUrl: a.downloadUrl,
           sizeKB: Math.round((a.fileSizeBytes ?? 0) / 1024),
@@ -355,7 +341,10 @@ export function ReportBuilderPanel() {
       </div>
 
       {/* Main Content */}
-      <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as any)}>
+      <Tabs
+        value={activeTab}
+        onValueChange={(v) => setActiveTab(v === "history" ? "history" : "preview")}
+      >
         <TabsList>
           <TabsTrigger value="preview" className="gap-2">
             <Table2 className="h-4 w-4" />

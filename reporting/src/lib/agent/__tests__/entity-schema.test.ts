@@ -7,6 +7,30 @@ import {
   readConstraints,
 } from "@/lib/agent/entity-schema";
 
+/** An entity's schema as these tests read it: an object schema and its properties' keywords. */
+interface PropertySchema {
+  type?: unknown;
+  enum?: unknown[];
+  readOnly?: boolean;
+  format?: string;
+  maxLength?: number;
+  minimum?: number;
+  examples?: unknown[];
+  description?: string;
+  [keyword: string]: unknown;
+}
+
+interface ObjectSchema {
+  $schema: string;
+  type: string;
+  title: string;
+  description: string;
+  additionalProperties: boolean;
+  required?: string[];
+  properties: Record<string, PropertySchema>;
+  [keyword: string]: unknown;
+}
+
 function field(overrides: Partial<FieldDictionary> & { name: string }): FieldDictionary {
   return {
     dataType: "text",
@@ -126,14 +150,19 @@ describe("buildEntitySchema", () => {
         foreignKeyTable: "bus_account",
         foreignKeyColumn: "id",
       }),
-      field({ name: "amount", dataType: "numeric", constraints: ">= 0", exampleValues: '["1200","80"]' }),
+      field({
+        name: "amount",
+        dataType: "numeric",
+        constraints: ">= 0",
+        exampleValues: '["1200","80"]',
+      }),
       field({ name: "priority", dataType: "character varying(10)", constraints: '["low","high"]' }),
       field({ name: "created_at", dataType: "timestamp without time zone", nullable: false }),
       field({ name: "notes", sectionName: "Detail", displayOrder: 1 }),
     ],
     { description: "A sales opportunity", businessDomain: "Sales" }
   );
-  const schema = buildEntitySchema(dictionary) as Record<string, any>;
+  const schema = buildEntitySchema(dictionary) as ObjectSchema;
 
   test("is a 2020-12 object schema that names the entity and its domain", () => {
     expect(schema.$schema).toBe("https://json-schema.org/draft/2020-12/schema");
@@ -166,7 +195,10 @@ describe("buildEntitySchema", () => {
 
   test("describes a foreign key as a lookup of its parent", () => {
     expect(schema.properties.account_id.format).toBe("uuid");
-    expect(schema.properties.account_id["x-lookup"]).toEqual({ entity: "bus_account", column: "id" });
+    expect(schema.properties.account_id["x-lookup"]).toEqual({
+      entity: "bus_account",
+      column: "id",
+    });
   });
 
   test("carries length, uniqueness, bounds, examples and the nullable union", () => {
@@ -201,17 +233,17 @@ describe("buildEntitySchema", () => {
 
   test("numeric enum values stay numbers", () => {
     const numeric = buildEntitySchema(
-      entity([field({ name: "level", dataType: "integer", nullable: false, enumValues: "[1,2,3]" })])
-    ) as Record<string, any>;
-    expect(numeric.properties.level.enum).toEqual([1, 2, 3]);
+      entity([
+        field({ name: "level", dataType: "integer", nullable: false, enumValues: "[1,2,3]" }),
+      ])
+    ) as ObjectSchema;
+    expect(numeric.properties.level?.enum).toEqual([1, 2, 3]);
   });
 });
 
 describe("llm_instructions never reach a schema", () => {
   test("the dictionary has no place for them, and loading selects explicit columns", async () => {
-    const source = await Bun.file(
-      new URL("../entity-schema.ts", import.meta.url).pathname
-    ).text();
+    const source = await Bun.file(new URL("../entity-schema.ts", import.meta.url).pathname).text();
     // Strip comments, then the identifier must not occur at all.
     const code = source.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
     expect(code).not.toContain("llm_instructions");

@@ -5,6 +5,7 @@
  */
 
 import { useQuery } from "@tanstack/react-query";
+import type { MetadataEntityHeader, MetadataEntityWithFields } from "@/types/database";
 
 interface ApiResponse<T> {
   success: boolean;
@@ -48,7 +49,7 @@ export function useEntityList(params: {
 
       return response.json() as Promise<
         ApiResponse<{
-          entities: any[];
+          entities: MetadataEntityHeader[];
           total: number;
           page: number;
           limit: number;
@@ -72,69 +73,9 @@ export function useEntity(entityId: string) {
         throw new Error(error.error?.message || "Failed to fetch entity");
       }
 
-      return response.json() as Promise<ApiResponse<any>>;
+      return response.json() as Promise<ApiResponse<MetadataEntityWithFields>>;
     },
     enabled: !!entityId,
-  });
-}
-
-/**
- * Fetch entity fields
- */
-export function useEntityFields(entityId: string) {
-  return useQuery({
-    queryKey: ["entity-fields", entityId],
-    queryFn: async () => {
-      const response = await fetch(`/api/metadata/entities/${entityId}/fields`);
-
-      if (!response.ok) {
-        const error: ApiResponse<never> = await response.json();
-        throw new Error(error.error?.message || "Failed to fetch entity fields");
-      }
-
-      return response.json() as Promise<ApiResponse<any[]>>;
-    },
-    enabled: !!entityId,
-  });
-}
-
-/**
- * Fetch entity permissions summary
- */
-export function useEntityPermissions(entityId: string) {
-  return useQuery({
-    queryKey: ["entity-permissions", entityId],
-    queryFn: async () => {
-      const response = await fetch(`/api/metadata/entities/${entityId}/permissions`);
-
-      if (!response.ok) {
-        const error: ApiResponse<never> = await response.json();
-        throw new Error(error.error?.message || "Failed to fetch entity permissions");
-      }
-
-      return response.json() as Promise<ApiResponse<any>>;
-    },
-    enabled: !!entityId,
-  });
-}
-
-/**
- * Fetch datasource config
- */
-export function useDatasourceConfig(dataSourceId: string) {
-  return useQuery({
-    queryKey: ["datasource-config", dataSourceId],
-    queryFn: async () => {
-      const response = await fetch(`/api/data-sources/${dataSourceId}/config`);
-
-      if (!response.ok) {
-        const error: ApiResponse<never> = await response.json();
-        throw new Error(error.error?.message || "Failed to fetch datasource config");
-      }
-
-      return response.json() as Promise<ApiResponse<any>>;
-    },
-    enabled: !!dataSourceId,
   });
 }
 
@@ -163,7 +104,7 @@ export function useDatasourceEntities(
 
       return response.json() as Promise<
         ApiResponse<{
-          entities: any[];
+          entities: MetadataEntityWithFields[];
           total: number;
         }>
       >;
@@ -172,11 +113,12 @@ export function useDatasourceEntities(
   });
 }
 
-/**
- * Fetch entity records with pagination (for CRUD)
- */
 /** One record by primary key, as the record routes serve it (the columns the caller may read). */
-export function useEntityRecord(dataSourceId: string, entityId: string, recordId?: string | number) {
+export function useEntityRecord(
+  dataSourceId: string,
+  entityId: string,
+  recordId?: string | number
+) {
   return useQuery({
     queryKey: ["entity-record", dataSourceId, entityId, recordId],
     queryFn: async () => {
@@ -193,6 +135,7 @@ export function useEntityRecord(dataSourceId: string, entityId: string, recordId
   });
 }
 
+/** A page of an entity's records (for CRUD). */
 export function useEntityRecords(
   dataSourceId: string,
   entityId: string,
@@ -225,7 +168,7 @@ export function useEntityRecords(
 
       return response.json() as Promise<
         ApiResponse<{
-          records: any[];
+          records: Record<string, unknown>[];
           total: number;
           pageCount: number;
           page: number;

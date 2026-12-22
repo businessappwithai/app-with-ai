@@ -1,5 +1,4 @@
 import { createServerFn } from "@tanstack/react-start";
-import { z } from "zod";
 import { randomUUID } from "node:crypto";
 import bcrypt from "bcryptjs";
 import {
@@ -8,20 +7,8 @@ import {
   listUsersSchema,
   getUserSchema,
   changePasswordSchema,
-  type CreateUserInput,
-  type UpdateUserInput,
-  type ListUsersInput,
-  type GetUserInput,
-  type ChangePasswordInput,
 } from "@/lib/schemas/users";
-import {
-  createRoleSchema,
-  updateRoleSchema,
-  getRoleSchema,
-  type CreateRoleInput,
-  type UpdateRoleInput,
-  type GetRoleInput,
-} from "@/lib/schemas/roles";
+import { createRoleSchema, updateRoleSchema, getRoleSchema } from "@/lib/schemas/roles";
 import { requireAuth } from "@/lib/auth/middleware";
 import { getDb } from "@/lib/db/config";
 import { logAudit } from "@/lib/security/audit";

@@ -4,7 +4,6 @@ import { withApiHandler } from "@/lib/http/with-api-handler";
 import { json } from "@/lib/server/response";
 import { refuseWithoutDataSourcePermission } from "@/lib/permissions/data-source-guard";
 import { auth } from "@/lib/auth/config";
-import { getDb } from "@/lib/db/config";
 
 async function getSession(request: Request) {
   return auth(request);

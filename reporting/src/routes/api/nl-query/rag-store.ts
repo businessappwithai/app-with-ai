@@ -6,7 +6,6 @@ import { readSessionToken, verifySession } from "@/lib/auth/session";
 import { getDb } from "@/lib/db/config";
 import { getConnection } from "@/lib/db/connection-manager";
 import { storeQueryEmbedding } from "@/lib/mastra/rag-store";
-import type { DataSource } from "@/types/database";
 
 async function getSession(request: Request) {
   const cookie = request.headers.get("cookie") || "";
@@ -61,7 +60,7 @@ export const Route = createFileRoute("/api/nl-query/rag-store")({
             );
           }
 
-          const connection = await getConnection(dataSource as unknown as DataSource);
+          const connection = await getConnection(dataSource);
           await storeQueryEmbedding(
             connection,
             data_source_id,

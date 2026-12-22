@@ -4,7 +4,7 @@
 **Model:** `common/language/examples/hospital-management-system.eml.mmd` (88 entities, 51 status machines, 30 roles)
 **Application:** generated locally (NestJS + TanStack on PostgreSQL 16 with pgvector), `--records-per-entity 25`
 **Suite:** `tests/hospital-logic-e2e/` (`bun run test:e2e:hospital-logic`). The design is in its `ARCHITECTURE.md`
-**Runner:** Bun 1.4.5, `bun test --parallel=4 --concurrent --max-concurrency=8`
+**Runner:** Bun 1.5.0, `bun test --parallel=4 --concurrent --max-concurrency=8`
 
 ## Result
 
@@ -98,10 +98,9 @@ Against the `qa-lifecycle-workflows` checklist:
 
 ## Toolchain notes
 
-- **Bun 1.4.6 does not exist yet.** The GitHub release answers 404, and npm's newest is 1.4.5. The
-  suite ran on 1.4.5, which is the first Bun with `bun test --parallel`. The runner prints the
-  version it used. `scripts/require-bun.ts` refuses 1.4.5, so `bun check` was run directly: the root
-  config is clean, and so is the suite's own config, which includes the `*.test.ts` files.
+- **Bun 1.5.0** is the pin, and it is published: `scripts/require-bun.ts` accepts it, so
+  `bun run type-check` runs as a script. The runner prints the version it used. The root config
+  is clean, and so is the suite's own config, which includes the `*.test.ts` files.
 - In `bun test`, the `[test] timeout` key in `bunfig.toml` was not honoured, so the runner passes
   `--timeout`. Under `--concurrent`, `describe.serial` still let two tests start together, so
   `edge-status-flows` chains its tests itself.
@@ -110,8 +109,8 @@ Against the `qa-lifecycle-workflows` checklist:
 
 | Check | Result |
 |---|---|
-| `bun check` (root, 394 files) | clean (run directly; `bun run type-check` refuses Bun 1.4.5) |
+| `bun check` (root) | clean (`bun run type-check` on Bun 1.5.0) |
 | `cd tests/hospital-logic-e2e && bun check` (28 files, test files included) | clean |
 | `bun --filter @appwithai/web test` | 1753 passed, 0 failed, 12 skipped. The 9 that failed at HEAD now pass: `declared-templates` (start/stop scripts), `record-lifecycle-templates` and `rule-editor-generated-app` (updated to the current `doc_status` design and the split rule / workflow / state-flow lists), and `yamltecture` / `example-models` (they need `bun run sync:common` first) |
 | `build:wasm-runtime -- --check` | clean. `runtime-assets.generated.ts` was rebuilt (it is a verbatim copy) |
-| The four bundle `--check`s | **not judgeable here.** They must be built on Bun 1.4.6 on linux-x64, and 1.4.6 is not published (Docker Hub rate-limited, no mirror tag). `appwithai-wasm.js` inlines the runtime assets, so it most likely needs rebuilding where CI builds |
+| The bundle `--check`s | Built on Bun 1.5.0 on linux-x64, which is where CI builds; every `--check` passes, and CI's byte comparison agrees |

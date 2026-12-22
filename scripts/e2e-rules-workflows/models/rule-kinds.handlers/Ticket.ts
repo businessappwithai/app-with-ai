@@ -22,7 +22,9 @@ const trace = (line: string) => {
   if (file) appendFileSync(file, `${line}\n`);
 };
 
-export async function stampReference(data: Record<string, any>): Promise<Record<string, any>> {
+export async function stampReference(
+  data: Record<string, unknown>
+): Promise<Record<string, unknown>> {
   trace(`beforeCreate:stampReference:${String(data.subject ?? "")}`);
   if (typeof data.subject === "string" && data.subject.startsWith("[hook-bump]")) {
     return { ...data, impact_score: 95 };
@@ -30,10 +32,10 @@ export async function stampReference(data: Record<string, any>): Promise<Record<
   return data;
 }
 
-export async function notifyCustomer(record: Record<string, any>): Promise<void> {
+export async function notifyCustomer(record: Record<string, unknown>): Promise<void> {
   trace(`afterCreate:notifyCustomer:${String(record.subject ?? "")}`);
 }
 
-export async function logStatusChange(_record: Record<string, any>): Promise<void> {
+export async function logStatusChange(_record: Record<string, unknown>): Promise<void> {
   trace("afterUpdate:logStatusChange");
 }

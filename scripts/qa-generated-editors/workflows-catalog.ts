@@ -18,7 +18,7 @@ import {
   type OperatorId,
   type StepType,
   type TriggerEvent,
-} from "@/lib/automation/model";
+} from "@appwithai/editors/lib/automation/model";
 
 export const TABLE_OF: Record<string, string> = {
   Lead: "bus_lead",
@@ -59,9 +59,7 @@ export type Expectation =
   | { runStatus: "success" | "error" };
 
 export type Act =
-  | { create: Record<string, unknown> }
-  | { update: Record<string, unknown> }
-  | { delete: true };
+  { create: Record<string, unknown> } | { update: Record<string, unknown> } | { delete: true };
 
 export interface Scenario {
   label: string;
@@ -80,8 +78,12 @@ export interface WorkflowSpec {
   scenarios: Scenario[];
   /** Extra setup, such as a rule a Decision step names; returns a cleanup. */
   setup?: (env: {
-    post: (path: string, body: unknown) => Promise<any>;
-    del: (path: string) => Promise<any>;
+    /** Creates what the workflow needs; the answer carries the new row's id. */
+    post: (
+      path: string,
+      body: unknown
+    ) => Promise<{ status: number; body: { id?: string } | null }>;
+    del: (path: string) => Promise<{ status: number; body: unknown }>;
     marker: string;
   }) => Promise<() => Promise<void>>;
 }
@@ -251,12 +253,6 @@ const CAMP = (x: Record<string, unknown> = {}) => ({
   end_date: "2031-02-01",
   budgeted_cost: 100,
   actual_cost: 50,
-  ...x,
-});
-const ACT = (x: Record<string, unknown> = {}) => ({
-  activity_type: "call",
-  status: "planned",
-  priority: "low",
   ...x,
 });
 const PROD = (x: Record<string, unknown> = {}) => ({

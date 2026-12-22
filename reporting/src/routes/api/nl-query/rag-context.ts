@@ -2,12 +2,12 @@ import { createFileRoute } from "@tanstack/react-router";
 import { serverFailure } from "@/lib/errors/app-error";
 import { withApiHandler } from "@/lib/http/with-api-handler";
 import { sql } from "kysely";
+import type { DynamicKysely } from "@/lib/db/dynamic-database";
 import { json } from "@/lib/server/response";
 import { readSessionToken, verifySession } from "@/lib/auth/session";
 import { getDb } from "@/lib/db/config";
 import { getConnection } from "@/lib/db/connection-manager";
 import { findSimilarQueries, findRelevantSchema } from "@/lib/mastra/rag-store";
-import type { DataSource } from "@/types/database";
 import type { RelevantSchema, SimilarQuery } from "@/lib/mastra/rag-store";
 
 async function getSession(request: Request) {
@@ -142,7 +142,7 @@ function buildModularContext(
 }
 
 async function keywordMatchTables(
-  connection: any,
+  connection: DynamicKysely,
   dataSourceId: string,
   queryWords: string[],
   alreadyFound: Set<string>
@@ -172,7 +172,7 @@ async function keywordMatchTables(
           tableName: row.table_name,
           schemaText: row.schema_text,
           sampleData: row.sample_data ? JSON.parse(row.sample_data) : null,
-          similarity: 0.5,
+          similarity: null,
         });
       }
     }
@@ -185,82 +185,85 @@ async function keywordMatchTables(
 export const Route = createFileRoute("/api/nl-query/rag-context")({
   server: {
     handlers: {
-      POST: withApiHandler("/api/nl-query/rag-context", async ({ request }: { request: Request }) => {
-        try {
-          const session = await getSession(request);
-          if (!session?.user) {
-            return json({ success: false, error: { message: "Unauthorized" } }, { status: 401 });
-          }
+      POST: withApiHandler(
+        "/api/nl-query/rag-context",
+        async ({ request }: { request: Request }) => {
+          try {
+            const session = await getSession(request);
+            if (!session?.user) {
+              return json({ success: false, error: { message: "Unauthorized" } }, { status: 401 });
+            }
 
-          const body = await request.json();
-          const { query, data_source_id, context_budget, top_k_queries } = body;
+            const body = await request.json();
+            const { query, data_source_id, context_budget, top_k_queries } = body;
 
-          if (!query || !data_source_id) {
-            return json(
-              { success: false, error: { message: "query and data_source_id are required" } },
-              { status: 400 }
+            if (!query || !data_source_id) {
+              return json(
+                { success: false, error: { message: "query and data_source_id are required" } },
+                { status: 400 }
+              );
+            }
+
+            const tier = selectTier(context_budget);
+            const maxQueries = top_k_queries ?? BUDGET_TIERS[tier].maxQueries;
+
+            const db = getDb();
+            const dataSource = await db
+              .selectFrom("data_sources")
+              .selectAll()
+              .where("id", "=", data_source_id)
+              .where("is_deleted", "=", false)
+              .executeTakeFirst();
+
+            if (!dataSource) {
+              return json(
+                { success: false, error: { message: "Data source not found" } },
+                { status: 404 }
+              );
+            }
+
+            const connection = await getConnection(dataSource);
+            const budget = BUDGET_TIERS[tier];
+
+            const [similarQueries, relevantSchema] = await Promise.all([
+              findSimilarQueries(connection, data_source_id, query, maxQueries),
+              findRelevantSchema(connection, data_source_id, query, budget.maxTables),
+            ]);
+
+            const queryWords = query
+              .toLowerCase()
+              .split(/\s+/)
+              .filter((w: string) => w.length > 2);
+            const alreadyFound = new Set(relevantSchema.map((s) => s.tableName));
+            const keywordMatched = await keywordMatchTables(
+              connection,
+              data_source_id,
+              queryWords,
+              alreadyFound
             );
-          }
 
-          const tier = selectTier(context_budget);
-          const maxQueries = top_k_queries ?? BUDGET_TIERS[tier].maxQueries;
-
-          const db = getDb();
-          const dataSource = await db
-            .selectFrom("data_sources")
-            .selectAll()
-            .where("id", "=", data_source_id)
-            .where("is_deleted", "=", false)
-            .executeTakeFirst();
-
-          if (!dataSource) {
-            return json(
-              { success: false, error: { message: "Data source not found" } },
-              { status: 404 }
-            );
-          }
-
-          const connection = await getConnection(dataSource as unknown as DataSource);
-          const budget = BUDGET_TIERS[tier];
-
-          const [similarQueries, relevantSchema] = await Promise.all([
-            findSimilarQueries(connection, data_source_id, query, maxQueries),
-            findRelevantSchema(connection, data_source_id, query, budget.maxTables),
-          ]);
-
-          const queryWords = query
-            .toLowerCase()
-            .split(/\s+/)
-            .filter((w: string) => w.length > 2);
-          const alreadyFound = new Set(relevantSchema.map((s) => s.tableName));
-          const keywordMatched = await keywordMatchTables(
-            connection,
-            data_source_id,
-            queryWords,
-            alreadyFound
-          );
-
-          const allRelevantSchema = [...relevantSchema, ...keywordMatched];
-          const { contextText, modules } = buildModularContext(
-            similarQueries,
-            allRelevantSchema,
-            tier
-          );
-
-          return json({
-            success: true,
-            data: {
+            const allRelevantSchema = [...relevantSchema, ...keywordMatched];
+            const { contextText, modules } = buildModularContext(
               similarQueries,
-              relevantSchema: allRelevantSchema,
-              contextText,
-              tier,
-              modules,
-            },
-          });
-        } catch (error) {
-          throw serverFailure(error, "Failed to fetch RAG context");
+              allRelevantSchema,
+              tier
+            );
+
+            return json({
+              success: true,
+              data: {
+                similarQueries,
+                relevantSchema: allRelevantSchema,
+                contextText,
+                tier,
+                modules,
+              },
+            });
+          } catch (error) {
+            throw serverFailure(error, "Failed to fetch RAG context");
+          }
         }
-      }),
+      ),
     },
   },
 });

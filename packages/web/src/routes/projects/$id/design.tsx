@@ -74,6 +74,16 @@ export const Route = createFileRoute("/projects/$id/design")({
 });
 
 /** Lines as `wc -l` and the model's own file contract count them: a trailing newline ends a line. */
+/** How far along the assistant's status bar stands at each step; any other step reads as halfway. */
+const PROGRESS_BY_STEP: Readonly<Record<string, number>> = {
+  starting: 5,
+  analyzing: 20,
+  generating: 50,
+  validating: 80,
+  complete: 100,
+  error: 0,
+};
+
 function countLines(text: string): number {
   if (text === "") return 0;
   return text.endsWith("\n") ? text.split("\n").length - 1 : text.split("\n").length;
@@ -486,95 +496,92 @@ function DesignPage() {
     }
   }, [project, setCurrentStep, projectId]);
 
-  const renderDiagram = useCallback(
-    async (code: string) => {
-      if (!previewRef.current) return;
+  const renderDiagram = useCallback(async (code: string) => {
+    if (!previewRef.current) return;
 
-      if (!code.trim() || code.trim() === "erDiagram") {
-        if (previewRef.current) {
-          previewRef.current.innerHTML =
-            '<div style="display: flex; align-items: center; justify-content: center; height: 100%; color: #666; text-align: center; font-size: 14px;"><div><p style="margin: 0 0 8px 0; font-weight: 500;">No entities defined yet</p><p style="margin: 0; font-size: 12px; color: #999; max-width: 300px;">Describe your data model using the AI assistant below, or manually edit the Mermaid code on the left</p></div></div>';
-        }
-        setMermaidRenderError(null);
-        return;
+    if (!code.trim() || code.trim() === "erDiagram") {
+      if (previewRef.current) {
+        previewRef.current.innerHTML =
+          '<div style="display: flex; align-items: center; justify-content: center; height: 100%; color: #666; text-align: center; font-size: 14px;"><div><p style="margin: 0 0 8px 0; font-weight: 500;">No entities defined yet</p><p style="margin: 0; font-size: 12px; color: #999; max-width: 300px;">Describe your data model using the AI assistant below, or manually edit the Mermaid code on the left</p></div></div>';
+      }
+      setMermaidRenderError(null);
+      return;
+    }
+
+    document.querySelectorAll('div[id^="dmermaid-"]').forEach((el) => {
+      const svg = el.querySelector('svg[aria-roledescription="error"]');
+      if (svg) {
+        el.remove();
+      }
+    });
+
+    try {
+      if (renderTimeoutRef.current) {
+        clearTimeout(renderTimeoutRef.current);
       }
 
-      document.querySelectorAll('div[id^="dmermaid-"]').forEach((el) => {
-        const svg = el.querySelector('svg[aria-roledescription="error"]');
-        if (svg) {
-          el.remove();
-        }
-      });
+      const id = `mermaid-${Date.now()}`;
+      const { svg } = await mermaid.render(id, toRenderableMermaid(code));
 
-      try {
-        if (renderTimeoutRef.current) {
-          clearTimeout(renderTimeoutRef.current);
-        }
-
-        const id = `mermaid-${Date.now()}`;
-        const { svg } = await mermaid.render(id, toRenderableMermaid(code));
-
-        const mermaidDiv = document.getElementById(`d${id}`);
-        console.log("Mermaid render output:", { svg, mermaidDiv });
-        mermaidDiv?.remove();
-        if (mermaidDiv) {
-          const hasError =
-            mermaidDiv.querySelector('svg[aria-roledescription="error"]') ||
-            svg.includes("Syntax error in text") ||
-            svg.includes("error-icon") ||
-            svg.includes("error-text");
-          if (hasError) {
-            mermaidDiv.remove();
-            if (previewRef.current) {
-              previewRef.current.innerHTML = "";
-            }
-            setValidationErrors([]);
-            setShowMermaidError(false);
-            setMermaidErrorDetails(null);
-            setErrorLine(null);
-            return;
+      const mermaidDiv = document.getElementById(`d${id}`);
+      console.log("Mermaid render output:", { svg, mermaidDiv });
+      mermaidDiv?.remove();
+      if (mermaidDiv) {
+        const hasError =
+          mermaidDiv.querySelector('svg[aria-roledescription="error"]') ||
+          svg.includes("Syntax error in text") ||
+          svg.includes("error-icon") ||
+          svg.includes("error-text");
+        if (hasError) {
+          mermaidDiv.remove();
+          if (previewRef.current) {
+            previewRef.current.innerHTML = "";
           }
-        }
-
-        if (previewRef.current) {
-          const hasErrorText =
-            svg.includes("Syntax error in text") ||
-            svg.includes('class="error-icon"') ||
-            svg.includes('class="error-text"');
-
-          if (hasErrorText) {
-            previewRef.current.innerHTML =
-              '<div style="display: flex; align-items: center; justify-content: center; height: 100%; color: #666; text-align: center; font-size: 14px;"><div><p style="margin: 0 0 8px 0; font-weight: 500;">No entities defined yet</p><p style="margin: 0; font-size: 12px; color: #999; max-width: 300px;">Describe your data model using the AI assistant below, or manually edit the Mermaid code on the left</p></div></div>';
-          } else if (svg.includes('<g class="nodes"></g>')) {
-            previewRef.current.innerHTML =
-              '<div style="display: flex; align-items: center; justify-content: center; min-height: 400px; color: #666; text-align: center; font-size: 14px; width: 100%;"><div><p style="margin: 0 0 8px 0; font-weight: 500;">No entities defined yet</p><p style="margin: 0; font-size: 12px; color: #999; max-width: 300px;">Describe your data model using the AI assistant below, or manually edit the Mermaid code on the left</p></div></div>';
-          } else {
-            previewRef.current.innerHTML = svg;
-          }
-
           setValidationErrors([]);
           setShowMermaidError(false);
           setMermaidErrorDetails(null);
           setErrorLine(null);
-          setMermaidRenderError(null);
+          return;
         }
-      } catch (error) {
-        const errorMsg = error instanceof Error ? error.message : String(error);
-        console.error("Mermaid render error:", errorMsg);
+      }
 
-        if (previewRef.current) {
+      if (previewRef.current) {
+        const hasErrorText =
+          svg.includes("Syntax error in text") ||
+          svg.includes('class="error-icon"') ||
+          svg.includes('class="error-text"');
+
+        if (hasErrorText) {
           previewRef.current.innerHTML =
             '<div style="display: flex; align-items: center; justify-content: center; height: 100%; color: #666; text-align: center; font-size: 14px;"><div><p style="margin: 0 0 8px 0; font-weight: 500;">No entities defined yet</p><p style="margin: 0; font-size: 12px; color: #999; max-width: 300px;">Describe your data model using the AI assistant below, or manually edit the Mermaid code on the left</p></div></div>';
+        } else if (svg.includes('<g class="nodes"></g>')) {
+          previewRef.current.innerHTML =
+            '<div style="display: flex; align-items: center; justify-content: center; min-height: 400px; color: #666; text-align: center; font-size: 14px; width: 100%;"><div><p style="margin: 0 0 8px 0; font-weight: 500;">No entities defined yet</p><p style="margin: 0; font-size: 12px; color: #999; max-width: 300px;">Describe your data model using the AI assistant below, or manually edit the Mermaid code on the left</p></div></div>';
+        } else {
+          previewRef.current.innerHTML = svg;
         }
 
-        setMermaidRenderError(errorMsg);
         setValidationErrors([]);
         setShowMermaidError(false);
         setMermaidErrorDetails(null);
+        setErrorLine(null);
+        setMermaidRenderError(null);
       }
-    },
-    [erdCode]
-  );
+    } catch (error) {
+      const errorMsg = error instanceof Error ? error.message : String(error);
+      console.error("Mermaid render error:", errorMsg);
+
+      if (previewRef.current) {
+        previewRef.current.innerHTML =
+          '<div style="display: flex; align-items: center; justify-content: center; height: 100%; color: #666; text-align: center; font-size: 14px;"><div><p style="margin: 0 0 8px 0; font-weight: 500;">No entities defined yet</p><p style="margin: 0; font-size: 12px; color: #999; max-width: 300px;">Describe your data model using the AI assistant below, or manually edit the Mermaid code on the left</p></div></div>';
+      }
+
+      setMermaidRenderError(errorMsg);
+      setValidationErrors([]);
+      setShowMermaidError(false);
+      setMermaidErrorDetails(null);
+    }
+  }, []);
 
   const extractReadableError = useCallback(
     (errorMsg: string): string => {
@@ -639,22 +646,10 @@ function DesignPage() {
         }
         return [...prev, { id, step, message, details, timestamp: Date.now(), status, sessionId }];
       });
-      setAiStatus({ step, message, progress: getProgressFromStep(step), details });
+      setAiStatus({ step, message, progress: PROGRESS_BY_STEP[step] ?? 50, details });
     },
     [currentSessionId]
   );
-
-  const getProgressFromStep = useCallback((step: string): number => {
-    const progressMap: Record<string, number> = {
-      starting: 5,
-      analyzing: 20,
-      generating: 50,
-      validating: 80,
-      complete: 100,
-      error: 0,
-    };
-    return progressMap[step] || 50;
-  }, []);
 
   // The preview SVG is injected imperatively into previewRef, so any React
   // reconciliation of that subtree throws it away. Re-render whenever a side
@@ -668,7 +663,7 @@ function DesignPage() {
     return () => clearTimeout(debounceTimer);
   }, [erdCode, renderDiagram, showVersions, showEntityList, showFlowView, isFullscreen]);
 
-  const loadVersions = async () => {
+  const loadVersions = useCallback(async () => {
     setIsLoadingVersions(true);
     try {
       const versionList = await erdVersionsApi.getAll(projectId);
@@ -678,13 +673,13 @@ function DesignPage() {
     } finally {
       setIsLoadingVersions(false);
     }
-  };
+  }, [projectId]);
 
   useEffect(() => {
     if (showVersions) {
       loadVersions();
     }
-  }, [showVersions, projectId]);
+  }, [showVersions, loadVersions]);
 
   /**
    * Draw the ERD, then run the EML checker over the whole document.
@@ -1039,14 +1034,14 @@ function DesignPage() {
           });
 
           if (!response.ok) {
-            throw new Error(`API error: ${response.status}`);
+            throw new Error(`API error: ${response.status}`, { cause: error });
           }
 
           const reader = response.body?.getReader();
           const decoder = new TextDecoder();
 
           if (!reader) {
-            throw new Error("No response body");
+            throw new Error("No response body", { cause: error });
           }
 
           let buffer = "";
@@ -1075,7 +1070,7 @@ function DesignPage() {
                   correctedMermaidSyntax = data.mermaidSyntax;
                   setErdCode(data.mermaidSyntax);
                 } else if (data.message && data.step === "error") {
-                  throw new Error(data.message);
+                  throw new Error(data.message, { cause: error });
                 }
               }
             }
@@ -1338,7 +1333,11 @@ function DesignPage() {
                       type="button"
                       onClick={() => {
                         const newView = showFlowView ? "mermaid" : "flow";
-                        navigate({ to: "/projects/$id/design", params: { id: projectId }, search: (prev) => ({ ...prev, view: newView }) });
+                        navigate({
+                          to: "/projects/$id/design",
+                          params: { id: projectId },
+                          search: (prev) => ({ ...prev, view: newView }),
+                        });
                       }}
                       className={`flex items-center gap-2 px-4 py-2 font-medium rounded-xl transition-colors ${
                         showFlowView
@@ -1380,9 +1379,7 @@ function DesignPage() {
                     <button
                       type="button"
                       onClick={
-                        studioStatus === "ready"
-                          ? handleOpenStudioInBrowser
-                          : handleOpenStudio
+                        studioStatus === "ready" ? handleOpenStudioInBrowser : handleOpenStudio
                       }
                       disabled={studioStatus === "starting"}
                       className={`flex items-center gap-2 px-4 py-2 font-medium rounded-xl transition-colors ${
@@ -1416,7 +1413,6 @@ function DesignPage() {
                   </div>
                 </div>
               </div>
-
             </div>
           </header>
         )}
@@ -1452,9 +1448,12 @@ function DesignPage() {
               {studioStatus === "error" ? (
                 <div className="flex-1 flex flex-col items-center justify-center gap-3 p-6 text-center">
                   <Database className="w-10 h-10 text-muted-foreground opacity-40" />
-                  <p className="text-sm font-medium text-foreground">Could not start LibreDB Studio</p>
+                  <p className="text-sm font-medium text-foreground">
+                    Could not start LibreDB Studio
+                  </p>
                   <p className="text-xs text-muted-foreground">
-                    On first launch it downloads the release archive from GitHub. Check your network and try again.
+                    On first launch it downloads the release archive from GitHub. Check your network
+                    and try again.
                   </p>
                   <button
                     type="button"
@@ -1688,9 +1687,7 @@ function DesignPage() {
                     <h2 className="text-lg font-semibold text-foreground">Mermaid ERD Code</h2>
                     {versions.length > 0 && (
                       <p className="text-xs text-muted-foreground mt-1 flex items-center gap-2">
-                        <span className="text-brand font-mono">
-                          v{versions.length}
-                        </span>
+                        <span className="text-brand font-mono">v{versions.length}</span>
                         <span>•</span>
                         <span>{versions[0]?.description || "Initial version"}</span>
                         {project?.generatedPath && (
@@ -1798,11 +1795,17 @@ function DesignPage() {
           ) : (
             <div
               className={`${
-                isFullscreen ? "w-full h-screen" : showVersions || showEntityList ? "w-1/2" : "w-1/2"
+                isFullscreen
+                  ? "w-full h-screen"
+                  : showVersions || showEntityList
+                    ? "w-1/2"
+                    : "w-1/2"
               } flex flex-col bg-slate-50 dark:bg-slate-900 ${!isFullscreen ? "min-h-[calc(100vh-400px)]" : ""}`}
             >
               <div className="p-6 pr-24 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
-                <h2 className="text-lg font-semibold text-slate-900 dark:text-white">Live Preview</h2>
+                <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
+                  Live Preview
+                </h2>
                 <div className="flex items-center gap-2">
                   {!isFullscreen && (
                     <>
@@ -2201,7 +2204,6 @@ function DesignPage() {
             </div>
           </div>
         )}
-
       </div>
       <DbOperationsModal
         isOpen={showDbModal}
@@ -2218,7 +2220,9 @@ function DesignPage() {
           isOpen={showSeedModal}
           onClose={() => setShowSeedModal(false)}
           projectId={projectId}
-          databaseUrl={(project as { database_url?: string } | undefined)?.database_url ?? undefined}
+          databaseUrl={
+            (project as { database_url?: string } | undefined)?.database_url ?? undefined
+          }
         />
       )}
 

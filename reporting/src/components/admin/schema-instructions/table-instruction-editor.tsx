@@ -39,9 +39,7 @@ export function TableInstructionEditor({
           data: { dataSourceId },
         });
         if (result.success && result.data) {
-          const found = result.data.tableInstructions.find(
-            (ti: any) => ti.table_name === tableName
-          );
+          const found = result.data.tableInstructions.find((ti) => ti.table_name === tableName);
           setExistingInstruction(
             found
               ? {
@@ -57,7 +55,10 @@ export function TableInstructionEditor({
           );
         }
       } catch (err) {
-        getLogger("client").event("client.ui.failed", { what: "Failed to fetch instructions", err: err });
+        getLogger("client").event("client.ui.failed", {
+          what: "Failed to fetch instructions",
+          err: err,
+        });
       }
     };
 

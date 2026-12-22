@@ -5,7 +5,8 @@
  * metadata_entity_header and metadata_entity_field records.
  */
 
-import { type Kysely, sql } from "kysely";
+import type { KyselyDB } from "@/lib/db/kysely-db";
+import { sql } from "kysely";
 import { getDb } from "@/lib/db/config";
 import { getConnection } from "@/lib/db/connection-manager";
 import { introspectSchema } from "@/lib/sql/schema-introspection";
@@ -13,7 +14,7 @@ import type { SchemaInfo, TableInfo } from "@/types/api";
 import type { MetadataEntityField } from "@/types/database";
 
 // metadata tables not in main schema
-type AnyDB = Kysely<any>;
+type PlatformDb = KyselyDB;
 
 /**
  * Sync Service
@@ -33,7 +34,7 @@ export class SyncService {
     fieldsUpdated: number;
     errors: string[];
   }> {
-    const db = getDb() as AnyDB;
+    const db = getDb();
 
     const dataSource = await db
       .selectFrom("data_sources")
@@ -64,7 +65,7 @@ export class SyncService {
       dataSource.client_type as "pg" | "mysql" | "sqlite3" | "mssql"
     );
 
-    const applied = await db.transaction().execute(async (trx: AnyDB) => {
+    const applied = await db.transaction().execute(async (trx: PlatformDb) => {
       const result = await SyncService.applySchema(
         trx,
         dataSourceId,
@@ -110,7 +111,7 @@ export class SyncService {
    * it is empty.
    */
   static async applySchema(
-    trx: AnyDB,
+    trx: PlatformDb,
     dataSourceId: string,
     schema: SchemaInfo,
     userId?: string
@@ -142,17 +143,15 @@ export class SyncService {
       // (Kysely cannot nest `transaction()` on a transaction, so the savepoint is raw SQL).
       try {
         await sql`SAVEPOINT sync_entity`.execute(trx);
-        await (async (sp: AnyDB) => {
+        await (async (sp: PlatformDb) => {
           const now = new Date().toISOString();
           const existing = await sp
             .selectFrom("metadata_entity_header")
             .select("id")
             .where("data_source_id", "=", dataSourceId)
             .where("entity_name", "=", info.name)
-            .where((eb: any) =>
-              info.schema
-                ? eb("entity_schema", "=", info.schema)
-                : eb("entity_schema", "is", null)
+            .where((eb) =>
+              info.schema ? eb("entity_schema", "=", info.schema) : eb("entity_schema", "is", null)
             )
             .executeTakeFirst();
 
@@ -217,12 +216,11 @@ export class SyncService {
     return { entitiesCreated, entitiesUpdated, fieldsCreated, fieldsUpdated, errors };
   }
 
-
   /**
    * Sync fields for an entity
    */
   private static async syncFields(
-    trx: AnyDB,
+    trx: PlatformDb,
     entityHeaderId: string,
     tableInfo: TableInfo,
     isNewEntity = false
@@ -254,7 +252,8 @@ export class SyncService {
         field_name: column.name,
         data_type: column.type || "unknown",
         is_nullable: column.nullable ?? true,
-        is_primary_key: (tableInfo.primaryKey?.includes(column.name) ?? false) || !!column.isPrimaryKey,
+        is_primary_key:
+          (tableInfo.primaryKey?.includes(column.name) ?? false) || !!column.isPrimaryKey,
         is_foreign_key: !!fkInfo,
         foreign_key_table: fkInfo?.referencedTable ?? null,
         foreign_key_column: fkInfo?.referencedColumn ?? null,
@@ -305,7 +304,7 @@ export class SyncService {
   static async getStaleDataSources(
     staleThresholdHours = 24
   ): Promise<Array<{ id: string; name: string; last_synced?: string }>> {
-    const db = getDb() as AnyDB;
+    const db = getDb();
     const dataSources = await db
       .selectFrom("data_sources")
       .select(["id", "name"])
@@ -326,7 +325,7 @@ export class SyncService {
       if (entities.length === 0) {
         staleSources.push({ id: ds.id, name: ds.name, last_synced: undefined });
       } else {
-        const lastSynced = new Date((entities[0] as any).last_introspected_at);
+        const lastSynced = new Date(entities[0]?.last_introspected_at ?? 0);
         const staleDate = new Date();
         staleDate.setHours(staleDate.getHours() - staleThresholdHours);
 

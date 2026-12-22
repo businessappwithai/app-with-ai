@@ -4,7 +4,7 @@
 
 | Phase | Done inside `intelligence/` | Left for outside it |
 |---|---|---|
-| A | Tests and `operations.generated.json` restored from the orchestrator repo; nested `.gitignore` re-includes them; `deps.json`; Bun 1.4.6 in the Dockerfile and a local Bun guard; `start` fixed. `bun check` clean, 88 tests pass | Root `package.json` scripts |
+| A | Tests and `operations.generated.json` restored from the orchestrator repo; nested `.gitignore` re-includes them; `deps.json`; Bun 1.5.0 in the Dockerfile and a local Bun guard; `start` fixed. `bun check` clean, 88 tests pass | Root `package.json` scripts |
 | B | `ci/chat-assistant.workflow.yml` | Copy to `.github/workflows/` to enable |
 | C | none | `scripts/sync-common.ts` entry; delete the committed `common/app_and_report/intelligence/` copy |
 | D | `deploy/` (compose overlay, one-origin gateway, `.env.example`), `scripts/install-into.ts`, tested | `--with-chat` generator option |
@@ -20,7 +20,7 @@ providers all stay as they are. The work is plumbing, hygiene, delivery and veri
 
 ## 1. What the code is (as built)
 
-`intelligence/` is a standalone Bun 1.4.6 service: a Vite + React client and a `Bun.serve` server on the
+`intelligence/` is a standalone Bun 1.5.0 service: a Vite + React client and a `Bun.serve` server on the
 open-source CopilotKit 1.88.0 runtime. It is a third, optional way into the two products a model generates —
 the NestJS + TanStack application and the Enterprise Reporting platform. A person asks; the assistant finds,
 reads, opens and proposes changes, always as that person.
@@ -84,7 +84,7 @@ These are why the integration is more than "add a compose service". Each was che
 |---|---|---|---|
 | F1 | **The root `.gitignore` silently drops part of the service.** `*.test.ts` (line 9) and `*.generated.*` (line 115) match `intelligence/**`, and only `packages/**` is negated. | `git check-ignore -v` on `src/server/__tests__/app.test.ts` and `src/openbot/operations.generated.json`; only `__tests__/fakes.ts` is present; `src/interface/__tests__/`, `src/openbot/__tests__/`, provider tests are absent | `bun check` fails: `TS2307 Cannot find module './operations.generated.json'` (1 error, 35 files). `bun test src` finds **0 tests**. `server.ts` → `app.ts` → `openbot/api.ts` cannot import, so **the service does not start** from this tree |
 | F2 | **Two byte-identical copies**: `intelligence/` and `common/app_and_report/intelligence/` | `diff -rq` empty | Violates "shared files live once and are synced"; both will drift |
-| F3 | **Bun pin violated**: `Dockerfile` uses `oven/bun:1.4.4`. Type-check/lint do not run `scripts/require-bun.ts` | `Dockerfile` lines 3, 11 | Against the 1.4.6-only rule; bundle bytes differ by version |
+| F3 | **Bun pin violated**: `Dockerfile` did not use the pinned `oven/bun:1.5.0`. Type-check/lint do not run `scripts/require-bun.ts` | `Dockerfile` lines 3, 11 | Against the 1.5.0-only rule; bundle bytes differ by version |
 | F4 | `package.json` `start` runs `server-static-wrapper.mjs`, which does not exist | file listing | `bun run start` fails (Docker `CMD` uses `server.ts`, so the image is unaffected) |
 | F5 | `scripts/openbot-operations.ts` reads `../deps.json`, which exists only in the orchestrator copy | root has no `deps.json` | The operations table cannot be regenerated or `--check`ed from the root copy |
 | F6 | Not built, type-checked or tested by this repository's CI; not a workspace; no CI job | `.github/workflows/ci.yml` has no chat job | Breakage (like F1) is invisible |
@@ -107,7 +107,7 @@ These are why the integration is more than "add a compose service". Each was che
 3. **The model never sees or writes an address.**
 4. **Nothing is written without the person's own press.**
 5. **Open source only**: no CopilotKit Intelligence, no licence key, `COPILOTKIT_TELEMETRY_DISABLED=true`, `DO_NOT_TRACK=1`.
-6. **Repository rules apply**: Bun 1.4.6 only; `bun check` is the only static check; no script named `check`;
+6. **Repository rules apply**: Bun 1.5.0 only; `bun check` is the only static check; no script named `check`;
    one home per shared file, synced copies; generator inputs added once in `GenerationSettings`; nothing scans a
    template directory implicitly.
 7. **Optional and off by default.** A generated application without the chat profile is byte-for-byte what it is
@@ -199,7 +199,7 @@ integration; E is the proof; F is a separate decision.
 | A1 | `.gitignore`: negate `!intelligence/**/__tests__/*.test.ts` and `!intelligence/src/openbot/operations.generated.json` (comment why, like the existing E2E negation) |
 | A2 | Restore the missing files — tests (`src/server/__tests__/*.test.ts`, `src/interface/__tests__/`, `src/openbot/__tests__/`, `src/providers/*/__tests__/`, runner tests) and `operations.generated.json` — from the orchestrator repository at the commit this copy came from (D2). If unavailable, regenerate the table with `bun scripts/openbot-operations.ts` against OpenBot at the pinned `3d8a716` and rewrite the tests from `intelligence.md` §Verification |
 | A3 | `intelligence/deps.json` with the `buzz` and `openbot` pins; `openbot-operations.ts` reads it (one-line path change) |
-| A4 | `Dockerfile`: `oven/bun:1.4.6` in both stages; add `DO_NOT_TRACK=1` |
+| A4 | `Dockerfile`: `oven/bun:1.5.0` in both stages; add `DO_NOT_TRACK=1` |
 | A5 | `type-check` / `lint`: `bun ../scripts/require-bun.ts && bun check`; `start`: `bun server.ts` |
 | A6 | Root `package.json`: `assistant:check` (`cd intelligence && bun install --frozen-lockfile && bun run check:all`) and `assistant:build` |
 
@@ -208,7 +208,7 @@ conformance suite; `bun run build`; `bun scripts/preview.ts` serves the stand-in
 
 ### Phase B — CI (fixes F6)
 
-New job **Chat assistant** in `.github/workflows/ci.yml`, `BUN_VERSION: "1.4.6"`:
+New job **Chat assistant** in `.github/workflows/ci.yml`, `BUN_VERSION: "1.5.0"`:
 install (frozen) → `type-check` → `test` → `build` → `check:openbot-operations` (sparse checkout of OpenBot
 `api/` at the pin) → `bun run sync:common -- --check`. The Buzz conformance run against a real relay stays in the
 orchestrator's composed workflow (it needs a Rust build, ~4 min); here it is skipped with a visible notice, never
@@ -233,7 +233,7 @@ repository's `assistant/` must be brought level the same way the language copies
 | D6 | Env plumbing: `CHAT_BRIDGE_SECRET` on backend/report/assistant; gateway origin added to both `CORS_ORIGIN`s and report `BETTER_AUTH_URL`; `CHAT_EMBED=1`, `CHAT_SWITCHES_URL=http://assistant:4200/chat/switches`, `CHAT_URL=/chat/` on report |
 | D7 | Generated README / `manual.html` "Chat" section; `.env.example` entries |
 | D8 | `templates/__tests__/chat-profile.test.ts`: with `chat` off the compose and file set are unchanged; with it on the services, env and gateway routes are present and every secret is shared by name |
-| D9 | Regenerate the active project (CLAUDE.md "Regenerate after design changes"), then `build:fullstack-browser --check` and the other four `--check`s — the pipeline change can stale the browser bundle; rebuild on linux-x64 Bun 1.4.6 if so |
+| D9 | Regenerate the active project (CLAUDE.md "Regenerate after design changes"), then `build:fullstack-browser --check` and the other four `--check`s — the pipeline change can stale the browser bundle; rebuild on linux-x64 Bun 1.5.0 if so |
 
 ### Phase E — Prove it
 
@@ -294,7 +294,7 @@ how it integrates, and they need their own review. This plan leaves the seams fo
 | Reporting cannot be built for `/report` from the generated project | Fall back to proxying report at root of a second gateway port with `REPORT_BASE_PATH=""` — registry already supports an empty prefix; costs one origin, so the reporting frame needs its own `frame-ancestors` |
 | The vendored assistant inflates every generated zip | Opt-in only; ~50 source files, no `node_modules` |
 | Local model tool calling is weak | Measured in E4; the system prompt and tool shapes are unchanged by this plan |
-| Version skew (Bun 1.4.4 in this container, CopilotKit 1.88 vs 1.68) | Builds and bundle checks done on 1.4.6 in Docker; packages kept separate |
+| Version skew (a Bun other than the pin in this container, CopilotKit 1.88 vs 1.68) | Builds and bundle checks done on 1.5.0; packages kept separate |
 | In-memory proposals / single replica | Documented limit; replicas stay at 1 until Phase F moves proposals to `chatdb` |
 
 ---

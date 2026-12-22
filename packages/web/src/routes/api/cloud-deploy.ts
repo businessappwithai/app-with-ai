@@ -16,7 +16,13 @@ import path from "node:path";
 import { spawn } from "node:child_process";
 import { createFileRoute } from "@tanstack/react-router";
 import { requireProjectAccess } from "@/lib/project-access";
-import type { CloudProvider, AWSCredentials, GCPCredentials, AzureCredentials, OracleCredentials } from "@/lib/pulumi/index";
+import type {
+  CloudProvider,
+  AWSCredentials,
+  GCPCredentials,
+  AzureCredentials,
+  OracleCredentials,
+} from "@/lib/pulumi/index";
 
 async function dockerAvailable(): Promise<{ ok: boolean; reason?: string }> {
   return new Promise((resolve) => {
@@ -24,7 +30,9 @@ async function dockerAvailable(): Promise<{ ok: boolean; reason?: string }> {
       stdio: ["ignore", "pipe", "pipe"],
     });
     let stderr = "";
-    probe.stderr.on("data", (chunk) => { stderr += String(chunk); });
+    probe.stderr.on("data", (chunk) => {
+      stderr += String(chunk);
+    });
     probe.on("error", () => resolve({ ok: false, reason: "docker command not found" }));
     probe.on("close", (code) => {
       if (code === 0) return resolve({ ok: true });
@@ -68,12 +76,20 @@ export const Route = createFileRoute("/api/cloud-deploy")({
             let closed = false;
             const send = (payload: Record<string, unknown>) => {
               if (closed) return;
-              try { controller.enqueue(encoder.encode(`data: ${JSON.stringify(payload)}\n\n`)); } catch { closed = true; }
+              try {
+                controller.enqueue(encoder.encode(`data: ${JSON.stringify(payload)}\n\n`));
+              } catch {
+                closed = true;
+              }
             };
             const log = (level: string, message: string) => send({ log: message, level });
             const heartbeat = setInterval(() => {
               if (closed) return;
-              try { controller.enqueue(encoder.encode(": keep-alive\n\n")); } catch {}
+              try {
+                controller.enqueue(encoder.encode(": keep-alive\n\n"));
+              } catch {
+                closed = true;
+              }
             }, 15_000);
             const finish = () => {
               if (closed) return;
@@ -81,7 +97,10 @@ export const Route = createFileRoute("/api/cloud-deploy")({
               clearInterval(heartbeat);
               controller.close();
             };
-            const fail = (error: string) => { send({ error }); finish(); };
+            const fail = (error: string) => {
+              send({ error });
+              finish();
+            };
 
             try {
               const { projectDb } = await import("@appwithai/core/services");
@@ -89,10 +108,14 @@ export const Route = createFileRoute("/api/cloud-deploy")({
               if (!project) return fail("Project not found");
 
               const projectPath = project.generatedPath;
-              if (!projectPath) return fail("Project not generated yet — run the generate step first");
+              if (!projectPath)
+                return fail("Project not generated yet — run the generate step first");
 
-              try { await fs.access(path.join(projectPath, "Dockerfile")); }
-              catch { return fail("No Dockerfile found. Regenerate the application to produce one."); }
+              try {
+                await fs.access(path.join(projectPath, "Dockerfile"));
+              } catch {
+                return fail("No Dockerfile found. Regenerate the application to produce one.");
+              }
 
               const docker = await dockerAvailable();
               if (!docker.ok) return fail(`Docker is required to push the image: ${docker.reason}`);
@@ -109,7 +132,7 @@ export const Route = createFileRoute("/api/cloud-deploy")({
               await fs.mkdir(stateDir, { recursive: true });
 
               const appEnvVars = Object.fromEntries(
-                envVars.filter(v => v.key && v.value).map(v => [v.key, v.value])
+                envVars.filter((v) => v.key && v.value).map((v) => [v.key, v.value])
               );
 
               // Add the resolved pulumi bin directory to PATH so provider modules find it
@@ -145,28 +168,49 @@ export const Route = createFileRoute("/api/cloud-deploy")({
                 case "aws": {
                   const c = cloudCredentials as unknown as AWSCredentials;
                   if (!c.accessKeyId || !c.secretAccessKey || !c.region)
-                    return fail("AWS credentials incomplete — need accessKeyId, secretAccessKey, region");
+                    return fail(
+                      "AWS credentials incomplete — need accessKeyId, secretAccessKey, region"
+                    );
                   deployedUrl = await deployAWS(deployInput, c, onLog);
                   break;
                 }
                 case "gcp": {
                   const c = cloudCredentials as unknown as GCPCredentials;
                   if (!c.projectId || !c.region || !c.credentials)
-                    return fail("GCP credentials incomplete — need projectId, region, service account JSON");
+                    return fail(
+                      "GCP credentials incomplete — need projectId, region, service account JSON"
+                    );
                   deployedUrl = await deployGCP(deployInput, c, onLog);
                   break;
                 }
                 case "azure": {
                   const c = cloudCredentials as unknown as AzureCredentials;
-                  if (!c.clientId || !c.clientSecret || !c.tenantId || !c.subscriptionId || !c.location)
-                    return fail("Azure credentials incomplete — need clientId, clientSecret, tenantId, subscriptionId, location");
+                  if (
+                    !c.clientId ||
+                    !c.clientSecret ||
+                    !c.tenantId ||
+                    !c.subscriptionId ||
+                    !c.location
+                  )
+                    return fail(
+                      "Azure credentials incomplete — need clientId, clientSecret, tenantId, subscriptionId, location"
+                    );
                   deployedUrl = await deployAzure(deployInput, c, onLog);
                   break;
                 }
                 case "oracle": {
                   const c = cloudCredentials as unknown as OracleCredentials;
-                  if (!c.tenancyOcid || !c.userOcid || !c.fingerprint || !c.privateKey || !c.region || !c.compartmentOcid)
-                    return fail("Oracle credentials incomplete — need tenancyOcid, userOcid, fingerprint, privateKey, region, compartmentOcid");
+                  if (
+                    !c.tenancyOcid ||
+                    !c.userOcid ||
+                    !c.fingerprint ||
+                    !c.privateKey ||
+                    !c.region ||
+                    !c.compartmentOcid
+                  )
+                    return fail(
+                      "Oracle credentials incomplete — need tenancyOcid, userOcid, fingerprint, privateKey, region, compartmentOcid"
+                    );
                   deployedUrl = await deployOracle(deployInput, c, onLog);
                   break;
                 }
@@ -175,14 +219,16 @@ export const Route = createFileRoute("/api/cloud-deploy")({
               }
 
               const { deploymentDb } = await import("@appwithai/core/services");
-              await deploymentDb.upsert({
-                project_id: projectId,
-                status: "running",
-                deployment_url: deployedUrl,
-                port: project.port,
-                host: provider,
-                deployment_config: { provider, stackName: deployInput.stackName },
-              }).catch(() => {});
+              await deploymentDb
+                .upsert({
+                  project_id: projectId,
+                  status: "running",
+                  deployment_url: deployedUrl,
+                  port: project.port,
+                  host: provider,
+                  deployment_config: { provider, stackName: deployInput.stackName },
+                })
+                .catch(() => {});
 
               await projectDb
                 .update(projectId, { deploymentStatus: "running", deployment_url: deployedUrl })

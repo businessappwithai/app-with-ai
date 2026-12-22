@@ -129,6 +129,8 @@ const result = await Bun.build({
   define: {
     __dirname: '"/"',
     __filename: '"/index.js"',
+    // What Bun 1.5 builds by default; stated, as the other three bundles state it.
+    "process.env.NODE_ENV": '"production"',
   },
 });
 

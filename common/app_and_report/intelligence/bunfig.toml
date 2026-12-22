@@ -1,0 +1,9 @@
+# Bun configuration for this package.
+# `bun lint` and `bun fmt`, the linter and formatter built into Bun 1.5.
+[lint]
+ignorePatterns = ["**/dist/**", "**/*.gen.ts", "public/**"]
+
+[fmt]
+printWidth = 100
+trailingComma = "es5"
+ignorePatterns = ["**/dist/**", "**/*.gen.ts", "public/**"]

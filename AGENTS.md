@@ -38,7 +38,7 @@ Use `/browse` for all web browsing. Never use `mcp__claude-in-chrome__*` tools.
 # APPWITHAI
 
 **Project**: AI-powered ERD design + full-stack code generation  
-**Version**: 5.1.1 | **Runtime**: Bun.js 1.4.5 (pinned — see below)
+**Version**: 5.1.1 | **Runtime**: Bun.js 1.5.0 (pinned — see below)
 
 ## Commands
 
@@ -84,20 +84,21 @@ work lies to you:
 It has been mistaken for a real result and wasted a CI cycle. `bun install`
 fixes it; if you cannot install, do not trust `type-check` at all.
 
-### There is no linter or formatter — the static check is `bun check`
+### The static checks are Bun's: `bun check`, `bun lint`, `bun fmt`
 
-Biome is gone: its config, its dependency, the `lint`, `lint:fix`, `format` and
-`format:check` scripts, the CI step that ran it, and its suppression comments.
-Bun has no linter, so nothing checks style any more; the static check is
-**`bun check`**, the type checker built into Bun since 1.4.3. It reads
-`tsconfig.json`, reports the same errors as `tsc`, and runs on every core — the
-root type-check takes about 4 seconds. `type-check`, `type-check:language`,
-`packages/web` and `yamltecture` all run it; `typescript` stays a dependency for
-editors, and nothing in a script runs `tsc` except the browser application below.
+All three are built into Bun 1.5 and configured in `bunfig.toml`; no linter or
+formatter is installed as a dependency.
 
-Keep the existing style by hand — 2 spaces, LF, 100 columns, double quotes,
-semicolons, ES5 trailing commas — because nothing enforces it now. The old
-suppression comments kept their reasons as plain comments (`// <reason>`): why an
+- `bun run type-check` — `bun check`, Bun's type checker (TypeScript 7.1). `type-check`,
+  `type-check:language`, `packages/web` and `yamltecture` all run it; nothing in a
+  script runs `tsc` except the browser application below.
+- `bun run lint` — `bun lint --no-script --max-warnings=<n>`. Fails on any error, or on
+  more warnings than the ceiling, which only comes down.
+- `bun run format:check` — `bun fmt --check` on the code files this branch changed
+  (`bun run format` writes them). The style is 2 spaces, LF, 100 columns, double
+  quotes, semicolons, ES5 trailing commas.
+
+Suppression comments keep their reasons as plain comments (`// <reason>`): why an
 `any`, an index key or a `dangerouslySetInnerHTML` is acceptable at that spot is
 still worth reading.
 
@@ -145,7 +146,7 @@ Two traps worth knowing. The job's steps **fail fast**, so the first stale
 artifact hides the rest — run all five locally or you will fix one per CI cycle.
 And if `--check` reports your runtime differs from CI's, do not rebuild locally:
 build where CI builds, e.g.
-`docker run --rm -v "$PWD":/w -w /w oven/bun:1.4.5 sh -c 'bun install --frozen-lockfile && bun run build:fullstack-browser'`.
+`docker run --rm -v "$PWD":/w -w /w oven/bun:1.5.0 sh -c 'bun install --frozen-lockfile && bun run build:fullstack-browser'`.
 
 ### `bun run dev` builds the workspace packages first
 `packages/web` imports `@appwithai/core`, `@appwithai/generator` and
@@ -208,7 +209,7 @@ failures move around between runs.
 
 | Layer | Technology |
 |-------|------------|
-| Runtime | Bun.js 1.4.5 (pinned) |
+| Runtime | Bun.js 1.5.0 (pinned) |
 | AI Orchestration | Mastra.ai v1.59+, CopilotKit v1.68+ |
 | AI Model | Local OpenAI-compatible endpoint (:8000) |
 | Retrieval | `@mastra/pg` PgVector (HNSW) |
@@ -218,7 +219,7 @@ failures move around between runs.
 | Backend (generated) | NestJS 10+, Fastify, Kysely |
 | Database | PostgreSQL via Kysely + `pg`; LibSQL/SQLite for Mastra |
 | Testing | Vitest 4, Playwright 1.62, `node:test` (generated apps) |
-| Static checks | `bun check` (Bun's own type checker) — no linter, no formatter |
+| Static checks | `bun check`, `bun lint`, `bun fmt` — Bun's own type checker, linter and formatter |
 
 ---
 
@@ -1161,6 +1162,6 @@ Add once in `GenerationSettings` in `generate-application.ts`. Do NOT add at cal
 ## Git Workflow
 
 1. Feature branch from `main`
-2. `bun run type-check` (`bun check`) before pushing
+2. `bun run type-check`, `bun run lint` and `bun run format:check` before pushing
 3. If you touched `packages/generator/templates/`, generate an app and build it
 4. Target `main` for PRs

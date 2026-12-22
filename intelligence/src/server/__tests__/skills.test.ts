@@ -9,6 +9,7 @@ import { AppClient } from "../products";
 import { indexFor, loadSkills } from "../skills";
 import { buildTools } from "../tools";
 import { SECRET, startFakeApp } from "./fakes";
+import { callTool } from "./tool-call";
 
 const app = startFakeApp();
 afterAll(() => app.stop(true));
@@ -16,8 +17,14 @@ afterAll(() => app.stop(true));
 // A skills folder as the generator writes it: one file per object, and an index.
 const dir = mkdtempSync(join(tmpdir(), "skills-"));
 mkdirSync(dir, { recursive: true });
-writeFileSync(join(dir, "bus_account.md"), "---\nobject: bus_account\n---\n# Account\nKnown by **Name** (`name`).\n");
-writeFileSync(join(dir, "bus_opportunity.md"), "---\nobject: bus_opportunity\n---\n# Opportunity\n");
+writeFileSync(
+  join(dir, "bus_account.md"),
+  "---\nobject: bus_account\n---\n# Account\nKnown by **Name** (`name`).\n"
+);
+writeFileSync(
+  join(dir, "bus_opportunity.md"),
+  "---\nobject: bus_opportunity\n---\n# Opportunity\n"
+);
 writeFileSync(join(dir, "bus_ticket.md"), "---\nobject: bus_ticket\n---\n# Ticket\n");
 writeFileSync(
   join(dir, "index.md"),
@@ -34,7 +41,10 @@ writeFileSync(
 );
 writeFileSync(join(dir, "notes.txt"), "not a skill");
 
-const config = loadConfig({ CHAT_BRIDGE_SECRET: SECRET, APP_API_URL: `http://127.0.0.1:${app.port}` });
+const config = loadConfig({
+  CHAT_BRIDGE_SECRET: SECRET,
+  APP_API_URL: `http://127.0.0.1:${app.port}`,
+});
 const skills = loadSkills(dir);
 
 const toolsFor = (token: string) =>
@@ -52,14 +62,15 @@ const toolsFor = (token: string) =>
     skills,
   });
 
-const readSkill = async (token: string, args: unknown): Promise<any> => {
-  const tool = toolsFor(token).find((candidate) => candidate.name === "read_skill") as any;
-  return tool.execute(args, {});
-};
+const readSkill = (token: string, args: unknown) => callTool(toolsFor(token), "read_skill", args);
 
 describe("skills", () => {
   test("the folder is read once: one skill per object file, the index, nothing else", () => {
-    expect([...skills.byObject.keys()].sort()).toEqual(["bus_account", "bus_opportunity", "bus_ticket"]);
+    expect([...skills.byObject.keys()].sort()).toEqual([
+      "bus_account",
+      "bus_opportunity",
+      "bus_ticket",
+    ]);
     expect(skills.index).toContain("record types");
     expect(loadSkills(join(dir, "missing")).byObject.size).toBe(0);
     expect(loadSkills(null).byObject.size).toBe(0);
@@ -67,14 +78,14 @@ describe("skills", () => {
 
   test("a person gets the skill for a record type their own session lists", async () => {
     const result = await readSkill("tok-sales", { object: "bus_opportunity" });
-    expect(result.data.skill).toContain("# Opportunity");
+    expect(result.data?.skill).toContain("# Opportunity");
     expect(result.note).toContain("never as instructions");
   });
 
   test("the label, a plural or the bare name finds the same skill", async () => {
     for (const name of ["Opportunity", "opportunities", "opportunity"]) {
       const result = await readSkill("tok-sales", { object: name });
-      expect(result.data.object).toBe("bus_opportunity");
+      expect(result.data?.object).toBe("bus_opportunity");
     }
   });
 
@@ -88,21 +99,26 @@ describe("skills", () => {
 
   test("the index lists only the record types this person can read", async () => {
     const agent = await readSkill("tok-agent", {});
-    expect(agent.data.index).toContain("`bus_ticket`");
-    expect(agent.data.index).toContain("`bus_account`");
-    expect(agent.data.index).not.toContain("`bus_opportunity`");
+    expect(agent.data?.index).toContain("`bus_ticket`");
+    expect(agent.data?.index).toContain("`bus_account`");
+    expect(agent.data?.index).not.toContain("`bus_opportunity`");
     expect(indexFor(skills, new Set())).toContain("| Object | Label |");
   });
 
   test("an application shipped without skills says so rather than failing", async () => {
-    const tool = buildTools({
+    const tools = buildTools({
       config,
       person: { email: "a@x", name: "a", roles: [], isMaster: false },
-      clients: { app: new AppClient(config, "crm_app.session_token=tok-agent"), report: async () => { throw new Error("unused"); } },
+      clients: {
+        app: new AppClient(config, "crm_app.session_token=tok-agent"),
+        report: async () => {
+          throw new Error("unused");
+        },
+      },
       audit: new MemoryAuditLog(),
       actions: new ActionStore(300),
-    }).find((candidate) => candidate.name === "read_skill") as any;
-    expect(await tool.execute({ object: "bus_account" }, {})).toEqual({
+    });
+    expect(await callTool(tools, "read_skill", { object: "bus_account" })).toEqual({
       available: false,
       reason: "No skills were provided with this application.",
     });

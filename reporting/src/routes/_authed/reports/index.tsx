@@ -210,7 +210,7 @@ function ReportsContent() {
       defaultOpen={false}
       labels={{
         title: "Report Builder AI",
-        initial: "Describe the report you need and I\'ll generate the SQL and create it for you.",
+        initial: "Describe the report you need and I'll generate the SQL and create it for you.",
         placeholder: "e.g. Show monthly sales by region for the last quarter…",
       }}
     >
@@ -241,8 +241,10 @@ function ReportsContent() {
                   }),
                   set: (field, value) => {
                     if (field === "name") setNewReportName(String(value));
-                    else if (field === "description") setNewReportDescription(value === null ? "" : String(value));
-                    else if (field === "savedQueryId") setSelectedQueryId(value === null ? "" : String(value));
+                    else if (field === "description")
+                      setNewReportDescription(value === null ? "" : String(value));
+                    else if (field === "savedQueryId")
+                      setSelectedQueryId(value === null ? "" : String(value));
                   },
                 }}
                 requestSave={() => createButtonRef.current?.click()}

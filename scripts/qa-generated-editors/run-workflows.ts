@@ -4,8 +4,20 @@
  * switch it off, edit it, delete it.
  */
 
-import { parseAutomation, serializeAutomation } from "@/lib/automation/model";
-import { Session } from "./client";
+import {
+  type Automation,
+  parseAutomation,
+  serializeAutomation,
+} from "@appwithai/editors/lib/automation/model";
+import {
+  type BusRecord,
+  type Listing,
+  type Refusal,
+  rowsOf,
+  Session,
+  type WorkflowDefinitionRow,
+  type WorkflowRunRow,
+} from "./client";
 import { make, owner, unique } from "./records";
 import { withMarker } from "./rules-catalog";
 import {
@@ -37,7 +49,7 @@ const ok = () => {
 };
 
 /** The write a stored automation runs on — the same arithmetic the Automations screen applies. */
-function operationOf(a: any): "CREATE" | "UPDATE" | "DELETE" | "ALL" {
+function operationOf(a: Automation): "CREATE" | "UPDATE" | "DELETE" | "ALL" {
   if (a.kind === "saga") return a.sagaOperation ?? "CREATE";
   const hooks: Record<string, string> = {
     created: "afterCreate",
@@ -48,10 +60,8 @@ function operationOf(a: any): "CREATE" | "UPDATE" | "DELETE" | "ALL" {
     beforeDeleted: "beforeDelete",
   };
   const events: string[] =
-    a.kind === "hook"
-      ? a.hooks.map((h: any) => h.event)
-      : [hooks[a.trigger.event] ?? "afterCreate"];
-  const op = (e: string) =>
+    a.kind === "hook" ? a.hooks.map((h) => h.event) : [hooks[a.trigger.event] ?? "afterCreate"];
+  const op = (e: string): "CREATE" | "UPDATE" | "DELETE" | "ALL" =>
     /create/i.test(e)
       ? "CREATE"
       : /update/i.test(e)
@@ -60,9 +70,10 @@ function operationOf(a: any): "CREATE" | "UPDATE" | "DELETE" | "ALL" {
           ? "DELETE"
           : "ALL";
   const set = new Set(events.map(op));
-  return set.size === 1 ? ([...set][0] as any) : events.length === 0 ? "CREATE" : "ALL";
+  const [only] = [...set];
+  return set.size === 1 && only ? only : events.length === 0 ? "CREATE" : "ALL";
 }
-const triggerType = (a: any) =>
+const triggerType = (a: Automation) =>
   a.kind === "saga" && a.sagaTrigger === "rule" ? "rule" : "automatic";
 
 async function exercise(spec: WorkflowSpec) {
@@ -71,22 +82,25 @@ async function exercise(spec: WorkflowSpec) {
   groups.set(spec.group, (groups.get(spec.group) ?? 0) + 1);
   const table = TABLE_OF[spec.entity] as string;
   const cleanup = spec.setup
-    ? await spec.setup({ post: (p, b) => s.post(p, b), del: (p) => s.del(p), marker })
+    ? await spec.setup({
+        post: (p, b) => s.post<{ id?: string } | null>(p, b),
+        del: (p) => s.del(p),
+        marker,
+      })
     : async () => {};
 
-  const a: any = spec.build(marker);
+  const a = spec.build(marker);
   const mermaid = serializeAutomation(a);
 
   // 1. What the builder would read back from what it wrote.
   const reread = parseAutomation(mermaid, spec.entity);
   const sameSteps =
-    JSON.stringify(reread.steps.map((x) => x.type)) ===
-    JSON.stringify(a.steps.map((x: any) => x.type));
+    JSON.stringify(reread.steps.map((x) => x.type)) === JSON.stringify(a.steps.map((x) => x.type));
   if (!sameSteps)
     fail(
       label,
       "round trip",
-      `steps came back as ${reread.steps.map((x) => x.type).join(",")}, wrote ${a.steps.map((x: any) => x.type).join(",")}`
+      `steps came back as ${reread.steps.map((x) => x.type).join(",")}, wrote ${a.steps.map((x) => x.type).join(",")}`
     );
   else if (reread.conditions.length !== a.conditions.length)
     fail(label, "round trip", "conditions were lost");
@@ -101,15 +115,18 @@ async function exercise(spec: WorkflowSpec) {
     triggerType: triggerType(a),
     mermaid,
   };
-  const created = await s.post("/workflow-definitions", { ...body, isActive: false });
+  const created = await s.post<WorkflowDefinitionRow & Refusal>("/workflow-definitions", {
+    ...body,
+    isActive: false,
+  });
   if (created.status !== 201) {
     fail(label, "create", `${created.status} ${JSON.stringify(created.body).slice(0, 250)}`);
     await cleanup();
     return;
   }
   ok();
-  const id: string = created.body.id;
-  const read = await s.get(`/workflow-definitions/${id}`);
+  const id = created.body.id;
+  const read = await s.get<WorkflowDefinitionRow | null>(`/workflow-definitions/${id}`);
   if (read.status !== 200 || read.body?.mermaid_code !== mermaid)
     fail(
       label,
@@ -122,8 +139,10 @@ async function exercise(spec: WorkflowSpec) {
   else if (a.steps.length === 0 && read.body?.bpmn_xml)
     fail(label, "compile", "no steps, yet BPMN was written");
   else ok();
-  const listed = await s.get(`/workflow-definitions?kind=automation&limit=200`);
-  if (!(listed.body?.items ?? []).some((x: any) => x.id === id))
+  const listed = await s.get<Listing<WorkflowDefinitionRow>>(
+    `/workflow-definitions?kind=automation&limit=200`
+  );
+  if (!rowsOf(listed.body).some((x) => x.id === id))
     fail(label, "list", "the draft is not in the Automations list");
   else ok();
   if (read.body?.is_active !== false) fail(label, "draft", "a new workflow should start inactive");
@@ -134,10 +153,8 @@ async function exercise(spec: WorkflowSpec) {
 
   const recordsMade: Array<{ table: string; id: string }> = [];
   const runsOf = async (recordId: string) => {
-    const res = await s.get(`/workflows/entity/${table}/${recordId}`);
-    return ((Array.isArray(res.body) ? res.body : []) as any[]).filter(
-      (r) => r.workflow_name === a.name
-    );
+    const res = await s.get<WorkflowRunRow[] | Refusal>(`/workflows/entity/${table}/${recordId}`);
+    return (Array.isArray(res.body) ? res.body : []).filter((r) => r.workflow_name === a.name);
   };
 
   async function perform(act: Act, arrange: Record<string, unknown> | undefined) {
@@ -188,7 +205,7 @@ async function exercise(spec: WorkflowSpec) {
     const here = `${scenarioLabel}`;
     if (!recordId) return;
     if ("record" in expectation) {
-      const res = await s.get(`/bus/${table}/${recordId}`);
+      const res = await s.get<BusRecord | null>(`/bus/${table}/${recordId}`);
       for (const [field, want] of Object.entries(withMarker(expectation.record, marker))) {
         const got = res.body?.[field];
         // The application hands dates back as timestamps; a date written is the same day.
@@ -223,7 +240,7 @@ async function exercise(spec: WorkflowSpec) {
       } else ok();
     } else if ("mutations" in expectation) {
       const runs = await runsOf(recordId);
-      const nodeTypes = ((runs[0]?.mutations_applied ?? []) as any[])
+      const nodeTypes = (runs[0]?.mutations_applied ?? [])
         .map((m) => m.nodeType)
         .filter((t) => t !== "Loop");
       if (JSON.stringify(nodeTypes) !== JSON.stringify(expectation.mutations))
@@ -235,8 +252,10 @@ async function exercise(spec: WorkflowSpec) {
       else ok();
     } else if ("made" in expectation) {
       const { table: t, column, count, fields } = expectation.made;
-      const res = await s.get(`/bus/${t}?${column}=${encodeURIComponent(marker)}&limit=20`);
-      const rows: any[] = res.body?.data ?? [];
+      const res = await s.get<{ data?: BusRecord[] } | null>(
+        `/bus/${t}?${column}=${encodeURIComponent(marker)}&limit=20`
+      );
+      const rows = res.body?.data ?? [];
       if (rows.length !== count)
         fail(label, `${here}: made`, `expected ${count} row(s) in ${t}, found ${rows.length}`);
       else {
@@ -250,7 +269,7 @@ async function exercise(spec: WorkflowSpec) {
               );
             else ok();
           }
-          recordsMade.push({ table: t, id: row.id });
+          if (row.id) recordsMade.push({ table: t, id: row.id });
         }
         if (!fields) ok();
       }
@@ -294,7 +313,7 @@ async function exercise(spec: WorkflowSpec) {
     entityName: spec.entity,
     mermaid,
   });
-  const after = await s.get(`/workflow-definitions/${id}`);
+  const after = await s.get<WorkflowDefinitionRow | null>(`/workflow-definitions/${id}`);
   if (renamed.status !== 200 || after.body?.name !== `${a.name} (edited)`)
     fail(label, "update", `rename answered ${renamed.status}; name is ${after.body?.name}`);
   else ok();

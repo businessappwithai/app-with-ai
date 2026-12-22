@@ -5,11 +5,10 @@
 
 import { getDb } from "../src/lib/db/config";
 import { v4 as uuidv4 } from "uuid";
-import { encrypt } from "../src/lib/security/encryption";
 
 const DATA_SOURCE_ID = "30441bec-c1f0-4807-a9ae-f201502913d2"; // Sakila Demo DB
 // Will get a valid user ID from the database
-let SYSTEM_USER_ID = "1cede1d1-1897-4203-aa44-292a7f7834f2"; // Default admin
+const SYSTEM_USER_ID = "1cede1d1-1897-4203-aa44-292a7f7834f2"; // Default admin
 
 const queries = [
   // REVENUE ANALYTICS
@@ -288,7 +287,7 @@ const queryIdMap: Record<string, string> = {};
 
 async function seedQueries() {
   // seed script uses dynamic table inserts
-  const db = getDb() as any;
+  const db = getDb();
 
   console.log("📊 Creating saved queries...");
 
@@ -319,7 +318,7 @@ async function seedQueries() {
 
 async function seedReports(queryIds: Record<string, string>) {
   // seed script uses dynamic table inserts
-  const db = getDb() as any;
+  const db = getDb();
 
   console.log("📄 Creating reports...");
 
@@ -399,7 +398,7 @@ async function seedReports(queryIds: Record<string, string>) {
 
 async function seedCharts(queryIds: Record<string, string>) {
   // seed script uses dynamic table inserts
-  const db = getDb() as any;
+  const db = getDb();
 
   console.log("📈 Creating charts...");
 
@@ -539,9 +538,9 @@ async function seedCharts(queryIds: Record<string, string>) {
   console.log(`\n✅ Created ${charts.length} charts\n`);
 }
 
-async function seedDashboards(queryIds: Record<string, string>) {
+async function seedDashboards(_queryIds: Record<string, string>) {
   // seed script uses dynamic table inserts
-  const db = getDb() as any;
+  const db = getDb();
 
   console.log("🎛️  Creating dashboards...");
 

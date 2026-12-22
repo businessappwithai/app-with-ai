@@ -232,12 +232,7 @@ const ROOT_FILES = [
 ];
 
 /** The browser layer: Playwright specs and the helpers they share. */
-const UI_FILES = [
-  "playwright.config.ts",
-  "helpers.ts",
-  "app.spec.ts",
-  "reporting.spec.ts",
-];
+const UI_FILES = ["playwright.config.ts", "helpers.ts", "app.spec.ts", "reporting.spec.ts"];
 
 /** Files made executable after writing. */
 const EXECUTABLE_FILES = ["run.ts", "cleanup.ts"];
@@ -319,7 +314,11 @@ export class BunE2ETestGenerator extends BaseGenerator {
         // enforces it), so the lower of the two is the ceiling.
         const declared = (attribute as { maxValue?: number }).maxValue;
         const ceiling =
-          ruled === undefined ? declared : declared === undefined ? ruled : Math.min(ruled, declared);
+          ruled === undefined
+            ? declared
+            : declared === undefined
+              ? ruled
+              : Math.min(ruled, declared);
         return ceiling === undefined ? attribute : { ...attribute, maxValue: ceiling };
       }),
     })) as BusEntity[];
@@ -344,7 +343,11 @@ export class BunE2ETestGenerator extends BaseGenerator {
   private withComputedFields(entities: BusEntity[]): BusEntity[] {
     return entities.map((entity) => {
       const attributes = (entity.attributes ?? []) as Array<
-        Partial<BusEntityAttribute> & { name: string; computedKind?: string; computedExpression?: string }
+        Partial<BusEntityAttribute> & {
+          name: string;
+          computedKind?: string;
+          computedExpression?: string;
+        }
       >;
       const computed = attributes.filter((a) => a.computedKind);
       if (!computed.length) return entity;
@@ -495,15 +498,12 @@ export class BunE2ETestGenerator extends BaseGenerator {
     const projectId = this.options.projectName.toLowerCase().replace(/[^a-z0-9]+/g, "-");
     const derived = deriveAccess(compiled, {
       projectId,
-      entities: entities.map((entity) => (entity as any).originalName || entity.name),
+      entities: entities.map((entity) => entity.originalName || entity.name),
       adminEmail: this.options.adminEmail,
     });
 
     const byName = new Map(
-      entities.map((entity) => [
-        String((entity as any).originalName || entity.name).toLowerCase(),
-        entity,
-      ])
+      entities.map((entity) => [String(entity.originalName || entity.name).toLowerCase(), entity])
     );
 
     const rbacRules = compiled.operations
@@ -512,9 +512,9 @@ export class BunE2ETestGenerator extends BaseGenerator {
         return {
           entity: rule.entity,
           tableName: rule.tableName,
-          // The route a suite calls — `bus_class_session` is the table, but the
-          // API is addressed by the entity's route segment.
-          route: entity ? (entity as any).route || entity.tableName : rule.tableName,
+          // The route a suite calls: `/bus/<table>`, which the API resolves by its
+          // exact table name before trying any other spelling.
+          route: entity ? entity.tableName : rule.tableName,
           operation: rule.operation,
           roles: rule.roles,
         };
@@ -541,19 +541,19 @@ export class BunE2ETestGenerator extends BaseGenerator {
   ): Array<{ column: string; table: string }> {
     const tableSet = new Set(busEntities.map((e) => e.tableName));
     const entityToTable = new Map(
-      busEntities.map((e) => [((e as any).originalName || e.name).toLowerCase(), e.tableName])
+      busEntities.map((e) => [(e.originalName || e.name).toLowerCase(), e.tableName])
     );
 
     const overrides: Array<{ column: string; table: string }> = [];
     const seen = new Set<string>();
 
     for (const entity of busEntities) {
-      const entityName = ((entity as any).originalName || entity.name).toLowerCase();
-      const fkAttrs = (entity.attributes || []).filter((a: any) => a.isForeignKey);
+      const entityName = (entity.originalName || entity.name).toLowerCase();
+      const fkAttrs = (entity.attributes || []).filter((a) => a.isForeignKey);
       const parentRels = relationships.filter((r) => r.targetEntity.toLowerCase() === entityName);
 
       for (const attr of fkAttrs) {
-        const col = (attr as any).columnName || attr.name;
+        const col = attr.columnName || attr.name;
         if (seen.has(col)) continue;
         const base = col.replace(/_id$/, "");
         if (tableSet.has(`bus_${base}`)) continue;
@@ -563,8 +563,8 @@ export class BunE2ETestGenerator extends BaseGenerator {
           if (!srcTable) continue;
           const srcBase = srcTable.replace(/^bus_/, "");
           if (base === srcBase) continue;
-          const alreadyResolved = fkAttrs.some((a: any) => {
-            const b = ((a as any).columnName || a.name).replace(/_id$/, "");
+          const alreadyResolved = fkAttrs.some((a) => {
+            const b = (a.columnName || a.name).replace(/_id$/, "");
             return b === srcBase;
           });
           if (alreadyResolved) continue;
@@ -622,9 +622,9 @@ export class BunE2ETestGenerator extends BaseGenerator {
     }
 
     for (const entity of busEntities) {
-      const fkAttrs = (entity.attributes || []).filter((a: any) => a.isForeignKey);
+      const fkAttrs = (entity.attributes || []).filter((a) => a.isForeignKey);
       for (const attr of fkAttrs) {
-        const col = (attr as any).columnName || attr.name;
+        const col = attr.columnName || attr.name;
         if (seen.has(col)) continue;
         if (personTable && (col.endsWith("_by_id") || col.endsWith("_by"))) {
           overrides.push({ column: col, table: personTable });
@@ -784,24 +784,29 @@ export class BunE2ETestGenerator extends BaseGenerator {
 export default BunE2ETestGenerator;
 
 /**
- * Carry a column's declared `%%field … min:` / `max:` onto its test metadata.
+ * Carry a column's declared `%%field … min:` / `max:` / `updatable: false` onto its
+ * test metadata.
  *
  * `entityToBusEntity` keeps no dictionary properties, and the API refuses a number
  * outside them (400 "must be at most 1"), so a factory that invents 60580 for
  * `AssayRun.z_prime max: 1` failed every CRUD, bulk-seed and benchmark write of that
- * entity. Rule ceilings are merged on top in `withValueCeilings`.
+ * entity. It refuses an update that changes a non-updatable column the same way, so
+ * a suite that edits `PATIENT.medical_record_number` failed every update of a
+ * patient. Rule ceilings are merged on top in `withValueCeilings`.
  */
 function withDeclaredBounds(busEntity: BusEntity, entity: Entity): BusEntity {
-  const bounds = new Map<string, { minValue?: number; maxValue?: number }>();
+  const bounds = new Map<string, { minValue?: number; maxValue?: number; updatable?: false }>();
   for (const attribute of entity.attributes ?? []) {
     const props = attribute.fieldProperties;
     if (!props) continue;
     const min = typeof props.min === "number" ? props.min : undefined;
     const max = typeof props.max === "number" ? props.max : undefined;
-    if (min === undefined && max === undefined) continue;
+    const fixed = props.updatable === false;
+    if (min === undefined && max === undefined && !fixed) continue;
     bounds.set(attribute.name, {
       ...(min === undefined ? {} : { minValue: min }),
       ...(max === undefined ? {} : { maxValue: max }),
+      ...(fixed ? { updatable: false as const } : {}),
     });
   }
   if (bounds.size === 0) return busEntity;

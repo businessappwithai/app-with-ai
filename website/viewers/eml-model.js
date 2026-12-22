@@ -3435,7 +3435,7 @@ var OBSCURE_ALIASES = {
   "digits-last-4": "904",
   "digits-first-last4": "944",
   "digits-first-last-4": "944",
-  last4: "A04",
+  "last4": "A04",
   "last-4": "A04",
   "all-last4": "A04",
   "all-last-4": "A04",
@@ -4905,7 +4905,11 @@ class CheckEngine {
       byEntity.get(d.entity)?.push(d);
     }
     for (const [entityName, list] of byEntity) {
-      const { cycle } = computeOrder(list.map((d) => ({ column_name: d.column, computed_kind: d.kind, computed_expression: d.expression })));
+      const { cycle } = computeOrder(list.map((d) => ({
+        column_name: d.column,
+        computed_kind: d.kind,
+        computed_expression: d.expression
+      })));
       if (cycle) {
         const first = list.find((d) => d.column === cycle[0]);
         this.error("EML192", `Calculated fields of ${entityName} read each other in a circle: ${cycle.join(" → ")}.`, {
@@ -7065,7 +7069,10 @@ class CheckEngine {
     for (const wf of this.model.workflows) {
       if (wf.kind !== "state" || !wf.entity)
         continue;
-      for (const state of new Set([...wf.states, ...wf.transitions.flatMap((t) => [t.from, t.to])])) {
+      for (const state of new Set([
+        ...wf.states,
+        ...wf.transitions.flatMap((t) => [t.from, t.to])
+      ])) {
         if (!RESERVED_STATE_NAMES.includes(state))
           continue;
         this.error("EML509", `State workflow "${wf.name}" draws a state named "${state}", which the record lifecycle reserves.`, {
@@ -11268,8 +11275,6 @@ ZodNaN.create = (params) => {
     ...processCreateParams(params)
   });
 };
-var BRAND = Symbol("zod_brand");
-
 class ZodBranded extends ZodType {
   _parse(input) {
     const { ctx } = this._processInputParams(input);

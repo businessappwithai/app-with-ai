@@ -42,8 +42,14 @@ const as = (token: string | null, path: string, init: RequestInit = {}) =>
   );
 
 const ticketFor = async (token: string, intent: unknown) => {
-  const response = await as(token, "/api/tickets", { method: "POST", body: JSON.stringify(intent) });
-  return { status: response.status, body: (await response.json()) as { ticket?: string; error?: string } };
+  const response = await as(token, "/api/tickets", {
+    method: "POST",
+    body: JSON.stringify(intent),
+  });
+  return {
+    status: response.status,
+    body: (await response.json()) as { ticket?: string; error?: string },
+  };
 };
 
 beforeAll(() => undefined);
@@ -62,7 +68,7 @@ describe("identity", () => {
   test("the session is the application's own account", async () => {
     const response = await as("tok-agent", "/api/session");
     expect(response.status).toBe(200);
-    const body = (await response.json()) as any;
+    const body = (await response.json()) as { user: { email: string; admin: boolean } };
     expect(body.user.email).toBe("support.agent@crm.example.com");
     expect(body.user.admin).toBe(false);
     expect(response.headers.get("set-cookie")).toContain(`${EMBED_COOKIE}=`);
@@ -95,7 +101,9 @@ describe("tickets and the embedded page", () => {
     expect(first.headers.get("referrer-policy")).toBe("no-referrer");
 
     const embed = /chat_embed=([^;]+)/.exec(first.headers.getSetCookie().join())?.[1];
-    expect((await verifyStatement(SECRET, embed, "embed"))?.sub).toBe("support.agent@crm.example.com");
+    expect((await verifyStatement(SECRET, embed, "embed"))?.sub).toBe(
+      "support.agent@crm.example.com"
+    );
 
     expect((await as("tok-agent", `/open/${body.ticket}`)).status).toBe(404);
   });
@@ -134,8 +142,19 @@ describe("tickets and the embedded page", () => {
   });
 
   test("an intent cannot carry an address", async () => {
-    for (const object of ["../admin", "bus_account/../../report", "https://evil.example", "Bus_Account"]) {
-      const { status } = await ticketFor("tok-admin", { product: "app", kind: "record", object, id: "a1", title: "x" });
+    for (const object of [
+      "../admin",
+      "bus_account/../../report",
+      "https://evil.example",
+      "Bus_Account",
+    ]) {
+      const { status } = await ticketFor("tok-admin", {
+        product: "app",
+        kind: "record",
+        object,
+        id: "a1",
+        title: "x",
+      });
       expect(status).toBe(404);
     }
     const { status } = await ticketFor("tok-admin", {
@@ -196,10 +215,13 @@ describe("administrator control", () => {
       off(
         new Request(`http://localhost/chat${path}`, {
           ...init,
-          headers: { cookie: "crm_app.session_token=tok-admin", "content-type": "application/json" },
+          headers: {
+            cookie: "crm_app.session_token=tok-admin",
+            "content-type": "application/json",
+          },
         })
       );
-    const session = (await (await call("/api/session")).json()) as any;
+    const session = (await (await call("/api/session")).json()) as { enabled: boolean };
     expect(session.enabled).toBe(false);
     const ticket = await call("/api/tickets", {
       method: "POST",
@@ -235,7 +257,11 @@ describe("administrator control", () => {
     expect(await unknown.json()).toEqual({ known: false });
 
     await ask(first, "/api/session", "crm_app.session_token=tok-agent");
-    expect(await (await ask(first, "/switches")).json()).toEqual({ known: true, enabled: true, chatOnly: true });
+    expect(await (await ask(first, "/switches")).json()).toEqual({
+      known: true,
+      enabled: true,
+      chatOnly: true,
+    });
 
     // A new process, nobody signed in yet: it still knows the lock is on.
     const restarted = await ask(start(), "/switches");
@@ -263,7 +289,9 @@ describe("administrator control", () => {
     });
     const session = (token: string) =>
       assistant(
-        new Request("http://localhost/chat/api/session", { headers: { cookie: `crm_app.session_token=${token}` } })
+        new Request("http://localhost/chat/api/session", {
+          headers: { cookie: `crm_app.session_token=${token}` },
+        })
       );
 
     await session("tok-agent");
@@ -302,7 +330,9 @@ describe("administrator control", () => {
     });
     const session = (token: string) =>
       assistant(
-        new Request("http://localhost/chat/api/session", { headers: { cookie: `crm_app.session_token=${token}` } })
+        new Request("http://localhost/chat/api/session", {
+          headers: { cookie: `crm_app.session_token=${token}` },
+        })
       );
 
     await session("tok-agent"); // reads "off"; its save is pending
@@ -320,7 +350,8 @@ describe("administrator control", () => {
     const lockedApp = startFakeApp({ chatOnlyMode: true });
     let release: (value: { enabled: boolean; chatOnly: boolean }) => void = () => undefined;
     const slow = {
-      load: () => new Promise<{ enabled: boolean; chatOnly: boolean }>((resolve) => (release = resolve)),
+      load: () =>
+        new Promise<{ enabled: boolean; chatOnly: boolean }>((resolve) => (release = resolve)),
       save: async () => undefined,
     };
     const assistant = createAssistant({
@@ -331,7 +362,9 @@ describe("administrator control", () => {
     });
     const pending = assistant(new Request("http://localhost/chat/switches"));
     await assistant(
-      new Request("http://localhost/chat/api/session", { headers: { cookie: "crm_app.session_token=tok-agent" } })
+      new Request("http://localhost/chat/api/session", {
+        headers: { cookie: "crm_app.session_token=tok-agent" },
+      })
     );
     release({ enabled: true, chatOnly: false });
     expect(await (await pending).json()).toEqual({ known: true, enabled: true, chatOnly: true });
@@ -368,7 +401,9 @@ describe("the conversation", () => {
     expect(stream).not.toContain("embed=1");
 
     const entries = await audit.recent(10);
-    expect(entries.map((entry) => entry.tool)).toEqual(expect.arrayContaining(["search_records", "open_record"]));
+    expect(entries.map((entry) => entry.tool)).toEqual(
+      expect.arrayContaining(["search_records", "open_record"])
+    );
     expect(entries.every((entry) => entry.user === "support.agent@crm.example.com")).toBe(true);
 
     // The model was told what it may call, and was given no path either.

@@ -1,13 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import {
-  BarChart3,
-  Clock,
-  Download,
-  FileSpreadsheet,
-  FileText,
-  Loader2,
-  Table2,
-} from "lucide-react";
+import { BarChart3, Clock, FileSpreadsheet, FileText, Loader2, Table2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -21,7 +13,12 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { formatDateTime } from "@/lib/utils";
-import type { ReportHistoryEntry } from "@/lib/report-generation/types";
+import {
+  type ArtifactExecution,
+  type ReportDefinitionListItem,
+  type ReportHistoryEntry,
+  toHistoryEntry,
+} from "@/lib/report-generation/types";
 
 interface Props {
   reports: ReportHistoryEntry[];
@@ -80,8 +77,8 @@ function ArtifactDownloadButtons({ reportId }: { reportId: string }) {
     queryKey: ["report-artifacts", reportId],
     queryFn: async () => {
       const res = await fetch(`/api/report-generation/artifacts/${reportId}`);
-      if (!res.ok) return { executions: [] };
-      return res.json();
+      if (!res.ok) throw new Error(`Could not load this report's files (HTTP ${res.status})`);
+      return (await res.json()) as { executions: ArtifactExecution[] };
     },
   });
 
@@ -108,7 +105,7 @@ function ArtifactDownloadButtons({ reportId }: { reportId: string }) {
 
   return (
     <div className="flex gap-1">
-      {latest.artifacts.map((a: any) => (
+      {latest.artifacts.map((a) => (
         <Button
           key={a.id}
           variant="ghost"
@@ -131,27 +128,14 @@ export function ReportHistoryPanel({ reports }: Props) {
     queryKey: ["report-definitions", "history"],
     queryFn: async () => {
       const res = await fetch("/api/report-generation/definitions?history=true&pageSize=50");
-      if (!res.ok) return { definitions: [] };
-      return res.json();
+      if (!res.ok) throw new Error(`Could not load the report history (HTTP ${res.status})`);
+      return (await res.json()) as { definitions: ReportDefinitionListItem[] };
     },
     enabled: reports.length === 0,
   });
 
   const displayReports: ReportHistoryEntry[] =
-    reports.length > 0
-      ? reports
-      : (fetchedReports?.definitions ?? []).map((d: any) => ({
-          id: d.id,
-          title: d.title,
-          nlQuery: d.nl_query,
-          dataSourceName: d.data_source_name ?? "Unknown",
-          chartType: d.chart_type,
-          createdAt: d.created_at,
-          lastRunAt: d.last_run_at,
-          lastRunStatus: d.last_run_status,
-          artifactCount: d.artifactCount ?? 0,
-          formats: d.output_formats ?? [],
-        }));
+    reports.length > 0 ? reports : (fetchedReports?.definitions ?? []).map(toHistoryEntry);
 
   if (isLoading && reports.length === 0) {
     return (

@@ -118,7 +118,7 @@ templates and should be fixed there whatever happens to this proposal.
 | Sessions | Better Auth 1.7 (`src/lib/auth/better-auth.ts`), `ers` cookie prefix, `auth(request)` / `requireAuth()` |
 | Acting for a person from the assistant | `/api/chat/delegate` and `src/lib/chat/statement.ts` (signed statement, 60 s, `ReplayGuard`) |
 | Permissions on the page | `SessionPermissionsContext` (`src/lib/hooks/usePermissions.ts`), seeded by `loadUserPermissions` |
-| Voice in | `src/hooks/useVoiceRecording.ts` (Web Speech, falling back to Qwen ASR), `/api/voice/transcribe`, `/api/voice/ws` |
+| Voice in | `src/hooks/useVoiceRecording.ts` (Web Speech, falling back to Qwen ASR), `/api/voice/transcribe` |
 | Voice out | `src/hooks/useTTS.ts`, `/api/voice/synthesize`, `src/lib/voice/qwen-tts.ts` |
 | Local models | `src/lib/voice/llama-client.ts` (`createSttClient`, `createReasoningClient`, `createTtsClient`, all OpenAI-compatible and local by default) |
 | In-page tools | CopilotKit (`useCopilotAction`/`useCopilotReadable` are already used in `jobs/index.tsx`, `sql-editor.tsx`, the NL query and Intelligent UI components) → `/api/copilotkit` → Mastra |

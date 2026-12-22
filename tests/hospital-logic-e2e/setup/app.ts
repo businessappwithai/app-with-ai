@@ -82,7 +82,7 @@ export interface ApiResponse<T = Json> {
 
 /** A JSON value the API answered with; read with the helpers in `api.ts`. */
 // A response body is untyped data by nature; every read narrows it.
-export type Json = any;
+export type Json = unknown;
 
 export interface HttpClient {
   get<T = Json>(path: string, options?: RequestOptions): Promise<ApiResponse<T>>;

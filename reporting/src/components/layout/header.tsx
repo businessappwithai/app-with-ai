@@ -61,13 +61,19 @@ export function Header({ user, onMobileMenuToggle, mobileMenuOpen }: HeaderProps
         const result = await fetchNotificationsFn({ data: { includeRead: showReadNotifications } });
         if (!result.success) {
           if (result.error !== "Unauthorized") {
-            getLogger("client").event("client.ui.degraded", { what: "Failed to fetch notifications", detail: [result.error] });
+            getLogger("client").event("client.ui.degraded", {
+              what: "Failed to fetch notifications",
+              detail: [result.error],
+            });
           }
           return [];
         }
         return result.data || [];
       } catch (error) {
-        getLogger("client").event("client.ui.failed", { what: "Error fetching notifications", err: error });
+        getLogger("client").event("client.ui.failed", {
+          what: "Error fetching notifications",
+          err: error,
+        });
         return [];
       }
     },
@@ -76,7 +82,7 @@ export function Header({ user, onMobileMenuToggle, mobileMenuOpen }: HeaderProps
 
   const safeNotifications = Array.isArray(notifications) ? notifications : [];
   // Get unread count
-  const unreadCount = safeNotifications.filter((n: any) => !n.is_read).length;
+  const unreadCount = safeNotifications.filter((n) => !n.is_read).length;
 
   // Mark as read mutation
   const markAsReadMutation = useMutation({
@@ -90,7 +96,10 @@ export function Header({ user, onMobileMenuToggle, mobileMenuOpen }: HeaderProps
       queryClient.invalidateQueries({ queryKey: ["notifications"] });
     },
     onError: (error) => {
-      getLogger("client").event("client.ui.failed", { what: "Error marking notification as read", err: error });
+      getLogger("client").event("client.ui.failed", {
+        what: "Error marking notification as read",
+        err: error,
+      });
     },
   });
 
@@ -107,7 +116,10 @@ export function Header({ user, onMobileMenuToggle, mobileMenuOpen }: HeaderProps
       toast.success("All notifications marked as read");
     },
     onError: (error) => {
-      getLogger("client").event("client.ui.failed", { what: "Error marking all notifications as read", err: error });
+      getLogger("client").event("client.ui.failed", {
+        what: "Error marking all notifications as read",
+        err: error,
+      });
     },
   });
 
@@ -124,7 +136,10 @@ export function Header({ user, onMobileMenuToggle, mobileMenuOpen }: HeaderProps
       toast.success("Notification deleted");
     },
     onError: (error) => {
-      getLogger("client").event("client.ui.failed", { what: "Error deleting notification", err: error });
+      getLogger("client").event("client.ui.failed", {
+        what: "Error deleting notification",
+        err: error,
+      });
     },
   });
 
@@ -223,7 +238,7 @@ export function Header({ user, onMobileMenuToggle, mobileMenuOpen }: HeaderProps
               <>
                 <ScrollArea className="h-96">
                   <div className="p-2">
-                    {safeNotifications.map((notification: any) => (
+                    {safeNotifications.map((notification) => (
                       <div
                         key={notification.id}
                         className={`mb-2 rounded-lg border p-3 transition-colors hover:bg-accent ${
