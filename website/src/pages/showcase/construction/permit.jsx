@@ -15,7 +15,7 @@ const page = {
   ],
   "see": [
     "Where, when it is valid from and to, the control measures and who authorised it.",
-    "The state reads “Active”."
+    "The state reads “Authorised”."
   ],
   "why": "Risky work has a written permission that others can see."
 };

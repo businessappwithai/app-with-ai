@@ -35,7 +35,7 @@ export type SurfaceAction =
   | { name: "press_action"; context: {
     entity: string; id: string; title?: string; version: number; event: string; label: string; to?: string;
   } }
-  | { name: "open_item"; context: { kind: ReportingKind; id: string } };
+  | { name: "open_item"; context: { kind: ReportingKind; id: string; title?: string } };
 
 export type ReportingKind = "report" | "chart" | "dashboard";
 const REPORTING_KINDS = new Set<string>(["report", "chart", "dashboard"]);
@@ -94,6 +94,20 @@ export function promptForAction(action: { name: string; context?: Record<string,
     return id === undefined ? undefined : `Open ${entity} ${id}`;
   }
   return undefined;
+}
+
+/** What the person's bubble says for a pressed button: the thing's name, never its id. */
+export function labelForAction(action: { name: string; context?: Record<string, unknown> }): string | undefined {
+  const title = text(action.context?.["title"]);
+  const what = text(action.context?.[action.name === "open_item" ? "kind" : "entity"]);
+  return title === undefined || what === undefined ? undefined : `Open ${what} ${title}`;
+}
+
+const OPEN_BY_ID_RE = /^(open .+?) [0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** A question as the person reads it. One that names something by id shows its name, or no id at all. */
+export function shownQuestion(content: string, labels: ReadonlyMap<string, string>): string {
+  return labels.get(content) ?? content.replace(OPEN_BY_ID_RE, "$1");
 }
 
 /** ADR-0017: the record an Edit button names, or undefined for any other button. */
@@ -264,7 +278,7 @@ class SurfaceBuilder {
       const lines = [this.headline(name, text(item["kind"]), "h5")];
       const description = text(item["description"]);
       if (description !== undefined) lines.push(this.text(clip(description), "caption"));
-      this.openItem(lines, text(item["kind"]), text(item["id"]));
+      this.openItem(lines, text(item["kind"]), text(item["id"]), name);
       children.push(this.card(this.column(lines)));
     }
     if (total > Math.min(items.length, MAX_CARDS)) {
@@ -318,16 +332,16 @@ class SurfaceBuilder {
       const report = text(w["reportId"]);
       const kind = chart !== undefined ? "chart" : "report";
       const lines = [this.headline(text(w["title"]) ?? columnName(text(w["type"]) ?? kind), kind, "h5")];
-      this.openItem(lines, kind, chart ?? report);
+      this.openItem(lines, kind, chart ?? report, text(w["title"]));
       children.push(this.card(this.column(lines)));
     }
     if (widgets.length === 0) children.push(this.text("Nothing is on this dashboard yet.", "body"));
     return this.column(children);
   }
 
-  private openItem(lines: string[], kind: string | undefined, id: string | undefined): void {
+  private openItem(lines: string[], kind: string | undefined, id: string | undefined, title?: string): void {
     if (kind === undefined || id === undefined || !REPORTING_KINDS.has(kind)) return;
-    lines.push(this.button("Open", { name: "open_item", context: { kind: kind as ReportingKind, id } }));
+    lines.push(this.button("Open", { name: "open_item", context: { kind: kind as ReportingKind, id, ...(title === undefined ? {} : { title }) } }));
   }
 
   private pair(left: string, right: string, variant: "caption" | "body"): string {

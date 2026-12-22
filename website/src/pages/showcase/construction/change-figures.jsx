@@ -20,7 +20,7 @@ const page = {
     }
   ],
   "see": [
-    "Active 27, closed 12, draft 5, cancelled 1.",
+    "Under review 20, approved 14, draft 8, cancelled 3.",
     "The chart is drawn from the same records the team updates; nobody counts.",
     "The table view can be searched and sorted."
   ],

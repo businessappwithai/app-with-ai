@@ -533,6 +533,15 @@ function FieldRenderer({
               const matched = field.options.find((o) => o.value === String(currentValue));
               return matched ? matched.label : String(currentValue);
             }
+            // AMOUNT: the API answers a numeric column as text at the column's
+            // scale ("480000000.000000"). Grouped as the grid groups it, and with
+            // more than two decimals only where the value has them.
+            if (field.sys_reference_id === 12 && !Number.isNaN(Number(currentValue))) {
+              return Number(currentValue).toLocaleString(undefined, {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 6,
+              });
+            }
             return String(currentValue);
           })();
 

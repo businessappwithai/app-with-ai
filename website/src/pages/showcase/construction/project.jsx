@@ -15,7 +15,7 @@ const page = {
   ],
   "see": [
     "The client, project manager, start and finish dates and contract value are together.",
-    "The state reads “Active”.",
+    "The state reads “Live”.",
     "“Move to…” offers what may happen next."
   ],
   "why": "A visit starts from what the company knows, not from what one person remembers."

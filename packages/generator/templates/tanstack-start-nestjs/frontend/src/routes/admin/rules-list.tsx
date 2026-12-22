@@ -84,47 +84,40 @@ function RulesListPage() {
   const { data: entities = [] } = useRuleEntities();
   const entityLabel = (tableName: string) => ruleEntityLabel(entities, tableName);
 
-  const buildParams = () => {
-    const params = new URLSearchParams();
-    params.set("limit", String(PAGE_SIZE));
-    params.set("offset", String(page * PAGE_SIZE));
-    if (entityFilter) params.set("entityName", entityFilter);
-    return params.toString();
-  };
-
-  const { data: rulesPage, isLoading } = useQuery<PaginatedRules>({
-    queryKey: ["admin", "rules", page, entityFilter],
-    queryFn: () => apiClient.get<PaginatedRules>(`/rules?${buildParams()}`),
+  // Every rule, a page of the API at a time. Search and the entity filter run over
+  // all of them: over the 25 on screen, a rule on any later page was "not found".
+  const { data: allRules = [], isLoading } = useQuery<RuleRow[]>({
+    queryKey: ["admin", "rules"],
+    queryFn: async () => {
+      const all: RuleRow[] = [];
+      for (;;) {
+        const next = await apiClient.get<PaginatedRules>(`/rules?limit=200&offset=${all.length}`);
+        all.push(...next.items);
+        if (!next.hasMore || next.items.length === 0) return all;
+      }
+    },
     placeholderData: keepPreviousData,
   });
 
-  // The Active card is the server's count, not this page's: counting the 25 rows on
-  // screen read "Active 25" beside "Total 91" when all 91 were active.
-  const { data: activePage } = useQuery<PaginatedRules>({
-    queryKey: ["admin", "rules", "active-count", entityFilter],
-    queryFn: () => {
-      const params = new URLSearchParams({ isActive: "true", limit: "1", offset: "0" });
-      if (entityFilter) params.set("entityName", entityFilter);
-      return apiClient.get<PaginatedRules>(`/rules?${params.toString()}`);
-    },
-  });
-
-  const totalItems = rulesPage?.total ?? 0;
-  const totalPages = Math.max(1, Math.ceil(totalItems / PAGE_SIZE));
-  const items = rulesPage?.items ?? [];
-
-  const filtered = searchQuery
-    ? items.filter((item) => {
-        const q = searchQuery.toLowerCase();
-        return (
+  const q = searchQuery.trim().toLowerCase();
+  const inEntity = entityFilter
+    ? allRules.filter((item) => item.entityName === entityFilter)
+    : allRules;
+  const filtered = q
+    ? inEntity.filter(
+        (item) =>
           item.ruleName.toLowerCase().includes(q) ||
           entityLabel(item.entityName).toLowerCase().includes(q) ||
           (item.title ?? "").toLowerCase().includes(q)
-        );
-      })
-    : items;
+      )
+    : inEntity;
 
-  const entityNames = Array.from(new Set(items.map((i) => i.entityName)));
+  const totalItems = inEntity.length;
+  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const currentPage = Math.min(page, totalPages - 1);
+  const pageItems = filtered.slice(currentPage * PAGE_SIZE, (currentPage + 1) * PAGE_SIZE);
+
+  const entityNames = Array.from(new Set(allRules.map((i) => i.entityName)));
 
   const deleteRule = useMutation({
     mutationFn: async (item: RuleRow) => {
@@ -202,12 +195,12 @@ function RulesListPage() {
           <div className="rounded-lg border border-border bg-card p-4">
             <p className="text-xs text-muted-foreground mb-1">Active</p>
             <p className="text-2xl font-bold text-emerald-600 dark:text-emerald-400">
-              {activePage?.total ?? items.filter((i) => i.isActive).length}
+              {inEntity.filter((i) => i.isActive).length}
             </p>
           </div>
           <div className="rounded-lg border border-border bg-card p-4">
             <p className="text-xs text-muted-foreground mb-1">Showing</p>
-            <p className="text-2xl font-bold text-muted-foreground">{filtered.length} of {totalItems}</p>
+            <p className="text-2xl font-bold text-muted-foreground">{pageItems.length} of {filtered.length}</p>
           </div>
         </div>
 
@@ -219,7 +212,7 @@ function RulesListPage() {
               type="text"
               placeholder="Search by name, entity, or title…"
               value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
+              onChange={(e) => { setSearchQuery(e.target.value); setPage(0); }}
               className="pl-10"
             />
           </div>
@@ -271,7 +264,7 @@ function RulesListPage() {
                 </tr>
               </thead>
               <tbody className="divide-y">
-                {filtered.map((item) => (
+                {pageItems.map((item) => (
                   <tr key={item.id} className="hover:bg-muted/40">
                     <td className="px-4 py-3">
                       <Link
@@ -334,29 +327,29 @@ function RulesListPage() {
         )}
 
         {/* Pagination */}
-        {totalItems > PAGE_SIZE && (
+        {filtered.length > PAGE_SIZE && (
           <div className="flex items-center justify-between mt-4">
             <p className="text-sm text-muted-foreground">
-              Showing {page * PAGE_SIZE + 1}–{Math.min((page + 1) * PAGE_SIZE, totalItems)} of {totalItems}
+              Showing {currentPage * PAGE_SIZE + 1}–{Math.min((currentPage + 1) * PAGE_SIZE, filtered.length)} of {filtered.length}
             </p>
             <div className="flex items-center gap-2">
               <Button
                 variant="outline"
                 size="sm"
-                onClick={() => setPage((p) => Math.max(0, p - 1))}
-                disabled={page === 0}
+                onClick={() => setPage(Math.max(0, currentPage - 1))}
+                disabled={currentPage === 0}
               >
                 <ChevronLeft className="h-4 w-4 mr-1" />
                 Previous
               </Button>
               <span className="text-sm text-muted-foreground">
-                Page {page + 1} of {totalPages}
+                Page {currentPage + 1} of {totalPages}
               </span>
               <Button
                 variant="outline"
                 size="sm"
-                onClick={() => setPage((p) => p + 1)}
-                disabled={page >= totalPages - 1}
+                onClick={() => setPage(currentPage + 1)}
+                disabled={currentPage >= totalPages - 1}
               >
                 Next
                 <ChevronRight className="h-4 w-4 ml-1" />

@@ -914,7 +914,7 @@ async function main(): Promise<number> {
       await card.getByRole("button", { name: "Open" }).click();
       await answered(1);
       const asked = await appPage.locator('[data-test="msg-user"]').last().innerText();
-      if (!asked.includes("Open Fee Invoice 7c9e6679-7425-40de-944b-e07fc1f90ae7")) throw new Error(`Open asked ${asked}`);
+      if (!asked.includes("Open Fee Invoice INV-001") || asked.includes("7c9e6679")) throw new Error(`Open asked ${asked}`);
       const detail = await appPage.locator('[data-test="surface"]').last().innerText();
       for (const want of ["Billing", "What you can do next", "Issued"]) {
         if (!detail.includes(want)) throw new Error(`the record surface lacks ${want}: ${detail}`);
@@ -954,7 +954,7 @@ async function main(): Promise<number> {
         entity: "Fee Invoice", id: "7c9e6679-7425-40de-944b-e07fc1f90ae7", version: 3, changes: { Amount: "150" },
       })) throw new Error(`saved ${JSON.stringify(saves)}`);
       const reopened = await appPage.locator('[data-test="msg-user"]').last().innerText();
-      if (!reopened.includes("Open Fee Invoice 7c9e6679-7425-40de-944b-e07fc1f90ae7")) throw new Error(`after Save asked ${reopened}`);
+      if (!reopened.includes("Open Fee Invoice INV-001")) throw new Error(`after Save asked ${reopened}`);
       if (appErrors.length > 0) throw new Error(`page errors: ${appErrors.join(" | ")}`);
       console.log("  ok   Edit: the record's form, speech on its fields, only the change saved, on the save path");
 

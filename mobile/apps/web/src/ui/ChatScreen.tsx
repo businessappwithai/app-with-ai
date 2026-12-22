@@ -1,4 +1,4 @@
-import { hasCards } from "../copilot/a2ui.js";
+import { hasCards, shownQuestion } from "../copilot/a2ui.js";
 import { memo, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import type { ToolCall, ToolMessage } from "@ag-ui/client";
 import { useAgent, useCopilotKit, useRenderToolCall } from "@copilotkit/react-core/v2/headless";
@@ -220,7 +220,12 @@ export function ChatScreen({ device, chat, onReady }: ChatScreenProps): ReactNod
   const sendRef = useRef(send);
   sendRef.current = send;
   // A button on a surface asks its question as the next turn (ADR-0016).
-  const askFromSurface = useCallback((question: string) => { void sendRef.current(question); }, []);
+  // What a pressed button's question reads as in the person's bubble: a name, never an id.
+  const labels = useRef(new Map<string, string>());
+  const askFromSurface = useCallback((question: string, shown?: string) => {
+    if (shown !== undefined) labels.current.set(question, shown);
+    void sendRef.current(question);
+  }, []);
   // ADR-0017, ADR-0018: Edit, New and an action button open a sheet the person finishes.
   const openFromSurface = useCallback((screen: SurfaceScreen) => showSheetRef.current(screen), []);
 
@@ -334,7 +339,9 @@ export function ChatScreen({ device, chat, onReady }: ChatScreenProps): ReactNod
   /** The record again, as the application now holds it. */
   const reopen = (record: EditTarget): void => {
     closeSheet();
-    void sendRef.current(`Open ${record.entity} ${record.id}`);
+    const question = `Open ${record.entity} ${record.id}`;
+    if (record.title !== undefined) labels.current.set(question, `Open ${record.entity} ${record.title}`);
+    void sendRef.current(question);
   };
 
   const sheetBody = (): ReactNode => {
@@ -407,7 +414,7 @@ export function ChatScreen({ device, chat, onReady }: ChatScreenProps): ReactNod
       rows.push(
         <UserMessage
           key={m.id} voice={voiceMessageIds.current.has(m.id)}
-          content={typeof m.content === "string" ? m.content : ""}
+          content={shownQuestion(typeof m.content === "string" ? m.content : "", labels.current)}
         />,
       );
     } else if (m.role === "assistant") {

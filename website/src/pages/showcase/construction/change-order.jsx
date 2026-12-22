@@ -16,7 +16,7 @@ const page = {
   "see": [
     "The change event and contract it comes from.",
     "Value submitted, value approved (still zero until decided) and six days of extension asked for.",
-    "The state reads “Active”."
+    "The state reads “Under review”."
   ],
   "why": "Nothing is paid for that was not asked for and decided."
 };
