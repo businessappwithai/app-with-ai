@@ -1,5 +1,3 @@
-# syntax=docker/dockerfile:1.7
-#
 # ADR-0015 — the build-and-serve recipe for the phone app in front of an AppWithAI-generated
 # application. It lives here, beside the code it builds (D1); a generated project only supplies its
 # agent package and its environment.
