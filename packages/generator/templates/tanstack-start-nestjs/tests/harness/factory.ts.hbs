@@ -17,6 +17,7 @@ import {
   type EntityMeta,
   type FieldMeta,
   foreignKeyFields,
+  isReference,
   scalarFields,
   writableFields,
 } from "./entities.ts";
@@ -593,7 +594,7 @@ function drawRecord(entity: EntityMeta, options: BuildOptions): Record<string, u
 
   const paired = compositeUniqueColumns(entity);
   for (const field of fields) {
-    if (field.isForeignKey || field.name.endsWith("_id")) continue;
+    if (isReference(entity, field)) continue;
     record[field.name] = paired.has(field.name)
       ? distinctValue(field, options.uniqueSalt)
       : fakeValue(field, options.uniqueSalt);
