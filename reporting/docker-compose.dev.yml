@@ -69,7 +69,7 @@ services:
       MARIADB_USER: ${MARIADB_USER:-enterprise}
       MARIADB_PASSWORD: ${MARIADB_PASSWORD:-enterprise_pass}
       AUTH_SECRET: ${AUTH_SECRET:?AUTH_SECRET must be set}
-      ENCRYPTION_KEY: ${ENCRYPTION_KEY:-d2b33b537501f585cc6a16949fc1fb6086394a348e1330ce855c1816a613a0a3}
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY:?ENCRYPTION_KEY must be set}
     depends_on:
       mariadb:
         condition: service_healthy

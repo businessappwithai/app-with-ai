@@ -17,15 +17,20 @@ if (!adminUser) {
 
 console.log(`Using admin user: ${adminUser.id} (${adminUser.email})`);
 
-// Neon connection details extracted from the connection string
-// postgresql://neondb_owner:npg_Zzp29WIvYOxn@ep-little-dawn-aqcbpctg-pooler.c-8.us-east-1.aws.neon.tech/neondb?sslmode=require&channel_binding=require
+// The Neon connection string comes from the environment: never write it in this file.
+const connectionString = process.env.NEON_CONNECTION_STRING;
+if (!connectionString) {
+  console.error("Set NEON_CONNECTION_STRING to the Neon connection string.");
+  process.exit(1);
+}
+const neonUrl = new URL(connectionString);
 
 const neonConfig = {
-  host: "ep-little-dawn-aqcbpctg-pooler.c-8.us-east-1.aws.neon.tech",
-  port: 5432,
-  database: "neondb",
-  user: "neondb_owner",
-  password: "npg_Zzp29WIvYOxn",
+  host: neonUrl.hostname,
+  port: Number(neonUrl.port || 5432),
+  database: decodeURIComponent(neonUrl.pathname.slice(1)),
+  user: decodeURIComponent(neonUrl.username),
+  password: decodeURIComponent(neonUrl.password),
   ssl: true, // Neon requires SSL
 };
 
