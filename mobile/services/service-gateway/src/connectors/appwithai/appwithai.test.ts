@@ -3,7 +3,7 @@ import { type DataRequest, type ServicePrincipal } from "@lap/agent-domain";
 import { TEST_AGENT, TEST_TENANT } from "@lap/agent-domain/testing";
 import { nullLogger, type Clock } from "@lap/shared-kernel";
 import { createServiceRegistry, loadAppWithAIConfig } from "../../registry.js";
-import { obscureValue, projectRecord } from "./dictionary.js";
+import { ApplicationDictionary, obscureValue, projectRecord, type EntityInfo } from "./dictionary.js";
 import { hmacSha256, signStatement, toBase64Url, type AppWithAIConfig } from "./products.js";
 
 const MOBILE = "mobile-secret-0123456789abcdef0123456789";
@@ -380,6 +380,21 @@ describe("AppWithAIConnector", () => {
     const result = await call("appwithai", "search_records", { entity: "Payroll" });
     expect(!result.ok && result.error.kind).toBe("not_found");
     expect(!result.ok && result.error.message).toContain("Fee Invoice");
+  });
+
+  // "Show me cases" answered "no record type called cases": stripping "es" gave "cas".
+  it.each([
+    ["cases", "Case", ""], ["Cases", "Case", ""], ["statuses", "Status", ""], ["boxes", "Box", ""],
+    ["expenses", "Expense", ""], ["branches", "Branch", ""], ["opportunities", "Opportunity", ""],
+    ["Case records", "Case", ""], ["cases records that are working", "Case", "working"],
+    ["case records office", "Case", "records office"],
+  ])("reads %j as the record type %s", async (named, label, rest) => {
+    const dictionary = new ApplicationDictionary(undefined as never);
+    const types: EntityInfo[] = ["Case", "Status", "Box", "Expense", "Branch", "Opportunity"]
+      .map((name) => ({ table: `bus_${name.toLowerCase()}`, label: name, description: "" }));
+    dictionary.entities = () => Promise.resolve(types);
+    const found = await dictionary.resolveWithRest(ADA, named);
+    expect([found.entity.label, found.rest]).toEqual([label, rest]);
   });
 
   it("refuses an id that could change the path before any request", async () => {

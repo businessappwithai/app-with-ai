@@ -186,8 +186,8 @@ export class ApplicationDictionary {
     const entities = await this.entities(principal);
     const wanted = normalise(named);
     const match = entities.find((e) => normalise(e.table) === wanted || normalise(e.label) === wanted)
-      ?? entities.find((e) => singular(normalise(e.label)) === singular(wanted)
-        || singular(normalise(e.table.replace(/^bus_/, ""))) === singular(wanted));
+      ?? entities.find((e) => sameWord(normalise(e.label), wanted)
+        || sameWord(normalise(e.table.replace(/^bus_/, "")), wanted));
     if (match === undefined) {
       if (entities.length === 0) throw AppError.of("not_found", NOTHING_ON_THE_PHONE);
       throw AppError.of("not_found",
@@ -213,7 +213,7 @@ export class ApplicationDictionary {
     for (let n = words.length; n >= 1; n--) {
       try {
         const entity = await this.resolve(principal, words.slice(0, n).join(" "));
-        const rest = words.slice(n).join(" ").replace(JOINING_WORDS, "").trim();
+        const rest = words.slice(n).join(" ").replace(GENERIC_NOUN, "").replace(JOINING_WORDS, "").trim();
         return { entity, rest };
       } catch (error) {
         if (n === 1) throw error;
@@ -467,6 +467,13 @@ export function obscureValue(value: unknown, obscureType: string): string {
   return out;
 }
 
+/**
+ * "Case records" is the whole list, not a search for the word "records". Only when nothing but a
+ * joining word follows, so a name such as "Records Office" is still searched for.
+ */
+const GENERIC_NOUN =
+  /^records?(?=$|\s+(?:that|which|who|are|is|in|with|named|called|for|matching|about)\b)\s*/i;
+
 /** What joins a record type to what is looked for: "admissions *that are* authorized". */
 const JOINING_WORDS =
   /^(?:(?:that|which|who)\s+(?:are|is)|(?:are|is)|in|with(?:\s+(?:status|state))?|named|called|for|matching|about)\s+/i;
@@ -475,9 +482,19 @@ function normalise(text: string): string {
   return text.trim().toLowerCase().replace(/[\s_-]+/g, " ");
 }
 
-function singular(text: string): string {
-  if (text.endsWith("ies")) return `${text.slice(0, -3)}y`;
-  if (text.endsWith("ses") || text.endsWith("xes")) return text.slice(0, -2);
-  if (text.endsWith("s") && !text.endsWith("ss")) return text.slice(0, -1);
-  return text;
+/**
+ * Every singular a word could be the plural of. English cannot be read backwards from the ending
+ * alone — "cases" is Case, "statuses" is Status — so both readings are kept.
+ */
+function singulars(text: string): string[] {
+  const forms = [text];
+  if (text.endsWith("ies")) forms.push(`${text.slice(0, -3)}y`);
+  if (/(?:s|x|z|ch|sh)es$/.test(text)) forms.push(text.slice(0, -2));
+  if (text.endsWith("s") && !text.endsWith("ss")) forms.push(text.slice(0, -1));
+  return forms;
+}
+
+function sameWord(a: string, b: string): boolean {
+  const forms = singulars(a);
+  return singulars(b).some((form) => forms.includes(form));
 }
