@@ -98,7 +98,7 @@ const erd = (body, extra = "") => `%%meta name: Audit\n%%meta kind: erd\n${extra
 // --- 1. version and auto-fixable list (header + §8.3) -----------------------
 const expectedFixable = [
   "EML001", "EML103", "EML112", "EML114", "EML117", "EML172", "EML174", "EML175",
-  "EML178", "EML287", "EML421", "EML422", "EML512", "EML603", "EML604", "EML606",
+  "EML178", "EML287", "EML288", "EML421", "EML422", "EML512", "EML603", "EML604", "EML606",
   "EML661", "EML662",
 ];
 say(LANGUAGE_VERSION === "1.2.0", `header states EML version 1.2.0 (checker says ${LANGUAGE_VERSION})`);
