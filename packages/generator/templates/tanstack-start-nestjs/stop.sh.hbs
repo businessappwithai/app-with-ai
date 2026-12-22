@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Stop {{project.name}}: the API and the web front end that ./start.sh started.
+# Stop {{project.name}}: the API, the web front end and the phone app that ./start.sh started.
 #
 # It stops only the processes named in .app.pids, each with everything it spawned
 # (start.sh runs each server in a process group of its own). Anything else on
@@ -16,16 +16,16 @@ alive() { [ -n "${1:-}" ] && kill -0 "$1" 2>/dev/null; }
 if [ ! -f "$PIDS" ]; then
   log "not running (no $PIDS)."
 else
-  read -r backend_pid frontend_pid < "$PIDS" || true
-  for pid in ${backend_pid:-} ${frontend_pid:-}; do
+  read -r backend_pid frontend_pid mobile_pid < "$PIDS" || true
+  for pid in ${backend_pid:-} ${frontend_pid:-} ${mobile_pid:-}; do
     # The negative id signals the whole process group; fall back to the process alone.
     kill -TERM -- "-$pid" 2>/dev/null || kill -TERM "$pid" 2>/dev/null || true
   done
   for _ in $(seq 1 15); do
-    alive "${backend_pid:-}" || alive "${frontend_pid:-}" || break
+    alive "${backend_pid:-}" || alive "${frontend_pid:-}" || alive "${mobile_pid:-}" || break
     sleep 1
   done
-  for pid in ${backend_pid:-} ${frontend_pid:-}; do
+  for pid in ${backend_pid:-} ${frontend_pid:-} ${mobile_pid:-}; do
     if alive "$pid"; then
       kill -KILL -- "-$pid" 2>/dev/null || kill -KILL "$pid" 2>/dev/null || true
     fi

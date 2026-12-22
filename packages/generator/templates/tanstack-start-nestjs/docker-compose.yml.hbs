@@ -451,6 +451,8 @@ services:
       E2E_REPORTING: required
       E2E_REPORT_ADMIN_PASSWORD: ${REPORT_ADMIN_PASSWORD:-admin}
       E2E_REPORT_PACK: /app/reporting/reporting-pack.json
+      # Suite 32 signs in as the phone app's server does (empty: the route must not exist).
+      MOBILE_BRIDGE_SECRET: ${MOBILE_BRIDGE_SECRET:-}
       E2E_RECORDS_PER_ENTITY: ${E2E_RECORDS_PER_ENTITY:-10}
     volumes:
       - ./reporting/reporting-pack.json:/app/reporting/reporting-pack.json:ro

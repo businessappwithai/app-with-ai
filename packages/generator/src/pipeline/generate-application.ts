@@ -21,6 +21,7 @@ import {
 import { renderManual } from "../manual";
 import { renderSkills, SKILLS_DIRECTORY } from "../manual/skills";
 import { writeMobile } from "../generators/tanstack-start-nestjs/mobile";
+import { findMobileSource } from "../generators/tanstack-start-nestjs/vendor-mobile";
 import { buildReportingPack } from "../reporting/pack";
 import { buildModelLogic, renderModelLogic } from "../rules/model-logic";
 import { buildRuleModel, renderRuleModel } from "../rules/rule-model";
@@ -61,6 +62,10 @@ export async function readModelSources(filePaths: Array<string | undefined>): Pr
   }
   return sources;
 }
+
+/** Every application with a backend has the phone app, unless the caller says `mobile: false`. */
+const hasMobile = (settings: Pick<GenerationSettings, "mobile" | "skipBackend">): boolean =>
+  settings.mobile !== false && !settings.skipBackend;
 
 /**
  * Assemble the generator's options from a parsed model plus settings.
@@ -103,6 +108,7 @@ export function buildGeneratorOptions(
     skipBackend: !!settings.skipBackend,
     skipTests: !!settings.skipTests,
     chat: !!settings.chat,
+    mobile: hasMobile(settings),
     // The chat assistant reaches both products through their MCP servers only,
     // so an application generated with it has them.
     headless: !!settings.headless || !!settings.chat,
@@ -293,14 +299,19 @@ export async function generateApplication(
     await writeManual(options.outputDir, model, options, log);
     await writeSkills(options.outputDir, model, options, log);
     // After the generator's own .env files (and chat's): the phone app adds to them.
-    if (options.mobile) {
+    if (hasMobile(options)) {
       const port = options.port ?? GENERATION_DEFAULTS.port;
-      const { files } = await writeMobile(options.outputDir, model, {
-        projectName: options.projectName,
-        backendPort: port,
-        frontendPort: options.frontendPort ?? port + 1,
-        chat: !!options.chat,
-      });
+      const { files } = await writeMobile(
+        options.outputDir,
+        model,
+        {
+          projectName: options.projectName,
+          backendPort: port,
+          frontendPort: options.frontendPort ?? port + 1,
+          chat: !!options.chat,
+        },
+        await findMobileSource(await generator.findTemplatesDir())
+      );
       log.event("pipeline.mobile.written", { files });
     }
     await writeRuleModel(options.outputDir, model, log);

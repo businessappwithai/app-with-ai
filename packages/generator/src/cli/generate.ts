@@ -504,7 +504,10 @@ program
   .option("--quiet", "Suppress all non-error output")
   // Database / runtime configuration written into backend/.env
   .option("--database-url <url>", "DATABASE_URL written into backend/.env before migration")
-  .option("--admin-email <email>", "ADMIN_EMAIL written into backend/.env (default: admin@admin.com)")
+  .option(
+    "--admin-email <email>",
+    "ADMIN_EMAIL written into backend/.env (default: admin@admin.com)"
+  )
   .option("--admin-password <pw>", "ADMIN_PASSWORD written into backend/.env (default: admin123)")
   // Post-generation setup
   .option("--no-setup", "Skip automatic install, migrate and seed after generation")
@@ -512,12 +515,22 @@ program
   .option("--run", "Start the generated application after setup (foreground; Ctrl-C to stop)")
   // End-to-end tests (bun:test)
   .option("--no-tests", "Skip generation of the bun:test E2E suite in tests/")
-  .option("--with-chat", "Include the chat assistant: assistant/, a one-origin gateway, and the reporting platform built for /report")
+  .option(
+    "--with-chat",
+    "Include the chat assistant: assistant/, a one-origin gateway, and the reporting platform built for /report"
+  )
   .option(
     "--no-vendor-reporting",
     "Do not copy reporting/ into reporting/platform/: the report image fetches it at REPORT_REF instead"
   )
-  .option("--with-mobile", "Include the phone app: mobile/ (its agent, a compose overlay, a local launcher) and the .env secrets it needs")
+  .option(
+    "--no-mobile",
+    "Leave out the phone app: mobile/ (its source, its agent, a compose overlay, a local launcher)"
+  )
+  .option(
+    "--with-mobile",
+    "Accepted for older scripts: the phone app is included unless --no-mobile is given"
+  )
   .option("--with-headless", "Include the MCP 2026-07-28 headless server module (POST /api/mcp)")
   .option(
     "--records-per-entity <count>",
@@ -822,7 +835,7 @@ program
         skipCliScaffold: !options.cliScaffold,
         skipTests: options.tests === false,
         chat: options.withChat === true,
-        mobile: options.withMobile === true,
+        mobile: options.mobile !== false,
         headless: options.withHeadless === true,
         vendorReporting: options.vendorReporting !== false,
         recordsPerEntity: Number(options.recordsPerEntity) || 1000,
@@ -961,7 +974,9 @@ program
           if (stackAlias === "docker") {
             console.log(`   5. docker compose up --build\n`);
           } else if (stackAlias === "executable") {
-            console.log(`   5. ${pm} install && bun build --compile backend/src/main.ts --outfile=backend/${projectSlug}-server`);
+            console.log(
+              `   5. ${pm} install && bun build --compile backend/src/main.ts --outfile=backend/${projectSlug}-server`
+            );
             console.log(`   6. ./backend/${projectSlug}-server\n`);
           } else {
             console.log(`   5. ${pm} run dev\n`);
@@ -1022,10 +1037,7 @@ program
         }
 
         // spawnSync in inherit mode — blocks until the user hits Ctrl-C.
-        log(
-          `   ${runCmd} ${runArgs.join(" ")} (Ctrl-C to stop)`,
-          quiet
-        );
+        log(`   ${runCmd} ${runArgs.join(" ")} (Ctrl-C to stop)`, quiet);
         spawnSync(runCmd, runArgs, {
           cwd: runCwd,
           env: childEnv,

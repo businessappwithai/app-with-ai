@@ -53,6 +53,12 @@ export interface SkillsOptions {
   name: string;
   /** The application database the reporting pack's queries name. */
   databaseName?: string;
+  /**
+   * Who reads the pages. The chat assistant (the default) is told which tool does what and each
+   * field's column. A person — the phone app quotes these pages to one, word for word — is told
+   * neither: labels only, and what to press or ask for.
+   */
+  reader?: "assistant" | "person";
 }
 
 /** Where the skills live inside a generated application. */
@@ -78,6 +84,14 @@ function text(value: unknown): string {
 
 function code(value: string): string {
   return `\`${String(value).replace(/`/g, "'")}\``;
+}
+
+const article = (label: string): string => (/^[aeiou]/i.test(label) ? "An" : "A");
+
+/** A stored value in words: `TRANSFER_PENDING` → "Transfer pending". */
+function words(value: string): string {
+  const spaced = text(value).replace(/_+/g, " ").toLowerCase();
+  return spaced.charAt(0).toUpperCase() + spaced.slice(1);
 }
 
 /** The file a skill is written to: the entity's table name, which is the object key the tools take. */
@@ -176,6 +190,8 @@ export function renderSkills(model: ParsedModel, options: SkillsOptions): Record
   }
   const reports = reportsByTable(pack);
 
+  const forPerson = options.reader === "person";
+  const stored = (value: string): string => (forPerson ? words(value) : code(value));
   const files: Record<string, string> = {};
   const indexRows: string[] = [];
 
@@ -220,16 +236,24 @@ export function renderSkills(model: ParsedModel, options: SkillsOptions): Record
     lines.push("## Finding one");
     if (identifiers.length > 0) {
       lines.push(
-        `A ${label} is known by ${identifiers.map((column) => `**${fieldLabel(column)}** (${code(column)})`).join(" and ")}. ` +
-          `Search with ${code("search_records")} (recordType ${code(object)}) using that value, then open the match with ${code("open_record")} (object ${code(object)} and the id the search returned).`
+        `${forPerson ? article(label) : "A"} ${label} is known by ${identifiers.map((column) => `**${fieldLabel(column)}**${forPerson ? "" : ` (${code(column)})`}`).join(" and ")}. ` +
+          (forPerson
+            ? `Ask to find ${label} and give that value, then open the match.`
+            : `Search with ${code("search_records")} (recordType ${code(object)}) using that value, then open the match with ${code("open_record")} (object ${code(object)} and the id the search returned).`)
       );
     } else {
       lines.push(
-        `A ${label} has no naming field; it is shown by its parents. Search with ${code("search_records")} (recordType ${code(object)}) and open the match with ${code("open_record")}.`
+        forPerson
+          ? `${article(label)} ${label} has no naming field; it is shown by the records it belongs to.`
+          : `A ${label} has no naming field; it is shown by its parents. Search with ${code("search_records")} (recordType ${code(object)}) and open the match with ${code("open_record")}.`
       );
     }
     lines.push(
-      "If more than one record matches, list them by that value and ask which one is meant. Never guess an id.",
+      ...(forPerson
+        ? []
+        : [
+            "If more than one record matches, list them by that value and ask which one is meant. Never guess an id.",
+          ]),
       ""
     );
 
@@ -252,6 +276,8 @@ export function renderSkills(model: ParsedModel, options: SkillsOptions): Record
         const fields = layout.fields.filter(
           (field) =>
             field.onForm &&
+            // The record's own key is not something a person reads or fills in.
+            !(forPerson && field.column === primaryKey) &&
             (layout.sections.length === 0 ||
               (section.unplaced
                 ? !field.section || !sectionNames.has(field.section)
@@ -263,14 +289,16 @@ export function renderSkills(model: ParsedModel, options: SkillsOptions): Record
         }
         for (const field of fields) {
           const attribute = byColumn.get(field.column);
-          const parts: string[] = [`**${text(field.label)}** (${code(field.column)})`];
+          const parts: string[] = [
+            `**${text(field.label)}**${forPerson ? "" : ` (${code(field.column)})`}`,
+          ];
           if (attribute) {
             const isPrimary = attribute.name === primaryKey;
             parts.push(controlFor(attribute, referenceIdFor(attribute, isPrimary)));
             if (attribute.required && !isPrimary) parts.push("required");
             if (attribute.unique) parts.push("unique");
             if (attribute.enumValues?.length) {
-              parts.push(`one of ${attribute.enumValues.map((value) => code(value)).join(", ")}`);
+              parts.push(`one of ${attribute.enumValues.map((value) => stored(value)).join(", ")}`);
             }
             if (attribute.isForeignKey) {
               const target = targets.get(attribute.name);
@@ -287,7 +315,9 @@ export function renderSkills(model: ParsedModel, options: SkillsOptions): Record
           const computed = attribute ? computedSentence(attribute) : null;
           if (computed) {
             parts.push(
-              `${text(computed)} The API does not return this value and records cannot be searched by it`
+              forPerson
+                ? text(computed)
+                : `${text(computed)} The API does not return this value and records cannot be searched by it`
             );
           }
           const help = attribute?.description ? ` — ${text(attribute.description)}` : "";
@@ -344,6 +374,44 @@ export function renderSkills(model: ParsedModel, options: SkillsOptions): Record
       ),
     ];
     for (const machine of machines) {
+      if (forPerson) {
+        lines.push(`## How to move ${article(label).toLowerCase()} ${label} on: its buttons`);
+        lines.push(
+          `${article(label)} ${label} starts at ${words(machine.initial ?? "Draft")}${
+            machine.terminal.length
+              ? ` and is final at ${machine.terminal.map((state) => words(state)).join(" or ")}`
+              : ""
+          }. Open the record and press one of its buttons; you see the ones you may press.`,
+          ""
+        );
+        const step = (event: string, from: string, to: string, who: string) =>
+          `- **${moveLabel(event, to)}** (${text(event).replace(/_+/g, " ")}): moves it from ${words(from)} to ${words(to)}. Pressed by ${who}.`;
+        for (const transition of machine.transitions) {
+          if (transition.from === "[*]" || transition.to === "[*]") continue;
+          const roles = grantedRoles(transition.from, transition.to);
+          lines.push(
+            step(
+              transition.trigger ?? words(transition.to),
+              transition.from,
+              transition.to,
+              roles.length ? roles.map((role) => title(role)).join(", ") : mayUpdate
+            )
+          );
+        }
+        for (const from of machine.terminal) {
+          const roles = grantedRoles(from, LIFECYCLE_DRAFT);
+          lines.push(
+            step(
+              REOPEN_EVENT,
+              from,
+              LIFECYCLE_DRAFT,
+              roles.length ? roles.map((role) => title(role)).join(", ") : "the administrator"
+            )
+          );
+        }
+        lines.push("");
+        continue;
+      }
       lines.push(`## Lifecycle — ${text(machine.name)}`);
       lines.push(
         `A record starts at ${code(machine.initial ?? "—")}${
@@ -381,9 +449,13 @@ export function renderSkills(model: ParsedModel, options: SkillsOptions): Record
     if (rules.length > 0) {
       lines.push("## What can refuse a change");
       for (const rule of rules)
-        lines.push(`- Rule ${code(rule.name)}, on ${text(rule.event)} (${text(rule.operation)}).`);
+        lines.push(
+          `- Rule ${forPerson ? title(rule.name) : code(rule.name)}, on ${text(rule.event)} (${text(rule.operation)}).`
+        );
       lines.push(
-        "When a change is refused, report the application's own words; do not retry another way.",
+        forPerson
+          ? "When a change is refused, the application says why."
+          : "When a change is refused, report the application's own words; do not retry another way.",
         ""
       );
     }
@@ -400,7 +472,9 @@ export function renderSkills(model: ParsedModel, options: SkillsOptions): Record
     if (about.length > 0) {
       lines.push("## Reports and charts about it");
       lines.push(
-        `On the reporting platform. Find one by name with ${code("search_reports")}, then open it with ${code("open_report")}.`
+        forPerson
+          ? "On the reporting platform. Ask for one by its name."
+          : `On the reporting platform. Find one by name with ${code("search_reports")}, then open it with ${code("open_report")}.`
       );
       for (const item of about.slice(0, REPORTS_PER_ENTITY)) lines.push(`- ${item}`);
       if (about.length > REPORTS_PER_ENTITY) {
@@ -410,20 +484,26 @@ export function renderSkills(model: ParsedModel, options: SkillsOptions): Record
     }
 
     files[skillFileName(entity)] = `${lines.join("\n").trimEnd()}\n`;
+    const about140 = text(entity.description ?? "").slice(0, 140);
     indexRows.push(
-      `| ${code(object)} | ${label} | ${text(categoryOf.get(entity.name) ?? "General")} | ${
-        identifiers.length ? identifiers.map((column) => code(column)).join(", ") : "—"
-      } | ${text(entity.description ?? "").slice(0, 140)} |`
+      forPerson
+        ? `- **${label}** (${text(categoryOf.get(entity.name) ?? "General")})${about140 ? `: ${about140}` : ""}`
+        : `| ${code(object)} | ${label} | ${text(categoryOf.get(entity.name) ?? "General")} | ${
+            identifiers.length ? identifiers.map((column) => code(column)).join(", ") : "—"
+          } | ${about140} |`
     );
   }
 
   files["index.md"] = `${[
     `# ${text(options.name)} — record types`,
     "",
-    `Every record type this application keeps. Read one type's skill with ${code("read_skill")} (its object) before working with it: how its records are named, its form, its buttons and the reports about it.`,
+    forPerson
+      ? "Every record type this application keeps."
+      : `Every record type this application keeps. Read one type's skill with ${code("read_skill")} (its object) before working with it: how its records are named, its form, its buttons and the reports about it.`,
     "",
-    "| Object | Label | Group | Named by | What it is |",
-    "|---|---|---|---|---|",
+    ...(forPerson
+      ? []
+      : ["| Object | Label | Group | Named by | What it is |", "|---|---|---|---|---|"]),
     ...indexRows,
   ].join("\n")}\n`;
 

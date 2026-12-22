@@ -1,0 +1,161 @@
+/**
+ * The phone app's way into this application (`POST /api/chat/delegate`), held to its REST API.
+ *
+ * The phone's server signs a statement naming the person who signed in, and gets that person's own
+ * session for it. So this suite asks, as the phone's server does:
+ *
+ *   - who is let in: a signed statement for an active account, once; nobody for a replayed, expired,
+ *     long-lived, altered or wrongly addressed one, or for a person with no account
+ *   - as whom: per seeded role, the delegated session lists exactly the record types, and offers
+ *     exactly the action buttons, that the same person's own sign-in does
+ *   - what a phone writes is judged as that person: an action button without the record's version,
+ *     or at a stale one, is refused
+ *
+ * MOBILE_BRIDGE_SECRET is read from the environment, else from backend/.env. An application without
+ * one has no such route, and that is what is asserted there.
+ *
+ * Generated: {{now}}
+ * Project: {{project.name}}
+ */
+
+import { createHmac, randomUUID } from "node:crypto";
+import { existsSync, readFileSync } from "node:fs";
+import { beforeAll, describe, expect, it } from "../harness/testing.ts";
+import { config, HttpClient, login, loginShared, roleAccounts, stateMachines } from "../harness/index.ts";
+
+const ROLE_PASSWORD = process.env.E2E_ROLE_PASSWORD ?? "admin123";
+const ROLE_LIMIT = Number(process.env.E2E_MOBILE_ROLE_LIMIT ?? 4);
+const SUITE_MS = 10 * 60_000;
+
+function bridgeSecret(): string {
+  if (process.env.MOBILE_BRIDGE_SECRET) return process.env.MOBILE_BRIDGE_SECRET;
+  const file = new URL("../../backend/.env", import.meta.url);
+  if (!existsSync(file)) return "";
+  return /^MOBILE_BRIDGE_SECRET=(.*)$/m.exec(readFileSync(file, "utf8"))?.[1]?.trim() ?? "";
+}
+
+const SECRET = bridgeSecret();
+const inSeconds = (seconds: number): number => Math.floor(Date.now() / 1000) + seconds;
+
+function statement(email: string, claims: Record<string, unknown> = {}, secret: string = SECRET): string {
+  const payload = Buffer.from(
+    JSON.stringify({ aud: "app-delegate", sub: email, exp: inSeconds(60), jti: randomUUID(), ...claims })
+  ).toString("base64url");
+  return `${payload}.${createHmac("sha256", secret).update(payload).digest("base64url")}`;
+}
+
+const present = (assertion: string) =>
+  new HttpClient().post<{ setCookie?: string[] }>("/chat/delegate", { assertion }, { allowFailure: true });
+
+/** The person's session, opened as the phone's server opens it. */
+async function delegated(email: string): Promise<HttpClient> {
+  const answer = await present(statement(email));
+  expect(answer.status, `delegate for ${email}: ${answer.raw.slice(0, 200)}`).toBe(200);
+  const headers = new Headers();
+  for (const cookie of answer.data.setCookie ?? []) headers.append("set-cookie", cookie);
+  const client = new HttpClient();
+  client.jar.absorb(headers);
+  expect(client.jar.size).toBeGreaterThan(0);
+  return client;
+}
+
+const scopedRoles = roleAccounts.filter((account) => !account.isAdmin).slice(0, ROLE_LIMIT);
+
+describe("32 · the phone app reads and acts as the person who signed in", { timeout: SUITE_MS }, () => {
+  if (SECRET.length < 32) {
+    it("has no such route without MOBILE_BRIDGE_SECRET", async () => {
+      const answer = await present(statement(config.admin.email, {}, "x".repeat(40)));
+      expect(answer.status).toBe(404);
+    });
+    return;
+  }
+
+  const admin = new HttpClient();
+  let allEntities: string[] = [];
+
+  beforeAll(async () => {
+    await loginShared(admin);
+    const tables = await admin.get<{ data: Array<{ table_name: string }> }>("/sys/tables?prefix=bus_&limit=1000");
+    allEntities = tables.data.data.map((row) => row.table_name.replace(/^bus_/, "")).sort();
+  });
+
+  describe("who is let in", () => {
+    it("accepts a statement once", async () => {
+      const assertion = statement(config.admin.email);
+      expect((await present(assertion)).status).toBe(200);
+      expect((await present(assertion)).status).toBe(401);
+    });
+
+    it("refuses one that is expired, lives too long, is for someone else, or was altered", async () => {
+      const email = config.admin.email;
+      const refused = {
+        expired: statement(email, { exp: inSeconds(-10) }),
+        "long-lived": statement(email, { exp: inSeconds(3600) }),
+        "for the reporting platform": statement(email, { aud: "report-delegate" }),
+        "without an id": statement(email, { jti: undefined }),
+        "signed with another secret": statement(email, {}, "x".repeat(40)),
+        "not a statement": "nonsense",
+      };
+      for (const [why, assertion] of Object.entries(refused)) {
+        const answer = await present(assertion);
+        expect(answer.status, why).toBe(401);
+        expect(answer.raw.includes("setCookie"), why).toBe(false);
+      }
+    });
+
+    it("opens nothing for a person with no account, and creates none", async () => {
+      const nobody = `nobody-${randomUUID()}@example.com`;
+      expect((await present(statement(nobody))).status).toBe(403);
+      expect((await present(statement(nobody))).status).toBe(403);
+    });
+  });
+
+  describe("as whom", () => {
+    for (const account of scopedRoles) {
+      it(`${account.roleName}: sees and may press what their own sign-in does`, async () => {
+        const own = new HttpClient();
+        await login(own, account.email, ROLE_PASSWORD);
+        const phone = await delegated(account.email);
+
+        for (const entity of allEntities) {
+          const [mine, theirs] = await Promise.all([
+            own.get(`/bus/${entity}?limit=1`, { allowFailure: true }),
+            phone.get(`/bus/${entity}?limit=1`, { allowFailure: true }),
+          ]);
+          expect(theirs.status, entity).toBe(mine.status);
+        }
+
+        for (const machine of stateMachines.slice(0, 3)) {
+          const entity = machine.tableName.replace(/^bus_/, "");
+          const rows = await admin.get<{ data: Array<{ id: string }> }>(`/bus/${entity}?limit=3`);
+          for (const row of rows.data.data) {
+            const path = `/bus/${entity}/${row.id}/actions`;
+            const mine = await own.get(path, { allowFailure: true });
+            const theirs = await phone.get(path, { allowFailure: true });
+            expect(theirs.status, path).toBe(mine.status);
+            if (mine.status === 200) expect(theirs.data).toEqual(mine.data);
+          }
+        }
+      });
+    }
+  });
+
+  it("refuses an action button with no version, and one at a stale version", async () => {
+    const phone = await delegated(config.admin.email);
+    const machine = stateMachines[0];
+    if (!machine) return; // a model with no lifecycle has no button to press
+    const entity = machine.tableName.replace(/^bus_/, "");
+    const row = (await phone.get<{ data: Array<{ id: string }> }>(`/bus/${entity}?limit=1`)).data.data[0];
+    if (!row) return;
+    const record = await phone.get<{ version: number }>(`/bus/${entity}/${row.id}`);
+    const move = { event: "any" };
+    const path = `/bus/${entity}/${row.id}/transition`;
+    expect((await phone.post(path, move, { allowFailure: true })).status).toBe(428);
+    const stale = await phone.post(path, move, {
+      allowFailure: true,
+      headers: { "if-match": `"${Number(record.data.version) + 1000}"` },
+    });
+    expect(stale.status).toBe(409);
+    expect((await phone.get<{ version: number }>(`/bus/${entity}/${row.id}`)).data.version).toBe(record.data.version);
+  });
+});

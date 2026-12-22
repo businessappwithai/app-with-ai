@@ -264,6 +264,8 @@ program
         databaseType: "postgresql",
         port: DEFAULT_BACKEND_PORT,
         frontendPort: DEFAULT_FRONTEND_PORT,
+        // The database lives inside this one process; the phone app is for the PostgreSQL stack.
+        mobile: false,
         manifest: { input: inputs, packageManager: "npm" },
       });
 

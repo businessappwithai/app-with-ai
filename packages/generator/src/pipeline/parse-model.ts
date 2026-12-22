@@ -87,7 +87,10 @@ export interface GenerationSettings {
   skipTests?: boolean;
   /** Include the chat assistant (assistant/, compose overlay, gateway). Off by default. */
   chat?: boolean;
-  /** Include the phone app (mobile/: its agent, compose overlay, local launcher). Off by default. */
+  /**
+   * Include the phone app (mobile/: its source, its agent, compose overlay, local launcher). On by
+   * default; without a backend there is nothing for it to talk to, so `skipBackend` leaves it out.
+   */
   mobile?: boolean;
   /** Include the MCP 2026-07-28 headless server module (POST /mcp). Off by default. */
   headless?: boolean;
