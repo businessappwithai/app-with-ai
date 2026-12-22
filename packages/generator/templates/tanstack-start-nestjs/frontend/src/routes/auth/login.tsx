@@ -55,6 +55,10 @@ function LoginPage() {
   const navigate = useNavigate();
   const { refreshSession, isAuthenticated } = useAuth();
   const [isPending, setIsPending] = useState(false);
+  // False in the HTML the server sends, true once this code runs in the browser. Until then the
+  // form is only a picture: a click on Sign In submitted nothing and the typing was lost.
+  const [ready, setReady] = useState(false);
+  useEffect(() => setReady(true), []);
   // Set once the sign-in answered; the move to the dashboard waits for the
   // session to be in the context (the effect below), not for this handler.
   const [signedIn, setSignedIn] = useState(false);
@@ -181,7 +185,7 @@ function LoginPage() {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   className="pl-10 bg-background/80 backdrop-blur-sm border-border/60"
-                  disabled={isPending}
+                  disabled={isPending || !ready}
                   autoComplete="email"
                   required
                 />
@@ -202,7 +206,7 @@ function LoginPage() {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   className="pl-10 bg-background/80 backdrop-blur-sm border-border/60"
-                  disabled={isPending}
+                  disabled={isPending || !ready}
                   autoComplete="current-password"
                   required
                 />
@@ -216,7 +220,7 @@ function LoginPage() {
                   id="remember"
                   checked={rememberMe}
                   onCheckedChange={(checked) => setRememberMe(checked as boolean)}
-                  disabled={isPending}
+                  disabled={isPending || !ready}
                 />
                 <Label
                   htmlFor="remember"
@@ -237,7 +241,7 @@ function LoginPage() {
             <Button
               type="submit"
               className="w-full shadow-md shadow-primary/20"
-              disabled={isPending}
+              disabled={isPending || !ready}
             >
               {isPending ? (
                 <>

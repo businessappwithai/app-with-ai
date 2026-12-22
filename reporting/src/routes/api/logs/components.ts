@@ -1,3 +1,4 @@
+import { isAdminRoleName } from "@/lib/auth/admin-role";
 import { createFileRoute } from "@tanstack/react-router";
 import { serverFailure } from "@/lib/errors/app-error";
 import { withApiHandler } from "@/lib/http/with-api-handler";
@@ -32,7 +33,7 @@ export const Route = createFileRoute("/api/logs/components")({
           const db = getDb();
 
           const sessionRoles: string[] = session.user.roles ?? [];
-          const isAdmin = sessionRoles.some((r: string) => r.toLowerCase().includes("admin"));
+          const isAdmin = sessionRoles.some(isAdminRoleName);
 
           // Only return component list for admins; return empty for non-admins
           if (!isAdmin) {

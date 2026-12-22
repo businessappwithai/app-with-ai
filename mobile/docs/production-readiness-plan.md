@@ -25,7 +25,7 @@ An external change adds urgency: **Electric Cloud is winding down** after Electr
 Databricks. See [ADR-0009](../ADR/0009-electric-cloud-shutdown.md).
 
 ## Production-ready means (§0.2 plus operational criteria)
-1. `pnpm qa` green (unchanged).
+1. `bun run qa` green (unchanged).
 2. Every request is authenticated, and tenant/subject come from verified claims (I-7/I-8).
 3. OWASP MASVS L1 passes, the app supports MDM managed config and remote wipe, and device data is
    encrypted at rest.
@@ -40,7 +40,7 @@ Databricks. See [ADR-0009](../ADR/0009-electric-cloud-shutdown.md).
 ## Phase 0: fix what's broken (days)
 | Item | Where | Exit | Status |
 |---|---|---|---|
-| `pnpm dev:gateway` points at a missing `services/service-gateway/src/main.ts` | `services/service-gateway/src/{server,main}.ts` | the gateway serves `/health` and `POST /api/v1/services/call`; tested | **Done.** Binds `127.0.0.1` by default: tenant is still a self-asserted header until Phase 1 |
+| `bun run dev:gateway` points at a missing `services/service-gateway/src/main.ts` | `services/service-gateway/src/{server,main}.ts` | the gateway serves `/health` and `POST /api/v1/services/call`; tested | **Done.** Binds `127.0.0.1` by default: tenant is still a self-asserted header until Phase 1 |
 | `.env.example` lacks `SHIPPING_BASE_URL`, `SHIPPING_API_KEY`, `PORT` (read in `services/agent-api/src/main.ts`) | `.env.example`, `packages/shared-kernel/src/env-docs.test.ts` | every env var read by code is documented | **Done**, with a test that fails when a read is undocumented. Scans `config.ts` and `services/*/src/main.ts` only |
 | `loadConfig` defaults `embeddingModel` to `bge-small-en`, contradicting ADR-0006 and I-10 | `packages/shared-kernel/src/config.ts` | default comes from `DEFAULT_EMBEDDING_MODEL` (single source, I-10) | **Done.** Unset `EMBEDDING_MODEL` now selects the on-device embedder directly instead of calling agent-api first |
 | `memory-`, `rag-`, `ingestion-service` | `services/*` | tested, and their status stated | **Done.** They are real library classes (restricted-key rule, server retrieval, checksum re-ingest), not placeholders, but nothing imports them yet and they had no tests; now 16 tests. Wiring them into agent-api belongs with Phase 1 auth and validation |
@@ -53,7 +53,7 @@ Devices no longer talk to Electric. They request a shape by name from `GET /api/
 on agent-api, which builds the predicate from the verified tenant, rejects any client-supplied
 `table`/`where`, binds handles to the caller with an HMAC, and marks responses `private, no-store`.
 Electric must be reachable from agent-api only (see Phase 6). Verified with a stub Electric and
-`pnpm dev:api`, and by 50 proxy tests plus an end-to-end device sync test; **not** verified against
+`bun run dev:api`, and by 50 proxy tests plus an end-to-end device sync test; **not** verified against
 a real Electric, so its parameter names (notably `secret`) and `electric-*` headers stay on the
 ADR-0001 gate 3 list.
 
@@ -172,13 +172,13 @@ open in this phase: everything below that is not marked done, plus the gaps list
 - Dockerfiles for agent-api, service-gateway and Electric sync; IaC for the spec §112 topology
   (load balancer → API gateway → agent service + service gateway → Postgres/pgvector; Electric →
   Postgres).
-- CD: build → staging (migrations via `pnpm migrate` with the parity guard) → smoke and evals →
+- CD: build → staging (migrations via `bun run migrate` with the parity guard) → smoke and evals →
   production. Android goes through the Play internal → closed → production tracks.
 - Load tests (k6) on agent-api turn and data endpoints, run before every release.
 - Managed Postgres with PITR, plus a quarterly restore drill.
 
 ## UI design review (done, 2026-12-02)
-The device web app was audited with gstack's `design-review` in Chromium and 16 findings were fixed, one commit each (`style(design): FINDING-001..016`), with two new e2e checks and `pnpm qa` 13/13. Highlights: a modal sheet that now owns keyboard focus, dark-mode and status-chip contrast to WCAG AA, a failed lookup explained once in words with a Try again button, 44 px touch targets, pinch-zoom allowed, reduced-motion respected, drawn icons, and a centred column on wide screens.
+The device web app was audited with gstack's `design-review` in Chromium and 16 findings were fixed, one commit each (`style(design): FINDING-001..016`), with two new e2e checks and `bun run qa` 13/13. Highlights: a modal sheet that now owns keyboard focus, dark-mode and status-chip contrast to WCAG AA, a failed lookup explained once in words with a Try again button, 44 px touch targets, pinch-zoom allowed, reduced-motion respected, drawn icons, and a centred column on wide screens.
 **Design plan review of PR #8 (2026-12-03, `plan-design-review`, 7/10 before fixes):** three findings fixed: sign-in gained a "Start over" button while waiting for the browser (it was a dead end if the redirect never arrived); the erase confirmation now says how many changes are unsynced and moves focus to Cancel; the sign-in title names the organisation when the shell sets `AUTH_ORGANISATION_NAME` in `__LAP_ENV__`. **`DESIGN.md`** now records the system as it stands, including its known gaps. **Open, not decided:** the placeholder glyph and "Local AI Agent" title remain. No mockups were generated (the designer has no image API key here).
 
 **Not verified:** a real Android WebView or device, TalkBack, iOS, performance (LCP/CLS), forced-colors, RTL. **Deferred:** the header says "Online" when the shipping system is unreachable (needs a degraded network state from the platform), raw memory keys in the memory sheet, and the deliberate system-font choice. The full report and baseline live in the gstack design-audit folder.
@@ -205,4 +205,4 @@ Each one fits an existing playbook, so none of them needs a new architecture:
 | **60** | ADR-0001 gates 1–4 measured; self-hosted Electric in staging; conflict policy + dead-letter queue; trace IDs + OTel + crash reporting; encryption-at-rest ADR implemented | the architecture holds on the real device; we can see failures |
 | **90** | Containers + IaC + CD to production; MDM + remote wipe; MASVS L1 closed; SLO dashboards and alerts; AICore model tier; human-confirmed actions + driver voice mode | production-ready per the criteria above, plus the first differentiating features |
 
-Each phase ends with `pnpm qa` green. Every spec divergence goes through an ADR first (P-7).
+Each phase ends with `bun run qa` green. Every spec divergence goes through an ADR first (P-7).

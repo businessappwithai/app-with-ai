@@ -2,6 +2,7 @@
 #
 #   docker compose -f docker-compose.yml -f assistant/deploy/docker-compose.chat.yml --profile chat up --build
 #
+# The generator's .env names this file and the profile, so there `docker compose up --build` is enough.
 # `bun assistant/scripts/install-into.ts .` (or ./scripts/install-into.ts from this repository)
 # copies the service to ./assistant and writes the .env entries this file reads.
 # Service names (backend, frontend, report, postgres) are the generated compose file's own.
@@ -62,7 +63,8 @@ services:
       CHAT_EMBED: "1"
       CHAT_SWITCHES_URL: http://assistant:4200/chat/switches
       CHAT_URL: /chat/
-      CORS_ORIGIN: ${PUBLIC_ORIGIN:-http://localhost:4080}
+      # People come through the gateway; the platform's own port and the test services sign in too.
+      CORS_ORIGIN: ${PUBLIC_ORIGIN:-http://localhost:4080},http://localhost:${REPORT_PORT:-3100},http://report:3000
       BETTER_AUTH_URL: ${PUBLIC_ORIGIN:-http://localhost:4080}
       REPORTING_MCP_ENABLED: "1"
       MCP_STATE_SECRET: ${MCP_STATE_SECRET:?MCP_STATE_SECRET is required (install-into and --with-chat write one into .env)}

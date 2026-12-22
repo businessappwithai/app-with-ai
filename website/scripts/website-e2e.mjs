@@ -659,6 +659,71 @@ console.log("\n9. The deployable archive keeps script permissions");
 }
 
 // ---------------------------------------------------------------------------
+// 9b. The archive holds all four applications, with the scripts and the README that run them.
+//
+// The reporting platform, the chat assistant and the phone app reach the page as
+// `project-sources.json.gz`, which `bun run sync:common` writes. Called the way the page calls it.
+console.log("\n9b. The deployable archive holds all four applications");
+{
+  const sourcesPath = p("assets", "vendor", "project-sources.json.gz");
+  if (!existsSync(sourcesPath)) {
+    fail("project-sources.json.gz is beside the page", "run `bun run sync:common`");
+  } else {
+    const { generateFullStack, loadProjectSources } = await import(
+      `file://${p("assets", "js", "appwithai-fullstack.js")}`
+    );
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = async (url) => new Response(readFileSync(new URL(url)));
+    const sources = await loadProjectSources(`file://${sourcesPath}`);
+    globalThis.fetch = realFetch;
+    const realLog = console.log;
+    console.log = () => {};
+    let files;
+    try {
+      files = (await generateFullStack({
+        source: STATS["crm.eml.mmd"].src,
+        name: "crm",
+        templates,
+        sources,
+        overlay: false,
+      })).files;
+    } finally {
+      console.log = realLog;
+    }
+    for (const file of [
+      "backend/src/main.ts", "frontend/package.json",
+      "reporting/platform/package.json", "reporting/run-reporting.ts",
+      "assistant/server.ts", "assistant/scripts/run-chat.ts",
+      "mobile/platform/package.json", "mobile/platform/bun.lock", "mobile/run-mobile.ts",
+      "docker-compose.yml", "start.sh", "stop.sh", "compile.ts", "README.md",
+    ]) {
+      file in files ? ok(`the archive carries ${file}`) : fail(`the archive carries ${file}`, "not written");
+    }
+    const env = files[".env"] ?? "";
+    env.includes("assistant/deploy/docker-compose.chat.yml") && env.includes("mobile/docker-compose.mobile.yml") && env.includes("COMPOSE_PROFILES=chat")
+      ? ok("docker compose starts the chat assistant and the phone app too")
+      : fail("docker compose starts all four", ".env does not merge the chat and mobile overlays");
+    const readme = files["README.md"] ?? "";
+    for (const text of ["./start.sh --docker", "./stop.sh", "./start.sh --compiled", "bun build --compile", "AI_BASE_URL", "MOBILE_PUBLIC_ORIGIN", "REPORT_ENCRYPTION_KEY"]) {
+      readme.includes(text) ? ok(`README.md explains ${text}`) : fail(`README.md explains ${text}`, "not mentioned");
+    }
+    /* Bun 1.5.0 alone: no image and no script of the archive may ask for another runtime. */
+    const other = Object.entries(files).flatMap(([file, body]) => {
+      if (/(^|\/)Dockerfile[^/]*$/.test(file)) {
+        return String(body).match(/^FROM (?:node|oven\/bun:(?!1\.5\.0)).*/gm)?.map((line) => `${file}: ${line}`) ?? [];
+      }
+      if (!/(^|\/)package\.json$/.test(file)) return [];
+      return Object.entries(JSON.parse(body).scripts ?? {})
+        .filter(([, script]) => /(^|[\s"'])(node|npm|npx|pnpm|yarn|tsx)\s/.test(script))
+        .map(([name, script]) => `${file}: ${name}: ${script}`);
+    });
+    other.length === 0
+      ? ok("every script and image runs on Bun 1.5.0")
+      : fail("every script and image runs on Bun 1.5.0", other.slice(0, 5).join("; "));
+  }
+}
+
+// ---------------------------------------------------------------------------
 // 10. The archive's seed survives a reference with no parent.
 //
 // A model can mark a column as a required FK and declare no entity for it

@@ -34,6 +34,8 @@
  *
  * Every query they then run goes through `decideQueryRun` like anyone's.
  */
+import { isAdminRoleName, isPrivilegedRole } from "@/lib/auth/admin-role";
+import { rolePermissions } from "@/lib/mcp/agent-keys";
 import { randomUUID } from "node:crypto";
 import type { Kysely } from "kysely";
 import type { Database } from "@/lib/db/kysely-db";
@@ -110,7 +112,7 @@ export async function syncDelegatedUser(db: Kysely<Database>, person: DelegatedP
         .select("roles.name")
         .where("user_roles.user_id", "=", user.id)
         .execute();
-      const administratorHere = held.some((role) => isPlatformAdminName(role.name));
+      const administratorHere = held.some((role) => isAdminRoleName(role.name));
       if (!person.admin || !administratorHere) {
         throw new DelegationRefused(
           "This address has its own account in the reporting platform. Sign in there directly."
@@ -119,10 +121,14 @@ export async function syncDelegatedUser(db: Kysely<Database>, person: DelegatedP
       return { userId: user.id, created: false, roles: held.map((role) => role.name) };
     }
 
-    const allRoles = await trx.selectFrom("roles").select(["id", "name"]).execute();
-    const adminRole = allRoles.find((role) => role.name.toLowerCase() === "admin" || role.name === "Administrator");
+    const allRoles = await trx.selectFrom("roles").select(["id", "name", "permissions"]).execute();
+    const adminRole = allRoles.find((role) => isAdminRoleName(role.name));
+    // A role that makes its holder an administrator is never handed out by a matching name: it comes
+    // from the application's own verdict (`person.admin`) and from nothing else.
     const matched = allRoles.filter(
-      (role) => role.id !== adminRole?.id && !isPlatformAdminName(role.name) && wanted.has(roleKey(role.name))
+      (role) =>
+        !isPrivilegedRole(role.name, rolePermissions(role.permissions)) &&
+        wanted.has(roleKey(role.name))
     );
     const target = new Map(matched.map((role) => [role.id, role.name]));
     if (person.admin && adminRole) target.set(adminRole.id, adminRole.name);
@@ -173,17 +179,6 @@ async function hasOwnPassword(trx: Kysely<Database>, userId: string): Promise<bo
     .where("password", "is not", null)
     .executeTakeFirst();
   return credential !== undefined;
-}
-
-/**
- * Role names this platform treats as administrator. `resource-guard.ts` reads
- * any role whose name *contains* "admin" as one, so a model role called
- * "Office Administrator" — or the seeder's "Administrator (model role)" — must
- * never be handed out by matching names. Administrator comes from the
- * application's own verdict (`person.admin`) and from nothing else.
- */
-function isPlatformAdminName(name: string): boolean {
-  return name.toLowerCase().includes("admin");
 }
 
 export class DelegationRefused extends Error {}

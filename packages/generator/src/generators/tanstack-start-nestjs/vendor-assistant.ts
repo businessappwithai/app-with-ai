@@ -4,8 +4,8 @@
  * The assistant has one source, `intelligence/` at the root of this repository. A generated
  * project is standalone, so when it is generated with `chat` it receives that source at
  * `assistant/` — including `assistant/deploy/`, the compose overlay and the one-origin gateway
- * that run it — and a `.env` that makes `docker compose --profile chat up` pick the overlay up
- * (`COMPOSE_FILE`). Nothing is written without `chat`, so a project generated without it is
+ * that run it — and a `.env` that makes `docker compose up` pick the overlay up and start it
+ * (`COMPOSE_FILE`, `COMPOSE_PROFILES`). Nothing is written without `chat`, so a project generated without it is
  * byte-for-byte what it was.
  *
  * Where the source comes from:
@@ -14,8 +14,8 @@
  *
  * Only `node:fs/promises` and `node:path`, and Web Crypto for the secret — never `node:crypto`: the
  * full-stack browser bundle reaches this file, and Bun polyfills `node:crypto` there with
- * crypto-browserify and elliptic, which doubled that bundle (1.1 MB to 2.0 MB). `chat` is off in the
- * browser, so none of this runs there.
+ * crypto-browserify and elliptic, which doubled that bundle (1.1 MB to 2.0 MB). In the browser the
+ * source is the copy the page fetched for the zip, seeded where a checkout would have it.
  */
 
 import * as fs from "node:fs/promises";
@@ -60,7 +60,10 @@ async function copyTree(source: string, destination: string, relative = ""): Pro
 
 /** The assistant's source: the checkout's `intelligence/`, else the one a published package ships. */
 export async function findAssistantSource(templatesDir: string): Promise<string> {
-  for (const candidate of [path.resolve(templatesDir, "../../../intelligence"), path.join(templatesDir, "assistant")]) {
+  for (const candidate of [
+    path.resolve(templatesDir, "../../../intelligence"),
+    path.join(templatesDir, "assistant"),
+  ]) {
     if (await exists(path.join(candidate, MARKER))) return candidate;
   }
   throw new Error(
@@ -72,23 +75,31 @@ export async function findAssistantSource(templatesDir: string): Promise<string>
 /** 32 random bytes as base64url, from Web Crypto (global in Node and in the browser). */
 export function newSecret(): string {
   const bytes = globalThis.crypto.getRandomValues(new Uint8Array(32));
-  return btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  return btoa(String.fromCharCode(...bytes))
+    .replace(/\+/g, "-")
+    .replace(/\//g, "_")
+    .replace(/=+$/, "");
 }
 
 /** The gateway's address: the one origin people use when the assistant is on. */
 export const CHAT_ORIGIN = "http://localhost:4080";
 
 /** The value of `name` in an env file's text, or null. */
-const envValue = (text: string, name: string): string | null => new RegExp(`^${name}=(.+)$`, "m").exec(text)?.[1]?.trim() ?? null;
+const envValue = (text: string, name: string): string | null =>
+  new RegExp(`^${name}=(.+)$`, "m").exec(text)?.[1]?.trim() ?? null;
 
 /** The `.env` lines chat needs, skipping any name the file already sets. Never replaces a secret. */
 export function chatEnvLines(existing: string, secret: string = newSecret()): string[] {
   const has = (name: string) => envValue(existing, name) !== null;
   const lines: string[] = [];
   if (!has("COMPOSE_FILE")) lines.push(`COMPOSE_FILE=${CHAT_COMPOSE_FILE}`);
+  // The overlay's services are behind this profile, so that a plain `docker compose up` starts them too.
+  if (!has("COMPOSE_PROFILES")) lines.push("COMPOSE_PROFILES=chat");
   if (!has("CHAT_BRIDGE_SECRET")) lines.push(`CHAT_BRIDGE_SECRET=${secret}`);
   if (!has("PUBLIC_ORIGIN")) lines.push(`PUBLIC_ORIGIN=${CHAT_ORIGIN}`);
   if (!has("GATEWAY_PORT")) lines.push("GATEWAY_PORT=4080");
+  // The generated tests, run in the compose network: the platform is built for /report here.
+  if (!has("E2E_REPORT_URL")) lines.push("E2E_REPORT_URL=http://report:3000/report");
   return lines;
 }
 
@@ -100,16 +111,26 @@ export function chatEnvLines(existing: string, secret: string = newSecret()): st
 export function chatBackendEnv(existing: string, secret: string): string {
   let text = existing;
   const cors = envValue(text, "CORS_ORIGIN");
-  if (cors === null) text += `${text && !text.endsWith("\n") ? "\n" : ""}CORS_ORIGIN=${CHAT_ORIGIN}\n`;
-  else if (!cors.split(",").map((o) => o.trim()).includes(CHAT_ORIGIN)) {
+  if (cors === null)
+    text += `${text && !text.endsWith("\n") ? "\n" : ""}CORS_ORIGIN=${CHAT_ORIGIN}\n`;
+  else if (
+    !cors
+      .split(",")
+      .map((o) => o.trim())
+      .includes(CHAT_ORIGIN)
+  ) {
     text = text.replace(/^CORS_ORIGIN=.*$/m, `CORS_ORIGIN=${cors},${CHAT_ORIGIN}`);
   }
-  if (envValue(text, "CHAT_BRIDGE_SECRET") === null) text += `${text.endsWith("\n") ? "" : "\n"}CHAT_BRIDGE_SECRET=${secret}\n`;
+  if (envValue(text, "CHAT_BRIDGE_SECRET") === null)
+    text += `${text.endsWith("\n") ? "" : "\n"}CHAT_BRIDGE_SECRET=${secret}\n`;
   return text;
 }
 
 /** Copy the assistant to `<outputDir>/assistant`, write the chat entries into `.env`, and enable them in `backend/.env`. */
-export async function writeAssistant(outputDir: string, templatesDir: string): Promise<{ files: number }> {
+export async function writeAssistant(
+  outputDir: string,
+  templatesDir: string
+): Promise<{ files: number }> {
   const source = await findAssistantSource(templatesDir);
   const destination = path.join(outputDir, "assistant");
   await fs.rm(destination, { recursive: true, force: true });
@@ -120,8 +141,13 @@ export async function writeAssistant(outputDir: string, templatesDir: string): P
   const secret = envValue(current, "CHAT_BRIDGE_SECRET") ?? newSecret();
   const lines = chatEnvLines(current, secret);
   if (lines.length > 0) {
-    const header = current ? "" : "# Written by the generator for the chat assistant. .env is not committed.\n";
-    await fs.writeFile(envPath, `${current}${current && !current.endsWith("\n") ? "\n" : ""}${header}${lines.join("\n")}\n`);
+    const header = current
+      ? ""
+      : "# Written by the generator for the chat assistant. .env is not committed.\n";
+    await fs.writeFile(
+      envPath,
+      `${current}${current && !current.endsWith("\n") ? "\n" : ""}${header}${lines.join("\n")}\n`
+    );
   }
 
   const backendEnv = path.join(outputDir, "backend", ".env");

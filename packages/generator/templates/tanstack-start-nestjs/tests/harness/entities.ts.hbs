@@ -226,13 +226,25 @@ export function writableFields(entity: EntityMeta): FieldMeta[] {
   );
 }
 
+/**
+ * Does this column point at another record? The model marks it `FK`, or its name is another
+ * entity's. Two columns end in `_id` and point at nothing: a record's own key (`patient_id PK` in
+ * Patient, a unique column beside the generated `id`) and an outside system's number
+ * (`Payment.transaction_id`, with no Transaction in the model). Both are plain values to fill.
+ */
+export function isReference(entity: EntityMeta, field: FieldMeta): boolean {
+  if (field.isForeignKey) return true;
+  const parent = field.name.endsWith("_id") ? parentEntityForColumn(field.name) : null;
+  return parent !== null && parent.name !== entity.name;
+}
+
 /** Writable fields excluding foreign keys — safe to populate without existing parents. */
 export function scalarFields(entity: EntityMeta): FieldMeta[] {
-  return writableFields(entity).filter((f) => !f.isForeignKey && !f.name.endsWith("_id"));
+  return writableFields(entity).filter((f) => !isReference(entity, f));
 }
 
 export function foreignKeyFields(entity: EntityMeta): FieldMeta[] {
-  return writableFields(entity).filter((f) => f.isForeignKey || f.name.endsWith("_id"));
+  return writableFields(entity).filter((f) => isReference(entity, f));
 }
 
 /** Every column that is part of a unique index spanning several columns. */

@@ -14,6 +14,7 @@
  *  10.  Email dispatch with attachments
  */
 
+import { isAdminRoleName } from "@/lib/auth/admin-role";
 import * as fs from "node:fs/promises";
 import * as path from "node:path";
 import ExcelJS from "exceljs";
@@ -93,10 +94,7 @@ async function validateRBACForReport(
     .select(["roles.id as id", "roles.name as name"])
     .execute();
 
-  const isAdmin = userRoles.some((r) => {
-    const n = (r.name || "").toLowerCase();
-    return n === "admin" || n === "administrator" || n.startsWith("admin");
-  });
+  const isAdmin = userRoles.some((r) => isAdminRoleName(r.name));
 
   if (isAdmin) return { granted: true };
 

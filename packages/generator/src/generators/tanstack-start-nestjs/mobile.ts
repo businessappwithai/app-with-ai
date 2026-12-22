@@ -519,9 +519,9 @@ assistant that answers questions cannot. Records are not deleted from the phone.
 
 ## Run it locally
 
-\`./start.sh\` starts it with the application, on ${MOBILE_ORIGIN}. It needs Node 20 or later and pnpm;
-without them the application starts and the phone app is left out, and the script says so. The first
-start builds it, which takes a few minutes; later ones reuse the build until something changes.
+\`./start.sh\` starts it with the application, on ${MOBILE_ORIGIN}. The first start builds it,
+which takes a minute or two; later ones reuse the build until something changes. Its build and its
+server run on Bun 1.5.0, like the rest of the project.
 
 - \`MOBILE=off ./start.sh\` starts the application alone.
 - \`bun mobile/run-mobile.ts\` runs the phone app alone, beside an application already running.
@@ -537,8 +537,9 @@ Only what has been switched on for it, and of that only what the person's roles 
 A model sets where a switch starts with \`mobile: true\` on its \`%%entity\`, \`%%report\` and
 \`%%dashboard\` lines; without that it is off. What an administrator changes afterwards is kept.
 
-Reports appear when the reporting platform is running: set \`MOBILE_LOCAL_REPORT_URL\` in \`.env\` to
-its address and give it this project's \`CHAT_BRIDGE_SECRET\`. Under Docker both are already set.
+Reports appear when the reporting platform is running. \`./start.sh\` and Docker both connect the two;
+to use another one, set \`MOBILE_LOCAL_REPORT_URL\` in \`.env\` to its address and give it this project's
+\`CHAT_BRIDGE_SECRET\`.
 
 ## Run it with Docker
 

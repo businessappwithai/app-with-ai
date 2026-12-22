@@ -6,6 +6,7 @@
  * as already stored), and stops at the first one it must retry, so nothing is skipped.
  */
 
+import { isAdminRoleName } from "@/lib/auth/admin-role";
 import type { SessionUser } from "@/lib/auth/session";
 import { getDb } from "@/lib/db/config";
 import { appError } from "@/lib/errors/app-error";
@@ -54,7 +55,7 @@ async function agentFor(definition: PipelineDefinition): Promise<SessionUser> {
   const privileged =
     actor.permissions.includes("*:*") ||
     actor.permissions.includes("admin:*") ||
-    actor.roles.some((role) => role.toLowerCase().includes("admin"));
+    actor.roles.some(isAdminRoleName);
   if (privileged) throw appError("FORBIDDEN", { message: "The agent account holds an administrator role" });
   return { ...actor, kind: "agent" };
 }

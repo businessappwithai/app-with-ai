@@ -1,15 +1,31 @@
 #!/usr/bin/env bash
-# Start {{project.name}} locally: migrate, then the API on :{{project.backendPort}} and the
-# web front end on :{{project.frontendPort}}, and wait until both answer. Then the phone app, when
-# the project has one, on :4090 (MOBILE_PORT). It needs Node 20+ and pnpm, and its
-# first start builds it; if it cannot start, the application keeps running without it.
+# Start {{project.name}} and the applications that ship with it.
 #
-#   ./start.sh              start (does nothing if it is already running)
-#   MOBILE=off ./start.sh   start without the phone app
-#   ./stop.sh               stop everything this script started
+#   ./start.sh --docker     everything in containers; only Docker is needed on this machine
+#   ./start.sh              everything as local processes; needs Bun 1.5.0 and PostgreSQL
+#   ./start.sh --compiled   the same, with the application and the reporting platform as single
+#                           executables made by `bun build --compile` (see compile.ts)
+#   ./stop.sh               stop what either of them started
 #
-# Logs: .backend.log, .frontend.log and .mobile.log beside this file. The process ids are
-# kept in .app.pids, which is what stop.sh reads — it stops only what this script started.
+# Without --docker it migrates the database, starts the API on :{{project.backendPort}} and the web front end on
+# :{{project.frontendPort}} and waits until both answer. Then, one after another, whichever of these the project has:
+#
+#   reporting platform   :3100 (REPORT_PORT)
+#   chat assistant       :4080 (GATEWAY_PORT), one address for the application, chat and reports
+#   phone app            :4090 (MOBILE_PORT)
+#
+# The first start of each builds it, which takes minutes; later starts reuse the build. One that
+# cannot start says why and leaves the rest running. To leave one out:
+#
+#   REPORTING=off ./start.sh      CHAT=off ./start.sh      MOBILE=off ./start.sh
+#
+# With --docker the same three switches work, and any further words are passed to
+# `docker compose up`. Images are built one at a time, because building them together needs more
+# memory than a laptop has.
+#
+# Logs: .backend.log, .frontend.log, .reporting.log, .chat.log and .mobile.log beside this file. The
+# process ids are kept in .app.pids, which is what stop.sh reads — it stops only what this script
+# started.
 #
 # The database is the one in backend/.env (DATABASE_URL); the API reads that file
 # itself. Variables set in the calling shell win over the file, e.g. THROTTLE_LIMIT=1000000
@@ -25,22 +41,86 @@ FRONTEND_PORT={{project.frontendPort}}
 PIDS="$ROOT/.app.pids"
 BACKEND_WAIT="${BACKEND_WAIT:-180}"
 FRONTEND_WAIT="${FRONTEND_WAIT:-240}"
+REPORTING_WAIT="${REPORTING_WAIT:-1200}"
+CHAT_WAIT="${CHAT_WAIT:-900}"
 MOBILE_WAIT="${MOBILE_WAIT:-900}"
 
 log() { echo "[$NAME] $*"; }
 fail() { echo "[$NAME] $*" >&2; exit 1; }
 
-command -v bun >/dev/null 2>&1 || fail "bun is not on PATH — install Bun 1.5.0 first."
+# A value from the project's .env, unless the calling shell sets it.
+setting() { printenv "$1" || sed -n -E "s/^$1=//p" .env 2>/dev/null | tail -n 1; }
+setting_or() { local value; value="$(setting "$1" || true)"; printf '%s' "${value:-$2}"; }
+
+REPORT_PORT="$(setting_or REPORT_PORT 3100)"
+CHAT_PORT="$(setting_or GATEWAY_PORT 4080)"
+MOBILE_PORT="$(setting_or MOBILE_PORT 4090)"
+# With the chat assistant the reporting platform is built to live under /report.
+report_path=
+[ -f reporting/subpath-overlay.ts ] && report_path=/report
+
+wanted() { [ "$(printenv "$1" || true)" != off ]; }
+
+# ── In containers ─────────────────────────────────────────────────────────────
+if [ "${1:-}" = "--docker" ]; then
+  shift
+  command -v docker >/dev/null 2>&1 || fail "docker is not on PATH — install Docker first (https://docs.docker.com/get-docker/)."
+  docker compose version >/dev/null 2>&1 || fail "docker compose is not available — it needs Docker Compose 2.17 or later."
+  docker info >/dev/null 2>&1 || fail "Docker is installed but not running, or this user may not use it."
+
+  services=()
+  while read -r service; do
+    case "$service" in
+      report | report-seeder) wanted REPORTING || continue ;;
+      assistant | gateway) wanted CHAT || continue ;;
+      mobile | mobile-api) wanted MOBILE || continue ;;
+    esac
+    services+=("$service")
+  done < <(docker compose config --services)
+  [ "${#services[@]}" -gt 0 ] || fail "docker compose found no services — see the message above."
+
+  for service in backend frontend report assistant mobile-api mobile; do
+    case " ${services[*]} " in *" $service "*) ;; *) continue ;; esac
+    log "building $service"
+    docker compose build "$service"
+  done
+  log "starting ${#services[@]} services"
+  docker compose up -d "$@" "${services[@]}"
+
+  answers() { curl -s -o /dev/null --max-time 3 "$1"; }
+  if command -v curl >/dev/null 2>&1; then
+    log "waiting for the application (its first start creates and fills the database)"
+    for _ in $(seq 1 300); do answers "http://127.0.0.1:$(setting_or FRONTEND_PORT "$FRONTEND_PORT")/" && break; sleep 2; done
+  fi
+  log "the application      http://localhost:$(setting_or FRONTEND_PORT "$FRONTEND_PORT")"
+  for service in "${services[@]}"; do
+    case "$service" in
+      report) log "reports              http://localhost:$REPORT_PORT$report_path  (empty until report-seeder has finished)" ;;
+      gateway) log "chat                 http://localhost:$CHAT_PORT/chat/" ;;
+      mobile) log "phone app            http://localhost:$MOBILE_PORT" ;;
+    esac
+  done
+  log "state: docker compose ps    logs: docker compose logs -f    stop: ./stop.sh"
+  exit 0
+fi
+compiled=
+if [ "${1:-}" = "--compiled" ]; then compiled=1; shift; fi
+[ $# -eq 0 ] || fail "unknown option $1 — use ./start.sh, ./start.sh --compiled or ./start.sh --docker."
+
+# ── As local processes ────────────────────────────────────────────────────────
+command -v bun >/dev/null 2>&1 || fail "bun is not on PATH — install Bun 1.5.0 first, or run ./start.sh --docker."
+[ "$(bun --version)" = 1.5.0 ] || fail "this project runs on Bun 1.5.0, and this is $(bun --version). Install it: curl -fsSL https://bun.sh/install | bash -s bun-v1.5.0"
 command -v curl >/dev/null 2>&1 || fail "curl is not on PATH; it is how this script knows a server is up."
 
 alive() { [ -n "${1:-}" ] && kill -0 "$1" 2>/dev/null; }
 
 if [ -f "$PIDS" ]; then
-  read -r running_backend running_frontend _ < "$PIDS" || true
-  if alive "${running_backend:-}" || alive "${running_frontend:-}"; then
-    log "already running (pids ${running_backend:-?} ${running_frontend:-?}). Run ./stop.sh first to restart."
-    exit 0
-  fi
+  while read -r service pid; do
+    if alive "$pid"; then
+      log "already running ($service, pid $pid). Run ./stop.sh first to restart."
+      exit 0
+    fi
+  done < "$PIDS"
   rm -f "$PIDS"
 fi
 
@@ -65,16 +145,11 @@ if [ -n "${DATABASE_URL:-}" ] && [ -n "$file_db" ] && [ "$DATABASE_URL" != "$fil
 fi
 [ -n "$target_db" ] && log "database: $(redact "$target_db")"
 
-# A value from the project's .env, unless the calling shell sets it.
-setting() { printenv "$1" || sed -n -E "s/^$1=//p" .env 2>/dev/null | tail -n 1; }
-
 # The phone signs people in through the API, which accepts a sign-in only from an address
 # it trusts: this machine's phone port, and the public one when there is one.
-MOBILE_PORT="$(setting MOBILE_PORT || true)"
-MOBILE_PORT="${MOBILE_PORT:-4090}"
 MOBILE_PUBLIC_ORIGIN="$(setting MOBILE_PUBLIC_ORIGIN || true)"
 with_mobile=
-if [ -f mobile/run-mobile.ts ] && [ "${MOBILE:-on}" != off ]; then
+if [ -f mobile/run-mobile.ts ] && wanted MOBILE; then
   with_mobile=1
   file_cors="$(sed -n -E 's/^CORS_ORIGIN=//p' backend/.env 2>/dev/null | tail -n 1 || true)"
   CORS_ORIGIN="${CORS_ORIGIN:-${file_cors:-http://localhost:$FRONTEND_PORT}},http://localhost:$MOBILE_PORT"
@@ -82,23 +157,55 @@ if [ -f mobile/run-mobile.ts ] && [ "${MOBILE:-on}" != off ]; then
   export CORS_ORIGIN
 fi
 
+# Made again when anything they were compiled from is newer. Before anything starts, so a
+# failure leaves nothing running.
+stale() {
+  local binary=$1
+  shift
+  [ ! -x "$binary" ] || [ -n "$(find "$@" -newer "$binary" -type f -print -quit 2>/dev/null)" ]
+}
+if [ -n "$compiled" ]; then
+  if stale bin/app-api backend/src || stale bin/app-web frontend/src frontend/package.json; then
+    bun compile.ts app
+  fi
+  if [ -f reporting/run-reporting.ts ] && wanted REPORTING && stale bin/reporting reporting/platform reporting/run-reporting.ts; then
+    bun compile.ts reporting
+  fi
+fi
+
 log "migrating the database and loading the seed data"
 (cd backend && bun run migrate) || fail "migration failed — is DATABASE_URL in backend/.env reachable?"
 
-# Job control gives each server a process group of its own, so stop.sh can stop
-# the server and everything it spawned (vinxi starts children) with one signal.
-set -m
+# Run a server in the background and record it. Job control gives each one a process
+# group of its own, so stop.sh can stop the server and everything it spawned (vinxi
+# starts children) with one signal.
+launched=
+launch() {
+  local service=$1 directory=$2 logfile=$3
+  shift 3
+  set -m
+  (cd "$directory" && exec "$@") < /dev/null > "$ROOT/$logfile" 2>&1 &
+  launched=$!
+  set +m
+  echo "$service $launched" >> "$PIDS"
+}
 
 log "starting the API on :$BACKEND_PORT (log: .backend.log)"
-(cd backend && exec bun run start) < /dev/null > "$ROOT/.backend.log" 2>&1 &
-backend_pid=$!
+if [ -n "$compiled" ]; then
+  launch backend backend .backend.log env NODE_ENV=production "$ROOT/bin/app-api"
+else
+  launch backend backend .backend.log bun run start
+fi
+backend_pid=$launched
 
 log "starting the web front end on :$FRONTEND_PORT (log: .frontend.log)"
-(cd frontend && exec bun run dev) < /dev/null > "$ROOT/.frontend.log" 2>&1 &
-frontend_pid=$!
-
-set +m
-echo "$backend_pid $frontend_pid" > "$PIDS"
+if [ -n "$compiled" ]; then
+  launch frontend frontend .frontend.log env NODE_ENV=production PORT="$FRONTEND_PORT" \
+    BACKEND_URL="http://127.0.0.1:$BACKEND_PORT" "$ROOT/bin/app-web"
+else
+  launch frontend frontend .frontend.log bun run dev
+fi
+frontend_pid=$launched
 
 wait_for() {
   local label=$1 url=$2 pid=$3 seconds=$4 logfile=$5
@@ -126,33 +233,53 @@ wait_for "front end" "http://127.0.0.1:$FRONTEND_PORT/" "$frontend_pid" "$FRONTE
 
 log "running — open http://localhost:$FRONTEND_PORT  (stop with ./stop.sh)"
 
-# The phone app comes last and never takes the application down with it.
-if [ -n "$with_mobile" ]; then
-  if ! command -v node >/dev/null 2>&1 || ! command -v pnpm >/dev/null 2>&1; then
-    log "phone app not started: it is built with Node 20+ and pnpm. Install them and run ./stop.sh, ./start.sh."
-  elif port_taken "$MOBILE_PORT"; then
-    log "phone app not started: port $MOBILE_PORT is already answering. Set MOBILE_PORT in .env to another."
-  else
-    log "starting the phone app on :$MOBILE_PORT — the first start builds it (log: .mobile.log)"
-    set -m
-    (exec bun mobile/run-mobile.ts) < /dev/null > "$ROOT/.mobile.log" 2>&1 &
-    mobile_pid=$!
-    set +m
-    echo "$backend_pid $frontend_pid $mobile_pid" > "$PIDS"
-    mobile_ready=
-    for _ in $(seq 1 "$MOBILE_WAIT"); do
-      alive "$mobile_pid" || break
-      if port_taken "$MOBILE_PORT"; then mobile_ready=1; break; fi
-      sleep 1
-    done
-    if [ -n "$mobile_ready" ]; then
-      log "phone app ready — open http://localhost:$MOBILE_PORT"
-    elif alive "$mobile_pid"; then
-      log "the phone app is still building after ${MOBILE_WAIT}s; watch .mobile.log."
-    else
-      echo "$backend_pid $frontend_pid" > "$PIDS"
-      echo "[$NAME] the phone app did not start; the application is running without it. Last lines of .mobile.log:" >&2
-      tail -n 20 "$ROOT/.mobile.log" >&2
-    fi
+# The other applications come after it and never take it down with them. Started one at
+# a time: each builds itself the first time.
+companion() {
+  local service=$1 label=$2 port=$3 path=$4 seconds=$5 logfile=$6
+  shift 6
+  if port_taken "$port"; then
+    log "$label not started: port $port is already answering. Set another in .env."
+    return 1
   fi
+  log "starting the $label on :$port — the first start builds it (log: $logfile)"
+  launch "$service" . "$logfile" "$@"
+  local pid=$launched
+  for _ in $(seq 1 "$seconds"); do
+    alive "$pid" || break
+    if port_taken "$port"; then
+      log "$label ready — open http://localhost:$port$path"
+      return 0
+    fi
+    sleep 1
+  done
+  if alive "$pid"; then
+    log "the $label is still building after ${seconds}s; watch $logfile."
+    return 0
+  fi
+  sed -i.bak "/^$service /d" "$PIDS" && rm -f "$PIDS.bak"
+  echo "[$NAME] the $label did not start; the application is running without it. Last lines of $logfile:" >&2
+  tail -n 20 "$ROOT/$logfile" >&2
+  return 1
+}
+
+if [ -f reporting/run-reporting.ts ] && wanted REPORTING; then
+  if companion reporting "reporting platform" "$REPORT_PORT" "$report_path" "$REPORTING_WAIT" .reporting.log \
+    bun reporting/run-reporting.ts ${compiled:+--compiled}; then
+    # Where the assistant and the phone app read reports from.
+    export REPORT_URL="http://127.0.0.1:$REPORT_PORT"
+    export MOBILE_LOCAL_REPORT_URL="${MOBILE_LOCAL_REPORT_URL:-$REPORT_URL$report_path}"
+  fi
+fi
+
+if [ -f assistant/scripts/run-chat.ts ] && wanted CHAT; then
+  if ! command -v git >/dev/null 2>&1 && [ ! -d assistant/dist/client ]; then
+    log "chat assistant not started: its first build fetches its web interface with git. Install git and run ./stop.sh, ./start.sh."
+  else
+    companion chat "chat assistant" "$CHAT_PORT" /chat/ "$CHAT_WAIT" .chat.log bun assistant/scripts/run-chat.ts || true
+  fi
+fi
+
+if [ -n "$with_mobile" ]; then
+  companion mobile "phone app" "$MOBILE_PORT" "" "$MOBILE_WAIT" .mobile.log bun mobile/run-mobile.ts || true
 fi

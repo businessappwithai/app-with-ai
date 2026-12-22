@@ -15,6 +15,7 @@
  * hash is enough because there is nothing to guess. It is shown once, when it is issued.
  */
 
+import { isPrivilegedRole } from "@/lib/auth/admin-role";
 import { roleKey } from "@/lib/chat/statement";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { loadRolesAndPermissions, type SessionUser } from "@/lib/auth/session";
@@ -46,16 +47,7 @@ export function bearerKey(header: string | null | undefined): string | null {
   return token !== undefined && KEY_SHAPE.test(token) ? token : null;
 }
 
-/** Whether a role would make its holder an administrator. */
-export function isPrivilegedRole(name: string, permissions: readonly string[]): boolean {
-  return (
-    name.toLowerCase().includes("admin") ||
-    permissions.includes("*:*") ||
-    permissions.includes("admin:*")
-  );
-}
-
-function rolePermissions(json: string): string[] {
+export function rolePermissions(json: string): string[] {
   try {
     const parsed: unknown = JSON.parse(json);
     return Array.isArray(parsed) ? parsed.filter((p): p is string => typeof p === "string") : [];

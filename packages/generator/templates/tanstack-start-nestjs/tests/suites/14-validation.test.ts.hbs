@@ -20,6 +20,7 @@ import { afterAll, beforeAll, describe, expect, it } from "../harness/testing.ts
 import {
   entities,
   firstTextField,
+  foreignKeyFields,
   harness,
   scalarFields,
   writableFields,
@@ -156,9 +157,7 @@ describe("validation", () => {
       });
 
       it("refuses a foreign key pointing at nothing", async () => {
-        const fk = writableFields(entity).find(
-          (field) => field.isForeignKey || field.name.endsWith("_id")
-        );
+        const fk = foreignKeyFields(entity)[0];
         if (!fk) return;
         // A reference to an entity the model never declares has no table to
         // check against; the schema carries no constraint for it by design.

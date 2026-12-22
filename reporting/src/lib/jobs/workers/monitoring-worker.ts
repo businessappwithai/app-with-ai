@@ -6,6 +6,7 @@
  * the threshold, dispatches alerts, and records the execution.
  */
 
+import { isAdminRoleName } from "@/lib/auth/admin-role";
 import { randomUUID } from "node:crypto";
 import { getDb } from "@/lib/db/config";
 
@@ -118,10 +119,7 @@ export async function validateRBACForExecution(
     .where("id", "in", roleIds)
     .execute();
 
-  const hasAdminRole = adminRoles.some((r) => {
-    const n = r.name.toLowerCase();
-    return n === "admin" || n === "administrator" || n.startsWith("admin");
-  });
+  const hasAdminRole = adminRoles.some((r) => isAdminRoleName(r.name));
   if (hasAdminRole) {
     return { driftType: "NO_DRIFT", canProceed: true, details: "Admin role" };
   }

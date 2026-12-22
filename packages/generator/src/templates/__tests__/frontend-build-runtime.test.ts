@@ -5,14 +5,10 @@
  *   ENOENT: ... /app/frontend/.vinxi/build/client/_build/.vite/manifest.json
  *   target frontend: failed to solve: ResourceExhausted: ... cannot allocate memory
  *
- * `oven/bun` ships no Node, so `vinxi build` (a `#!/usr/bin/env node` script)
- * ran on Bun, which ignores `--max-old-space-size`. Bundling Monaco and the
- * GoRules editor then outgrew a default Docker VM; the client build never wrote
- * its manifest and the SSR build failed on the missing file.
- *
- * Both build stages therefore run the bundler on real Node, with a heap the
- * reader can set (BUILD_HEAP_MB). Bun is copied in for the install. The runtime
- * stages stay on Bun.
+ * Bun ignores `--max-old-space-size`, so bundling Monaco and the GoRules editor
+ * outgrew a default Docker VM. For a while the bundler ran on Node because of it.
+ * A generated project runs on Bun 1.5.0 alone now, and what keeps the build in
+ * memory is `BUN_JSC_forceRAMSize`: told 4 GB, it peaks near 7 (measured on the CRM).
  */
 
 import { readFileSync } from "node:fs";
@@ -27,21 +23,24 @@ describe.each([
 ])("%s", (file, stage) => {
   const source = readFileSync(join(ROOT, file), "utf8");
 
-  it(`builds the front end in a Node stage (${stage})`, () => {
-    expect(source).toMatch(new RegExp(`^FROM node:\\S+ AS ${stage}$`, "m"));
-    expect(source).toContain("COPY --from=bun /usr/local/bin/bun /usr/local/bin/bun");
+  it("runs every stage on Bun 1.5.0", () => {
+    const images = [...source.matchAll(/^FROM (\S+)(?: AS (\S+))?$/gm)];
+    expect(images.map((m) => m[1])).toEqual(["oven/bun:1.5.0-alpine", "oven/bun:1.5.0-alpine"]);
+    expect(images[0]?.[2]).toBe(stage);
   });
 
-  it("runs vinxi under node with a configurable heap, never `bun run build`", () => {
-    expect(source).toMatch(
-      /NODE_OPTIONS=--max-old-space-size=\$\{BUILD_HEAP_MB\} node \.\/node_modules\/\.bin\/vinxi build/
+  it("caps the bundler's memory at a figure the reader can set", () => {
+    expect(source).toContain("ARG BUILD_HEAP_MB=4096");
+    expect(source).toContain(
+      "BUN_JSC_forceRAMSize=$((BUILD_HEAP_MB * 1048576)) bun --bun vinxi build"
     );
-    expect(source).not.toMatch(/cd frontend && bun run build/);
   });
+});
 
-  it("keeps the runtime stage on Bun", () => {
-    const last = source.split(/^FROM /m).pop() ?? "";
-    expect(last.startsWith("oven/bun:1.5.0-alpine")).toBe(true);
+describe("a build outside Docker", () => {
+  it("has the same cap", () => {
+    const manifest = readFileSync(join(ROOT, "frontend/package.json.hbs"), "utf8");
+    expect(manifest).toContain('"build": "BUN_JSC_forceRAMSize=4294967296 bun --bun vinxi build"');
   });
 });
 

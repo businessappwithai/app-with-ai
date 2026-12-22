@@ -1,3 +1,4 @@
+import { isAdminRoleName } from "@/lib/auth/admin-role";
 import { createFileRoute } from "@tanstack/react-router";
 import { serverFailure } from "@/lib/errors/app-error";
 import { withApiHandler } from "@/lib/http/with-api-handler";
@@ -56,7 +57,7 @@ export const Route = createFileRoute("/api/logs/search")({
           const sessionRoles: string[] = (session.user as { roles?: string[] }).roles ?? [];
           const viewer = {
             id: session.user.id,
-            isAdmin: sessionRoles.some((r) => r.toLowerCase().includes("admin")),
+            isAdmin: sessionRoles.some(isAdminRoleName),
           };
           const allLogs = await applyScope(
             db

@@ -6,8 +6,8 @@
  * `<project>/mobile/platform/`: no network and no token to get the code, and the same version as the
  * generator that derived `mobile/agent/` beside it.
  *
- * Where there is nothing to copy — the browser bundle runs this pipeline on a memory filesystem —
- * `findMobileSource` answers null, and the compose overlay and the launcher fetch the same `mobile/`
+ * Where there is nothing to copy — the browser bundle runs this pipeline on a memory filesystem,
+ * which holds the source only when the page fetched it for the zip — `findMobileSource` answers null, and the compose overlay and the launcher fetch the same `mobile/`
  * from this repository, which is public, at `MOBILE_REF`.
  *
  * Only `node:fs/promises` and `node:path`: the full-stack browser bundle reaches this file.
@@ -25,15 +25,13 @@ const MARKER = "deploy/Dockerfile";
 /** What is copied from the root. Everything else — docs, tests, decision records, tooling — stays. */
 const ROOT = new Set([
   ".dockerignore",
-  ".npmrc",
   "LICENSE",
+  "bun.lock",
   "apps",
   "deploy",
   "infrastructure",
   "package.json",
   "packages",
-  "pnpm-lock.yaml",
-  "pnpm-workspace.yaml",
   "scripts",
   "services",
   "tsconfig.base.json",

@@ -8,7 +8,7 @@
  * derived `reporting/reporting-pack.json` beside it.
  *
  * When there is nothing to copy — the browser bundle runs this pipeline on a memory filesystem,
- * which carries the templates and not twenty megabytes of platform — `findReportingSource` answers
+ * which holds the platform only when the page fetched it for the zip — `findReportingSource` answers
  * null and the Dockerfile is written to fetch the same `reporting/` from this repository instead
  * (`REPORTING_REPOSITORY`, which is public). The same happens when the copy is not asked for
  * (`vendorReporting: false`, the CLI's `--no-vendor-reporting`): the modelling tool keeps every
@@ -47,9 +47,9 @@ const ROOT_FILES = new Set([
   "vite.config.ts",
 ]);
 
-/** Inside those directories: no dependencies, build output, tests or screenshots. */
+/** Inside those directories: no dependencies, build output, tests, screenshots, SQLite journals or the repository's own deployment scripts. */
 const SKIP =
-  /(^|\/)(node_modules|dist|\.git|__tests__|test-results)(\/|$)|\.(test|spec)\.tsx?$|\.png$/;
+  /(^|\/)(node_modules|dist|\.git|__tests__|test-results)(\/|$)|\.(test|spec)\.tsx?$|\.png$|\.sqlite-(wal|shm)$|^scripts\/([^/]+\.(sh|py)$|perf\/)/;
 
 async function exists(target: string): Promise<boolean> {
   try {
@@ -106,7 +106,8 @@ export async function writeReportingPlatform(outputDir: string, source: string):
 }
 
 /** The build context's ignore file: a local install or build inside the copy never reaches the image. */
-export const REPORTING_DOCKERIGNORE = "platform/node_modules\nplatform/dist\nplatform/.env*\n";
+export const REPORTING_DOCKERIGNORE =
+  "platform/node_modules\nplatform/dist\nplatform/.env*\n.build\n.checkout\n";
 
 /**
  * Keep the `# <vendored>` blocks when the platform was copied into the project, else the

@@ -24,6 +24,9 @@ export function readEnv(text: string): Record<string, string> {
   return out;
 }
 
+/** An address written for the containers, as this machine reaches it. */
+export const local = (url: string): string => url.replace("://host.docker.internal", "://127.0.0.1");
+
 if (import.meta.main) {
   const envFile = join(project, ".env");
   const file = existsSync(envFile) ? readEnv(readFileSync(envFile, "utf8")) : {};
@@ -35,8 +38,14 @@ if (import.meta.main) {
   const run = (command: string[], env: Record<string, string> = {}) =>
     Bun.spawn(command, { cwd: here, env: { ...process.env, ...env }, stdout: "inherit", stderr: "inherit" });
 
-  if (!existsSync(join(here, "node_modules"))) await run(["bun", "install", "--frozen-lockfile", "--ignore-scripts"]).exited;
-  if (!existsSync(join(here, "dist/client"))) await run(["bun", "run", "build"], { CHAT_BASE_PATH: "/chat" }).exited;
+  const step = async (command: string[], env: Record<string, string> = {}) => {
+    const code = await run(command, env).exited;
+    if (code === 0) return;
+    console.error(`${command.join(" ")} failed (exit ${code}).`);
+    process.exit(1);
+  };
+  if (!existsSync(join(here, "node_modules"))) await step(["bun", "install", "--frozen-lockfile", "--ignore-scripts"]);
+  if (!existsSync(join(here, "dist/client"))) await step(["bun", "run", "build"], { CHAT_BASE_PATH: "/chat" });
 
   const port = file.GATEWAY_PORT ?? "4080";
   const origin = file.PUBLIC_ORIGIN ?? `http://localhost:${port}`;
@@ -52,7 +61,8 @@ if (import.meta.main) {
       REPORT_URL: process.env.REPORT_URL ?? "http://127.0.0.1:3100",
       REPORT_BASE_PATH: "/report",
       CHAT_SKILLS_DIR: existsSync(skills) ? skills : "",
-      AI_BASE_URL: file.AI_BASE_URL ?? process.env.AI_BASE_URL ?? "http://127.0.0.1:8000/v1",
+      AI_BASE_URL: local(file.AI_BASE_URL ?? process.env.AI_BASE_URL ?? "http://127.0.0.1:8000/v1"),
+      AI_API_KEY: file.AI_API_KEY ?? process.env.AI_API_KEY ?? "local",
       AI_MODEL: file.AI_MODEL ?? process.env.AI_MODEL ?? "qwen3.6:27b-mlx",
       COPILOTKIT_TELEMETRY_DISABLED: "true",
       DO_NOT_TRACK: "1",

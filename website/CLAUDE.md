@@ -708,22 +708,16 @@ exactly that reason.
 The same model produces two applications, and the page now hands over both. The
 browser application is the one running in the frame; *Download the deployable
 app (.zip)* assembles the **other** one — the real NestJS and TanStack Start
-source, 454 files, with a `docker-compose.yml` so `docker compose up --build`
-brings up PostgreSQL, the API and the web front end.
+source, about 1,700 files, with `./start.sh --docker` to build and start them.
 
-- **It carries the reporting platform too, and that is new.** The archive has a
-  `reporting/` directory — the pack derived from the model (saved queries,
-  report and chart definitions, a dashboard, and one reporting role per
-  `%%rbac` role), a Dockerfile that fetches and builds the Enterprise Reporting
-  platform, the PostgreSQL init that gives it a database of its own, and a
-  README naming *both* sets of accounts. `docker-compose.yml` gains a `report`
-  service and a one-shot `report-seeder`, so `docker compose up --build` brings
-  up two applications on two ports with two sign-ins. **The platform is not
-  vendored into the archive** — it is around ninety megabytes of somebody
-  else's source, so the Dockerfile clones it at `REPORT_REF` (default `main`)
-  and the pack is the only reporting artefact the archive actually contains.
-  That means the *build* needs network access; the note in that Dockerfile says
-  what to do without it.
+- **It holds four applications, as source.** The generated application, the
+  Enterprise Reporting platform (`reporting/platform/`), the chat assistant
+  (`assistant/`) and the phone app (`mobile/platform/`). The last three come from
+  `assets/vendor/project-sources.json.gz`, which `bun run sync:common` writes from
+  `reporting/`, `intelligence/` and `mobile/` (`scripts/project-sources.ts`; ignored
+  by git, written again by the deploy workflow). Nothing is cloned when it is built.
+  `start.sh`, `stop.sh` and the root `README.md` start, stop and explain all four;
+  everything runs on Bun 1.5.0.
 - **It is chapter 10's machinery, used differently.** `appwithai-fullstack.js`
   and `assets/vendor/stack-templates.json` are what `run-real-stack.html`
   already loads; here the file map is zipped instead of mounted in a
@@ -734,7 +728,7 @@ brings up PostgreSQL, the API and the web front end.
   between the two callers.** `generateFullStack` applies the WASM overlay by
   default, because chapter 10 mounts its output in a WebContainer, which has
   neither a database server nor bun. This caller is the opposite case: the
-  reader unzips the archive and runs `docker compose up --build`, and compose
+  reader unzips the archive and runs `./start.sh --docker`, and compose
   starts a real PostgreSQL. The zip shipped the overlay until it was found —
   `"pg": "file:./pg-wasm"` in `backend/package.json` and `DATABASE_URL=./pgdata`
   in `backend/.env`, so the database container came up and nothing spoke to it.

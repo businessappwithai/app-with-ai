@@ -15,10 +15,15 @@
  *
  * Run it before anything that serves or reads those trees (`test`, `test:wasm`, the
  * website build). It only ever writes the files named below.
+ *
+ * One target is packed rather than copied: the source of the reporting platform, the phone app and the
+ * chat assistant, which the page that hands out a zip puts in it (`scripts/project-sources.ts`).
  */
 
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { gunzipSync } from "node:zlib";
+import { packProjectSources } from "./project-sources";
 
 const ROOT = path.resolve(import.meta.dir, "..");
 const CHECK = process.argv.includes("--check");
@@ -70,8 +75,10 @@ const img = readdirSync(path.join(ROOT, GUIDE, "img")).sort();
 for (const f of SITE_MODELS) copies.push({ from: `${EXAMPLES}/${f}`, to: `${GUIDE}/models/${f}` });
 const orchestrator = "common/app_and_report/common/html";
 for (const f of img) copies.push({ from: `${GUIDE}/img/${f}`, to: `${orchestrator}/img/${f}` });
-for (const f of GUIDE_ASSETS) copies.push({ from: `${GUIDE}/assets/${f}`, to: `${orchestrator}/assets/${f}` });
-for (const f of GUIDE_MODELS) copies.push({ from: `${EXAMPLES}/${f}`, to: `${orchestrator}/models/${f}` });
+for (const f of GUIDE_ASSETS)
+  copies.push({ from: `${GUIDE}/assets/${f}`, to: `${orchestrator}/assets/${f}` });
+for (const f of GUIDE_MODELS)
+  copies.push({ from: `${EXAMPLES}/${f}`, to: `${orchestrator}/models/${f}` });
 
 // The published site loads the two generator bundles from assets/js/. The build writes them to
 // the guide's assets (build:wasm-browser, build:fullstack-browser); the site gets a copy.
@@ -94,7 +101,9 @@ for (const { from, to } of copies) {
   if (CHECK) {
     if (!same) {
       stale++;
-      console.error(`  FAIL  ${to} ${existsSync(dst) ? "differs from" : "is missing, copy of"} ${from}`);
+      console.error(
+        `  FAIL  ${to} ${existsSync(dst) ? "differs from" : "is missing, copy of"} ${from}`
+      );
     }
     continue;
   }
@@ -104,21 +113,40 @@ for (const { from, to } of copies) {
   }
 }
 
+const PROJECT_SOURCES = "website/assets/vendor/project-sources.json.gz";
+const packed = await packProjectSources(ROOT);
+const packedPath = path.join(ROOT, PROJECT_SOURCES);
+// Compared unpacked: the same text compresses to different bytes under another zlib.
+if (!existsSync(packedPath) || !gunzipSync(readFileSync(packedPath)).equals(gunzipSync(packed))) {
+  if (CHECK) {
+    stale++;
+    console.error(`  FAIL  ${PROJECT_SOURCES} is missing or out of date`);
+  } else {
+    mkdirSync(path.dirname(packedPath), { recursive: true });
+    writeFileSync(packedPath, packed);
+  }
+}
+
 if (CHECK) {
   if (stale > 0) {
     console.error(`\n${stale} file(s) out of step. Run: bun run sync:common`);
     process.exit(1);
   }
-  console.log(`✓ ${copies.length} synced files match common/`);
+  console.log(`✓ ${copies.length + 1} synced files match their sources`);
   process.exit(0);
 }
 
 // The targets are generated, so they are ignored. One line per file, so a file that
 // belongs to the tree (the pages, `eml-model.js`, the website's own chunks) is never caught.
-const block = [BEGIN, ...copies.map((c) => `/${c.to}`).sort(), END].join("\n");
+const targets = [...copies.map((c) => c.to), PROJECT_SOURCES];
+const block = [BEGIN, ...targets.map((to) => `/${to}`).sort(), END].join("\n");
 const ignorePath = path.join(ROOT, ".gitignore");
 const current = readFileSync(ignorePath, "utf-8");
 const re = new RegExp(`${BEGIN.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}[\\s\\S]*?${END}`);
-const next = re.test(current) ? current.replace(re, block) : `${current.replace(/\n*$/, "\n")}\n${block}\n`;
+const next = re.test(current)
+  ? current.replace(re, block)
+  : `${current.replace(/\n*$/, "\n")}\n${block}\n`;
 if (next !== current) writeFileSync(ignorePath, next);
-console.log(`✓ ${copies.length} files written beside the website guide, the orchestrator's html/ and the published site`);
+console.log(
+  `✓ ${copies.length + 1} files written beside the website guide, the orchestrator's html/ and the published site`
+);

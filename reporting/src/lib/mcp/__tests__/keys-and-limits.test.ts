@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { bearerKey, generateKey, hashKey, isPrivilegedRole, KEY_PREFIX } from "../agent-keys";
+import { bearerKey, generateKey, hashKey, KEY_PREFIX } from "../agent-keys";
+import { isPrivilegedRole } from "@/lib/auth/admin-role";
 import { assertMcpConfigured, MIN_SECRET_LENGTH, readMcpConfig } from "../config";
 import {
   isValidIdempotencyKey,
@@ -34,7 +35,10 @@ describe("agent keys", () => {
 
   test("a role that would make an agent an administrator is privileged", () => {
     expect(isPrivilegedRole("Administrator", [])).toBe(true);
-    expect(isPrivilegedRole("Office Admin", ["report:view"])).toBe(true);
+    expect(isPrivilegedRole("admin", ["report:view"])).toBe(true);
+    // A name that only contains the word is an ordinary role.
+    expect(isPrivilegedRole("Security Admin", ["report:view"])).toBe(false);
+    expect(isPrivilegedRole("Administrator (model role)", ["report:view"])).toBe(false);
     expect(isPrivilegedRole("Anything", ["*:*"])).toBe(true);
     expect(isPrivilegedRole("Anything", ["admin:*"])).toBe(true);
     expect(isPrivilegedRole("Analyst", ["report:*", "query:*"])).toBe(false);

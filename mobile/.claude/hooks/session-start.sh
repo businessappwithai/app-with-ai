@@ -1,6 +1,6 @@
 #!/bin/bash
 # SessionStart hook for Claude Code cloud sessions:
-#   1. install the pnpm workspace (node_modules is not committed), and
+#   1. install the workspace (node_modules is not committed), and
 #   2. install gstack globally (team mode — the repo only carries the Skill gate,
 #      .claude/hooks/check-gstack.cjs; the skills live in ~/.claude/skills/gstack).
 set -euo pipefail
@@ -15,8 +15,8 @@ cd "${CLAUDE_PROJECT_DIR:-.}"
 hashes=node_modules/.session-start.sha256
 if ! sha256sum --check --status "$hashes" 2>/dev/null; then
   rm -f "$hashes"
-  pnpm install
-  sha256sum .claude/hooks/session-start.sh package.json pnpm-lock.yaml pnpm-workspace.yaml \
+  bun install
+  sha256sum .claude/hooks/session-start.sh package.json bun.lock \
     $(git ls-files '*package.json' | grep -v '^package.json$') 2>/dev/null > "$hashes" || rm -f "$hashes"
 fi
 

@@ -14,31 +14,31 @@ rule → workflow → cross-entity write chain.
 
 ```bash
 # From the project root — generates nothing, just runs
-npm run test:e2e
+bun run test:e2e
 ```
 
 or from this directory:
 
 ```bash
-npm install
-npm run test          # everything, in order (starts the backend for you)
-npm run test:fast     # skip the 1000-record bulk seed
-npm run test:attach   # attach to a backend you already started
+bun install
+bun run test          # everything, in order (starts the backend for you)
+bun run test:fast     # skip the 1000-record bulk seed
+bun run test:attach   # attach to a backend you already started
 ```
 
 Target one group:
 
 ```bash
-npm run test:crud
-npm run test:rules
-npm run test:workflows
-npm run test:users
+bun run test:crud
+bun run test:rules
+bun run test:workflows
+bun run test:users
 ```
 
 Or a single file:
 
 ```bash
-node --test suites/01-auth.test.ts
+bun test suites/01-auth.test.ts
 ```
 
 ### Prerequisites
@@ -47,7 +47,7 @@ The database must be migrated and seeded — the suites sign in as the seeded
 administrator and assume the Application Dictionary is populated:
 
 ```bash
-cd ../backend && npm run db:setup
+cd ../backend && bun run db:setup
 ```
 
 The runner starts the backend itself unless one is already listening on the
@@ -145,7 +145,7 @@ Every knob is an environment variable — see `harness/config.ts`.
 Lower the volume for a quick local run:
 
 ```bash
-E2E_RECORDS_PER_ENTITY=25 npm run test
+E2E_RECORDS_PER_ENTITY=25 bun run test
 ```
 
 ---
@@ -156,7 +156,7 @@ The faker seed is fixed, so a failing bulk or chaos run replays identically.
 Re-run the single suite that failed with verbose logging:
 
 ```bash
-E2E_VERBOSE=1 node --test suites/07-workflow-random.test.ts
+E2E_VERBOSE=1 bun test suites/07-workflow-random.test.ts
 ```
 
 To replay with a different data set, change `E2E_FAKER_SEED`.

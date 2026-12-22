@@ -191,6 +191,7 @@ services:
       # below) makes thousands of requests from one address; it backs off on a
       # 429 either way, but a ceiling it never reaches keeps a run short.
       THROTTLE_LIMIT: ${THROTTLE_LIMIT:-100000}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
       PORT: {{project.backendPort}}
       # <headless>
       # The application's MCP 2026-07-28 server, POST /api/mcp. It signs the requestState of a
@@ -446,7 +447,8 @@ services:
       E2E_ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@admin.com}
       # Unset here and in the backend, the seed uses admin123.
       E2E_ADMIN_PASSWORD: ${ADMIN_PASSWORD:-admin123}
-      E2E_REPORT_URL: http://report:3000
+      # With the chat assistant the platform lives under /report; .env says so.
+      E2E_REPORT_URL: ${E2E_REPORT_URL:-http://report:3000}
       # In compose the platform is a dependency: an unreachable one is a failure, not a skip.
       E2E_REPORTING: required
       E2E_REPORT_ADMIN_PASSWORD: ${REPORT_ADMIN_PASSWORD:-admin}
@@ -487,7 +489,8 @@ services:
       E2E_ORIGIN: ${E2E_ORIGIN:-http://frontend:{{project.frontendPort}}}
       E2E_ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@admin.com}
       E2E_ADMIN_PASSWORD: ${ADMIN_PASSWORD:-admin123}
-      E2E_REPORT_URL: http://report:3000
+      # With the chat assistant the platform lives under /report; .env says so.
+      E2E_REPORT_URL: ${E2E_REPORT_URL:-http://report:3000}
       # In compose the platform is a dependency: an unreachable one is a failure, not a skip.
       E2E_REPORTING: required
       E2E_REPORT_ADMIN_PASSWORD: ${REPORT_ADMIN_PASSWORD:-admin}

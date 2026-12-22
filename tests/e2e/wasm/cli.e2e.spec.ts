@@ -462,6 +462,7 @@ test.describe("@cli the WebAssembly overlay", () => {
       "docker-start.sh",
       "frontend/package.json",
       "package.json",
+      "tests/package.json",
     ]);
     // Exactly one of them is application source. That is the claim the whole
     // approach rests on: the backend never knew what was behind its `Pool`.

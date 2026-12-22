@@ -21,7 +21,7 @@ describe("deploy/Dockerfile", () => {
     expect(dockerfile).toMatch(/^FROM .* AS api$/m);
     expect(dockerfile).toMatch(/^FROM .* AS web$/m);
     expect(dockerfile).toContain("COPY --from=agent . /tmp/agent/");
-    expect(dockerfile).toContain("pnpm gen:agents");
+    expect(dockerfile).toContain("bun run gen:agents");
   });
 });
 

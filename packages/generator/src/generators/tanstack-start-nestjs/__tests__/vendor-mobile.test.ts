@@ -37,8 +37,7 @@ describe("writeMobilePlatform", () => {
     };
     expect(manifest.scripts["gen:agents"]).toContain("scripts/gen-agent-packages.ts");
     for (const present of [
-      "pnpm-lock.yaml",
-      "pnpm-workspace.yaml",
+      "bun.lock",
       "deploy/Dockerfile",
       "scripts/gen-agent-packages.ts",
       "services/agent-api/src/main.ts",

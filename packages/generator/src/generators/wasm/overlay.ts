@@ -27,6 +27,7 @@
 
 import * as fs from "node:fs/promises";
 import * as path from "node:path";
+import { stripServerSections } from "../project-readme";
 import { OVERLAY_ASSETS } from "./overlay-assets.generated";
 
 export interface WasmOverlayOptions {
@@ -97,6 +98,15 @@ function nodeify(_name: string, script: string): string {
     // which npm sets to the package root.
     [/^bun run src\/([\w.-]+)\.ts(\s.*)?$/, "nest build && node -r dotenv/config dist/src/$1.js$2"],
     [/^bun run dist\/([\w.-]+)$/, "node -r dotenv/config dist/src/$1.js"],
+    // The front end's build is capped in Bun's words; Node has its own for the same thing.
+    [
+      /^BUN_JSC_forceRAMSize=\d+ bun --bun vinxi build$/,
+      "NODE_OPTIONS=--max-old-space-size=8192 vinxi build",
+    ],
+    [/^bun --watch src\/main\.ts$/, "nest start --watch"],
+    [/^bun --inspect --watch src\/main\.ts$/, "nest start --debug --watch"],
+    // The generated suites are `node:test`, named by path.
+    [/^bun test (?=.*suites)/, "node --test "],
     [/^bun test --watch$/, "vitest"],
     [/^bun test$/, "vitest run"],
   ];
@@ -276,12 +286,32 @@ export async function applyWasmOverlay(options: WasmOverlayOptions): Promise<Was
     rewritten.push("package.json");
   }
 
+  // --------------------------------------------------------------- tests ----
+
+  const testsManifest = path.join(outputDir, "tests/package.json");
+  const tests = await readJson(testsManifest);
+  if (tests) {
+    for (const [name, script] of Object.entries(tests.scripts ?? {})) {
+      const next = nodeify(name, String(script));
+      if (next !== script) {
+        tests.scripts = { ...tests.scripts, [name]: next };
+        debunned.push(`tests: ${name}`);
+      }
+    }
+    // The suites are TypeScript that Node runs by stripping the types.
+    tests.engines = { node: ">=22.18" };
+    await writeJson(testsManifest, tests);
+    rewritten.push("tests/package.json");
+  }
+
   // Shell scripts and docs the generator writes for a human to run.
   for (const file of ["run-app.sh", "backend/run-app.sh", "docker-start.sh", "README.md"]) {
     const target = path.join(outputDir, file);
     try {
       const source = await fs.readFile(target, "utf-8");
-      const next = source
+      const next = stripServerSections(source)
+        // The built server's imports go through the path aliases Bun resolves by itself.
+        .replace("exec bun /app/", "exec node -r tsconfig-paths/register /app/")
         .replace(/\bbunx --bun /g, "npx ")
         .replace(/\bbunx /g, "npx ")
         .replace(/\bbun install\b/g, "npm install")

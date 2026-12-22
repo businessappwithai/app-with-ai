@@ -43,7 +43,7 @@ The Agent API knows only `AUTH_MODE=oidc` (JWT + JWKS) and `dev` (refused in pro
    installed packages the picker offers and which opens; unset, nothing changes.
 8. **The recipe lives here** (D1). `deploy/Dockerfile` (`api` and `web` targets) is built from a git
    context at `MOBILE_REF`, the deployment's agent package as the `agent` build context (copied into
-   `agents/` and bundled by `pnpm gen:agents`, so I-12's loader check applies). The repository token
+   `agents/` and bundled by `bun run gen:agents`, so I-12's loader check applies). The repository token
    is the BuildKit secret `GIT_AUTH_TOKEN` (D2), never an ARG, ENV or layer. `env.js`, written at
    container start from an allow-list of names, configures the bundle without a rebuild.
 

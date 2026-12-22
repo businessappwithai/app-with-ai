@@ -25,14 +25,14 @@ cd ../<app> && ./start.sh      # migrates, backend :4001, frontend :4000, waits 
 cd ../<app> && ./stop.sh       # stops both
 ```
 
-Sign in as `admin@admin.com` / `admin123`. Add `--with-chat` for the chat assistant (`bun assistant/scripts/run-chat.ts`, one origin on :4080). For the generated suite: `bun run test:e2e` inside the project, or attach with `node tests/run.ts --no-server` to a backend started with `THROTTLE_LIMIT=1000000`. CI generates `common/language/examples/drug-discovery.eml.mmd` with `--records-per-entity 25`, builds backend and frontend, type-checks the generated `tests/`, and runs them with `node run.ts --no-server` against Postgres with pgvector.
+Sign in as `admin@admin.com` / `admin123`. `start.sh` then starts the reporting platform (:3100), the chat assistant (:4080, with `--with-chat`) and the phone app (:4090); `./start.sh --compiled` runs the application and the reports as single executables. For the generated suite: `bun run test:e2e` inside the project, or attach with `bun tests/run.ts --no-server` to a backend started with `THROTTLE_LIMIT=1000000`. CI generates `common/language/examples/drug-discovery.eml.mmd` with `--records-per-entity 25`, builds backend and frontend, type-checks the generated `tests/`, and runs them with `bun run.ts --no-server` against Postgres with pgvector.
 
 **ALWAYS use the startup scripts** to run a generated application locally. Never `bun run dev` or start backend/frontend by hand: the scripts handle migrations, ports, health checks, PID tracking and clean shutdown. Logs are `.backend.log` and `.frontend.log` in the project root.
 
 ## 2. docker compose (second)
 
 ```bash
-cd ../<app> && docker compose up --build -d     # split Dockerfiles, report platform beside it
+cd ../<app> && ./start.sh --docker              # builds the images one at a time, then starts all of them
 docker compose --profile test run --rm e2e      # API suites against the running stack
 docker compose run --rm e2e-ui                  # Playwright browser layer
 docker compose down -v

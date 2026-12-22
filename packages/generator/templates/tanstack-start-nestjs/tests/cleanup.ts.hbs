@@ -1,16 +1,15 @@
-#!/usr/bin/env node
 /**
  * Remove faker-generated test data.
  *
  * Two modes:
  *
- *   node cleanup.ts            Delete exactly the rows recorded in
+ *   bun cleanup.ts            Delete exactly the rows recorded in
  *                                 .e2e-seed-manifest.json — the records the
  *                                 bulk-seed suite created. The application's own
  *                                 seed data (roles, admin user, dictionary,
  *                                 sample business rows) is left alone.
  *
- *   node cleanup.ts --all      Delete every row in every bus_ table,
+ *   bun cleanup.ts --all      Delete every row in every bus_ table,
  *                                 manifest or not. Use when a run crashed before
  *                                 writing the manifest, or when you want a truly
  *                                 empty set of business tables.
@@ -123,7 +122,7 @@ async function main(): Promise<void> {
   if (!(await isServerUp())) {
     console.error(
       `✗ No backend listening on ${config.baseUrl}.\n` +
-        `  Start it first: cd ../backend && npm run start`
+        `  Start it first: cd ../backend && bun run start`
     );
     process.exit(1);
   }

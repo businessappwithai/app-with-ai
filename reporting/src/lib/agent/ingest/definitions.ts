@@ -13,7 +13,7 @@ import { getDb } from "@/lib/db/config";
 import type { AgentExtraction, AgentSourceKind } from "@/lib/db/kysely-db";
 import { appError } from "@/lib/errors/app-error";
 import { isValidCron } from "@/lib/jobs/cron";
-import { isPrivilegedRole } from "@/lib/mcp/agent-keys";
+import { isPrivilegedRole } from "@/lib/auth/admin-role";
 import { loadActor } from "@/lib/permissions/actor";
 import { decrypt, encrypt, generateSecureToken } from "@/lib/security/encryption";
 import { audit } from "@/lib/services/service-call";

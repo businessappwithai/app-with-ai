@@ -1,4 +1,3 @@
-#!/usr/bin/env node
 /**
  * E2E runner.
  *
@@ -8,13 +7,13 @@
  * ordering the suites depend on (seed before rules before workflows) holds.
  *
  * Usage:
- *   npm test --                 # everything, in order (1000 records/entity)
- *   npm test -- --small         # 10 records per entity — quick smoke run
- *   npm test -- --full          # 1000 records per entity (the default)
- *   npm test -- --records 250   # an arbitrary volume
- *   npm test -- --fast          # skip the bulk-seed suite entirely
- *   npm test -- --only crud     # substring filter on suite file names
- *   npm test -- --no-server     # attach to an already-running backend
+ *   bun run.ts                 # everything, in order (1000 records/entity)
+ *   bun run.ts --small         # 10 records per entity — quick smoke run
+ *   bun run.ts --full          # 1000 records per entity (the default)
+ *   bun run.ts --records 250   # an arbitrary volume
+ *   bun run.ts --fast          # skip the bulk-seed suite entirely
+ *   bun run.ts --only crud     # substring filter on suite file names
+ *   bun run.ts --no-server     # attach to an already-running backend
  *
  * Generated: {{now}}
  * Project: {{project.name}}

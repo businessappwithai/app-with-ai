@@ -63,7 +63,7 @@ dependencies {
 }
 
 /**
- * `pnpm --filter @lap/web build` produces apps/web/dist; the APK embeds it at assets/www.
+ * `bun run build` produces apps/web/dist; the APK embeds it at assets/www.
  * Wiring it into preBuild means the APK can never ship a stale bundle.
  */
 val syncWebBundle = tasks.register<Copy>("syncWebBundle") {
