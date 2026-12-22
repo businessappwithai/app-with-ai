@@ -64,6 +64,9 @@ preload = []
 ".md" = "text"
 
 [lint]
+# mobile/ carries its own ESLint configuration, whose plugins only its own install has. Ignoring its
+# files does not stop that configuration being loaded; this does.
+disableNestedConfig = true
 ignorePatterns = ["packages/generator/templates/**", "website/**", "**/*.generated.ts", "**/routeTree.gen.ts", "**/dist/**", "packages/web/generated/**", "common/app_and_report/**", "reporting/**", "intelligence/**", "mobile/**"]
 
 [lint.rules]
