@@ -15,6 +15,7 @@ import {
 import { sql } from 'kysely';
 import { randomUUID } from 'crypto';
 import { DatabaseService } from '../../database/database.service';
+import { CapabilityService } from '../auth/capability.service';
 import { BusService } from '../bus/bus.service';
 import { parseLogic } from '../../common/field-logic';
 import {
@@ -62,6 +63,7 @@ export class SysService {
   constructor(
     private readonly db: DatabaseService,
     private readonly busService: BusService,
+    private readonly capabilities: CapabilityService,
   ) {}
 
   private async getCached<T>(key: string, factory: () => Promise<T>): Promise<T> {
@@ -173,7 +175,7 @@ export class SysService {
   async findAllTables(
     options: PaginationOptions & { search?: string } = {},
     filters: Record<string, any> = {},
-    user?: { isMaster?: boolean; roles?: string[]; sysRoles?: string[]; role?: string },
+    user?: { isMaster?: boolean; roles?: string[]; sysRoles?: string[]; role?: string; mobile?: boolean },
   ) {
     const { page = 1, limit = 100, search, prefix } = options;
     const offset = (page - 1) * limit;
@@ -190,7 +192,14 @@ export class SysService {
     // three of nine entities gets three rows rather than whatever survives the
     // first page.
     const all = await query.orderBy('name').execute();
-    const visible = all.filter((row: any) => this.visibleToScope(String(row.table_name), scope));
+    // The phone app is told of nothing but the records switched on for it, and
+    // of no `sys_` table: it has no screen for one.
+    const onPhone = user?.mobile ? await this.capabilities.mobileTables() : null;
+    const visible = all.filter(
+      (row: any) =>
+        this.visibleToScope(String(row.table_name), scope) &&
+        (!onPhone || onPhone.has(String(row.table_name))),
+    );
     const data = visible.slice(Number(offset), Number(offset) + Number(limit));
 
     return { data, meta: { total: visible.length, page, pageSize: limit } };
@@ -1231,6 +1240,7 @@ export class SysService {
 
   async updateWindow(id: string, data: Record<string, unknown>) {
     await this.findWindowById(id);
+    if (data.is_mobile === true) await this.assertHoldsRecords(id);
     await this.db.kysely.updateTable('sys_window' as any)
       .set({ ...data, updated_at: new Date().toISOString(), updated_by: 'system' } as any)
       .where('sys_window_id' as any, '=', id)
@@ -1241,7 +1251,26 @@ export class SysService {
     // deleteWindow already cleared it; this did not.
     this.invalidateFieldCache();
     this.busService.clearMetadataCache();
+    // The other instances hear it from the database (migration 029); this one
+    // answers the phone's next request, which may already be on its way.
+    this.capabilities.invalidate();
     return this.findWindowById(id);
+  }
+
+  /** The phone app shows business records; a window of the application's own has none to offer it. */
+  private async assertHoldsRecords(windowId: string): Promise<void> {
+    const tab = await this.db.kysely
+      .selectFrom('sys_tab as b')
+      .innerJoin('sys_table as t', 't.sys_table_id', 'b.sys_table_id')
+      .select('b.sys_tab_id')
+      .where('b.sys_window_id', '=', windowId)
+      .where('t.table_name', 'like', 'bus_%')
+      .executeTakeFirst();
+    if (!tab) {
+      throw new BadRequestException(
+        'This window holds no business records, so it cannot be shown in the phone app.',
+      );
+    }
   }
 
   async deleteWindow(id: string) {

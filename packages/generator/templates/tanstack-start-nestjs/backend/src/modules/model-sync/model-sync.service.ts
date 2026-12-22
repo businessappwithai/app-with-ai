@@ -6,7 +6,7 @@
  *
  * - a rule or workflow saved, deactivated or deleted rewrites, appends or
  *   removes that one section (./section-merge.ts says which, row by row);
- * - a column, field, tab, role or setting rewrites the Application
+ * - a column, field, window, tab, role or setting rewrites the Application
  *   Dictionary block (./dictionary-block.ts).
  *
  * Every other line — the ERD, `%%report`, `%%dashboard`, `%%section`, hook
@@ -132,7 +132,7 @@ export class ModelSyncService {
    * Write only the Application Dictionary back: every dictionary line in the
    * document is replaced by one block at the end of the preamble, and the rules
    * and workflow sections are left as they are. Called after an administrator's
-   * change to a column, field, tab, role or setting (ModelSyncInterceptor).
+   * change to a column, field, window, tab, role or setting (ModelSyncInterceptor).
    */
   async syncDictionary(): Promise<void> {
     return this.serialized(async () => {
@@ -212,6 +212,17 @@ export class ModelSyncService {
       .execute();
     const tabs = new Map<string, any>();
     for (const row of tabRows as any[]) if (!tabs.has(row.table)) tabs.set(row.table, row);
+    // An entity's own window: a line item is a deeper tab of its parent's.
+    const phoneRows = await this.db
+      .selectFrom("sys_window as w")
+      .innerJoin("sys_tab as tb", "tb.sys_window_id", "w.sys_window_id")
+      .innerJoin("sys_table as t", "t.sys_table_id", "tb.sys_table_id")
+      .select("t.table_name as table")
+      .distinct()
+      .where("w.is_mobile", "=", true)
+      .where("tb.tab_level", "=", 0)
+      .where("t.table_name", "like", "bus_%")
+      .execute();
     const roles = await this.db
       .selectFrom("sys_role")
       .select(["role_key", "description", "is_master_role"])
@@ -223,6 +234,7 @@ export class ModelSyncService {
       .where("config_key", "in", ["CHAT_ENABLED", "CHAT_ONLY_MODE", "AUDIT_READS"])
       .execute();
     return {
+      mobile: (phoneRows as Array<{ table: string }>).map((row) => row.table),
       columns: (columnRows as any[]).map((row) => ({
         table: row.table_name,
         column: row.column_name,

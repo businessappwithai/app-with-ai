@@ -183,7 +183,7 @@ share one set of questions.
 **7.2.4 Dashboards — one per job the role does.**
 
 ```
-%%dashboard <name> title: <Title> role: <role> reports: <report>, <report>, … [help: <who opens it and what they decide>]
+%%dashboard <name> title: <Title> role: <role> reports: <report>, <report>, … [mobile: true] [help: <who opens it and what they decide>]
 ```
 
 A dashboard is a role's own reports grouped for a job: the Monday forecast
@@ -191,6 +191,9 @@ review, the morning dispatch board, the month-end close. Write ten per role, one
 for each distinct thing that role sits down to do, and put 4 to 8 of the role's
 reports on each (the floor is 3). A report may appear on more than one dashboard.
 
+- `mobile: true` puts it in the phone app, and on a `%%report` puts that report
+  and its chart there; both stay off without it. Mark the dashboard and the
+  reports it lists (§3.7.15).
 - `role:` must be a role some `%%rbac` line declares, and every name in
   `reports:` must be a `%%report` in the file. Either wrong is an error
   (`EML297`), as is a dashboard with no role, no reports, or a name or title already used.

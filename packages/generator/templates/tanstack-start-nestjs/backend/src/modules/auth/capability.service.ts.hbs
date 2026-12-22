@@ -59,6 +59,8 @@ export interface Capabilities {
   isMaster: boolean;
   /** Every grant key the user's roles hold — the union. */
   grants: Set<string>;
+  /** The caller is the phone app: only windows switched on for it, whatever the roles. */
+  mobile?: boolean;
 }
 
 export interface Decision {
@@ -67,6 +69,8 @@ export interface Decision {
   restricted: boolean;
   /** The roles that may, when restricted. */
   roles: string[];
+  /** Refused because these records are not switched on in the phone app, not for want of a role. */
+  offMobile?: boolean;
 }
 
 /** What GET /api/me/permissions hands the front end, so it can draw buttons without asking per record. */
@@ -89,6 +93,11 @@ function undefinedRelation(error: any): boolean {
 export class CapabilityService implements OnModuleInit, OnModuleDestroy {
   private readonly users = createCache<string, Capabilities>('capabilities');
   private readonly policies = createCache<'policy', AccessPolicy>('accessPolicy', { maxEntries: 1 });
+  /** The tables the phone app offers. Same expiry as the policy, dropped with it. */
+  private readonly mobile = createCache<'tables', Set<string>>('mobileTables', {
+    maxEntries: 1,
+    ttlMs: cacheTtl('accessPolicy').ttlMs,
+  });
   /** Whether an account is active. Same expiry as a user's capabilities — it is the same question. */
   private readonly accounts = createCache<string, boolean>('accountActive', { ttlMs: cacheTtl('capabilities').ttlMs });
   private listener: { end(): Promise<void> } | null = null;
@@ -111,6 +120,7 @@ export class CapabilityService implements OnModuleInit, OnModuleDestroy {
   invalidate(): void {
     this.users.clear();
     this.policies.clear();
+    this.mobile.clear();
     this.accounts.clear();
   }
 
@@ -165,6 +175,33 @@ export class CapabilityService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
+  /**
+   * The business tables the phone app offers: those on a tab of a window that is
+   * switched on for it, so a line item follows its parent. A failure throws —
+   * not knowing is not a reason to offer them.
+   */
+  async mobileTables(): Promise<Set<string>> {
+    const cached = this.mobile.get('tables');
+    if (cached) return cached;
+    if (!this.db) return new Set();
+    const rows = await this.db.kysely
+      .selectFrom('sys_window as w')
+      .innerJoin('sys_tab as b', 'b.sys_window_id', 'w.sys_window_id')
+      .innerJoin('sys_table as t', 't.sys_table_id', 'b.sys_table_id')
+      .select('t.table_name as table_name')
+      .distinct()
+      .where('w.is_mobile', '=', true)
+      .where('w.is_active', '=', true)
+      .where('b.is_active', '=', true)
+      .where('t.is_active', '=', true)
+      .execute();
+    const tables = new Set(
+      rows.map((row: any) => String(row.table_name)).filter((name: string) => name.startsWith('bus_')),
+    );
+    this.mobile.set('tables', tables);
+    return tables;
+  }
+
   /** Which keys are restricted, and every role's grants. One query per expiry. */
   async policy(): Promise<AccessPolicy> {
     const cached = this.policies.get('policy');
@@ -202,7 +239,16 @@ export class CapabilityService implements OnModuleInit, OnModuleDestroy {
    * A user's capabilities: `sysUserId` through the one view, plus any role a
    * Better Auth session names directly (matched by key against the policy).
    */
-  async forUser(user: { sysUserId?: string | null; id?: string | null; roles?: unknown; role?: unknown }): Promise<Capabilities> {
+  async forUser(user: {
+    sysUserId?: string | null;
+    id?: string | null;
+    roles?: unknown;
+    role?: unknown;
+    /** Set by the session guard on a phone's session. */
+    mobile?: boolean;
+  }): Promise<Capabilities> {
+    // The roles are the person's either way, and cached once; the mark is the session's.
+    if (user.mobile) return { ...(await this.forUser({ ...user, mobile: false })), mobile: true };
     const extra = new Set<string>();
     for (const value of [...(Array.isArray(user.roles) ? user.roles : []), user.role]) {
       if (typeof value === 'string' && value) extra.add(value);
@@ -268,6 +314,11 @@ export class CapabilityService implements OnModuleInit, OnModuleDestroy {
     from = '',
     to = '',
   ): Promise<Decision> {
+    // Before the administrator's bypass: the switch says what the phone app is
+    // made of, not who may see it.
+    if (capabilities.mobile && !(await this.mobileTables()).has(table)) {
+      return { allowed: false, restricted: true, roles: [], offMobile: true };
+    }
     const key = grantKey(kind, table, action, from, to);
     const policy = await this.policy();
     const roles = policy.restricted.get(key) ?? [];

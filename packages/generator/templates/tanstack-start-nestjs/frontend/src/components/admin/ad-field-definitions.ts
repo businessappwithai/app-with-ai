@@ -196,6 +196,11 @@ export const SYS_WINDOW_FORM_FIELDS: FieldMetadata[] = [
   field("window_type", "Window Type", REF.LIST, { seq_no: 40, options: WINDOW_TYPE_OPTIONS }),
   field("is_sales_transaction", "Sales Transaction", REF.YES_NO, { seq_no: 50 }),
   field("is_default", "Default", REF.YES_NO, { seq_no: 60 }),
+  field("is_mobile", "Show in mobile app", REF.YES_NO, {
+    seq_no: 61,
+    description:
+      "Offers this window's records in the phone app, line items included, to everyone whose role may see them. Switched off, nobody can reach them from a phone.",
+  }),
   // Which rows every list for this window shows, and in what order. Neither
   // holds SQL — see backend/src/modules/bus/window-list-defaults.ts for the two
   // grammars, both parsed against the entity's own columns before a query is
@@ -220,6 +225,7 @@ export const SYS_WINDOW_FORM_FIELDS: FieldMetadata[] = [
 
 export const SYS_WINDOW_GRID_FIELDS: FieldMetadata[] = [
   field("name", "Name", REF.STRING, { seq_no_grid: 10 }),
+  field("is_mobile", "Mobile app", REF.YES_NO, { seq_no_grid: 15 }),
   field("description", "Description", REF.STRING, { seq_no_grid: 20 }),
   field("window_type", "Type", REF.STRING, { seq_no_grid: 30 }),
   field("order_by_clause", "Order By", REF.STRING, { seq_no_grid: 35 }),

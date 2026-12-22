@@ -601,3 +601,36 @@ and shared: `EML661` deletes the line. A setting stated twice is `EML662`.
 its `definition/model.eml.mmd` as these lines, in one block, so the next
 generation gives back what they set.
 
+#### 3.7.15 What is on the phone — off until something says so
+
+Every generated application comes with a phone app, and it shows only what has
+been switched on for it. The model sets where each switch starts:
+
+```
+%%entity Patient mobile: true
+```
+
+| In the model | The switch | Where an administrator changes it |
+|---|---|---|
+| `%%entity <E> mobile: true` | *Show in mobile app* on the entity's window (`sys_window.is_mobile`) | Admin → Windows, in the list or on the window |
+| `%%report … mobile: true` | *Mobile app* on the report, and on its chart | the reporting platform's Reports and Charts lists |
+| `%%dashboard … mobile: true` | *Mobile app* on the dashboard | its Dashboards list |
+
+- **No line means off.** A model with none produces a phone app that tells
+  people to ask their administrator.
+- **A line item follows its parent's window.** Write the line on the parent;
+  on the line item it does nothing (`EML167`).
+- **The switch only takes away.** A role must still admit the record or the
+  report's tables. With the switch off nobody reaches it from a phone, an
+  administrator included.
+- **An administrator's change is kept** when the application is generated again.
+- **A dashboard's tiles come from its reports.** A tile whose report is not on
+  the phone is left out there, so mark both (`EML168`).
+- The value is `true` or `false`, nothing else (`EML166`).
+
+**Ask, do not assume.** Which records people need away from a desk is the
+user's decision, and so is what must never be carried around. Ask which roles
+work on their feet and what they look up or record there; switch those on, with
+the records their forms choose from (a form that requires a reference to a
+record type that is not on the phone cannot be saved from it). Leave the rest off
+and say so when you deliver.

@@ -11,6 +11,7 @@
  *   %%tab <Entity> order: | where: | readOnly: | insert:
  *   %%role <role> help: | master:
  *   %%config <SETTING>: <value>
+ *   %%entity <Entity> mobile: true
  *
  * `applyDictionaryBlock` removes every line of those kinds from the document —
  * a `%%field` line only when its key is one of the properties, so `enum:`,
@@ -79,6 +80,8 @@ export interface DictionaryRole {
 }
 
 export interface DictionarySnapshot {
+  /** The tables whose own window is switched on for the phone app. */
+  mobile?: string[];
   columns: DictionaryColumn[];
   tabs: DictionaryTab[];
   roles: DictionaryRole[];
@@ -140,6 +143,11 @@ export function renderDictionaryBlock(snapshot: DictionarySnapshot, source: stri
     }
   }
 
+  for (const table of [...(snapshot.mobile ?? [])].sort()) {
+    const entity = entities.get(table);
+    if (entity) body.push(`%%entity ${entity} mobile: true`);
+  }
+
   for (const tab of [...snapshot.tabs].sort((a, b) => a.table.localeCompare(b.table))) {
     const entity = entities.get(tab.table);
     if (entity) body.push(...tabLines(entity, tab));
@@ -167,6 +175,7 @@ export function renderDictionaryBlock(snapshot: DictionarySnapshot, source: stri
 
 function isManagedLine(line: string): boolean {
   if (/^\s*%%(tab|role|config)\b/.test(line)) return true;
+  if (/^\s*%%entity\s+\w+\s+mobile\s*:/.test(line)) return true;
   return parseFieldPropertyLine(line) !== null;
 }
 

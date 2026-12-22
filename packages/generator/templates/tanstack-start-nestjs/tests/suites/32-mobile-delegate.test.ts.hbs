@@ -6,13 +6,15 @@
  *
  *   - who is let in: a signed statement for an active account, once; nobody for a replayed, expired,
  *     long-lived, altered or wrongly addressed one, or for a person with no account
- *   - as whom: per seeded role, the delegated session lists exactly the record types, and offers
- *     exactly the action buttons, that the same person's own sign-in does
+ *   - to what: only the windows switched on for the phone (Admin → Windows → Show in mobile app), an
+ *     administrator included, and only the routes the phone app uses
+ *   - as whom: with every window switched on, per seeded role, the delegated session lists exactly
+ *     the record types, and offers exactly the action buttons, that the person's own sign-in does
  *   - what a phone writes is judged as that person: an action button without the record's version,
  *     or at a stale one, is refused
  *
  * MOBILE_BRIDGE_SECRET is read from the environment, else from backend/.env. An application without
- * one has no such route, and that is what is asserted there.
+ * one has no such route, and that is what is asserted there. The switches are put back as they were.
  *
  * Generated: {{now}}
  * Project: {{project.name}}
@@ -20,7 +22,7 @@
 
 import { createHmac, randomUUID } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
-import { beforeAll, describe, expect, it } from "../harness/testing.ts";
+import { afterAll, beforeAll, describe, expect, it } from "../harness/testing.ts";
 import { config, HttpClient, login, loginShared, roleAccounts, stateMachines } from "../harness/index.ts";
 
 const ROLE_PASSWORD = process.env.E2E_ROLE_PASSWORD ?? "admin123";
@@ -73,10 +75,116 @@ describe("32 · the phone app reads and acts as the person who signed in", { tim
   const admin = new HttpClient();
   let allEntities: string[] = [];
 
+  /** The windows that hold business records, each with the tables on its tabs. */
+  interface PhoneWindow {
+    id: string;
+    name: string;
+    on: boolean;
+    /** The switch as the suite found it. */
+    was: boolean;
+    tables: string[];
+  }
+  let windows: PhoneWindow[] = [];
+
+  async function turn(window: PhoneWindow, on: boolean): Promise<void> {
+    if (window.on === on) return;
+    await admin.patch(`/sys/windows/${window.id}`, { is_mobile: on });
+    window.on = on;
+  }
+
+  const listed = async (client: HttpClient): Promise<string[]> =>
+    (await client.get<{ data: Array<{ table_name: string }> }>("/sys/tables?limit=1000")).data.data
+      .map((row) => row.table_name)
+      .sort();
+
+  const reach = async (client: HttpClient, table: string) =>
+    client.get(`/bus/${table.replace(/^bus_/, "")}?limit=1`, { allowFailure: true });
+
   beforeAll(async () => {
     await loginShared(admin);
     const tables = await admin.get<{ data: Array<{ table_name: string }> }>("/sys/tables?prefix=bus_&limit=1000");
     allEntities = tables.data.data.map((row) => row.table_name.replace(/^bus_/, "")).sort();
+
+    type Rows = { data: Array<Record<string, unknown>> };
+    const names = new Map(
+      (await admin.get<Rows>("/sys/tables?limit=1000")).data.data.map((t) => [t.sys_table_id, String(t.table_name)])
+    );
+    const tabs = (await admin.get<Rows>("/sys/tabs?limit=2000")).data.data;
+    windows = (await admin.get<Rows>("/sys/windows?limit=1000")).data.data
+      .map((w) => ({
+        id: String(w.sys_window_id),
+        name: String(w.name),
+        on: w.is_mobile === true,
+        was: w.is_mobile === true,
+        tables: tabs
+          .filter((tab) => tab.sys_window_id === w.sys_window_id)
+          .map((tab) => names.get(tab.sys_table_id) ?? "")
+          .filter((table) => table.startsWith("bus_")),
+      }))
+      .filter((w) => w.tables.length > 0);
+    expect(windows.length).toBeGreaterThan(0);
+  });
+
+  afterAll(async () => {
+    for (const window of windows) await turn(window, window.was);
+  });
+
+  describe("to what", () => {
+    it("offers an administrator the windows switched on, and refuses every other", async () => {
+      const phone = await delegated(config.admin.email);
+      const on = [...new Set(windows.filter((w) => w.on).flatMap((w) => w.tables))].sort();
+      expect(await listed(phone)).toEqual(on);
+      for (const table of new Set(windows.flatMap((w) => w.tables))) {
+        expect((await reach(phone, table)).status, table).toBe(on.includes(table) ? 200 : 403);
+      }
+    });
+
+    it("follows the switch at once, in a session already open, line items with their window", async () => {
+      const phone = await delegated(config.admin.email);
+      const window = windows.find((w) => w.tables.length > 1) ?? windows[0]!;
+
+      await turn(window, true);
+      const seen = await listed(phone);
+      for (const table of window.tables) {
+        expect(seen).toContain(table);
+        expect((await reach(phone, table)).status, table).toBe(200);
+      }
+
+      await turn(window, false);
+      const elsewhere = new Set(windows.filter((w) => w.on).flatMap((w) => w.tables));
+      const hidden = window.tables.filter((table) => !elsewhere.has(table));
+      const after = await listed(phone);
+      for (const table of hidden) {
+        expect(after.includes(table), table).toBe(false);
+        const refused = await reach(phone, table);
+        expect(refused.status, table).toBe(403);
+        expect(refused.raw).toContain("phone app");
+        // The person's own browser is not the phone.
+        expect((await reach(admin, table)).status, table).toBe(200);
+        const written = await phone.post(`/bus/${table.replace(/^bus_/, "")}`, {}, { allowFailure: true });
+        expect(written.status, table).toBe(403);
+      }
+      await turn(window, window.was);
+    });
+
+    it("reaches the phone app's routes and no others", async () => {
+      const phone = await delegated(config.admin.email);
+      for (const path of ["/sys/windows", "/sys/users", "/sys/columns", "/rules"]) {
+        expect((await phone.get(path, { allowFailure: true })).status, path).toBe(403);
+      }
+      const window = windows[0]!;
+      const change = await phone.patch(`/sys/windows/${window.id}`, { is_mobile: true }, { allowFailure: true });
+      expect(change.status).toBe(403);
+      expect((await phone.delete(`/bus/${window.tables[0]!.replace(/^bus_/, "")}/${randomUUID()}`, { allowFailure: true })).status).toBe(403);
+    });
+
+    it("refuses the switch on a window that holds no business records", async () => {
+      const all = await admin.get<{ data: Array<Record<string, unknown>> }>("/sys/windows?limit=1000");
+      const own = all.data.data.find((w) => !windows.some((b) => b.id === w.sys_window_id));
+      if (!own) return; // every window of this application holds business records
+      const answer = await admin.patch(`/sys/windows/${own.sys_window_id}`, { is_mobile: true }, { allowFailure: true });
+      expect(answer.status).toBe(400);
+    });
   });
 
   describe("who is let in", () => {
@@ -111,6 +219,9 @@ describe("32 · the phone app reads and acts as the person who signed in", { tim
   });
 
   describe("as whom", () => {
+    beforeAll(async () => {
+      for (const window of windows) await turn(window, true);
+    });
     for (const account of scopedRoles) {
       it(`${account.roleName}: sees and may press what their own sign-in does`, async () => {
         const own = new HttpClient();

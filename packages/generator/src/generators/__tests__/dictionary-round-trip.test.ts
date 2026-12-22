@@ -3,7 +3,7 @@
  *
  * The generated backend's model sync (`modules/model-sync/dictionary-block.ts`)
  * writes what an administrator set — field properties, tabs, roles and
- * settings — back into the model as the directive lines that state it. That is
+ * settings, and which windows are on the phone — back into the model as the directive lines that state it. That is
  * only worth anything if the next generation from that model gives back the
  * same dictionary, so this test plays both halves on the hospital model: the
  * dictionary the generator derives, rendered as a block, the document re-read,
@@ -64,6 +64,7 @@ function derive(source: string) {
   const application = readApplicationDirectives(source);
 
   const snapshot: DictionarySnapshot = {
+    mobile: (parsed.entities as Entity[]).filter((e) => e.mobile).map((e) => tableNameFor(e)),
     columns: context.sysColumns.map((column) => ({
       table: tables.get(column._tableRef) as string,
       column: column.column_name,
@@ -107,7 +108,13 @@ function facts(snapshot: DictionarySnapshot) {
   const roles = Object.fromEntries(
     snapshot.roles.map((role) => [role.role_key, [role.description, role.is_master_role]])
   );
-  return { columns, tabs, roles, config: snapshot.config };
+  return {
+    columns,
+    tabs,
+    roles,
+    config: snapshot.config,
+    mobile: [...(snapshot.mobile ?? [])].sort(),
+  };
 }
 
 describe("the model sync writes the dictionary back as EML", () => {
@@ -148,6 +155,7 @@ describe("the model sync writes the dictionary back as EML", () => {
       text
         .split("\n")
         .filter((line) => !/^\s*%%(tab|role|config)\b/.test(line))
+        .filter((line) => !/^\s*%%entity\s+\w+\s+mobile:/.test(line))
         .filter(
           (line) =>
             !/^\s*%%field\s+\S+\s+(default|min|max|length|updatable|obscure|encrypted|lines|width|grid|sort|heading|labelless|active):/.test(
@@ -167,6 +175,9 @@ describe("the model sync writes the dictionary back as EML", () => {
     expect(fee).toBeDefined();
     if (fee) fee.columnRow = { ...fee.columnRow, value_max: "100000", default_value: "250" };
     changed.config.CHAT_ONLY_MODE = "true";
+    expect(changed.mobile).toContain("bus_patient");
+    expect(changed.mobile).not.toContain("bus_invoice");
+    changed.mobile = [...(changed.mobile ?? []).filter((t) => t !== "bus_patient"), "bus_invoice"];
     const next = derive(applyDictionaryBlock(source, changed));
     const unitPrice = next.snapshot.columns.find(
       (c) => c.table === "bus_invoice_line" && c.column === "unit_price"
@@ -177,5 +188,7 @@ describe("the model sync writes the dictionary back as EML", () => {
       value_min: "0",
     });
     expect(next.snapshot.config.CHAT_ONLY_MODE).toBe("true");
+    expect(next.snapshot.mobile).toContain("bus_invoice");
+    expect(next.snapshot.mobile).not.toContain("bus_patient");
   });
 });

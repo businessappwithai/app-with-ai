@@ -17,6 +17,7 @@ import { Public } from './decorators/public.decorator';
 import { DatabaseService } from '../../database/database.service';
 import { getAuth } from '../../lib/better-auth';
 import { delegate, ReplayGuard, type DelegatePorts } from '../../common/app-delegate';
+import { MOBILE_SESSION_AGENT } from '../../common/mobile-channel';
 
 @Controller('chat')
 export class DelegateController {
@@ -54,7 +55,10 @@ export class DelegateController {
         return row?.is_active === true;
       },
       async createSession(userId) {
-        const session = await (await context()).internalAdapter.createSession(userId);
+        const session = await (await context()).internalAdapter.createSession(userId, false, {
+          // What makes it a phone's session on every later request: common/mobile-channel.ts.
+          userAgent: MOBILE_SESSION_AGENT,
+        });
         return session ? { token: session.token, expiresAt: session.expiresAt } : null;
       },
       async cookie() {

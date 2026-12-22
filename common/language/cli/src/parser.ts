@@ -238,7 +238,7 @@ function parseDirective(line: string, n: number, model: EmlModel): DirectiveResu
       const keys = head.slice(nameMatch[0].length);
       const read = (key: string): string | undefined => {
         const m2 = keys.match(
-          new RegExp(`\\b${key}:\\s*(.*?)(?=\\s+(?:title|entity|chart|x|y|help):|$)`, "s")
+          new RegExp(`\\b${key}:\\s*(.*?)(?=\\s+(?:title|entity|chart|x|y|mobile|help):|$)`, "s")
         );
         return m2?.[1]?.trim() || undefined;
       };
@@ -263,6 +263,7 @@ function parseDirective(line: string, n: number, model: EmlModel): DirectiveResu
         x: read("x"),
         y: read("y"),
         help: read("help"),
+        mobile: read("mobile"),
         sql: sql.trim(),
       });
       return;
@@ -284,7 +285,7 @@ function parseDirective(line: string, n: number, model: EmlModel): DirectiveResu
       const [name] = caps(nameMatch, 1);
       const keys = rest.slice(nameMatch[0].length);
       // Split at the keys once: a lazy lookahead per key backtracks over every value.
-      const marks = [...keys.matchAll(/(?:^|\s)(title|role|reports|help):/g)];
+      const marks = [...keys.matchAll(/(?:^|\s)(title|role|reports|mobile|help):/g)];
       const values: Record<string, string> = {};
       marks.forEach((mark, i) => {
         const key = mark[1] as string;
@@ -303,6 +304,7 @@ function parseDirective(line: string, n: number, model: EmlModel): DirectiveResu
           .map((r) => r.trim())
           .filter(Boolean),
         help: read("help"),
+        mobile: read("mobile"),
       });
       return;
     }
@@ -317,7 +319,9 @@ function parseDirective(line: string, n: number, model: EmlModel): DirectiveResu
           parsed.filter((v) => v.label).map((v) => [v.value, v.label as string])
         );
         if (!model.enums.some((e) => e.name === name)) {
-          model.enums.push(Object.keys(labels).length ? { name, values, labels } : { name, values });
+          model.enums.push(
+            Object.keys(labels).length ? { name, values, labels } : { name, values }
+          );
         }
       }
       return;

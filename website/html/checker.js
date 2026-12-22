@@ -719,6 +719,9 @@ var appwithai_language_default = {
       EML163: "error — `%%entity <E> identifier:` names a column the entity does not declare, or names none. The parser drops the unknown column, and a declaration left with none falls back to the derivation.",
       EML164: "warning — `%%entity <E> identifier:` names the primary key (a uuid, which a display value exists to hide), names only columns bound to a %%enum (every row would read the same few words), or names only optional columns of the entity's own (a record with them empty has no name of its own).",
       EML165: "info — an entity with no column that names it (no name, no first_name + last_name, no code/reference/number) and no `identifier:` declaration. Names the columns the derivation would choose - its first two references, its first text column, or a parent and a date - and the declaration that would fix it. Answer every one before delivering: declare what people call the record.",
+      EML166: "error — `mobile:` on a %%entity, %%report or %%dashboard is neither true nor false. Anything else would leave it off the phone without saying so.",
+      EML167: "warning — `%%entity <E> mobile:` on a line item. It has no window of its own, so it is on the phone exactly when its parent's window is; put the line on the parent.",
+      EML168: "warning — a `%%dashboard` with `mobile: true` lists %%report directives that are not `mobile: true`. Those tiles are left out of the dashboard on the phone; mark the reports too, or take them off the list.",
       EML155: "info — a line item of a line item: parent: names an entity that is itself declared parent:. The dictionary has two levels, so the deeper entity is generated as a top-level one (own window and dashboard card, foreign key kept) rather than as a tab. Mirrors flattenNestedLineItems in the generator's parser; only a parent: that takes effect (declared parent, foreign key to it) counts.",
       EML150: "warning — an entity declared parent: is also named in a %%category. The category asks for a dashboard card the directive has taken away.",
       EML151: "warning — entity or column help that restates its own name instead of describing it. See helpText.mustBeDomainKnowledge.",
@@ -1426,20 +1429,22 @@ var appwithai_language_default = {
         form: "%%entity <Name> <key>: <value>",
         status: "compiled",
         consumedBy: [
-          "packages/generator/src/parsers/mermaid.parser.ts (help:/description:, icon:, identifier:, parent: and label: are compiled; prefix:, softDelete: and audited: are validated only)",
-          "language/checker.ts (EML160, EML161, EML162, and EML163-EML165 for identifier:)"
+          "packages/generator/src/parsers/mermaid.parser.ts (help:/description:, icon:, identifier:, parent:, label: and mobile: are compiled; prefix:, softDelete: and audited: are validated only)",
+          "language/checker.ts (EML160, EML161, EML162, EML163-EML165 for identifier:, and EML166-EML167 for mobile:)"
         ],
-        purpose: "Attach entity-level metadata not expressible in the ERD block: the sentence that explains the entity to whoever opens its screen, the icon that represents it, the columns its records are called by (identifier: - its display value, compiled to sys_column.is_identifier; see applicationDictionary.displayValue), the parent it is a line item of, plus table prefix (bus/sys), soft delete, label, audited.",
+        purpose: "Attach entity-level metadata not expressible in the ERD block: the sentence that explains the entity to whoever opens its screen, the icon that represents it, the columns its records are called by (identifier: - its display value, compiled to sys_column.is_identifier; see applicationDictionary.displayValue), the parent it is a line item of, whether the phone app shows its records (mobile: - compiled to sys_window.is_mobile, off unless it says true), plus table prefix (bus/sys), soft delete, label, audited.",
         examples: [
           "%%entity Account help: A company you sell to. One account holds many contacts and every deal you run with them.",
           "%%entity Patient icon: stethoscope",
           "%%entity InventoryTransaction identifier: sample_id, performed_by",
+          "%%entity Patient mobile: true",
           "%%entity Order audited: true",
           "%%entity ICU_ADMISSION label: ICU admission",
           "%%entity Account prefix: bus",
           "%%entity Session softDelete: false"
         ],
-        iconNaming: "`icon:` is a lucide icon name (https://lucide.dev/icons). PascalCase, kebab-case and snake_case all resolve to the same icon - LayoutGrid, layout-grid and layout_grid are one. A name lucide does not have is NOT a diagnostic (the checker does not carry lucide's catalogue) and renders a placeholder instead: `icon: flask` is the common trap, because lucide has `flask-conical` and no `flask`. Compiled to sys_table.icon, which is what the entity's dashboard card, its window heading and the navigation all draw. An administrator can override it afterwards in Table and Column, including by uploading an image - the same column holds both. In the browser (--standalone) stack the value is carried into model.json and served by /model, but that interface draws a text glyph and does not render it."
+        iconNaming: "`icon:` is a lucide icon name (https://lucide.dev/icons). PascalCase, kebab-case and snake_case all resolve to the same icon - LayoutGrid, layout-grid and layout_grid are one. A name lucide does not have is NOT a diagnostic (the checker does not carry lucide's catalogue) and renders a placeholder instead: `icon: flask` is the common trap, because lucide has `flask-conical` and no `flask`. Compiled to sys_table.icon, which is what the entity's dashboard card, its window heading and the navigation all draw. An administrator can override it afterwards in Table and Column, including by uploading an image - the same column holds both. In the browser (--standalone) stack the value is carried into model.json and served by /model, but that interface draws a text glyph and does not render it.",
+        mobile: "`mobile: true` puts an entity's window in the phone app that comes with every generated application, line items included; anything else, or no line, leaves it out. It is the starting position of the switch 'Show in mobile app' on the Window (sys_window.is_mobile), which an administrator changes in the running application and which survives a regeneration. The switch only takes away: a role must still admit the record, and with it off nobody reaches the records from a phone, an administrator included. The generated API enforces it on the session the phone's server opens. On a line item it does nothing (EML167): a line item follows its parent's window. %%report and %%dashboard take the same key for the reporting platform's own switches. The browser (--standalone) stack has no phone app and ignores it."
       },
       {
         keyword: "%%field",
@@ -1560,10 +1565,7 @@ var appwithai_language_default = {
           "language/checker.ts (EML660-EML662)"
         ],
         purpose: "The application's own settings, over the seeded defaults: CHAT_ENABLED, CHAT_ONLY_MODE and AUDIT_READS (true/false) - the sys_system settings the running application reads while it runs, so an administrator changes them on Admin -> System Config without a restart. Settings read from the process environment at start (the rate limit, the log level) are not offered: a row for them would change nothing. Written to sys_system on a fresh database only, so an administrator's later change survives a re-seed. A secret - any setting whose name says key, token, password, secret, credential or private - is refused (EML661, auto-fixed by deleting the line), because a model is committed, shared and published.",
-        examples: [
-          "%%config CHAT_ENABLED: false",
-          "%%config AUDIT_READS: true"
-        ]
+        examples: ["%%config CHAT_ENABLED: false", "%%config AUDIT_READS: true"]
       },
       {
         keyword: "%%index",
@@ -1679,7 +1681,7 @@ var appwithai_language_default = {
       },
       {
         keyword: "%%report",
-        form: "%%report <name> title: <Title> [entity: <Entity>] [chart: bar|line|pie|area x: <col> y: <col>] [help: <why it is asked>] sql: <query>",
+        form: "%%report <name> title: <Title> [entity: <Entity>] [chart: bar|line|pie|area x: <col> y: <col>] [mobile: true] [help: <why it is asked>] sql: <query>",
         status: "compiled",
         consumedBy: [
           "packages/generator/src/reports/index.ts -> sys_report (NestJS) and model.json reports (browser)",
@@ -1695,6 +1697,7 @@ var appwithai_language_default = {
           sqlIsLast: "`sql:` takes the rest of the line, because a query contains spaces and colons and would otherwise be shredded by the key scan. Every other key is read from the head, ahead of it.",
           readOnly: "A report may only read, and this is refused three times: by the checker at authoring time (EML293), by the compiler before the query can reach a seed file or model.json, and by each runtime before it executes - because sys_report is an ordinary table and model.json an ordinary file, so neither reader trusts what it is handed. A single trailing semicolon is allowed; a second statement behind it is not. Anything that writes belongs in a rule or a hook.",
           foreignKeysAreUuid: "A foreign key and a primary key are both UUID, in both stacks, so a join is written plainly: ON c.account_id = p.id. Do not cast. `::text` was needed while the browser stack typed a foreign key as VARCHAR; it does not any more, and PostgreSQL has no implicit cast back, so a cast that is no longer needed is now the thing that breaks the query.",
+          mobile: "`mobile: true` puts the report, and the chart drawn from it, in the phone app: the starting position of the switch 'Mobile app' in the reporting platform's Reports and Charts lists (is_mobile), which its owner or an administrator changes there and which survives a reload of the pack. Off without it. It gives nobody a table: the report still runs as the person asking. EML166 refuses any value but true or false.",
           chartNeedsAxes: "`chart:` without both `x:` and `y:` is an error (EML294) rather than a silent fall back to a table: a chart that cannot say what it plots renders empty, which reads as no data rather than as a missing declaration.",
           namesAreKeys: "The name is the pack key, so a duplicate silently replaces the earlier report. Declared twice is an error (EML292). The title is what the platform upserts a query, report and chart by, so two reports with one title collapse into one row and the pack is refused: that is an error too (EML292).",
           againstWhichSchema: "The query runs against the *generated application's* database, so it names `bus_` tables. It is not checked against a live schema at author time - the checker has no database - but `check-reporting-pack.ts in the orchestrator` executes every query in the pack against a real generated schema in CI.",
@@ -1703,7 +1706,7 @@ var appwithai_language_default = {
       },
       {
         keyword: "%%dashboard",
-        form: "%%dashboard <name> title: <Title> role: <role> reports: <report-name>, <report-name>, ... [help: <who opens it and what they decide>]",
+        form: "%%dashboard <name> title: <Title> role: <role> reports: <report-name>, <report-name>, ... [mobile: true] [help: <who opens it and what they decide>]",
         status: "compiled",
         consumedBy: [
           "packages/generator/src/reports/index.ts -> compileDashboards -> reporting pack dashboards",
@@ -1716,6 +1719,7 @@ var appwithai_language_default = {
         ],
         notes: {
           roleIsRequired: "role: must name a role some %%rbac line declares; a dashboard with no role, or an unknown one, is an error (EML297). A dashboard that no role owns is nobody's.",
+          mobile: "`mobile: true` puts the dashboard in the phone app (the switch 'Mobile app' in the platform's Dashboards list). A tile whose report is not in the phone app is left out of it there, so mark the reports it lists as well: EML168 warns, naming those that are not.",
           reportsMustExist: "Every name in reports: must be a %%report in the model (EML297). A dashboard may list a report another role also runs, but it should list reports its own role can run: every table the report names must be on that role's read list, or the tile answers 403.",
           namesAreKeys: "The name is the pack key; declared twice is an error (EML297). The title is what the platform upserts by, so two dashboards with one title would collapse into one row and the pack is refused: that is an error too (EML297).",
           coverageMinimums: "Reporting is mandatory and covers the whole domain. Every declared %%rbac role needs at least 50 charted %%report directives it can run - one charted report is a report and a chart - and at least 10 dashboards of its own, each listing at least 3 reports so that ten one-report dashboards cannot stand in for ten. The checker warns below either minimum (EML298 for reports, EML299 for dashboards) and audit-model.mjs fails while a warning stands. A role is counted over the %%report directives whose every bus_ table it may read: %%rbac read (or *) lines decide, an entity with no read line is open to every role, and a role called administrator reads everything and, inheriting every other role's reports and dashboards, owes no minimum of its own.",
@@ -1882,12 +1886,30 @@ var appwithai_language_default = {
         "test:ui": "the browser layer (the e2e-ui service)"
       },
       derivedFrom: [
-        { declares: "an entity", yields: "CRUD, listing, filtering, sorting, pagination, optimistic locking and validation suites for it" },
-        { declares: "%%rule or %%action", yields: "per-entity rule suites: a refusing rule refuses, a transform transforms, a trigger-workflow starts its process" },
-        { declares: "%%workflow or %%step", yields: "workflow-run, multi-step and status-bound workflow suites (a failing ENTER:<state> workflow leaves the typed values saved and the status unmoved)" },
-        { declares: "a state diagram", yields: "every drawn edge walked, every undrawn one refused, an end state locked, and the action buttons each role is offered" },
-        { declares: "%%rbac", yields: "one sign-in per declared role, driven against every restricted operation and every move a role is given" },
-        { declares: "%%report and %%dashboard, and every derived report", yields: "the reporting platform held to the pack: every report, chart and dashboard present by name, every widget, every report and chart run, and each role let in exactly when its tables admit the query" }
+        {
+          declares: "an entity",
+          yields: "CRUD, listing, filtering, sorting, pagination, optimistic locking and validation suites for it"
+        },
+        {
+          declares: "%%rule or %%action",
+          yields: "per-entity rule suites: a refusing rule refuses, a transform transforms, a trigger-workflow starts its process"
+        },
+        {
+          declares: "%%workflow or %%step",
+          yields: "workflow-run, multi-step and status-bound workflow suites (a failing ENTER:<state> workflow leaves the typed values saved and the status unmoved)"
+        },
+        {
+          declares: "a state diagram",
+          yields: "every drawn edge walked, every undrawn one refused, an end state locked, and the action buttons each role is offered"
+        },
+        {
+          declares: "%%rbac",
+          yields: "one sign-in per declared role, driven against every restricted operation and every move a role is given"
+        },
+        {
+          declares: "%%report and %%dashboard, and every derived report",
+          yields: "the reporting platform held to the pack: every report, chart and dashboard present by name, every widget, every report and chart run, and each role let in exactly when its tables admit the query"
+        }
       ],
       reportingTables: "In the pack, an empty 'tables' list means every table for the administrator only. For any other role it means %%rbac left that role no entity to read, and the platform correctly refuses it every report.",
       needs: "A reporting pack (the reporting suites skip themselves loudly without one) and the tests/ project (--skip-tests omits both the project and the service)."
@@ -2170,6 +2192,9 @@ function parseEnumValues(raw) {
     return label ? { value, label } : { value };
   });
 }
+function readMobileValue(raw) {
+  return readBoolean(raw);
+}
 function readBoolean(raw) {
   const lower = raw.trim().toLowerCase();
   if (lower === "true" || lower === "yes" || lower === "y")
@@ -2387,7 +2412,7 @@ function parseDirective(line, n, model) {
       const [name] = caps(nameMatch, 1);
       const keys = head.slice(nameMatch[0].length);
       const read = (key) => {
-        const m2 = keys.match(new RegExp(`\\b${key}:\\s*(.*?)(?=\\s+(?:title|entity|chart|x|y|help):|$)`, "s"));
+        const m2 = keys.match(new RegExp(`\\b${key}:\\s*(.*?)(?=\\s+(?:title|entity|chart|x|y|mobile|help):|$)`, "s"));
         return m2?.[1]?.trim() || undefined;
       };
       const chartRaw = read("chart");
@@ -2408,6 +2433,7 @@ function parseDirective(line, n, model) {
         x: read("x"),
         y: read("y"),
         help: read("help"),
+        mobile: read("mobile"),
         sql: sql.trim()
       });
       return;
@@ -2425,7 +2451,7 @@ function parseDirective(line, n, model) {
       }
       const [name] = caps(nameMatch, 1);
       const keys = rest.slice(nameMatch[0].length);
-      const marks = [...keys.matchAll(/(?:^|\s)(title|role|reports|help):/g)];
+      const marks = [...keys.matchAll(/(?:^|\s)(title|role|reports|mobile|help):/g)];
       const values = {};
       marks.forEach((mark, i) => {
         const key = mark[1];
@@ -2442,7 +2468,8 @@ function parseDirective(line, n, model) {
         title: read("title") ?? name.replace(/[_-]+/g, " "),
         role: read("role"),
         reports: (read("reports") ?? "").split(",").map((r) => r.trim()).filter(Boolean),
-        help: read("help")
+        help: read("help"),
+        mobile: read("mobile")
       });
       return;
     }
@@ -4027,7 +4054,8 @@ class CheckEngine {
     "help",
     "description",
     "parent",
-    "identifier"
+    "identifier",
+    "mobile"
   ]);
   validFieldKeys = new Set([
     "enum",
@@ -4901,7 +4929,8 @@ class CheckEngine {
   }
   checkEntityDirectives() {
     const entityNames = new Set(this.model.entities.map((e) => e.name));
-    const entityLines = this.src.findAll(/^%%entity\b/);
+    const entityLines = this.src.findAll(/^\s*%%entity\b/);
+    const parents = this.declaredParents();
     for (const { lineNo, text } of entityLines) {
       const m = text.trim().match(/^%%entity\s+(\w+)\s+([A-Za-z_]\w*)\s*:\s*(.+)$/);
       if (!m) {
@@ -4923,6 +4952,20 @@ class CheckEngine {
           line: lineNo,
           hint: `Known keys: ${[...this.validEntityKeys].join(", ")}.`
         });
+      }
+      if (key === "mobile") {
+        const raw = (m[3] ?? "").trim();
+        if (readMobileValue(raw) === undefined) {
+          this.error("EML166", `%%entity ${entityName} mobile: "${raw}" is neither true nor false.`, {
+            line: lineNo,
+            hint: "Write `mobile: true` to offer these records in the phone app; leave the line out to keep them off it."
+          });
+        } else if (parents.has(entityName)) {
+          this.warn("EML167", `%%entity ${entityName} mobile: has no effect: ${entityName} is a line item of ${parents.get(entityName)}.`, {
+            line: lineNo,
+            hint: `A line item is shown inside its parent's window and follows its switch. Set \`%%entity ${parents.get(entityName)} mobile:\` instead and remove this line.`
+          });
+        }
       }
       if (key === "parent") {
         const parentName = (m[3] ?? "").trim();
@@ -5741,6 +5784,7 @@ class CheckEngine {
           hint: "A chart needs the two result columns it draws: x: <column> y: <column>. Drop chart: to keep it as a table."
         });
       }
+      this.checkMobileValue("report", report.name, report.mobile, lineNo);
       if (report.entity && !entityNames.has(report.entity)) {
         this.warn("EML295", `%%report "${report.name}" names entity "${report.entity}", which this model does not declare.`, {
           line: lineNo,
@@ -5827,6 +5871,19 @@ class CheckEngine {
           });
         }
       }
+      this.checkMobileValue("dashboard", dashboard.name, dashboard.mobile, lineNo);
+      if (dashboard.mobile !== undefined && readMobileValue(dashboard.mobile) === true) {
+        const hidden = dashboard.reports.filter((name) => {
+          const report = this.model.reports.find((r) => r.name === name);
+          return report !== undefined && readMobileValue(report.mobile ?? "") !== true;
+        });
+        if (hidden.length > 0) {
+          this.warn("EML168", `%%dashboard "${dashboard.name}" is in the phone app, but ${hidden.length} of its ${dashboard.reports.length} reports are not: ${hidden.join(", ")}.`, {
+            ...at,
+            hint: "The phone leaves those tiles off. Add `mobile: true` to each %%report it should show there, or drop it from the dashboard."
+          });
+        }
+      }
       if (!dashboard.role) {
         this.error("EML297", `%%dashboard "${dashboard.name}" names no role.`, {
           ...at,
@@ -5839,6 +5896,14 @@ class CheckEngine {
         });
       }
     }
+  }
+  checkMobileValue(kind, name, raw, line) {
+    if (raw === undefined || readMobileValue(raw) !== undefined)
+      return;
+    this.error("EML166", `%%${kind} "${name}" mobile: "${raw}" is neither true nor false.`, {
+      ...line === undefined ? {} : { line },
+      hint: "Write `mobile: true` to offer it in the phone app; leave the key out to keep it off."
+    });
   }
   checkReportingCoverage() {
     const { roles, readers } = this.rbacReaders();

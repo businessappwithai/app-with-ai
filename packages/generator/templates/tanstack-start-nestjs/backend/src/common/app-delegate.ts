@@ -24,9 +24,11 @@
  *    gets one answer (403), whether unknown or deactivated.
  *  - **Single use, short-lived.** `exp` is checked and every `jti` is
  *    remembered until it expires; a replay is refused.
- *  - **The person's own access.** The session is an ordinary one: every guard
- *    answers it as it would the person's browser, roles and field access
- *    included. Chat-only mode still applies to the calls made with it.
+ *  - **The person's own access, and no more than the phone's.** Every guard
+ *    answers the session as it would the person's browser, roles and field
+ *    access included, and it is then held to the windows switched on for the
+ *    phone app and the routes that app uses (`mobile-channel.ts`), whoever the
+ *    person is. Chat-only mode still applies to the calls made with it.
  */
 import { chatBridgeSecret, verifyStatement } from './chat-bridge';
 

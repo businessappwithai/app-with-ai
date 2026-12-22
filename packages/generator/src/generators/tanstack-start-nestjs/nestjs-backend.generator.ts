@@ -1897,6 +1897,12 @@ export async function executeCustomValidateHooks(
         template: "src/migrations/028_trigger_runs.ts.hbs",
         required: true,
       },
+      // The switch on each window that offers its records in the phone app.
+      {
+        slug: "window_mobile",
+        template: "src/migrations/029_window_mobile.ts.hbs",
+        required: true,
+      },
     ];
 
     // Drop previously generated scaffold migrations under *any* prefix. This
@@ -2046,6 +2052,11 @@ export async function executeCustomValidateHooks(
     await fs.copyFile(
       path.join(this.resolvedTemplateDir, "src/common/app-delegate.ts"),
       path.join(outputDir, "src/common/app-delegate.ts")
+    );
+    // What such a session may reach, which the session guard asks of it.
+    await fs.copyFile(
+      path.join(this.resolvedTemplateDir, "src/common/mobile-channel.ts"),
+      path.join(outputDir, "src/common/mobile-channel.ts")
     );
 
     // Field logic — the bus service enforces mandatory and read-only logic on
