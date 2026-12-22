@@ -140,6 +140,22 @@ export default function Showcase({ page, heading, story, pictures, see, why }) {
                 the steps each case goes through, and who may do what. AppWithAI generated the
                 hospital system, a reporting tool, a phone app and a chat assistant from that.
               </p>
+              <section className="sc-shortcuts" aria-labelledby="shortcuts">
+                <h2 id="shortcuts">There is also a phone app and a chat assistant</h2>
+                <p>
+                  Besides the screens on a computer, staff can use the hospital system from a phone,
+                  or simply ask a chat assistant for what they need. To see these first, skip the
+                  computer screens:
+                </p>
+                <p className="sc-shortcuts__links">
+                  <A className="btn btn-accent" to="showcase/mobile-start.html">
+                    See the phone app →
+                  </A>
+                  <A className="btn btn-accent" to="showcase/chat-start.html">
+                    See the chat assistant →
+                  </A>
+                </p>
+              </section>
               <div className="sc-chapters">
                 <Contents page={page} />
               </div>

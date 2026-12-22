@@ -30,6 +30,9 @@
 .sc-see { font-size: 1.08rem; line-height: 1.7; max-width: 46rem; padding-left: 1.3rem; list-style: disc; }
 .sc-see li { margin-bottom: 0.5rem; }
 .sc-why { max-width: 46rem; border-left: 4px solid #6366f1; padding: 0.4rem 0 0.4rem 1rem; font-size: 1.08rem; }
+.sc-shortcuts { border: 1px solid #6366f1; border-radius: 12px; background: #11111b; padding: 1.25rem 1.4rem; margin: 1.75rem 0; }
+.sc-shortcuts h2 { font-size: 1.3rem; }
+.sc-shortcuts__links { display: flex; flex-wrap: wrap; gap: 0.8rem; margin: 0; }
 .sc-chapters { display: grid; gap: 0 2rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); }
 .sc-chapters ul { list-style: none; padding: 0; }
 .sc-actions { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.8rem; margin: 1.6rem 0; }
