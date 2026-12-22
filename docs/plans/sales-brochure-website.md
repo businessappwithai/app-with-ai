@@ -33,3 +33,10 @@ phone app from that one description. Every page answers "what do I get?", never 
 
 - Short sentences, business words, no invented customers, quotes, prices or savings.
 - Say that the data is demonstration data and that the software is experimental, as the rest of the site does.
+
+## Revised after review (2026-12-22)
+
+The picture gallery was replaced by a story for doctors and hospital administrators: one page per
+screen (38 in all), grouped by hospital function, with the phone and the chat assistant as their own
+groups. Each page says what the reader is looking at and why it matters. The page list is
+`website/src/showcase/chapters.json`.

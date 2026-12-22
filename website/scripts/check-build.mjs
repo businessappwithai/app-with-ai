@@ -74,7 +74,11 @@ for (const { rel } of pages) {
 }
 
 console.log("\n5. The showcase, written as Docusaurus pages");
-for (const slug of ["overview", "describe", "application", "reporting", "chat", "mobile"]) {
+for (const slug of [
+  "overview",
+  ...JSON.parse(readFileSync(new URL("../src/showcase/chapters.json", import.meta.url), "utf8"))
+    .flatMap((c) => c.pages.map(([slug]) => slug)),
+]) {
   const rel = `showcase/${slug}.html`;
   const built = path.join(BUILD, rel);
   const html = existsSync(built) ? readFileSync(built, "utf8") : "";

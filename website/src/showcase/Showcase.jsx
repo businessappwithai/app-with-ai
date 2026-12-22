@@ -1,114 +1,185 @@
-// The showcase pages' shared frame: a picture-led tour of what AppWithAI generates.
-// Plain <a> links, as on the rest of the site: every other page is its own document.
 import Head from "@docusaurus/Head";
 import useBaseUrl from "@docusaurus/useBaseUrl";
+import chapters from "./chapters.json";
 import "./showcase.css";
 
-export const PAGES = [
-  ["overview", "Overview"],
-  ["describe", "Describe"],
-  ["application", "Application"],
-  ["reporting", "Reporting"],
-  ["chat", "Chat"],
-  ["mobile", "Phone"],
-];
+const PAGES = [["overview", "The story"], ...chapters.flatMap((c) => c.pages)];
 
-export function A({ to, ...rest }) {
+function A({ to, ...rest }) {
   return <a href={useBaseUrl(to)} {...rest} />;
 }
 
-export function Fig({ img, w, h, title, text, phone, eager }) {
+function Fig({ img, w, h, title }) {
   const src = useBaseUrl(`showcase-img/${img}.webp`);
   return (
-    <figure className={phone ? "sc-phone" : "sc-shot"}>
-      <a href={src}>
-        <img src={src} width={w} height={h} alt={title} loading={eager ? "eager" : "lazy"} />
+    <figure className={img.startsWith("m-") ? "sc-phone" : "sc-shot"}>
+      <a href={src} title="Open the full picture">
+        <img src={src} width={w} height={h} alt={title} />
       </a>
-      <figcaption>
-        <strong>{title}</strong> {text}
-      </figcaption>
+      <figcaption>{title}</figcaption>
     </figure>
   );
 }
 
-export const Grid = ({ children }) => <div className="sc-grid">{children}</div>;
-export const Phones = ({ children }) => <div className="sc-phones">{children}</div>;
-
-export function Section({ title, lede, children }) {
+function Contents({ page }) {
   return (
-    <section className="sc-section">
-      <div className="sc-wrap">
-        <h2>{title}</h2>
-        {lede && <p className="sc-lede">{lede}</p>}
-        {children}
-      </div>
-    </section>
+    <>
+      {chapters.map((c) => (
+        <div key={c.name}>
+          <p className="sc-menu__cat">{c.name}</p>
+          <ul>
+            {c.pages.map(([slug, title]) => (
+              <li key={slug}>
+                <A
+                  to={`showcase/${slug}.html`}
+                  aria-current={slug === page ? "page" : undefined}
+                >
+                  {title}
+                </A>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+    </>
   );
 }
 
-export default function Showcase({ page, title, description, eyebrow, heading, lede, children }) {
-  const next = PAGES[PAGES.findIndex(([slug]) => slug === page) + 1];
+function Pager({ page }) {
+  const at = PAGES.findIndex(([slug]) => slug === page);
+  const prev = PAGES[at - 1];
+  const next = PAGES[at + 1];
   return (
-    <div className="sc">
+    <nav className="sc-actions" aria-label="Pages of the story">
+      {prev && (
+        <A className="btn btn-outline" to={`showcase/${prev[0]}.html`}>
+          ← {prev[1]}
+        </A>
+      )}
+      {next && (
+        <A className="btn btn-accent" to={`showcase/${next[0]}.html`}>
+          Next: {next[1]} →
+        </A>
+      )}
+    </nav>
+  );
+}
+
+export default function Showcase({ page, heading, story, pictures, see, why }) {
+  const overview = page === "overview";
+  const category = chapters.find((c) => c.pages.some(([slug]) => slug === page));
+  const title = overview ? "A day at your hospital, with AppWithAI" : heading;
+  const phones = !overview && pictures[0].img.startsWith("m-");
+  return (
+    <>
       <Head>
         <html lang="en" />
         <title>{`${title} — AppWithAI`}</title>
-        <meta name="description" content={description} />
+        <meta
+          name="description"
+          content={
+            overview
+              ? "How a hospital could run on software generated from its own description, told as a story for doctors and hospital administrators."
+              : story
+          }
+        />
         <link rel="icon" href={useBaseUrl("favicon.svg")} type="image/svg+xml" />
         <link rel="stylesheet" href={useBaseUrl("assets/css/style.css")} />
         <link rel="stylesheet" href={useBaseUrl("assets/css/dark-theme.css")} />
       </Head>
       <header className="sc-bar">
         <A to="index.html" className="logo" aria-label="AppWithAI — home">
-          <span className="logo-mark" aria-hidden="true">A</span>
+          <span className="logo-mark" aria-hidden="true">
+            A
+          </span>
           <span className="logo-word">
             App<span className="logo-word-dim">With</span>
             <span className="logo-word-ai">AI</span>
           </span>
         </A>
-        <nav aria-label="Showcase pages">
-          {PAGES.map(([slug, label]) => (
-            <A key={slug} to={`showcase/${slug}.html`} aria-current={slug === page ? "page" : undefined}>
-              {label}
-            </A>
-          ))}
+        <nav aria-label="Site">
+          <A to="showcase/overview.html">The story</A>
           <A to="try-it-yourself.html">Try It Yourself</A>
+          <A to="contact.html">Talk to us</A>
         </nav>
       </header>
-      <main>
-        <div className="sc-hero">
-          <div className="sc-wrap">
-            <p className="sc-eyebrow">{eyebrow}</p>
-            <h1>{heading}</h1>
-            <p className="sc-lede">{lede}</p>
-          </div>
-        </div>
-        {children}
-        <section className="sc-end">
-          <div className="sc-wrap">
-            <h2>See it on your own business</h2>
-            <p className="sc-lede">
-              Describe what you keep track of and what happens to it. AppWithAI generates the software
-              from that description.
+      <div className="sc">
+        <details className="sc-menu sc-menu--small">
+          <summary>All pages of the story</summary>
+          <Contents page={page} />
+        </details>
+        <aside className="sc-menu sc-menu--wide">
+          <A to="showcase/overview.html" aria-current={overview ? "page" : undefined}>
+            The story
+          </A>
+          <Contents page={page} />
+        </aside>
+        <main className="sc-main">
+          {overview ? (
+            <>
+              <p className="sc-eyebrow">For doctors and hospital administrators</p>
+              <h1>One morning at Riverside General</h1>
+              <p className="sc-lede">
+                A patient arrives, a doctor is between two wards, someone needs a free bed, and a
+                manager wants to know how the week is going. This is that morning, screen by screen.
+                Riverside is an invented hospital, and yours will differ.
+              </p>
+              <p className="sc-lede">
+                Its software was not written by hand. The hospital was described: what it records,
+                the steps each case goes through, and who may do what. AppWithAI generated the
+                hospital system, a reporting tool, a phone app and a chat assistant from that.
+              </p>
+              <div className="sc-chapters">
+                <Contents page={page} />
+              </div>
+            </>
+          ) : (
+            <>
+              <p className="sc-eyebrow">{category.name}</p>
+              <h1>{heading}</h1>
+              <p className="sc-lede">{story}</p>
+              <div className={phones ? "sc-pictures sc-pictures--phones" : "sc-pictures"}>
+                {pictures.map((p) => (
+                  <Fig key={p.img} {...p} />
+                ))}
+              </div>
+              <h2>What you are looking at</h2>
+              <ul className="sc-see">
+                {see.map((line) => (
+                  <li key={line}>{line}</li>
+                ))}
+              </ul>
+              <p className="sc-why">
+                <b>Why it matters.</b> {why}
+              </p>
+            </>
+          )}
+          <Pager page={page} />
+          <section className="sc-end">
+            <h2>Would this suit your hospital?</h2>
+            <p>
+              Tell us how your hospital works. The software is generated from that description, so it
+              can follow your way of working.
             </p>
             <p className="sc-actions">
-              <A className="btn btn-primary btn-lg" to={`showcase/${next ? next[0] : "overview"}.html`}>
-                {next ? `Next: ${next[1]} →` : "Back to the overview"}
+              <A className="btn btn-accent" to="contact.html">
+                Talk to us
               </A>
-              <A className="btn btn-accent btn-lg" to="try-it-yourself.html">Try it yourself</A>
-              <A className="btn btn-outline btn-lg" to="contact.html">Talk to us</A>
+              <A className="btn btn-outline" to="try-it-yourself.html">
+                Try it yourself
+              </A>
             </p>
             <p className="sc-note">
-              Every picture on these pages is a screenshot of software generated by AppWithAI from its
-              hospital management example, running with invented demonstration data. No real patient,
-              person or organisation appears. Before the pictures were taken, record names written in
-              capitals in the example were set in normal case, and the windows, reports and dashboards
-              offered on the phone were chosen. AppWithAI is experimental software and is not fully
-              tested.
+              The story is illustrative: Riverside General Hospital and everyone in it are invented,
+              and the pictures are screenshots of software generated by AppWithAI with made-up data.
+              Record names were set in normal case, some demo records were adjusted, and the phone’s
+              screens and reports were chosen, before the pictures were taken. AppWithAI is
+              experimental software, not fully tested, and is not a certified medical or clinical
+              system.
             </p>
-          </div>
-        </section>
-      </main>
-    </div>
+          </section>
+        </main>
+      </div>
+    </>
   );
 }
