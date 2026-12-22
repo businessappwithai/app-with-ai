@@ -157,14 +157,6 @@ export default function Showcase({ page, heading, story, pictures, see, why }) {
                 the steps each case goes through, and who may do what. AppWithAI generated the
                 hospital system, a reporting tool, a phone app and a chat assistant from that.
               </p>
-              <div className="sc-pictures">
-                <Fig
-                  img="app-record-appointment"
-                  w={1600}
-                  h={1000}
-                  title="A patient’s visit in the hospital system: checked in, with the next step as a button"
-                />
-              </div>
               <section className="sc-shortcuts" aria-labelledby="shortcuts">
                 <h2 id="shortcuts">There is also a phone app and a chat assistant</h2>
                 <p>
@@ -185,6 +177,14 @@ export default function Showcase({ page, heading, story, pictures, see, why }) {
                   </A>
                 </p>
               </section>
+              <div className="sc-pictures">
+                <Fig
+                  img="app-record-appointment"
+                  w={1600}
+                  h={1000}
+                  title="A patient’s visit in the hospital system: checked in, with the next step as a button"
+                />
+              </div>
               <div className="sc-chapters">
                 <Contents page={page} />
               </div>
