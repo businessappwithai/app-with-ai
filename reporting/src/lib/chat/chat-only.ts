@@ -12,6 +12,8 @@
  * the page is drawn. Administrators are exempt, so that somebody can always
  * reach the platform if the assistant is down.
  */
+
+import { isAdminRoleName } from "@/lib/auth/admin-role";
 export interface ChatOnlyInput {
   /** The administrator's switch, as last relayed. */
   chatOnly: boolean;
@@ -117,7 +119,7 @@ export async function chatOnlyRedirect(request: Request): Promise<string | null>
     destination: request.headers.get("sec-fetch-dest"),
     email: session?.user.email ?? null,
     isAdmin:
-      roles.some((role) => role.toLowerCase().includes("admin")) ||
+      roles.some(isAdminRoleName) ||
       permissions.includes("*:*") ||
       permissions.includes("admin:*"),
     embedFor: embed?.sub ?? null,

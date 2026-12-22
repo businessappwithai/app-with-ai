@@ -1,3 +1,4 @@
+import { isAdminRoleName } from "@/lib/auth/admin-role";
 import { createFileRoute } from "@tanstack/react-router";
 import { serverFailure } from "@/lib/errors/app-error";
 import { withApiHandler } from "@/lib/http/with-api-handler";
@@ -116,7 +117,7 @@ export const Route = createFileRoute("/api/logs/")({
 
           // Determine admin status from session roles (roles are stored as strings)
           const sessionRoles: string[] = session.user.roles ?? [];
-          const isAdmin = sessionRoles.some((r) => r.toLowerCase().includes("admin"));
+          const isAdmin = sessionRoles.some(isAdminRoleName);
 
           // What this viewer may read: an administrator everything, anyone else their own rows,
           // the system's warnings and errors, and a request whose reference they hold. See

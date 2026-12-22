@@ -20,6 +20,7 @@
  * its own response shape.
  */
 
+import { isAdminRoleName } from "@/lib/auth/admin-role";
 import type { SessionUser } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/permissions/permissions";
 import { appError } from "@/lib/errors/app-error";
@@ -62,7 +63,7 @@ export function isAdminUser(user: Pick<Actor, "roles" | "permissions" | "kind">)
   if (user.kind === "agent") return false;
   const perms = user.permissions ?? [];
   return (
-    (user.roles ?? []).some((r) => r.toLowerCase().includes("admin")) ||
+    (user.roles ?? []).some(isAdminRoleName) ||
     perms.includes("*:*") ||
     perms.includes("admin:*")
   );
