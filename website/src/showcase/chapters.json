@@ -161,6 +161,10 @@
         "An assistant"
       ],
       [
+        "chat-safety",
+        "Kept inside your rules"
+      ],
+      [
         "chat-list",
         "Ask for a list"
       ],

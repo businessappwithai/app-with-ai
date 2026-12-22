@@ -147,6 +147,10 @@ export default function Showcase({ page, heading, story, pictures, see, why }) {
                   or simply ask a chat assistant for what they need. To see these first, skip the
                   computer screens:
                 </p>
+                <p>
+                  Can an agent do something it should not? See{" "}
+                  <A to="showcase/chat-safety.html">how it is kept inside your workflows</A>.
+                </p>
                 <p className="sc-shortcuts__links">
                   <A className="btn btn-accent" to="showcase/mobile-start.html">
                     See the phone app →
