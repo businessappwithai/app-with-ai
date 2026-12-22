@@ -1,0 +1,72 @@
+# Agent package — configuration only. No secrets (I-12). Part II §7–8, §117; ADR-0014.
+# The application and reporting endpoints, and both delegation secrets, live in the server's
+# environment (APPWITHAI_*, MOBILE_BRIDGE_SECRET, CHAT_BRIDGE_SECRET) — never here.
+package:
+  id: business-application
+  version: 1.0.0
+
+agent:
+  code: business-application
+  name: Business Application
+  description: >-
+    Answers questions about your records in the AppWithAI application and finds reports in
+    Enterprise Reporting — read as you, with exactly the access you have there.
+  greeting: Business Application here — ask me about your records or reports.
+  suggestions:
+    - What records can I see?
+    - Which invoices are waiting for me?
+    - Is there a report on overdue invoices?
+
+model:
+  name: qwen3-0.6b
+  temperature: 0.2
+  max_output_tokens: 256
+
+rag:
+  profile: business_application
+  version: "2026.12.03"
+  retrieve_k: 8
+  select_k: 3
+  min_score: 0.35
+  max_chunk_tokens: 220
+  strategy: local_first
+  sources:
+    - appwithai_guide
+
+tools:
+  - appwithai.entities.list
+  - appwithai.dictionary.describe
+  - appwithai.record.search
+  - appwithai.record.get
+  - appwithai.record.actions
+  - reporting.search
+  - reporting.report.run
+  - reporting.chart.data
+  - reporting.dashboard.get
+
+grants:
+  - appwithai:read
+  # ADR-0017: the person may save an edit to a record from its form (never a tool, never the model).
+  - appwithai:write
+  - reporting:read
+
+memory:
+  scopes:
+    - user
+    - conversation
+    - task
+
+channels:
+  - chat
+  - voice
+
+policies:
+  version: "1"
+  require_sources_for_business_facts: true
+  min_confidence: 0.4
+
+minimum_runtime:
+  version: 1.0.0
+
+prompts:
+  system: prompts/system.md

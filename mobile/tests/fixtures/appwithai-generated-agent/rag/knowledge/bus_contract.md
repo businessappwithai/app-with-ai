@@ -1,0 +1,84 @@
+# Contract
+
+The signed commitment that follows an accepted quote — a term, an annual value and a renewal date.
+
+## Finding one
+A Contract is known by **Contract Number**. Ask to find Contract and give that value, then open the match.
+
+## The form
+Opened in the **Contract** window, on the **Contract** tab.
+
+### Contract — The agreement, the account it binds, the quote it came from, and who manages it.
+- **Contract Number**, Text, unique — The reference this agreement is known by. Unique.
+- **Account**, Lookup, required, points at Account — The company that signed.
+- **Quote**, Lookup, points at Quote — The accepted quote this contract was written from.
+- **Owner**, Lookup, required, points at another record (see Related records) — The user accountable for this agreement and its renewal.
+
+### Term — When the contract runs and what it is worth a year — what revenue recognition reads.
+- **Start Date**, Date — The day the term begins.
+- **End Date**, Date — The day the term ends, and so the day the renewal conversation is already late.
+- **Term Months**, Whole number, required — How long the term runs, in months.
+- **Annual Value**, Amount, required — What this agreement is worth per year. The renewal book is the sum of these.
+
+### Renewal — Whether the contract renews itself and how much notice either side must give to stop it.
+- **Auto Renew**, Yes / No, required — Set when the term rolls over unless someone cancels it.
+- **Renewal Notice Days**, Whole number — How many days' notice either side must give. It decides when the renewal work has to start.
+
+### Signature — Who signed for the customer and when; the contract is not in force until both are set.
+- **Signed By Id**, Lookup, points at User — The user who countersigned on your side.
+- **Signed At**, Date and time — When it was signed.
+
+### Progress — When this contract reached each status, stamped by the application as the record moves; the status itself is shown in the header.
+- **In Approval At**, Date and time — When this contract moved to in approval. Stamped by the application when the move is made; nobody types it.
+- **Draft At**, Date and time — When this contract moved to draft. Stamped by the application when the move is made; nobody types it.
+- **Active At**, Date and time — When this contract moved to active. Stamped by the application when the move is made; nobody types it.
+- **Terminated At**, Date and time — When this contract moved to terminated. Stamped by the application when the move is made; nobody types it.
+- **Renewed At**, Date and time — When this contract moved to renewed. Stamped by the application when the move is made; nobody types it.
+- **Expired At**, Date and time — When this contract moved to expired. Stamped by the application when the move is made; nobody types it.
+
+### Other — Fields the model did not place in a section.
+- **Status**, Choice, required, one of Draft, In approval, Active, Expiring, Renewed, Expired, Terminated — Where the agreement is — drafted, out for signature, active, expired.
+
+## Related records
+- Belongs to one Account.
+- Belongs to one Quote.
+- Has many Activity records.
+- Belongs to one User.
+
+## How to move a Contract on: its buttons
+A Contract starts at Draft and is final at Expired or Terminated. Open the record and press one of its buttons; you see the ones you may press.
+
+- **In approval** (submit for signature): moves it from Draft to In approval. Pressed by Sales Manager, Sales Ops.
+- **Draft** (return for edit): moves it from In approval to Draft. Pressed by Sales Manager, Sales Ops.
+- **Active** (counter signed): moves it from In approval to Active. Pressed by Sales Manager, Sales Ops.
+- **Expiring** (enter renewal window): moves it from Active to Expiring. Pressed by Sales Ops.
+- **Terminated** (terminate): moves it from Active to Terminated. Pressed by Sales Manager.
+- **Renewed** (renew): moves it from Expiring to Renewed. Pressed by Sales Ops.
+- **Expired** (lapse): moves it from Expiring to Expired. Pressed by Sales Ops.
+- **Terminated** (terminate): moves it from Expiring to Terminated. Pressed by Sales Manager.
+- **Active** (activate renewal): moves it from Renewed to Active. Pressed by Sales Ops.
+- **Draft** (reopen): moves it from Expired to Draft. Pressed by Sales Manager.
+- **Draft** (reopen): moves it from Terminated to Draft. Pressed by Sales Manager.
+
+## What can refuse a change
+- Rule Renewal Risk, on beforeUpdate (UPDATE).
+When a change is refused, the application says why.
+
+## Who may read it
+Account Executive, Sales Manager, Sales Ops, and the Administrator. Other people do not see it at all.
+
+## Reports and charts about it
+On the reporting platform. Ask for one by its name.
+- Report: Renewals due next quarter
+- Report: Contracts expiring in 90 days
+- Report: Contracts by status
+- Report: Contract lifecycle
+- Report: Total term months by status
+- Report: Contracts — register
+- Report: Contract lifecycle — ContractLifecycle
+- Report: Contracts — measures
+- Report: Contracts per account
+- Report: Contracts per quote
+- Report: Activities per contract
+- Chart (bar): Contracts by status
+- …and 6 more; search by name.

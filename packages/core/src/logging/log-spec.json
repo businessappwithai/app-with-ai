@@ -969,7 +969,7 @@
       "id": "pipeline.mobile.written",
       "channel": "pipeline",
       "level": "info",
-      "message": "The phone app's files were written (--with-mobile)",
+      "message": "The phone app's files were written",
       "fields": [
         "files"
       ]

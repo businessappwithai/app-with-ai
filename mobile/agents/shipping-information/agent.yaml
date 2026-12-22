@@ -1,0 +1,61 @@
+# Agent package — configuration only. No secrets (I-12). Part II §7–8, §117.
+package:
+  id: shipping-information
+  version: 1.5.0
+
+agent:
+  code: shipping-information
+  name: Shipping Information
+  description: >-
+    Answers shipping questions using live carrier data for current status and versioned
+    procedures for how-to questions.
+  greeting: Shipping Information here — ask me about a container, booking or vessel.
+  suggestions:
+    - Where is MSCU1234567?
+    - What is the documentation cutoff for MSC exports?
+    - What is the status of booking BKG12345?
+
+model:
+  name: qwen3-0.6b
+  temperature: 0.2
+  max_output_tokens: 256
+
+rag:
+  profile: shipping_information
+  version: "2026.08.12"
+  retrieve_k: 12
+  select_k: 4
+  min_score: 0.35
+  max_chunk_tokens: 220
+  strategy: local_first
+  sources:
+    - shipping_sop
+
+tools:
+  - shipping.container.lookup
+  - shipping.booking.lookup
+  - shipping.vessel.schedule
+
+grants:
+  - shipping:read
+
+memory:
+  scopes:
+    - caller
+    - conversation
+    - task
+
+channels:
+  - chat
+  - voice
+
+policies:
+  version: "3"
+  require_sources_for_business_facts: true
+  min_confidence: 0.4
+
+minimum_runtime:
+  version: 1.0.0
+
+prompts:
+  system: prompts/system.md

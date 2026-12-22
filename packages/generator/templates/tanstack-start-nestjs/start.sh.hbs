@@ -1,12 +1,15 @@
 #!/usr/bin/env bash
 # Start {{project.name}} locally: migrate, then the API on :{{project.backendPort}} and the
-# web front end on :{{project.frontendPort}}, and wait until both answer.
+# web front end on :{{project.frontendPort}}, and wait until both answer. Then the phone app, when
+# the project has one, on :4090 (MOBILE_PORT). It needs Node 20+ and pnpm, and its
+# first start builds it; if it cannot start, the application keeps running without it.
 #
-#   ./start.sh          start (does nothing if it is already running)
-#   ./stop.sh           stop both servers
+#   ./start.sh              start (does nothing if it is already running)
+#   MOBILE=off ./start.sh   start without the phone app
+#   ./stop.sh               stop everything this script started
 #
-# Logs: .backend.log and .frontend.log beside this file. The process ids are kept
-# in .app.pids, which is what stop.sh reads — it stops only what this script started.
+# Logs: .backend.log, .frontend.log and .mobile.log beside this file. The process ids are
+# kept in .app.pids, which is what stop.sh reads — it stops only what this script started.
 #
 # The database is the one in backend/.env (DATABASE_URL); the API reads that file
 # itself. Variables set in the calling shell win over the file, e.g. THROTTLE_LIMIT=1000000
@@ -22,6 +25,7 @@ FRONTEND_PORT={{project.frontendPort}}
 PIDS="$ROOT/.app.pids"
 BACKEND_WAIT="${BACKEND_WAIT:-180}"
 FRONTEND_WAIT="${FRONTEND_WAIT:-240}"
+MOBILE_WAIT="${MOBILE_WAIT:-900}"
 
 log() { echo "[$NAME] $*"; }
 fail() { echo "[$NAME] $*" >&2; exit 1; }
@@ -32,7 +36,7 @@ command -v curl >/dev/null 2>&1 || fail "curl is not on PATH; it is how this scr
 alive() { [ -n "${1:-}" ] && kill -0 "$1" 2>/dev/null; }
 
 if [ -f "$PIDS" ]; then
-  read -r running_backend running_frontend < "$PIDS" || true
+  read -r running_backend running_frontend _ < "$PIDS" || true
   if alive "${running_backend:-}" || alive "${running_frontend:-}"; then
     log "already running (pids ${running_backend:-?} ${running_frontend:-?}). Run ./stop.sh first to restart."
     exit 0
@@ -60,6 +64,23 @@ if [ -n "${DATABASE_URL:-}" ] && [ -n "$file_db" ] && [ "$DATABASE_URL" != "$fil
   log "warning: DATABASE_URL from your shell ($(redact "$DATABASE_URL")) is not the one in backend/.env ($(redact "$file_db")); using the shell's. Unset it to use backend/.env."
 fi
 [ -n "$target_db" ] && log "database: $(redact "$target_db")"
+
+# A value from the project's .env, unless the calling shell sets it.
+setting() { printenv "$1" || sed -n -E "s/^$1=//p" .env 2>/dev/null | tail -n 1; }
+
+# The phone signs people in through the API, which accepts a sign-in only from an address
+# it trusts: this machine's phone port, and the public one when there is one.
+MOBILE_PORT="$(setting MOBILE_PORT || true)"
+MOBILE_PORT="${MOBILE_PORT:-4090}"
+MOBILE_PUBLIC_ORIGIN="$(setting MOBILE_PUBLIC_ORIGIN || true)"
+with_mobile=
+if [ -f mobile/run-mobile.ts ] && [ "${MOBILE:-on}" != off ]; then
+  with_mobile=1
+  file_cors="$(sed -n -E 's/^CORS_ORIGIN=//p' backend/.env 2>/dev/null | tail -n 1 || true)"
+  CORS_ORIGIN="${CORS_ORIGIN:-${file_cors:-http://localhost:$FRONTEND_PORT}},http://localhost:$MOBILE_PORT"
+  [ -n "$MOBILE_PUBLIC_ORIGIN" ] && CORS_ORIGIN="$CORS_ORIGIN,$MOBILE_PUBLIC_ORIGIN"
+  export CORS_ORIGIN
+fi
 
 log "migrating the database and loading the seed data"
 (cd backend && bun run migrate) || fail "migration failed — is DATABASE_URL in backend/.env reachable?"
@@ -104,3 +125,34 @@ wait_for "API" "http://127.0.0.1:$BACKEND_PORT/api/me/health" "$backend_pid" "$B
 wait_for "front end" "http://127.0.0.1:$FRONTEND_PORT/" "$frontend_pid" "$FRONTEND_WAIT" .frontend.log
 
 log "running — open http://localhost:$FRONTEND_PORT  (stop with ./stop.sh)"
+
+# The phone app comes last and never takes the application down with it.
+if [ -n "$with_mobile" ]; then
+  if ! command -v node >/dev/null 2>&1 || ! command -v pnpm >/dev/null 2>&1; then
+    log "phone app not started: it is built with Node 20+ and pnpm. Install them and run ./stop.sh, ./start.sh."
+  elif port_taken "$MOBILE_PORT"; then
+    log "phone app not started: port $MOBILE_PORT is already answering. Set MOBILE_PORT in .env to another."
+  else
+    log "starting the phone app on :$MOBILE_PORT — the first start builds it (log: .mobile.log)"
+    set -m
+    (exec bun mobile/run-mobile.ts) < /dev/null > "$ROOT/.mobile.log" 2>&1 &
+    mobile_pid=$!
+    set +m
+    echo "$backend_pid $frontend_pid $mobile_pid" > "$PIDS"
+    mobile_ready=
+    for _ in $(seq 1 "$MOBILE_WAIT"); do
+      alive "$mobile_pid" || break
+      if port_taken "$MOBILE_PORT"; then mobile_ready=1; break; fi
+      sleep 1
+    done
+    if [ -n "$mobile_ready" ]; then
+      log "phone app ready — open http://localhost:$MOBILE_PORT"
+    elif alive "$mobile_pid"; then
+      log "the phone app is still building after ${MOBILE_WAIT}s; watch .mobile.log."
+    else
+      echo "$backend_pid $frontend_pid" > "$PIDS"
+      echo "[$NAME] the phone app did not start; the application is running without it. Last lines of .mobile.log:" >&2
+      tail -n 20 "$ROOT/.mobile.log" >&2
+    fi
+  fi
+fi

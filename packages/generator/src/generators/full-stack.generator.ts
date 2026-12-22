@@ -83,6 +83,8 @@ export interface FullStackGeneratorOptions {
    * Off by default: a project generated without it is unchanged.
    */
   chat?: boolean;
+  /** The project has a phone app (written by the pipeline, `mobile.ts`); the README says so. */
+  mobile?: boolean;
   /** Copy `reporting/` into `reporting/platform/` (default) or let the Dockerfile fetch it. */
   vendorReporting?: boolean;
   /**
@@ -283,6 +285,7 @@ export class FullStackGenerator {
         // The reporting suites hold the platform to this pack.
         reportingPack: this.options.reportingPack,
         headless: this.options.headless,
+        mobile: Boolean(this.options.mobile),
       });
       await testGenerator.generate(entities, relationships, outputDir);
     }
@@ -384,6 +387,10 @@ npm-debug.log*
 # rewrites them anyway.
 test-results/
 tests/.e2e-seed-manifest.json
+
+# The phone app as it is built and run here (mobile/run-mobile.ts).
+mobile/.build/
+mobile/.checkout/
 
 # Seeded accounts for the sign-in screen — demo data, never commit.
 password_list.txt
@@ -695,7 +702,8 @@ reporting/password_list.txt
       .replace(/\{\{project\.frontendPort\}\}/g, String(frontendPort));
   }
 
-  private async findTemplatesDir(): Promise<string> {
+  /** Public for the pipeline, which finds the phone app's source beside the templates. */
+  async findTemplatesDir(): Promise<string> {
     const cwd = process.cwd();
     const candidates = [
       // When cwd is the generator package (bun --filter mode)
@@ -862,7 +870,17 @@ on the other side.
 
 \`reporting/README.md\` names both sets of accounts, says what is in the pack,
 and explains what to set before the first start.
+${
+  this.options.mobile
+    ? `
+## On a phone
 
+This application also has a phone app, on http://localhost:4090. \`./start.sh\` starts it, and so
+does \`docker compose up --build\`. Sign in with the same e-mail and password: it shows and does what
+your roles allow here, and nothing more. \`mobile/README.md\` says how to open it on a real phone.
+`
+    : ""
+}
 ## Features
 
 - **Compiere-style Application Dictionary**: Runtime-configurable UI via sys_field metadata

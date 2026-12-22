@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192" role="img" aria-label="Local AI Agent">
+  <rect width="192" height="192" rx="42" fill="#0b1220"/>
+  <circle cx="96" cy="96" r="46" fill="none" stroke="#4c8dff" stroke-width="10"/>
+  <circle cx="96" cy="96" r="14" fill="#34d399"/>
+  <path d="M96 32v18M96 142v18M32 96h18M142 96h18" stroke="#4c8dff" stroke-width="10" stroke-linecap="round"/>
+</svg>

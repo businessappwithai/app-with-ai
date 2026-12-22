@@ -1,0 +1,114 @@
+name: ci
+on: [push, pull_request]
+
+jobs:
+  build:
+    # Pinned, not ubuntu-latest: when `latest` moved to ubuntu-26.04 the Kotlin type-check gate
+    # (scripts/check-kotlin.ts, Kotlin 2.0.21 on the image's newer JDK) stopped flagging its own
+    # deliberately broken probe and failed, with no change to this repo. 24.04 is the image the
+    # gates last passed on. Move it deliberately, after running the gates on the new image.
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_PASSWORD: pass
+          POSTGRES_DB: agent
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready --health-interval 10s --health-timeout 5s --health-retries 5
+    steps:
+      - uses: actions/checkout@v4
+      # No `version:` here on purpose. action-setup@v4 errors out when the version is given
+      # twice, and the root package.json already pins `packageManager: pnpm@10.33.0` — which is
+      # the stricter of the two, so CI runs the exact pnpm the lockfile was written by.
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20, cache: pnpm }
+
+      - run: pnpm install --frozen-lockfile
+
+      # Generated artefacts must match their sources, or the device ships something the
+      # repository does not describe.
+      - name: Check generated bundles are current
+        run: |
+          pnpm exec tsx scripts/gen-mobile-migrations.ts --check
+          pnpm exec tsx scripts/gen-agent-packages.ts --check
+
+      - run: pnpm typecheck
+      - run: pnpm lint                     # includes scripts/check-deps.ts (§0.5)
+
+      # Type resolution against the real Android framework. Everything here comes from Maven
+      # Central, so the job needs nothing from Google's Maven — which is the whole reason
+      # `android-all` (Robolectric's framework jar) stands in for `android.jar`. A full Android
+      # build — resources, manifest merging, lint, dex — still needs the SDK.
+      - name: Cache the Kotlin/Android type-check toolchain
+        uses: actions/cache@v4
+        with:
+          path: /opt/kotlinc-check
+          key: kotlinc-check-2.0.21-android-all-15-robolectric-13954326
+
+      - name: Fetch the type-check toolchain
+        run: |
+          mkdir -p /opt/kotlinc-check && cd /opt/kotlinc-check
+          base=https://repo1.maven.org/maven2
+          # -f: an HTTP error (Maven Central rate-limits with 429) must fail the step, not be
+          # saved as a .jar and later fail as "could not load K2JVMCompiler". Download to a temp
+          # name so a partial file never sits under the name the cache key vouches for.
+          fetch() {
+            f="$(basename "$1")"
+            [ -f "$f" ] || { curl -fsSL --retry 5 --retry-delay 10 --retry-all-errors -o "$f.part" "$1" && mv "$f.part" "$f"; }
+          }
+          fetch $base/org/jetbrains/kotlin/kotlin-compiler-embeddable/2.0.21/kotlin-compiler-embeddable-2.0.21.jar
+          fetch $base/org/jetbrains/kotlin/kotlin-stdlib/2.0.21/kotlin-stdlib-2.0.21.jar
+          fetch $base/org/jetbrains/kotlinx/kotlinx-coroutines-core-jvm/1.8.1/kotlinx-coroutines-core-jvm-1.8.1.jar
+          fetch $base/org/jetbrains/intellij/deps/trove4j/1.0.20200330/trove4j-1.0.20200330.jar
+          fetch $base/org/jetbrains/annotations/24.1.0/annotations-24.1.0.jar
+          fetch $base/org/robolectric/android-all/15-robolectric-13954326/android-all-15-robolectric-13954326.jar
+
+      - name: Type-check the Android shell
+        run: pnpm exec tsx scripts/check-kotlin.ts
+
+      # Executes the shell's Kotlin under Robolectric. Everything it needs comes from Maven
+      # Central; the APK build (Android Gradle Plugin) still does not.
+      - name: Cache Gradle
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ hashFiles('apps/android/jvm-test/build.gradle.kts') }}
+
+      - name: Android behavior tests (Robolectric)
+        run: pnpm test:android
+
+      - name: Migration parity (I-2)
+        run: pnpm migrate
+        env:
+          DATABASE_URL: postgres://postgres:pass@localhost:5432/agent
+
+      - run: pnpm test                     # unit tests, fakes only
+      - run: pnpm test:int                 # real PGlite + pgvector
+        env:
+          DATABASE_URL: postgres://postgres:pass@localhost:5432/agent
+
+      # Behavior gates (Part II §108–109). A retrieval or grounding regression fails here rather
+      # than in front of a user.
+      - run: pnpm eval:rag
+      - run: pnpm eval:agent
+
+      - name: Build the device app
+        run: pnpm --filter @lap/web build
+
+      - name: Install the browser for the end-to-end suite
+        run: pnpm exec playwright install --with-deps chromium
+
+      - run: pnpm test:e2e
+
+      - name: Upload end-to-end artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-artifacts
+          path: tests/e2e/artifacts/
+          if-no-files-found: ignore

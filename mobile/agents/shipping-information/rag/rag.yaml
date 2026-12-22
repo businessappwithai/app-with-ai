@@ -1,0 +1,10 @@
+profile: shipping_information
+version: "2026.08.12"
+sources:
+  - code: shipping_sop
+    name: Shipping standard operating procedures
+    type: manual
+    documents:
+      - rag/knowledge/msc-export-documentation.md
+      - rag/knowledge/chennai-terminal-procedures.md
+      - rag/knowledge/shipping-glossary.md

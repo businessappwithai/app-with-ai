@@ -1,35 +1,44 @@
 /**
- * The source of `mobile/run-mobile.ts`, the local launcher `--with-mobile` writes. Kept as a string
- * (not a template file) so the pipeline needs no template directory to write it; the browser
- * bundle never writes it (`mobile` is off there).
+ * The source of `mobile/run-mobile.ts`, the local launcher every generated project's `start.sh` runs
+ * for its phone app. Kept as a string (not a template file) so the pipeline needs no template
+ * directory to write it: the zip built in a browser carries it too.
  *
- * The launcher runs on Bun, like everything else in a generated project. MobileAI itself needs
- * Node 20+ and pnpm; those run only inside its checkout, `mobile/.checkout`.
+ * The launcher runs on Bun, like everything else in a generated project. The phone app itself is
+ * built with Node 20+ and pnpm; those run only inside `mobile/.build`.
  */
 export const RUN_MOBILE_SOURCE = `#!/usr/bin/env bun
 /**
- * The phone app, locally, against this application (appwithai --with-mobile).
+ * The phone app, locally, against this application. ./start.sh runs it; to run it alone:
  *
- *   bun mobile/run-mobile.ts            # from the project root, with the backend running
+ *   bun mobile/run-mobile.ts            # from the project root, with the API running
  *
- * 1. Fetches MobileAI at MOBILE_REF into mobile/.checkout (git-ignored). The repository is private:
- *    MOBILE_GIT_TOKEN from .env is sent as a request header, never stored in .git/config.
- * 2. Adds mobile/agent as this application's agent, then runs MobileAI's own install, agent bundle
- *    and build (Node 20+ and pnpm, inside the checkout only).
- * 3. Starts MobileAI's server (AUTH_MODE=appwithai) against the backend, and serves the phone app on
- *    one origin, routed as MobileAI's deploy/nginx routes it: the application's sign-in, the agent
- *    server, and the app itself.
+ * 1. Takes the phone app's source: mobile/platform, or — in a project written without that copy —
+ *    the same directory of the public app-with-ai repository at MOBILE_REF.
+ * 2. Builds it with mobile/agent in mobile/.build (git-ignored), with Node 20+ and pnpm. A build is
+ *    reused until the source or the agent changes.
+ * 3. Starts its server (AUTH_MODE=appwithai) against the API and serves the phone app on one
+ *    origin, routed as deploy/nginx routes it: the application's sign-in, the agent server, and the
+ *    app itself.
  *
- * Options (environment or .env): MOBILE_PORT (4090), MOBILE_API_PORT (8787), APP_BACKEND_URL
- * (http://127.0.0.1:<backend port>), MOBILE_LOCAL_REPORT_URL (the reporting platform, if running).
+ * Options (environment or .env): MOBILE_PORT (4090), MOBILE_API_PORT (MOBILE_PORT + 1),
+ * MOBILE_PUBLIC_ORIGIN (the https:// address a real phone opens), APP_BACKEND_URL
+ * (http://127.0.0.1:<API port>), MOBILE_LOCAL_REPORT_URL (the reporting platform, if running).
  */
 import { spawn, spawnSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, normalize, resolve } from "node:path";
 
 const PROJECT = resolve(import.meta.dir, "..");
+const PLATFORM = join(PROJECT, "mobile", "platform");
 const CHECKOUT = join(PROJECT, "mobile", ".checkout");
-const REPO = "https://github.com/businessappwithai/MobileAI.git";
+const BUILD = join(PROJECT, "mobile", ".build");
+const AGENT = join(PROJECT, "mobile", "agent");
+const REPOSITORY = "https://github.com/businessappwithai/app-with-ai.git";
+
+function fail(message: string): never {
+  console.error(message);
+  process.exit(1);
+}
 
 function readEnv(file: string): Record<string, string> {
   if (!existsSync(file)) return {};
@@ -42,83 +51,99 @@ function readEnv(file: string): Record<string, string> {
 }
 
 const env = { ...readEnv(join(PROJECT, ".env")), ...process.env } as Record<string, string | undefined>;
-const backendPort = /^PORT=(\\d+)$/m.exec(existsSync(join(PROJECT, "backend/.env")) ? readFileSync(join(PROJECT, "backend/.env"), "utf8") : "")?.[1] ?? "4001";
-const BACKEND = env.APP_BACKEND_URL || \`http://127.0.0.1:\${backendPort}\`;
+const BACKEND = env.APP_BACKEND_URL || \`http://127.0.0.1:\${readEnv(join(PROJECT, "backend/.env")).PORT || "4001"}\`;
 const MOBILE_PORT = Number(env.MOBILE_PORT || 4090);
-const API_PORT = Number(env.MOBILE_API_PORT || 8787);
-const agentYaml = readFileSync(join(PROJECT, "mobile/agent/agent.yaml"), "utf8");
-const CODE = /^  code: "([a-z0-9-]+)"$/m.exec(agentYaml)?.[1];
-const APP_NAME = /^  name: "(.*)"$/m.exec(agentYaml)?.[1] ?? "Application";
+const API_PORT = Number(env.MOBILE_API_PORT || MOBILE_PORT + 1);
+const API = \`http://127.0.0.1:\${API_PORT}\`;
+const ORIGINS = [\`http://localhost:\${MOBILE_PORT}\`, env.MOBILE_PUBLIC_ORIGIN].filter(Boolean).join(",");
+const agentYaml = readFileSync(join(AGENT, "agent.yaml"), "utf8");
+const CODE = /^  code: "([a-z0-9-]+)"$/m.exec(agentYaml)?.[1] ?? fail("mobile/agent/agent.yaml names no agent code. Generate the application again.");
+const APP_NAME = /^  name: "(.*)"$/m.exec(agentYaml)?.[1] ?? CODE;
 
 function need(name: string): string {
-  const value = env[name];
-  if (!value) {
-    console.error(\`\${name} is not set in .env. Regenerate with --with-mobile, or add it.\`);
-    process.exit(1);
-  }
-  return value;
+  return env[name] || fail(\`\${name} is not set in .env. Generate the application again, or add it.\`);
 }
 
 function run(cmd: string, args: string[], cwd: string, extra: Record<string, string> = {}): void {
   const r = spawnSync(cmd, args, { cwd, stdio: "inherit", env: { ...process.env, ...extra } });
-  if (r.status !== 0) {
-    console.error(\`\${cmd} \${args.join(" ")} failed (exit \${r.status ?? r.signal}).\`);
-    process.exit(1);
-  }
+  if (r.status !== 0) fail(\`\${cmd} \${args.join(" ")} failed (exit \${r.status ?? r.signal}).\`);
 }
 
-function tool(cmd: string, minimumMajor?: number): void {
+function tool(cmd: string, minimumMajor = 0): void {
   const r = spawnSync(cmd, ["--version"], { encoding: "utf8" });
-  if (r.status !== 0) {
-    console.error(\`MobileAI needs \${cmd} (\${cmd === "node" ? "Node 20 or later" : "pnpm"}) — install it and run this again.\`);
-    process.exit(1);
-  }
-  const major = Number(/(\\d+)/.exec(r.stdout)?.[1] ?? 0);
-  if (minimumMajor !== undefined && major < minimumMajor) {
-    console.error(\`MobileAI needs \${cmd} \${minimumMajor}+; this is \${r.stdout.trim()}.\`);
-    process.exit(1);
+  if (r.status !== 0) fail(\`The phone app is built with \${cmd}, which is not installed here.\`);
+  if (Number(/(\\d+)/.exec(r.stdout)?.[1] ?? 0) < minimumMajor) {
+    fail(\`The phone app needs \${cmd} \${minimumMajor} or later; this is \${r.stdout.trim()}.\`);
   }
 }
 
-if (!CODE) {
-  console.error("mobile/agent/agent.yaml names no agent code. Regenerate with --with-mobile.");
-  process.exit(1);
-}
-const REF = need("MOBILE_REF");
 const TENANT = need("APPWITHAI_TENANT_ID");
 const MOBILE_SECRET = need("MOBILE_BRIDGE_SECRET");
 const CHAT_SECRET = need("CHAT_BRIDGE_SECRET");
-tool("git");
 tool("node", 20);
 tool("pnpm");
 
-// 1. MobileAI at MOBILE_REF. The token goes in a header for this one command only.
-const auth = env.MOBILE_GIT_TOKEN
-  ? ["-c", \`http.https://github.com/.extraHeader=Authorization: Basic \${btoa(\`x-access-token:\${env.MOBILE_GIT_TOKEN}\`)}\`]
-  : [];
-const head = existsSync(join(CHECKOUT, ".git"))
-  ? spawnSync("git", ["rev-parse", "HEAD"], { cwd: CHECKOUT, encoding: "utf8" }).stdout.trim()
-  : "";
-if (head !== REF) {
-  mkdirSync(CHECKOUT, { recursive: true });
-  if (!existsSync(join(CHECKOUT, ".git"))) run("git", ["init", "-q"], CHECKOUT);
-  run("git", [...auth, "fetch", "-q", "--depth", "1", REPO, REF], CHECKOUT);
-  run("git", ["checkout", "-q", "--force", "FETCH_HEAD"], CHECKOUT);
+// 1. The source.
+function source(): string {
+  if (existsSync(join(PLATFORM, "package.json"))) return PLATFORM;
+  tool("git");
+  const ref = env.MOBILE_REF || "main";
+  const stamp = join(CHECKOUT, ".ref");
+  if (!existsSync(stamp) || readFileSync(stamp, "utf8") !== ref) {
+    console.log(\`fetching the phone app (\${ref})\`);
+    rmSync(CHECKOUT, { recursive: true, force: true });
+    mkdirSync(CHECKOUT, { recursive: true });
+    run("git", ["init", "-q"], CHECKOUT);
+    run("git", ["remote", "add", "origin", REPOSITORY], CHECKOUT);
+    run("git", ["sparse-checkout", "set", "mobile"], CHECKOUT);
+    run("git", ["fetch", "-q", "--depth", "1", "--filter=blob:none", "origin", ref], CHECKOUT);
+    run("git", ["checkout", "-q", "FETCH_HEAD"], CHECKOUT);
+    if (!existsSync(join(CHECKOUT, "mobile/package.json"))) fail(\`\${REPOSITORY} has no mobile/ at \${ref}.\`);
+    writeFileSync(stamp, ref);
+  }
+  return join(CHECKOUT, "mobile");
 }
 
-// 2. This application's agent, then MobileAI's own build.
-rmSync(join(CHECKOUT, "agents", CODE), { recursive: true, force: true });
-cpSync(join(PROJECT, "mobile/agent"), join(CHECKOUT, "agents", CODE), { recursive: true });
-run("pnpm", ["install", "--frozen-lockfile"], CHECKOUT, { CI: "1" });
-run("pnpm", ["gen:agents"], CHECKOUT);
-run("pnpm", ["build"], CHECKOUT);
+// 2. The build, reused while nothing it was made from has changed.
+function fingerprint(...roots: string[]): string {
+  const hash = new Bun.CryptoHasher("sha256");
+  const visit = (dir: string, inner: string): void => {
+    for (const entry of readdirSync(dir, { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : 1))) {
+      if (entry.name === "node_modules" || entry.name === "dist") continue;
+      const name = \`\${inner}/\${entry.name}\`;
+      if (entry.isDirectory()) visit(join(dir, entry.name), name);
+      else if (entry.isFile()) hash.update(name).update("\\0").update(readFileSync(join(dir, entry.name)));
+    }
+  };
+  roots.forEach((root, i) => visit(root, String(i)));
+  return hash.digest("hex");
+}
 
-// 3. MobileAI's server, signed in through the application's own session (AUTH_MODE=appwithai).
-const api = spawn("pnpm", ["exec", "tsx", "services/agent-api/src/main.ts"], {
-  cwd: CHECKOUT,
+const from = source();
+const stamp = join(BUILD, ".built");
+const wanted = fingerprint(from, AGENT);
+if (!existsSync(stamp) || readFileSync(stamp, "utf8") !== wanted) {
+  console.log("building the phone app");
+  rmSync(BUILD, { recursive: true, force: true });
+  cpSync(from, BUILD, { recursive: true, filter: (file) => !/[\\\\/](node_modules|dist)$/.test(file) });
+  // This application's agent, and no other.
+  rmSync(join(BUILD, "agents"), { recursive: true, force: true });
+  cpSync(AGENT, join(BUILD, "agents", CODE), { recursive: true });
+  run("pnpm", ["install", "--frozen-lockfile"], BUILD, { CI: "1" });
+  run("pnpm", ["gen:agents"], BUILD);
+  run("pnpm", ["build"], BUILD);
+  writeFileSync(stamp, wanted);
+}
+
+// 3. The phone app's server, signed in through the application's own session.
+const api = spawn("node", ["--import", "tsx", "services/agent-api/src/main.ts"], {
+  cwd: BUILD,
   stdio: "inherit",
   env: {
-    ...process.env,
+    PATH: process.env.PATH,
+    HOME: process.env.HOME,
+    NODE_ENV: "production",
+    LOG_LEVEL: env.MOBILE_LOG_LEVEL || "info",
     PORT: String(API_PORT),
     AUTH_MODE: "appwithai",
     APPWITHAI_APP_URL: BACKEND,
@@ -126,16 +151,25 @@ const api = spawn("pnpm", ["exec", "tsx", "services/agent-api/src/main.ts"], {
     APPWITHAI_TENANT_ID: TENANT,
     MOBILE_BRIDGE_SECRET: MOBILE_SECRET,
     CHAT_BRIDGE_SECRET: CHAT_SECRET,
-    CORS_ALLOWED_ORIGINS: \`http://localhost:\${MOBILE_PORT}\`,
+    CORS_ALLOWED_ORIGINS: ORIGINS,
   },
 });
-const stop = () => { api.kill(); process.exit(0); };
+let stopping = false;
+const stop = () => { stopping = true; api.kill(); };
 process.on("SIGINT", stop);
 process.on("SIGTERM", stop);
-api.on("exit", (code) => { console.error(\`the phone app's server stopped (\${code}).\`); process.exit(1); });
+api.on("exit", (code) => {
+  if (!stopping) console.error(\`the phone app's server stopped (\${code}).\`);
+  process.exit(stopping ? 0 : 1);
+});
+for (let i = 0; ; i++) {
+  if (await fetch(\`\${API}/health\`).then((r) => r.ok, () => false)) break;
+  if (i === 60) { api.kill(); fail(\`the phone app's server did not answer on :\${API_PORT}.\`); }
+  await Bun.sleep(500);
+}
 
-// The phone app on one origin, as MobileAI's deploy/nginx routes it.
-const DIST = join(CHECKOUT, "apps/web/dist");
+// The phone app on one origin, as deploy/nginx routes it.
+const DIST = join(BUILD, "apps/web/dist");
 const AUTH = /^\\/api\\/auth\\/(sign-in\\/email|sign-out|get-session)$/;
 const ENV_JS = \`window.__LAP_ENV__ = Object.assign(window.__LAP_ENV__ || {}, \${JSON.stringify({
   AUTH_MODE: "appwithai", APPWITHAI_TENANT_ID: TENANT, APP_NAME, ENABLED_AGENTS: CODE, DEFAULT_AGENT: CODE,
@@ -168,14 +202,15 @@ Bun.serve({
         return new Response(ENV_JS, { headers: { "content-type": "text/javascript", "cache-control": "no-store" } });
       }
       if (AUTH.test(url.pathname)) return await proxy(request, BACKEND, url);
-      if (url.pathname.startsWith("/api/v1/")) return await proxy(request, \`http://127.0.0.1:\${API_PORT}\`, url);
+      if (url.pathname.startsWith("/api/v1/")) return await proxy(request, API, url);
       if (url.pathname.startsWith("/api/")) return new Response("Not found", { status: 404 });
       const file = Bun.file(join(DIST, normalize(url.pathname === "/" ? "/index.html" : url.pathname).replace(/^(\\.\\.[/\\\\])+/, "")));
       return new Response((await file.exists()) ? file : Bun.file(join(DIST, "index.html")), {
         headers: { "cache-control": "no-store" },
       });
     } catch (e) {
-      return new Response(\`The phone app could not reach the server: \${String(e)}\`, { status: 502 });
+      console.error(\`\${request.method} \${url.pathname} failed: \${String(e)}\`);
+      return new Response("The phone app could not reach the server.", { status: 502 });
     }
   },
 });

@@ -402,7 +402,8 @@ test.describe("@cli the WebAssembly overlay", () => {
     // `--no-setup` for the ordinary CLI only: it installs, migrates and seeds
     // after generating, and there is no database here — nor any need for one,
     // since this compares what was written. `appwithai-wasm` has no such step
-    // and does not take the flag.
+    // and does not take the flag. `--no-mobile` likewise: the phone app needs a
+    // server, so a browser application never has one.
     const ordinary = await run(
       "bun",
       [
@@ -410,6 +411,7 @@ test.describe("@cli the WebAssembly overlay", () => {
         "generate",
         ...shared,
         "--no-setup",
+        "--no-mobile",
         "-o",
         plain(),
       ],

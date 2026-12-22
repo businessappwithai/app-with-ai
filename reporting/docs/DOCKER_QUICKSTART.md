@@ -166,8 +166,8 @@ Default values in `.env.local`:
 
 ```
 # Authentication & Encryption
-AUTH_SECRET=u+xA6iwkg5BuouPQ50O4tN+cbGpB0uDk/p0ZNt17k4A=
-ENCRYPTION_KEY=d2b33b537501f585cc6a16949fc1fb6086394a348e1330ce855c1816a613a0a3
+AUTH_SECRET=<generate: openssl rand -hex 32>
+ENCRYPTION_KEY=<generate: openssl rand -hex 32>
 
 # MariaDB
 MARIADB_HOST=localhost

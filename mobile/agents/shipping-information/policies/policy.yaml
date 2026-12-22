@@ -1,0 +1,16 @@
+# Part II §49, §135–136. Loaded by DefaultPolicyEngine; config only (I-12).
+version: "3"
+require_sources_for_business_facts: true
+min_confidence: 0.4
+min_evidence_score: 0.35
+business_fact_intents:
+  - container_status
+  - booking_status
+  - vessel_schedule
+  - shipment_status
+allowed_tools:
+  - shipping.container.lookup
+  - shipping.booking.lookup
+  - shipping.vessel.schedule
+grants:
+  - shipping:read

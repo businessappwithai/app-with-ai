@@ -135,6 +135,8 @@ export async function generateFullStack(options: FullStackOptions): Promise<Full
     databaseType: "postgresql",
     port: DEFAULT_BACKEND_PORT,
     frontendPort: DEFAULT_FRONTEND_PORT,
+    // The archive is a deployable project and has its phone app; the overlay's runs in a tab.
+    mobile: !withOverlay,
     // Installing and migrating is the CLI's step, not the pipeline's — which is
     // exactly right here, since the WebContainer does both afterwards.
     //

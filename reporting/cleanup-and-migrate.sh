@@ -8,8 +8,8 @@ LOCAL_DB_USER="postgres"
 LOCAL_DB_NAME="hospital_management_system"
 LOCAL_DB_PASSWORD=""
 
-# Neon database connection string
-NEON_CONNECTION_STRING="postgresql://neondb_owner:npg_Zzp29WIvYOxn@ep-little-dawn-aqcbpctg-pooler.c-8.us-east-1.aws.neon.tech/neondb?sslmode=require&channel_binding=require"
+# Neon database connection string, from the environment: never write it in this file.
+NEON_CONNECTION_STRING="${NEON_CONNECTION_STRING:?Set NEON_CONNECTION_STRING to the Neon connection string}"
 
 # Colors for output
 RED='\033[0;31m'
@@ -174,5 +174,3 @@ rm "$DUMP_FILE"
 echo -e "${GREEN}✓ Temporary dump file removed${NC}"
 
 echo -e "${GREEN}Migration completed successfully!${NC}"
-echo -e "${YELLOW}Neon connection string:${NC}"
-echo "$NEON_CONNECTION_STRING"

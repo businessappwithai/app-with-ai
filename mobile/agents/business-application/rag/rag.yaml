@@ -1,0 +1,8 @@
+profile: business_application
+version: "2026.12.03"
+sources:
+  - code: appwithai_guide
+    name: Using the AppWithAI application from the assistant
+    type: manual
+    documents:
+      - rag/knowledge/using-appwithai.md

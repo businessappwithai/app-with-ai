@@ -1,0 +1,9 @@
+# ADR-0014: read-only (D1). Answers are read as the person; the cache is per subject (F3).
+id: reporting.report.run
+version: "1"
+service: reporting
+operation: run_report
+permission: reporting:read
+timeout: 8s
+freshness:
+  max_age: 5m

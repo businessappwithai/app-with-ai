@@ -14890,7 +14890,7 @@ var log_spec_default = {
       id: "pipeline.mobile.written",
       channel: "pipeline",
       level: "info",
-      message: "The phone app's files were written (--with-mobile)",
+      message: "The phone app's files were written",
       fields: [
         "files"
       ]
@@ -21234,6 +21234,7 @@ var SHARED_SUITES = [
 ];
 var HEADLESS_SUITES = ["30-reporting-mcp.test.ts"];
 var APP_MCP_SUITES = ["31-app-mcp.test.ts"];
+var MOBILE_SUITES = ["32-mobile-delegate.test.ts"];
 var ROOT_FILES2 = [
   "package.json",
   "tsconfig.json",
@@ -21573,6 +21574,14 @@ class BunE2ETestGenerator extends BaseGenerator {
         await promises.rm(target, { force: true });
       }
     }
+    for (const file of MOBILE_SUITES) {
+      const target = node_path_default.join(testsDir, "suites", file);
+      if (this.options.mobile === true) {
+        await promises.writeFile(target, await this.renderTemplate(`suites/${file}.hbs`, context));
+      } else {
+        await promises.rm(target, { force: true });
+      }
+    }
     for (const file of HEADLESS_SUITES) {
       const target = node_path_default.join(testsDir, "suites", file);
       if (context.hasMcp === true) {
@@ -21719,7 +21728,8 @@ class FullStackGenerator {
         compiledReports: this.options.compiledReports,
         compiledRules: this.options.compiledRules,
         reportingPack: this.options.reportingPack,
-        headless: this.options.headless
+        headless: this.options.headless,
+        mobile: Boolean(this.options.mobile)
       });
       await testGenerator.generate(entities, relationships, outputDir);
     }
@@ -21805,6 +21815,10 @@ npm-debug.log*
 # rewrites them anyway.
 test-results/
 tests/.e2e-seed-manifest.json
+
+# The phone app as it is built and run here (mobile/run-mobile.ts).
+mobile/.build/
+mobile/.checkout/
 
 # Seeded accounts for the sign-in screen — demo data, never commit.
 password_list.txt
@@ -22079,7 +22093,13 @@ on the other side.
 
 \`reporting/README.md\` names both sets of accounts, says what is in the pack,
 and explains what to set before the first start.
+${this.options.mobile ? `
+## On a phone
 
+This application also has a phone app, on http://localhost:4090. \`./start.sh\` starts it, and so
+does \`docker compose up --build\`. Sign in with the same e-mail and password: it shows and does what
+your roles allow here, and nothing more. \`mobile/README.md\` says how to open it on a real phone.
+` : ""}
 ## Features
 
 - **Compiere-style Application Dictionary**: Runtime-configurable UI via sys_field metadata
@@ -23973,6 +23993,11 @@ function text(value) {
 function code(value) {
   return `\`${String(value).replace(/`/g, "'")}\``;
 }
+var article = (label) => /^[aeiou]/i.test(label) ? "An" : "A";
+function words(value) {
+  const spaced = text(value).replace(/_+/g, " ").toLowerCase();
+  return spaced.charAt(0).toUpperCase() + spaced.slice(1);
+}
 function skillFileName(entity) {
   return `${tableNameFor(entity)}.md`;
 }
@@ -24037,6 +24062,8 @@ function renderSkills(model, options) {
     pack = null;
   }
   const reports = reportsByTable(pack);
+  const forPerson = options.reader === "person";
+  const stored = (value) => forPerson ? words(value) : code(value);
   const files = {};
   const indexRows = [];
   for (const entity of [...model.entities].sort((a, b) => a.name.localeCompare(b.name))) {
@@ -24054,18 +24081,20 @@ function renderSkills(model, options) {
     lines.push("---", `object: ${object}`, `entity: ${entity.name}`, `label: ${label}`, `category: ${text(categoryOf.get(entity.name) ?? "General")}`, `identifiers: [${identifiers.join(", ")}]`, `readers: [${readers.join(", ")}]`, "---", "", `# ${label}`, "", entity.description ? text(entity.description) : "The model gives this record type no description.", "");
     lines.push("## Finding one");
     if (identifiers.length > 0) {
-      lines.push(`A ${label} is known by ${identifiers.map((column) => `**${fieldLabel(column)}** (${code(column)})`).join(" and ")}. ` + `Search with ${code("search_records")} (recordType ${code(object)}) using that value, then open the match with ${code("open_record")} (object ${code(object)} and the id the search returned).`);
+      lines.push(`${forPerson ? article(label) : "A"} ${label} is known by ${identifiers.map((column) => `**${fieldLabel(column)}**${forPerson ? "" : ` (${code(column)})`}`).join(" and ")}. ` + (forPerson ? `Ask to find ${label} and give that value, then open the match.` : `Search with ${code("search_records")} (recordType ${code(object)}) using that value, then open the match with ${code("open_record")} (object ${code(object)} and the id the search returned).`));
     } else {
-      lines.push(`A ${label} has no naming field; it is shown by its parents. Search with ${code("search_records")} (recordType ${code(object)}) and open the match with ${code("open_record")}.`);
+      lines.push(forPerson ? `${article(label)} ${label} has no naming field; it is shown by the records it belongs to.` : `A ${label} has no naming field; it is shown by its parents. Search with ${code("search_records")} (recordType ${code(object)}) and open the match with ${code("open_record")}.`);
     }
-    lines.push("If more than one record matches, list them by that value and ask which one is meant. Never guess an id.", "");
+    lines.push(...forPerson ? [] : [
+      "If more than one record matches, list them by that value and ask which one is meant. Never guess an id."
+    ], "");
     lines.push("## The form");
     if (layout) {
       lines.push(`Opened in the **${text(layout.window)}** window, on the **${text(layout.tab)}** tab.`, "");
       const sectionNames = new Set(layout.sections.map((section) => section.name));
       const sections = layout.sections.length > 0 ? [...layout.sections, { name: "Other fields", unplaced: true }] : [{ name: "" }];
       for (const section of sections) {
-        const fields = layout.fields.filter((field) => field.onForm && (layout.sections.length === 0 || (section.unplaced ? !field.section || !sectionNames.has(field.section) : field.section === section.name)));
+        const fields = layout.fields.filter((field) => field.onForm && !(forPerson && field.column === primaryKey) && (layout.sections.length === 0 || (section.unplaced ? !field.section || !sectionNames.has(field.section) : field.section === section.name)));
         if (fields.length === 0)
           continue;
         if (section.name) {
@@ -24073,7 +24102,9 @@ function renderSkills(model, options) {
         }
         for (const field of fields) {
           const attribute = byColumn.get(field.column);
-          const parts = [`**${text(field.label)}** (${code(field.column)})`];
+          const parts = [
+            `**${text(field.label)}**${forPerson ? "" : ` (${code(field.column)})`}`
+          ];
           if (attribute) {
             const isPrimary = attribute.name === primaryKey;
             parts.push(controlFor(attribute, referenceIdFor(attribute, isPrimary)));
@@ -24082,7 +24113,7 @@ function renderSkills(model, options) {
             if (attribute.unique)
               parts.push("unique");
             if (attribute.enumValues?.length) {
-              parts.push(`one of ${attribute.enumValues.map((value) => code(value)).join(", ")}`);
+              parts.push(`one of ${attribute.enumValues.map((value) => stored(value)).join(", ")}`);
             }
             if (attribute.isForeignKey) {
               const target = targets.get(attribute.name);
@@ -24093,7 +24124,7 @@ function renderSkills(model, options) {
             parts.push("read only");
           const computed = attribute ? computedSentence(attribute) : null;
           if (computed) {
-            parts.push(`${text(computed)} The API does not return this value and records cannot be searched by it`);
+            parts.push(forPerson ? text(computed) : `${text(computed)} The API does not return this value and records cannot be searched by it`);
           }
           const help = attribute?.description ? ` — ${text(attribute.description)}` : "";
           lines.push(`- ${parts.join(", ")}${help}`);
@@ -24121,6 +24152,23 @@ function renderSkills(model, options) {
       ...new Set(model.rbac.transitions.filter((rule) => rule.entity === entity.name && rule.edges.some((edge) => edge.from === from && edge.to === to)).flatMap((rule) => rule.roles))
     ];
     for (const machine of machines) {
+      if (forPerson) {
+        lines.push(`## How to move ${article(label).toLowerCase()} ${label} on: its buttons`);
+        lines.push(`${article(label)} ${label} starts at ${words(machine.initial ?? "Draft")}${machine.terminal.length ? ` and is final at ${machine.terminal.map((state) => words(state)).join(" or ")}` : ""}. Open the record and press one of its buttons; you see the ones you may press.`, "");
+        const step = (event, from, to, who) => `- **${moveLabel(event, to)}** (${text(event).replace(/_+/g, " ")}): moves it from ${words(from)} to ${words(to)}. Pressed by ${who}.`;
+        for (const transition of machine.transitions) {
+          if (transition.from === "[*]" || transition.to === "[*]")
+            continue;
+          const roles = grantedRoles(transition.from, transition.to);
+          lines.push(step(transition.trigger ?? words(transition.to), transition.from, transition.to, roles.length ? roles.map((role) => title(role)).join(", ") : mayUpdate));
+        }
+        for (const from of machine.terminal) {
+          const roles = grantedRoles(from, LIFECYCLE_DRAFT);
+          lines.push(step(REOPEN_EVENT, from, LIFECYCLE_DRAFT, roles.length ? roles.map((role) => title(role)).join(", ") : "the administrator"));
+        }
+        lines.push("");
+        continue;
+      }
       lines.push(`## Lifecycle — ${text(machine.name)}`);
       lines.push(`A record starts at ${code(machine.initial ?? "—")}${machine.terminal.length ? ` and is final at ${machine.terminal.map((state) => code(state)).join(" or ")}` : ""}. It moves only by its buttons: read the ones open to this person with ${code("get_record_actions")}, then propose one with ${code("propose_move")} — the person confirms it.`, "", "| From | Button | To | Who may press |", "|---|---|---|---|");
       for (const transition of machine.transitions) {
@@ -24140,15 +24188,15 @@ function renderSkills(model, options) {
     if (rules.length > 0) {
       lines.push("## What can refuse a change");
       for (const rule of rules)
-        lines.push(`- Rule ${code(rule.name)}, on ${text(rule.event)} (${text(rule.operation)}).`);
-      lines.push("When a change is refused, report the application's own words; do not retry another way.", "");
+        lines.push(`- Rule ${forPerson ? title(rule.name) : code(rule.name)}, on ${text(rule.event)} (${text(rule.operation)}).`);
+      lines.push(forPerson ? "When a change is refused, the application says why." : "When a change is refused, report the application's own words; do not retry another way.", "");
     }
     lines.push("## Who may read it");
     lines.push(readers.length > 0 ? `${readers.map((role) => title(role)).join(", ")}, and the Administrator. Other people do not see it at all.` : "Every signed-in person.", "");
     const about = reports.get(object) ?? [];
     if (about.length > 0) {
       lines.push("## Reports and charts about it");
-      lines.push(`On the reporting platform. Find one by name with ${code("search_reports")}, then open it with ${code("open_report")}.`);
+      lines.push(forPerson ? "On the reporting platform. Ask for one by its name." : `On the reporting platform. Find one by name with ${code("search_reports")}, then open it with ${code("open_report")}.`);
       for (const item of about.slice(0, REPORTS_PER_ENTITY))
         lines.push(`- ${item}`);
       if (about.length > REPORTS_PER_ENTITY) {
@@ -24159,15 +24207,15 @@ function renderSkills(model, options) {
     files[skillFileName(entity)] = `${lines.join(`
 `).trimEnd()}
 `;
-    indexRows.push(`| ${code(object)} | ${label} | ${text(categoryOf.get(entity.name) ?? "General")} | ${identifiers.length ? identifiers.map((column) => code(column)).join(", ") : "—"} | ${text(entity.description ?? "").slice(0, 140)} |`);
+    const about140 = text(entity.description ?? "").slice(0, 140);
+    indexRows.push(forPerson ? `- **${label}** (${text(categoryOf.get(entity.name) ?? "General")})${about140 ? `: ${about140}` : ""}` : `| ${code(object)} | ${label} | ${text(categoryOf.get(entity.name) ?? "General")} | ${identifiers.length ? identifiers.map((column) => code(column)).join(", ") : "—"} | ${about140} |`);
   }
   files["index.md"] = `${[
     `# ${text(options.name)} — record types`,
     "",
-    `Every record type this application keeps. Read one type's skill with ${code("read_skill")} (its object) before working with it: how its records are named, its form, its buttons and the reports about it.`,
+    forPerson ? "Every record type this application keeps." : `Every record type this application keeps. Read one type's skill with ${code("read_skill")} (its object) before working with it: how its records are named, its form, its buttons and the reports about it.`,
     "",
-    "| Object | Label | Group | Named by | What it is |",
-    "|---|---|---|---|---|",
+    ...forPerson ? [] : ["| Object | Label | Group | Named by | What it is |", "|---|---|---|---|---|"],
     ...indexRows
   ].join(`
 `)}
@@ -24182,28 +24230,37 @@ init_node_path();
 // packages/generator/src/generators/tanstack-start-nestjs/mobile-launcher.ts
 var RUN_MOBILE_SOURCE = `#!/usr/bin/env bun
 /**
- * The phone app, locally, against this application (appwithai --with-mobile).
+ * The phone app, locally, against this application. ./start.sh runs it; to run it alone:
  *
- *   bun mobile/run-mobile.ts            # from the project root, with the backend running
+ *   bun mobile/run-mobile.ts            # from the project root, with the API running
  *
- * 1. Fetches MobileAI at MOBILE_REF into mobile/.checkout (git-ignored). The repository is private:
- *    MOBILE_GIT_TOKEN from .env is sent as a request header, never stored in .git/config.
- * 2. Adds mobile/agent as this application's agent, then runs MobileAI's own install, agent bundle
- *    and build (Node 20+ and pnpm, inside the checkout only).
- * 3. Starts MobileAI's server (AUTH_MODE=appwithai) against the backend, and serves the phone app on
- *    one origin, routed as MobileAI's deploy/nginx routes it: the application's sign-in, the agent
- *    server, and the app itself.
+ * 1. Takes the phone app's source: mobile/platform, or — in a project written without that copy —
+ *    the same directory of the public app-with-ai repository at MOBILE_REF.
+ * 2. Builds it with mobile/agent in mobile/.build (git-ignored), with Node 20+ and pnpm. A build is
+ *    reused until the source or the agent changes.
+ * 3. Starts its server (AUTH_MODE=appwithai) against the API and serves the phone app on one
+ *    origin, routed as deploy/nginx routes it: the application's sign-in, the agent server, and the
+ *    app itself.
  *
- * Options (environment or .env): MOBILE_PORT (4090), MOBILE_API_PORT (8787), APP_BACKEND_URL
- * (http://127.0.0.1:<backend port>), MOBILE_LOCAL_REPORT_URL (the reporting platform, if running).
+ * Options (environment or .env): MOBILE_PORT (4090), MOBILE_API_PORT (MOBILE_PORT + 1),
+ * MOBILE_PUBLIC_ORIGIN (the https:// address a real phone opens), APP_BACKEND_URL
+ * (http://127.0.0.1:<API port>), MOBILE_LOCAL_REPORT_URL (the reporting platform, if running).
  */
 import { spawn, spawnSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, normalize, resolve } from "node:path";
 
 const PROJECT = resolve(import.meta.dir, "..");
+const PLATFORM = join(PROJECT, "mobile", "platform");
 const CHECKOUT = join(PROJECT, "mobile", ".checkout");
-const REPO = "https://github.com/businessappwithai/MobileAI.git";
+const BUILD = join(PROJECT, "mobile", ".build");
+const AGENT = join(PROJECT, "mobile", "agent");
+const REPOSITORY = "https://github.com/businessappwithai/app-with-ai.git";
+
+function fail(message: string): never {
+  console.error(message);
+  process.exit(1);
+}
 
 function readEnv(file: string): Record<string, string> {
   if (!existsSync(file)) return {};
@@ -24216,83 +24273,99 @@ function readEnv(file: string): Record<string, string> {
 }
 
 const env = { ...readEnv(join(PROJECT, ".env")), ...process.env } as Record<string, string | undefined>;
-const backendPort = /^PORT=(\\d+)$/m.exec(existsSync(join(PROJECT, "backend/.env")) ? readFileSync(join(PROJECT, "backend/.env"), "utf8") : "")?.[1] ?? "4001";
-const BACKEND = env.APP_BACKEND_URL || \`http://127.0.0.1:\${backendPort}\`;
+const BACKEND = env.APP_BACKEND_URL || \`http://127.0.0.1:\${readEnv(join(PROJECT, "backend/.env")).PORT || "4001"}\`;
 const MOBILE_PORT = Number(env.MOBILE_PORT || 4090);
-const API_PORT = Number(env.MOBILE_API_PORT || 8787);
-const agentYaml = readFileSync(join(PROJECT, "mobile/agent/agent.yaml"), "utf8");
-const CODE = /^  code: "([a-z0-9-]+)"$/m.exec(agentYaml)?.[1];
-const APP_NAME = /^  name: "(.*)"$/m.exec(agentYaml)?.[1] ?? "Application";
+const API_PORT = Number(env.MOBILE_API_PORT || MOBILE_PORT + 1);
+const API = \`http://127.0.0.1:\${API_PORT}\`;
+const ORIGINS = [\`http://localhost:\${MOBILE_PORT}\`, env.MOBILE_PUBLIC_ORIGIN].filter(Boolean).join(",");
+const agentYaml = readFileSync(join(AGENT, "agent.yaml"), "utf8");
+const CODE = /^  code: "([a-z0-9-]+)"$/m.exec(agentYaml)?.[1] ?? fail("mobile/agent/agent.yaml names no agent code. Generate the application again.");
+const APP_NAME = /^  name: "(.*)"$/m.exec(agentYaml)?.[1] ?? CODE;
 
 function need(name: string): string {
-  const value = env[name];
-  if (!value) {
-    console.error(\`\${name} is not set in .env. Regenerate with --with-mobile, or add it.\`);
-    process.exit(1);
-  }
-  return value;
+  return env[name] || fail(\`\${name} is not set in .env. Generate the application again, or add it.\`);
 }
 
 function run(cmd: string, args: string[], cwd: string, extra: Record<string, string> = {}): void {
   const r = spawnSync(cmd, args, { cwd, stdio: "inherit", env: { ...process.env, ...extra } });
-  if (r.status !== 0) {
-    console.error(\`\${cmd} \${args.join(" ")} failed (exit \${r.status ?? r.signal}).\`);
-    process.exit(1);
-  }
+  if (r.status !== 0) fail(\`\${cmd} \${args.join(" ")} failed (exit \${r.status ?? r.signal}).\`);
 }
 
-function tool(cmd: string, minimumMajor?: number): void {
+function tool(cmd: string, minimumMajor = 0): void {
   const r = spawnSync(cmd, ["--version"], { encoding: "utf8" });
-  if (r.status !== 0) {
-    console.error(\`MobileAI needs \${cmd} (\${cmd === "node" ? "Node 20 or later" : "pnpm"}) — install it and run this again.\`);
-    process.exit(1);
-  }
-  const major = Number(/(\\d+)/.exec(r.stdout)?.[1] ?? 0);
-  if (minimumMajor !== undefined && major < minimumMajor) {
-    console.error(\`MobileAI needs \${cmd} \${minimumMajor}+; this is \${r.stdout.trim()}.\`);
-    process.exit(1);
+  if (r.status !== 0) fail(\`The phone app is built with \${cmd}, which is not installed here.\`);
+  if (Number(/(\\d+)/.exec(r.stdout)?.[1] ?? 0) < minimumMajor) {
+    fail(\`The phone app needs \${cmd} \${minimumMajor} or later; this is \${r.stdout.trim()}.\`);
   }
 }
 
-if (!CODE) {
-  console.error("mobile/agent/agent.yaml names no agent code. Regenerate with --with-mobile.");
-  process.exit(1);
-}
-const REF = need("MOBILE_REF");
 const TENANT = need("APPWITHAI_TENANT_ID");
 const MOBILE_SECRET = need("MOBILE_BRIDGE_SECRET");
 const CHAT_SECRET = need("CHAT_BRIDGE_SECRET");
-tool("git");
 tool("node", 20);
 tool("pnpm");
 
-// 1. MobileAI at MOBILE_REF. The token goes in a header for this one command only.
-const auth = env.MOBILE_GIT_TOKEN
-  ? ["-c", \`http.https://github.com/.extraHeader=Authorization: Basic \${btoa(\`x-access-token:\${env.MOBILE_GIT_TOKEN}\`)}\`]
-  : [];
-const head = existsSync(join(CHECKOUT, ".git"))
-  ? spawnSync("git", ["rev-parse", "HEAD"], { cwd: CHECKOUT, encoding: "utf8" }).stdout.trim()
-  : "";
-if (head !== REF) {
-  mkdirSync(CHECKOUT, { recursive: true });
-  if (!existsSync(join(CHECKOUT, ".git"))) run("git", ["init", "-q"], CHECKOUT);
-  run("git", [...auth, "fetch", "-q", "--depth", "1", REPO, REF], CHECKOUT);
-  run("git", ["checkout", "-q", "--force", "FETCH_HEAD"], CHECKOUT);
+// 1. The source.
+function source(): string {
+  if (existsSync(join(PLATFORM, "package.json"))) return PLATFORM;
+  tool("git");
+  const ref = env.MOBILE_REF || "main";
+  const stamp = join(CHECKOUT, ".ref");
+  if (!existsSync(stamp) || readFileSync(stamp, "utf8") !== ref) {
+    console.log(\`fetching the phone app (\${ref})\`);
+    rmSync(CHECKOUT, { recursive: true, force: true });
+    mkdirSync(CHECKOUT, { recursive: true });
+    run("git", ["init", "-q"], CHECKOUT);
+    run("git", ["remote", "add", "origin", REPOSITORY], CHECKOUT);
+    run("git", ["sparse-checkout", "set", "mobile"], CHECKOUT);
+    run("git", ["fetch", "-q", "--depth", "1", "--filter=blob:none", "origin", ref], CHECKOUT);
+    run("git", ["checkout", "-q", "FETCH_HEAD"], CHECKOUT);
+    if (!existsSync(join(CHECKOUT, "mobile/package.json"))) fail(\`\${REPOSITORY} has no mobile/ at \${ref}.\`);
+    writeFileSync(stamp, ref);
+  }
+  return join(CHECKOUT, "mobile");
 }
 
-// 2. This application's agent, then MobileAI's own build.
-rmSync(join(CHECKOUT, "agents", CODE), { recursive: true, force: true });
-cpSync(join(PROJECT, "mobile/agent"), join(CHECKOUT, "agents", CODE), { recursive: true });
-run("pnpm", ["install", "--frozen-lockfile"], CHECKOUT, { CI: "1" });
-run("pnpm", ["gen:agents"], CHECKOUT);
-run("pnpm", ["build"], CHECKOUT);
+// 2. The build, reused while nothing it was made from has changed.
+function fingerprint(...roots: string[]): string {
+  const hash = new Bun.CryptoHasher("sha256");
+  const visit = (dir: string, inner: string): void => {
+    for (const entry of readdirSync(dir, { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : 1))) {
+      if (entry.name === "node_modules" || entry.name === "dist") continue;
+      const name = \`\${inner}/\${entry.name}\`;
+      if (entry.isDirectory()) visit(join(dir, entry.name), name);
+      else if (entry.isFile()) hash.update(name).update("\\0").update(readFileSync(join(dir, entry.name)));
+    }
+  };
+  roots.forEach((root, i) => visit(root, String(i)));
+  return hash.digest("hex");
+}
 
-// 3. MobileAI's server, signed in through the application's own session (AUTH_MODE=appwithai).
-const api = spawn("pnpm", ["exec", "tsx", "services/agent-api/src/main.ts"], {
-  cwd: CHECKOUT,
+const from = source();
+const stamp = join(BUILD, ".built");
+const wanted = fingerprint(from, AGENT);
+if (!existsSync(stamp) || readFileSync(stamp, "utf8") !== wanted) {
+  console.log("building the phone app");
+  rmSync(BUILD, { recursive: true, force: true });
+  cpSync(from, BUILD, { recursive: true, filter: (file) => !/[\\\\/](node_modules|dist)$/.test(file) });
+  // This application's agent, and no other.
+  rmSync(join(BUILD, "agents"), { recursive: true, force: true });
+  cpSync(AGENT, join(BUILD, "agents", CODE), { recursive: true });
+  run("pnpm", ["install", "--frozen-lockfile"], BUILD, { CI: "1" });
+  run("pnpm", ["gen:agents"], BUILD);
+  run("pnpm", ["build"], BUILD);
+  writeFileSync(stamp, wanted);
+}
+
+// 3. The phone app's server, signed in through the application's own session.
+const api = spawn("node", ["--import", "tsx", "services/agent-api/src/main.ts"], {
+  cwd: BUILD,
   stdio: "inherit",
   env: {
-    ...process.env,
+    PATH: process.env.PATH,
+    HOME: process.env.HOME,
+    NODE_ENV: "production",
+    LOG_LEVEL: env.MOBILE_LOG_LEVEL || "info",
     PORT: String(API_PORT),
     AUTH_MODE: "appwithai",
     APPWITHAI_APP_URL: BACKEND,
@@ -24300,16 +24373,25 @@ const api = spawn("pnpm", ["exec", "tsx", "services/agent-api/src/main.ts"], {
     APPWITHAI_TENANT_ID: TENANT,
     MOBILE_BRIDGE_SECRET: MOBILE_SECRET,
     CHAT_BRIDGE_SECRET: CHAT_SECRET,
-    CORS_ALLOWED_ORIGINS: \`http://localhost:\${MOBILE_PORT}\`,
+    CORS_ALLOWED_ORIGINS: ORIGINS,
   },
 });
-const stop = () => { api.kill(); process.exit(0); };
+let stopping = false;
+const stop = () => { stopping = true; api.kill(); };
 process.on("SIGINT", stop);
 process.on("SIGTERM", stop);
-api.on("exit", (code) => { console.error(\`the phone app's server stopped (\${code}).\`); process.exit(1); });
+api.on("exit", (code) => {
+  if (!stopping) console.error(\`the phone app's server stopped (\${code}).\`);
+  process.exit(stopping ? 0 : 1);
+});
+for (let i = 0; ; i++) {
+  if (await fetch(\`\${API}/health\`).then((r) => r.ok, () => false)) break;
+  if (i === 60) { api.kill(); fail(\`the phone app's server did not answer on :\${API_PORT}.\`); }
+  await Bun.sleep(500);
+}
 
-// The phone app on one origin, as MobileAI's deploy/nginx routes it.
-const DIST = join(CHECKOUT, "apps/web/dist");
+// The phone app on one origin, as deploy/nginx routes it.
+const DIST = join(BUILD, "apps/web/dist");
 const AUTH = /^\\/api\\/auth\\/(sign-in\\/email|sign-out|get-session)$/;
 const ENV_JS = \`window.__LAP_ENV__ = Object.assign(window.__LAP_ENV__ || {}, \${JSON.stringify({
   AUTH_MODE: "appwithai", APPWITHAI_TENANT_ID: TENANT, APP_NAME, ENABLED_AGENTS: CODE, DEFAULT_AGENT: CODE,
@@ -24342,23 +24424,86 @@ Bun.serve({
         return new Response(ENV_JS, { headers: { "content-type": "text/javascript", "cache-control": "no-store" } });
       }
       if (AUTH.test(url.pathname)) return await proxy(request, BACKEND, url);
-      if (url.pathname.startsWith("/api/v1/")) return await proxy(request, \`http://127.0.0.1:\${API_PORT}\`, url);
+      if (url.pathname.startsWith("/api/v1/")) return await proxy(request, API, url);
       if (url.pathname.startsWith("/api/")) return new Response("Not found", { status: 404 });
       const file = Bun.file(join(DIST, normalize(url.pathname === "/" ? "/index.html" : url.pathname).replace(/^(\\.\\.[/\\\\])+/, "")));
       return new Response((await file.exists()) ? file : Bun.file(join(DIST, "index.html")), {
         headers: { "cache-control": "no-store" },
       });
     } catch (e) {
-      return new Response(\`The phone app could not reach the server: \${String(e)}\`, { status: 502 });
+      console.error(\`\${request.method} \${url.pathname} failed: \${String(e)}\`);
+      return new Response("The phone app could not reach the server.", { status: 502 });
     }
   },
 });
 console.log(\`\${APP_NAME} on a phone: http://localhost:\${MOBILE_PORT}  (application \${BACKEND})\`);
 `;
 
+// packages/generator/src/generators/tanstack-start-nestjs/vendor-mobile.ts
+init_memory_fs();
+init_node_path();
+var MOBILE_REPOSITORY = "https://github.com/businessappwithai/app-with-ai.git";
+var MARKER4 = "deploy/Dockerfile";
+var ROOT = new Set([
+  ".dockerignore",
+  ".npmrc",
+  "LICENSE",
+  "apps",
+  "deploy",
+  "infrastructure",
+  "package.json",
+  "packages",
+  "pnpm-lock.yaml",
+  "pnpm-workspace.yaml",
+  "scripts",
+  "services",
+  "tsconfig.base.json",
+  "tsconfig.json"
+]);
+var SCRIPTS = new Set(["scripts/gen-agent-packages.ts", "scripts/is-main.ts"]);
+var SKIP4 = /(^|\/)(node_modules|dist|build|\.git|\.gradle|testing|__tests__)(\/|$)|^apps\/android\/(jvm-test|typecheck)(\/|$)|\.(test|spec)\.tsx?$|^packages\/agent-core\/src\/agents\.generated\.ts$/;
+async function exists4(target) {
+  try {
+    await access(target);
+    return true;
+  } catch {
+    return false;
+  }
+}
+async function findMobileSource(templatesDir) {
+  const candidate = resolve(templatesDir, "../../../mobile");
+  return await exists4(join(candidate, MARKER4)) ? candidate : null;
+}
+async function copyTree4(source, destination, relative) {
+  let copied = 0;
+  for (const entry of await readdir(source, { withFileTypes: true })) {
+    const inner = relative === "" ? entry.name : `${relative}/${entry.name}`;
+    if (relative === "" && !ROOT.has(entry.name))
+      continue;
+    if (relative === "scripts" && !SCRIPTS.has(inner))
+      continue;
+    if (SKIP4.test(inner))
+      continue;
+    const from = join(source, entry.name);
+    const to = join(destination, entry.name);
+    if (entry.isDirectory())
+      copied += await copyTree4(from, to, inner);
+    else if (entry.isFile()) {
+      await mkdir(destination, { recursive: true });
+      await copyFile(from, to);
+      copied++;
+    }
+  }
+  return copied;
+}
+async function writeMobilePlatform(outputDir, source) {
+  const destination = join(outputDir, "mobile", "platform");
+  await rm(destination, { recursive: true, force: true });
+  return copyTree4(source, destination, "");
+}
+
 // packages/generator/src/generators/tanstack-start-nestjs/mobile.ts
-var MOBILE_REPO = "https://github.com/businessappwithai/MobileAI.git";
-var MOBILE_REF = "1c55a346e8718eeab751e876969eb4481703a6c1";
+var MOBILE_REF = "main";
 var MOBILE_PORT = 4090;
 var MOBILE_ORIGIN = `http://localhost:${MOBILE_PORT}`;
 var MOBILE_OVERLAY = "mobile/docker-compose.mobile.yml";
@@ -24386,6 +24531,8 @@ function displayName(projectName) {
 function phrase(name) {
   return name.replace(/_/g, " ").replace(/([a-z0-9])([A-Z])/g, "$1 $2").toLowerCase().trim();
 }
+var title2 = (name) => phrase(name).replace(/\b[a-z]/g, (c) => c.toUpperCase());
+var SUGGESTED_RECORDS = 12;
 function plural2(words) {
   if (/(s|x|z|ch|sh)$/.test(words))
     return `${words}es`;
@@ -24410,20 +24557,21 @@ function renderMobileAgent(model, projectName) {
   const withMachine = new Set(model.workflows.filter((w) => w.states.length > 0).map((w) => w.entity));
   const references = (e) => e.attributes.filter((a) => a.isForeignKey || /_id$/.test(a.name)).length;
   const ranked = model.entities.filter((e) => !e.parentEntity && e.attributes.length > 0).map((e, order) => ({ e, order, machine: withMachine.has(e.name), refs: references(e) })).sort((a, b) => Number(b.machine) - Number(a.machine) || b.refs - a.refs || a.order - b.order).map((r) => r.e);
-  const first = ranked[0] ? phrase(ranked[0].name) : undefined;
-  const second = ranked[1] && withMachine.has(ranked[1].name) ? phrase(ranked[1].name) : first;
+  const suggestedRecords = ranked.slice(0, SUGGESTED_RECORDS).map((e) => ({
+    name: title2(e.name),
+    plural: plural2(phrase(e.name)),
+    moves: withMachine.has(e.name)
+  }));
   const suggestions = [
     "What records can I see?",
-    ...first ? [`Show me ${plural2(first)}`] : [],
-    ...second ? [`Which ${plural2(second)} are waiting for me?`] : [],
     ...reporting ? ["Which reports can I see?"] : []
   ];
   const files = {};
   files["package.json"] = `${JSON.stringify({ name: `@lap-agents/${code}`, version: "1.0.0", private: true, type: "module" })}
 `;
   files["agent.yaml"] = [
-    `# Generated by appwithai --with-mobile from the ${name} model. Configuration only: no secret`,
-    "# goes here (MobileAI I-12). The application's address and the bridge secrets are the server's",
+    `# Generated by appwithai from the ${name} model. Configuration only: no secret goes here`,
+    "# (mobile/CLAUDE.md, I-12). The application's address and the bridge secrets are the server's",
     "# environment (mobile/docker-compose.mobile.yml, mobile/run-mobile.ts).",
     "package:",
     `  id: ${q(code)}`,
@@ -24436,6 +24584,11 @@ function renderMobileAgent(model, projectName) {
     `  greeting: ${q(`${name} here — ask me about your records${reporting ? " or reports" : ""}.`)}`,
     "  suggestions:",
     ...suggestions.map((s) => `    - ${q(s)}`),
+    ...suggestedRecords.length === 0 ? [] : [
+      "  # Record types worth asking about first; the phone offers those this person may read.",
+      "  suggested_records:",
+      ...suggestedRecords.map((r) => `    - { name: ${q(r.name)}, plural: ${q(r.plural)}, moves: ${r.moves} }`)
+    ],
     "",
     "model:",
     '  name: "qwen3-0.6b"',
@@ -24445,8 +24598,8 @@ function renderMobileAgent(model, projectName) {
     "rag:",
     '  profile: "business_application"',
     '  version: "1"',
-    "  retrieve_k: 8",
-    "  select_k: 3",
+    "  retrieve_k: 40",
+    "  select_k: 4",
     "  min_score: 0.35",
     "  max_chunk_tokens: 220",
     '  strategy: "local_first"',
@@ -24483,14 +24636,20 @@ function renderMobileAgent(model, projectName) {
   ].join(`
 `);
   files["policies/policy.yaml"] = [
-    "# Read-only (MobileAI ADR-0014 D1): no grant here lets the agent press an action button or",
-    "# change a record. Configuration only (I-12).",
+    "# Every tool here only reads. A record changes when the person saves a form or presses a button",
+    "# themselves (mobile/ADR 0017, 0018); the agent can do neither. Configuration only (I-12).",
     'version: "1"',
     "require_sources_for_business_facts: true",
     "min_confidence: 0.4",
     "min_evidence_score: 0.35",
     "business_fact_intents:",
-    ...["record_types", "record_describe", "record_search", "record_open", ...reporting ? ["report_lookup"] : []].map((i) => `  - ${q(i)}`),
+    ...[
+      "record_types",
+      "record_describe",
+      "record_search",
+      "record_open",
+      ...reporting ? ["report_lookup", "report_open"] : []
+    ].map((i) => `  - ${q(i)}`),
     "allowed_tools:",
     ...tools.map((t) => `  - ${q(t)}`),
     "grants:",
@@ -24509,17 +24668,17 @@ function renderMobileAgent(model, projectName) {
     "- **How things work** — what a record type holds, which buttons move a record and who may press",
     "  them. These come from the retrieved guide, quoted with its section.",
     "",
-    "Name record types and fields exactly as the application shows them. You can list the actions a",
-    "record offers; you cannot press one. Tell the person to press it in the application.",
+    "Name record types and fields exactly as the application shows them. You never change anything:",
+    "the person adds a record, edits it or presses its buttons on the record's card, and confirms.",
     "",
     "Style: brief. Give the record's identifier back so the person knows which record you mean.",
     ""
   ].join(`
 `);
-  const skills = renderSkills(model, { name: projectName });
+  const skills = renderSkills(model, { name: projectName, reader: "person" });
   const documents = [];
   for (const [file, content] of Object.entries(skills).sort(([a], [b]) => a.localeCompare(b))) {
-    const body = content.replace(/^---\n[\s\S]*?\n---\n+/, "").replace(/`open_record`/g, "`get_record`");
+    const body = content.replace(/^---\n[\s\S]*?\n---\n+/, "");
     const target = `rag/knowledge/${file}`;
     files[target] = body.endsWith(`
 `) ? body : `${body}
@@ -24549,6 +24708,7 @@ function backendOrigins(options) {
     MOBILE_ORIGIN
   ];
 }
+var ENV_HEADER = "# Written by the generator for the phone app (mobile/).";
 function mobileEnv(existing, options, secrets) {
   let text = existing;
   const lines = [];
@@ -24565,17 +24725,16 @@ function mobileEnv(existing, options, secrets) {
       lines.push(`# ${comment}`);
     lines.push(`${name}=${value}`);
   };
-  add("MOBILE_REF", MOBILE_REF, "The MobileAI commit the phone app is built from.");
-  add("MOBILE_GIT_TOKEN", "", "MobileAI is a private repository: a read-only GitHub token (contents: read) to fetch it. Never committed.");
   add("MOBILE_BRIDGE_SECRET", secrets.mobileBridge, "Signs the phone server's requests to the application (delegated sign-in).");
   add("CHAT_BRIDGE_SECRET", secrets.chatBridge);
   add("APPWITHAI_TENANT_ID", secrets.tenantId, "This deployment's tenant on the phone server.");
   add("MOBILE_PORT", String(MOBILE_PORT));
+  add("MOBILE_PUBLIC_ORIGIN", "", "The https:// address real phones open the app at. Empty: only this machine (see mobile/README.md).");
   add("MOBILE_BACKEND_CORS_ORIGIN", backendOrigins(options).join(","));
   add("MOBILE_REPORT_URL", options.chat ? "http://report:3000/report" : "http://report:3000");
   if (lines.length === 0)
     return text;
-  const header = text.includes("--with-mobile") ? "" : `# Written by the generator for the phone app (--with-mobile). .env is not committed.
+  const header = text.includes(ENV_HEADER) ? "" : `${ENV_HEADER} .env is not committed.
 `;
   return `${text}${text && !text.endsWith(`
 `) ? `
@@ -24609,29 +24768,28 @@ function mobileBackendEnv(existing, secrets) {
   }
   return text;
 }
-function renderMobileCompose(options, projectName) {
+var PUBLIC_ORIGIN = "${MOBILE_PUBLIC_ORIGIN:+,${MOBILE_PUBLIC_ORIGIN}}";
+function renderMobileCompose(options, projectName, vendored) {
   const code = mobileAgentCode(projectName);
   const build = (target) => [
     "    build:",
-    "      # MobileAI's own recipe, at the pinned commit; this project only supplies its agent.",
-    `      context: ${MOBILE_REPO}#\${MOBILE_REF:-${MOBILE_REF}}`,
+    "      # The phone app's own recipe; this project only supplies its agent.",
+    `      context: ${vendored ? "./mobile/platform" : `${MOBILE_REPOSITORY}#\${MOBILE_REF:-${MOBILE_REF}}:mobile`}`,
     "      dockerfile: deploy/Dockerfile",
     `      target: ${target}`,
     "      additional_contexts:",
     "        agent: ./mobile/agent",
     "      args:",
-    `        AGENT_CODE: ${code}`,
-    "      # The repository is private: BuildKit fetches it with this secret, which never reaches a layer.",
-    "      secrets:",
-    "        - GIT_AUTH_TOKEN"
+    `        AGENT_CODE: ${code}`
   ];
   return [
-    `# The phone app for ${displayName(projectName)} (appwithai --with-mobile).`,
+    `# The phone app for ${displayName(projectName)}.`,
     "#",
     "#   docker compose up --build        (.env's COMPOSE_FILE adds this file)",
     "#",
     `# Then open http://localhost:\${MOBILE_PORT:-${MOBILE_PORT}} on a phone, or add it to the home screen,`,
-    "# and sign in with your application e-mail and password. Set MOBILE_GIT_TOKEN in .env first.",
+    "# and sign in with your application e-mail and password. A real phone needs an https:// address:",
+    "# put it in .env as MOBILE_PUBLIC_ORIGIN.",
     "",
     "services:",
     "  mobile-api:",
@@ -24647,7 +24805,7 @@ function renderMobileCompose(options, projectName) {
     '      APPWITHAI_TENANT_ID: "${APPWITHAI_TENANT_ID:?APPWITHAI_TENANT_ID is required (the generator writes one into .env)}"',
     '      MOBILE_BRIDGE_SECRET: "${MOBILE_BRIDGE_SECRET:?MOBILE_BRIDGE_SECRET is required (the generator writes one into .env)}"',
     '      CHAT_BRIDGE_SECRET: "${CHAT_BRIDGE_SECRET:?CHAT_BRIDGE_SECRET is required (the generator writes one into .env)}"',
-    `      CORS_ALLOWED_ORIGINS: \${MOBILE_ORIGIN:-${MOBILE_ORIGIN}}`,
+    `      CORS_ALLOWED_ORIGINS: \${MOBILE_ORIGIN:-${MOBILE_ORIGIN}}${PUBLIC_ORIGIN}`,
     "    expose:",
     '      - "8787"',
     "    depends_on:",
@@ -24676,15 +24834,11 @@ function renderMobileCompose(options, projectName) {
     "    environment:",
     "      MOBILE_BRIDGE_SECRET: ${MOBILE_BRIDGE_SECRET:-}",
     "      CHAT_BRIDGE_SECRET: ${CHAT_BRIDGE_SECRET:-}",
-    `      CORS_ORIGIN: \${MOBILE_BACKEND_CORS_ORIGIN:-${backendOrigins(options).join(",")}}`,
+    `      CORS_ORIGIN: \${MOBILE_BACKEND_CORS_ORIGIN:-${backendOrigins(options).join(",")}}${PUBLIC_ORIGIN}`,
     "",
     "  report:",
     "    environment:",
     "      CHAT_BRIDGE_SECRET: ${CHAT_BRIDGE_SECRET:-}",
-    "",
-    "secrets:",
-    "  GIT_AUTH_TOKEN:",
-    "    environment: MOBILE_GIT_TOKEN",
     ""
   ].join(`
 `);
@@ -24705,30 +24859,32 @@ function renderAndroidConfig(projectName, tenantId) {
   }, null, 2)}
 `;
 }
-function renderMobileReadme(options, projectName) {
+function renderMobileReadme(options, projectName, vendored) {
   const name = displayName(projectName);
   return `# ${name} on a phone
 
-This application came with a phone app (\`appwithai generate --with-mobile\`). It is MobileAI's
-device app with an agent made from this model (\`agent/\`): ask it about your records and reports in
-plain words, and it answers with cards drawn from the application's own Application Dictionary.
+This application comes with a phone app. Ask it about your records and reports in plain words and it
+answers with cards drawn from the application's own Application Dictionary; from a card you can edit
+the record, add a new one, or press the buttons that move it on.
 
-**It sees what you see.** You sign in on the phone with your ${name} e-mail and password. The phone's
-server reads the application${options.chat ? "" : " and its reporting platform"} *as you*, so every
-record, field and report it shows is one the application's access controls already let you see. It
-lists the buttons you may press on a record but never presses one: changes are made in the application.
+**It sees and does what you may, and nothing more.** You sign in with your ${name} e-mail and
+password. The phone's server calls the application *as you*: its access controls, required fields,
+rules, workflows and locks apply exactly as they do in the browser, and a refusal is shown in the
+application's own words. Only you can change something, by saving a form or confirming a button; the
+assistant that answers questions cannot. Records are not deleted from the phone.
 
 ## Run it locally
 
-With the application running on :${options.backendPort} (and Node 20+ and pnpm installed):
+\`./start.sh\` starts it with the application, on ${MOBILE_ORIGIN}. It needs Node 20 or later and pnpm;
+without them the application starts and the phone app is left out, and the script says so. The first
+start builds it, which takes a few minutes; later ones reuse the build until something changes.
 
-\`\`\`bash
-bun mobile/run-mobile.ts
-\`\`\`
+- \`MOBILE=off ./start.sh\` starts the application alone.
+- \`bun mobile/run-mobile.ts\` runs the phone app alone, beside an application already running.
+- The log is \`.mobile.log\`.
 
-It fetches MobileAI at \`MOBILE_REF\` into \`mobile/.checkout\` (git-ignored), adds this agent, builds
-it, and serves the phone app on ${MOBILE_ORIGIN}. Restart the backend once after generating so it
-reads the secrets the generator wrote into \`backend/.env\`.
+Reports appear when the reporting platform is running: set \`MOBILE_LOCAL_REPORT_URL\` in \`.env\` to
+its address and give it this project's \`CHAT_BRIDGE_SECRET\`. Under Docker both are already set.
 
 ## Run it with Docker
 
@@ -24739,32 +24895,40 @@ docker compose up --build
 \`.env\`'s \`COMPOSE_FILE\` already adds \`mobile/docker-compose.mobile.yml\`: the \`mobile\` service
 on port \`MOBILE_PORT\` (${MOBILE_PORT}) and its server, \`mobile-api\`.
 
-## The token
+## On a real phone
 
-MobileAI is a private repository. Put a read-only GitHub token (fine-grained, *Contents: read* on
-businessappwithai/MobileAI) in \`.env\` as \`MOBILE_GIT_TOKEN\`. It is used only to fetch the code — as a
-BuildKit secret under compose, as a request header by the launcher — and is never written into an
-image, a layer or \`mobile/.checkout/.git/config\`.
+Serve port ${MOBILE_PORT} over **https** (a reverse proxy or a tunnel), put that address in \`.env\` as
+\`MOBILE_PUBLIC_ORIGIN\`, restart, and open it on the phone. Plain http on a network address does not
+work: the app seals what it keeps on the phone with a key from the browser's cryptography, which
+browsers offer only on https and on localhost.
 
 ## Android
 
-\`android/agent-config.json\` is the shell's \`LAP_AGENT_CONFIG\`. Replace \`AGENT_API_URL\` with the
-address the phone app is served on, then build the APK from a MobileAI checkout where the Android SDK
-is installed (\`apps/android/README.md\`). The APK has not been built or tried on a device from here.
+\`android/agent-config.json\` is the Android shell's \`LAP_AGENT_CONFIG\`. Replace \`AGENT_API_URL\` with
+the https address above, then build the shell where the Android SDK is installed
+(${vendored ? "`platform/apps/android/README.md`" : "`mobile/apps/android/README.md` in the app-with-ai repository"}). The generator neither builds nor tests an APK.
 
-## What is in .env
+## What is here
+
+| Path | What it is |
+|---|---|
+| \`agent/\` | The agent made from this model: its name, suggestions, tools and knowledge pages |
+${vendored ? "| `platform/` | The phone app's source, as the generator that wrote this project has it |\n" : ""}| \`run-mobile.ts\` | The local launcher |
+| \`docker-compose.mobile.yml\` | The Docker services |
+
+Generating the application again replaces ${vendored ? "`agent/` and `platform/`" : "`agent/`"}. It never replaces a value in \`.env\`:
 
 | Name | What it is |
 |---|---|
-| \`MOBILE_REF\` | The MobileAI commit to build. Move it deliberately |
-| \`MOBILE_GIT_TOKEN\` | Read-only token for the private repository (empty until you set it) |
-| \`MOBILE_BRIDGE_SECRET\` | Signs the phone server's delegated requests to the application; the backend holds the same |
-| \`CHAT_BRIDGE_SECRET\` | The same for the reporting platform (and the chat assistant, when it is on) |
+| \`MOBILE_BRIDGE_SECRET\` | Signs the phone server's requests to the application; the backend holds the same |
+| \`CHAT_BRIDGE_SECRET\` | The same for the reporting platform${options.chat ? " and the chat assistant" : ""} |
 | \`APPWITHAI_TENANT_ID\` | This deployment's tenant on the phone server |
-| \`MOBILE_BACKEND_CORS_ORIGIN\` | The origins the application trusts for a sign-in, the phone's included |
-`;
+| \`MOBILE_PORT\` | The port the phone app is served on |
+| \`MOBILE_PUBLIC_ORIGIN\` | The https address real phones use |
+| \`MOBILE_BACKEND_CORS_ORIGIN\` | The origins the application trusts for a sign-in under Docker |
+${vendored ? "" : "| `MOBILE_REF` | Optional: the app-with-ai branch or commit to fetch the phone app at (`main`) |\n"}`;
 }
-async function exists4(target) {
+async function exists5(target) {
   try {
     await access(target);
     return true;
@@ -24772,14 +24936,16 @@ async function exists4(target) {
     return false;
   }
 }
-async function writeMobile(outputDir, model, options) {
+async function writeMobile(outputDir, model, options, source) {
   const root = join(outputDir, "mobile");
-  const agentDir = join(root, "agent");
-  await rm(agentDir, { recursive: true, force: true });
+  await rm(join(root, "agent"), { recursive: true, force: true });
+  await rm(join(root, "platform"), { recursive: true, force: true });
+  const vendored = source !== null;
+  const copied = source === null ? 0 : await writeMobilePlatform(outputDir, source);
   const envPath = join(outputDir, ".env");
-  const current = await exists4(envPath) ? await readFile(envPath, "utf8") : "";
+  const current = await exists5(envPath) ? await readFile(envPath, "utf8") : "";
   const backendEnv = join(outputDir, "backend", ".env");
-  const backendText = await exists4(backendEnv) ? await readFile(backendEnv, "utf8") : null;
+  const backendText = await exists5(backendEnv) ? await readFile(backendEnv, "utf8") : null;
   const either = (name) => envValue3(current, name) || (backendText === null ? "" : envValue3(backendText, name) ?? "");
   const secrets = {
     mobileBridge: either("MOBILE_BRIDGE_SECRET") || newSecret(),
@@ -24798,26 +24964,16 @@ async function writeMobile(outputDir, model, options) {
   for (const [file, content] of Object.entries(renderMobileAgent(model, options.projectName))) {
     files[`agent/${file}`] = content;
   }
-  files["docker-compose.mobile.yml"] = renderMobileCompose(options, options.projectName);
+  files["docker-compose.mobile.yml"] = renderMobileCompose(options, options.projectName, vendored);
   files["run-mobile.ts"] = RUN_MOBILE_SOURCE;
   files["android/agent-config.json"] = renderAndroidConfig(options.projectName, secrets.tenantId);
-  files["README.md"] = renderMobileReadme(options, options.projectName);
+  files["README.md"] = renderMobileReadme(options, options.projectName, vendored);
   for (const [file, content] of Object.entries(files)) {
     const target = join(root, file);
     await mkdir(dirname(target), { recursive: true });
     await writeFile(target, content);
   }
-  const gitignore = join(outputDir, ".gitignore");
-  const ignored = await exists4(gitignore) ? await readFile(gitignore, "utf8") : "";
-  if (!/^mobile\/\.checkout\/?$/m.test(ignored)) {
-    await writeFile(gitignore, `${ignored}${ignored && !ignored.endsWith(`
-`) ? `
-` : ""}
-# The MobileAI checkout run-mobile.ts builds (--with-mobile).
-mobile/.checkout/
-`);
-  }
-  return { files: Object.keys(files).length };
+  return { files: Object.keys(files).length + copied };
 }
 
 // packages/generator/src/rules/model-logic.ts
@@ -26992,6 +27148,7 @@ function parseModel(sources) {
 }
 
 // packages/generator/src/pipeline/generate-application.ts
+var hasMobile = (settings) => settings.mobile !== false && !settings.skipBackend;
 function buildGeneratorOptions(model, settings) {
   const stackOption = settings.stackOption ?? GENERATION_DEFAULTS.stackOption;
   const port = settings.port ?? GENERATION_DEFAULTS.port;
@@ -27022,6 +27179,7 @@ function buildGeneratorOptions(model, settings) {
     skipBackend: !!settings.skipBackend,
     skipTests: !!settings.skipTests,
     chat: !!settings.chat,
+    mobile: hasMobile(settings),
     headless: !!settings.headless || !!settings.chat,
     vendorReporting: settings.vendorReporting !== false,
     skipCliScaffold: settings.skipCliScaffold ?? GENERATION_DEFAULTS.skipCliScaffold,
@@ -27120,14 +27278,14 @@ async function generateApplication(options) {
     await writeModelSource(options.outputDir, options.sources, log);
     await writeManual(options.outputDir, model, options, log);
     await writeSkills(options.outputDir, model, options, log);
-    if (options.mobile) {
+    if (hasMobile(options)) {
       const port = options.port ?? GENERATION_DEFAULTS.port;
       const { files } = await writeMobile(options.outputDir, model, {
         projectName: options.projectName,
         backendPort: port,
         frontendPort: options.frontendPort ?? port + 1,
         chat: !!options.chat
-      });
+      }, await findMobileSource(await generator.findTemplatesDir()));
       log.event("pipeline.mobile.written", { files });
     }
     await writeRuleModel(options.outputDir, model, log);
@@ -31778,6 +31936,7 @@ async function generateFullStack(options) {
     databaseType: "postgresql",
     port: DEFAULT_BACKEND_PORT,
     frontendPort: DEFAULT_FRONTEND_PORT,
+    mobile: !withOverlay,
     manifest: {
       input: ["model.eml.mmd"],
       packageManager: withOverlay ? "npm" : "bun"

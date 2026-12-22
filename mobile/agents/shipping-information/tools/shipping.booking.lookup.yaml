@@ -1,0 +1,11 @@
+id: shipping.booking.lookup
+version: "1"
+service: shipping
+operation: get_booking
+permission: shipping:read
+freshness:
+  max_age: 1m
+input:
+  bookingNo:
+    type: string
+    pattern: "^[A-Z0-9-]{5,20}$"

@@ -1,0 +1,12 @@
+version: "1"
+require_sources_for_business_facts: true
+min_confidence: 0.5
+min_evidence_score: 0.35
+business_fact_intents:
+  - container_status
+  - yard_position
+  - gate_appointment
+allowed_tools:
+  - shipping.container.lookup
+grants:
+  - shipping:read

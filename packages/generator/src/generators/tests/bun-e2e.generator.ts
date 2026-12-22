@@ -114,6 +114,8 @@ export interface BunE2ETestGeneratorOptions {
    * pack. Without a reporting pack there is no platform to ask, so the suite is not written.
    */
   headless?: boolean;
+  /** Generated with the phone app: suite 32 signs in as its server does. */
+  mobile?: boolean;
   /** The administrator address the bootstrap creates. */
   adminEmail?: string;
 }
@@ -219,6 +221,9 @@ const HEADLESS_SUITES = ["30-reporting-mcp.test.ts"];
 
 /** Written with `--with-headless` (which `--with-chat` implies): the application's own MCP server. */
 const APP_MCP_SUITES = ["31-app-mcp.test.ts"];
+
+/** Written with the phone app: its server's delegated sign-in, held to each person's own. */
+const MOBILE_SUITES = ["32-mobile-delegate.test.ts"];
 
 /** Root-level files. */
 const ROOT_FILES = [
@@ -741,6 +746,14 @@ export class BunE2ETestGenerator extends BaseGenerator {
     for (const file of APP_MCP_SUITES) {
       const target = path.join(testsDir, "suites", file);
       if (this.options.headless === true) {
+        await fs.writeFile(target, await this.renderTemplate(`suites/${file}.hbs`, context));
+      } else {
+        await fs.rm(target, { force: true });
+      }
+    }
+    for (const file of MOBILE_SUITES) {
+      const target = path.join(testsDir, "suites", file);
+      if (this.options.mobile === true) {
         await fs.writeFile(target, await this.renderTemplate(`suites/${file}.hbs`, context));
       } else {
         await fs.rm(target, { force: true });

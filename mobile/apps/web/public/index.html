@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+<meta name="theme-color" content="#111214" media="(prefers-color-scheme: dark)" />
+<meta name="color-scheme" content="light dark" />
+<title>Local AI Agent</title>
+<link rel="manifest" href="./manifest.webmanifest" />
+<link rel="icon" href="./icon.svg" type="image/svg+xml" />
+<link rel="stylesheet" href="./styles.css" />
+<script src="./env.js"></script>
+<script>
+  // Device configuration. The Android shell (or a test harness) injects this BEFORE the bundle
+  // loads, so these are defaults only — never an overwrite. Secrets never appear here (I-12).
+  window.__LAP_ENV__ = window.__LAP_ENV__ || {
+    AGENT_API_URL: location.origin.replace(/:\d+$/, ":8787"),
+    ELECTRIC_URL: "http://localhost:5133",
+    DATABASE_URL: "postgres://localhost:5432/agent",
+    LLM_RUNTIME: "heuristic",
+    EMBEDDING_MODEL: "hashing-384-v1",
+    EMBEDDING_DIM: "384",
+    CONTEXT_TOKEN_BUDGET: "1800",
+    LOG_LEVEL: "warn",
+  };
+</script>
+</head>
+<body>
+<div id="app" class="app">
+  <div class="boot" id="boot">
+    <div class="boot__logo" aria-hidden="true">◈</div>
+    <h1 class="boot__title">Local AI Agent</h1>
+    <p class="boot__status" id="boot-status">Starting…</p>
+    <div class="boot__bar"><span></span></div>
+  </div>
+</div>
+<script type="module" src="./app.js"></script>
+</body>
+</html>

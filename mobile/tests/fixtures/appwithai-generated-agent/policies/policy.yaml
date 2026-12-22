@@ -1,0 +1,27 @@
+# Every tool here only reads. A record changes when the person saves a form or presses a button
+# themselves (mobile/ADR 0017, 0018); the agent can do neither. Configuration only (I-12).
+version: "1"
+require_sources_for_business_facts: true
+min_confidence: 0.4
+min_evidence_score: 0.35
+business_fact_intents:
+  - "record_types"
+  - "record_describe"
+  - "record_search"
+  - "record_open"
+  - "report_lookup"
+  - "report_open"
+allowed_tools:
+  - "appwithai.entities.list"
+  - "appwithai.dictionary.describe"
+  - "appwithai.record.search"
+  - "appwithai.record.get"
+  - "appwithai.record.actions"
+  - "reporting.search"
+  - "reporting.report.run"
+  - "reporting.chart.data"
+  - "reporting.dashboard.get"
+grants:
+  - "appwithai:read"
+  - "appwithai:write"
+  - "reporting:read"

@@ -37,6 +37,8 @@ coverage/
 !scripts/e2e-rules-workflows/specs/*.spec.ts
 # The generated-application validation suite (scripts/e2e-generated-app).
 !scripts/e2e-generated-app/specs/*.spec.ts
+# The mobile platform's unit and integration tests, dropped by the same blanket.
+!mobile/**/*.test.ts
 
 # Generated projects runtime artifacts
 packages/web/generated-projects/
@@ -148,6 +150,11 @@ website/html/assets/vendor/
 # opposite of what the rule above it is for.
 !packages/generator/src/generators/wasm/runtime-assets.generated.ts
 !packages/generator/src/generators/wasm/overlay-assets.generated.ts
+# mobile/ commits its two generated bundles and its QA evidence; its own gates hold the
+# bundles to their sources (`pnpm gen:migrations`, `pnpm gen:agents`).
+!mobile/packages/local-store/src/migrations.generated.ts
+!mobile/packages/agent-core/src/agents.generated.ts
+!mobile/.gstack/
 
 # Written by the audit-ledger test when it stubs the Nest decorators.
 packages/generator/templates/wasm-overlay/backend/src/modules/audit/__stub.ts

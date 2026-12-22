@@ -1,0 +1,85 @@
+# Quote
+
+A priced, versioned offer to an account for one opportunity. A quote is what gets approved and sent.
+
+## Finding one
+A Quote is known by **Name**. Ask to find Quote and give that value, then open the match.
+
+## The form
+Opened in the **Quote** window, on the **Quote** tab.
+
+### Quote — Which quote this is, the deal and account it prices, where it stands, and how long it is valid.
+- **Quote Number**, Text, unique — The reference the customer will quote back at you. Unique.
+- **Version Number**, Whole number, required — Which revision this is. A new version is raised rather than an old one edited.
+- **Name**, Text, required — A short title for this quote, so several versions can be told apart.
+- **Opportunity**, Lookup, required, points at Opportunity — The deal this quote prices.
+- **Account**, Lookup, required, points at Account — The company the quote is addressed to.
+- **Owner**, Lookup, required, points at another record (see Related records) — The user who raised this quote.
+- **Valid Until**, Date — The day this offer expires.
+
+### Totals — What the customer is asked to pay — the lines' subtotal, the discount, tax, and the grand total.
+- **Subtotal**, Amount, required — The line items added up, before discount and tax.
+- **Discount Percent**, Amount — A discount across the whole quote. Past the approval threshold it needs a manager.
+- **Discount Amount**, Amount — The discount in money, where it was agreed as an amount rather than a percentage.
+- **Tax Amount**, Amount — Tax on the discounted subtotal.
+- **Grand Total**, Amount, required — What the customer will actually pay. Calculated — do not type into it.
+
+### Approval — Who signed off a discount beyond a rep's authority, when, and on what grounds.
+- **Approved By Id**, Lookup, points at User — The manager who approved this quote's discount. Empty until one does.
+- **Approved At**, Date and time — When approval was given.
+- **Approval Notes**, Long text — What the approver said — the conditions, or why they refused.
+
+### Progress — When this quote reached each status, stamped by the application as the record moves; the status itself is shown in the header.
+- **Rejected At**, Date and time — When this quote moved to rejected. Stamped by the application when the move is made; nobody types it.
+- **Draft At**, Date and time — When this quote moved to draft. Stamped by the application when the move is made; nobody types it.
+- **Presented At**, Date and time — When this quote moved to presented. Stamped by the application when the move is made; nobody types it.
+- **Expired At**, Date and time — When this quote moved to expired. Stamped by the application when the move is made; nobody types it.
+- **Accepted At**, Date and time — When this quote moved to accepted. Stamped by the application when the move is made; nobody types it.
+
+### Other — Fields the model did not place in a section.
+- **Status**, Choice, required, one of Draft, In review, Approved, Rejected, Presented, Accepted, Expired — Where this quote is — draft, waiting for approval, sent, accepted, rejected.
+
+## Related records
+- Belongs to one Account.
+- Belongs to one Opportunity.
+- Has many Quote Line Item records.
+- Has many Contract records.
+- Belongs to one User.
+
+## How to move a Quote on: its buttons
+A Quote starts at Draft and is final at Accepted or Expired. Open the record and press one of its buttons; you see the ones you may press.
+
+- **In review** (submit for approval): moves it from Draft to In review. Pressed by Account Executive, Sales Rep.
+- **Approved** (approve): moves it from In review to Approved. Pressed by Sales Manager.
+- **Rejected** (reject): moves it from In review to Rejected. Pressed by Sales Manager.
+- **Draft** (revise): moves it from Rejected to Draft. Pressed by Account Executive, Sales Rep.
+- **Presented** (present): moves it from Approved to Presented. Pressed by Account Executive, Sales Rep.
+- **Expired** (lapse): moves it from Approved to Expired. Pressed by Sales Ops.
+- **Accepted** (accept): moves it from Presented to Accepted. Pressed by Account Executive, Sales Rep.
+- **Draft** (renegotiate): moves it from Presented to Draft. Pressed by Account Executive, Sales Rep.
+- **Expired** (lapse): moves it from Presented to Expired. Pressed by Sales Ops.
+- **Draft** (reopen): moves it from Accepted to Draft. Pressed by Sales Manager.
+- **Draft** (reopen): moves it from Expired to Draft. Pressed by Sales Manager.
+
+## What can refuse a change
+- Rule Quote Discount Approval, on beforeUpdate (UPDATE).
+When a change is refused, the application says why.
+
+## Who may read it
+Account Executive, Sales Manager, Sales Ops, Sales Rep, and the Administrator. Other people do not see it at all.
+
+## Reports and charts about it
+On the reporting platform. Ask for one by its name.
+- Report: Quotes presented and not answered
+- Report: Quotes waiting on an approver
+- Report: Discount exposure by tier
+- Report: Quotes by status
+- Report: Quote lifecycle
+- Report: Total subtotal by status
+- Report: Quotes — register
+- Report: Quote lifecycle — QuoteApproval
+- Report: Quotes — measures
+- Report: Quotes per account
+- Report: Quotes per opportunity
+- Report: Quote Line Items per quote
+- …and 10 more; search by name.

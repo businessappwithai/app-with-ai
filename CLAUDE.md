@@ -350,8 +350,8 @@ One remains, and it is not ours to fix here:
 
 ### What CI runs, and what each job is there to catch
 
-`.github/workflows/ci.yml` runs four jobs on every pull request. Only the first
-is reproducible from a plain `bun run` — the other three generate an application
+`.github/workflows/ci.yml` runs these jobs on every pull request. The first
+is reproducible from a plain `bun run`, and the phone app's from `pnpm qa` in `mobile/`; the others generate an application
 and then use it, which is the whole point: type-checking *this* repository says
 nothing about whether a generated one compiles.
 
@@ -360,7 +360,8 @@ nothing about whether a generated one compiles.
 | **Type-check and unit tests** | `bun check` on the root and on `common/language/**`, `bun lint`, `bun fmt --check` on what changed, the five `--check` artifact comparisons, `test:language-tools` and `test:llmtext` |
 | **Generate a browser application and run its backend** | Generates the stack twice (with and without the overlay) and diffs; asserts the overlay's exact footprint; asserts **no `bun`/`bunx` survives** in any generated `package.json`; migrates and seeds on WebAssembly Postgres with no Postgres on the runner |
 | **Drive the browser stack in Chromium** | The only job that *opens* the result — Service Worker, Node-API shim, worker host |
-| **Generate an application and build it** | Builds the generated backend **and** frontend, type-checks the generated `tests/`, then runs that suite against real Postgres (pgvector) with `node run.ts --no-server` |
+| **The phone app's own checks** | `mobile/`'s gates on Node 20 and pnpm: layering, types, Kotlin, Robolectric, unit, integration, evals and its browser suite. GitHub never runs a workflow nested under `mobile/`, so this is the copy that does; keep the two in step |
+| **Generate an application and build it** | Builds the generated backend **and** frontend, builds the phone app and signs in through it, type-checks the generated `tests/`, then runs that suite against real Postgres (pgvector) with `node run.ts --no-server` |
 
 Two details of the last job worth copying locally when reproducing a failure: it
 generates from `common/language/examples/drug-discovery.eml.mmd` with `--records-per-entity 25`,
@@ -1236,44 +1237,46 @@ Held by `openbot-app/__tests__/` (the base-path rule, the scope lists, the patch
 `src/openbot/__tests__/api.test.ts`, `src/server/__tests__/openbot-page.test.ts` and `mcp-only.test.ts` (which
 reads `openbot-app/appwithai/` too), and `e2e/client.e2e.ts` (offline) plus the live `e2e/generated*.e2e.ts`.
 
-### The mobile app's side of a generated application — `--with-mobile`
+### The mobile app's side of a generated application — on by default, `--no-mobile` to leave it out
 
-`appwithai generate … --with-mobile` (`GenerationSettings.mobile`; off by default, and off leaves the output
-unchanged) gives the application a phone app: MobileAI (`businessappwithai/MobileAI`, private), which signs the
-person in with **this application's own session** (its `AUTH_MODE=appwithai`, ADR-0015 there) and reads the
-application and its reporting platform **as that person** — the Application Dictionary for names, labels and
-lifecycle buttons, and the application's own access guards for what they may see. No MobileAI source lives here;
-`generators/tanstack-start-nestjs/mobile.ts` writes configuration only:
+Every application the `appwithai` CLI or `/api/generate` writes comes with its phone app
+(`GenerationSettings.mobile`, default true; `--with-mobile` is still accepted). **`mobile/` in this repository
+is its one source** — the separate MobileAI repository is not read — and it is built with Node and pnpm, never
+Bun: read `mobile/CLAUDE.md` before changing anything in it. The person signs in with the **application's own
+session** (`AUTH_MODE=appwithai`, its ADR-0015) and everything is read and written **as that person**, so the
+application's own access guards decide. The browser (WASM) stack never has one: a tab has no server for it.
 
-| Written | What it does |
+| Written by `generators/tanstack-start-nestjs/{vendor-mobile,mobile,mobile-launcher}.ts` | What it does |
 |---|---|
-| `mobile/agent/` | An agent package derived from the model: `agent.yaml` (name, greeting, suggestions ranked lifecycle-first, the AppWithAI tools, `appwithai:read` and `reporting:read` when there are reports), policy, prompt, and one knowledge page per entity from `renderSkills` |
-| `mobile/docker-compose.mobile.yml` | Builds MobileAI's own `deploy/Dockerfile` (`api`, `web`) from the git context at `MOBILE_REF`, with `mobile/agent` as a build context and `MOBILE_GIT_TOKEN` as the BuildKit secret `GIT_AUTH_TOKEN`; serves on `${MOBILE_PORT:-4090}` |
-| `mobile/run-mobile.ts` | The local launcher (below) |
-| `mobile/android/agent-config.json`, `mobile/README.md` | `LAP_AGENT_CONFIG` for the Android shell; how to build an APK elsewhere |
-| `.env` | The overlay appended to `COMPOSE_FILE` (after chat's), `MOBILE_REF`, an empty `MOBILE_GIT_TOKEN`, `MOBILE_BRIDGE_SECRET`, `CHAT_BRIDGE_SECRET`, `APPWITHAI_TENANT_ID`, `MOBILE_PORT` |
-| `backend/.env` | `http://localhost:4090` in `CORS_ORIGIN` and the same two secrets — filled in place when the template left the line empty |
+| `mobile/platform/` | The phone app's source, without its tests, ADRs, QA evidence or dependencies. Where there is nothing to copy (the zip built in a browser), the launcher and the image fetch `mobile/` from this public repository at `MOBILE_REF` (default `main`) |
+| `mobile/agent/` | An agent package derived from the model: tools, permissions, record types ranked lifecycle-first, and one knowledge page per entity from `renderSkills(…, { reader: "person" })` — labels and buttons, no column codes |
+| `mobile/run-mobile.ts` | The local launcher `./start.sh` runs: builds in the git-ignored `mobile/.build`, rebuilds only when the source or the agent changed, serves :4090 with its server on :4091 |
+| `mobile/docker-compose.mobile.yml`, `mobile/android/agent-config.json`, `mobile/README.md` | The compose services, the Android shell's config, how to reach it from a real phone |
+| `.env`, `backend/.env` | `MOBILE_BRIDGE_SECRET`, `CHAT_BRIDGE_SECRET`, `APPWITHAI_TENANT_ID`, `MOBILE_PORT`, and the phone's origin in `CORS_ORIGIN` |
+
+What it can do: search and open records, press lifecycle buttons, add and edit records (references chosen from a
+searched list), and open reports, charts and dashboards. Nothing is deleted from the phone.
 
 Things to keep true:
 
-- **Secrets are never replaced** and the two files always agree: an existing value in `.env`, else in
-  `backend/.env`, else a new one. A second run changes nothing.
-- **`MOBILE_REF` is a commit, moved deliberately, with the fixture.** `__tests__/fixtures/mobile-agent/` is the
-  package generated from `crm.eml.mmd`; MobileAI keeps a byte copy in `tests/fixtures/appwithai-generated-agent/`
-  and loads it through its own package loader (`generatedPackage.test.ts`), so a field or tool id one side renames
-  fails the other. Change the generator's output → regenerate the fixture here, copy it there.
+- **Only the person writes.** A write goes through `/api/v1/data/update` after a tap and a confirmation; those
+  operations are marked `writes: true` and no tool call can reach them (`mobile/ADR/0018`). What `/me/permissions`
+  says decides only what is *offered*: the application judges every write.
+- **Secrets are never replaced** and the two files always agree; a second run changes nothing.
+- **A phone app that cannot start never takes the application down.** `start.sh` says why (no Node 20+, no pnpm,
+  a port in use) and leaves the rest running; `MOBILE=off` skips it.
+- **A real phone needs `MOBILE_PUBLIC_ORIGIN`, an `https://` address.** The device key uses Web Crypto, which a
+  browser withholds from plain HTTP on anything but localhost.
+- **One fixture holds the two halves together:** `mobile/tests/fixtures/appwithai-generated-agent/` is the package
+  generated from `crm.eml.mmd`. `__tests__/mobile.test.ts` compares the generator's output with it and
+  `mobile/packages/agent-core/src/generatedPackage.test.ts` loads it through the phone's own loader. Change
+  what `mobile.ts` or `skills.ts` writes and regenerate the fixture in the same commit.
 - **The pipeline imports only `node:fs/promises`, `node:path` and Web Crypto** for this, because the browser bundle
-  reaches the pipeline. That also means **`build:fullstack-browser` is stale after any change here**.
-- **The token never gets a value and never reaches a layer or `.git/config`**: compose reads it from the
-  environment as a secret; the launcher passes it as a one-command `http.extraHeader`.
+  reaches it; `build:fullstack-browser` is stale after any change here.
 
-**Run it locally** (see "Run locally" above): the application's backend on :4001, then `bun mobile/run-mobile.ts`
-from the project. It fetches MobileAI at `MOBILE_REF` into `mobile/.checkout` (git-ignored), adds the agent, runs
-MobileAI's own `pnpm install --frozen-lockfile`, `gen:agents` and `build` — **Node 20+ and pnpm, inside that
-checkout only**; this repository's toolchain stays Bun — then starts its agent server and serves the phone app on
-http://localhost:4090, routing `/api/auth/*` to the backend and `/api/v1/*` to the agent server. Verified against
-the hospital model: sign-in, suggestions, live admissions as cards. Not verified here: the Docker build (BuildKit's
-git-context secret), an APK, and the Android shell's cookie sign-in. Held by `__tests__/mobile.test.ts`.
+Held by `__tests__/{mobile,vendor-mobile}.test.ts`, generated suite `32-mobile-delegate` (needs
+`MOBILE_BRIDGE_SECRET`; written only with the phone app), CI's *The phone app's own checks* job, and the phone
+build and sign-in in *Generate an application and build it*.
 
 ### Project wizard flow
 
@@ -2333,7 +2336,7 @@ than committed: `bun run vendor:pglite` and `bun run build:stack-templates`.
 | `scripts/e2e-rules-workflows/run.ts` | The editors' E2E runner — boots a generated app with a clean environment |
 | `.../frontend/src/routes/api/$.ts.hbs` | ⭐ `Route` **and** `APIRoute`, two calls, neither an alias |
 | `tests/test-data/dance-studio-workflows.eml.mmd` | The model carrying all 25 behaviour constructs |
-| `.github/workflows/ci.yml` | ⭐ The four jobs that gate a PR |
+| `.github/workflows/ci.yml` | ⭐ The jobs that gate a PR |
 | `packages/web/src/lib/project-access.ts` | ⭐ Project authorization |
 | `packages/web/src/lib/require-user.ts` | ⭐ The same shape, for routes that are not about one project |
 | `packages/web/vite.config.ts` | Vite config, root-.env loading, start-api-routes shim |

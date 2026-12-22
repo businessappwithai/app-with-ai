@@ -1,0 +1,10 @@
+id: shipping.vessel.schedule
+version: "1"
+service: shipping
+operation: get_vessel
+permission: shipping:read
+freshness:
+  max_age: 5m
+input:
+  vesselName:
+    type: string
