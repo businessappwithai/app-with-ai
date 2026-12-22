@@ -17,7 +17,9 @@ function Fig({ img, w, h, title }) {
       <a href={src} title="Open the full picture">
         <img src={src} width={w} height={h} alt={title} />
       </a>
-      <figcaption>{title}</figcaption>
+      <figcaption>
+        {title} <span className="sc-zoom">· select the picture to see it full size</span>
+      </figcaption>
     </figure>
   );
 }
@@ -43,6 +45,21 @@ function Contents({ page }) {
         </div>
       ))}
     </>
+  );
+}
+
+// The top of a page: where you are, and the pages either side, without competing
+// with the headline. The full buttons stay at the bottom.
+function Steps({ page }) {
+  const at = PAGES.findIndex(([slug]) => slug === page);
+  const prev = PAGES[at - 1];
+  const next = PAGES[at + 1];
+  return (
+    <nav className="sc-steps" aria-label="Previous and next page">
+      {prev ? <A to={`showcase/${prev[0]}.html`}>← {prev[1]}</A> : <span />}
+      <span className="sc-steps__at">{at ? `${at} of ${PAGES.length - 1}` : ""}</span>
+      {next ? <A to={`showcase/${next[0]}.html`}>{next[1]} →</A> : <span />}
+    </nav>
   );
 }
 
@@ -113,7 +130,7 @@ export default function Showcase({ page, heading, story, pictures, see, why }) {
           <A to="contact.html">Talk to us</A>
         </nav>
       </header>
-      <div className="sc">
+      <div className={overview ? "sc sc--overview" : "sc"}>
         <details className="sc-menu sc-menu--small">
           <summary>All pages of the story</summary>
           <Contents page={page} />
@@ -125,7 +142,7 @@ export default function Showcase({ page, heading, story, pictures, see, why }) {
           <Contents page={page} />
         </aside>
         <main className="sc-main">
-          <Pager page={page} />
+          <Steps page={page} />
           {overview ? (
             <>
               <p className="sc-eyebrow">For doctors and hospital administrators</p>
@@ -160,6 +177,14 @@ export default function Showcase({ page, heading, story, pictures, see, why }) {
                   </A>
                 </p>
               </section>
+              <div className="sc-pictures">
+                <Fig
+                  img="app-record-appointment"
+                  w={1600}
+                  h={1000}
+                  title="A patient’s visit in the hospital system: checked in, with the next step as a button"
+                />
+              </div>
               <div className="sc-chapters">
                 <Contents page={page} />
               </div>
