@@ -128,7 +128,7 @@ export default function Showcase({ page, heading, story, pictures, see, why }) {
           <A to="contact.html">Talk to us</A>
         </nav>
       </header>
-      <div className="sc">
+      <div className={overview ? "sc sc--overview" : "sc"}>
         <details className="sc-menu sc-menu--small">
           <summary>All pages of the story</summary>
           <Contents page={page} />
