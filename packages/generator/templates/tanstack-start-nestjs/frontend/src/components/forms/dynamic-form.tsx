@@ -1424,7 +1424,7 @@ export function DynamicForm({
           return (
             <div key={groupName || "ungrouped"} className="space-y-4">
               {groupName && (
-                <div className="border-b border-primary/20 pb-2">
+                <div className="flex items-center gap-2 border-b border-primary/20 pb-2">
                   <h3 className="text-sm font-semibold text-primary">{groupName}</h3>
                   {fieldsInGroup[0]?.group_description && (
                     <HelpButton
