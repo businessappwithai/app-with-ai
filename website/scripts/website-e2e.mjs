@@ -787,5 +787,22 @@ console.log("\n10. The deployable archive's seed handles a reference with no par
 }
 
 // ---------------------------------------------------------------------------
+console.log("\n11. A ready-to-run zip for every published model");
+{
+  const page = readFileSync(p("try-it-yourself.html"), "utf8");
+  const release = "https://github.com/businessappwithai/app-with-ai/releases/download/ready-to-run/";
+  const missing = readdirSync(p("html", "models"))
+    .filter((file) => file.endsWith(".eml.mmd"))
+    .map((file) => `${release}${file.replace(/\.eml\.mmd$/, "")}-linux-x64.zip`)
+    .filter((href) => !page.includes(`href="${href}"`));
+  missing.length === 0
+    ? ok("try-it-yourself.html offers every model's ready-to-run zip")
+    : fail("try-it-yourself.html offers every model's ready-to-run zip", missing.join(", "));
+  page.includes('id="ready-to-run"')
+    ? ok("try-it-yourself.html says how to start one")
+    : fail("try-it-yourself.html says how to start one", "no #ready-to-run section");
+}
+
+// ---------------------------------------------------------------------------
 console.log(`\n${failures.length === 0 ? "OK" : "FAILED"} — ${passed} passed, ${failures.length} failed`);
 process.exit(failures.length === 0 ? 0 : 1);
