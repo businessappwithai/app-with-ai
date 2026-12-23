@@ -32,7 +32,7 @@ import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, write
 import { join, normalize, resolve } from "node:path";
 
 const PROJECT = resolve(import.meta.dir, "..");
-const APP = join(PROJECT, "bin/app");
+const APP = join(PROJECT, process.platform === "win32" ? "bin/app.exe" : "bin/app");
 const RELEASED = existsSync(join(PROJECT, "bin/release"));
 const COMPILED = RELEASED || process.argv.includes("--compiled");
 // Set when the Bun running this is the one inside bin/app; bin/app has to be itself again below.
@@ -147,9 +147,12 @@ if (COMPILED && !existsSync(APP)) fail("bin/app is missing. Run: bun compile.ts"
 const options = {
   cwd: BUILD,
   stdio: "inherit" as const,
+  windowsHide: true,
   env: {
     PATH: process.env.PATH,
     HOME: process.env.HOME,
+    // Windows opens no network connection for a program that is not told where it is.
+    ...(process.platform === "win32" ? { SystemRoot: process.env.SystemRoot, TEMP: process.env.TEMP } : {}),
     NODE_ENV: "production",
     LOG_LEVEL: env.MOBILE_LOG_LEVEL || "info",
     PORT: String(API_PORT),

@@ -8116,7 +8116,9 @@ this source is needed. Its own \`README.md\` says the same.
 
 What to know before you hand one over:
 
-- It runs on the kind of machine that compiled it: compile on Linux x64 for a Linux x64 server.
+- It runs on one kind of machine, the one that compiled it unless you name others:
+  \`bun compile.ts --zip --for linux-x64,macos-arm64,macos-x64,windows-x64\` makes a zip for each, from here.
+  The one for Windows starts with \`start.cmd\` and stops with \`stop.cmd\`.
 - PostgreSQL with \`pgvector\` is still needed. It is not in the zip.
 - It holds this project's \`.env\` and \`backend/.env\`, with their secrets. Keep it as private as they are.
   To give one to anybody, make it with \`bun compile.ts --share\`: it carries none of them, and makes its own the
@@ -21975,6 +21977,7 @@ reporting/password_list.txt
       { template: "start.sh.hbs", output: "start.sh", executable: true },
       { template: "stop.sh.hbs", output: "stop.sh", executable: true },
       { template: "compile.ts", output: "compile.ts" },
+      { template: "windows.ts", output: "windows.ts" },
       {
         template: "observability/otel-collector.yaml.hbs",
         output: "observability/otel-collector.yaml"
@@ -24275,7 +24278,7 @@ import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, write
 import { join, normalize, resolve } from "node:path";
 
 const PROJECT = resolve(import.meta.dir, "..");
-const APP = join(PROJECT, "bin/app");
+const APP = join(PROJECT, process.platform === "win32" ? "bin/app.exe" : "bin/app");
 const RELEASED = existsSync(join(PROJECT, "bin/release"));
 const COMPILED = RELEASED || process.argv.includes("--compiled");
 // Set when the Bun running this is the one inside bin/app; bin/app has to be itself again below.
@@ -24390,9 +24393,12 @@ if (COMPILED && !existsSync(APP)) fail("bin/app is missing. Run: bun compile.ts"
 const options = {
   cwd: BUILD,
   stdio: "inherit" as const,
+  windowsHide: true,
   env: {
     PATH: process.env.PATH,
     HOME: process.env.HOME,
+    // Windows opens no network connection for a program that is not told where it is.
+    ...(process.platform === "win32" ? { SystemRoot: process.env.SystemRoot, TEMP: process.env.TEMP } : {}),
     NODE_ENV: "production",
     LOG_LEVEL: env.MOBILE_LOG_LEVEL || "info",
     PORT: String(API_PORT),

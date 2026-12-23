@@ -75,6 +75,28 @@ jobs:
             ~/.gradle/wrapper
           key: gradle-${{ hashFiles('apps/android/jvm-test/build.gradle.kts') }}
 
+      # Robolectric downloads the Android it runs the tests on, 150 MB each, while they run: one try,
+      # and one refusal from Maven Central (it rate-limits with 429) fails all of them. It takes a file
+      # that is already in ~/.m2. The versions are Robolectric 4.14.1's, for the SDKs the tests name.
+      - name: Cache Robolectric's Android
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric/android-all-instrumented
+          key: robolectric-4.14.1-${{ hashFiles('apps/android/jvm-test/src/test/**') }}
+          restore-keys: robolectric-4.14.1-
+
+      - name: Fetch Robolectric's Android
+        run: |
+          set -e
+          for v in 8.0.0_r4-robolectric-r1-i7 14-robolectric-10818077-i7 15-robolectric-12650502-i7; do
+            at="org/robolectric/android-all-instrumented/$v"
+            mkdir -p "$HOME/.m2/repository/$at" && cd "$HOME/.m2/repository/$at"
+            for e in pom jar; do
+              f="android-all-instrumented-$v.$e"
+              [ -f "$f" ] || { curl -fsSL --retry 8 --retry-delay 15 --retry-all-errors -o "$f.part" "https://repo1.maven.org/maven2/$at/$f" && mv "$f.part" "$f"; } || exit 1
+            done
+          done
+
       - name: Android behavior tests (Robolectric)
         run: bun run test:android
 

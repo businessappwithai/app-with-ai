@@ -1,13 +1,20 @@
-# Makes the ready-to-run zips the website offers, one per published model, and publishes them
-# as the files of one GitHub release. They are about 170 MB each, more than the website's
-# own hosting takes.
+# Makes the ready-to-run zips the website offers, one per published model and kind of machine, and
+# publishes them as the files of one GitHub release. They are about 170 MB each, more than the
+# website's own hosting takes.
 #
 # Run it from the Actions tab after a change to the generator, a template or a model that people
 # downloading a zip should have. The addresses never change: a run replaces the files.
+#
+# Every zip is made on Linux, where Bun compiles for all of them, and then used on the kind of
+# machine it is for, the way its README says. Nothing is published unless all of them work.
 name: Publish the ready-to-run zips
 
 on:
   workflow_dispatch:
+    inputs:
+      models:
+        description: "Only these models (names with commas between). Tries them; publishes nothing."
+        default: ""
 
 permissions:
   contents: read
@@ -29,38 +36,26 @@ jobs:
       - uses: actions/checkout@v4
       # The website's own download links are the list: an example it does not offer is not published.
       - id: list
+        env:
+          ONLY: ${{ inputs.models }}
         run: |
           list=$(grep -o 'releases/download/ready-to-run/[a-z0-9-]*-linux-x64\.zip' website/try-it-yourself.html |
-            sed 's|.*/||; s|-linux-x64\.zip$||' | sort -u | jq -Rnc '[inputs]')
-          [ "$list" != "[]" ] || { echo "website/try-it-yourself.html links no zip"; exit 1; }
+            sed 's|.*/||; s|-linux-x64\.zip$||' | sort -u |
+            jq -Rnc --arg only "$ONLY" '[inputs] | if $only == "" then . else map(select(IN($only | split(",")[]))) end')
+          [ "$list" != "[]" ] || { echo "website/try-it-yourself.html links no such zip"; exit 1; }
           echo "$list"
           echo "list=$list" >> "$GITHUB_OUTPUT"
 
-  # Builds and starts code from the repository, so it holds no write access.
-  zip:
-    name: ${{ matrix.model }}
+  # These two build and start code from the repository, so they hold no write access.
+  make:
+    name: make ${{ matrix.model }}
     needs: models
     runs-on: ubuntu-latest
     timeout-minutes: 60
     strategy:
       fail-fast: false
-      max-parallel: 7
       matrix:
         model: ${{ fromJSON(needs.models.outputs.list) }}
-    services:
-      # The database the zip's README tells people to start, word for word.
-      postgres:
-        image: pgvector/pgvector:pg18
-        env:
-          POSTGRES_PASSWORD: change-me
-          POSTGRES_DB: app
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U postgres"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 20
     steps:
       - uses: actions/checkout@v4
 
@@ -71,23 +66,69 @@ jobs:
       - name: Install
         run: bun install --frozen-lockfile
 
-      - name: Make the zip
+      - name: Make the zips
         run: scripts/release/make-zip.sh "common/language/examples/${{ matrix.model }}.eml.mmd" out
-
-      - name: Start it as its README says, with no Bun and no Node
-        run: scripts/release/check-zip.sh "out/${{ matrix.model }}-linux-x64.zip"
 
       - uses: actions/upload-artifact@v4
         with:
-          name: ${{ matrix.model }}
-          path: out/*.zip
+          name: ${{ matrix.model }}-linux-x64
+          path: out/*-linux-x64.zip
+          compression-level: 0
+          retention-days: 1
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.model }}-macos-arm64
+          path: out/*-macos-arm64.zip
+          compression-level: 0
+          retention-days: 1
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.model }}-macos-x64
+          path: out/*-macos-x64.zip
+          compression-level: 0
+          retention-days: 1
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.model }}-windows-x64
+          path: out/*-windows-x64.zip
           compression-level: 0
           retention-days: 1
           if-no-files-found: error
 
-  # Runs nothing from the repository. Only when every model was made and started.
+  check:
+    name: ${{ matrix.model }} on ${{ matrix.machine }}
+    needs: [models, make]
+    runs-on: ${{ fromJSON('{"linux-x64":"ubuntu-latest","macos-arm64":"macos-latest","macos-x64":"macos-15-intel","windows-x64":"windows-2025"}')[matrix.machine] }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        model: ${{ fromJSON(needs.models.outputs.list) }}
+        machine: [linux-x64, macos-arm64, macos-x64, windows-x64]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ matrix.model }}-${{ matrix.machine }}
+          path: out
+
+      - name: Have the database its README asks for
+        run: scripts/release/test-database.sh
+
+      - name: Use it as its README says, with no Bun and no Node
+        run: scripts/release/check-zip.sh "out/${{ matrix.model }}-${{ matrix.machine }}.zip"
+
+  # Runs nothing from the repository. Only when every zip was made and worked.
   publish:
-    needs: zip
+    needs: check
+    if: inputs.models == ''
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -106,8 +147,15 @@ jobs:
           sha256sum *.zip > SHA256SUMS.txt
           cat > ../notes.md <<NOTES
           Each zip is one published model as a complete system: the application, its reports, the chat
-          assistant and the phone app, in one executable. For Linux x64. Neither Bun nor Node is needed;
-          PostgreSQL with pgvector is. Unzip one and follow its README.md.
+          assistant and the phone app, in one executable. Neither Bun nor Node is needed; PostgreSQL with
+          pgvector is. Unzip one and follow its README.md.
+
+          | File name ends in | For |
+          | --- | --- |
+          | \`windows-x64\` | Windows 10 or 11 (Intel or AMD) |
+          | \`macos-arm64\` | a Mac with Apple silicon (M1 or later) |
+          | \`macos-x64\` | a Mac with an Intel processor |
+          | \`linux-x64\` | Linux (Intel or AMD) |
 
           Made from ${GITHUB_SHA}. The sample sign-in passwords are in each zip's password_list.txt: change
           them before other people can reach the machine.

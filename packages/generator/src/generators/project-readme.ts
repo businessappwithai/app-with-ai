@@ -219,7 +219,9 @@ this source is needed. Its own \`README.md\` says the same.
 
 What to know before you hand one over:
 
-- It runs on the kind of machine that compiled it: compile on Linux x64 for a Linux x64 server.
+- It runs on one kind of machine, the one that compiled it unless you name others:
+  \`bun compile.ts --zip --for linux-x64,macos-arm64,macos-x64,windows-x64\` makes a zip for each, from here.
+  The one for Windows starts with \`start.cmd\` and stops with \`stop.cmd\`.
 - PostgreSQL with \`pgvector\` is still needed. It is not in the zip.
 - It holds this project's \`.env\` and \`backend/.env\`, with their secrets. Keep it as private as they are.
   To give one to anybody, make it with \`bun compile.ts --share\`: it carries none of them, and makes its own the

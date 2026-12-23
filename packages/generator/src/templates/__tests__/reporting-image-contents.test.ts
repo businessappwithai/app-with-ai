@@ -75,3 +75,21 @@ describe("the reporting image carries the seeder's source", () => {
     });
   });
 });
+
+/**
+ * `getDb` returns while the schema is still being made: the tables first, the administrator later.
+ * The seeder waited for the `users` table alone, so on a slow first start it found no user, exited 1
+ * and left the reporting platform with nothing in it.
+ */
+describe("the seeder waits for the whole bootstrap", () => {
+  it("asks for the database to be ready before it looks for the administrator", () => {
+    const seeder = readFileSync(
+      join(import.meta.dirname, "../../../../../reporting/scripts/seed-reporting-pack.ts"),
+      "utf8"
+    );
+    const main = seeder.slice(seeder.indexOf("async function main()"));
+    const ready = main.indexOf("await waitForDatabaseReady();");
+    expect(ready).toBeGreaterThan(-1);
+    expect(ready).toBeLessThan(main.indexOf("await adminUserId(db)"));
+  });
+});

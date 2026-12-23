@@ -8,6 +8,7 @@
  *                                        # without node_modules and without this source: release/
  *   bun compile.ts --zip --share         # a zip to give to anyone: it carries none of this project's
  *                                        # secrets, and makes its own the first time it is started
+ *   bun compile.ts --share --for macos-arm64,windows-x64      # zips for other kinds of machine, from this one
  *
  * `bin/app` holds the API, the web front end, the migrations and sample data, the reporting platform,
  * the chat assistant and the phone app's server, with Bun 1.5.0 and all of their dependencies. Its
@@ -15,18 +16,20 @@
  * per server, because most of each would be the same Bun. It is also a Bun itself (BUN_BE_BUN=1),
  * which is how `start.sh` runs on a machine that has none.
  *
- * It runs on the kind of machine that made it (system and processor), and finds settings, static files
- * and the model in the folder above `bin/`.
+ * It runs on one kind of machine (system and processor): this one, or the ones `--for` names. It finds
+ * settings, static files and the model in the folder above `bin/`.
  */
 import {
   chmodSync,
   closeSync,
   cpSync,
   existsSync,
+  ftruncateSync,
   mkdirSync,
   openSync,
   readdirSync,
   readFileSync,
+  readSync,
   rmSync,
   statSync,
   writeFileSync,
@@ -41,12 +44,29 @@ const STAGE = join(PROJECT, ".compile");
 const PARTS = ["app", "reporting", "chat", "phone"] as const;
 type Part = (typeof PARTS)[number];
 
+/** The kinds of machine an executable can be made for, as Bun names them. */
+const MACHINES: Record<string, Bun.Build.CompileTarget> = {
+  "linux-x64": "bun-linux-x64",
+  "linux-arm64": "bun-linux-arm64",
+  "macos-arm64": "bun-darwin-arm64",
+  "macos-x64": "bun-darwin-x64",
+  "windows-x64": "bun-windows-x64",
+};
+const system = { darwin: "macos", win32: "windows" }[process.platform as string] ?? process.platform;
+const HERE = `${system}-${process.arch}`;
+
 const words = process.argv.slice(2);
+const wantedFor = words.indexOf("--for");
+const machines = wantedFor < 0 ? [HERE] : (words.splice(wantedFor, 2)[1] ?? "").split(",");
+for (const machine of machines) {
+  if (!Object.hasOwn(MACHINES, machine)) fail(`unknown machine "${machine}" — --for takes ${Object.keys(MACHINES).join(", ")}, with commas between.`);
+}
 const share = words.includes("--share");
 const zip = share || words.includes("--zip");
+if (wantedFor >= 0 && !zip) fail("--for makes zips: use it with --share or --zip.");
 const named = words.filter((word) => word !== "--zip" && word !== "--share");
 for (const name of named) {
-  if (!PARTS.includes(name as Part)) fail(`unknown application "${name}" — use ${PARTS.join(", ")}, --zip or --share.`);
+  if (!PARTS.includes(name as Part)) fail(`unknown application "${name}" — use ${PARTS.join(", ")}, --zip, --share or --for.`);
 }
 const present: Record<Part, boolean> = {
   app: true,
@@ -76,6 +96,8 @@ mkdirSync(STAGE, { recursive: true });
 
 if (parts.includes("app")) {
   if (!existsSync(join(PROJECT, "node_modules"))) await run(["bun", "install"]);
+  // The rules engine is native code, one package for each kind of machine.
+  if (machines.some((machine) => machine !== HERE)) await run(["bun", "install", "--os", "*", "--cpu", "*"]);
   servers.api = "backend/src/main.ts";
   servers.migrate = "backend/src/migrate.ts";
   for (const folder of ["backend/src/migrations", "backend/seeds"]) {
@@ -98,7 +120,7 @@ if (parts.includes("app")) {
   if (!source.includes("url:import.meta.url")) fail(`${entry} is not the server this script knows how to compile.`);
   writeFileSync(
     entry,
-    source.replace("url:import.meta.url", "url:`file://${process.env.APP_ROOT}/frontend/.output/server/index.mjs`")
+    source.replace("url:import.meta.url", 'url:Bun.pathToFileURL(process.env.APP_ROOT+"/frontend/.output/server/index.mjs").href')
   );
   servers.web = "frontend/.compile/index.mjs";
 }
@@ -161,29 +183,75 @@ process.argv.splice(2, 1);
 await servers[wanted]!();
 `
 );
-console.log(`compiling ${parts.join(", ")} into bin/app`);
+const executable = (machine: string): string => (machine.startsWith("windows") ? "app.exe" : "app");
 mkdirSync(BIN, { recursive: true });
-const result = await Bun.build({
-  entrypoints: [main],
-  target: "bun",
-  plugins: [located],
-  // Style sheets are among the static files; the servers only mention them.
-  loader: { ".css": "empty" as never },
-  // Optional parts of NestJS this application does not use, so they are not installed.
-  external: ["@nestjs/microservices", "@nestjs/platform-express", "@nestjs/websockets/socket-module", "@fastify/view"],
-  compile: { outfile: join(BIN, "app") },
-  throw: false,
-});
-if (!result.success) fail(result.logs.join("\n"));
+/** Where each machine's executable is; this machine's own is the one `start.sh --compiled` runs. */
+const made: Record<string, string> = {};
+for (const machine of machines) {
+  made[machine] = machine === HERE ? join(BIN, executable(machine)) : join(BIN, "for", machine, executable(machine));
+  console.log(`compiling ${parts.join(", ")} for ${machine}`);
+  mkdirSync(dirname(made[machine]), { recursive: true });
+  const result = await Bun.build({
+    entrypoints: [main],
+    target: "bun",
+    plugins: [located],
+    // Style sheets are among the static files; the servers only mention them.
+    loader: { ".css": "empty" as never },
+    // Optional parts of NestJS this application does not use, so they are not installed.
+    external: ["@nestjs/microservices", "@nestjs/platform-express", "@nestjs/websockets/socket-module", "@fastify/view"],
+    compile: { target: MACHINES[machine]!, outfile: made[machine] },
+    throw: false,
+  });
+  if (!result.success) fail(result.logs.join("\n"));
+  if (machine === "macos-x64") withoutSignature(made[machine]);
+  console.log(`compiled into ${made[machine]}`);
+}
 rmSync(STAGE, { recursive: true, force: true });
 rmSync(join(PROJECT, "frontend/.compile"), { recursive: true, force: true });
-writeFileSync(join(BIN, "holds"), `${parts.join("\n")}\n`);
-console.log(`compiled into ${join(BIN, "app")}`);
+if (made[HERE]) writeFileSync(join(BIN, "holds"), `${parts.join("\n")}\n`);
+
+/**
+ * Takes the signature off an executable for an Intel Mac. It is the one Bun itself was released with,
+ * and no longer true of a file with these applications in it; Bun signs again only for Apple silicon.
+ * An Intel Mac runs a program with no signature, and may stop one whose signature is wrong.
+ */
+function withoutSignature(path: string): void {
+  const SEGMENT = 0x19;
+  const SIGNATURE = 0x1d;
+  const file = openSync(path, "r+");
+  const header = Buffer.alloc(32);
+  readSync(file, header, 0, 32, 0);
+  const count = header.readUInt32LE(16);
+  const commands = Buffer.alloc(header.readUInt32LE(20));
+  readSync(file, commands, 0, commands.length, 32);
+  let at = 0;
+  let linkedit = -1;
+  for (let i = 0; i < count - 1; i++) {
+    if (commands.readUInt32LE(at) === SEGMENT && commands.toString("latin1", at + 8, at + 18) === "__LINKEDIT") linkedit = at;
+    at += commands.readUInt32LE(at + 4);
+  }
+  const start = commands.readUInt32LE(at + 8);
+  const last = commands.readUInt32LE(at) === SIGNATURE && start + commands.readUInt32LE(at + 12) === statSync(path).size;
+  if (linkedit < 0 || !last) fail(`${path} is not laid out in a way this script knows how to take the signature from.`);
+  const size = start - Number(commands.readBigUInt64LE(linkedit + 40));
+  commands.writeBigUInt64LE(BigInt(Math.ceil(size / 4096) * 4096), linkedit + 32);
+  commands.writeBigUInt64LE(BigInt(size), linkedit + 48);
+  header.writeUInt32LE(count - 1, 16);
+  header.writeUInt32LE(at, 20);
+  commands.fill(0, at);
+  writeSync(file, header, 0, 32, 0);
+  writeSync(file, commands, 0, commands.length, 32);
+  ftruncateSync(file, start);
+  closeSync(file);
+}
 
 // ── --zip: what runs elsewhere, and nothing else ──────────────────────────────
 
-if (zip) {
-  const machine = `${process.platform}-${process.arch}`;
+if (zip) for (const machine of machines) pack(machine);
+rmSync(join(BIN, "for"), { recursive: true, force: true });
+
+function pack(machine: string): void {
+  const windows = machine.startsWith("windows");
   const project = (JSON.parse(readFileSync(join(PROJECT, "package.json"), "utf8")) as { name: string }).name;
   const name = `${project}-${machine}`;
   const out = join(PROJECT, "release", name);
@@ -191,7 +259,8 @@ if (zip) {
   mkdirSync(join(out, "bin"), { recursive: true });
   const kept: Record<Part, string[]> = {
     app: [
-      "start.sh", "stop.sh", ".env", ".env.example", "password_list.txt", "model", "definition", "bin/app",
+      ...(windows ? ["windows.ts"] : ["start.sh", "stop.sh"]),
+      ".env", ".env.example", "password_list.txt", "model", "definition",
       "backend/.env", "backend/.env.example", "backend/src/migrations", "backend/seeds",
       "backend/src/common/logging/log-spec.json", "backend/src/modules/rules/jdm", "frontend/.output/public",
     ],
@@ -208,19 +277,39 @@ if (zip) {
   for (const file of parts.flatMap((part) => kept[part])) {
     if (existsSync(join(PROJECT, file))) cpSync(join(PROJECT, file), join(out, file), { recursive: true });
   }
+  cpSync(made[machine]!, join(out, "bin", executable(machine)));
   if (!existsSync(join(out, "backend/.env"))) {
     cpSync(join(PROJECT, "backend/.env.example"), join(out, "backend/.env"));
   }
   if (share) withoutSecrets(out);
-  // start.sh reads this: nothing to install or compile here, and bin/bun is the Bun.
+  // The start script reads this: nothing to install or compile here.
   writeFileSync(join(out, "bin/release"), `${machine}\n`);
-  writeFileSync(join(out, "bin/bun"), '#!/bin/sh\n# The Bun inside the executable beside this file.\nBUN_BE_BUN=1 exec "$(dirname "$0")/app" "$@"\n');
-  for (const file of ["start.sh", "stop.sh", "bin/app", "bin/bun"]) chmodSync(join(out, file), 0o755);
+  if (windows) {
+    for (const word of ["start", "stop"]) writeFileSync(join(out, `${word}.cmd`), windowsScript(word));
+  } else {
+    writeFileSync(join(out, "bin/bun"), '#!/bin/sh\n# The Bun inside the executable beside this file.\nBUN_BE_BUN=1 exec "$(dirname "$0")/app" "$@"\n');
+    for (const file of ["start.sh", "stop.sh", "bin/app", "bin/bun"]) chmodSync(join(out, file), 0o755);
+  }
   writeFileSync(join(out, "README.md"), releaseReadme(project, machine));
   console.log(`packing release/${name}.zip`);
   const archive = join(PROJECT, "release", `${name}.zip`);
   writeZip(out, archive);
   console.log(`release/${name}.zip, ${Math.round(statSync(archive).size / 1e6)} MB: unzip it on a ${machine} machine and follow its README.md`);
+}
+
+/** Runs windows.ts with the Bun inside bin/app.exe. Opened with a double click, it waits to be read. */
+function windowsScript(word: string): string {
+  return [
+    "@echo off",
+    "setlocal",
+    'cd /d "%~dp0"',
+    "set BUN_BE_BUN=1",
+    `"bin\\app.exe" windows.ts ${word}`,
+    "set result=%errorlevel%",
+    'echo %cmdcmdline% | find /i "%~nx0" >nul && pause',
+    "exit /b %result%",
+    "",
+  ].join("\r\n");
 }
 
 /**
@@ -261,6 +350,32 @@ function withoutSecrets(out: string): void {
 
 function releaseReadme(project: string, machine: string): string {
   const has = (part: Part): boolean => parts.includes(part);
+  const windows = machine.startsWith("windows");
+  const kind = {
+    "linux-x64": "Linux on x64 (Intel or AMD)",
+    "linux-arm64": "Linux on ARM64",
+    "macos-arm64": "a Mac with Apple silicon (M1 or later)",
+    "macos-x64": "a Mac with an Intel processor",
+    "windows-x64": "Windows 10 or 11 on x64 (Intel or AMD)",
+  }[machine];
+  const shell = windows ? "bat" : "bash";
+  // Neither system knows who made the executable, and both stop what a browser downloaded.
+  const allow = machine.startsWith("macos")
+    ? `3. Tell macOS that you trust this folder. It blocks programs that were downloaded and that Apple has not
+   checked, and this one has not been sent to Apple. In Terminal, in this folder:
+
+   \`\`\`bash
+   xattr -dr com.apple.quarantine .
+   \`\`\`
+
+4.`
+    : "3.";
+  const blocked = windows
+    ? `
+
+   You can also double-click \`start.cmd\`. If Windows says that it protected your PC, choose **More info**, then
+   **Run anyway**: the program is not signed. If the firewall asks, private networks are enough.`
+    : "";
   const databases = has("reporting") ? ". The user must be allowed to create databases: the reporting\n   platform keeps its own beside this one" : "";
   const secrets = share
     ? `The first start writes secrets of this copy's own into \`.env\` and \`backend/.env\`: keep those two files
@@ -271,13 +386,13 @@ as they are, and change them before other people use it. The project's own READM
 setting, and how to change the application: that is done there, and compiled again.`;
   return `# ${project}, ready to run
 
-For **${machine}** machines. Bun, Node and this project's source are not needed: \`bin/app\` is one
-executable that holds ${parts.length === 1 ? "the application" : "all of the applications"}, with Bun 1.5.0 inside it. It needs \`curl\`, \`bash\` and PostgreSQL 14 or
+For ${kind}. Bun, Node and this project's source are not needed: \`bin/${executable(machine)}\` is one
+executable that holds ${parts.length === 1 ? "the application" : "all of the applications"}, with Bun 1.5.0 inside it. It needs PostgreSQL 14 or
 later with the \`pgvector\` extension.
 
 1. Have a database. With Docker, for example:
 
-   \`\`\`bash
+   \`\`\`${shell}
    docker run -d --name ${project}-db -p 5432:5432 -e POSTGRES_PASSWORD=change-me -e POSTGRES_DB=app pgvector/pgvector:pg18
    \`\`\`
 
@@ -287,13 +402,13 @@ later with the \`pgvector\` extension.
    DATABASE_URL=postgresql://postgres:change-me@localhost:5432/app
    \`\`\`
 
-3. Start everything. The first start creates the tables and the sample data:
+${allow} Start everything. The first start creates the tables and the sample data:
 
-   \`\`\`bash
-   ./start.sh
-   \`\`\`
+   \`\`\`${shell}
+   ${windows ? "start.cmd" : "./start.sh"}
+   \`\`\`${blocked}
 
-4. Stop it: \`./stop.sh\`
+To stop it: \`${windows ? "stop.cmd" : "./stop.sh"}\`
 
 | Application | Where |
 | --- | --- |

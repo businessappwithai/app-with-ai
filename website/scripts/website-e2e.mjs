@@ -793,7 +793,11 @@ console.log("\n11. A ready-to-run zip for every published model");
   const release = "https://github.com/businessappwithai/app-with-ai/releases/download/ready-to-run/";
   const missing = readdirSync(p("html", "models"))
     .filter((file) => file.endsWith(".eml.mmd"))
-    .map((file) => `${release}${file.replace(/\.eml\.mmd$/, "")}-linux-x64.zip`)
+    .flatMap((file) =>
+      ["windows-x64", "macos-arm64", "macos-x64", "linux-x64"].map(
+        (machine) => `${release}${file.replace(/\.eml\.mmd$/, "")}-${machine}.zip`
+      )
+    )
     .filter((href) => !page.includes(`href="${href}"`));
   missing.length === 0
     ? ok("try-it-yourself.html offers every model's ready-to-run zip")

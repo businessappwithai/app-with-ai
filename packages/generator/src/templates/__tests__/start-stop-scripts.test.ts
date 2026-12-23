@@ -105,6 +105,57 @@ describe("compile.ts", () => {
   });
 });
 
+describe("a release for another kind of machine", () => {
+  const compile = read("compile.ts");
+  const windows = read("windows.ts");
+
+  it("can be made for Linux, both Macs and Windows, with each one's native code", () => {
+    for (const target of ["linux-x64", "darwin-arm64", "darwin-x64", "windows-x64"])
+      expect(compile).toContain(`"bun-${target}"`);
+    expect(compile).toContain('["bun", "install", "--os", "*", "--cpu", "*"]');
+  });
+
+  // Bun's own signature is left on it, wrong once the applications are in the file.
+  it("an Intel Mac's executable has no signature rather than a wrong one", () => {
+    expect(compile).toContain('if (machine === "macos-x64") withoutSignature(made[machine]);');
+  });
+
+  it("the servers find bin/app.exe on Windows", () => {
+    for (const source of [
+      read("reporting/run-reporting.ts"),
+      RUN_MOBILE_SOURCE,
+      readFileSync(join(ROOT, "../../../../intelligence/scripts/run-chat.ts"), "utf8"),
+      windows,
+    ])
+      expect(source).toContain('"bin/app.exe" : "bin/app"');
+    // Windows has no shell script called bun; the gateway runs on the Bun that is running.
+    expect(
+      readFileSync(join(ROOT, "../../../../intelligence/scripts/run-chat.ts"), "utf8")
+    ).toContain('[process.execPath, "scripts/gateway.ts"], { BUN_BE_BUN: "1"');
+  });
+
+  it("windows.ts starts what start.sh starts, in the same order and with the same settings", () => {
+    const order = [
+      '["migrate"]',
+      '["api"]',
+      '["web"]',
+      '"/report"',
+      '"reporting/run-reporting.ts"))',
+      '"assistant/scripts/run-chat.ts");',
+      '"mobile/run-mobile.ts");',
+    ];
+    for (const text of order) expect(windows).toContain(text);
+    const launched = [1, 2, 4, 5, 6].map((i) => windows.lastIndexOf(order[i]!));
+    expect([...launched].sort((a, b) => a - b)).toEqual(launched);
+    // Bun has read .env, secrets still empty, by the time a first start fills them in.
+    expect(windows).toContain("if (!process.env[name]) delete process.env[name];");
+    for (const name of ["REPORT_PORT", "GATEWAY_PORT", "MOBILE_PORT", "MOBILE_LOCAL_REPORT_URL"]) {
+      expect(windows).toContain(name);
+      expect(read("start.sh.hbs")).toContain(name);
+    }
+  });
+});
+
 describe("a release made to be shared", () => {
   it("names the secrets it leaves out, and its first start makes them once, the same in both files", () => {
     const compile = read("compile.ts");

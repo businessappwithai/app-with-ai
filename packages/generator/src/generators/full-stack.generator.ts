@@ -482,6 +482,8 @@ reporting/password_list.txt
       { template: "start.sh.hbs", output: "start.sh", executable: true },
       { template: "stop.sh.hbs", output: "stop.sh", executable: true },
       { template: "compile.ts", output: "compile.ts" },
+      // What a release for Windows starts and stops with; compile.ts packs it.
+      { template: "windows.ts", output: "windows.ts" },
       // The collector the `observability` compose profile mounts. Plain YAML: no placeholders.
       {
         template: "observability/otel-collector.yaml.hbs",
