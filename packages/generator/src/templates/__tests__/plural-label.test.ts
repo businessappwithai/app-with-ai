@@ -34,6 +34,10 @@ describe("pluralLabel", () => {
     ["Branch", "Branches"],
     ["Customs Filing", "Customs Filings"],
     ["Analysis", "Analyses"],
+    ["DEPRECIATION ENTRY", "DEPRECIATION ENTRIES"],
+    ["CAPA", "CAPAs"],
+    ["Customer KYC", "Customer KYCs"],
+    ["ASSET ASSIGNMENT", "ASSET ASSIGNMENTS"],
   ])("%s → %s", (singular, plural) => {
     expect(pluralLabel(singular)).toBe(plural);
   });
@@ -42,7 +46,10 @@ describe("pluralLabel", () => {
 describe("frontend generator", () => {
   it("writes the module the shells import (it copies a fixed list, not the directory)", () => {
     const generator = readFileSync(
-      join(import.meta.dirname, "../../generators/tanstack-start-nestjs/tanstack-start-frontend.generator.ts"),
+      join(
+        import.meta.dirname,
+        "../../generators/tanstack-start-nestjs/tanstack-start-frontend.generator.ts"
+      ),
       "utf8"
     );
     expect(generator).toContain('this.component("src/lib/plural-label.ts")');
