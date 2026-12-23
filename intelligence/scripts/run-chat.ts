@@ -6,6 +6,8 @@
  *
  * Reads the project's `.env` (written by the generator: CHAT_BRIDGE_SECRET, PUBLIC_ORIGIN, GATEWAY_PORT),
  * installs and builds the assistant on first use, starts it on :4200 and the gateway on GATEWAY_PORT.
+ * `--build-only` stops after the build; `--compiled` runs the assistant from bin/app, which the project's
+ * compile.ts makes. A release (`bun compile.ts --zip`) is always compiled, and already built.
  * People then use http://localhost:4080 : `/` is the application, `/chat/` the assistant, `/report/` the
  * reporting platform when it runs on REPORT_URL (default http://127.0.0.1:3100).
  */
@@ -28,6 +30,11 @@ export function readEnv(text: string): Record<string, string> {
 export const local = (url: string): string => url.replace("://host.docker.internal", "://127.0.0.1");
 
 if (import.meta.main) {
+  const app = join(project, "bin/app");
+  const released = existsSync(join(project, "bin/release"));
+  const compiled = released || process.argv.includes("--compiled");
+  // Set when the Bun running this is the one inside bin/app; bin/app has to be itself again below.
+  delete process.env.BUN_BE_BUN;
   const envFile = join(project, ".env");
   const file = existsSync(envFile) ? readEnv(readFileSync(envFile, "utf8")) : {};
   const secret = file.CHAT_BRIDGE_SECRET ?? process.env.CHAT_BRIDGE_SECRET;
@@ -44,14 +51,19 @@ if (import.meta.main) {
     console.error(`${command.join(" ")} failed (exit ${code}).`);
     process.exit(1);
   };
-  if (!existsSync(join(here, "node_modules"))) await step(["bun", "install", "--frozen-lockfile", "--ignore-scripts"]);
+  if (!released && !existsSync(join(here, "node_modules"))) await step(["bun", "install", "--frozen-lockfile", "--ignore-scripts"]);
   if (!existsSync(join(here, "dist/client"))) await step(["bun", "run", "build"], { CHAT_BASE_PATH: "/chat" });
+  if (process.argv.includes("--build-only")) process.exit(0);
+  if (compiled && !existsSync(app)) {
+    console.error("bin/app is missing. Run: bun compile.ts");
+    process.exit(1);
+  }
 
   const port = file.GATEWAY_PORT ?? "4080";
   const origin = file.PUBLIC_ORIGIN ?? `http://localhost:${port}`;
   const skills = join(project, "assistant-skills");
   const children = [
-    run(["bun", "server.ts"], {
+    run(compiled ? [app, "chat"] : ["bun", "server.ts"], {
       PORT: "4200",
       CHAT_BASE_PATH: "/chat",
       PUBLIC_ORIGIN: origin,

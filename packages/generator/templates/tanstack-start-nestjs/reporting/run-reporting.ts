@@ -5,8 +5,8 @@
  *
  *   bun reporting/run-reporting.ts      # from the project root, after the application's first start
  *
- * `--build-only` stops after step 2; `--compiled` serves with bin/reporting, which `bun compile.ts
- * reporting` makes.
+ * `--build-only` stops after step 2; `--compiled` serves with bin/app, which `bun compile.ts` makes.
+ * In a release (`bun compile.ts --zip`) steps 1 and 2 were done where it was made.
  *
  * 1. Takes the platform's source: reporting/platform, or — in a project written without that copy —
  *    the same directory of the public app-with-ai repository at REPORT_REF.
@@ -33,6 +33,11 @@ import { join, resolve } from "node:path";
 
 const REPORTING = import.meta.dir;
 const PROJECT = resolve(REPORTING, "..");
+const APP = join(PROJECT, "bin/app");
+const RELEASED = existsSync(join(PROJECT, "bin/release"));
+const COMPILED = RELEASED || process.argv.includes("--compiled");
+// Set when the Bun running this is the one inside bin/app; bin/app has to be itself again below.
+delete process.env.BUN_BE_BUN;
 const PLATFORM = join(REPORTING, "platform");
 const CHECKOUT = join(REPORTING, ".checkout");
 const BUILD = join(REPORTING, ".build");
@@ -138,10 +143,11 @@ export const Route = createFileRoute("/api/sys/demo-accounts")({
 });
 `;
 
-const from = source();
-const built = join(BUILD, ".built");
-const wanted = fingerprint(from, OVERLAY, import.meta.path);
-if (!existsSync(built) || readFileSync(built, "utf8") !== wanted) {
+function build(): void {
+  const from = source();
+  const built = join(BUILD, ".built");
+  const wanted = fingerprint(from, OVERLAY, import.meta.path);
+  if (existsSync(built) && readFileSync(built, "utf8") === wanted) return;
   console.log("building the reporting platform");
   rmSync(BUILD, { recursive: true, force: true });
   cpSync(from, BUILD, {
@@ -155,8 +161,11 @@ if (!existsSync(built) || readFileSync(built, "utf8") !== wanted) {
   run(["bun", "run", "build"], BUILD, { NODE_ENV: "production" });
   writeFileSync(built, wanted);
 }
+if (!RELEASED) build();
 if (process.argv.includes("--build-only")) process.exit(0);
 if (existsSync(ACCOUNTS)) cpSync(ACCOUNTS, join(BUILD, "password_list.txt"));
+
+if (COMPILED && !existsSync(APP)) fail("bin/app is missing. Run: bun compile.ts");
 
 // 3. The platform's databases. Never the application's: a regeneration drops those tables.
 function sibling(suffix: string): string {
@@ -195,6 +204,9 @@ const gateway = env.PUBLIC_ORIGIN || `http://localhost:${env.GATEWAY_PORT || "40
 const own = `http://localhost:${PORT}`;
 const platformEnv: Record<string, string> = {
   NODE_ENV: "production",
+  // CopilotKit reports usage to its maker unless told not to.
+  COPILOTKIT_TELEMETRY_DISABLED: "true",
+  DO_NOT_TRACK: "1",
   PORT,
   PUBLIC_DIR: join(BUILD, "dist/client"),
   DATABASE_URL,
@@ -221,7 +233,7 @@ const seeded = join(BUILD, ".seeded");
 const pack = `${fingerprint(PACK)} ${databaseName(DATABASE_URL)}`;
 if (created || !existsSync(seeded) || readFileSync(seeded, "utf8") !== pack) {
   console.log(`loading the reports into ${databaseName(DATABASE_URL)}`);
-  run(["bun", "scripts/seed-reporting-pack.ts"], BUILD, {
+  run(COMPILED ? [APP, "reporting-seed"] : ["bun", "scripts/seed-reporting-pack.ts"], BUILD, {
     ...platformEnv,
     APP_DATABASE_URL,
     REPORTING_PACK: PACK,
@@ -231,14 +243,7 @@ if (created || !existsSync(seeded) || readFileSync(seeded, "utf8") !== pack) {
 }
 
 // 4. The platform.
-const compiled = join(PROJECT, "bin/reporting");
-if (process.argv.includes("--compiled") && !existsSync(compiled)) {
-  fail("bin/reporting is missing. Run: bun compile.ts reporting");
-}
-const command = process.argv.includes("--compiled")
-  ? [compiled]
-  : ["bun", "server-static-wrapper.mjs"];
-const server = Bun.spawn(command, {
+const server = Bun.spawn(COMPILED ? [APP, "reporting"] : ["bun", "server-static-wrapper.mjs"], {
   cwd: BUILD,
   stdout: "inherit",
   stderr: "inherit",

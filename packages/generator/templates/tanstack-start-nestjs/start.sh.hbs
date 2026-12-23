@@ -3,8 +3,8 @@
 #
 #   ./start.sh --docker     everything in containers; only Docker is needed on this machine
 #   ./start.sh              everything as local processes; needs Bun 1.5.0 and PostgreSQL
-#   ./start.sh --compiled   the same, with the application and the reporting platform as single
-#                           executables made by `bun build --compile` (see compile.ts)
+#   ./start.sh --compiled   the same, with every server run from bin/app, one executable made by
+#                           `bun build --compile` (see compile.ts)
 #   ./stop.sh               stop what either of them started
 #
 # Without --docker it migrates the database, starts the API on :{{project.backendPort}} and the web front end on
@@ -45,6 +45,10 @@ REPORTING_WAIT="${REPORTING_WAIT:-1200}"
 CHAT_WAIT="${CHAT_WAIT:-900}"
 MOBILE_WAIT="${MOBILE_WAIT:-900}"
 
+# Nothing this project runs reports its use to anyone: CopilotKit, inside the application and
+# the reporting platform, does unless told not to.
+export COPILOTKIT_TELEMETRY_DISABLED=true DO_NOT_TRACK=1
+
 log() { echo "[$NAME] $*"; }
 fail() { echo "[$NAME] $*" >&2; exit 1; }
 
@@ -60,6 +64,15 @@ report_path=
 [ -f reporting/subpath-overlay.ts ] && report_path=/report
 
 wanted() { [ "$(printenv "$1" || true)" != off ]; }
+
+# A release (`bun compile.ts --zip`): everything is built, and bin/bun is the Bun inside bin/app.
+release=
+if [ -f bin/release ]; then
+  release=1
+  export PATH="$ROOT/bin:$PATH"
+  [ "${1:-}" != --docker ] || fail "this is a release, which holds no Dockerfiles. Run ./start.sh, or use the project it was made from."
+  bun --version >/dev/null 2>&1 || fail "bin/app does not run here: it was made for $(cat bin/release), and this is $(uname -sm)."
+fi
 
 # ── In containers ─────────────────────────────────────────────────────────────
 if [ "${1:-}" = "--docker" ]; then
@@ -103,7 +116,7 @@ if [ "${1:-}" = "--docker" ]; then
   log "state: docker compose ps    logs: docker compose logs -f    stop: ./stop.sh"
   exit 0
 fi
-compiled=
+compiled=$release
 if [ "${1:-}" = "--compiled" ]; then compiled=1; shift; fi
 [ $# -eq 0 ] || fail "unknown option $1 — use ./start.sh, ./start.sh --compiled or ./start.sh --docker."
 
@@ -128,7 +141,7 @@ port_taken() { curl -s -o /dev/null --max-time 2 "http://127.0.0.1:$1/" ; }
 port_taken "$BACKEND_PORT" && fail "port $BACKEND_PORT is already answering — something else is running there."
 port_taken "$FRONTEND_PORT" && fail "port $FRONTEND_PORT is already answering — something else is running there."
 
-if [ ! -d node_modules ]; then
+if [ -z "$release" ] && [ ! -d node_modules ]; then
   log "installing dependencies (bun install)"
   bun install
 fi
@@ -164,17 +177,23 @@ stale() {
   shift
   [ ! -x "$binary" ] || [ -n "$(find "$@" -newer "$binary" -type f -print -quit 2>/dev/null)" ]
 }
-if [ -n "$compiled" ]; then
-  if stale bin/app-api backend/src || stale bin/app-web frontend/src frontend/package.json; then
-    bun compile.ts app
-  fi
-  if [ -f reporting/run-reporting.ts ] && wanted REPORTING && stale bin/reporting reporting/platform reporting/run-reporting.ts; then
-    bun compile.ts reporting
+if [ -n "$compiled" ] && [ -z "$release" ]; then
+  parts=(app)
+  [ -f reporting/run-reporting.ts ] && wanted REPORTING && parts+=(reporting)
+  [ -f assistant/scripts/run-chat.ts ] && wanted CHAT && parts+=(chat)
+  [ -n "$with_mobile" ] && parts+=(phone)
+  sources=(backend/src backend/seeds frontend/src frontend/package.json compile.ts
+    reporting/platform reporting/run-reporting.ts assistant/src assistant/server.ts mobile/platform mobile/agent)
+  missing=
+  for part in "${parts[@]}"; do grep -qx "$part" bin/holds 2>/dev/null || missing=1; done
+  if [ -n "$missing" ] || stale bin/app "${sources[@]}"; then
+    bun compile.ts "${parts[@]}"
   fi
 fi
 
 log "migrating the database and loading the seed data"
-(cd backend && bun run migrate) || fail "migration failed — is DATABASE_URL in backend/.env reachable?"
+migrate() { if [ -n "$compiled" ]; then "$ROOT/bin/app" migrate; else bun run migrate; fi; }
+(cd backend && migrate) || fail "migration failed — is DATABASE_URL in backend/.env reachable?"
 
 # Run a server in the background and record it. Job control gives each one a process
 # group of its own, so stop.sh can stop the server and everything it spawned (vinxi
@@ -192,7 +211,7 @@ launch() {
 
 log "starting the API on :$BACKEND_PORT (log: .backend.log)"
 if [ -n "$compiled" ]; then
-  launch backend backend .backend.log env NODE_ENV=production "$ROOT/bin/app-api"
+  launch backend backend .backend.log env NODE_ENV=production "$ROOT/bin/app" api
 else
   launch backend backend .backend.log bun run start
 fi
@@ -201,7 +220,7 @@ backend_pid=$launched
 log "starting the web front end on :$FRONTEND_PORT (log: .frontend.log)"
 if [ -n "$compiled" ]; then
   launch frontend frontend .frontend.log env NODE_ENV=production PORT="$FRONTEND_PORT" \
-    BACKEND_URL="http://127.0.0.1:$BACKEND_PORT" "$ROOT/bin/app-web"
+    BACKEND_URL="http://127.0.0.1:$BACKEND_PORT" "$ROOT/bin/app" web
 else
   launch frontend frontend .frontend.log bun run dev
 fi
@@ -242,7 +261,9 @@ companion() {
     log "$label not started: port $port is already answering. Set another in .env."
     return 1
   fi
-  log "starting the $label on :$port — the first start builds it (log: $logfile)"
+  local first=" — the first start builds it"
+  [ -z "$release" ] || first=
+  log "starting the $label on :$port$first (log: $logfile)"
   launch "$service" . "$logfile" "$@"
   local pid=$launched
   for _ in $(seq 1 "$seconds"); do
@@ -276,10 +297,10 @@ if [ -f assistant/scripts/run-chat.ts ] && wanted CHAT; then
   if ! command -v git >/dev/null 2>&1 && [ ! -d assistant/dist/client ]; then
     log "chat assistant not started: its first build fetches its web interface with git. Install git and run ./stop.sh, ./start.sh."
   else
-    companion chat "chat assistant" "$CHAT_PORT" /chat/ "$CHAT_WAIT" .chat.log bun assistant/scripts/run-chat.ts || true
+    companion chat "chat assistant" "$CHAT_PORT" /chat/ "$CHAT_WAIT" .chat.log bun assistant/scripts/run-chat.ts ${compiled:+--compiled} || true
   fi
 fi
 
 if [ -n "$with_mobile" ]; then
-  companion mobile "phone app" "$MOBILE_PORT" "" "$MOBILE_WAIT" .mobile.log bun mobile/run-mobile.ts || true
+  companion mobile "phone app" "$MOBILE_PORT" "" "$MOBILE_WAIT" .mobile.log bun mobile/run-mobile.ts ${compiled:+--compiled} || true
 fi

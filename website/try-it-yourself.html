@@ -641,7 +641,8 @@ mobile-api      its server</pre>
             <li>Set <code>REPORT_ADMIN_PASSWORD</code>, and change the application&rsquo;s seeded passwords after the first sign-in.</li>
           </ul>
           <p class="text-sm">Put HTTPS in front with a reverse proxy (Caddy, nginx or your cloud&rsquo;s load balancer) forwarding to ports 4000, 4080 and 4090, and open only 80 and 443 in the firewall.</p>
-          <p class="text-muted text-sm">Services that run a single container rather than a Compose file need the stack split up by hand: a managed PostgreSQL, and each application&rsquo;s images deployed separately. The application and the reporting platform can also be compiled into single executables with <code>bun compile.ts</code>.</p>
+          <p class="text-muted text-sm">Services that run a single container rather than a Compose file need the stack split up by hand: a managed PostgreSQL, and each application&rsquo;s images deployed separately.</p>
+          <p class="text-sm"><strong>Without Docker or Bun on the server:</strong> run <code>bun compile.ts --zip</code> in the project. It compiles all of its applications into one executable with <code>bun build --compile</code> and packs it into <code>release/</code>, a zip you unzip on a machine of the same kind and start with <code>./start.sh</code>. Only PostgreSQL with pgvector is needed beside it.</p>
         </div>
       </div>
 

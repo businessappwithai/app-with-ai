@@ -20,6 +20,9 @@ export const RUN_MOBILE_SOURCE = `#!/usr/bin/env bun
  *    origin, routed as deploy/nginx routes it: the application's sign-in, the agent server, and the
  *    app itself.
  *
+ * \`--build-only\` stops after step 2; \`--compiled\` runs the server from bin/app, which \`bun compile.ts\`
+ * makes. A release (\`bun compile.ts --zip\`) is always compiled, and already built.
+ *
  * Options (environment or .env): MOBILE_PORT (4090), MOBILE_API_PORT (MOBILE_PORT + 1),
  * MOBILE_PUBLIC_ORIGIN (the https:// address a real phone opens), APP_BACKEND_URL
  * (http://127.0.0.1:<API port>), MOBILE_LOCAL_REPORT_URL (the reporting platform, if running).
@@ -29,6 +32,11 @@ import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, write
 import { join, normalize, resolve } from "node:path";
 
 const PROJECT = resolve(import.meta.dir, "..");
+const APP = join(PROJECT, "bin/app");
+const RELEASED = existsSync(join(PROJECT, "bin/release"));
+const COMPILED = RELEASED || process.argv.includes("--compiled");
+// Set when the Bun running this is the one inside bin/app; bin/app has to be itself again below.
+delete process.env.BUN_BE_BUN;
 const PLATFORM = join(PROJECT, "mobile", "platform");
 const CHECKOUT = join(PROJECT, "mobile", ".checkout");
 const BUILD = join(PROJECT, "mobile", ".build");
@@ -114,10 +122,11 @@ function fingerprint(...roots: string[]): string {
   return hash.digest("hex");
 }
 
-const from = source();
-const stamp = join(BUILD, ".built");
-const wanted = fingerprint(from, AGENT);
-if (!existsSync(stamp) || readFileSync(stamp, "utf8") !== wanted) {
+function build(): void {
+  const from = source();
+  const stamp = join(BUILD, ".built");
+  const wanted = fingerprint(from, AGENT);
+  if (existsSync(stamp) && readFileSync(stamp, "utf8") === wanted) return;
   console.log("building the phone app");
   rmSync(BUILD, { recursive: true, force: true });
   cpSync(from, BUILD, { recursive: true, filter: (file) => !/[\\\\/](node_modules|dist)$/.test(file) });
@@ -130,11 +139,14 @@ if (!existsSync(stamp) || readFileSync(stamp, "utf8") !== wanted) {
   run("bun", ["run", "build"], BUILD);
   writeFileSync(stamp, wanted);
 }
+if (!RELEASED) build();
+if (process.argv.includes("--build-only")) process.exit(0);
+if (COMPILED && !existsSync(APP)) fail("bin/app is missing. Run: bun compile.ts");
 
 // 3. The phone app's server, signed in through the application's own session.
-const api = spawn("bun", ["services/agent-api/src/main.ts"], {
+const options = {
   cwd: BUILD,
-  stdio: "inherit",
+  stdio: "inherit" as const,
   env: {
     PATH: process.env.PATH,
     HOME: process.env.HOME,
@@ -149,7 +161,10 @@ const api = spawn("bun", ["services/agent-api/src/main.ts"], {
     CHAT_BRIDGE_SECRET: CHAT_SECRET,
     CORS_ALLOWED_ORIGINS: ORIGINS,
   },
-});
+};
+const api = COMPILED
+  ? spawn(APP, ["phone"], options)
+  : spawn("bun", ["services/agent-api/src/main.ts"], options);
 let stopping = false;
 const stop = () => { stopping = true; api.kill(); };
 process.on("SIGINT", stop);

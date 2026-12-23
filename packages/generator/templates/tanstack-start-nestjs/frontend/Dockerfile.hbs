@@ -63,6 +63,7 @@ WORKDIR /app
 # port the compose file publishes has nothing behind it. BACKEND_URL is where
 # /api/* is forwarded — compose points it at the backend service.
 ENV NODE_ENV=production \
+    COPILOTKIT_TELEMETRY_DISABLED=true DO_NOT_TRACK=1 \
     PORT={{config.frontendPort}} \
     BACKEND_URL=http://backend:{{config.backendPort}}
 

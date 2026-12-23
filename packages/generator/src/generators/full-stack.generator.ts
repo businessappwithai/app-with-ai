@@ -407,6 +407,8 @@ reporting/.checkout/
 assistant/dist/
 # What compile.ts makes.
 bin/
+release/
+.compile/
 frontend/.compile/
 assistant/.checkouts/
 

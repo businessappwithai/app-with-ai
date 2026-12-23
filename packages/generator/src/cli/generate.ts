@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 
 /**
  * APPWITHAI Code Generator CLI
@@ -72,7 +72,7 @@ function getStackDescription(alias: CliStackAlias): string {
     case "wasm":
       return "wasm - NestJS + TanStack Start on WebAssembly Postgres (browser)";
     case "executable":
-      return "executable - NestJS + TanStack Start + bun build --compile backend binary";
+      return "executable - NestJS + TanStack Start, compiled into one file and a zip that runs without Bun";
     default:
       return "tanstackjs-nestjs - NestJS + TanStack Start";
   }
@@ -854,52 +854,6 @@ program
         },
       });
 
-      // ── Executable compile ──────────────────────────────────────────────
-      // When --stack executable, compile the generated backend into a
-      // self-contained binary that needs no bun/node runtime.  Runs
-      // independently of --no-setup because it installs its own deps.
-      if (stackAlias === "executable") {
-        const projectSlug = options.name.toLowerCase().replace(/[^a-z0-9-]/g, "-");
-        const backendDir = path.join(outputDir, "backend");
-        const executableOut = path.join(backendDir, `${projectSlug}-server`);
-        log("\n📦 Installing backend dependencies for executable compile…", quiet);
-        const install = spawnSync(options.packageManager, ["install"], {
-          cwd: outputDir,
-          stdio: quiet ? "pipe" : "inherit",
-          shell: false,
-        });
-        if (install.status !== 0) {
-          console.warn("   ⚠️  bun install failed — skipping executable compile");
-        } else {
-          log(`\n🔨 Compiling backend: bun build --compile backend/src/main.ts…`, quiet);
-          // NestJS loads several optional peer dependencies (microservices, express
-          // adapter, websockets) via dynamic require() — Bun's bundler cannot
-          // resolve them statically. Mark them external so the compile succeeds.
-          const nestjsOptionalPeers = [
-            "@nestjs/microservices",
-            "@nestjs/platform-express",
-            "@nestjs/websockets/socket-module",
-            "@fastify/view",
-          ];
-          const compile = spawnSync(
-            "bun",
-            [
-              "build",
-              "--compile",
-              "backend/src/main.ts",
-              `--outfile=${path.relative(outputDir, executableOut)}`,
-              ...nestjsOptionalPeers.flatMap((pkg) => ["--external", pkg]),
-            ],
-            { cwd: outputDir, stdio: quiet ? "pipe" : "inherit", shell: false }
-          );
-          if (compile.status !== 0) {
-            console.warn("   ⚠️  bun build --compile failed — the full source is still runnable");
-          } else {
-            log(`   ✓ Executable: backend/${projectSlug}-server`, quiet);
-          }
-        }
-      }
-
       // ── WASM note ───────────────────────────────────────────────────────
       // The WASM overlay has its own generation path.  When --stack wasm is
       // chosen via the web wizard the API uses `bun run wasm generate`; from
@@ -963,10 +917,27 @@ program
         });
       }
 
+      // ── Executable ──────────────────────────────────────────────────────
+      // Every server of the project in one file, and a zip of it that runs on a
+      // machine with neither Bun nor this source. The project's own compile.ts
+      // does it, so it can be done again there after a change. It installs what
+      // it needs, so --no-setup does not stop it.
+      if (stackAlias === "executable") {
+        log("\n🔨 Compiling the project: bun compile.ts --zip…", quiet);
+        const compile = spawnSync("bun", ["compile.ts", "--zip"], {
+          cwd: outputDir,
+          stdio: quiet ? "pipe" : "inherit",
+          shell: false,
+        });
+        if (compile.status !== 0) {
+          console.warn("   ⚠️  bun compile.ts failed — the project itself still runs: ./start.sh");
+          process.exitCode = 1;
+        }
+      }
+
       // ── Success ─────────────────────────────────────────────────────────
       if (!quiet) {
         const pm = options.packageManager;
-        const projectSlug = options.name.toLowerCase().replace(/[^a-z0-9-]/g, "-");
         console.log("\n═══════════════════════════════════════════");
         console.log("✅ Generation complete!\n");
         if (options.setup === false) {
@@ -978,10 +949,7 @@ program
           if (stackAlias === "docker") {
             console.log(`   5. docker compose up --build\n`);
           } else if (stackAlias === "executable") {
-            console.log(
-              `   5. ${pm} install && bun build --compile backend/src/main.ts --outfile=backend/${projectSlug}-server`
-            );
-            console.log(`   6. ./backend/${projectSlug}-server\n`);
+            console.log("   5. ./start.sh --compiled, or unzip release/*.zip where it is to run\n");
           } else {
             console.log(`   5. ${pm} run dev\n`);
           }
@@ -990,7 +958,9 @@ program
           if (stackAlias === "docker") {
             console.log(`   cd ${outputDir} && docker compose up --build\n`);
           } else if (stackAlias === "executable") {
-            console.log(`   cd ${outputDir} && ./backend/${projectSlug}-server\n`);
+            console.log(
+              `   cd ${outputDir} && ./start.sh --compiled   # or unzip release/*.zip elsewhere\n`
+            );
           } else {
             console.log(`   cd ${outputDir} && ${pm} run dev\n`);
           }
@@ -1006,11 +976,10 @@ program
 
       // ── Run the app ─────────────────────────────────────────────────────
       // --run starts the application in the foreground after setup.
-      // For executable the binary is self-contained; for local/docker we start
+      // For executable that is start.sh, in the background; for local/docker we start
       // `bun run dev` (docker compose requires a TTY and is better launched
       // by the user, so we fall back to dev-server mode there too).
       if (options.run && options.setup !== false) {
-        const projectSlug = options.name.toLowerCase().replace(/[^a-z0-9-]/g, "-");
         log("\n🚀 Starting application…", quiet);
 
         // Build the env to pass to the child process: inherit, then overlay any
@@ -1030,9 +999,8 @@ program
         let runCwd: string;
 
         if (stackAlias === "executable") {
-          const binPath = path.join(outputDir, "backend", `${projectSlug}-server`);
-          runCmd = binPath;
-          runArgs = [];
+          runCmd = path.join(outputDir, "start.sh");
+          runArgs = ["--compiled"];
           runCwd = outputDir;
         } else {
           runCmd = options.packageManager;
