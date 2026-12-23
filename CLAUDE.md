@@ -478,8 +478,7 @@ app-with-ai-tanstack/
 │   ├── html/       #   The guide, published at /guide/ (the site plugin maps html → guide)
 │   ├── llmtext/    #   llms.txt — the ~1k-token controller, plus the chunks (served at the site root)
 │                   #   it names and a model loads lazily
-│   ├── viewers/    #   The model viewers — served at appwithai.org/viewers
-│   └── examples/   #   Legacy `.mmd` samples (the `.eml.mmd` models live in common/language)
+│   └── viewers/    #   The model viewers — served at appwithai.org/viewers
 ├── tests/          # Playwright E2E suites
 ```
 
