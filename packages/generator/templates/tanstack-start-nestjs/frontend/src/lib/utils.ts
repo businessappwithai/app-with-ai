@@ -13,9 +13,12 @@ export function cn(...inputs: ClassValue[]) {
  * parts are one label and have to read as a name ("James Smith"), while
  * genuinely distinct facts are separated ("ACME-01 · Acme Corporation").
  *
- * Falls back to a person's first/last name, then to the raw id, so a lookup
- * never renders blank.
+ * Falls back to a person's first/last name, then to the start of the id, so a lookup
+ * never renders blank. A uuid is never a name: a label column that is itself a reference
+ * the server could not name is left out.
  */
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export function referenceLabel(
   record: Record<string, unknown>,
   labelFields: string[],
@@ -28,7 +31,8 @@ export function referenceLabel(
   const parts = labelFields
     .map((f) => record[f])
     .filter((v) => v != null && v !== "")
-    .map(String);
+    .map(String)
+    .filter((v) => !UUID.test(v));
 
   if (parts.length) {
     const separator = labelFields.every((f) => /(^|_)name$/.test(f)) ? " " : " · ";
@@ -36,7 +40,7 @@ export function referenceLabel(
   }
 
   const fullName = [record.first_name, record.last_name].filter(Boolean).map(String).join(" ");
-  return fullName || id;
+  return fullName || (UUID.test(id) ? `#${id.slice(0, 8)}` : id);
 }
 
 /**
