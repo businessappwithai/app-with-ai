@@ -1849,9 +1849,11 @@ export class BusService {
           if (value == null || value === '') return undefined;
           // A reference that could not be followed is left out, never shown as its uuid.
           if (this.resolveRefTableName(field, 18)) {
-            // Two references can lead to one name (a session's offering, and its schedule's).
+            // Inside another record's name, two references can lead to one name (a session's
+            // offering, and its schedule's): said once. The record's own parts are all kept —
+            // a patient and a practitioner may both be James Smith.
             const text = resolved.get(field)?.get(String(value));
-            if (!text || said.has(text)) return undefined;
+            if (!text || (hops < 2 && said.has(text))) return undefined;
             said.add(text);
             return text;
           }

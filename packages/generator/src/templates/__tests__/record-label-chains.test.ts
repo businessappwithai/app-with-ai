@@ -75,6 +75,19 @@ describe("a record named only by references", () => {
     expect(await labels(school, "schedule")).toEqual(["Algebra · Autumn"]);
   });
 
+  it("keeps both people of one name in the record's own name", async () => {
+    const people = [{ id: "p1", name: "James Smith" }];
+    const clinic: Tables = {
+      patient: { label: ["name"], rows: people },
+      doctor: { label: ["name"], rows: people },
+      visit: {
+        label: ["patient_id", "doctor_id"],
+        rows: [{ id: "v1", patient_id: "p1", doctor_id: "p1" }],
+      },
+    };
+    expect(await labels(clinic, "visit")).toEqual(["James Smith · James Smith"]);
+  });
+
   it("tries the next reference when the first has no name", async () => {
     const gap = {
       ...school,
