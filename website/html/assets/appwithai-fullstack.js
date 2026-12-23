@@ -9630,11 +9630,51 @@ function selectPlatformSource(content, vendored) {
 
 // packages/generator/src/generators/full-stack.generator.ts
 init_node_path();
-
-// packages/generator/src/generators/tanstack-start-nestjs/nestjs-backend.generator.ts
-init_memory_fs();
-init_node_path();
-
+// packages/core/src/utils/naming.ts
+function pascalCase(str) {
+  if (!str)
+    return "";
+  return str.replace(/[-_\s]+(\w)/g, (_, c) => c.toUpperCase()).replace(/[-_\s]+/g, "").replace(/^(\w)/, (_, c) => c.toUpperCase());
+}
+function camelCase(str) {
+  if (!str)
+    return "";
+  const pascal = pascalCase(str);
+  return pascal.charAt(0).toLowerCase() + pascal.slice(1);
+}
+function snakeCase(str) {
+  if (!str)
+    return "";
+  if (/^[A-Z0-9_]+$/.test(str)) {
+    return str.toLowerCase();
+  }
+  return str.replace(/([A-Z]+)([A-Z][a-z])/g, "$1_$2").replace(/([a-z0-9])([A-Z])/g, "$1_$2").replace(/[-\s]+/g, "_").toLowerCase().replace(/_{2,}/g, "_").replace(/^_/, "");
+}
+function kebabCase(str) {
+  if (!str)
+    return "";
+  return str.replace(/\s+/g, "-").replace(/([a-z])([A-Z])/g, "$1-$2").toLowerCase().replace(/[_]+/g, "-").replace(/-+/g, "-").replace(/^-|^-|-$/g, "");
+}
+function plural(str) {
+  if (!str)
+    return "";
+  if (str.endsWith("y"))
+    return `${str.slice(0, -1)}ies`;
+  if (str.endsWith("s") || str.endsWith("x") || str.endsWith("ch"))
+    return `${str}es`;
+  return `${str}s`;
+}
+function singular(str) {
+  if (!str)
+    return "";
+  if (str.endsWith("ies"))
+    return `${str.slice(0, -3)}y`;
+  if (str.endsWith("es"))
+    return str.slice(0, -2);
+  if (str.endsWith("s"))
+    return str.slice(0, -1);
+  return str;
+}
 // node_modules/.bun/zod@3.25.76/node_modules/zod/v3/helpers/util.js
 var util;
 (function(util) {
@@ -13679,6 +13719,90 @@ function isBusinessTable(tableName) {
   return tableName.startsWith(BUS_TABLE_PREFIX);
 }
 
+// packages/core/src/utils/table-naming.ts
+function addBusPrefix(name) {
+  if (name.startsWith(BUS_TABLE_PREFIX)) {
+    return name;
+  }
+  if (name.startsWith(SYS_TABLE_PREFIX)) {
+    return name;
+  }
+  return `${BUS_TABLE_PREFIX}${snakeCase(name)}`;
+}
+function addSysPrefix(name) {
+  if (name.startsWith(SYS_TABLE_PREFIX)) {
+    return name;
+  }
+  if (name.startsWith(BUS_TABLE_PREFIX)) {
+    return name;
+  }
+  return `${SYS_TABLE_PREFIX}${snakeCase(name)}`;
+}
+function removeTablePrefix(name) {
+  if (name.startsWith(BUS_TABLE_PREFIX)) {
+    return name.slice(BUS_TABLE_PREFIX.length);
+  }
+  if (name.startsWith(SYS_TABLE_PREFIX)) {
+    return name.slice(SYS_TABLE_PREFIX.length);
+  }
+  return name;
+}
+function getTablePrefix(name) {
+  if (name.startsWith(SYS_TABLE_PREFIX)) {
+    return "sys_";
+  }
+  if (name.startsWith(BUS_TABLE_PREFIX)) {
+    return "bus_";
+  }
+  return null;
+}
+function tableNameToEntityName(tableName) {
+  const withoutPrefix = removeTablePrefix(tableName);
+  return pascalCase(withoutPrefix);
+}
+function tableNameToModelName(tableName) {
+  return pascalCase(tableName.replace(/_/g, " ")).replace(/ /g, "");
+}
+function tableNameToControllerName(tableName) {
+  return `${tableNameToModelName(tableName)}Controller`;
+}
+function tableNameToServiceName(tableName) {
+  return `${tableNameToModelName(tableName)}Service`;
+}
+function tableNameToModuleName(tableName) {
+  return `${tableNameToModelName(tableName)}Module`;
+}
+function tableNameToDtoName(tableName) {
+  return `${tableNameToModelName(tableName)}Dto`;
+}
+function tableNameToRoutePath(tableName, includePrefix = false) {
+  if (includePrefix) {
+    const prefix = getTablePrefix(tableName);
+    const name = removeTablePrefix(tableName);
+    return prefix ? `/${prefix.replace("_", "")}/${name.replace(/_/g, "-")}` : `/${name.replace(/_/g, "-")}`;
+  }
+  return `/${removeTablePrefix(tableName).replace(/_/g, "-")}`;
+}
+function tableNameToEntitySetName(tableName) {
+  const modelName = tableNameToModelName(tableName);
+  if (modelName.endsWith("y")) {
+    return `${modelName.slice(0, -1)}ies`;
+  }
+  if (modelName.endsWith("s") || modelName.endsWith("x") || modelName.endsWith("ch")) {
+    return `${modelName}es`;
+  }
+  return `${modelName}s`;
+}
+function generatePrimaryKeyName(tableName) {
+  return `${tableName}_id`;
+}
+function generateForeignKeyName(referencedTableName) {
+  return `${referencedTableName}_id`;
+}
+// packages/generator/src/generators/tanstack-start-nestjs/nestjs-backend.generator.ts
+init_memory_fs();
+init_node_path();
+
 // packages/core/src/types/bus-entity.types.ts
 function attributeTypeToReferenceId(type) {
   const typeMapping = {
@@ -16877,132 +17001,6 @@ init_node_path();
 init_node_child_process();
 init_memory_fs();
 init_node_path();
-// packages/core/src/utils/naming.ts
-function pascalCase(str) {
-  if (!str)
-    return "";
-  return str.replace(/[-_\s]+(\w)/g, (_, c) => c.toUpperCase()).replace(/[-_\s]+/g, "").replace(/^(\w)/, (_, c) => c.toUpperCase());
-}
-function camelCase(str) {
-  if (!str)
-    return "";
-  const pascal = pascalCase(str);
-  return pascal.charAt(0).toLowerCase() + pascal.slice(1);
-}
-function snakeCase(str) {
-  if (!str)
-    return "";
-  if (/^[A-Z0-9_]+$/.test(str)) {
-    return str.toLowerCase();
-  }
-  return str.replace(/([A-Z]+)([A-Z][a-z])/g, "$1_$2").replace(/([a-z0-9])([A-Z])/g, "$1_$2").replace(/[-\s]+/g, "_").toLowerCase().replace(/_{2,}/g, "_").replace(/^_/, "");
-}
-function kebabCase(str) {
-  if (!str)
-    return "";
-  return str.replace(/\s+/g, "-").replace(/([a-z])([A-Z])/g, "$1-$2").toLowerCase().replace(/[_]+/g, "-").replace(/-+/g, "-").replace(/^-|^-|-$/g, "");
-}
-function plural(str) {
-  if (!str)
-    return "";
-  if (str.endsWith("y"))
-    return `${str.slice(0, -1)}ies`;
-  if (str.endsWith("s") || str.endsWith("x") || str.endsWith("ch"))
-    return `${str}es`;
-  return `${str}s`;
-}
-function singular(str) {
-  if (!str)
-    return "";
-  if (str.endsWith("ies"))
-    return `${str.slice(0, -3)}y`;
-  if (str.endsWith("es"))
-    return str.slice(0, -2);
-  if (str.endsWith("s"))
-    return str.slice(0, -1);
-  return str;
-}
-// packages/core/src/utils/table-naming.ts
-function addBusPrefix(name) {
-  if (name.startsWith(BUS_TABLE_PREFIX)) {
-    return name;
-  }
-  if (name.startsWith(SYS_TABLE_PREFIX)) {
-    return name;
-  }
-  return `${BUS_TABLE_PREFIX}${snakeCase(name)}`;
-}
-function addSysPrefix(name) {
-  if (name.startsWith(SYS_TABLE_PREFIX)) {
-    return name;
-  }
-  if (name.startsWith(BUS_TABLE_PREFIX)) {
-    return name;
-  }
-  return `${SYS_TABLE_PREFIX}${snakeCase(name)}`;
-}
-function removeTablePrefix(name) {
-  if (name.startsWith(BUS_TABLE_PREFIX)) {
-    return name.slice(BUS_TABLE_PREFIX.length);
-  }
-  if (name.startsWith(SYS_TABLE_PREFIX)) {
-    return name.slice(SYS_TABLE_PREFIX.length);
-  }
-  return name;
-}
-function getTablePrefix(name) {
-  if (name.startsWith(SYS_TABLE_PREFIX)) {
-    return "sys_";
-  }
-  if (name.startsWith(BUS_TABLE_PREFIX)) {
-    return "bus_";
-  }
-  return null;
-}
-function tableNameToEntityName(tableName) {
-  const withoutPrefix = removeTablePrefix(tableName);
-  return pascalCase(withoutPrefix);
-}
-function tableNameToModelName(tableName) {
-  return pascalCase(tableName.replace(/_/g, " ")).replace(/ /g, "");
-}
-function tableNameToControllerName(tableName) {
-  return `${tableNameToModelName(tableName)}Controller`;
-}
-function tableNameToServiceName(tableName) {
-  return `${tableNameToModelName(tableName)}Service`;
-}
-function tableNameToModuleName(tableName) {
-  return `${tableNameToModelName(tableName)}Module`;
-}
-function tableNameToDtoName(tableName) {
-  return `${tableNameToModelName(tableName)}Dto`;
-}
-function tableNameToRoutePath(tableName, includePrefix = false) {
-  if (includePrefix) {
-    const prefix = getTablePrefix(tableName);
-    const name = removeTablePrefix(tableName);
-    return prefix ? `/${prefix.replace("_", "")}/${name.replace(/_/g, "-")}` : `/${name.replace(/_/g, "-")}`;
-  }
-  return `/${removeTablePrefix(tableName).replace(/_/g, "-")}`;
-}
-function tableNameToEntitySetName(tableName) {
-  const modelName = tableNameToModelName(tableName);
-  if (modelName.endsWith("y")) {
-    return `${modelName.slice(0, -1)}ies`;
-  }
-  if (modelName.endsWith("s") || modelName.endsWith("x") || modelName.endsWith("ch")) {
-    return `${modelName}es`;
-  }
-  return `${modelName}s`;
-}
-function generatePrimaryKeyName(tableName) {
-  return `${tableName}_id`;
-}
-function generateForeignKeyName(referencedTableName) {
-  return `${referencedTableName}_id`;
-}
-// packages/generator/src/templates/loader.ts
 var import_handlebars = __toESM(require_handlebars(), 1);
 var SIGNED_COLUMN = /(^|_)(lat|latitude|lng|lon|long|longitude|variance|delta|adjustment|balance|offset|elevation|altitude|temperature)(_|$)/i;
 function resolveOsUser() {
@@ -21636,6 +21634,10 @@ function withDeclaredBounds(busEntity, entity) {
 }
 
 // packages/generator/src/generators/full-stack.generator.ts
+function packageName(title) {
+  return kebabCase(title).replace(/[^a-z0-9.-]+/g, "-").replace(/-{2,}/g, "-").replace(/^[-.]+|[-.]+$/g, "") || "app";
+}
+
 class FullStackGenerator {
   options;
   constructor(options) {
@@ -21735,7 +21737,7 @@ class FullStackGenerator {
   }
   async generateSharedFiles(outputDir) {
     const rootPackageJson = {
-      name: this.options.projectName,
+      name: packageName(this.options.projectName),
       version: this.options.projectVersion,
       description: this.options.projectDescription,
       private: true,

@@ -19,6 +19,7 @@ import {
 } from "./tanstack-start-nestjs/vendor-reporting";
 import * as path from "node:path";
 import type { Entity, EntityEnum, Relationship } from "@appwithai/core/types";
+import { kebabCase } from "@appwithai/core/utils";
 import type { CompiledHook } from "../hooks";
 import type { CompiledTrigger } from "../triggers";
 import type { EntityCategory } from "../parsers/category.parser";
@@ -39,6 +40,16 @@ import {
   type TanStackStartFrontendOptions,
 } from "./tanstack-start-nestjs/tanstack-start-frontend.generator";
 import { BunE2ETestGenerator } from "./tests/bun-e2e.generator";
+
+/** A title as a package name: it is also the name of the release `compile.ts` packs, so no spaces. */
+export function packageName(title: string): string {
+  return (
+    kebabCase(title)
+      .replace(/[^a-z0-9.-]+/g, "-")
+      .replace(/-{2,}/g, "-")
+      .replace(/^[-.]+|[-.]+$/g, "") || "app"
+  );
+}
 
 /**
  * Re-exported, not defined here.
@@ -298,7 +309,7 @@ export class FullStackGenerator {
   private async generateSharedFiles(outputDir: string): Promise<void> {
     // Root package.json for monorepo
     const rootPackageJson = {
-      name: this.options.projectName,
+      name: packageName(this.options.projectName),
       version: this.options.projectVersion,
       description: this.options.projectDescription,
       private: true,
