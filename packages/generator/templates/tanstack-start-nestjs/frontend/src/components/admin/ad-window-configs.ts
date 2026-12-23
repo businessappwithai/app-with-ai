@@ -15,6 +15,7 @@ import {
   SYS_WINDOW_FORM_FIELDS,
   SYS_WINDOW_GRID_FIELDS,
 } from "./ad-field-definitions";
+import { t } from "@/lib/translate";
 
 // ============================================================================
 // Types
@@ -30,6 +31,8 @@ export interface ADWindowConfig {
 export interface ADLevel {
   id: string;
   label: string;
+  /** The title of a list of them. An administrative level has none, and its label is made plural. */
+  plural?: string;
   endpoint: string;
   idField: string;
   nameField: string;
@@ -115,7 +118,9 @@ export function buildAdminListUrl(parentCtx: ParentContext[], level: ADLevel): s
 
 export const TABLE_LEVEL: ADLevel = {
   id: "table",
-  label: "Table",
+  get label() {
+    return t("adLevels.table");
+  },
   endpoint: "/sys/tables",
   idField: "sys_table_id",
   nameField: "name",
@@ -126,7 +131,9 @@ export const TABLE_LEVEL: ADLevel = {
 
 export const COLUMN_LEVEL: ADLevel = {
   id: "column",
-  label: "Column",
+  get label() {
+    return t("adLevels.column");
+  },
   endpoint: "/sys/columns",
   idField: "sys_column_id",
   nameField: "name",
@@ -138,7 +145,9 @@ export const COLUMN_LEVEL: ADLevel = {
 
 export const WINDOW_LEVEL: ADLevel = {
   id: "window",
-  label: "Window",
+  get label() {
+    return t("adLevels.window");
+  },
   endpoint: "/sys/windows",
   idField: "sys_window_id",
   nameField: "name",
@@ -148,17 +157,25 @@ export const WINDOW_LEVEL: ADLevel = {
   listSwitches: [
     {
       column: "is_mobile",
-      label: "Show in mobile app",
+      get label() {
+        return t("adLevels.showMobileApp");
+      },
       // The application's own administrative windows hold no business records.
       appliesTo: (row) => row.entity_type !== "S",
-      said: { on: "is now in the mobile app", off: "is no longer in the mobile app" },
+      said: { get on() {
+                return t("adLevels.nowMobileApp");
+              }, get off() {
+                                                       return t("adLevels.noLongerMobileApp");
+                                                     } },
     },
   ],
 };
 
 export const TAB_LEVEL: ADLevel = {
   id: "tab",
-  label: "Tab",
+  get label() {
+    return t("adLevels.tab");
+  },
   endpoint: "/sys/tabs",
   idField: "sys_tab_id",
   nameField: "name",
@@ -170,7 +187,9 @@ export const TAB_LEVEL: ADLevel = {
 
 export const FIELD_LEVEL: ADLevel = {
   id: "field",
-  label: "Field",
+  get label() {
+    return t("adLevels.field");
+  },
   endpoint: "/sys/fields",
   idField: "sys_field_id",
   nameField: "name",
@@ -182,7 +201,9 @@ export const FIELD_LEVEL: ADLevel = {
 
 export const REFERENCE_LEVEL: ADLevel = {
   id: "reference",
-  label: "Reference",
+  get label() {
+    return t("adLevels.reference");
+  },
   endpoint: "/sys/references",
   idField: "sys_reference_id",
   nameField: "name",
@@ -193,7 +214,9 @@ export const REFERENCE_LEVEL: ADLevel = {
 
 export const ELEMENT_LEVEL: ADLevel = {
   id: "element",
-  label: "Element",
+  get label() {
+    return t("adLevels.element");
+  },
   endpoint: "/sys/elements",
   idField: "sys_element_id",
   nameField: "name",
@@ -206,11 +229,17 @@ export const ELEMENT_LEVEL: ADLevel = {
 // Wire up child tabs
 // ============================================================================
 
-TABLE_LEVEL.childTabs = [{ id: "column", label: "Column", level: COLUMN_LEVEL, badge: "count" }];
+TABLE_LEVEL.childTabs = [{ id: "column", get label() {
+                                           return t("adLevels.column");
+                                         }, level: COLUMN_LEVEL, badge: "count" }];
 
-WINDOW_LEVEL.childTabs = [{ id: "tab", label: "Tab", level: TAB_LEVEL, badge: "count" }];
+WINDOW_LEVEL.childTabs = [{ id: "tab", get label() {
+                                         return t("adLevels.tab");
+                                       }, level: TAB_LEVEL, badge: "count" }];
 
-TAB_LEVEL.childTabs = [{ id: "field", label: "Field", level: FIELD_LEVEL, badge: "count" }];
+TAB_LEVEL.childTabs = [{ id: "field", get label() {
+                                        return t("adLevels.field");
+                                      }, level: FIELD_LEVEL, badge: "count" }];
 
 // ============================================================================
 // Window Configs
@@ -218,28 +247,44 @@ TAB_LEVEL.childTabs = [{ id: "field", label: "Field", level: FIELD_LEVEL, badge:
 
 export const TABLE_AND_COLUMN_CONFIG: ADWindowConfig = {
   id: "table-and-column",
-  title: "Table and Column",
-  sidebarLabel: "Table and Column",
+  get title() {
+    return t("adLevels.tableAndColumn");
+  },
+  get sidebarLabel() {
+    return t("adLevels.tableAndColumn");
+  },
   levels: [TABLE_LEVEL, COLUMN_LEVEL],
 };
 
 export const WINDOW_TAB_FIELD_CONFIG: ADWindowConfig = {
   id: "window-tab-field",
-  title: "Window, Tab and Field",
-  sidebarLabel: "Window, Tab and Field",
+  get title() {
+    return t("adLevels.windowTabField");
+  },
+  get sidebarLabel() {
+    return t("adLevels.windowTabField");
+  },
   levels: [WINDOW_LEVEL, TAB_LEVEL, FIELD_LEVEL],
 };
 
 export const REFERENCE_CONFIG: ADWindowConfig = {
   id: "reference",
-  title: "Reference",
-  sidebarLabel: "Reference",
+  get title() {
+    return t("adLevels.reference");
+  },
+  get sidebarLabel() {
+    return t("adLevels.reference");
+  },
   levels: [REFERENCE_LEVEL],
 };
 
 export const ELEMENT_CONFIG: ADWindowConfig = {
   id: "element",
-  title: "Element",
-  sidebarLabel: "Element",
+  get title() {
+    return t("adLevels.element");
+  },
+  get sidebarLabel() {
+    return t("adLevels.element");
+  },
   levels: [ELEMENT_LEVEL],
 };

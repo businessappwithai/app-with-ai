@@ -15,6 +15,7 @@ import { ADMIN_PAGES } from "@/components/admin/admin-pages";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { apiClient, type PaginatedResponse } from "@/lib/api-client";
+import { t } from "@/lib/translate";
 
 export const Route = createFileRoute("/admin/")({
   component: AdminDashboardPage,
@@ -55,28 +56,28 @@ function AdminDashboardPage() {
   });
 
   const stats = [
-    { label: "Tables", count: tablesRes?.meta?.total || 0, icon: Table2, color: "text-blue-600 dark:text-blue-400" },
+    { label: t("admin.tables"), count: tablesRes?.meta?.total || 0, icon: Table2, color: "text-blue-600 dark:text-blue-400" },
     {
-      label: "Columns",
+      label: t("admin.columns"),
       count: columnsRes?.meta?.total || 0,
       icon: Columns,
       color: "text-indigo-600 dark:text-indigo-400",
     },
     {
-      label: "Windows",
+      label: t("common.windows"),
       count: windowsRes?.meta?.total || 0,
       icon: AppWindow,
       color: "text-violet-600 dark:text-violet-400",
     },
-    { label: "Tabs", count: tabsRes?.meta?.total || 0, icon: Layers, color: "text-purple-600 dark:text-purple-400" },
+    { label: t("common.tabs"), count: tabsRes?.meta?.total || 0, icon: Layers, color: "text-purple-600 dark:text-purple-400" },
     {
-      label: "Fields",
+      label: t("common.fields"),
       count: fieldsRes?.meta?.total || 0,
       icon: LayoutList,
       color: "text-pink-600 dark:text-pink-400",
     },
     {
-      label: "References",
+      label: t("admin.references"),
       count: refsRes?.meta?.total || 0,
       icon: Hash,
       color: "text-emerald-600 dark:text-emerald-400",
@@ -95,11 +96,11 @@ function AdminDashboardPage() {
               className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-primary transition-colors"
             >
               <Home className="h-3.5 w-3.5" />
-              Back
+              {t("common.back")}
             </Link>
             <div>
-              <h1 className="text-2xl font-bold tracking-tight text-foreground">Application Dictionary</h1>
-              <p className="text-xs text-muted-foreground">Manage entities, field layouts, and configuration</p>
+              <h1 className="text-2xl font-bold tracking-tight text-foreground">{t("admin.applicationDictionary")}</h1>
+              <p className="text-xs text-muted-foreground">{t("admin.manageEntitiesFieldLayoutsConfiguration")}</p>
             </div>
           </div>
           {/* Stats inline */}

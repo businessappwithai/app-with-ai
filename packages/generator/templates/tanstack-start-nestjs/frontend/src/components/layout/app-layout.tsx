@@ -7,10 +7,13 @@
 import { useLocation, useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { Header, Sidebar } from "@/components/layout";
+import { Button } from "@/components/ui/button";
 import { MobileSidebar } from "@/components/ui/mobile-sidebar";
 import { useAuth } from "@/contexts/auth-context";
 import { isEmbedded } from "@/lib/api-client";
+import { useLabels } from "@/lib/labels";
 import { APP_NAME } from "@/lib/app-meta";
+import { t } from "@/lib/translate";
 
 /**
  * Keeps the document title naming the screen.
@@ -42,6 +45,7 @@ interface AppLayoutProps {
 
 export function AppLayout({ children }: AppLayoutProps) {
   const { isAuthenticated, isLoading } = useAuth();
+  const labels = useLabels();
   const navigate = useNavigate();
   const mainRef = useRef<HTMLElement>(null);
   const pathname = useLocation({ select: (location) => location.pathname });
@@ -73,9 +77,10 @@ export function AppLayout({ children }: AppLayoutProps) {
   }, [isAuthenticated, isLoading, navigate]);
 
   // Before the early returns: the main element only exists once auth settles.
-  useHeadingTitle(mainRef, !isLoading && isAuthenticated);
+  useHeadingTitle(mainRef, !isLoading && isAuthenticated && !labels.isLoading && !labels.failed);
 
-  if (isLoading) {
+  // Until the labels arrive there is nothing to call anything by.
+  if (isLoading || (isAuthenticated && labels.isLoading)) {
     return (
       <div className="flex items-center justify-center min-h-screen">
         <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-foreground" />
@@ -85,6 +90,15 @@ export function AppLayout({ children }: AppLayoutProps) {
 
   if (!isAuthenticated) {
     return null;
+  }
+
+  if (labels.failed) {
+    return (
+      <div role="alert" className="flex min-h-screen flex-col items-center justify-center gap-4">
+        <p>{t("appLayout.namesScreensFieldsCouldLoaded")}</p>
+        <Button onClick={labels.retry}>{t("appLayout.tryAgain")}</Button>
+      </div>
+    );
   }
 
   if (embedded) {

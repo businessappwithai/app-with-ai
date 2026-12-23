@@ -1,3 +1,4 @@
+import { t } from "./translate";
 /**
  * Reading what the API said went wrong.
  *
@@ -80,7 +81,7 @@ export function withReference(message: string, error: unknown): string {
  * read; for a server failure, that message is already a fixed one that says
  * nothing of the cause, and the reference is added so support can find the line.
  */
-export function describeError(error: unknown, fallback = "Something went wrong."): string {
+export function describeError(error: unknown, fallback = t("api.somethingWentWrong")): string {
   const { message } = envelope(error);
   const text = Array.isArray(message) ? message[0] : message;
   const base = text && text.trim() ? text : error instanceof Error && error.message ? error.message : fallback;

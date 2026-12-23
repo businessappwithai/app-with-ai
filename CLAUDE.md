@@ -730,6 +730,66 @@ removed** — from both stacks' schemas (an existing database drops them), the s
 dictionary generator, the section parser, `model.json` and the admin window. A `%%section`
 row is now `is_same_line` on its right-hand field and `column_span` 2 on a field alone.
 
+### Labels come from `i18n/<language>/dictionary.json`, never from the dictionary's names
+
+Every window, tab, field, section heading, list value, category and status in a generated NestJS + TanStack
+application is called what the label file says. The dictionary's `name` is the **source** the default language's file
+(`i18n/en/`) is written from: at generation, at start, and before the answer to any change of the dictionary. Names
+only: help and descriptions stay in the dictionary, and **an address is never made from a label**. Plan and
+limits: `docs/plans/i18n-resource-files.md`.
+
+The words around those names are in two more files: `i18n/en/ui.json`, the screens', and `i18n/en/api.json`, the API's
+messages and MCP titles. An administrator adds a language and translates in **Admin → Translations**, the header's
+picker chooses one, and a text with no translation is shown in English. Only English is shipped.
+
+| Piece | Where |
+|---|---|
+| Keys, the file's shape, both merges | `generator/src/i18n/catalogue.ts`, **byte copy** `templates/common/i18n-catalogue.ts` (edit the first, then `cp`) |
+| The first file, from the model | `src/i18n/model-catalogue.ts`, written by `writeI18n` in `generate-application.ts` with its baseline in `model/i18n/` |
+| `i18n_key` on seven dictionary tables, `sys_i18n_label` | migration `030_i18n_keys` |
+| Renames kept over the seed, which truncates the dictionary on every start | seeds `00b_i18n_remember` and `99_i18n_labels`, `common/i18n-store.ts` |
+| Writing and serving | `backend/src/modules/i18n/`: `I18nInterceptor` on every controller that changes the dictionary, `GET /api/i18n/:locale/dictionary` (only what the caller may read) |
+| Reading | `frontend/src/lib/labels.tsx` |
+| The screens' words | `frontend/src/i18n/ui.en.json`, read with `t` and `rich` (`lib/translate.ts`); the language's own come from the public `GET /api/i18n/:locale/ui` (`lib/translations.tsx`) |
+| The API's words | `backend/src/common/api.en.json`, read with `say` (`common/say.ts`) in the caller's language (`common/languages.ts`: the `app_language` cookie, else `Accept-Language`); written into an application as `common/api-en.ts` together with the error catalogue's messages |
+| Translating | `routes/admin/translations.tsx` and `GET`/`PUT /api/i18n/:locale/translations`, administrator only. `i18n/<language>/source.json` holds the English each text was translated from, which is how a changed one is marked |
+
+**A language can be translated in a spreadsheet**, in both stacks' Translations window: download the listed texts as Excel or CSV,
+fill in the column beside each default text, upload, look at what would change, save. `frontend/src/lib/translation-sheet.ts` reads and
+writes the files with no library and is carried by the browser stack as `ui/sheet.js` (its header says how to make it; held by
+`generators/__tests__/translation-sheet.test.ts`). Columns are found by what they hold, never by heading, so a two-column sheet of
+somebody's own works; an empty cell never removes a translation. It is saved by `POST /i18n/:locale/translations`, which
+answers 200 with `{ saved, refused }`: one bad row does not stop the others.
+
+Things to keep true:
+
+- **`model-catalogue.ts` must say exactly what the running application derives.** A difference is a label that
+  changes the first time the application starts. Checked over every example model; change what the
+  dictionary seed names and check it again.
+- **A screen names a row by its `i18n_key`.** The hooks put the label in the row's `name` through react-query's `select`,
+  so a component reads `field.name` as before. A new endpoint that hands a dictionary row to a screen must return
+  `i18n_key`. A missing label shows the key and warns once; never fall back to the dictionary's name.
+- **The administrator's Window, Tab, Field and layout screens show the dictionary's own names**: they edit the source.
+- **A new controller that changes the dictionary needs `@UseInterceptors(I18nInterceptor)`.**
+- **One direction: dictionary → default file → screen.** Nothing reads a name back from the file into the dictionary.
+  The application writes only the default language's dictionary file and, from Admin → Translations, another language's;
+  a status's words and a corrected plural, which the dictionary has no place for, are kept from the default one.
+- **No text of its own in a screen, and no message of its own in the API.** Add the key to `ui.en.json` or
+  `api.en.json` and call `t` or `say` **while drawing or answering**, never while a module loads: that is before the
+  language is known. `packages/editors`, the reporting platform, the assistant and the phone app keep their own words.
+
+**The browser (`--standalone`) stack does the same from tables**, a tab having no files: `sys_i18n` holds the default
+labels and every translation, `sys_language` the languages. `model.json` carries `i18n.labels` and an `i18nKey` on each
+dictionary row (`browserCatalogue`); `server/lib/catalogue.js` writes the labels in the seed, and in the same transaction as
+`PATCH /sys/fields/:id`. A screen calls `t` (`ui/translate.js`, words in `ui/words.en.js`) and names things with
+`ui/labels.js`; a route throws `say(key, values)` (`server/lib/say.js`, words in `server/words.en.js`), which is English in every
+log and is put into the language of `Accept-Language` once, in `handleApi`. A refusal is therefore answered with `json()` or
+thrown, never built with `new Response`. The reporting preview keeps its own words. Held by
+`generators/wasm/__tests__/browser-i18n.test.ts` and the browser spec's "read in another language".
+
+Held by `src/i18n/__tests__/catalogue.test.ts`, `templates/__tests__/{labels-from-catalogue,screen-words}.test.ts` and
+generated suite `33-i18n`.
+
 ### Optimistic locking — one contract, every target
 
 Every generated table carries the managed `version` column, and every target

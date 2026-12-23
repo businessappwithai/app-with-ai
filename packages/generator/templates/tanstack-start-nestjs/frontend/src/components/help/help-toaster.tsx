@@ -33,6 +33,7 @@ import {
   useState,
 } from "react";
 import { cn } from "@/lib/utils";
+import { t } from "@/lib/translate";
 
 export interface HelpTopic {
   /**
@@ -116,8 +117,8 @@ function HelpToaster() {
         <button
           type="button"
           onClick={closeHelp}
-          aria-label="Close help"
-          title="Close help"
+          aria-label={t("helpToaster.closeHelp")}
+          title={t("helpToaster.closeHelp")}
           className="-mr-1 -mt-1 rounded-md p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
         >
           <X className="h-4 w-4" />
@@ -154,8 +155,8 @@ export function HelpButton({
     <button
       type="button"
       onClick={() => showHelp(topic)}
-      aria-label={`Help for ${label}`}
-      title={`Help for ${label}`}
+      aria-label={t("helpToaster.helpFor", { label })}
+      title={t("helpToaster.helpFor", { label })}
       className={cn(
         "inline-flex flex-shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground transition-colors hover:bg-primary/10 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
         size === "sm" ? "h-4 w-4" : "h-7 w-7",

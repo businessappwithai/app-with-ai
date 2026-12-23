@@ -24,6 +24,7 @@
  * assertion the generated suite makes about promotion holds on it.
  */
 
+import { say } from '../../common/say';
 import { Injectable, } from '@nestjs/common';
 import { EntityPromotionService } from './entity-promotion.service';
 import type { PromotionActor, PromotionResult } from './entity-promotion.service';
@@ -105,9 +106,8 @@ export class PromotionDispatcher {
         runId: handle.id,
         message:
           operation === 'delete'
-            ? 'The delete has been queued. The record is removed once its workflows have run.'
-            : 'Saved as a draft. Its business rules and workflows are being run in the background; ' +
-              'you will be notified when the record is finalised.',
+            ? say('promotion.deleteQueued')
+            : say('promotion.saveQueued'),
         ranRules: [],
         ranWorkflows: [],
         durationMs: 0,

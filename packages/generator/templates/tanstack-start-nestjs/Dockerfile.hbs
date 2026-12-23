@@ -118,6 +118,8 @@ COPY --from=build /app/backend/tsconfig.json ./backend/
 # The model the application was generated from — the assistant reads it at
 # `../model/model.eml.mmd` relative to the backend.
 COPY --from=build /app/model ./model
+# The labels every screen shows; the compose file mounts the project's own over them.
+COPY --from=build /app/i18n ./i18n
 
 # The frontend's Nitro output — server and public assets together.
 COPY --from=build /app/frontend/.output ./frontend/.output

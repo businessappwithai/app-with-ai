@@ -1,3 +1,4 @@
+import { say } from "../../common/say";
 import {
   BadRequestException,
   Body,
@@ -68,8 +69,8 @@ export class RecordHistoryController {
     await this.history.assertAccess(request.user, entity, "update");
 
     const note = String(body?.note ?? "").trim();
-    if (!note) throw new BadRequestException("A note needs some text.");
-    if (note.length > 4000) throw new BadRequestException("A note is at most 4000 characters.");
+    if (!note) throw new BadRequestException(say("audit.noteNeedsSomeText"));
+    if (note.length > 4000) throw new BadRequestException(say("audit.noteMost4000Characters"));
 
     return this.history.addNote(entity, id, note, request.user);
   }

@@ -10,6 +10,7 @@
  * async getPatients() { ... }
  */
 
+import { say } from '../../../common/say';
 import { Injectable, CanActivate, ExecutionContext, ForbiddenException, Inject } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { ROLES_KEY } from '../decorators/roles.decorator';
@@ -35,7 +36,7 @@ export class RolesGuard implements CanActivate {
     const user = request.user;
 
     if (!user) {
-      throw new ForbiddenException('User not authenticated. Please sign in.');
+      throw new ForbiddenException(say('auth.userNotAuthenticatedPleaseSign'));
     }
 
     // Collect roles from every source a caller can arrive with:
@@ -72,7 +73,7 @@ export class RolesGuard implements CanActivate {
 
     if (!hasRole) {
       throw new ForbiddenException(
-        `Access denied. Required roles: ${requiredRoles.join(', ')}. Your roles: ${userRoles.join(', ') || 'none'}.`
+        say('auth.accessDeniedRequiredRolesRoles', { requiredRoles: requiredRoles.join(', '), userRoles: userRoles.join(', ') || 'none' })
       );
     }
 

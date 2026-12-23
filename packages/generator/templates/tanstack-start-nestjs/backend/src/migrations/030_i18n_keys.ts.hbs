@@ -1,0 +1,44 @@
+/**
+ * The key each label has in the i18n resource files (i18n/<language>/dictionary.json).
+ *
+ * `i18n_key` names a row by its table and column, never by its label or its id,
+ * so a rename keeps it. `sys_i18n_label` holds what the model called each one
+ * when the dictionary was last seeded: where the dictionary says something else,
+ * somebody renamed it, and the next seed puts that word back
+ * (src/common/i18n-store.ts).
+ *
+ * Generated: {{now}}
+ * Project: {{project.name}}
+ */
+
+import { type Kysely, sql } from 'kysely';
+
+const KEYED = [
+  'sys_window',
+  'sys_table',
+  'sys_tab',
+  'sys_field',
+  'sys_field_group',
+  'sys_category',
+  'sys_ref_list',
+];
+
+export async function up(db: Kysely<any>): Promise<void> {
+  for (const table of KEYED) {
+    await sql.raw(`ALTER TABLE ${table} ADD COLUMN IF NOT EXISTS i18n_key TEXT`).execute(db);
+  }
+  await sql`
+    CREATE TABLE IF NOT EXISTS sys_i18n_label (
+      i18n_key TEXT PRIMARY KEY,
+      declared TEXT NOT NULL,
+      kept TEXT
+    )
+  `.execute(db);
+}
+
+export async function down(db: Kysely<any>): Promise<void> {
+  await sql`DROP TABLE IF EXISTS sys_i18n_label`.execute(db);
+  for (const table of KEYED) {
+    await sql.raw(`ALTER TABLE ${table} DROP COLUMN IF EXISTS i18n_key`).execute(db);
+  }
+}

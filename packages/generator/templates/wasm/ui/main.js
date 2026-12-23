@@ -16,11 +16,14 @@
 import { el, helpToast, mount, toast } from "./dom.js";
 import { themeControl } from "./theme.js";
 import { api, configure, setToken } from "./api.js";
+import { labelOf, loadLabels, pluralOf } from "./labels.js";
+import { chooseLanguage, language, languageName, languages, loadWords, t } from "./translate.js";
 import { loginView } from "./views/login.js";
 import { dashboardView } from "./views/dashboard.js";
 import { entityListView } from "./views/entity-list.js";
 import { dictionaryView, rulesView, processesView, auditView, modelView } from "./views/admin.js";
 import { reportsView } from "./views/reports.js";
+import { translationsView } from "./views/translations.js";
 import { reportAppView, reportSessionEnded, resetReportView } from "./views/report-app.js";
 
 const state = {
@@ -42,7 +45,7 @@ const state = {
   renderId: 0,
   /** The current screen's help, and what to call it in the toaster. */
   helpText: "",
-  helpTitle: "Help",
+  helpTitle: "",
 };
 
 export async function start({ basePath, project }) {
@@ -53,7 +56,7 @@ export async function start({ basePath, project }) {
       if (state.user) {
         state.user = null;
         state.model = null;
-        toast("Your session ended — sign in again", "error");
+        toast(t("session.ended"), "error");
         render();
       }
     },
@@ -74,6 +77,9 @@ export async function start({ basePath, project }) {
       }
     },
   });
+
+  // Before anything is drawn: the sign-in screen has a language too.
+  await loadWords((path) => api.get(path));
 
   document.getElementById("app").hidden = false;
   window.addEventListener("hashchange", render);
@@ -170,16 +176,17 @@ async function render() {
   }
 
   if (!state.model) {
-    state.model = await api.get("/model");
+    const [model] = await Promise.all([api.get("/model"), loadLabels()]);
+    state.model = model;
     state.entities = state.model.entities.map((entity) => ({
       ...entity,
       routeName: entity.route,
-      displayName: entity.displayName || entity.name,
-      singularName: singular(entity.displayName || entity.name),
-      category: categoryOf(state.model, entity.name),
+      displayName: labelOf(entity.i18nKey, entity.name),
+      pluralName: pluralOf(entity.i18nKey, entity.name),
+      ...categoryOf(state.model, entity.name),
       attributes: entity.attributes.map((attribute) => ({
         columnName: attribute.name,
-        displayName: attribute.label,
+        displayName: labelOf(attribute.i18nKey, attribute.name),
         type: attribute.type,
         required: attribute.required,
         enumValues: attribute.enumValues,
@@ -190,12 +197,15 @@ async function render() {
   }
 
   const shell = ensureShell(root);
-  const outlet = shell.querySelector(".outlet");
+  /* An outlet of its own for every screen. A screen left before its data came
+     goes on to draw into the one it was given, which is no longer on the page. */
+  const outlet = el("main.outlet");
+  shell.querySelector(".outlet").replaceWith(outlet);
   const route = (window.location.hash || "#/").slice(1);
   state.actions = {};
   state.renderId += 1;
   state.helpText = "";
-  state.helpTitle = "Help";
+  state.helpTitle = "";
 
   try {
     const [, section, ...rest] = route.split("/");
@@ -217,20 +227,21 @@ async function render() {
     if (section === "entity") {
       const entity = state.entities.find((item) => item.routeName === rest[0]);
       if (!entity) {
-        setCrumbs([{ label: "Unknown" }]);
-        return void mount(outlet, el("div.empty", el("h3", "No such entity")));
+        setCrumbs([{ label: t("shell.unknown") }]);
+        return void mount(outlet, el("div.empty", el("h3", t("shell.noSuchEntity"))));
       }
       setCrumbs([{ label: entity.displayName }]);
       return void (await entityListView(outlet, { entity, recordId: rest[1], navigate }));
     }
 
     const admin = {
-      dictionary: ["Application Dictionary", dictionaryView],
-      rules: ["Business Rules", rulesView],
-      processes: ["Processes", processesView],
-      audit: ["Audit Log", auditView],
-      reports: ["Reports", reportsView],
-      model: ["The Model", modelView],
+      dictionary: [t("dictionary.title"), dictionaryView],
+      rules: [t("rules.title"), rulesView],
+      processes: [t("processes.title"), processesView],
+      audit: [t("audit.title"), auditView],
+      reports: [t("reports.title"), reportsView],
+      model: [t("model.title"), modelView],
+      translations: [t("translations.title"), translationsView],
     }[section];
 
     if (admin) {
@@ -243,11 +254,11 @@ async function render() {
       return void (await admin[1](outlet, { user: state.user }));
     }
 
-    setCrumbs([{ label: "Not found" }]);
-    mount(outlet, el("div.empty", el("h3", "Nothing here"), el("p", `No screen for /${section}`)));
+    setCrumbs([{ label: t("shell.notFound") }]);
+    mount(outlet, el("div.empty", el("h3", t("shell.nothingHere")), el("p", t("shell.noScreen", { path: `/${section}` }))));
   } catch (error) {
     console.error(error);
-    mount(outlet, el("div.empty", el("h3", "Something went wrong"), el("p", error.message)));
+    mount(outlet, el("div.empty", el("h3", t("shell.wentWrong")), el("p", error.message)));
   } finally {
     paintActionBar();
   }
@@ -259,8 +270,8 @@ function ensureShell(root) {
 
   const search = el("input", {
     type: "search",
-    placeholder: "Search…",
-    "aria-label": "Search this application",
+    placeholder: t("shell.search"),
+    "aria-label": t("shell.searchLabel"),
     onkeydown: (event) => {
       if (event.key !== "Enter") return;
       const term = event.target.value.trim();
@@ -278,11 +289,12 @@ function ensureShell(root) {
     "div.shell",
     el(
       "header.masthead",
-      el("a.masthead__name", { href: "#/", title: "Dashboard" }, state.project.name),
+      el("a.masthead__name", { href: "#/", title: t("shell.dashboard") }, state.project.name),
       el("div.masthead__spacer"),
       el("div.masthead__search", search),
       // Light / dark / system. The attribute lands on <html>, so this one
       // control changes every screen rather than the masthead.
+      el("div.masthead__language", languageControl()),
       themeControl(),
       el(
         "div.masthead__user",
@@ -290,13 +302,13 @@ function ensureShell(root) {
         el(
           "div",
           el("div.masthead__who", state.user.name || state.user.email),
-          el("div.masthead__roles", (state.user.roles || []).join(", ") || "no roles")
+          el("div.masthead__roles", (state.user.roles || []).join(", ") || t("shell.noRoles"))
         ),
         el(
           "button.btn.btn--ghost.btn--icon",
           {
-            title: "Sign out",
-            "aria-label": "Sign out",
+            title: t("shell.signOut"),
+            "aria-label": t("shell.signOut"),
             onclick: async () => {
               await api.post("/auth/logout").catch(() => {});
               setToken(null);
@@ -319,17 +331,36 @@ function ensureShell(root) {
   return shell;
 }
 
+/** Draw the masthead's picker again: a language was added or removed under Translations. */
+export function languagesChanged() {
+  const slot = document.querySelector(".masthead__language");
+  if (slot) mount(slot, languageControl());
+}
+
+/** Which language to read this in. Not shown while there is only one. */
+export function languageControl() {
+  if (languages().length < 2) return null;
+  const select = el(
+    "select.langpick",
+    { "aria-label": t("language.choose"), onchange: () => chooseLanguage(select.value) },
+    languages().map((code) =>
+      el("option", { value: code, lang: code, selected: code === language() }, languageName(code))
+    )
+  );
+  return select;
+}
+
 /**
  * Set the breadcrumb. Always rooted at Dashboard, because every screen in this
  * application is reached from it and a breadcrumb with one entry is a label.
  */
 function setCrumbs(trail) {
-  state.helpTitle = trail.length ? trail[trail.length - 1].label : "Dashboard";
+  state.helpTitle = trail.length ? trail[trail.length - 1].label : t("shell.dashboard");
   const crumbs = document.querySelector(".crumbs");
   if (!crumbs) return;
   mount(
     crumbs,
-    el("a", { href: "#/" }, "⌂ Dashboard"),
+    el("a", { href: "#/" }, `⌂ ${t("shell.dashboard")}`),
     trail.flatMap((item, index) => [
       el("span.crumbs__sep", "/"),
       item.href && index < trail.length - 1
@@ -352,9 +383,9 @@ function helpButton() {
     "button.crumbs__help",
     {
       type: "button",
-      title: `Help for ${state.helpTitle}`,
-      "aria-label": `Help for ${state.helpTitle}`,
-      onclick: () => helpToast(`${state.helpTitle} — Help`, state.helpText),
+      title: t("help.for", { name: state.helpTitle }),
+      "aria-label": t("help.for", { name: state.helpTitle }),
+      onclick: () => helpToast(t("help.title", { name: state.helpTitle }), state.helpText),
     },
     "?"
   );
@@ -378,22 +409,22 @@ function paintActionBar() {
     el(
       "button.btn",
       { disabled: !onSearch, onclick: () => onSearch && onSearch() },
-      "⌕ Search"
+      `⌕ ${t("common.search")}`
     ),
     el(
       "button.btn",
       { disabled: !onNew, onclick: () => onNew && onNew() },
-      `+ ${newLabel || "New"}`
+      `+ ${newLabel || t("common.new")}`
     ),
     el(
       "button.btn.btn--primary",
       { disabled: !onSave || busy, onclick: () => onSave && onSave() },
-      busy ? "Saving…" : `▤ ${saveLabel || "Save"}`
+      busy ? t("common.saving") : `▤ ${saveLabel || t("common.save")}`
     ),
     el("div.actionbar__spacer"),
     el(
       "button.btn.btn--ghost.btn--icon",
-      { title: "Reload this screen", "aria-label": "Reload", onclick: () => render() },
+      { title: t("shell.reloadScreen"), "aria-label": t("shell.reload"), onclick: () => render() },
       "⟳"
     )
   );
@@ -401,10 +432,11 @@ function paintActionBar() {
 
 function categoryOf(model, entityName) {
   const category = (model.categories || []).find((item) => (item.entities || []).includes(entityName));
-  return category ? category.name : "General";
+  return {
+    category: category?.name ?? "",
+    categoryName: category ? labelOf(category.i18nKey, category.name) : t("shell.general"),
+  };
 }
-
-const singular = (value) => (value.endsWith("ies") ? `${value.slice(0, -3)}y` : value.replace(/s$/, ""));
 
 const initials = (value) =>
   String(value)

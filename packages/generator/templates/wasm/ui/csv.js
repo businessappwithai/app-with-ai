@@ -61,11 +61,18 @@ export function toCsv(headers, rows) {
  * every non-ASCII name arrives mojibaked.
  */
 export function downloadCsv(fileName, csv) {
-  const blob = new Blob([`﻿${csv}`], { type: "text/csv;charset=utf-8;" });
+  downloadFile(
+    fileName.endsWith(".csv") ? fileName : `${fileName}.csv`,
+    new Blob([`﻿${csv}`], { type: "text/csv;charset=utf-8;" })
+  );
+}
+
+/** Hand any file to the browser as a download. */
+export function downloadFile(fileName, blob) {
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
-  link.download = fileName.endsWith(".csv") ? fileName : `${fileName}.csv`;
+  link.download = fileName;
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);

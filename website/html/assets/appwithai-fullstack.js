@@ -8425,6 +8425,13 @@ docker compose run --rm e2e
 
 - **Backend**: NestJS + Fastify + Kysely, in \`backend/\`
 - **Frontend**: TanStack Start + Shadcn UI + TanStack Query/Table/Form, in \`frontend/\`
+- **The labels** on every screen: \`i18n/en/dictionary.json\`. Renaming a window, tab or field in the
+  administration screens rewrites it, so change an English name there and not in the file
+- **The other words**: \`i18n/en/ui.json\` for the screens and \`i18n/en/api.json\` for the API's messages.
+  Correct them in the file
+- **Another language**: Admin → Translations. Add the language there and translate each text beside its English;
+  the texts are kept in \`i18n/<language>/\`. People choose the language in the header, else their browser's is
+  used, and anything not translated stays in English
 - **The model** it was generated from: \`model/model.eml.mmd\`
 
 You need **Bun.js 1.5.0** (this exact version)
@@ -13908,6 +13915,191 @@ function generatePrimaryKeyName(tableName) {
 function generateForeignKeyName(referencedTableName) {
   return `${referencedTableName}_id`;
 }
+// packages/generator/src/i18n/catalogue.ts
+var DEFAULT_LOCALE = "en";
+function pluralLabel(label) {
+  if (label.length > 5 && !/[a-z]/.test(label))
+    return plural2(label.toLowerCase()).toUpperCase();
+  return plural2(label);
+}
+function plural2(label) {
+  if (/[^aeiou]y$/i.test(label))
+    return `${label.slice(0, -1)}ies`;
+  if (/is$/i.test(label))
+    return `${label.slice(0, -2)}es`;
+  if (/(ss|us|sh|ch|x|z)$/i.test(label))
+    return `${label}es`;
+  if (/s$/i.test(label))
+    return label;
+  return `${label}s`;
+}
+function stateLabel(state) {
+  const words = state.replace(/[_-]+/g, " ").replace(/\s+/g, " ").trim();
+  const text = words === words.toUpperCase() ? words.toLowerCase() : words;
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+function slug(text) {
+  return text.replace(/([a-z0-9])([A-Z])/g, "$1_$2").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "_").replace(/^_+|_+$/g, "") || "unnamed";
+}
+function tableStem(tableName) {
+  return tableName.replace(/^bus_/, "");
+}
+function stateKey(tableName, state) {
+  return `state.${tableStem(tableName)}.${state}`;
+}
+function reopenKey(tableName) {
+  return `action.${tableStem(tableName)}.reopen`;
+}
+function ownTable(rows, windowId) {
+  const tab = rows.tabs.filter((candidate) => candidate.windowId === windowId).sort((a, b) => a.level - b.level)[0];
+  return rows.tables.find((table) => table.id === tab?.tableId) ?? rows.tables.find((table) => table.windowId === windowId);
+}
+function assignKeys(rows) {
+  const given = [];
+  const kinds = ["windows", "tabs", "fields", "groups", "categories", "values"];
+  const taken = new Set;
+  for (const kind of kinds)
+    for (const row of rows[kind])
+      if (row.key)
+        taken.add(row.key);
+  const give = (kind, row, wanted) => {
+    if (row.key)
+      return;
+    let key = wanted;
+    for (let n = 2;taken.has(key); n++)
+      key = `${wanted}_${n}`;
+    taken.add(key);
+    row.key = key;
+    given.push({ kind, id: row.id, key });
+  };
+  for (const window of rows.windows) {
+    const table = ownTable(rows, window.id);
+    const route = window.route?.replace(/^\/(admin\/)?/, "");
+    give("windows", window, route ? `window.sys.${slug(route)}` : `window.${table ? tableStem(table.tableName) : slug(window.name)}`);
+  }
+  const windows = new Map(rows.windows.map((window) => [window.id, window]));
+  const tables = new Map(rows.tables.map((table) => [table.id, table]));
+  for (const tab of rows.tabs) {
+    const window = windows.get(tab.windowId)?.key?.replace(/^window\./, "") ?? "none";
+    const table = tables.get(tab.tableId);
+    give("tabs", tab, `tab.${window}.${table ? tableStem(table.tableName) : slug(tab.name)}`);
+  }
+  const tabs = new Map(rows.tabs.map((tab) => [tab.id, tab.key?.replace(/^tab\./, "") ?? "none"]));
+  for (const field of rows.fields) {
+    give("fields", field, `field.${tabs.get(field.tabId) ?? "none"}.${field.columnName}`);
+  }
+  for (const group of rows.groups) {
+    give("groups", group, `group.${tabs.get(group.tabId) ?? "none"}.${slug(group.name)}`);
+  }
+  for (const category of rows.categories) {
+    give("categories", category, `category.${slug(category.code)}`);
+  }
+  for (const value of rows.values) {
+    give("values", value, `enum.${slug(value.list)}.${value.value}`);
+  }
+  for (const table of rows.tables) {
+    const own = rows.tabs.filter((tab) => tab.tableId === table.id).sort((a, b) => a.level - b.level)[0];
+    const window = windows.get(own?.windowId ?? table.windowId ?? "");
+    const key = (own && own.level > 0 ? own.key : window?.key) ?? `table.${tableStem(table.tableName)}`;
+    if (key !== table.key) {
+      table.key = key;
+      given.push({ kind: "tables", id: table.id, key });
+    }
+  }
+  return given;
+}
+function buildCatalogue(rows, lifecycles = {}) {
+  const out = {};
+  const put = (row, withPlural = false) => {
+    if (!row.key || row.active === false)
+      return;
+    out[row.key] = withPlural ? { name: row.name, plural: pluralLabel(row.name) } : { name: row.name };
+  };
+  for (const row of rows.windows)
+    put(row, true);
+  for (const row of rows.tabs)
+    put(row, true);
+  for (const row of rows.tables)
+    if (row.key?.startsWith("table."))
+      put(row, true);
+  for (const row of rows.fields)
+    put(row);
+  for (const row of rows.groups)
+    put(row);
+  for (const row of rows.categories)
+    put(row);
+  for (const row of rows.values)
+    put(row);
+  for (const [tableName, lifecycle] of Object.entries(lifecycles)) {
+    if (!lifecycle.hasMachine)
+      continue;
+    for (const state of lifecycle.values) {
+      out[stateKey(tableName, state)] = { name: stateLabel(state) };
+    }
+    out[reopenKey(tableName)] = { name: "Reopen" };
+  }
+  return sorted(out);
+}
+function sorted(catalogue) {
+  return Object.fromEntries(Object.entries(catalogue).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0));
+}
+function mergeRegenerated(baseline, live, next) {
+  const out = {};
+  for (const [key, entry] of Object.entries(live))
+    if (!baseline[key])
+      out[key] = entry;
+  for (const [key, entry] of Object.entries(next)) {
+    const before = baseline[key];
+    const now = live[key];
+    const changed = !!now && (!before || now.name !== before.name || now.plural !== before.plural);
+    out[key] = changed ? now : entry;
+  }
+  return sorted(out);
+}
+function serializeCatalogue(catalogue) {
+  return `${JSON.stringify(catalogue, null, 2)}
+`;
+}
+function parseCatalogue(text) {
+  const parsed = JSON.parse(text);
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    throw new Error("a label file is one JSON object of key → { name }");
+  }
+  const out = {};
+  for (const [key, value] of Object.entries(parsed)) {
+    const entry = value;
+    if (typeof entry?.name !== "string" || !entry.name.trim())
+      continue;
+    out[key] = { name: entry.name };
+    if (typeof entry.plural === "string" && entry.plural.trim())
+      out[key].plural = entry.plural;
+  }
+  return out;
+}
+function serializeMessages(messages) {
+  const keys = Object.keys(messages).sort((a, b) => a < b ? -1 : a > b ? 1 : 0);
+  return `${JSON.stringify(Object.fromEntries(keys.map((key) => [key, messages[key]])), null, 2)}
+`;
+}
+function parseMessages(text) {
+  const parsed = JSON.parse(text);
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    throw new Error("a file of messages is one JSON object of key → text");
+  }
+  const entries = Object.entries(parsed).filter((entry) => typeof entry[1] === "string" && !!entry[1].trim());
+  return Object.fromEntries(entries);
+}
+function mergeMessages(baseline, live, next) {
+  const out = {};
+  for (const [key, text] of Object.entries(live))
+    if (!(key in baseline))
+      out[key] = text;
+  for (const [key, text] of Object.entries(next)) {
+    out[key] = key in live && live[key] !== baseline[key] ? live[key] : text;
+  }
+  return out;
+}
+
 // packages/generator/src/generators/tanstack-start-nestjs/nestjs-backend.generator.ts
 init_memory_fs();
 init_node_path();
@@ -15085,6 +15277,13 @@ var log_spec_default = {
       surfaces: ["generated"]
     },
     {
+      code: "I18N_FILE_UNWRITABLE",
+      category: "integration",
+      status: 503,
+      message: "The labels file cannot be written, so nothing was changed.",
+      surfaces: ["generated"]
+    },
+    {
       code: "SESSION_UNAVAILABLE",
       category: "database",
       status: 503,
@@ -15966,6 +16165,30 @@ var log_spec_default = {
       surfaces: ["generated"]
     },
     {
+      id: "app.i18n.written",
+      channel: "app",
+      level: "info",
+      message: "Labels file written: {entries} labels",
+      fields: ["entries"],
+      surfaces: ["generated"]
+    },
+    {
+      id: "app.i18n.write_failed",
+      channel: "app",
+      level: "error",
+      message: "The default labels file could not be written: {reason}",
+      fields: ["reason"],
+      surfaces: ["generated"]
+    },
+    {
+      id: "app.i18n.invalid",
+      channel: "app",
+      level: "warn",
+      message: "A labels file is not valid JSON and was not used: {file}",
+      fields: ["file", "reason"],
+      surfaces: ["generated"]
+    },
+    {
       id: "app.admin.password_ignored",
       channel: "app",
       level: "warn",
@@ -16096,6 +16319,10 @@ function generatedErrorCatalogue() {
     ""
   ].join(`
 `);
+}
+function generatedErrorMessages() {
+  const spec = log_spec_default;
+  return Object.fromEntries(spec.errors.filter((error) => error.surfaces.includes(SURFACE)).map((error) => [`error.${error.code}`, error.message]));
 }
 
 // common/language/state-field.ts
@@ -18479,6 +18706,7 @@ class NestJsBackendGenerator extends BaseGenerator {
     await this.generateLoggingModule(outputDir, context);
     await this.generateWorkflowDefinitionsModule(outputDir);
     await this.generateModelSyncModule(outputDir);
+    await this.generateI18nModule(outputDir);
     await this.generateModelContextModule(outputDir, context);
     await this.generateMigrations(outputDir, context);
     await this.updateConfigFiles(outputDir, context);
@@ -18531,6 +18759,7 @@ class NestJsBackendGenerator extends BaseGenerator {
       "src/modules/workflow",
       "src/modules/workflow-definitions",
       "src/modules/model-sync",
+      "src/modules/i18n",
       "src/modules/triggers/handlers",
       "src/trigger",
       "src/migrations",
@@ -19464,6 +19693,11 @@ export async function executeCustomValidateHooks(
         slug: "window_mobile",
         template: "src/migrations/029_window_mobile.ts.hbs",
         required: true
+      },
+      {
+        slug: "i18n_keys",
+        template: "src/migrations/030_i18n_keys.ts.hbs",
+        required: true
       }
     ];
     const scaffoldSlugs = new Set(scaffold.map((m) => m.slug));
@@ -20249,6 +20483,35 @@ ${handlers.join(`
       }
     }
   }
+  async generateI18nModule(outputDir) {
+    const backend = resolveTemplateDir("tanstack-start-nestjs/backend");
+    const common = join(backend, "../../common");
+    const files = [
+      ...[
+        "i18n.module.ts",
+        "i18n.controller.ts",
+        "i18n.interceptor.ts",
+        "i18n-catalogue.service.ts"
+      ].map((file) => [
+        join(backend, "src/modules/i18n", file),
+        `src/modules/i18n/${file}`
+      ]),
+      [join(common, "i18n-catalogue.ts"), "src/common/i18n-catalogue.ts"],
+      [join(common, "i18n-store.ts"), "src/common/i18n-store.ts"],
+      [join(common, "seeds/i18n-remember.ts"), "seeds/00b_i18n_remember.ts"],
+      [join(common, "seeds/i18n-labels.ts"), "seeds/99_i18n_labels.ts"]
+    ];
+    for (const file of ["say.ts", "languages.ts"]) {
+      files.push([join(backend, "src/common", file), `src/common/${file}`]);
+    }
+    for (const [from, to] of files)
+      await copyFile(from, join(outputDir, to));
+    const own = parseMessages(await readFile(join(backend, "src/common/api.en.json"), "utf-8"));
+    const messages = serializeMessages({ ...own, ...generatedErrorMessages() });
+    await writeFile(join(outputDir, "src/common/api-en.ts"), `/** The API's messages in English, as this application was generated. i18n/en/api.json is written from it. */
+` + `export const english = ${messages.trimEnd()};
+`);
+  }
   async generateWorkflowDefinitionsModule(outputDir) {
     const wdTemplateDir = join(resolveTemplateDir("tanstack-start-nestjs/backend"), "src/modules/workflow-definitions");
     const wdOutputDir = join(outputDir, "src/modules/workflow-definitions");
@@ -20409,9 +20672,7 @@ class TanStackStartFrontendGenerator extends BaseGenerator {
       "src/components/skeletons",
       "src/contexts",
       "src/hooks",
-      "src/i18n",
       "src/lib",
-      "src/messages",
       "src/providers",
       "src/styles",
       "src/types",
@@ -20578,6 +20839,8 @@ class TanStackStartFrontendGenerator extends BaseGenerator {
     await writeFile(join(outputDir, "src/lib/api-client.ts"), apiClientContent);
     const csvContent = await this.component("src/lib/csv.ts");
     await writeFile(join(outputDir, "src/lib/csv.ts"), csvContent);
+    const sheetContent = await this.component("src/lib/translation-sheet.ts");
+    await writeFile(join(outputDir, "src/lib/translation-sheet.ts"), sheetContent);
     for (const file of ["logger.ts", "api-error.ts"]) {
       const content = await this.component(`src/lib/${file}`);
       await writeFile(join(outputDir, "src/lib", file), content);
@@ -20614,12 +20877,15 @@ class TanStackStartFrontendGenerator extends BaseGenerator {
       console.warn("sys-collections template not found, skipping:", e.message);
     }
     const i18nFiles = [
+      "src/lib/labels.tsx",
+      "src/lib/localize-dashboard.ts",
       "src/lib/translations.tsx",
-      "src/lib/i18n-fields.ts",
-      "src/i18n/config.ts",
-      "src/messages/en.json",
-      "src/messages/de.json"
+      "src/lib/translate.ts",
+      "src/i18n/ui.en.json",
+      "src/components/layout/language-picker.tsx"
     ];
+    await mkdir(join(outputDir, "src/i18n"), { recursive: true });
+    await mkdir(join(outputDir, "src/components/layout"), { recursive: true });
     for (const file of i18nFiles) {
       try {
         await copyFile(join(templateDir, file), join(outputDir, file));
@@ -21047,6 +21313,12 @@ class TanStackStartFrontendGenerator extends BaseGenerator {
       console.warn("Admin rules page template not found");
     }
     try {
+      const translationsContent = await this.component("src/routes/admin/translations.tsx");
+      await writeFile(join(adminDir, "translations.tsx"), translationsContent);
+    } catch (_e) {
+      console.warn("Admin translations page template not found");
+    }
+    try {
       const categoriesContent = await this.component("src/routes/admin/categories.tsx");
       await writeFile(join(adminDir, "categories.tsx"), categoriesContent);
     } catch (_e) {
@@ -21334,6 +21606,7 @@ var SHARED_SUITES = [
   "26-status-flows-by-role.test.ts",
   "28-reporting-platform.test.ts",
   "29-app-and-reports-together.test.ts",
+  "33-i18n.test.ts",
   "10-benchmark.test.ts",
   "18-write-benchmark.test.ts",
   "11-performance-budget.test.ts"
@@ -22477,7 +22750,7 @@ class DictionaryGenerator {
     for (const entity of entities) {
       const busEntity = entityToBusEntity(entity, declared);
       busEntities.push(busEntity);
-      const busAttrs = entity.attributes.map((attr, index) => attributeToBusAttribute(attr, index));
+      const busAttrs = entity.attributes.map((attr, index) => attributeToBusAttribute(attr, index, entity.primaryKey, declared));
       busAttributesMap.set(busEntity.tableName, busAttrs);
       const tableId = `table_${++tableCounter}`;
       const sysTable = {
@@ -22711,6 +22984,110 @@ class DictionaryGenerator {
       { id: ReferenceType.PHONE, name: "Phone", description: "Phone number" }
     ];
   }
+}
+
+// packages/generator/src/i18n/model-catalogue.ts
+var ADMIN_WINDOWS = [
+  ["Automations", "/admin/automations"],
+  ["Audit Log", "/admin/audit"],
+  ["Table and Column", "/admin/tables"],
+  ["Window, Tab and Field", "/admin/windows"],
+  ["User", "/admin/users"],
+  ["Role", "/admin/roles"],
+  ["System Configuration", "/admin/system-config"],
+  ["Access Controls", "/admin/access-controls"]
+];
+var SYSTEM_FIELDS = [
+  ["is_active", "Active"],
+  ["created_by", "Created By"],
+  ["created_at", "Created Date"],
+  ["updated_by", "Updated By"],
+  ["updated_at", "Updated Date"]
+];
+function valueLabel(value) {
+  return value.split("_").map((part) => part.charAt(0).toUpperCase() + part.slice(1)).join(" ");
+}
+function sharedRows(model, context) {
+  return {
+    tables: context.sysTables.map((table) => ({
+      id: table._tempId,
+      name: table.name,
+      tableName: table.table_name
+    })),
+    tabs: context.sysTabs.map((tab) => ({
+      id: tab._tempId,
+      name: tab.name,
+      windowId: tab._windowRef,
+      tableId: tab._tableRef,
+      level: tab.tab_level ?? 0
+    })),
+    values: model.enums.flatMap((list) => list.values.map((value) => ({
+      id: `${list.referenceId}.${value}`,
+      name: list.labels?.[value] ?? valueLabel(value),
+      list: list.name,
+      value
+    })))
+  };
+}
+function flowsOf(model, context) {
+  return lifecycleTable(model.entities.map((entity, index) => ({
+    name: entity.name,
+    tableName: context.sysTables[index]?.table_name ?? "",
+    attributes: entity.attributes
+  })), model.workflows);
+}
+function modelCatalogue(model) {
+  const context = new DictionaryGenerator({
+    databaseType: "postgresql",
+    includeRbac: true,
+    randomizeFieldOrder: false
+  }).generateDictionaryContext(model.entities, model.relationships);
+  const windowNames = new Set(context.sysWindows.map((window) => window.name));
+  const columns = new Map(context.sysColumns.map((column) => [column._tempId, column.column_name]));
+  const rows = {
+    ...sharedRows(model, context),
+    windows: [
+      ...context.sysWindows.map((window) => ({ id: window._tempId, name: window.name })),
+      ...ADMIN_WINDOWS.map(([name, route]) => ({
+        id: route,
+        name: windowNames.has(name) ? `${name} Management` : name,
+        route
+      }))
+    ],
+    fields: [],
+    groups: [],
+    categories: (model.categories.length > 0 ? model.categories : [{ name: "General", code: "general" }]).map((category) => ({ id: category.code, name: category.name, code: category.code }))
+  };
+  for (const tab of context.sysTabs) {
+    const fields = context.sysFields.filter((field) => field._tabRef === tab._tempId);
+    for (const field of fields) {
+      const columnName = columns.get(field._columnRef);
+      if (!columnName || SYSTEM_FIELDS.some(([system]) => system === columnName))
+        continue;
+      rows.fields.push({
+        id: field._tempId,
+        name: field.name,
+        tabId: tab._tempId,
+        columnName,
+        active: field.is_active !== false
+      });
+    }
+    for (const [columnName, name] of SYSTEM_FIELDS) {
+      rows.fields.push({
+        id: `${tab._tempId}.${columnName}`,
+        name,
+        tabId: tab._tempId,
+        columnName
+      });
+    }
+    const declared = context.sysFieldGroups.filter((group) => group._tabRef === tab._tempId);
+    const names = declared.length > 0 ? declared.map((group) => group.name) : ["General", "Details"];
+    for (const name of ["Highlights", ...names, "System"]) {
+      rows.groups.push({ id: `${tab._tempId}.${rows.groups.length}`, name, tabId: tab._tempId });
+    }
+  }
+  assignKeys(rows);
+  return buildCatalogue(rows, flowsOf(model, context));
 }
 
 // packages/generator/src/reporting/pack.ts
@@ -23468,7 +23845,7 @@ var PERSON_ROLE_COLUMNS = new Set([
 function escapeHtml(value) {
   return String(value ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 }
-function slug(value) {
+function slug2(value) {
   return String(value).replace(/([a-z0-9])([A-Z])/g, "$1-$2").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 }
 var title = (value) => formatDisplayName(String(value));
@@ -23568,7 +23945,7 @@ function fieldRows(entity, declared) {
 function relationshipPhrase(relationship, entityName) {
   const outgoing = relationship.sourceEntity === entityName;
   const other = outgoing ? relationship.targetEntity : relationship.sourceEntity;
-  const link = `<a href="#entity-${slug(other)}">${escapeHtml(title(other))}</a>`;
+  const link = `<a href="#entity-${slug2(other)}">${escapeHtml(title(other))}</a>`;
   switch (relationship.cardinality) {
     case "oneToMany":
       return outgoing ? `has many ${link} records` : `belongs to one ${link}`;
@@ -23725,7 +24102,7 @@ ${rules.map((rule) => `          <tr><td><code>${escapeHtml(rule.name)}</code></
     parts.push(`      <p><b>Handlers:</b> ${hooks.map((hook) => `<code>${escapeHtml(hook.type)}</code>${hook.field ? ` on <code>${escapeHtml(hook.field)}</code>` : ""}`).join(", ")}</p>`);
   }
   if (sagas.length > 0) {
-    parts.push(`      <p><b>Processes:</b> ${sagas.map((saga) => `<a href="#process-${slug(saga.name)}">${escapeHtml(saga.name)}</a>`).join(", ")}</p>`);
+    parts.push(`      <p><b>Processes:</b> ${sagas.map((saga) => `<a href="#process-${slug2(saga.name)}">${escapeHtml(saga.name)}</a>`).join(", ")}</p>`);
   }
   return parts.join(`
 `);
@@ -23753,7 +24130,7 @@ ${writes.map((rule) => `          <tr><td>${escapeHtml(title(rule.operation))}</
 function renderManual(model, options) {
   const generatedAt = options.generatedAt ?? new Date().toISOString();
   const access = deriveAccess(model.rbac, {
-    projectId: slug(options.name) || "app",
+    projectId: slug2(options.name) || "app",
     adminEmail: options.adminEmail,
     entities: model.entities.map((entity) => entity.name)
   });
@@ -23773,7 +24150,7 @@ function renderManual(model, options) {
           <li><a href="#signing-in">Signing in, and what each role sees</a></li>
           <li><a href="#entities">The records it keeps</a>
             <ul>
-${entities.map((entity) => `              <li><a href="#entity-${slug(entity.name)}">${escapeHtml(title(entity.name))}</a></li>`).join(`
+${entities.map((entity) => `              <li><a href="#entity-${slug2(entity.name)}">${escapeHtml(title(entity.name))}</a></li>`).join(`
 `)}
             </ul>
           </li>
@@ -23785,7 +24162,7 @@ ${model.rules.length ? `          <li><a href="#rules">The decisions it makes</a
       </nav>`;
   const entitySections = entities.map((entity) => {
     const category = categoryOf.get(entity.name);
-    return `    <section id="entity-${slug(entity.name)}" class="entity">
+    return `    <section id="entity-${slug2(entity.name)}" class="entity">
       <h3>${escapeHtml(title(entity.name))}${category ? ` <span class="group">${escapeHtml(category)}</span>` : ""}</h3>
       <p class="lede">${entity.description ? escapeHtml(entity.description) : '<span class="missing">The model gives this entity no description. Add one with <code>%%entity ' + escapeHtml(entity.name) + " help: …</code>.</span>"}</p>
       <p class="meta">Stored as <code>${escapeHtml(tableNameFor(entity))}</code>, keyed by <code>${escapeHtml(entity.primaryKey || "id")}</code>.</p>
@@ -23817,7 +24194,7 @@ ${[
     <table>
       <thead><tr><th>Rule</th><th>Applies to</th><th>Runs on</th></tr></thead>
       <tbody>
-${model.rules.map((rule) => `        <tr><td><code>${escapeHtml(rule.name)}</code></td><td><a href="#entity-${slug(rule.entity)}">${escapeHtml(title(rule.entity))}</a></td><td>${escapeHtml(rule.event)}</td></tr>`).join(`
+${model.rules.map((rule) => `        <tr><td><code>${escapeHtml(rule.name)}</code></td><td><a href="#entity-${slug2(rule.entity)}">${escapeHtml(title(rule.entity))}</a></td><td>${escapeHtml(rule.event)}</td></tr>`).join(`
 `)}
       </tbody>
     </table>
@@ -23826,9 +24203,9 @@ ${model.rules.map((rule) => `        <tr><td><code>${escapeHtml(rule.name)}</cod
   const processSection = model.sagas.length ? `  <section id="processes">
     <h2>The processes it runs</h2>
     <p>A process spans more than one record. Its steps run in order and stop at the first failure.</p>
-${model.sagas.map((saga) => `    <div id="process-${slug(saga.name)}" class="process">
+${model.sagas.map((saga) => `    <div id="process-${slug2(saga.name)}" class="process">
       <h3>${escapeHtml(saga.name)}</h3>
-      <p class="meta">On <a href="#entity-${slug(saga.entity)}">${escapeHtml(title(saga.entity))}</a>, ${escapeHtml(saga.trigger)} on ${escapeHtml(saga.operation)}.</p>
+      <p class="meta">On <a href="#entity-${slug2(saga.entity)}">${escapeHtml(title(saga.entity))}</a>, ${escapeHtml(saga.trigger)} on ${escapeHtml(saga.operation)}.</p>
       <ol>
 ${saga.steps.map((step) => `        <li>${escapeHtml(step.label)} <span class="tag">${escapeHtml(step.type)}</span></li>`).join(`
 `)}
@@ -23944,7 +24321,7 @@ ${options.description && options.description !== "Generated application" ? `    
 ${model.categories.length ? `    <table>
       <thead><tr><th>Area</th><th>Records</th></tr></thead>
       <tbody>
-${model.categories.map((category) => `        <tr><td>${escapeHtml(category.name)}${category.description ? `<div class="detail">${escapeHtml(category.description)}</div>` : ""}</td><td>${category.entities.map((name) => `<a href="#entity-${slug(name)}">${escapeHtml(title(name))}</a>`).join(", ")}</td></tr>`).join(`
+${model.categories.map((category) => `        <tr><td>${escapeHtml(category.name)}${category.description ? `<div class="detail">${escapeHtml(category.description)}</div>` : ""}</td><td>${category.entities.map((name) => `<a href="#entity-${slug2(name)}">${escapeHtml(title(name))}</a>`).join(", ")}</td></tr>`).join(`
 `)}
       </tbody>
     </table>` : ""}
@@ -24568,7 +24945,7 @@ function phrase(name) {
   return name.replace(/_/g, " ").replace(/([a-z0-9])([A-Z])/g, "$1 $2").toLowerCase().trim();
 }
 var title2 = (name) => phrase(name).replace(/\b[a-z]/g, (c) => c.toUpperCase());
-function plural2(words) {
+function plural3(words) {
   if (/(s|x|z|ch|sh)$/.test(words))
     return `${words}es`;
   if (/[^aeiou]y$/.test(words))
@@ -24594,7 +24971,7 @@ function renderMobileAgent(model, projectName) {
   const ranked = model.entities.filter((e) => !e.parentEntity && e.attributes.length > 0).map((e, order) => ({ e, order, machine: withMachine.has(e.name), refs: references(e) })).sort((a, b) => Number(b.machine) - Number(a.machine) || b.refs - a.refs || a.order - b.order).map((r) => r.e);
   const suggestedRecords = ranked.map((e) => ({
     name: title2(e.name),
-    plural: plural2(phrase(e.name)),
+    plural: plural3(phrase(e.name)),
     moves: withMachine.has(e.name)
   }));
   const suggestions = [
@@ -27370,6 +27747,7 @@ async function generateApplication(options) {
       }, await findMobileSource(await generator.findTemplatesDir()));
       log.event("pipeline.mobile.written", { files });
     }
+    await writeI18n(options.outputDir, model, log);
     await writeRuleModel(options.outputDir, model, log);
     await writeModelLogic(options.outputDir, options.sources, log);
     if (options.writeManifestFile !== false) {
@@ -27424,6 +27802,55 @@ async function writeManual(outputDir, model, options, log = NO_LOG) {
     }), "utf-8");
   } catch (err) {
     log.event("pipeline.artifact.write_failed", { artifact: "manual.html", err });
+  }
+}
+async function writeI18n(outputDir, model, log) {
+  const read = async (file) => {
+    const text = await readFile(file, "utf-8").catch(() => null);
+    try {
+      return text ? parseCatalogue(text) : {};
+    } catch (err) {
+      log.event("pipeline.artifact.write_failed", { artifact: file, err });
+      await writeFile(`${file}.invalid`, text ?? "", "utf-8");
+      return {};
+    }
+  };
+  const file = join(outputDir, "i18n", DEFAULT_LOCALE, "dictionary.json");
+  const baseline = join(outputDir, "model", "i18n", DEFAULT_LOCALE, "dictionary.json");
+  const next = modelCatalogue(model);
+  const merged = mergeRegenerated(await read(baseline), await read(file), next);
+  for (const [target, labels] of [
+    [file, merged],
+    [baseline, next]
+  ]) {
+    await mkdir(dirname(target), { recursive: true });
+    await writeFile(target, serializeCatalogue(labels), "utf-8");
+  }
+  const messagesIn = async (target) => {
+    const text = await readFile(target, "utf-8").catch(() => null);
+    try {
+      return text ? parseMessages(text) : {};
+    } catch (err) {
+      log.event("pipeline.artifact.write_failed", { artifact: target, err });
+      await writeFile(`${target}.invalid`, text ?? "", "utf-8");
+      return {};
+    }
+  };
+  const source = (file) => readFile(join(outputDir, file), "utf-8").catch(() => null);
+  const module = await source("backend/src/common/api-en.ts");
+  const english = {
+    ui: await source("frontend/src/i18n/ui.en.json"),
+    api: module && module.slice(module.indexOf("{"), module.lastIndexOf("}") + 1)
+  };
+  for (const [name, text] of Object.entries(english)) {
+    if (!text)
+      continue;
+    const words = parseMessages(text);
+    const target = join(outputDir, "i18n", DEFAULT_LOCALE, `${name}.json`);
+    const generated = join(outputDir, "model", "i18n", DEFAULT_LOCALE, `${name}.json`);
+    const now = mergeMessages(await messagesIn(generated), await messagesIn(target), words);
+    await writeFile(target, serializeMessages(now), "utf-8");
+    await writeFile(generated, serializeMessages(words), "utf-8");
   }
 }
 async function writeSkills(outputDir, model, options, log = NO_LOG) {

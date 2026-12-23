@@ -7,10 +7,11 @@
  * Project: {{project.name}}
  */
 
-import { Body, Controller, Delete, Get, Param, Patch, Post, Put, Query, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Patch, Post, Put, Query, UseGuards, UseInterceptors } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '../../auth/decorators/current-user.decorator';
 import { SessionAuthGuard } from '../../auth/guards/session-auth.guard';
+import { I18nInterceptor } from '../../i18n/i18n.interceptor';
 import {
   type CreateCategoryDto,
   SysCategoryService,
@@ -20,6 +21,7 @@ import {
 @ApiTags('sys-category')
 @ApiBearerAuth()
 @UseGuards(SessionAuthGuard)
+@UseInterceptors(I18nInterceptor)
 @Controller('sys/categories')
 export class SysCategoryController {
   constructor(private readonly service: SysCategoryService) {}

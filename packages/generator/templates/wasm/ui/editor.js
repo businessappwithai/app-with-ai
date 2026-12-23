@@ -28,6 +28,7 @@
  */
 
 import { el, mount, toast } from "./dom.js";
+import { t } from "./translate.js";
 
 /**
  * Build a form from a field description.
@@ -42,7 +43,7 @@ import { el, mount, toast } from "./dom.js";
  * That is the whole reason this returns a node rather than a promise: a save
  * that fails must not lose the work.
  */
-export function editorForm({ title, lede, fields, values = {}, saveLabel = "Save", onSave, onCancel }) {
+export function editorForm({ title, lede, fields, values = {}, saveLabel = t("common.save"), onSave, onCancel }) {
   const inputs = new Map();
   const error = el("p.editor__error", { hidden: true });
 
@@ -88,7 +89,7 @@ export function editorForm({ title, lede, fields, values = {}, saveLabel = "Save
       el(
         "div.field__head",
         el("label.field__label", { for: id }, field.label),
-        field.required ? el("span.chip.chip--text", "Required") : null
+        field.required ? el("span.chip.chip--text", t("common.required")) : null
       ),
       input,
       field.hint ? el("p.field__hint", field.hint) : null
@@ -124,7 +125,7 @@ export function editorForm({ title, lede, fields, values = {}, saveLabel = "Save
         event.preventDefault();
         error.hidden = true;
         save.disabled = true;
-        save.textContent = "Saving…";
+        save.textContent = t("common.saving");
         try {
           await onSave(collect());
         } catch (failure) {
@@ -144,7 +145,7 @@ export function editorForm({ title, lede, fields, values = {}, saveLabel = "Save
     el(
       "div.editor__actions",
       save,
-      el("button.btn", { type: "button", onclick: () => onCancel?.() }, "Cancel")
+      el("button.btn", { type: "button", onclick: () => onCancel?.() }, t("common.cancel"))
     )
   );
 
@@ -179,7 +180,7 @@ export function deleteButton(label, description, onDelete) {
   button.addEventListener("click", async () => {
     if (!armed) {
       armed = true;
-      button.textContent = description || "Really delete?";
+      button.textContent = description || t("common.reallyDelete");
       button.classList.add("is-armed");
       document.addEventListener("click", away, true);
       return;

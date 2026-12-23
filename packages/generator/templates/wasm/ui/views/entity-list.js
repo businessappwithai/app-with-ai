@@ -17,13 +17,15 @@ import { el, mount, spinner, empty, displayValue, toast } from "../dom.js";
 import { CSV_EXPORT_LIMIT, csvFileName, downloadCsv, toCsv } from "../csv.js";
 import { api, queryString } from "../api.js";
 import { setActions, setHelp } from "../main.js";
+import { labelled, labelOf, valueLabel } from "../labels.js";
+import { t } from "../translate.js";
 import { recordPanel } from "./entity-form.js";
 import { computeValues, isComputed } from "../../server/lib/field-compute.js";
 
 const gridCache = new Map();
 
 async function gridFields(route) {
-  if (!gridCache.has(route)) gridCache.set(route, await api.get(`/bus/${route}/fields/grid`));
+  if (!gridCache.has(route)) gridCache.set(route, labelled(await api.get(`/bus/${route}/fields/grid`)));
   return gridCache.get(route);
 }
 
@@ -44,32 +46,37 @@ async function gridFields(route) {
  * stack.
  */
 
-const FILTER_OPERATORS = {
-  text: [
-    { value: "contains", label: "contains" },
-    { value: "equals", label: "equals" },
-    { value: "startsWith", label: "starts with" },
-    { value: "endsWith", label: "ends with" },
-  ],
-  number: [
-    { value: "equals", label: "=" },
-    { value: "gt", label: ">" },
-    { value: "gte", label: "≥" },
-    { value: "lt", label: "<" },
-    { value: "lte", label: "≤" },
-  ],
-  date: [
-    { value: "equals", label: "on" },
-    { value: "gt", label: "after" },
-    { value: "gte", label: "on or after" },
-    { value: "lt", label: "before" },
-    { value: "lte", label: "on or before" },
-  ],
-  boolean: [{ value: "equals", label: "is" }],
-};
+const filterOperators = (category) =>
+  ({
+    text: [
+      { value: "contains", label: t("filter.contains") },
+      { value: "equals", label: t("filter.equals") },
+      { value: "startsWith", label: t("filter.startsWith") },
+      { value: "endsWith", label: t("filter.endsWith") },
+    ],
+    number: [
+      { value: "equals", label: "=" },
+      { value: "gt", label: ">" },
+      { value: "gte", label: "≥" },
+      { value: "lt", label: "<" },
+      { value: "lte", label: "≤" },
+    ],
+    date: [
+      { value: "equals", label: t("filter.on") },
+      { value: "gt", label: t("filter.after") },
+      { value: "gte", label: t("filter.onOrAfter") },
+      { value: "lt", label: t("filter.before") },
+      { value: "lte", label: t("filter.onOrBefore") },
+    ],
+    boolean: [{ value: "equals", label: t("filter.is") }],
+    list: [{ value: "equals", label: t("filter.is") }],
+  })[category];
 
 /** The same `sys_reference_id` split the React stack's filter builder uses. */
-function filterCategory(referenceId) {
+function filterCategory(field) {
+  // A list's values are stored as codes and shown as labels, so they are chosen, not typed.
+  if (field?.value_keys) return "list";
+  const referenceId = field?.sys_reference_id;
   if (referenceId === 11 || referenceId === 12) return "number";
   if (referenceId === 15 || referenceId === 16) return "date";
   if (referenceId === 20) return "boolean";
@@ -81,7 +88,8 @@ function matchesRow(row, columns, needle, labels) {
   const term = needle.toLowerCase();
   return columns.some((column) => {
     const label = labels?.[column.column_name]?.[row[column.column_name]];
-    const cell = label === undefined ? row[column.column_name] : label;
+    const value = row[column.column_name];
+    const cell = label === undefined ? (valueLabel(column, value) ?? value) : label;
     return cell !== null && cell !== undefined && String(cell).toLowerCase().includes(term);
   });
 }
@@ -103,8 +111,7 @@ export async function entityListView(root, { entity, recordId, navigate }) {
   };
 
   setHelp(
-    `${entity.displayName} is stored in ${entity.tableName}. The columns below, and the fields on ` +
-      `the form, come from the Application Dictionary — change a row there and this screen changes.`
+    t("list.help", { entities: entity.pluralName, table: entity.tableName })
   );
 
   const panelSlot = el("div");
@@ -114,9 +121,9 @@ export async function entityListView(root, { entity, recordId, navigate }) {
      already in hand rather than asking for another one. */
   const filterInput = el("input", {
     type: "search",
-    placeholder: "Filter these records...",
+    placeholder: t("list.filter"),
     value: state.filter,
-    "aria-label": `Filter the loaded ${entity.displayName} records`,
+    "aria-label": t("list.filterLabel", { entities: entity.pluralName }),
     oninput: debounce(() => {
       state.filter = filterInput.value.trim();
       paint();
@@ -128,7 +135,7 @@ export async function entityListView(root, { entity, recordId, navigate }) {
   const openRecord = async (id) => {
     if (!id) {
       mount(panelSlot);
-      setActions({ onNew: () => openRecord("new"), newLabel: entity.singularName, onSearch: toggleSearch });
+      setActions({ onNew: () => openRecord("new"), newLabel: entity.displayName, onSearch: toggleSearch });
       return;
     }
     await recordPanel(panelSlot, {
@@ -156,10 +163,10 @@ export async function entityListView(root, { entity, recordId, navigate }) {
   function addSearchRow() {
     const first = (loaded?.fields ?? []).find((field) => field.column_name);
     if (!first) return;
-    const category = filterCategory(first.sys_reference_id);
+    const category = filterCategory(first);
     state.searchRows.push({
       column: first.column_name,
-      operator: FILTER_OPERATORS[category][0].value,
+      operator: filterOperators(category)[0].value,
       value: "",
     });
   }
@@ -176,7 +183,7 @@ export async function entityListView(root, { entity, recordId, navigate }) {
   }
 
   async function renderList() {
-    mount(listSlot, spinner(`Loading ${entity.displayName}`));
+    mount(listSlot, spinner(t("list.loading", { entities: entity.pluralName })));
     try {
       const [fields, page] = await Promise.all([
         gridFields(entity.routeName),
@@ -200,7 +207,7 @@ export async function entityListView(root, { entity, recordId, navigate }) {
       loaded = { fields, page };
       paint();
     } catch (error) {
-      mount(listSlot, empty("Could not load these records", error.message));
+      mount(listSlot, empty(t("list.couldNotLoad"), error.message));
       if (error.status !== 403) toast(error.message, "error");
     }
   }
@@ -257,8 +264,7 @@ export async function entityListView(root, { entity, recordId, navigate }) {
 
       if ((full.total ?? 0) > body.length) {
         toast(
-          `Exported ${body.length} of ${full.total} rows — a download holds at most ` +
-            `${CSV_EXPORT_LIMIT}. Narrow the list to export the rest.`,
+          t("list.exportCapped", { rows: body.length, total: full.total, limit: CSV_EXPORT_LIMIT }),
           "info"
         );
       }
@@ -295,19 +301,22 @@ export async function entityListView(root, { entity, recordId, navigate }) {
             type: "button",
             onclick: exportCsv,
             disabled: page.total === 0,
-            title: `Download this list as CSV (at most ${CSV_EXPORT_LIMIT} rows)`,
+            title: t("list.csvHint", { limit: CSV_EXPORT_LIMIT }),
             "data-testid": "export-csv",
           },
-          "CSV"
+          t("list.csv")
         ),
         el(
           "span.listbar__count",
           state.filter
-            ? `${rows.length} of ${page.data.length} on this page`
+            ? t("list.onThisPage", { rows: rows.length, total: page.data.length })
             : page.total === 0
-              ? "No entries"
-              : `Showing ${(page.page - 1) * page.limit + 1} to ` +
-                `${Math.min(page.page * page.limit, page.total)} of ${page.total} entries`
+              ? t("list.noEntries")
+              : t("list.showing", {
+                  from: (page.page - 1) * page.limit + 1,
+                  to: Math.min(page.page * page.limit, page.total),
+                  total: page.total,
+                })
         )
       );
 
@@ -319,10 +328,10 @@ export async function entityListView(root, { entity, recordId, navigate }) {
           searchPanel(),
           bar,
           empty(
-            searching ? "Nothing matched that search" : `No ${entity.displayName} records yet`,
+            searching ? t("list.nothingFound") : t("list.none", { entities: entity.pluralName }),
             searching
-              ? "Clear the search to see every record."
-              : `Use “New ${entity.singularName}” above to add the first one.`
+              ? t("list.clearToSeeAll")
+              : t("list.addFirst")
           )
         );
         return;
@@ -334,8 +343,8 @@ export async function entityListView(root, { entity, recordId, navigate }) {
           searchPanel(),
           bar,
           empty(
-            "Nothing on this page matches",
-            "This filters the records already loaded. Use Search above to look through the whole table."
+            t("list.nothingOnPage"),
+            t("list.nothingOnPageHint")
           )
         );
         return;
@@ -357,12 +366,12 @@ export async function entityListView(root, { entity, recordId, navigate }) {
                   /* The server sorts this list and has no column for a computed
                      field, so its heading offers no sort. */
                   isComputed(column)
-                    ? el("th", { title: `${column.name} is computed on screen, so the list cannot be sorted by it` }, column.name)
+                    ? el("th", { title: t("list.computedNotSorted", { field: column.name }) }, column.name)
                     : el(
                     "th",
                     {
                       class: state.sort === column.column_name ? "is-sorted" : "",
-                      title: `Sort by ${column.name}`,
+                      title: t("list.sortBy", { field: column.name }),
                       onclick: () => {
                         state.order =
                           state.sort === column.column_name && state.order === "asc" ? "desc" : "asc";
@@ -403,7 +412,7 @@ export async function entityListView(root, { entity, recordId, navigate }) {
         page.totalPages > 1 ? pager(page, state, renderList) : null
       );
     } catch (error) {
-      mount(listSlot, empty("Could not load these records", error.message));
+      mount(listSlot, empty(t("list.couldNotLoad"), error.message));
       if (error.status !== 403) toast(error.message, "error");
     }
   }
@@ -420,21 +429,21 @@ export async function entityListView(root, { entity, recordId, navigate }) {
     if (!state.searchOpen) return null;
     const fields = (loaded?.fields ?? []).filter((field) => field.column_name);
     if (!fields.length) {
-      return el("div.searchpanel", el("p.searchpanel__hint", "This entity has no searchable columns."));
+      return el("div.searchpanel", el("p.searchpanel__hint", t("list.notSearchable")));
     }
 
     const rowEl = (row, index) => {
       const field = fields.find((candidate) => candidate.column_name === row.column) ?? fields[0];
-      const category = filterCategory(field.sys_reference_id);
+      const category = filterCategory(field);
 
       const columnSelect = el(
         "select.searchpanel__col",
         {
-          "aria-label": "Column to search",
+          "aria-label": t("list.searchColumn"),
           onchange: () => {
             row.column = columnSelect.value;
             const next = fields.find((candidate) => candidate.column_name === row.column);
-            row.operator = FILTER_OPERATORS[filterCategory(next?.sys_reference_id)][0].value;
+            row.operator = filterOperators(filterCategory(next))[0].value;
             row.value = "";
             paint();
           },
@@ -446,17 +455,27 @@ export async function entityListView(root, { entity, recordId, navigate }) {
 
       const operatorSelect = el(
         "select.searchpanel__op",
-        { "aria-label": "How to compare", onchange: () => { row.operator = operatorSelect.value; } },
-        FILTER_OPERATORS[category].map((operator) =>
+        { "aria-label": t("list.searchHow"), onchange: () => { row.operator = operatorSelect.value; } },
+        filterOperators(category).map((operator) =>
           el("option", { value: operator.value, selected: operator.value === row.operator }, operator.label)
         )
       );
 
-      const valueInput = el("input.searchpanel__val", {
+      const valueInput = field.value_keys ? el(
+        "select.searchpanel__val",
+        {
+          "aria-label": t("list.valueFor", { field: field.name }),
+          onchange: () => { row.value = valueInput.value; },
+        },
+        el("option", { value: "" }, "—"),
+        Object.entries(field.value_keys).map(([value, key]) =>
+          el("option", { value, selected: value === row.value }, labelOf(key))
+        )
+      ) : el("input.searchpanel__val", {
         type: category === "date" ? "date" : category === "number" ? "number" : "text",
         value: row.value,
-        placeholder: "Value",
-        "aria-label": `Value for ${field.name}`,
+        placeholder: t("list.value"),
+        "aria-label": t("list.valueFor", { field: field.name }),
         oninput: () => { row.value = valueInput.value; },
         onkeydown: (event) => { if (event.key === "Enter") applySearch(); },
       });
@@ -468,7 +487,7 @@ export async function entityListView(root, { entity, recordId, navigate }) {
         valueInput,
         el(
           "button.btn.searchpanel__drop",
-          { title: "Remove this condition", onclick: () => { state.searchRows.splice(index, 1); paint(); } },
+          { title: t("list.removeCondition"), onclick: () => { state.searchRows.splice(index, 1); paint(); } },
           "✕"
         )
       );
@@ -480,13 +499,13 @@ export async function entityListView(root, { entity, recordId, navigate }) {
         "div.searchpanel__rows",
         state.searchRows.length
           ? state.searchRows.map(rowEl)
-          : el("p.searchpanel__hint", "No conditions yet — add one to narrow the search.")
+          : el("p.searchpanel__hint", t("list.noConditions"))
       ),
       el(
         "div.searchpanel__actions",
-        el("button.btn", { onclick: () => { addSearchRow(); paint(); } }, "+ Add condition"),
-        el("button.btn", { onclick: clearSearch }, "Clear"),
-        el("button.btn.btn--primary", { onclick: applySearch }, "Search")
+        el("button.btn", { onclick: () => { addSearchRow(); paint(); } }, `+ ${t("list.addCondition")}`),
+        el("button.btn", { onclick: clearSearch }, t("list.clear")),
+        el("button.btn.btn--primary", { onclick: applySearch }, t("common.search"))
       )
     );
   }
@@ -505,7 +524,7 @@ export async function entityListView(root, { entity, recordId, navigate }) {
 
   setActions({
     onNew: () => navigate(`/entity/${entity.routeName}/new`),
-    newLabel: entity.singularName,
+    newLabel: entity.displayName,
     onSearch: toggleSearch,
   });
 
@@ -515,18 +534,18 @@ export async function entityListView(root, { entity, recordId, navigate }) {
 function pager(page, state, render) {
   return el(
     "div.pager",
-    el("span.pager__page", `Page ${page.page} of ${page.totalPages}`),
+    el("span.pager__page", t("common.page", { page: page.page, pages: page.totalPages })),
     el(
       "div.pager__controls",
       el(
         "button.btn",
         { disabled: page.page <= 1, onclick: () => { state.page -= 1; render(); } },
-        "← Previous"
+        `← ${t("common.previous")}`
       ),
       el(
         "button.btn",
         { disabled: page.page >= page.totalPages, onclick: () => { state.page += 1; render(); } },
-        "Next →"
+        `${t("common.next")} →`
       )
     )
   );

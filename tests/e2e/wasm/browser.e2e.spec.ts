@@ -253,6 +253,44 @@ test.describe.serial("@browser generating and running the CRM", () => {
     await shoot(page, "dashboard");
   });
 
+  test("a screen left before its data came draws nothing over the next one", async () => {
+    const frame = app(page);
+    const main = frame.locator(".outlet");
+    // Every answer the first screen waits for comes after the second is drawn.
+    const leave = (path: string, slow: string) =>
+      frame.locator("body").evaluate(
+        async (_body, [from, late]) => {
+          const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
+          const real = window.fetch;
+          window.fetch = async (input, init) => {
+            if (String(input).includes(late!)) await pause(1500);
+            return real(input, init);
+          };
+          window.location.hash = from!;
+          await pause(200);
+          window.location.hash = "/processes";
+          await pause(3000);
+          window.fetch = real;
+        },
+        [path, slow]
+      );
+    const save = frame.locator(".actionbar .btn--primary");
+
+    await frame.locator(".card__name", { hasText: "Audit Log" }).first().click();
+    await leave("/", "/sys/model-summary");
+    await expect(main.locator(".rule__name").first()).toBeVisible();
+    await expect(main.locator(".category")).toHaveCount(0);
+
+    // A form that arrives late must not make the action bar's Save its own.
+    await leave("/entity/account/new", "/fields/form");
+    await expect(main.locator(".rule__name").first()).toBeVisible();
+    await expect(main.locator(".record")).toHaveCount(0);
+    await expect(save).toBeDisabled();
+
+    await frame.locator(".masthead__name").click();
+    await expect(main.locator(".category").first()).toBeVisible();
+  });
+
   test("an entity grid and its form are built from the dictionary", async () => {
     await app(page).locator(".card__name", { hasText: "Account" }).first().click();
     await expect(app(page).locator(".listbar")).toBeVisible();
@@ -391,6 +429,98 @@ test.describe.serial("@browser generating and running the CRM", () => {
     await app(page).locator(".masthead__name").click();
     await app(page).locator(".card__name", { hasText: "The Model" }).first().click();
     await expect(app(page).locator(".source")).toContainText("erDiagram");
+  });
+
+  /**
+   * A label is a translation of what the dictionary says, never the dictionary's
+   * own name: written under Translations, shown after the language is chosen, and
+   * English again when English is.
+   */
+  test("the application is read in another language", async () => {
+    const frame = app(page);
+    let saved = 0;
+    const translate = async (key: string, text: string, plural?: string) => {
+      await frame.locator(".translations__search input").fill(key);
+      const row = frame.locator(".translations__table tbody tr", {
+        has: page.locator(`.translations__key:text-is("${key}")`),
+      });
+      await row.locator("textarea").fill(text);
+      if (plural) await row.locator("input").fill(plural);
+      await row.locator("button").click();
+      // Counted when the database has it. The reload below would cut off a save still running.
+      saved += 1;
+      await expect(frame.locator(".translations__filters")).toContainText(
+        new RegExp(`${saved} of \\d+ translated`)
+      );
+    };
+
+    await frame.locator(".masthead__name").click();
+    // One language, so nothing to choose between.
+    await expect(frame.locator(".langpick")).toHaveCount(0);
+    await frame.locator(".card__name", { hasText: "Translations" }).click();
+    await frame.getByRole("button", { name: "Add a language" }).click();
+    await frame.locator("#language-code").fill("fr");
+    await frame.getByRole("button", { name: "Add", exact: true }).click();
+    await translate("window.account", "Compte", "Comptes");
+    await translate("field.account.account.name", "Raison sociale");
+    await translate("enum.account_type.customer", "Client");
+    await translate("common.search", "Rechercher");
+    await translate("bus.fieldRequired", "{field} est obligatoire");
+
+    // The rest as a sheet: downloaded, and one somebody made themselves uploaded.
+    const download = page.waitForEvent("download");
+    await frame.getByRole("button", { name: "Download Excel" }).click();
+    // The list is still the one text that was searched for, and so is the sheet.
+    expect((await download).suggestedFilename()).toMatch(/^translations-fr-.*\.xlsx$/);
+    await frame.locator('.translations__sheet input[type="file"]').setInputFiles({
+      name: "traductions.csv",
+      mimeType: "text/csv",
+      buffer: Buffer.from("Anglais;Français\nIndustry;Secteur\nNo such text;x\n"),
+    });
+    await expect(frame.locator(".translations__found")).toContainText("Industry → Secteur");
+    await expect(frame.locator(".translations__found")).toContainText("left out: 3");
+    await frame.locator(".translations__sheet").getByRole("button", { name: "Save" }).click();
+    await expect(frame.locator(".toasts")).toContainText(/translations? saved/);
+    await shoot(page, "translations");
+
+    // Choosing one loads the application again, out of the database in the tab.
+    await frame.locator(".masthead__name").click();
+    await frame.locator(".langpick").selectOption("fr");
+    await expect(frame.locator(".actionbar .btn").first()).toContainText("Rechercher", {
+      timeout: 120_000,
+    });
+    // The address is the one it always was; only what it is called changed.
+    await frame.locator(".card__name", { hasText: "Compte" }).first().click();
+    await expect(frame.locator("thead")).toContainText("Raison sociale");
+    await frame.locator(".actionbar button").nth(1).click();
+    await expect(frame.locator('select[name="account_type"] option[value="customer"]')).toHaveText(
+      "Client"
+    );
+    await expect(frame.locator(".field__label", { hasText: "Secteur" }).first()).toBeVisible();
+    await shoot(page, "in-french");
+
+    const refusal = await frame.locator("body").evaluate(async () => {
+      const response = await fetch("api/bus/account", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Accept-Language": "fr",
+          Authorization: `Bearer ${sessionStorage.getItem("appwithai.session")}`,
+        },
+        body: "{}",
+      });
+      return JSON.stringify(await response.json());
+    });
+    expect(refusal).toContain("Raison sociale est obligatoire");
+    // The browser reports the refusal this test asked for, and that one alone is taken out.
+    const asked = () => problems.findIndex((text) => /status of 400 .*bus\/account$/.test(text));
+    await expect.poll(asked).toBeGreaterThanOrEqual(0);
+    problems.splice(asked(), 1);
+
+    await frame.locator(".langpick").selectOption("en");
+    await expect(frame.locator(".actionbar .btn").first()).toContainText("Search", {
+      timeout: 120_000,
+    });
   });
 
   /**

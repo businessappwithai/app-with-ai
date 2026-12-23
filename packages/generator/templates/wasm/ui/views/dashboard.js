@@ -14,25 +14,27 @@
 
 import { el, mount, spinner, toast } from "../dom.js";
 import { api } from "../api.js";
+import { t } from "../translate.js";
 import { setHelp } from "../main.js";
 
 /** The administrative windows every generated application has. */
-const DICTIONARY = [
-  ["Audit Log", "audit", "Every write and sign-in", "▤"],
-  ["Business Rules", "rules", "What the model decides", "◇"],
-  ["Processes", "processes", "State machines and sagas", "⇄"],
-  ["Reports", "reports", "The questions the model asks", "▥"],
-  ["Table and Column", "dictionary", "The Application Dictionary", "▦"],
-  ["The Model", "model", "The EML this was built from", "◈"],
+const dictionaryCards = (user) => [
+  [t("audit.title"), "audit", t("dashboard.auditCard"), "▤"],
+  [t("rules.title"), "rules", t("dashboard.rulesCard"), "◇"],
+  [t("processes.title"), "processes", t("dashboard.processesCard"), "⇄"],
+  [t("reports.title"), "reports", t("dashboard.reportsCard"), "▥"],
+  [t("dashboard.tableAndColumn"), "dictionary", t("dashboard.dictionaryCard"), "▦"],
+  [t("model.title"), "model", t("dashboard.modelCard"), "◈"],
+  // Only an administrator may write one, so only an administrator is offered it.
+  ...(user?.isAdmin
+    ? [[t("translations.title"), "translations", t("dashboard.translationsCard"), "文"]]
+    : []),
 ];
 
 export async function dashboardView(root, { entities, navigate, project, user }) {
-  mount(root, spinner("Loading"));
-  setHelp(
-    "Each card opens a window onto one entity. What the window shows — which columns, " +
-      "in what order, under what labels — comes from the Application Dictionary, so it can be " +
-      "changed without regenerating the application."
-  );
+  mount(root, spinner());
+  setHelp(t("dashboard.help"));
+  const cards = dictionaryCards(user);
 
   const [summary, health] = await Promise.all([
     api.get("/sys/model-summary"),
@@ -41,7 +43,7 @@ export async function dashboardView(root, { entities, navigate, project, user })
 
   const byCategory = new Map();
   for (const entity of entities) {
-    const key = entity.category || "General";
+    const key = entity.category;
     if (!byCategory.has(key)) byCategory.set(key, []);
     byCategory.get(key).push(entity);
   }
@@ -79,28 +81,25 @@ export async function dashboardView(root, { entities, navigate, project, user })
       entities.length === 0
         ? el(
             "section.category",
-            el("div.category__head", el("span.category__name", "Nothing to show")),
+            el("div.category__head", el("span.category__name", t("dashboard.nothingToShow"))),
             el(
               "p.category__desc",
-              `This account holds no role that may read any of this application's entities. ` +
-                `That is what the model says rather than a fault: %%rbac grants read access by ` +
-                `role, and this one has none. Sign out and pick a role account to see the ` +
-                `application it was given.`
+              t("dashboard.nothingReadable")
             )
           )
         : null,
 
       [...byCategory.entries()]
-        .sort(([a], [b]) => a.localeCompare(b))
+        .sort(([, [a]], [, [b]]) => a.categoryName.localeCompare(b.categoryName))
         .map(([category, group]) =>
           el(
             "section.category",
             el(
               "div.category__head",
-              el("span.category__name", category),
+              el("span.category__name", group[0].categoryName),
               el("span.category__count", `(${group.length})`)
             ),
-            el("p.category__desc", descriptions.get(category) || `${group.length} entities in this group`),
+            el("p.category__desc", descriptions.get(category) || t("dashboard.inGroup", { count: group.length })),
             el(
               "div.cards",
               group.map((entity) =>
@@ -115,7 +114,7 @@ export async function dashboardView(root, { entities, navigate, project, user })
                   el("span.card__arrow", "→"),
                   el(
                     "p.card__sub",
-                    `Manage ${entity.displayName} records · `,
+                    `${t("dashboard.manage", { entity: entity.displayName })} · `,
                     el("span.card__count", `${summary.records[entity.name] ?? 0}`)
                   )
                 )
@@ -137,25 +136,23 @@ export async function dashboardView(root, { entities, navigate, project, user })
         "section.category.category--reporting",
         el(
           "div.category__head",
-          el("span.category__name", "Enterprise Reporting"),
-          el("span.category__count", "separate sign-in")
+          el("span.category__name", t("reporting.name")),
+          el("span.category__count", t("reporting.separateSignIn"))
         ),
         el(
           "p.category__desc",
-          "The reporting application built from the same model — its reports, charts and dashboard, " +
-            "and one reporting role per role this model declares. It keeps its own accounts, so it " +
-            "asks you to sign in again."
+          t("reporting.about")
         ),
         el(
           "div.cards",
           el(
             "button.card.card--reporting",
             { onclick: () => navigate("/report") },
-            el("div.card__top", el("span.card__icon", "▦"), el("span.card__name", "Open reporting")),
+            el("div.card__top", el("span.card__icon", "▦"), el("span.card__name", t("reporting.open"))),
             el("span.card__arrow", "→"),
             el(
               "p.card__sub",
-              "Sign in as a reporting role and see exactly the tables it may read"
+              t("reporting.openHint")
             )
           )
         )
@@ -165,16 +162,16 @@ export async function dashboardView(root, { entities, navigate, project, user })
         "section.category",
         el(
           "div.category__head",
-          el("span.category__name", "Application Dictionary"),
-          el("span.category__count", `(${DICTIONARY.length})`)
+          el("span.category__name", t("dictionary.title")),
+          el("span.category__count", `(${cards.length})`)
         ),
         el(
           "p.category__desc",
-          "The metadata every screen above is drawn from, and the record of what the application did"
+          t("dashboard.dictionaryAbout")
         ),
         el(
           "div.cards",
-          DICTIONARY.map(([name, route, description, icon]) =>
+          cards.map(([name, route, description, icon]) =>
             el(
               "button.card",
               { onclick: () => navigate(`/${route}`) },
@@ -205,9 +202,14 @@ export async function dashboardView(root, { entities, navigate, project, user })
       health
         ? el(
             "p.runtime-note",
-            `${summary.counts.entities} entities · ${summary.counts.rules} rules · `,
-            `${summary.counts.workflows + summary.counts.sagas} processes · `,
-            `${Object.values(summary.records).reduce((total, value) => total + (Number(value) || 0), 0)} records`,
+            [
+              t("dashboard.countEntities", { count: summary.counts.entities }),
+              t("dashboard.countRules", { count: summary.counts.rules }),
+              t("dashboard.countProcesses", { count: summary.counts.workflows + summary.counts.sagas }),
+              t("dashboard.countRecords", {
+                count: Object.values(summary.records).reduce((total, value) => total + (Number(value) || 0), 0),
+              }),
+            ].join(" · "),
             el("span.runtime-note__db", `${health.runtime} — ${String(health.database).split(",")[0]}`)
           )
         : null
@@ -221,12 +223,10 @@ function manualBanner(project) {
     "section.manual",
     el(
       "div.manual__body",
-      el("h2.manual__title", "Manual"),
+      el("h2.manual__title", t("manual.title")),
       el(
         "p.manual__desc",
-        `Every kind of record ${project?.name || "this application"} keeps, every field on it, ` +
-          "the processes it runs and the decisions it makes \u2014 written from the same model " +
-          "this application was generated from."
+        t("manual.about", { application: project?.name || t("shell.thisApplication") })
       )
     ),
     el(
@@ -238,7 +238,7 @@ function manualBanner(project) {
           target: "_blank",
           rel: "noopener",
         },
-        "Open the manual"
+        t("manual.open")
       )
     )
   );
@@ -252,12 +252,12 @@ function purgeSection(project, navigate) {
     section.replaceChildren(
       el(
         "div.danger__body",
-        el("h2.danger__title", "Start from an empty database"),
+        el("h2.danger__title", t("purge.title")),
         el(
           "p.danger__desc",
           armed
-            ? "Every business record is deleted — the sample rows and anything you have added. The model, the dictionary, the rules and the accounts are untouched. This cannot be undone."
-            : `Deletes every record in ${project?.name || "this application"} and leaves the application itself in place.`
+            ? t("purge.warning")
+            : t("purge.about", { application: project?.name || t("shell.thisApplication") })
         ),
         armed
           ? el(
@@ -268,11 +268,11 @@ function purgeSection(project, navigate) {
                   onclick: async (event) => {
                     const button = event.currentTarget;
                     button.disabled = true;
-                    button.textContent = "Deleting…";
+                    button.textContent = t("common.deleting");
                     try {
                       const result = await api.post("/sys/purge-business-data", {});
                       toast(
-                        `Deleted ${result.deleted} record(s) across ${result.tables} table(s)`,
+                        t("purge.done", { records: result.deleted, tables: result.tables }),
                         "success"
                       );
                       // Straight back through the router: every count on this
@@ -285,13 +285,13 @@ function purgeSection(project, navigate) {
                     }
                   },
                 },
-                "Yes, delete every record"
+                t("purge.confirm")
               ),
-              el("button.btn", { onclick: () => render(false) }, "Cancel")
+              el("button.btn", { onclick: () => render(false) }, t("common.cancel"))
             )
           : el(
               "div.danger__actions",
-              el("button.btn", { onclick: () => render(true) }, "Delete all records")
+              el("button.btn", { onclick: () => render(true) }, t("purge.start"))
             )
       )
     );

@@ -7,6 +7,7 @@
  * Generated: {{now}}
  */
 
+import { say } from '../../common/say';
 import {
   BadRequestException,
   ConflictException,
@@ -24,12 +25,14 @@ import {
   HttpStatus,
   ParseUUIDPipe,
   UseGuards,
+  UseInterceptors,
   Req,
   Res,
   HttpException,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiParam } from '@nestjs/swagger';
 import { BusService } from './bus.service';
+import { I18nInterceptor } from '../i18n/i18n.interceptor';
 import { TransitionService } from './transition.service';
 import { SessionAuthGuard } from '../auth/guards/session-auth.guard';
 import { EntityAccessGuard } from '../auth/guards/entity-access.guard';
@@ -49,7 +52,7 @@ function parseIfMatch(ifMatch?: string): number | undefined {
   if (ifMatch === undefined || ifMatch.trim() === '' || ifMatch.trim() === '*') return undefined;
   const match = /^(?:W\/)?"?v?(\d+)"?$/i.exec(ifMatch.trim());
   if (!match) {
-    throw new BadRequestException(`If-Match must name a record version, such as "3"; got ${ifMatch}`);
+    throw new BadRequestException(say('bus.ifMatchMustNameRecord', { ifMatch }));
   }
   return Number(match[1]);
 }
@@ -344,7 +347,7 @@ export class BusController {
       // just did; the button always knows which version it was drawn for.
       throw new HttpException(
         {
-          message: 'A move needs the version the record was read at, as If-Match.',
+          message: say('bus.moveNeedsVersionRecordRead'),
           error: 'Precondition Required',
           details: { code: 'PRECONDITION_REQUIRED' },
         },
@@ -352,7 +355,7 @@ export class BusController {
       );
     }
     if (!body?.event && !body?.to) {
-      throw new BadRequestException('Name the move: { "event": … } or { "to": … }.');
+      throw new BadRequestException(say('bus.nameMoveEvent'));
     }
     // Transaction one: save the form, in the status the record is in. It commits
     // before the move starts, so a failing workflow cannot take it back.
@@ -466,6 +469,7 @@ export class BusController {
    * POST /bus/:entity/setup-dictionary
    */
   @Post(':entity/setup-dictionary')
+  @UseInterceptors(I18nInterceptor)
   @ApiOperation({ summary: 'Bootstrap Application Dictionary for an entity (idempotent)' })
   @ApiParam({ name: 'entity', description: 'Entity name (e.g., lead, project)' })
   @ApiResponse({ status: 201, description: 'Dictionary records created or already existed' })
@@ -527,7 +531,7 @@ export class BusController {
         reason: promotion.message ?? 'the delete did not complete',
       });
       throw new ConflictException({
-        message: promotion.message ?? `Could not delete ${entity} ${id}`,
+        message: promotion.message ?? say('bus.couldNotDelete', { entity, id }),
         deleted: false,
         promotion,
       });

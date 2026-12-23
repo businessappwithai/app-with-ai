@@ -279,12 +279,20 @@ describe("the generated app runs the modelling tool's rule and workflow editors"
     const host = read("frontend/src/lib/logic-host.ts");
     expect(host).toContain('if (workflow.kind === "state") {');
     expect(host).toContain("read.declaredSnapshots.set(workflow.key");
-    expect(host).toContain("if (!id && declaredSnapshots.get(workflow.key) === snapshot) continue;");
+    expect(host).toContain(
+      "if (!id && declaredSnapshots.get(workflow.key) === snapshot) continue;"
+    );
     // Saving, switching or deleting a flow changes every record's buttons on that table.
-    expect(definition).toContain("queryClient.invalidateQueries({ queryKey: LIFECYCLES_QUERY_KEY })");
-    expect(stateFlows).toContain("queryClient.invalidateQueries({ queryKey: LIFECYCLES_QUERY_KEY })");
+    expect(definition).toContain(
+      "queryClient.invalidateQueries({ queryKey: LIFECYCLES_QUERY_KEY })"
+    );
+    expect(stateFlows).toContain(
+      "queryClient.invalidateQueries({ queryKey: LIFECYCLES_QUERY_KEY })"
+    );
     // The one update route is PUT, and it reads isActive.
-    expect(definition).toContain("apiClient.put(`/workflow-definitions/${id}`, { isActive: !wf?.is_active })");
+    expect(definition).toContain(
+      "apiClient.put(`/workflow-definitions/${id}`, { isActive: !wf?.is_active })"
+    );
   });
 
   // The panel writes a number as ["null", "number"] so a blank field is a valid record; the
@@ -350,6 +358,8 @@ describe("the session guard", () => {
     expect(guard).toContain("throw new ServiceUnavailableException(");
     expect(guard).not.toContain("Authentication failed. Please sign in again.");
     // No session at all is still a 401.
-    expect(guard).toContain("Invalid or expired session. Please sign in again.");
+    expect(guard).toContain(
+      "new UnauthorizedException(say('auth.invalidExpiredSessionPleaseSign'))"
+    );
   });
 });

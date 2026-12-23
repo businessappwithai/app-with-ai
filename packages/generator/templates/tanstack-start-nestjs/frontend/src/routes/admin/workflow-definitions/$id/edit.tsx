@@ -45,6 +45,7 @@ import {
 } from '@/components/ui/select';
 import { apiClient } from '@/lib/api-client';
 import { LIFECYCLES_QUERY_KEY } from '@/lib/use-lifecycles';
+import { rich, t } from '@/lib/translate';
 
 export const Route = createFileRoute('/admin/workflow-definitions/$id/edit')({
   component: WorkflowDefinitionDetail,
@@ -150,7 +151,7 @@ function parseBpmn(xml: string): BpmnStep[] {
       steps.push({
         id: cur,
         name: taskEl.getAttribute('name') ?? cur,
-        nodeType: props['nodeType'] ?? 'Unknown',
+        nodeType: props['nodeType'] ?? t('common.unknown'),
         props,
       });
 
@@ -165,28 +166,36 @@ function parseBpmn(xml: string): BpmnStep[] {
 const NODE_META: Record<string, { icon: React.ReactNode; label: string; color: string; bg: string; border: string }> = {
   UpdateEntity: {
     icon: <RefreshCcw className="h-5 w-5" />,
-    label: 'Update Record',
+    get label() {
+      return t('workflowEdit.updateRecord');
+    },
     color: 'text-blue-700 dark:text-blue-300',
     bg: 'bg-blue-50 dark:bg-blue-950/40',
     border: 'border-blue-200/60 dark:border-blue-800',
   },
   CreateEntity: {
     icon: <PlusCircle className="h-5 w-5" />,
-    label: 'Create Record',
+    get label() {
+      return t('workflowEdit.createRecord');
+    },
     color: 'text-emerald-700 dark:text-emerald-300',
     bg: 'bg-emerald-50 dark:bg-emerald-950/40',
     border: 'border-emerald-200/60 dark:border-emerald-800',
   },
   Formula: {
     icon: <Code2 className="h-5 w-5" />,
-    label: 'Run Formula',
+    get label() {
+      return t('workflowEdit.runFormula');
+    },
     color: 'text-purple-700 dark:text-purple-300',
     bg: 'bg-purple-50 dark:bg-purple-950/40',
     border: 'border-purple-200/60 dark:border-purple-800',
   },
   Unknown: {
     icon: <AlertCircle className="h-5 w-5" />,
-    label: 'Step',
+    get label() {
+      return t('workflowEdit.step');
+    },
     color: 'text-muted-foreground',
     bg: 'bg-muted/40',
     border: 'border-border',
@@ -240,11 +249,11 @@ function StateGraphView({ mermaid, onEdit }: { mermaid: string; onEdit?: () => v
     <div className="rounded-lg border border-border bg-card p-4">
       <div className="flex items-center justify-between mb-2">
         <h2 className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
-          State Graph
+          {t('workflowEdit.stateGraph')}
         </h2>
         {onEdit && (
           <Button variant="outline" size="sm" onClick={onEdit} className="gap-1.5">
-            <Edit3 className="h-3.5 w-3.5" /> Edit Diagram
+            <Edit3 className="h-3.5 w-3.5" /> {t('workflowEdit.editDiagram')}
           </Button>
         )}
       </div>
@@ -333,9 +342,9 @@ function StateGraphView({ mermaid, onEdit }: { mermaid: string; onEdit?: () => v
         </svg>
       </div>
       <div className="flex gap-4 mt-2 text-xs text-muted-foreground">
-        <span className="flex items-center gap-1"><Circle className="h-2.5 w-2.5 fill-blue-500 text-blue-500" /> Initial</span>
-        <span className="flex items-center gap-1"><CheckCircle className="h-2.5 w-2.5 text-emerald-500" /> Terminal</span>
-        <span className="ml-auto text-muted-foreground/60">{parsed.states.length} states · {parsed.edges.length} transitions</span>
+        <span className="flex items-center gap-1"><Circle className="h-2.5 w-2.5 fill-blue-500 text-blue-500" /> {t('common.initial')}</span>
+        <span className="flex items-center gap-1"><CheckCircle className="h-2.5 w-2.5 text-emerald-500" /> {t('common.terminal')}</span>
+        <span className="ml-auto text-muted-foreground/60">{t('common.statesTransitions', { states: parsed.states.length, transitions: parsed.edges.length })}</span>
       </div>
     </div>
   );
@@ -432,11 +441,11 @@ function StateFlowEditor({ value, onSave, onCancel, saving }: {
   return (
     <div className="flex-1 min-h-0 flex flex-col rounded-lg border-2 border-primary/30 bg-card p-5">
       <div className="flex items-center justify-between shrink-0 pb-3">
-        <h2 className="text-sm font-semibold uppercase tracking-widest text-muted-foreground">Edit State Diagram</h2>
+        <h2 className="text-sm font-semibold uppercase tracking-widest text-muted-foreground">{t('workflowEdit.editStateDiagram')}</h2>
         <div className="flex gap-2">
-          <Button variant="outline" size="sm" onClick={onCancel}><X className="h-3.5 w-3.5 mr-1" /> Cancel</Button>
+          <Button variant="outline" size="sm" onClick={onCancel}><X className="h-3.5 w-3.5 mr-1" /> {t('common.cancel')}</Button>
           <Button size="sm" onClick={() => onSave(mermaid)} disabled={saving || !hasStates} className="gap-1.5">
-            <Save className="h-3.5 w-3.5" /> Save
+            <Save className="h-3.5 w-3.5" /> {t('common.save')}
           </Button>
         </div>
       </div>
@@ -451,7 +460,7 @@ function StateFlowEditor({ value, onSave, onCancel, saving }: {
       <div className="flex-1 min-h-0 grid grid-cols-2 gap-5 overflow-auto">
         {/* States panel */}
         <div className="space-y-3">
-          <h3 className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">States</h3>
+          <h3 className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">{t('common.states')}</h3>
           <div className="space-y-1.5 overflow-y-auto">
             {states.map((s, i) => (
               <div key={s} className="flex items-center gap-1.5 group text-sm">
@@ -468,7 +477,7 @@ function StateFlowEditor({ value, onSave, onCancel, saving }: {
                   <span
                     className="flex-1 px-2 py-1 text-xs font-mono rounded bg-muted/40 cursor-pointer hover:bg-muted/60 truncate"
                     onDoubleClick={() => startRename(i)}
-                    title="Double-click to rename"
+                    title={t('common.doubleClickRename')}
                   >
                     {s}
                   </span>
@@ -476,21 +485,21 @@ function StateFlowEditor({ value, onSave, onCancel, saving }: {
                 <button
                   onClick={() => toggleInitial(s)}
                   className={`p-1 rounded transition-colors ${initial === s ? 'text-blue-600 bg-blue-50 dark:bg-blue-950/40' : 'text-muted-foreground/40 hover:text-blue-500'}`}
-                  title={initial === s ? 'Remove as initial' : 'Set as initial'}
+                  title={initial === s ? t('common.removeAsInitial') : t('common.setAsInitial')}
                 >
                   <Circle className="h-3 w-3" />
                 </button>
                 <button
                   onClick={() => toggleTerminal(s)}
                   className={`p-1 rounded transition-colors ${terminal.has(s) ? 'text-emerald-600 bg-emerald-50 dark:bg-emerald-950/40' : 'text-muted-foreground/40 hover:text-emerald-500'}`}
-                  title={terminal.has(s) ? 'Remove as terminal' : 'Set as terminal'}
+                  title={terminal.has(s) ? t('common.removeAsTerminal') : t('common.setAsTerminal')}
                 >
                   <CheckCircle className="h-3 w-3" />
                 </button>
                 <button
                   onClick={() => removeState(s)}
                   className="p-1 rounded text-muted-foreground/40 hover:text-red-500 opacity-0 group-hover:opacity-100 transition-opacity"
-                  title="Remove state"
+                  title={t('common.removeState')}
                 >
                   <Trash2 className="h-3 w-3" />
                 </button>
@@ -502,7 +511,7 @@ function StateFlowEditor({ value, onSave, onCancel, saving }: {
               value={newState}
               onChange={(e) => setNewState(e.target.value)}
               onKeyDown={(e) => { if (e.key === 'Enter') addState(); }}
-              placeholder="New state name…"
+              placeholder={t('common.newStateName')}
               className="flex-1 px-2 py-1.5 text-xs border border-border rounded bg-background focus:outline-none focus:ring-1 focus:ring-primary/50"
             />
             <Button size="sm" variant="outline" onClick={addState} disabled={!toIdentifier(newState)} className="h-7 px-2">
@@ -510,14 +519,14 @@ function StateFlowEditor({ value, onSave, onCancel, saving }: {
             </Button>
           </div>
           <div className="flex gap-3 text-[10px] text-muted-foreground">
-            <span className="flex items-center gap-1"><Circle className="h-2.5 w-2.5 text-blue-500" /> Initial</span>
-            <span className="flex items-center gap-1"><CheckCircle className="h-2.5 w-2.5 text-emerald-500" /> Terminal</span>
+            <span className="flex items-center gap-1"><Circle className="h-2.5 w-2.5 text-blue-500" /> {t('common.initial')}</span>
+            <span className="flex items-center gap-1"><CheckCircle className="h-2.5 w-2.5 text-emerald-500" /> {t('common.terminal')}</span>
           </div>
         </div>
 
         {/* Transitions panel */}
         <div className="space-y-3">
-          <h3 className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">Transitions</h3>
+          <h3 className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">{t('common.transitions')}</h3>
           <div className="space-y-1.5 overflow-y-auto">
             {edges.map((e, i) => (
               <div key={i} className="flex items-center gap-1.5 text-xs group">
@@ -534,7 +543,7 @@ function StateFlowEditor({ value, onSave, onCancel, saving }: {
               </div>
             ))}
             {edges.length === 0 && (
-              <p className="text-xs text-muted-foreground/50 italic py-2">No transitions yet</p>
+              <p className="text-xs text-muted-foreground/50 italic py-2">{t('common.noTransitionsYet')}</p>
             )}
           </div>
           {states.length >= 2 && (
@@ -545,7 +554,7 @@ function StateFlowEditor({ value, onSave, onCancel, saving }: {
                   onChange={(e) => setNewFrom(e.target.value)}
                   className="flex-1 px-2 py-1.5 text-xs border border-border rounded bg-background focus:outline-none focus:ring-1 focus:ring-primary/50"
                 >
-                  <option value="">From…</option>
+                  <option value="">{t('common.from2')}</option>
                   {states.map((s) => <option key={s} value={s}>{s}</option>)}
                 </select>
                 <ArrowRight className="h-4 w-4 text-muted-foreground shrink-0 self-center" />
@@ -554,7 +563,7 @@ function StateFlowEditor({ value, onSave, onCancel, saving }: {
                   onChange={(e) => setNewTo(e.target.value)}
                   className="flex-1 px-2 py-1.5 text-xs border border-border rounded bg-background focus:outline-none focus:ring-1 focus:ring-primary/50"
                 >
-                  <option value="">To…</option>
+                  <option value="">{t('common.to2')}</option>
                   {states.filter((s) => s !== newFrom).map((s) => <option key={s} value={s}>{s}</option>)}
                 </select>
               </div>
@@ -563,11 +572,11 @@ function StateFlowEditor({ value, onSave, onCancel, saving }: {
                   value={newLabel}
                   onChange={(e) => setNewLabel(e.target.value)}
                   onKeyDown={(e) => { if (e.key === 'Enter') addEdge(); }}
-                  placeholder="Label (optional)…"
+                  placeholder={t('common.labelOptional')}
                   className="flex-1 px-2 py-1.5 text-xs border border-border rounded bg-background focus:outline-none focus:ring-1 focus:ring-primary/50"
                 />
                 <Button size="sm" variant="outline" onClick={addEdge} disabled={!newFrom || !newTo || newFrom === newTo} className="h-7 px-2">
-                  <Plus className="h-3 w-3 mr-1" /> Add
+                  <Plus className="h-3 w-3 mr-1" /> {t('common.add')}
                 </Button>
               </div>
             </div>
@@ -628,17 +637,17 @@ function StateFlowTransitionsTable({
   return (
     <div className="rounded-lg border border-border bg-card p-4">
       <h2 className="text-xs font-semibold uppercase tracking-widest text-muted-foreground mb-3">
-        Transitions & Role Permissions
+        {t('workflowEdit.transitionsRolePermissions')}
       </h2>
       <div className="border rounded-lg overflow-hidden">
         <table className="w-full text-sm">
           <thead className="border-b bg-muted/40">
             <tr>
-              <th className="text-left px-3 py-2 font-medium text-muted-foreground text-xs">From</th>
+              <th className="text-left px-3 py-2 font-medium text-muted-foreground text-xs">{t('common.from')}</th>
               <th className="px-2 py-2" />
-              <th className="text-left px-3 py-2 font-medium text-muted-foreground text-xs">To</th>
-              <th className="text-left px-3 py-2 font-medium text-muted-foreground text-xs">Event</th>
-              <th className="text-left px-3 py-2 font-medium text-muted-foreground text-xs">Allowed Roles</th>
+              <th className="text-left px-3 py-2 font-medium text-muted-foreground text-xs">{t('common.to')}</th>
+              <th className="text-left px-3 py-2 font-medium text-muted-foreground text-xs">{t('workflowEdit.event')}</th>
+              <th className="text-left px-3 py-2 font-medium text-muted-foreground text-xs">{t('workflowEdit.allowedRoles')}</th>
               {!readOnly && <th className="px-3 py-2" />}
             </tr>
           </thead>
@@ -673,17 +682,17 @@ function StateFlowTransitionsTable({
                         </div>
                         <div className="flex gap-1.5">
                           <Button size="sm" variant="default" onClick={() => saveRoles(edge.from, edge.to)} disabled={saving} className="h-6 text-xs px-2">
-                            <Save className="h-3 w-3 mr-1" /> Save
+                            <Save className="h-3 w-3 mr-1" /> {t('common.save')}
                           </Button>
                           <Button size="sm" variant="ghost" onClick={cancelEditing} className="h-6 text-xs px-2">
-                            Cancel
+                            {t('common.cancel')}
                           </Button>
                         </div>
                       </div>
                     ) : (
                       <div className="flex flex-wrap gap-1">
                         {edgeRoles.length === 0 ? (
-                          <span className="text-xs text-muted-foreground/60 italic">All roles</span>
+                          <span className="text-xs text-muted-foreground/60 italic">{t('workflowEdit.allRoles')}</span>
                         ) : (
                           edgeRoles.map((role) => (
                             <span key={role} className="inline-flex items-center text-xs px-1.5 py-0.5 rounded bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 border border-blue-200/60 dark:border-blue-800">
@@ -702,7 +711,7 @@ function StateFlowTransitionsTable({
                           variant="ghost"
                           onClick={() => startEditing(i, edge.from, edge.to)}
                           className="h-7 w-7 p-0"
-                          title="Set allowed roles"
+                          title={t('workflowEdit.setAllowedRoles')}
                         >
                           <UserPlus className="h-3.5 w-3.5" />
                         </Button>
@@ -716,8 +725,7 @@ function StateFlowTransitionsTable({
         </table>
       </div>
       <p className="text-xs text-muted-foreground/60 mt-2">
-        Transitions with no specific roles are open to anyone who can update the entity.
-        Restricted transitions require one of the listed roles.
+        {t('workflowEdit.transitionsNoSpecificRolesOpen')}
       </p>
     </div>
   );
@@ -738,10 +746,10 @@ function StepConnector({ onAddRule }: { onAddRule?: () => void }) {
           className="absolute top-1/2 -translate-y-1/2 left-1/2 ml-6 opacity-0 group-hover:opacity-100 transition-opacity
                      flex items-center gap-1 text-xs text-amber-600 dark:text-amber-400 hover:text-amber-800 dark:hover:text-amber-300 bg-amber-50 dark:bg-amber-950/40 hover:bg-amber-100 dark:hover:bg-amber-900/40
                      border border-amber-200/60 dark:border-amber-800 rounded-full px-2 py-0.5 font-medium"
-          title="Insert rule check here"
+          title={t('workflowEdit.insertRuleCheckHere')}
         >
           <Plus className="h-3 w-3" />
-          Add rule
+          {t('workflowEdit.addRule')}
         </button>
       )}
     </div>
@@ -763,13 +771,13 @@ function RuleGateCard({ rule }: { rule: LinkedRule }) {
           </div>
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-2 text-amber-700 dark:text-amber-300 font-semibold text-sm">
-              <span>{isValidation ? 'Validation check' : 'Rule gate'}</span>
+              <span>{isValidation ? t('workflowEdit.validationCheck') : t('workflowEdit.ruleGate')}</span>
               <Badge className="text-[10px] px-1.5 py-0 bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300 border-amber-300 dark:border-amber-800">
                 {rule.operation}
               </Badge>
               {!rule.isActive && (
                 <Badge className="text-[10px] px-1.5 py-0 bg-muted text-muted-foreground border-border">
-                  Inactive
+                  {t('common.inactive')}
                 </Badge>
               )}
             </div>
@@ -779,7 +787,7 @@ function RuleGateCard({ rule }: { rule: LinkedRule }) {
             </div>
             {rowCount > 0 && (
               <div className="text-xs text-amber-600 dark:text-amber-400 mt-1">
-                {rowCount} {rowCount === 1 ? 'condition' : 'conditions'} · click to edit
+                {t("workflowEdit.conditions", { count: rowCount })}
               </div>
             )}
           </div>
@@ -798,25 +806,25 @@ function StepCard({ step, index }: { step: BpmnStep; index: number }) {
         <div className="mt-3 grid grid-cols-2 gap-x-6 gap-y-2 text-sm">
           {step.props['targetEntity'] && (
             <div>
-              <span className="text-xs uppercase tracking-widest text-muted-foreground/70 block mb-0.5">Target entity</span>
+              <span className="text-xs uppercase tracking-widest text-muted-foreground/70 block mb-0.5">{t('workflowEdit.targetEntity')}</span>
               <span className="font-medium text-foreground">{fmt(step.props['targetEntity'])}</span>
             </div>
           )}
           {step.props['updateField'] && (
             <div>
-              <span className="text-xs uppercase tracking-widest text-muted-foreground/70 block mb-0.5">Field</span>
+              <span className="text-xs uppercase tracking-widest text-muted-foreground/70 block mb-0.5">{t('common.field')}</span>
               <code className="font-mono text-foreground">{step.props['updateField']}</code>
             </div>
           )}
           {step.props['updateValue'] !== undefined && (
             <div>
-              <span className="text-xs uppercase tracking-widest text-muted-foreground/70 block mb-0.5">Set value to</span>
+              <span className="text-xs uppercase tracking-widest text-muted-foreground/70 block mb-0.5">{t('workflowEdit.setValueTo')}</span>
               <span className="font-semibold text-blue-700 dark:text-blue-300">"{step.props['updateValue']}"</span>
             </div>
           )}
           {step.props['targetId'] && (
             <div>
-              <span className="text-xs uppercase tracking-widest text-muted-foreground/70 block mb-0.5">Record ID</span>
+              <span className="text-xs uppercase tracking-widest text-muted-foreground/70 block mb-0.5">{t('common.recordId')}</span>
               <code className="text-xs text-muted-foreground font-mono">{step.props['targetId']}</code>
             </div>
           )}
@@ -830,13 +838,13 @@ function StepCard({ step, index }: { step: BpmnStep; index: number }) {
         <div className="mt-3 text-sm">
           {step.props['targetEntity'] && (
             <div className="mb-2">
-              <span className="text-xs uppercase tracking-widest text-muted-foreground/70 block mb-0.5">Create in</span>
+              <span className="text-xs uppercase tracking-widest text-muted-foreground/70 block mb-0.5">{t('workflowEdit.createIn')}</span>
               <span className="font-medium text-foreground">{fmt(step.props['targetEntity'])}</span>
             </div>
           )}
           {Object.keys(createData).length > 0 && (
             <div>
-              <span className="text-xs uppercase tracking-widest text-muted-foreground/70 block mb-1">With fields</span>
+              <span className="text-xs uppercase tracking-widest text-muted-foreground/70 block mb-1">{t('workflowEdit.withFields')}</span>
               <div className="grid grid-cols-2 gap-x-6 gap-y-1.5">
                 {Object.entries(createData).map(([k, v]) => (
                   <div key={k}>
@@ -856,7 +864,7 @@ function StepCard({ step, index }: { step: BpmnStep; index: number }) {
         <div className="mt-3 text-sm">
           {step.props['expression'] && (
             <div className="mb-2">
-              <span className="text-xs uppercase tracking-widest text-muted-foreground/70 block mb-1">Expression</span>
+              <span className="text-xs uppercase tracking-widest text-muted-foreground/70 block mb-1">{t('workflowEdit.expression')}</span>
               <code className="block bg-card border border-purple-200/60 dark:border-purple-800 px-3 py-2 rounded text-xs font-mono text-purple-800 dark:text-purple-300">
                 {step.props['expression']}
               </code>
@@ -864,7 +872,7 @@ function StepCard({ step, index }: { step: BpmnStep; index: number }) {
           )}
           {step.props['outputVar'] && (
             <div>
-              <span className="text-xs uppercase tracking-widest text-muted-foreground/70 block mb-0.5">Output variable</span>
+              <span className="text-xs uppercase tracking-widest text-muted-foreground/70 block mb-0.5">{t('workflowEdit.outputVariable')}</span>
               <code className="text-xs text-purple-700 dark:text-purple-300 font-mono">{step.props['outputVar']}</code>
             </div>
           )}
@@ -914,7 +922,7 @@ function WorkflowDefinitionDetail() {
 
   const isStateFlow = wf?.kind === 'state';
   const backPath = isStateFlow ? '/admin/state-flows' : '/admin/workflow-definitions';
-  const backLabel = isStateFlow ? 'State Flows' : 'Workflows';
+  const backLabel = isStateFlow ? t('common.stateFlows') : t('common.workflows');
 
   const { data: runsData } = useQuery<any>({
     queryKey: ['workflow-runs', id],
@@ -997,7 +1005,7 @@ function WorkflowDefinitionDetail() {
       setEditingDiagram(false);
       setMigrationConflict(null);
       setPendingMermaid(null);
-      toast.success('State flow saved');
+      toast.success(t('workflowEdit.stateFlowSaved'));
     },
     onError: (error: any) => {
       const details = error?.details;
@@ -1008,14 +1016,14 @@ function WorkflowDefinitionDetail() {
         );
         return;
       }
-      toast.error(`Failed to save: ${error.message}`);
+      toast.error(t('workflowEdit.failedToSave', { message: error.message }));
     },
   });
 
   if (isLoading) {
     return (
       <div className="max-w-3xl mx-auto p-8 text-center text-muted-foreground/70 animate-pulse">
-        Loading automation…
+        {t('workflowEdit.loadingAutomation')}
       </div>
     );
   }
@@ -1024,9 +1032,9 @@ function WorkflowDefinitionDetail() {
     return (
       <div className="max-w-3xl mx-auto p-8 text-center">
         <AlertCircle className="h-10 w-10 text-red-400 mx-auto mb-3" />
-        <p className="text-muted-foreground">Definition not found.</p>
+        <p className="text-muted-foreground">{t('workflowEdit.definitionNotFound')}</p>
         <Link to="/admin/workflow-definitions" className="text-teal-600 dark:text-teal-400 underline text-sm mt-2 inline-block">
-          ← Back
+          {t('workflowEdit.back')}
         </Link>
       </div>
     );
@@ -1052,7 +1060,7 @@ function WorkflowDefinitionDetail() {
       <div className="bg-card border-b border-border shrink-0">
         <div className="px-6 pt-5 pb-4">
           <nav className="flex items-center gap-1 text-sm text-muted-foreground mb-3">
-            <Link to="/dashboard" className="hover:underline">Dashboard</Link>
+            <Link to="/dashboard" className="hover:underline">{t('common.dashboard')}</Link>
             <ChevronRight className="h-3.5 w-3.5" />
             <Link to={backPath as any} className="hover:underline">{backLabel}</Link>
             <ChevronRight className="h-3.5 w-3.5" />
@@ -1065,12 +1073,12 @@ function WorkflowDefinitionDetail() {
                 <GitBranch className="h-5 w-5 text-muted-foreground shrink-0" />
                 <h1 className="text-2xl font-bold text-foreground truncate">{wf.name}</h1>
                 {wf.is_active ? (
-                  <Badge className="bg-green-100 dark:bg-green-900/40 text-green-700 dark:text-green-300 border-green-300 dark:border-green-800 shrink-0">Active</Badge>
+                  <Badge className="bg-green-100 dark:bg-green-900/40 text-green-700 dark:text-green-300 border-green-300 dark:border-green-800 shrink-0">{t('common.active')}</Badge>
                 ) : (
-                  <Badge className="bg-muted text-muted-foreground shrink-0">Inactive</Badge>
+                  <Badge className="bg-muted text-muted-foreground shrink-0">{t('common.inactive')}</Badge>
                 )}
                 {wf.source === 'model' && (
-                  <Badge variant="outline" className="border-indigo-200/60 dark:border-indigo-800 text-indigo-700 dark:text-indigo-300 text-xs shrink-0">From model</Badge>
+                  <Badge variant="outline" className="border-indigo-200/60 dark:border-indigo-800 text-indigo-700 dark:text-indigo-300 text-xs shrink-0">{t('workflowEdit.fromModel')}</Badge>
                 )}
               </div>
               {wf.description && (
@@ -1086,8 +1094,8 @@ function WorkflowDefinitionDetail() {
                 className="gap-1.5"
               >
                 {wf.is_active
-                  ? <><ToggleRight className="h-4 w-4 text-green-600 dark:text-green-400" /> Disable</>
-                  : <><ToggleLeft className="h-4 w-4 text-muted-foreground/70" /> Enable</>
+                  ? <><ToggleRight className="h-4 w-4 text-green-600 dark:text-green-400" /> {t('workflowEdit.disable')}</>
+                  : <><ToggleLeft className="h-4 w-4 text-muted-foreground/70" /> {t('workflowEdit.enable')}</>
                 }
               </Button>
               {wf.source !== 'model' && (
@@ -1095,9 +1103,9 @@ function WorkflowDefinitionDetail() {
                   variant="ghost"
                   size="sm"
                   className="text-red-500 hover:text-red-700 dark:hover:text-red-300 hover:bg-red-50 dark:hover:bg-red-950/40 gap-1.5"
-                  onClick={() => { if (confirm(`Delete "${wf.name}"?`)) deleteMutation.mutate(); }}
+                  onClick={() => { if (confirm(t('workflowEdit.delete', { name: wf.name }))) deleteMutation.mutate(); }}
                 >
-                  <Trash2 className="h-4 w-4" /> Delete
+                  <Trash2 className="h-4 w-4" /> {t('common.delete')}
                 </Button>
               )}
             </div>
@@ -1123,13 +1131,12 @@ function WorkflowDefinitionDetail() {
           <div className="bg-amber-100/60 dark:bg-amber-900/30 px-6 py-3 border-b-2 border-amber-500 dark:border-amber-600">
             <h2 className="text-sm font-semibold uppercase tracking-wider flex items-center gap-2">
               <AlertCircle className="h-4 w-4 text-amber-600 dark:text-amber-400" />
-              State Migration Required
+              {t('common.stateMigrationRequired')}
             </h2>
           </div>
           <div className="p-6">
             <p className="text-sm text-muted-foreground mb-4">
-              Records still exist in states this flow no longer includes.
-              Map each old state to a state in the new flow, then confirm to migrate those records.
+              {t('workflowEdit.recordsStillExistStatesFlow')}
             </p>
             <div className="space-y-3">
               {migrationConflict.states.map((stateInfo) => (
@@ -1137,7 +1144,7 @@ function WorkflowDefinitionDetail() {
                   <div className="flex-1">
                     <span className="text-sm font-medium">{stateInfo.state}</span>
                     <span className="text-xs text-muted-foreground ml-2">
-                      ({stateInfo.records} record{stateInfo.records !== 1 ? 's' : ''})
+                      ({t("common.recordCount", { count: Number(stateInfo.records) })})
                     </span>
                   </div>
                   <ArrowRight className="h-4 w-4 text-muted-foreground shrink-0" />
@@ -1151,7 +1158,7 @@ function WorkflowDefinitionDetail() {
                       }
                     >
                       <SelectTrigger className="border-2 border-border rounded-none">
-                        <SelectValue placeholder="Map to…" />
+                        <SelectValue placeholder={t('common.mapTo')} />
                       </SelectTrigger>
                       <SelectContent>
                         {migrationConflict.newStates.map((s) => (
@@ -1168,7 +1175,7 @@ function WorkflowDefinitionDetail() {
                 onClick={() => {
                   const unmapped = stateMappings.filter((m) => !m.to);
                   if (unmapped.length > 0) {
-                    toast.error('All states must be mapped to a target state.');
+                    toast.error(t('common.allStatesMustMappedTarget'));
                     return;
                   }
                   if (pendingMermaid) {
@@ -1183,14 +1190,14 @@ function WorkflowDefinitionDetail() {
                 ) : (
                   <Save className="h-4 w-4 mr-2" />
                 )}
-                Migrate & Save
+                {t('workflowEdit.migrateSave')}
               </Button>
               <Button
                 variant="outline"
                 onClick={() => { setMigrationConflict(null); setPendingMermaid(null); }}
                 className="rounded-none"
               >
-                Cancel
+                {t('common.cancel')}
               </Button>
             </div>
           </div>
@@ -1222,19 +1229,23 @@ function WorkflowDefinitionDetail() {
           <div className="border-2 border-foreground bg-foreground text-background rounded-lg p-4">
             <div className="flex items-center gap-2 text-xs uppercase tracking-widest text-muted-foreground/70 mb-2">
               <Zap className="h-3.5 w-3.5 text-yellow-400" />
-              Trigger
+              {t('common.trigger')}
             </div>
             <div className="flex items-center gap-3">
               <Play className="h-5 w-5 text-yellow-400 shrink-0" />
               <div>
                 <div className="font-semibold text-background text-base">
-                  When a <span className="text-yellow-300">{fmt(wf.entity_name)}</span> record is{' '}
-                  <span className={`inline px-1.5 py-0.5 rounded text-xs font-bold ${opColor}`}>
-                    {wf.operation}D
-                  </span>
+                  {rich('workflowEdit.whenRecordIs', {
+                    entity: <span className="text-yellow-300">{fmt(wf.entity_name)}</span>,
+                    operation: (
+                      <span className={`inline px-1.5 py-0.5 rounded text-xs font-bold ${opColor}`}>
+                        {wf.operation}D
+                      </span>
+                    ),
+                  })}
                 </div>
                 <div className="text-xs text-muted-foreground/70 mt-0.5">
-                  Runs {wf.trigger_type === 'rule' ? 'when triggered by a rule' : 'automatically on every matching write'}
+                  {wf.trigger_type === 'rule' ? t('workflowEdit.runsWhenTriggeredRule') : t('workflowEdit.runsAutomaticallyEveryMatchingWrite')}
                 </div>
               </div>
             </div>
@@ -1247,12 +1258,12 @@ function WorkflowDefinitionDetail() {
             <div className="border border-amber-200/60 dark:border-amber-800 bg-amber-50/40 dark:bg-amber-950/40 rounded-lg p-3">
               <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-widest text-amber-600 dark:text-amber-400 mb-3">
                 <Shield className="h-3.5 w-3.5" />
-                Rule gates · {fmt(wf.entity_name)} {wf.operation}
+                {t('workflowEdit.ruleGatesFor', { entity: fmt(wf.entity_name), operation: wf.operation })}
                 <Link
                   to="/admin/rules"
                   className="ml-auto text-amber-600 dark:text-amber-400 hover:text-amber-800 dark:hover:text-amber-300 hover:underline normal-case tracking-normal font-normal"
                 >
-                  View all rules →
+                  {t('workflowEdit.viewAllRules')}
                 </Link>
               </div>
               <div className="space-y-2">
@@ -1266,7 +1277,7 @@ function WorkflowDefinitionDetail() {
                            border border-dashed border-amber-300 dark:border-amber-800 hover:border-amber-400 rounded-lg py-2 transition-colors"
               >
                 <Plus className="h-3.5 w-3.5" />
-                Add another rule
+                {t('workflowEdit.addAnotherRule')}
               </button>
             </div>
           )}
@@ -1278,7 +1289,7 @@ function WorkflowDefinitionDetail() {
                          border border-dashed border-amber-300 dark:border-amber-800 hover:border-amber-400 rounded-lg py-3 transition-colors bg-amber-50/40 dark:bg-amber-950/40"
             >
               <Plus className="h-3.5 w-3.5" />
-              Add a rule gate before these steps
+              {t('workflowEdit.addRuleGateBeforeThese')}
             </button>
           )}
 
@@ -1292,7 +1303,7 @@ function WorkflowDefinitionDetail() {
 
           {steps.length === 0 && (
             <div className="mt-4 text-center py-8 border-2 border-dashed border-border rounded-lg text-muted-foreground/70 text-sm">
-              No steps parsed from BPMN.
+              {t('workflowEdit.noStepsParsedBpmn')}
             </div>
           )}
 
@@ -1300,7 +1311,7 @@ function WorkflowDefinitionDetail() {
           <StepConnector />
           <div className="border-2 border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40 rounded-lg p-3 flex items-center gap-2">
             <CheckCircle2 className="h-5 w-5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-            <span className="text-emerald-800 dark:text-emerald-300 font-semibold text-sm">Automation complete</span>
+            <span className="text-emerald-800 dark:text-emerald-300 font-semibold text-sm">{t('workflowEdit.automationComplete')}</span>
           </div>
           </>
           )}
@@ -1310,28 +1321,28 @@ function WorkflowDefinitionDetail() {
         <div className="w-[260px] shrink-0 overflow-y-auto space-y-6">
           {/* Metadata */}
           <div className="bg-card border border-border rounded-lg p-4">
-            <h3 className="text-xs font-semibold uppercase tracking-widest text-muted-foreground mb-4">Details</h3>
+            <h3 className="text-xs font-semibold uppercase tracking-widest text-muted-foreground mb-4">{t('common.details')}</h3>
             <dl className="space-y-3 text-sm">
               <div>
-                <dt className="text-xs text-muted-foreground/70 mb-0.5">Entity</dt>
+                <dt className="text-xs text-muted-foreground/70 mb-0.5">{t('common.entity')}</dt>
                 <dd className="font-medium text-foreground">{fmt(wf.entity_name)}</dd>
               </div>
               {isStateFlow ? (
                 <>
                   <div>
-                    <dt className="text-xs text-muted-foreground/70 mb-0.5">Kind</dt>
-                    <dd className="font-medium text-foreground">State Machine</dd>
+                    <dt className="text-xs text-muted-foreground/70 mb-0.5">{t('workflowEdit.kind')}</dt>
+                    <dd className="font-medium text-foreground">{t('workflowEdit.stateMachine')}</dd>
                   </div>
                   {(() => {
                     const p = parseMermaidStates(wf.mermaid_code ?? '');
                     return (
                       <>
                         <div>
-                          <dt className="text-xs text-muted-foreground/70 mb-0.5">States</dt>
+                          <dt className="text-xs text-muted-foreground/70 mb-0.5">{t('common.states')}</dt>
                           <dd className="font-medium text-foreground">{p.states.length}</dd>
                         </div>
                         <div>
-                          <dt className="text-xs text-muted-foreground/70 mb-0.5">Transitions</dt>
+                          <dt className="text-xs text-muted-foreground/70 mb-0.5">{t('common.transitions')}</dt>
                           <dd className="font-medium text-foreground">{p.edges.length}</dd>
                         </div>
                       </>
@@ -1341,7 +1352,7 @@ function WorkflowDefinitionDetail() {
               ) : (
                 <>
                   <div>
-                    <dt className="text-xs text-muted-foreground/70 mb-0.5">Trigger operation</dt>
+                    <dt className="text-xs text-muted-foreground/70 mb-0.5">{t('workflowEdit.triggerOperation')}</dt>
                     <dd>
                       <span className={`inline px-2 py-0.5 text-xs font-semibold border rounded ${opColor}`}>
                         {wf.operation}
@@ -1349,33 +1360,33 @@ function WorkflowDefinitionDetail() {
                     </dd>
                   </div>
                   <div>
-                    <dt className="text-xs text-muted-foreground/70 mb-0.5">Run mode</dt>
+                    <dt className="text-xs text-muted-foreground/70 mb-0.5">{t('workflowEdit.runMode')}</dt>
                     <dd className="text-foreground/80">
-                      {wf.trigger_type === 'rule' ? 'Rule-gated' : 'Automatic'}
+                      {wf.trigger_type === 'rule' ? t('workflowEdit.ruleGated') : t('workflowEdit.automatic')}
                     </dd>
                   </div>
                   <div>
-                    <dt className="text-xs text-muted-foreground/70 mb-0.5">Steps</dt>
+                    <dt className="text-xs text-muted-foreground/70 mb-0.5">{t('workflowEdit.steps')}</dt>
                     <dd className="font-medium text-foreground">{steps.length}</dd>
                   </div>
                   <div>
-                    <dt className="text-xs text-muted-foreground/70 mb-0.5">Rule gates</dt>
+                    <dt className="text-xs text-muted-foreground/70 mb-0.5">{t('workflowEdit.ruleGates')}</dt>
                     <dd className="font-medium text-amber-700 dark:text-amber-300">{linkedRules.length}</dd>
                   </div>
                 </>
               )}
               {wf.description && (
                 <div>
-                  <dt className="text-xs text-muted-foreground/70 mb-0.5">Description</dt>
+                  <dt className="text-xs text-muted-foreground/70 mb-0.5">{t('common.description')}</dt>
                   <dd className="text-foreground/80">{wf.description}</dd>
                 </div>
               )}
               <div>
-                <dt className="text-xs text-muted-foreground/70 mb-0.5">Created</dt>
+                <dt className="text-xs text-muted-foreground/70 mb-0.5">{t('common.created2')}</dt>
                 <dd className="text-foreground/80">{new Date(wf.created_at).toLocaleDateString()}</dd>
               </div>
               <div>
-                <dt className="text-xs text-muted-foreground/70 mb-0.5">Last updated</dt>
+                <dt className="text-xs text-muted-foreground/70 mb-0.5">{t('workflowEdit.lastUpdated')}</dt>
                 <dd className="text-foreground/80">{new Date(wf.updated_at).toLocaleDateString()}</dd>
               </div>
             </dl>
@@ -1386,7 +1397,7 @@ function WorkflowDefinitionDetail() {
             <div className="bg-card border border-border rounded-lg p-4">
               <h3 className="text-xs font-semibold uppercase tracking-widest text-muted-foreground mb-3 flex items-center gap-1.5">
                 <Shield className="h-3.5 w-3.5 text-amber-500" />
-                Linked Rules
+                {t('workflowEdit.linkedRules')}
               </h3>
               <div className="space-y-1.5">
                 {linkedRules.map((rule) => (
@@ -1409,7 +1420,7 @@ function WorkflowDefinitionDetail() {
                            border border-dashed border-amber-200/60 dark:border-amber-800 hover:border-amber-400 rounded py-1.5 transition-colors"
               >
                 <Plus className="h-3 w-3" />
-                New rule
+                {t('workflowEdit.newRule')}
               </button>
             </div>
           )}
@@ -1417,9 +1428,9 @@ function WorkflowDefinitionDetail() {
           {/* Recent runs (workflows only) */}
           {!isStateFlow && (
           <div className="bg-card border border-border rounded-lg p-4">
-            <h3 className="text-xs font-semibold uppercase tracking-widest text-muted-foreground mb-3">Recent Runs</h3>
+            <h3 className="text-xs font-semibold uppercase tracking-widest text-muted-foreground mb-3">{t('workflowEdit.recentRuns')}</h3>
             {recentRuns.length === 0 ? (
-              <p className="text-sm text-muted-foreground/70">No runs recorded yet.</p>
+              <p className="text-sm text-muted-foreground/70">{t('workflowEdit.noRunsRecordedYet')}</p>
             ) : (
               <div className="space-y-2">
                 {recentRuns.slice(0, 5).map((run: any) => (
@@ -1439,7 +1450,7 @@ function WorkflowDefinitionDetail() {
               to="/admin/workflows"
               className="text-teal-600 dark:text-teal-400 hover:underline text-xs mt-3 inline-block"
             >
-              View all runs →
+              {t('workflowEdit.viewAllRuns')}
             </Link>
           </div>
           )}

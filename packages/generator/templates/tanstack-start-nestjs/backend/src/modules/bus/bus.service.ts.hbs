@@ -7,6 +7,7 @@
  * Generated: {{now}}
  */
 
+import { labelOf, say } from '../../common/say';
 import { Injectable, NotFoundException, BadRequestException, ConflictException, ForbiddenException, UnprocessableEntityException, Inject, } from '@nestjs/common';
 import type { Kysely } from 'kysely';
 import { randomUUID } from 'crypto';
@@ -36,6 +37,8 @@ import {
 export interface FieldMetadata {
   sys_field_id: string;
   name: string;
+  /** The label's key in the i18n files, which is what a screen shows. */
+  i18n_key?: string | null;
   column_name: string;
   sys_reference_id: number;
   is_mandatory: boolean;
@@ -63,7 +66,7 @@ export interface FieldMetadata {
   ref_table_name?: string;
   ref_label_fields?: string[];
   /** Populated for enum columns: the allowed values from sys_ref_list. */
-  options?: { value: string; label: string }[];
+  options?: { value: string; label: string; i18n_key?: string }[];
   /**
    * The column the entity's state machine drives. System-managed: shown
    * read-only in the record header and always in the list grid, never as an
@@ -102,7 +105,7 @@ export interface FieldMetadata {
   /** Sort Number — the list's default order: smallest magnitude first, negative = descending. */
   sort_no?: number | null;
   /** Included Tab — another tab drawn inside the form at this field's place. */
-  included_tab?: { sys_tab_id: string; name: string; table_name: string; link_column: string } | null;
+  included_tab?: { sys_tab_id: string; name: string; i18n_key?: string | null; table_name: string; link_column: string } | null;
   /**
    * A computed field — `rollup` or `calculated` (common/field-compute.ts). The
    * column has no storage: this service never computes the value, strips it from
@@ -130,6 +133,7 @@ export interface EntityMetadata {
     sys_table_id: string;
     table_name: string;
     name: string;
+    i18n_key?: string | null;
     description?: string;
     /** The state field, when the entity has a state machine. See FieldMetadata.is_state_field. */
     state_field?: string | null;
@@ -218,7 +222,7 @@ export class BusService {
     }
 
     if (!result.valid) {
-      throw new BadRequestException({ message: 'Business rule validation failed', errors: result.errors });
+      throw new BadRequestException({ message: say('bus.businessRuleValidationFailed'), errors: result.errors });
     }
   }
 
@@ -388,7 +392,7 @@ export class BusService {
                 .map((part) => part.trim())
                 .filter(Boolean);
               if (values.length > 500) {
-                throw new BadRequestException(`filter.${fieldName}=in: takes at most 500 values`);
+                throw new BadRequestException(say('bus.filterTakesMost500Values', { fieldName }));
               }
               parsed[fieldName] = { operator: 'in', value: values };
               break;
@@ -439,7 +443,7 @@ export class BusService {
       // mistake, not a fault here (PostgreSQL's undefined_column).
       if ((error as { code?: string }).code === '42703') {
         throw new BadRequestException(
-          `${entity} has no such column to filter or sort by: ${(error as Error).message.replace(/^column | does not exist$/g, '')}`,
+          say('bus.hasNoSuchColumnFilter', { entity, reason: (error as Error).message.replace(/^column | does not exist$/g, '') }),
         );
       }
       throw error;
@@ -616,10 +620,10 @@ export class BusService {
     const window = metadata.window;
     if (!window) return;
     if (window.tab_is_read_only) {
-      throw new ForbiddenException(`${window.name} is read-only: its records cannot be changed here.`);
+      throw new ForbiddenException(say('bus.readOnlyRecordsCannotChanged', { table: labelOf(metadata.table, window.name) }));
     }
     if (operation === 'create' && window.tab_is_insert_record === false) {
-      throw new ForbiddenException(`New ${window.name} records cannot be created here.`);
+      throw new ForbiddenException(say('bus.newRecordsCannotCreatedHere', { table: labelOf(metadata.table, window.name) }));
     }
   }
 
@@ -707,7 +711,7 @@ export class BusService {
         msg.includes('UNIQUE constraint failed') ||
         msg.includes('duplicate key value')
       ) {
-        throw new ConflictException('A record with the same unique field value already exists');
+        throw new ConflictException(say('bus.recordSameUniqueFieldValue'));
       }
       throw error;
     }
@@ -765,7 +769,7 @@ export class BusService {
    */
   private versionConflict(entity: string, id: string, expectedVersion: number, currentVersion: number) {
     return new ConflictException({
-      message: 'This record was changed by someone else after you opened it.',
+      message: say('bus.recordChangedSomeoneElseAfter'),
       error: 'Conflict',
       details: { code: 'VERSION_CONFLICT', entity, id, expectedVersion, currentVersion },
     });
@@ -797,7 +801,7 @@ export class BusService {
     const mode = lifecycle && current ? saveMode(lifecycle, current[lifecycle.column]) : 'pipeline';
     if (mode === 'locked') {
       throw new ConflictException({
-        message: 'This record is Final and cannot be changed. Reopen it to make changes.',
+        message: say('bus.recordFinalCannotChangedReopen'),
         error: 'Conflict',
         details: { code: 'RECORD_FINAL', entity, id, state: current?.[lifecycle!.column] ?? null },
       });
@@ -888,8 +892,7 @@ export class BusService {
         } catch (error: any) {
           throw new UnprocessableEntityException({
             message:
-              `This change was not saved: ${error?.message ?? error}. ` +
-              'The record keeps its status and its previous values.',
+              say('bus.changeNotSavedRecordKeeps', { reason: error?.message ?? error }),
             error: 'Unprocessable Entity',
             details: { code: 'WORKFLOW_FAILED', entity, id },
           });
@@ -899,7 +902,7 @@ export class BusService {
     });
 
     if (!result) {
-      throw new NotFoundException(`Record not found in ${tableName} with id: ${id}`);
+      throw new NotFoundException(say('bus.recordNotFoundId', { tableName, id }));
     }
 
     await executeAfterUpdateHooks(entity, result);
@@ -917,7 +920,7 @@ export class BusService {
               phase: 'active',
             },
             promoted: true,
-            message: 'Saved. The record keeps its status; its moves are its action buttons.',
+            message: say('promotion.savedInPlace'),
             ranRules: inPlace?.ranRules ?? [],
             ranWorkflows: inPlace?.ranWorkflows ?? [],
             durationMs: 0,
@@ -952,7 +955,7 @@ export class BusService {
 
     const current = await this.db.findById<Record<string, any>>(tableName, id);
     if (!current) {
-      throw new NotFoundException(`Record not found in ${tableName} with id: ${id}`);
+      throw new NotFoundException(say('bus.recordNotFoundId', { tableName, id }));
     }
 
     const promotion = await this.promotionDispatcher.dispatch(
@@ -989,12 +992,12 @@ export class BusService {
 
     const canDelete = await executeBeforeDeleteHooks(entity, id);
     if (!canDelete) {
-      throw new BadRequestException(`Cannot delete ${entity}: still referenced`);
+      throw new BadRequestException(say('bus.cannotDeleteStillReferenced', { entity }));
     }
 
     const current = await this.db.findById<Record<string, any>>(tableName, id);
     if (!current) {
-      throw new NotFoundException(`Record not found in ${tableName} with id: ${id}`);
+      throw new NotFoundException(say('bus.recordNotFoundId', { tableName, id }));
     }
 
     await this.enforceBusinessRules(tableName, current, 'delete');
@@ -1036,7 +1039,7 @@ export class BusService {
     }
 
     if (!tableRecord) {
-      throw new NotFoundException(`Entity '${entity}' not found in Application Dictionary`);
+      throw new NotFoundException(say('bus.entityNotFoundApplicationDictionary', { entity }));
     }
   }
 
@@ -1066,7 +1069,7 @@ export class BusService {
     }
 
     if (!table) {
-      throw new NotFoundException(`Entity '${entity}' not found`);
+      throw new NotFoundException(say('bus.entityNotFound', { entity }));
     }
 
     const window = table.sys_window_id
@@ -1121,6 +1124,9 @@ export class BusService {
         'sys_field.is_displayed_grid',
         'sys_field.is_read_only as field_is_read_only',
         'sys_field.name as field_name',
+        // The labels' keys in the i18n files; the names beside them are not shown.
+        'sys_field.i18n_key',
+        'sys_field_group.i18n_key as group_i18n_key',
         'sys_field.help as field_help',
         'sys_field.sys_field_group_id',
         // `%%section`: a field alone on its row spans the group's two columns.
@@ -1183,6 +1189,7 @@ export class BusService {
         .select([
           'sys_tab.sys_tab_id',
           'sys_tab.name',
+          'sys_tab.i18n_key',
           'sys_table.table_name',
           'sys_table.sys_table_id',
           'link.column_name as link_column',
@@ -1207,6 +1214,7 @@ export class BusService {
           includedTabs.set(tab.sys_tab_id, {
             sys_tab_id: tab.sys_tab_id,
             name: tab.name,
+            i18n_key: tab.i18n_key,
             table_name: tab.table_name,
             link_column: link,
           });
@@ -1248,11 +1256,11 @@ export class BusService {
         .map((c: any) => c.sys_reference_id as number)
         .filter((id: number) => id && !SCALAR_REF_IDS.has(id))
     )];
-    const enumOptionsMap: Record<number, { value: string; label: string }[]> = {};
+    const enumOptionsMap: Record<number, { value: string; label: string; i18n_key?: string }[]> = {};
     if (enumRefIds.length > 0) {
       const refListRows = await this.kysely
         .selectFrom('sys_ref_list')
-        .select(['sys_reference_id', 'value', 'name'])
+        .select(['sys_reference_id', 'value', 'name', 'i18n_key'])
         .where('sys_reference_id', 'in', enumRefIds)
         .where('is_active', '=', true)
         .orderBy('value')
@@ -1260,7 +1268,11 @@ export class BusService {
       for (const row of refListRows) {
         const id = row.sys_reference_id as number;
         if (!enumOptionsMap[id]) enumOptionsMap[id] = [];
-        enumOptionsMap[id].push({ value: row.value as string, label: row.name as string });
+        enumOptionsMap[id].push({
+          value: row.value as string,
+          label: row.name as string,
+          i18n_key: (row.i18n_key as string | null) ?? undefined,
+        });
       }
     }
 
@@ -1275,6 +1287,7 @@ export class BusService {
         sys_table_id: table.sys_table_id,
         table_name: table.table_name,
         name: table.name,
+        i18n_key: table.i18n_key ?? null,
         description: table.description,
         state_field: stateField,
         lifecycle: lifecycleOf(table.table_name) ?? null,
@@ -1295,6 +1308,7 @@ export class BusService {
         return {
           sys_field_id: col.sys_field_id,
           name: col.field_name || col.name,
+          i18n_key: col.i18n_key || null,
           column_name: col.column_name,
           // 10 = plain string: a reference to a table that does not exist is not a lookup.
           sys_reference_id: isDanglingRef(col) ? 10 : col.sys_reference_id,
@@ -1324,6 +1338,7 @@ export class BusService {
           help: col.field_help || undefined,
           field_group_id: col.sys_field_group_id || null,
           group_name: col.group_name || null,
+          group_i18n_key: col.group_i18n_key || null,
           group_columns: col.group_columns || null,
           group_description: col.group_description || null,
           group_layout_type: col.group_layout_type || null,
@@ -1513,7 +1528,7 @@ export class BusService {
     const named = columns.filter((c) => computed.includes(c));
     if (named.length) {
       throw new BadRequestException({
-        message: `${named.join(', ')} ${named.length === 1 ? 'is a computed field' : 'are computed fields'}: drawn on the screen, never stored, so a list cannot be filtered or sorted by ${named.length === 1 ? 'it' : 'them'}.`,
+        message: say('bus.computedField', { count: named.length, fields: named.join(', ') }),
         details: { code: 'COMPUTED_FIELD_NOT_QUERYABLE', columns: named },
       });
     }
@@ -1536,9 +1551,21 @@ export class BusService {
   ): void {
     const fields = metadata.columns.filter((col) => col.mandatory_logic || col.read_only_logic);
     if (fields.length === 0) return;
-    const errors = logicViolations(fields, record, changes, stored);
+    const errors = logicViolations(
+      fields.map((col) => ({ ...col, name: labelOf(col) })),
+      record,
+      changes,
+      stored,
+    ).map((text) => {
+      // The checker's module answers in English; the two sentences it has are said again here.
+      const [, name, what, logic] = /^(.*?) is (required|read-only) when ([\s\S]*)$/.exec(text) ?? [];
+      if (!what) return text;
+      return what === 'required'
+        ? say('bus.requiredWhen', { name, logic })
+        : say('bus.readOnlyWhen', { name, logic });
+    });
     if (errors.length > 0) {
-      throw new BadRequestException({ message: 'Validation failed', errors });
+      throw new BadRequestException({ message: say('common.validationFailed'), errors });
     }
   }
 
@@ -1565,12 +1592,12 @@ export class BusService {
       if (sameValue(stored[column.column_name], changes[column.column_name])) continue;
       errors.push(
         column.is_read_only
-          ? `${column.name} is read-only and cannot be changed.`
-          : `Field '${column.name}' is not updateable`,
+          ? say('bus.readOnlyCannotChanged', { column: labelOf(column) })
+          : say('bus.fieldNotUpdateable', { column: labelOf(column) }),
       );
     }
     if (errors.length > 0) {
-      throw new BadRequestException({ message: 'Validation failed', errors });
+      throw new BadRequestException({ message: say('common.validationFailed'), errors });
     }
   }
 
@@ -1638,13 +1665,13 @@ export class BusService {
       const judged = mode === 'patch' ? column.column_name in data : !column.default_value;
       if (judged && column.is_mandatory) {
         if (value === undefined || value === null || value === '') {
-          errors.push(`Field '${column.name}' (${column.column_name}) is required`);
+          errors.push(say('bus.fieldIsRequired', { column: labelOf(column), columnName: column.column_name }));
         }
       }
 
       if (value && column.field_length && typeof value === 'string') {
         if (value.length > column.field_length) {
-          errors.push(`Field '${column.name}' exceeds maximum length of ${column.field_length}`);
+          errors.push(say('bus.fieldExceedsMaximumLength', { column: labelOf(column), fieldLength: column.field_length }));
         }
       }
 
@@ -1652,10 +1679,10 @@ export class BusService {
       if (value !== undefined && value !== null && value !== '') {
         const n = Number(value);
         if (Number.isFinite(n) && column.value_min != null && n < column.value_min) {
-          errors.push(`Field '${column.name}' must be at least ${column.value_min} (got ${n})`);
+          errors.push(say('bus.fieldMustLeastGot', { column: labelOf(column), valueMin: column.value_min, n }));
         }
         if (Number.isFinite(n) && column.value_max != null && n > column.value_max) {
-          errors.push(`Field '${column.name}' must be at most ${column.value_max} (got ${n})`);
+          errors.push(say('bus.fieldMustMostGot', { column: labelOf(column), valueMax: column.value_max, n }));
         }
       }
 
@@ -1663,7 +1690,7 @@ export class BusService {
       // record (enforceReadOnlyFields): only that says whether a value sent back is a change.
 
       if (value !== undefined && value !== null) {
-        const typeError = this.validateType(value, column.sys_reference_id, column.name);
+        const typeError = this.validateType(value, column.sys_reference_id, labelOf(column));
         if (typeError) errors.push(typeError);
       }
 
@@ -1685,7 +1712,7 @@ export class BusService {
         const allowed = column.options.map((option) => option.value);
         if (!allowed.includes(String(value))) {
           errors.push(
-            `Field '${column.name}' must be one of: ${allowed.join(', ')} (got '${String(value)}')`,
+            say('bus.fieldMustOneGot', { column: labelOf(column), allowed: allowed.join(', '), value: String(value) }),
           );
         }
       }
@@ -1694,41 +1721,41 @@ export class BusService {
     if (errors.length > 0) {
       // Counted, not listed: the messages quote the offending values.
       this.log.event('entity.validation.failed', { entity, mode, count: errors.length });
-      throw new BadRequestException({ message: 'Validation failed', errors });
+      throw new BadRequestException({ message: say('common.validationFailed'), errors });
     }
   }
 
   private validateType(value: any, referenceId: number, fieldName: string): string | null {
     switch (referenceId) {
       case 10: case 14: case 24: case 30: case 31:
-        if (typeof value !== 'string') return `Field '${fieldName}' must be a string`;
+        if (typeof value !== 'string') return say('bus.fieldMustBeAString', { name: fieldName });
         break;
       case 11:
         // Accept numeric strings — PostgreSQL integer columns may serialize as strings in JSON
         if (typeof value === 'string' && /^-?\d+$/.test(value.trim())) break;
-        if (typeof value !== 'number' || !Number.isInteger(value)) return `Field '${fieldName}' must be an integer`;
+        if (typeof value !== 'number' || !Number.isInteger(value)) return say('bus.fieldMustBeAnInteger', { name: fieldName });
         break;
       case 12:
         // Accept numeric strings — PostgreSQL NUMERIC/DECIMAL columns serialize as strings in JSON
         if (typeof value === 'string' && !isNaN(parseFloat(value.trim())) && isFinite(Number(value.trim()))) break;
-        if (typeof value !== 'number') return `Field '${fieldName}' must be a number`;
+        if (typeof value !== 'number') return say('bus.fieldMustBeANumber', { name: fieldName });
         break;
       case 20:
-        if (typeof value !== 'boolean') return `Field '${fieldName}' must be a boolean`;
+        if (typeof value !== 'boolean') return say('bus.fieldMustBeABoolean', { name: fieldName });
         break;
       case 15: case 16:
-        if (!(value instanceof Date) && isNaN(Date.parse(value))) return `Field '${fieldName}' must be a valid date`;
+        if (!(value instanceof Date) && isNaN(Date.parse(value))) return say('bus.fieldMustBeAValidDate', { name: fieldName });
         break;
       case 13: case 18: case 19: {
         const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-        if (typeof value !== 'string' || !uuidRegex.test(value)) return `Field '${fieldName}' must be a valid UUID`;
+        if (typeof value !== 'string' || !uuidRegex.test(value)) return say('bus.fieldMustBeAValidUuid', { name: fieldName });
         break;
       }
       case 28:
         // A JSON column is stored as text (the bus tables emit VARCHAR for it), so the API
         // answers with a string and a client that reads a record and writes it back sends that
         // string. Refusing it made every record carrying one impossible to update unchanged.
-        if (typeof value !== 'object' && typeof value !== 'string') return `Field '${fieldName}' must be a JSON object`;
+        if (typeof value !== 'object' && typeof value !== 'string') return say('bus.fieldMustBeAJsonObject', { name: fieldName });
         break;
     }
     return null;
@@ -2523,7 +2550,7 @@ ${allRulesSection}
     }
 
     if (!sysTable) {
-      throw new NotFoundException(`No sys_table record found for table '${tableName}'. Register the table first via the admin Tables UI.`);
+      throw new NotFoundException(say('bus.noSysTableRecordFound', { tableName }));
     }
 
     const sysTableId = sysTable.sys_table_id;

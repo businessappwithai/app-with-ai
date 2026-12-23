@@ -9,9 +9,11 @@ import {
   useQueryClient,
   type UseQueryOptions,
 } from '@tanstack/react-query';
+import { useCallback } from 'react';
 import { apiClient, type PaginatedResponse, type ApiError } from '@/lib/api-client';
 import { toast } from 'sonner';
-import { translate } from '@/lib/translations';
+import { localizeField, useLabels } from '@/lib/labels';
+import { t } from '@/lib/translate';
 import { ifMatchHeader } from '@/lib/version-conflict';
 
 // ============================================================================
@@ -70,6 +72,9 @@ export interface FieldMetadata {
   col_span?: number;
   row_span?: number;
   field_group_id?: string;
+  /** The keys of the label and the section heading in the i18n files (lib/labels.tsx). */
+  i18n_key?: string | null;
+  group_i18n_key?: string | null;
   group_name?: string;
   group_columns?: number;
   group_description?: string;
@@ -87,8 +92,7 @@ export interface FieldMetadata {
   ref_label_field?: string;     // Field to use as option label (default: 'name')
   ref_filter_param?: string;    // Query param name to append to ref_endpoint for filtering (e.g. 'tableId')
   ref_filter_source?: string;   // Key in parentContext whose value is used as the filter (e.g. 'sys_table_id')
-  options?: { value: string; label: string }[]; // Static options list for inline enums
-  tab_name?: string; // Tab name for i18n field labels
+  options?: { value: string; label: string; i18n_key?: string }[]; // Static options list for inline enums
   help?: string; // Contextual help text shown via ? icon
   /**
    * Compiere's field logic — `@column@=value` conditions over the record being
@@ -126,6 +130,7 @@ export interface FieldMetadata {
   included_tab?: {
     sys_tab_id: string;
     name: string;
+    i18n_key?: string | null;
     table_name: string;
     link_column: string;
   } | null;
@@ -150,6 +155,7 @@ export interface TableMetadata {
   sys_table_id: string;
   table_name: string;
   name: string;
+  i18n_key?: string | null;
   description?: string;
   icon?: string;
   is_active: boolean;
@@ -216,7 +222,17 @@ export function useEntity<T extends EntityRecord = EntityRecord>(
 // ============================================================================
 
 export function useEntityMetadata(entity: string, enabled = true) {
+  const labels = useLabels();
+  const select = useCallback(
+    (meta: { table: any; columns: any[]; window: any }) => ({
+      ...meta,
+      table: { ...meta.table, name: labels.name(meta.table?.i18n_key, meta.table?.table_name) },
+      columns: meta.columns.map((column) => localizeField(labels, column)),
+    }),
+    [labels]
+  );
   return useQuery({
+    select,
     queryKey: entityKeys.metadata(entity),
     queryFn: async () => {
       return apiClient.get<{ table: any; columns: any[]; window: any }>(`/bus/${entity}/meta`);
@@ -230,7 +246,14 @@ export function useEntityMetadata(entity: string, enabled = true) {
  * Fetch table metadata (including icon) from sys_table
  */
 export function useTableMetadata(entity: string) {
+  const labels = useLabels();
+  const select = useCallback(
+    (table: TableMetadata) =>
+      table && { ...table, name: labels.name(table.i18n_key, table.table_name) },
+    [labels]
+  );
   return useQuery<TableMetadata>({
+    select,
     queryKey: entityKeys.table(entity),
     queryFn: async () => {
       // Fetch all tables and find the matching one
@@ -243,8 +266,19 @@ export function useTableMetadata(entity: string) {
   });
 }
 
+/** Fields under their labels from the i18n files; the cached answer keeps the dictionary's own. */
+function useLocalizedFields() {
+  const labels = useLabels();
+  return useCallback(
+    (fields: FieldMetadata[]) => fields.map((field) => localizeField(labels, field)),
+    [labels]
+  );
+}
+
 export function useFormFields(entity: string, options?: { enabled?: boolean }) {
+  const select = useLocalizedFields();
   return useQuery<FieldMetadata[]>({
+    select,
     queryKey: entityKeys.fields(entity, 'form'),
     queryFn: async () => {
       return apiClient.get<FieldMetadata[]>(`/bus/${entity}/fields/form`);
@@ -257,7 +291,9 @@ export function useFormFields(entity: string, options?: { enabled?: boolean }) {
 }
 
 export function useGridFields(entity: string, options?: { enabled?: boolean }) {
+  const select = useLocalizedFields();
   return useQuery<FieldMetadata[]>({
+    select,
     queryKey: entityKeys.fields(entity, 'grid'),
     queryFn: async () => {
       return apiClient.get<FieldMetadata[]>(`/bus/${entity}/fields/grid`);
@@ -278,12 +314,20 @@ export interface RefListValue {
   sys_reference_id: number;
   value: string;
   name: string;
+  i18n_key?: string | null;
   description?: string;
   is_active: boolean;
 }
 
 export function useRefList(sysReferenceId: number) {
+  const labels = useLabels();
+  const select = useCallback(
+    (values: RefListValue[]) =>
+      values.map((row) => ({ ...row, name: labels.name(row.i18n_key, row.value) })),
+    [labels]
+  );
   return useQuery<RefListValue[]>({
+    select,
     queryKey: ['ref-list', sysReferenceId],
     queryFn: async () => {
       const response = await apiClient.get<{ data: RefListValue[] }>(
@@ -297,12 +341,13 @@ export function useRefList(sysReferenceId: number) {
 }
 
 export interface WindowHelpData {
-  window: { sys_window_id: string; name: string; description?: string; help?: string } | null | undefined;
-  tabs: Array<{ sys_tab_id: string; name: string; description?: string; help?: string; seq_no: number; tab_level: number }>;
+  window: { sys_window_id: string; name: string; i18n_key?: string | null; description?: string; help?: string } | null | undefined;
+  tabs: Array<{ sys_tab_id: string; name: string; i18n_key?: string | null; description?: string; help?: string; seq_no: number; tab_level: number }>;
   fields: Array<{
     sys_field_id: string;
     sys_tab_id: string;
     name: string;
+    i18n_key?: string | null;
     help?: string;
     seq_no: number;
     column_name: string;
@@ -311,7 +356,24 @@ export interface WindowHelpData {
 }
 
 export function useWindowHelp(tableName: string) {
+  const labels = useLabels();
+  const select = useCallback(
+    (help: WindowHelpData | null) =>
+      help && {
+        window: help.window && {
+          ...help.window,
+          name: labels.name(help.window.i18n_key, tableName),
+        },
+        tabs: help.tabs.map((tab) => ({ ...tab, name: labels.name(tab.i18n_key, tableName) })),
+        fields: help.fields.map((field) => ({
+          ...field,
+          name: labels.name(field.i18n_key, field.column_name),
+        })),
+      },
+    [labels, tableName]
+  );
   return useQuery<WindowHelpData | null>({
+    select,
     queryKey: ['window-help', tableName],
     queryFn: () => apiClient.get<WindowHelpData>(`/sys/window-help/${encodeURIComponent(tableName)}`),
     staleTime: 30 * 60 * 1000,
@@ -360,7 +422,7 @@ export function useUpdateFieldStyle(entity: string) {
       queryClient.invalidateQueries({ queryKey: ['fields-all', entity] });
       queryClient.invalidateQueries({ queryKey: [entityKeys.fields(entity, 'form')] });
       queryClient.invalidateQueries({ queryKey: [entityKeys.fields(entity, 'grid')] });
-      toast.success(translate('entities.fieldStyleUpdated' as any));
+      toast.success(t('entities.fieldStyleUpdated'));
     },
   });
 }
@@ -402,7 +464,7 @@ export function useCreateEntity<T extends EntityRecord = EntityRecord>(
       // Rollback to previous value on error
       queryClient.setQueryData(entityKeys.lists(), context?.previousData);
       const errorMessage = Array.isArray(err.message) ? err.message.join(', ') : err.message;
-      toast.error(`${translate('entities.createFailed' as any)}: ${errorMessage}`);
+      toast.error(t('entities.createFailed', { message: errorMessage }));
     },
     onSettled: () => {
       // Refetch to ensure server state
@@ -461,7 +523,7 @@ export function useUpdateEntity<T extends EntityRecord = EntityRecord>(
       queryClient.setQueryData(entityKeys.detail(entity, variables.id), context?.previousDetail);
       queryClient.setQueryData(entityKeys.lists(), context?.previousList);
       const errorMessage = Array.isArray(err.message) ? err.message.join(', ') : err.message;
-      toast.error(`${translate('entities.updateFailed' as any)}: ${errorMessage}`);
+      toast.error(t('entities.updateFailed', { message: errorMessage }));
     },
     onSettled: (_data, _error, variables) => {
       // Refetch to ensure server state
@@ -509,7 +571,7 @@ export function useDeleteEntity(entity: string) {
       queryClient.setQueryData(entityKeys.detail(entity, id), context?.previousDetail);
       queryClient.setQueryData(entityKeys.lists(), context?.previousList);
       const errorMessage = Array.isArray(err.message) ? err.message.join(', ') : err.message;
-      toast.error(`${translate('entities.deleteFailed' as any)}: ${errorMessage}`);
+      toast.error(t('entities.deleteFailed', { message: errorMessage }));
     },
     onSettled: () => {
       // Refetch to ensure server state
@@ -587,7 +649,7 @@ export function useCreateFieldGroup(entity: string) {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: fieldGroupKeys.list(entity) });
       queryClient.invalidateQueries({ queryKey: [...entityKeys.all, 'fields'] });
-      toast.success(translate('entities.fieldGroupCreated' as any));
+      toast.success(t('entities.fieldGroupCreated'));
     },
   });
 }
@@ -608,7 +670,7 @@ export function useUpdateFieldGroup(entity: string) {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: fieldGroupKeys.list(entity) });
       queryClient.invalidateQueries({ queryKey: [...entityKeys.all, 'fields'] });
-      toast.success(translate('entities.fieldGroupUpdated' as any));
+      toast.success(t('entities.fieldGroupUpdated'));
     },
   });
 }
@@ -622,7 +684,7 @@ export function useDeleteFieldGroup(entity: string) {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: fieldGroupKeys.list(entity) });
       queryClient.invalidateQueries({ queryKey: [...entityKeys.all, 'fields'] });
-      toast.success(translate('entities.fieldGroupDeleted' as any));
+      toast.success(t('entities.fieldGroupDeleted'));
     },
   });
 }

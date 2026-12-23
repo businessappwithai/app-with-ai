@@ -34,6 +34,7 @@ import {
 } from "@/hooks/use-entities";
 import { apiClient } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
+import { t } from "@/lib/translate";
 
 /* ─────────────────────────────────────────────────────────── types */
 
@@ -57,20 +58,44 @@ interface WorkingGroup {
 }
 
 const FIELD_TYPE_LABELS: Record<number, string> = {
-  10: "String",
-  11: "Integer",
-  12: "Amount",
+  get 10() {
+    return t("common.string");
+  },
+  get 11() {
+    return t("common.integer");
+  },
+  get 12() {
+    return t("common.amount");
+  },
   13: "ID",
-  14: "Text",
-  15: "Date",
-  16: "DateTime",
-  17: "List",
-  18: "Table Ref",
-  19: "Direct Ref",
-  20: "Boolean",
+  get 14() {
+    return t("common.text");
+  },
+  get 15() {
+    return t("common.date");
+  },
+  get 16() {
+    return t("common.datetime");
+  },
+  get 17() {
+    return t("common.list");
+  },
+  get 18() {
+    return t("common.tableRef");
+  },
+  get 19() {
+    return t("common.directRef");
+  },
+  get 20() {
+    return t("common.boolean");
+  },
   24: "URL",
-  30: "Email",
-  31: "Phone",
+  get 30() {
+    return t("common.email");
+  },
+  get 31() {
+    return t("common.phone");
+  },
 };
 
 /* ─────────────────────────────────────────────────────────── helpers */
@@ -107,9 +132,9 @@ function buildGroupedState(
   // Unassigned bucket
   groupMap.set("unassigned", {
     id: "unassigned",
-    name: "Unassigned Fields",
+    name: t("fieldLayout.unassignedFields"),
     columns: 1,
-    description: "Fields not yet assigned to a group",
+    description: t("fieldLayout.fieldsYetAssignedGroup"),
     layout_type: "single",
     seq_no: 9999,
     isNew: false,
@@ -200,7 +225,7 @@ function FieldCard({
                   variant="outline"
                   className="text-[10px] h-4 px-1 py-0 text-muted-foreground"
                 >
-                  Read-only
+                  {t("common.readOnly")}
                 </Badge>
               )}
             </div>
@@ -210,7 +235,7 @@ function FieldCard({
           <button
             onClick={() => onToggleVisibility(field.sys_field_id, groupId)}
             className="flex-shrink-0 text-muted-foreground hover:text-foreground transition-colors"
-            title={field.is_displayed ? "Hide field" : "Show field"}
+            title={field.is_displayed ? t("fieldLayout.hideField") : t("fieldLayout.showField")}
           >
             {field.is_displayed ? (
               <Eye className="h-3.5 w-3.5 text-primary/70" />
@@ -258,7 +283,7 @@ function GroupPanel({
   const isUnassigned = group.id === "unassigned";
   const isSummary = group.layout_type === "summary";
 
-  const colsLabel = group.columns === 1 ? "1 column" : `${group.columns} columns`;
+  const colsLabel = t("common.columns", { count: group.columns });
 
   return (
     <div
@@ -290,21 +315,21 @@ function GroupPanel({
               <Input
                 value={editName}
                 onChange={(e) => setEditName(e.target.value)}
-                placeholder="Group name"
+                placeholder={t("fieldLayout.groupName")}
                 className="h-7 text-sm font-semibold"
                 autoFocus
               />
               <button
                 onClick={() => onEditSave(group.id, editName, editCols, editDesc)}
                 className="text-emerald-600 dark:text-emerald-400 hover:text-emerald-700 dark:hover:text-emerald-300 flex-shrink-0"
-                title="Save"
+                title={t("common.save")}
               >
                 <Check className="h-4 w-4" />
               </button>
               <button
                 onClick={() => onEditCancel(group.id)}
                 className="text-muted-foreground hover:text-foreground flex-shrink-0"
-                title="Cancel"
+                title={t("common.cancel")}
               >
                 <X className="h-4 w-4" />
               </button>
@@ -312,11 +337,11 @@ function GroupPanel({
             <Input
               value={editDesc}
               onChange={(e) => setEditDesc(e.target.value)}
-              placeholder="Description (optional)"
+              placeholder={t("fieldLayout.descriptionOptional")}
               className="h-7 text-xs"
             />
             <div className="flex items-center gap-2">
-              <Label className="text-xs text-muted-foreground">Columns:</Label>
+              <Label className="text-xs text-muted-foreground">{t("fieldLayout.columns")}</Label>
               {[1, 2, 3, 4].map((c) => (
                 <button
                   key={c}
@@ -355,7 +380,7 @@ function GroupPanel({
                     {isSummary ? (
                       <>
                         <Star className="h-2.5 w-2.5 mr-0.5" />
-                        Summary
+                        {t("fieldLayout.summary")}
                       </>
                     ) : (
                       <>
@@ -380,21 +405,21 @@ function GroupPanel({
                       ? "text-amber-500 hover:text-amber-600 dark:hover:text-amber-400"
                       : "text-muted-foreground hover:text-amber-500"
                   )}
-                  title={isSummary ? "Remove from Summary" : "Mark as Summary section"}
+                  title={isSummary ? t("fieldLayout.removeFromSummary") : t("fieldLayout.markSummarySection")}
                 >
                   <Star className="h-3.5 w-3.5" />
                 </button>
                 <button
                   onClick={() => onEditToggle(group.id)}
                   className="p-1 text-muted-foreground hover:text-primary transition-colors rounded"
-                  title="Edit group"
+                  title={t("common.editGroup")}
                 >
                   <Pencil className="h-3.5 w-3.5" />
                 </button>
                 <button
                   onClick={() => onDelete(group.id)}
                   className="p-1 text-muted-foreground hover:text-red-500 transition-colors rounded"
-                  title="Delete group"
+                  title={t("common.deleteGroup")}
                 >
                   <Trash2 className="h-3.5 w-3.5" />
                 </button>
@@ -418,7 +443,7 @@ function GroupPanel({
           >
             {group.fields.length === 0 && !snapshot.isDraggingOver && (
               <p className="text-xs text-muted-foreground/50 text-center py-2">
-                {isUnassigned ? "All fields assigned" : "Drop fields here"}
+                {isUnassigned ? t("fieldLayout.allFieldsAssigned") : t("fieldLayout.dropFieldsHere")}
               </p>
             )}
             {group.fields.map((field, index) => (
@@ -605,7 +630,7 @@ export function UnifiedFieldLayout({ entityName }: UnifiedFieldLayoutProps) {
     const tempId = `new-${Date.now()}`;
     const newGroup: WorkingGroup = {
       id: tempId,
-      name: "New Group",
+      name: t("fieldLayout.newGroup"),
       columns: 2,
       description: "",
       layout_type: "single",
@@ -669,7 +694,7 @@ export function UnifiedFieldLayout({ entityName }: UnifiedFieldLayoutProps) {
           )
         );
         await queryClient.invalidateQueries({ queryKey: ["fields-all", entityName, "grid"] });
-        toast.success("Grid layout saved successfully");
+        toast.success(t("fieldLayout.gridLayoutSavedSuccessfully"));
         setIsDirty(false);
         return;
       }
@@ -754,10 +779,10 @@ export function UnifiedFieldLayout({ entityName }: UnifiedFieldLayoutProps) {
       await queryClient.invalidateQueries({ queryKey: ["field-groups", entityName] });
       await queryClient.invalidateQueries({ queryKey: ["fields-all", entityName] });
 
-      toast.success("Layout saved successfully");
+      toast.success(t("fieldLayout.layoutSavedSuccessfully"));
       setIsDirty(false);
     } catch (err: any) {
-      toast.error(`Save failed: ${err.message ?? "Unknown error"}`);
+      toast.error(err.message ? t("fieldLayout.saveFailed", { message: err.message }) : t("common.saveFailed"));
     } finally {
       setIsSaving(false);
     }
@@ -828,7 +853,7 @@ export function UnifiedFieldLayout({ entityName }: UnifiedFieldLayoutProps) {
                   : "bg-background text-muted-foreground hover:bg-muted"
               )}
             >
-              Form Fields
+              {t("common.formFields")}
             </button>
             <button
               onClick={() => setMode("grid")}
@@ -839,12 +864,12 @@ export function UnifiedFieldLayout({ entityName }: UnifiedFieldLayoutProps) {
                   : "bg-background text-muted-foreground hover:bg-muted"
               )}
             >
-              Grid Fields
+              {t("fieldLayout.gridFields")}
             </button>
           </div>
           {isDirty && (
             <Badge variant="outline" className="text-amber-600 dark:text-amber-400 border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40">
-              {dirtyFieldCount} unsaved change{dirtyFieldCount !== 1 ? "s" : ""}
+              {t("fieldLayout.unsavedChanges", { count: dirtyFieldCount })}
             </Badge>
           )}
         </div>
@@ -858,7 +883,7 @@ export function UnifiedFieldLayout({ entityName }: UnifiedFieldLayoutProps) {
             className="h-8 gap-1.5"
           >
             <RotateCcw className="h-3.5 w-3.5" />
-            Reset
+            {t("common.reset")}
           </Button>
           <Button
             size="sm"
@@ -867,7 +892,7 @@ export function UnifiedFieldLayout({ entityName }: UnifiedFieldLayoutProps) {
             className="h-8 gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white"
           >
             <Save className="h-3.5 w-3.5" />
-            {isSaving ? "Saving…" : "Save Layout"}
+            {isSaving ? t("common.saving") : t("fieldLayout.saveLayout")}
           </Button>
         </div>
       </div>
@@ -883,7 +908,7 @@ export function UnifiedFieldLayout({ entityName }: UnifiedFieldLayoutProps) {
                 className="flex flex-col gap-1.5 max-w-xl"
               >
                 {gridList.length === 0 && (
-                  <p className="text-sm text-muted-foreground py-4 text-center">No fields found.</p>
+                  <p className="text-sm text-muted-foreground py-4 text-center">{t("fieldLayout.noFieldsFound")}</p>
                 )}
                 {gridList.map((field, index) => (
                   <Draggable
@@ -935,7 +960,7 @@ export function UnifiedFieldLayout({ entityName }: UnifiedFieldLayoutProps) {
                         <button
                           onClick={() => handleGridToggleVisibility(field.sys_field_id)}
                           className="flex-shrink-0 text-muted-foreground hover:text-foreground transition-colors"
-                          title={field.is_displayed ? "Hide column" : "Show column"}
+                          title={field.is_displayed ? t("fieldLayout.hideColumn") : t("fieldLayout.showColumn")}
                         >
                           {field.is_displayed ? (
                             <Eye className="h-3.5 w-3.5 text-primary/70" />
@@ -975,7 +1000,7 @@ export function UnifiedFieldLayout({ entityName }: UnifiedFieldLayoutProps) {
                 className="flex flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-primary/30 bg-primary/5 hover:bg-primary/10 hover:border-primary/50 transition-colors min-h-[120px] p-6 text-primary/70 hover:text-primary"
               >
                 <Plus className="h-6 w-6" />
-                <span className="text-sm font-medium">Add Group</span>
+                <span className="text-sm font-medium">{t("common.addGroup")}</span>
               </button>
             </div>
           ) : (
@@ -986,9 +1011,9 @@ export function UnifiedFieldLayout({ entityName }: UnifiedFieldLayoutProps) {
               >
                 <Plus className="h-8 w-8" />
                 <div className="text-center">
-                  <p className="font-semibold">No field groups yet</p>
+                  <p className="font-semibold">{t("fieldLayout.noFieldGroupsYet")}</p>
                   <p className="text-sm text-muted-foreground mt-1">
-                    Create groups to organize fields into multi-column layouts
+                    {t("fieldLayout.createGroupsOrganizeFieldsInto")}
                   </p>
                 </div>
               </button>
@@ -1000,7 +1025,7 @@ export function UnifiedFieldLayout({ entityName }: UnifiedFieldLayoutProps) {
               <div className="flex items-center gap-2 mb-2">
                 <div className="h-px flex-1 bg-border" />
                 <span className="text-xs text-muted-foreground font-medium px-2">
-                  Unassigned ({unassignedGroup.fields.length})
+                  {t("fieldLayout.unassigned", { count: unassignedGroup.fields.length })}
                 </span>
                 <div className="h-px flex-1 bg-border" />
               </div>
@@ -1021,16 +1046,16 @@ export function UnifiedFieldLayout({ entityName }: UnifiedFieldLayoutProps) {
       {/* Legend */}
       <div className="flex items-center gap-4 text-xs text-muted-foreground pt-2 border-t border-border flex-wrap">
         <span className="flex items-center gap-1.5">
-          <GripVertical className="h-3.5 w-3.5" /> Drag to reorder or move between groups
+          <GripVertical className="h-3.5 w-3.5" /> {t("fieldLayout.dragReorderMoveBetweenGroups")}
         </span>
         <span className="flex items-center gap-1.5">
-          <Eye className="h-3.5 w-3.5" /> Toggle field visibility
+          <Eye className="h-3.5 w-3.5" /> {t("fieldLayout.toggleFieldVisibility")}
         </span>
         <span className="flex items-center gap-1.5">
-          <Pencil className="h-3.5 w-3.5" /> Edit group name &amp; columns
+          <Pencil className="h-3.5 w-3.5" /> {t("fieldLayout.editGroupNameColumns")}
         </span>
         <span className="flex items-center gap-1.5 text-amber-600 dark:text-amber-400">
-          <Star className="h-3.5 w-3.5" /> Mark group as Summary (shown in record header)
+          <Star className="h-3.5 w-3.5" /> {t("fieldLayout.markGroupSummaryShownRecord")}
         </span>
       </div>
     </div>

@@ -71,6 +71,7 @@ export const ERROR_CATALOGUE = {
   INTEGRATION_FAILED: { category: "integration", status: 502, message: "A service this application depends on failed." },
   SERVICE_UNAVAILABLE: { category: "integration", status: 503, message: "A service this application depends on is unavailable." },
   INTEGRATION_TIMEOUT: { category: "integration", status: 504, message: "A service this application depends on did not answer in time." },
+  I18N_FILE_UNWRITABLE: { category: "integration", status: 503, message: "The labels file cannot be written, so nothing was changed." },
   SESSION_UNAVAILABLE: { category: "database", status: 503, message: "Your sign-in could not be checked. Try again." },
   DATABASE_UNAVAILABLE: { category: "database", status: 503, message: "The database is unavailable. Try again shortly." },
   DATABASE_ERROR: { category: "database", status: 500, message: "Something went wrong. Quote the reference if you ask for help." },

@@ -21,6 +21,7 @@ import { toast } from "sonner";
 import { Icon } from "@/components/ui/icon";
 import { Button } from "@/components/ui/button";
 import { apiClient } from "@/lib/api-client";
+import { rich, t } from "@/lib/translate";
 
 /** Must match SysService.ICON_MAX_DECODED_BYTES. */
 const MAX_BYTES = 64 * 1024;
@@ -61,29 +62,29 @@ export function EntityIconField({ tableId }: { tableId: string }) {
       queryClient.setQueryData(["sys_table", tableId], updated);
       // The dashboard draws these, and it caches the dictionary for minutes.
       queryClient.invalidateQueries({ queryKey: ["dashboard"] });
-      toast.success(updated.icon ? "Icon saved" : "Icon cleared");
+      toast.success(updated.icon ? t("entityIcon.iconSaved") : t("entityIcon.iconCleared"));
     },
     onError: (error: unknown) =>
-      toast.error(error instanceof Error ? error.message : "Could not save the icon"),
+      toast.error(error instanceof Error ? error.message : t("entityIcon.couldSaveIcon")),
   });
 
   const onFile = (file: File) => {
     if (!ACCEPTED.includes(file.type)) {
-      toast.error(`${file.type || "That file"} is not an image this accepts — use SVG, PNG, WEBP, GIF or JPEG`);
+      toast.error(t("entityIcon.notAccepted", { type: file.type || file.name }));
       return;
     }
     if (file.size > MAX_BYTES) {
       toast.error(
-        `That image is ${Math.ceil(file.size / 1024)}KB; the limit is ${MAX_BYTES / 1024}KB. An icon is drawn at 20 pixels.`
+        t("entityIcon.imageKbLimitKbIcon", { size: Math.ceil(file.size / 1024), maxbytes: MAX_BYTES / 1024 })
       );
       return;
     }
     const reader = new FileReader();
-    reader.onerror = () => toast.error("Could not read that file");
+    reader.onerror = () => toast.error(t("entityIcon.couldReadFile"));
     reader.onload = () => {
       const result = typeof reader.result === "string" ? reader.result : "";
       if (!result.startsWith("data:image/")) {
-        toast.error("Could not read that file as an image");
+        toast.error(t("entityIcon.couldReadFileImage"));
         return;
       }
       save.mutate(result);
@@ -96,19 +97,20 @@ export function EntityIconField({ tableId }: { tableId: string }) {
   return (
     <div className="swiss-card p-5 space-y-4">
       <div>
-        <h3 className="text-sm font-semibold text-foreground">Entity icon</h3>
+        <h3 className="text-sm font-semibold text-foreground">{t("entityIcon.entityIcon")}</h3>
         <p className="text-xs text-muted-foreground mt-1">
-          A{" "}
-          <a
-            href="https://lucide.dev/icons"
-            target="_blank"
-            rel="noreferrer"
-            className="underline hover:text-foreground"
-          >
-            lucide icon name
-          </a>{" "}
-          , or an image you upload. Shown wherever this entity appears — the dashboard card, the
-          window heading, the navigation.
+          {rich("entityIcon.intro", {
+            link: (
+              <a
+                href="https://lucide.dev/icons"
+                target="_blank"
+                rel="noreferrer"
+                className="underline hover:text-foreground"
+              >
+                {t("entityIcon.lucideIconName")}
+              </a>
+            ),
+          })}
         </p>
       </div>
 
@@ -117,15 +119,15 @@ export function EntityIconField({ tableId }: { tableId: string }) {
           {stored ? (
             <Icon name={stored} size={24} className="text-primary" />
           ) : (
-            <span className="text-xs text-muted-foreground">none</span>
+            <span className="text-xs text-muted-foreground">{t("entityIcon.none")}</span>
           )}
         </div>
         <div className="text-xs text-muted-foreground min-w-0">
           {isUploaded(stored)
-            ? `Uploaded image (${Math.ceil((stored?.length ?? 0) / 1024)}KB encoded)`
+            ? t("entityIcon.uploadedImageKbEncoded", { count: Math.ceil((stored?.length ?? 0) / 1024) })
             : stored
-              ? `Lucide icon: ${stored}`
-              : "No icon set — a default is drawn"}
+              ? t("entityIcon.lucideIcon", { stored })
+              : t("entityIcon.noIconSetDefaultDrawn")}
         </div>
       </div>
 
@@ -140,14 +142,14 @@ export function EntityIconField({ tableId }: { tableId: string }) {
             if (event.key === "Enter") save.mutate(event.currentTarget.value.trim() || null);
           }}
           className="swiss-input h-9 w-56 text-sm"
-          aria-label="Lucide icon name"
+          aria-label={t("entityIcon.lucideIconName2")}
         />
         <Button
           size="sm"
           disabled={save.isPending || isUploaded(current)}
           onClick={() => save.mutate((name ?? "").trim() || null)}
         >
-          Save name
+          {t("entityIcon.saveName")}
         </Button>
 
         <input
@@ -168,7 +170,7 @@ export function EntityIconField({ tableId }: { tableId: string }) {
           disabled={save.isPending}
           onClick={() => fileInput.current?.click()}
         >
-          Upload image
+          {t("entityIcon.uploadImage")}
         </Button>
 
         {stored && (
@@ -178,14 +180,13 @@ export function EntityIconField({ tableId }: { tableId: string }) {
             disabled={save.isPending}
             onClick={() => save.mutate(null)}
           >
-            Clear
+            {t("common.clear")}
           </Button>
         )}
       </div>
 
       <p className="text-xs text-muted-foreground">
-        SVG, PNG, WEBP, GIF or JPEG, up to {MAX_BYTES / 1024}KB. The image is stored in the
-        dictionary itself, so it travels with a database backup and needs no file storage.
+        {t("entityIcon.svgPngWebpGifJpeg", { maxbytes: MAX_BYTES / 1024 })}
       </p>
     </div>
   );

@@ -9,27 +9,51 @@
  * Node — this way each host writes an adapter once.
  */
 
+import { inLanguage, say } from "./say.js";
+
 const JSON_HEADERS = { "Content-Type": "application/json; charset=utf-8" };
 
-/** An error a handler can throw to produce a specific status. */
+/**
+ * An error a handler can throw to produce a specific status. `message` is text or
+ * a phrase (lib/say.js): `error.message` is its English, `said` what was given.
+ */
 export class HttpError extends Error {
   constructor(status, message, detail) {
-    super(message);
+    super(String(message));
     this.status = status;
+    this.said = message;
     this.detail = detail;
   }
 }
 
 export const badRequest = (message, detail) => new HttpError(400, message, detail);
-export const unauthorized = (message = "Unauthorized") => new HttpError(401, message);
-export const forbidden = (message = "Forbidden") => new HttpError(403, message);
-export const notFound = (message = "Not found") => new HttpError(404, message);
+export const unauthorized = (message = say("http.unauthorized")) => new HttpError(401, message);
+export const forbidden = (message = say("http.forbidden")) => new HttpError(403, message);
+export const notFound = (message = say("http.notFound")) => new HttpError(404, message);
 export const conflict = (message) => new HttpError(409, message);
 
 export function json(body, init = {}) {
-  return new Response(JSON.stringify(body ?? null), {
+  const response = new Response(JSON.stringify(body ?? null), {
     status: init.status ?? 200,
     headers: { ...JSON_HEADERS, ...(init.headers ?? {}) },
+  });
+  // A refusal keeps the phrases it was written with, so that it can be said in
+  // the caller's language on the way out (`inWordsOf`).
+  if (response.status >= 400) SAID.set(response, body);
+  return response;
+}
+
+const SAID = new WeakMap();
+
+/** What a refusal was made of: its body, phrases and all. */
+export const saidIn = (response) => SAID.get(response);
+
+/** The same refusal in a speaker's language. Anything else is returned as it is. */
+export function inWordsOf(speaker, response) {
+  if (!speaker || !SAID.has(response)) return response;
+  return new Response(JSON.stringify(inLanguage(SAID.get(response), speaker)), {
+    status: response.status,
+    headers: response.headers,
   });
 }
 
@@ -73,28 +97,32 @@ function databaseError(error, method) {
   const code = typeof error?.code === "string" ? error.code : "";
   if (!/^(23|22)/.test(code)) return null;
   const columns = columnsFromDetail(error.detail);
-  const where = columns ? ` (${columns})` : "";
+  const saying = (status, key) =>
+    new HttpError(status, columns ? say(`${key}In`, { columns }) : say(key));
   switch (code) {
     case "23505":
-      return new HttpError(409, `A record with the same value${where} already exists.`);
+      return saying(409, "database.duplicate");
     case "23503":
       return method === "DELETE"
-        ? new HttpError(409, "This record is still referenced by other records.")
-        : new HttpError(400, `A referenced record${where} does not exist.`);
-    case "23502": {
-      const field = error.column ? ` (${String(error.column).replace(/_/g, " ")})` : where;
-      return new HttpError(400, `A required field${field} was missing.`);
-    }
+        ? new HttpError(409, say("database.stillReferenced"))
+        : saying(400, "database.noSuchReference");
+    case "23502":
+      return error.column
+        ? new HttpError(
+            400,
+            say("database.requiredIn", { columns: String(error.column).replace(/_/g, " ") })
+          )
+        : saying(400, "database.required");
     case "23514":
-      return new HttpError(400, `A value${where} failed a database constraint.`);
+      return saying(400, "database.constraint");
     case "23P01":
-      return new HttpError(409, `A record with an overlapping value${where} already exists.`);
+      return saying(409, "database.overlap");
     case "22001":
-      return new HttpError(400, "A value was too long for its column.");
+      return new HttpError(400, say("database.tooLong"));
     case "22P02":
     case "22007":
     case "22008":
-      return new HttpError(400, "A value was not valid for its column type.");
+      return new HttpError(400, say("database.wrongType"));
     default:
       return null;
   }
@@ -108,7 +136,7 @@ export function errorResponse(error, method) {
   const status = error instanceof HttpError ? error.status : 500;
   const body = {
     statusCode: status,
-    message: error?.message ?? "Internal error",
+    message: error?.said ?? error?.message ?? say("http.internal"),
     error: status === 500 ? "Internal Server Error" : undefined,
   };
   if (error?.detail !== undefined) body.detail = error.detail;
@@ -123,6 +151,6 @@ export async function readJson(request) {
   try {
     return JSON.parse(raw);
   } catch {
-    throw badRequest("Request body is not valid JSON");
+    throw badRequest(say("http.notJson"));
   }
 }

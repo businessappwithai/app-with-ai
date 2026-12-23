@@ -580,6 +580,13 @@ docker compose run --rm e2e
 
 - **Backend**: NestJS + Fastify + Kysely, in \`backend/\`
 - **Frontend**: TanStack Start + Shadcn UI + TanStack Query/Table/Form, in \`frontend/\`
+- **The labels** on every screen: \`i18n/en/dictionary.json\`. Renaming a window, tab or field in the
+  administration screens rewrites it, so change an English name there and not in the file
+- **The other words**: \`i18n/en/ui.json\` for the screens and \`i18n/en/api.json\` for the API's messages.
+  Correct them in the file
+- **Another language**: Admin → Translations. Add the language there and translate each text beside its English;
+  the texts are kept in \`i18n/<language>/\`. People choose the language in the header, else their browser's is
+  used, and anything not translated stays in English
 - **The model** it was generated from: \`model/model.eml.mmd\`
 
 You need **Bun.js 1.5.0** (this exact version)

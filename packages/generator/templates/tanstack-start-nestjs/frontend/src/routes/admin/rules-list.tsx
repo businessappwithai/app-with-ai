@@ -41,6 +41,7 @@ import { Input } from "@/components/ui/input";
 import { WindowHelpButton } from "@/components/admin/window-help-button";
 import { apiClient } from "@/lib/api-client";
 import { ruleEntityLabel, useRuleEntities } from "@/hooks/use-rule-entities";
+import { rich, t } from "@/lib/translate";
 
 export const Route = createFileRoute("/admin/rules-list")({
   component: RulesListPage,
@@ -126,13 +127,13 @@ function RulesListPage() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["admin", "rules"] });
       toast.success(
-        itemToDelete?.isActive ? "Rule deactivated" : "Rule deleted",
+        itemToDelete?.isActive ? t("rules.ruleDeactivated") : t("rules.ruleDeleted"),
       );
       setDeleteDialogOpen(false);
       setItemToDelete(null);
     },
     onError: (error: Error) => {
-      toast.error(`Failed to delete: ${error.message}`);
+      toast.error(t("tabs.deleteFailed", { message: error.message }));
     },
   });
 
@@ -161,23 +162,23 @@ function RulesListPage() {
           <div className="flex h-14 items-center gap-3">
             <Link
               to="/admin"
-              aria-label="Back to administration"
+              aria-label={t("common.backToAdministration")}
               className="text-muted-foreground hover:text-foreground"
             >
               <ArrowLeft className="w-4 h-4" />
             </Link>
             <Scale className="w-4 h-4 text-primary" />
-            <h1 className="font-display text-lg font-semibold">Business Rules</h1>
-            <WindowHelpButton windowName="Business Rules" entityLabel="Business Rules" />
+            <h1 className="font-display text-lg font-semibold">{t("rules.businessRules")}</h1>
+            <WindowHelpButton windowName="Business Rules" entityLabel={t("rules.businessRules")} />
             <div className="ml-auto flex items-center gap-2">
               <Button variant="outline" size="sm" onClick={refetch} disabled={isLoading}>
                 <RefreshCw className={`h-3.5 w-3.5 mr-1.5 ${isLoading ? "animate-spin" : ""}`} />
-                Refresh
+                {t("common.refresh")}
               </Button>
               <Link to="/admin/rules/new">
                 <Button size="sm" className="gap-1.5">
                   <Plus className="w-3.5 h-3.5" />
-                  New Rule
+                  {t("rules.newRule")}
                 </Button>
               </Link>
             </div>
@@ -189,18 +190,18 @@ function RulesListPage() {
         {/* Stats */}
         <div className="grid grid-cols-3 gap-3 mb-6">
           <div className="rounded-lg border border-border bg-card p-4">
-            <p className="text-xs text-muted-foreground mb-1">Total Rules</p>
+            <p className="text-xs text-muted-foreground mb-1">{t("rules.totalRules")}</p>
             <p className="text-2xl font-bold text-primary">{totalItems}</p>
           </div>
           <div className="rounded-lg border border-border bg-card p-4">
-            <p className="text-xs text-muted-foreground mb-1">Active</p>
+            <p className="text-xs text-muted-foreground mb-1">{t("common.active")}</p>
             <p className="text-2xl font-bold text-emerald-600 dark:text-emerald-400">
               {inEntity.filter((i) => i.isActive).length}
             </p>
           </div>
           <div className="rounded-lg border border-border bg-card p-4">
-            <p className="text-xs text-muted-foreground mb-1">Showing</p>
-            <p className="text-2xl font-bold text-muted-foreground">{pageItems.length} of {filtered.length}</p>
+            <p className="text-xs text-muted-foreground mb-1">{t("common.showing")}</p>
+            <p className="text-2xl font-bold text-muted-foreground">{t("common.countOf", { shown: pageItems.length, total: filtered.length })}</p>
           </div>
         </div>
 
@@ -210,7 +211,7 @@ function RulesListPage() {
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground/70" />
             <Input
               type="text"
-              placeholder="Search by name, entity, or title…"
+              placeholder={t("rules.searchNameEntityTitle")}
               value={searchQuery}
               onChange={(e) => { setSearchQuery(e.target.value); setPage(0); }}
               className="pl-10"
@@ -221,7 +222,7 @@ function RulesListPage() {
             onChange={(e) => { setEntityFilter(e.target.value); setPage(0); }}
             className="rounded-md border border-input bg-background px-3 py-1.5 text-sm"
           >
-            <option value="">All entities</option>
+            <option value="">{t("common.allEntities")}</option>
             {entityNames.map((entity) => (
               <option key={entity} value={entity}>
                 {entityLabel(entity)}
@@ -233,20 +234,20 @@ function RulesListPage() {
         {/* Table */}
         {isLoading ? (
           <div className="text-center py-16 text-muted-foreground border rounded-lg">
-            Loading…
+            {t("common.loading")}
           </div>
         ) : filtered.length === 0 ? (
           <div className="text-center py-16 border rounded-lg">
             <Scale className="h-10 w-10 text-muted-foreground/40 mx-auto mb-3" />
             <p className="text-muted-foreground">
               {searchQuery || entityFilter
-                ? "No rules match your filters."
-                : "No rules yet. Create one to get started."}
+                ? t("rules.noRulesMatchFilters")
+                : t("rules.noRulesYetCreateOne")}
             </p>
             <Link to="/admin/rules/new" className="inline-block mt-4">
               <Button variant="outline" size="sm">
                 <Plus className="h-3.5 w-3.5 mr-1.5" />
-                New Rule
+                {t("rules.newRule")}
               </Button>
             </Link>
           </div>
@@ -255,11 +256,11 @@ function RulesListPage() {
             <table className="w-full text-sm">
               <thead className="border-b bg-muted/40">
                 <tr>
-                  <th className="text-left px-4 py-3 font-medium text-muted-foreground">Name</th>
-                  <th className="text-left px-4 py-3 font-medium text-muted-foreground">Entity</th>
-                  <th className="text-left px-4 py-3 font-medium text-muted-foreground">Operation</th>
-                  <th className="text-left px-4 py-3 font-medium text-muted-foreground">Status</th>
-                  <th className="text-left px-4 py-3 font-medium text-muted-foreground">Updated</th>
+                  <th className="text-left px-4 py-3 font-medium text-muted-foreground">{t("common.name")}</th>
+                  <th className="text-left px-4 py-3 font-medium text-muted-foreground">{t("common.entity")}</th>
+                  <th className="text-left px-4 py-3 font-medium text-muted-foreground">{t("common.operation")}</th>
+                  <th className="text-left px-4 py-3 font-medium text-muted-foreground">{t("common.status")}</th>
+                  <th className="text-left px-4 py-3 font-medium text-muted-foreground">{t("common.updated")}</th>
                   <th className="px-4 py-3" />
                 </tr>
               </thead>
@@ -289,12 +290,12 @@ function RulesListPage() {
                       {item.isActive ? (
                         <span className="inline-flex items-center gap-1 text-xs px-2 py-0.5 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 rounded-sm">
                           <CheckCircle className="h-3 w-3" />
-                          Active
+                          {t("common.active")}
                         </span>
                       ) : (
                         <span className="inline-flex items-center gap-1 text-xs px-2 py-0.5 bg-muted text-muted-foreground rounded-sm">
                           <XCircle className="h-3 w-3" />
-                          Inactive
+                          {t("common.inactive")}
                         </span>
                       )}
                     </td>
@@ -304,7 +305,7 @@ function RulesListPage() {
                     <td className="px-4 py-3 text-right">
                       <div className="flex gap-1 justify-end">
                         <Link to={`/admin/rules/${item.id}/edit` as string}>
-                          <Button variant="ghost" size="sm" className="h-7 w-7 p-0" title="Edit">
+                          <Button variant="ghost" size="sm" className="h-7 w-7 p-0" title={t("common.edit")}>
                             <Edit className="h-3.5 w-3.5" />
                           </Button>
                         </Link>
@@ -313,7 +314,7 @@ function RulesListPage() {
                           size="sm"
                           onClick={() => handleDelete(item)}
                           className="h-7 w-7 p-0 hover:text-red-600 dark:hover:text-red-400"
-                          title={item.isActive ? "Deactivate" : "Delete"}
+                          title={item.isActive ? t("rules.deactivate") : t("common.delete")}
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </Button>
@@ -330,7 +331,11 @@ function RulesListPage() {
         {filtered.length > PAGE_SIZE && (
           <div className="flex items-center justify-between mt-4">
             <p className="text-sm text-muted-foreground">
-              Showing {currentPage * PAGE_SIZE + 1}–{Math.min((currentPage + 1) * PAGE_SIZE, filtered.length)} of {filtered.length}
+              {t("common.showingRange", {
+                from: currentPage * PAGE_SIZE + 1,
+                to: Math.min((currentPage + 1) * PAGE_SIZE, filtered.length),
+                total: filtered.length,
+              })}
             </p>
             <div className="flex items-center gap-2">
               <Button
@@ -340,10 +345,10 @@ function RulesListPage() {
                 disabled={currentPage === 0}
               >
                 <ChevronLeft className="h-4 w-4 mr-1" />
-                Previous
+                {t("common.previous")}
               </Button>
               <span className="text-sm text-muted-foreground">
-                Page {currentPage + 1} of {totalPages}
+                {t("common.pageOf", { page: currentPage + 1, pages: totalPages })}
               </span>
               <Button
                 variant="outline"
@@ -351,7 +356,7 @@ function RulesListPage() {
                 onClick={() => setPage(currentPage + 1)}
                 disabled={currentPage >= totalPages - 1}
               >
-                Next
+                {t("common.next")}
                 <ChevronRight className="h-4 w-4 ml-1" />
               </Button>
             </div>
@@ -364,30 +369,27 @@ function RulesListPage() {
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>
-              {itemToDelete?.isActive ? "Deactivate Rule" : "Delete Rule"}
+              {itemToDelete?.isActive ? t("rules.deactivateRule") : t("rules.deleteRule")}
             </AlertDialogTitle>
             <AlertDialogDescription>
               {itemToDelete?.isActive ? (
                 <>
-                  Are you sure you want to deactivate{" "}
-                  <strong>{itemToDelete.title || itemToDelete.ruleName}</strong>? It will be kept but
-                  will no longer run. You can reactivate or permanently delete it later.
+                  {rich("rules.sureWantDeactivateWillKept", { title: <strong>{itemToDelete.title || itemToDelete.ruleName}</strong> })}
                 </>
               ) : (
                 <>
-                  <strong>{itemToDelete?.title || itemToDelete?.ruleName}</strong> will be permanently removed.
-                  This cannot be undone.
+                  {rich("rules.willPermanentlyRemovedCannotUndone", { title: <strong>{itemToDelete?.title || itemToDelete?.ruleName}</strong> })}
                 </>
               )}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
             <AlertDialogAction
               onClick={() => itemToDelete && deleteRule.mutate(itemToDelete)}
               className="bg-red-600 hover:bg-red-700"
             >
-              {itemToDelete?.isActive ? "Deactivate" : "Delete"}
+              {itemToDelete?.isActive ? t("rules.deactivate") : t("common.delete")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

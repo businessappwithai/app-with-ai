@@ -174,7 +174,7 @@ describe("the bell sits beside Log out", () => {
      */
     const header = frontend("src/components/layout/header.tsx");
     const bellAt = header.indexOf("<NotificationBell />");
-    const logoutAt = header.indexOf("Log out");
+    const logoutAt = header.indexOf("header.logOut");
     expect(bellAt).toBeGreaterThan(-1);
     expect(logoutAt).toBeGreaterThan(bellAt);
   });

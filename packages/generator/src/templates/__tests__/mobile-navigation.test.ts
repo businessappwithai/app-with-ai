@@ -25,13 +25,19 @@ describe("mobile navigation", () => {
   const drawer = read("components/ui/mobile-sidebar.tsx");
 
   it("opens the sidebar in the drawer from a header button shown only below md", () => {
-    expect(layout).toMatch(/<MobileSidebar open=\{isNavigationOpen\} onOpenChange=\{setNavigationOpen\}>\s*<Sidebar inDrawer \/>/);
+    expect(layout).toMatch(
+      /<MobileSidebar open=\{isNavigationOpen\} onOpenChange=\{setNavigationOpen\}>\s*<Sidebar inDrawer \/>/
+    );
     expect(layout).toContain("onOpenNavigation={() => setNavigationOpen(true)}");
-    expect(header).toMatch(/className="h-9 w-9 md:hidden"\s*onClick=\{onOpenNavigation\}\s*aria-label="Open the navigation"/);
+    expect(header).toMatch(
+      /className="h-9 w-9 md:hidden"\s*onClick=\{onOpenNavigation\}\s*aria-label=\{t\("header\.openTheNavigation"\)\}/
+    );
   });
 
   it("closes the drawer when the route changes", () => {
-    expect(layout).toMatch(/useEffect\(\(\) => \{\s*setNavigationOpen\(false\);\s*\}, \[pathname\]\);/);
+    expect(layout).toMatch(
+      /useEffect\(\(\) => \{\s*setNavigationOpen\(false\);\s*\}, \[pathname\]\);/
+    );
   });
 
   it("draws the sidebar in the drawer expanded and without the rail toggle", () => {

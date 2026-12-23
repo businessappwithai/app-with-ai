@@ -1,0 +1,327 @@
+/**
+ * The labels: `i18n/en/dictionary.json`, and what the application serves of it.
+ *
+ * Every window, tab, field, section, list value, category and status is called
+ * what that file says. The file is written from the Application Dictionary, so a
+ * name changed there has to be in the file by the time the change is answered.
+ *
+ * Every test puts back what it changed: the suites run on one database, more
+ * than once.
+ *
+ * Generated: {{now}}
+ * Project: {{project.name}}
+ */
+
+import { existsSync, readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { afterAll, beforeAll, describe, expect, it } from "../harness/testing.ts";
+import {
+  entities,
+  harness,
+  HttpClient,
+  login,
+  modelAllows,
+  readRestrictedRoutes,
+  restrictedAccounts,
+} from "../harness/index.ts";
+
+interface Entry {
+  name: string;
+  plural?: string;
+}
+
+interface Catalogue {
+  locale: string;
+  defaultLocale: string;
+  locales: string[];
+  entries: Record<string, Entry>;
+}
+
+interface Meta {
+  table: { table_name: string; i18n_key?: string };
+  columns: Array<{
+    sys_field_id?: string;
+    sys_tab_id?: string;
+    column_name: string;
+    i18n_key?: string;
+    options?: Array<{ value: string; i18n_key?: string }>;
+  }>;
+}
+
+/** Absent in the compose `e2e` image, which has the suites and not the project. */
+const FILE = fileURLToPath(new URL("../../i18n/en/dictionary.json", import.meta.url));
+const onDisk = (): Record<string, Entry> | null =>
+  existsSync(FILE) ? (JSON.parse(readFileSync(FILE, "utf-8")) as Record<string, Entry>) : null;
+
+async function labels(client: HttpClient = harness.client, locale = "en"): Promise<Catalogue> {
+  return (await client.get<Catalogue>(`/i18n/${locale}/dictionary`)).data;
+}
+
+describe("i18n label file", () => {
+  let meta: Meta;
+
+  beforeAll(async () => {
+    await harness.setup();
+    meta = (await harness.client.get<Meta>(`/bus/${entities[0]!.route}/meta`)).data;
+  });
+
+  afterAll(async () => {
+    await harness.teardown();
+  });
+
+  it("names every entity, field and list value a screen can show", async () => {
+    const { entries } = await labels();
+    const missing: string[] = [];
+    for (const entity of entities) {
+      const { data } = await harness.client.get<Meta>(`/bus/${entity.route}/meta`);
+      const wanted = [
+        [data.table.table_name, data.table.i18n_key],
+        ...data.columns
+          .filter((column) => column.sys_field_id)
+          .flatMap((column) => [
+            [`${entity.route}.${column.column_name}`, column.i18n_key],
+            ...(column.options ?? []).map((option) => [
+              `${entity.route}.${column.column_name}=${option.value}`,
+              option.i18n_key,
+            ]),
+          ]),
+      ];
+      for (const [what, key] of wanted) if (!key || !entries[key]?.name) missing.push(String(what));
+    }
+    expect(missing).toEqual([]);
+  });
+
+  it("serves an administrator exactly what the file holds", async () => {
+    const file = onDisk();
+    if (!file) return;
+    expect((await labels()).entries).toEqual(file);
+  });
+
+  it("answers a language there is no file for in the default one", async () => {
+    const answer = await labels(harness.client, "tlh");
+    expect(answer.locale).toBe(answer.defaultLocale);
+  });
+
+  it("renames a field in the file and in what is served, and leaves its key alone", async () => {
+    const field = meta.columns.find((column) => column.sys_field_id && column.i18n_key)!;
+    const key = field.i18n_key!;
+    const before = (await labels()).entries[key]!.name;
+    const renamed = `${before} E2E`;
+    try {
+      await harness.client.patch(`/sys/fields/${field.sys_field_id}`, {
+        name: renamed,
+        i18n_key: "field.somewhere.else",
+      });
+      expect((await labels()).entries[key]?.name).toBe(renamed);
+      const file = onDisk();
+      if (file) expect(file[key]?.name).toBe(renamed);
+    } finally {
+      await harness.client.patch(`/sys/fields/${field.sys_field_id}`, { name: before });
+    }
+    expect((await labels()).entries[key]?.name).toBe(before);
+  });
+
+  it("adds a new section to the file, and drops it with the section", async () => {
+    const tabs = (
+      await harness.client.get<{ data: Array<{ sys_tab_id: string; name: string }> }>(
+        "/sys/tabs?limit=500"
+      )
+    ).data.data;
+    const name = "E2E label section";
+    const find = (entries: Record<string, Entry>) =>
+      Object.keys(entries).filter((key) => entries[key]!.name === name);
+    const created = await harness.client.post<{ sys_field_group_id: string }>("/sys/field-groups", {
+      sys_tab_id: tabs[0]!.sys_tab_id,
+      name,
+      seq_no: 990,
+    });
+    try {
+      const keys = find((await labels()).entries);
+      expect(keys.length).toBe(1);
+      expect(keys[0]).toMatch(/^group\./);
+      const file = onDisk();
+      if (file) expect(find(file)).toEqual(keys);
+    } finally {
+      await harness.client.delete(`/sys/field-groups/${created.data.sys_field_group_id}`);
+    }
+    expect(find((await labels()).entries)).toEqual([]);
+  });
+
+  it("does not name a table's fields to a role that may not read it", async () => {
+    for (const account of restrictedAccounts()) {
+      const refused = readRestrictedRoutes().find(
+        (route) =>
+          !modelAllows(account, route, "read") && entities.some((entity) => entity.route === route)
+      );
+      if (!refused) continue;
+      const { data } = await harness.client.get<Meta>(`/bus/${refused}/meta`);
+      const client = new HttpClient();
+      await login(client, account.email);
+      const { entries } = await labels(client);
+      expect(Object.keys(entries).length).toBeGreaterThan(0);
+      const told = data.columns.filter((column) => column.i18n_key && entries[column.i18n_key]);
+      expect(told.map((column) => column.column_name)).toEqual([]);
+      return;
+    }
+  });
+});
+
+interface Words {
+  locale: string;
+  locales: string[];
+  messages: Record<string, string>;
+}
+
+interface Translation {
+  file: string;
+  key: string;
+  source: string;
+  text?: string;
+  changed?: boolean;
+}
+
+/** A language no model ships, added by the first test and taken away by the last. */
+const LANGUAGE = "eo";
+
+describe("translations", () => {
+  const nobody = new HttpClient();
+  const path = `/i18n/${LANGUAGE}/translations`;
+  const write = (file: string, key: string, text: string | null, options = {}) =>
+    harness.client.put<Translation>(path, { file, key, text }, options);
+
+  async function clear(): Promise<void> {
+    const { locales } = (await nobody.get<Words>("/i18n/en/ui")).data;
+    if (!locales.includes(LANGUAGE)) return;
+    const { entries } = (await harness.client.get<{ entries: Translation[] }>(path)).data;
+    for (const entry of entries) if (entry.text) await write(entry.file, entry.key, null);
+    await harness.client.delete(`/i18n/${LANGUAGE}`);
+  }
+
+  beforeAll(async () => {
+    await harness.setup();
+    await clear();
+    await harness.client.post("/i18n", { locale: LANGUAGE });
+  });
+
+  afterAll(async () => {
+    await clear();
+    await harness.teardown();
+  });
+
+  it("serves the words of the screens without a session, and nothing else", async () => {
+    const { data } = await nobody.get<Words>(`/i18n/${LANGUAGE}/ui`);
+    expect(data.locale).toBe(LANGUAGE);
+    expect(data.locales).toContain(LANGUAGE);
+    expect(data.messages["common.save"]).toBe("Save");
+    for (const closed of [path, `/i18n/${LANGUAGE}/dictionary`]) {
+      expect((await nobody.get(closed, { allowFailure: true })).status).toBe(401);
+    }
+  });
+
+  it("shows a translated text in its language and leaves the default alone", async () => {
+    await write("ui", "common.save", "Konservi");
+    expect((await nobody.get<Words>(`/i18n/${LANGUAGE}/ui`)).data.messages["common.save"]).toBe(
+      "Konservi"
+    );
+    expect((await nobody.get<Words>("/i18n/en/ui")).data.messages["common.save"]).toBe("Save");
+  });
+
+  it("answers in the caller's language", async () => {
+    await write("api", "error.UNAUTHENTICATED", "Bonvolu ensaluti.");
+    await write("api", "auth.invalidExpiredSessionPleaseSign", "Bonvolu ensaluti denove.");
+    const ask = async (language: string) =>
+      (
+        await nobody.get<{ message: string }>("/sys/windows", {
+          allowFailure: true,
+          headers: { "accept-language": `${language};q=0.9, en;q=0.5` },
+        })
+      ).data.message;
+    expect(await ask(LANGUAGE)).toMatch(/^Bonvolu ensaluti/);
+    expect(await ask("en")).not.toMatch(/^Bonvolu/);
+  });
+
+  it("marks a translation whose default text has changed since", async () => {
+    const { data: meta } = await harness.client.get<Meta>(`/bus/${entities[0]!.route}/meta`);
+    const field = meta.columns.find((column) => column.sys_field_id && column.i18n_key)!;
+    const key = field.i18n_key!;
+    const before = (await labels()).entries[key]!.name;
+    await write("dictionary", key, "Kampo");
+    const entry = async () =>
+      (await harness.client.get<{ entries: Translation[] }>(path)).data.entries.find(
+        (each) => each.file === "dictionary" && each.key === key
+      )!;
+    expect((await labels(harness.client, LANGUAGE)).entries[key]!.name).toBe("Kampo");
+    expect(Boolean((await entry()).changed)).toBe(false);
+    try {
+      await harness.client.patch(`/sys/fields/${field.sys_field_id}`, { name: `${before} E2E` });
+      const { source, text, changed } = await entry();
+      expect({ source, text, changed }).toEqual({
+        source: `${before} E2E`,
+        text: "Kampo",
+        changed: true,
+      });
+    } finally {
+      await harness.client.patch(`/sys/fields/${field.sys_field_id}`, { name: before });
+    }
+  });
+
+  it("takes a whole sheet at once, and says which of it could not be used", async () => {
+    const entries = [
+      { file: "ui", key: "common.cancel", text: "Nuligi" },
+      { file: "api", key: "error.NOT_FOUND", text: "Ne trovita.", source: "What it said before." },
+      { file: "ui", key: "common.save", text: "{nothing}" },
+      { file: "ui", key: "no.such.key", text: "x" },
+    ];
+    const { data, status } = await harness.client.post<{
+      saved: number;
+      refused: Array<{ key: string; message: string }>;
+    }>(path, { entries });
+    expect(status).toBe(200);
+    expect(data.saved).toBe(2);
+    expect(data.refused.map((each) => each.key)).toEqual(["common.save", "no.such.key"]);
+    expect(data.refused.every((each) => each.message.length > 0)).toBe(true);
+    expect((await nobody.get<Words>(`/i18n/${LANGUAGE}/ui`)).data.messages["common.cancel"]).toBe(
+      "Nuligi"
+    );
+    const now = (await harness.client.get<{ entries: Translation[] }>(path)).data.entries;
+    // Translated from a default text that is no longer the one there is.
+    expect(now.find((each) => each.key === "error.NOT_FOUND")!.changed).toBe(true);
+    const refused = { allowFailure: true };
+    expect((await harness.client.post(path, { entries: "all" }, refused)).status).toBe(400);
+    expect((await harness.client.post(path, { entries: [{ key: "x" }] }, refused)).status).toBe(400);
+  });
+
+  it("refuses what it cannot use", async () => {
+    const refused = { allowFailure: true };
+    expect((await write("ui", "common.save", "{nothing}", refused)).status).toBe(400);
+    expect((await write("ui", "no.such.key", "x", refused)).status).toBe(404);
+    const put = (locale: string) =>
+      harness.client.put(
+        `/i18n/${locale}/translations`,
+        { file: "ui", key: "common.save", text: "x" },
+        refused
+      );
+    // The default language is the dictionary's, and a path is not a language.
+    expect((await put("en")).status).toBe(400);
+    expect((await put("..%2F..")).status).toBe(404);
+    const add = (locale: string) => harness.client.post("/i18n", { locale }, refused);
+    expect((await add("../x")).status).toBe(400);
+    expect((await add(LANGUAGE)).status).toBe(409);
+    expect((await harness.client.delete(`/i18n/${LANGUAGE}`, refused)).status).toBe(409);
+  });
+
+  it("is the administrator's alone", async () => {
+    const account = restrictedAccounts()[0];
+    if (!account) return;
+    const client = new HttpClient();
+    await login(client, account.email);
+    const refused = { allowFailure: true };
+    expect((await client.get(path, refused)).status).toBe(403);
+    expect(
+      (await client.put(path, { file: "ui", key: "common.save", text: "x" }, refused)).status
+    ).toBe(403);
+    expect((await client.post(path, { entries: [] }, refused)).status).toBe(403);
+    expect((await client.post("/i18n", { locale: "ia" }, refused)).status).toBe(403);
+    expect((await client.delete(`/i18n/${LANGUAGE}`, refused)).status).toBe(403);
+  });
+});

@@ -15323,6 +15323,39 @@ CREATE TABLE IF NOT EXISTS sys_category (
   updated_at TIMESTAMPTZ DEFAULT NOW()
 );
 
+-- What a row is called on a screen is the label filed under its key, in the
+-- language chosen; \`name\` is what the default language's label is written from.
+ALTER TABLE sys_window ADD COLUMN IF NOT EXISTS i18n_key VARCHAR(255);
+ALTER TABLE sys_table ADD COLUMN IF NOT EXISTS i18n_key VARCHAR(255);
+ALTER TABLE sys_tab ADD COLUMN IF NOT EXISTS i18n_key VARCHAR(255);
+ALTER TABLE sys_field ADD COLUMN IF NOT EXISTS i18n_key VARCHAR(255);
+ALTER TABLE sys_field_group ADD COLUMN IF NOT EXISTS i18n_key VARCHAR(255);
+ALTER TABLE sys_category ADD COLUMN IF NOT EXISTS i18n_key VARCHAR(255);
+ALTER TABLE sys_ref_list ADD COLUMN IF NOT EXISTS i18n_key VARCHAR(255);
+
+-- The languages the application is in, English always among them.
+CREATE TABLE IF NOT EXISTS sys_language (
+  locale VARCHAR(35) PRIMARY KEY,
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- The i18n files of the deployed application, as a table: a tab has no files.
+-- \`file\` is \`dictionary\` (labels, English among them), \`ui\` (the screens) or
+-- \`api\` (the messages). English \`ui\` and \`api\` texts come with the application
+-- (ui/words.en.js, server/words.en.js), so only their translations are here.
+-- \`source\` is the English a translation was made from, which is how a changed
+-- one is told.
+CREATE TABLE IF NOT EXISTS sys_i18n (
+  locale VARCHAR(35) NOT NULL REFERENCES sys_language(locale) ON DELETE CASCADE,
+  file VARCHAR(20) NOT NULL,
+  key VARCHAR(255) NOT NULL,
+  text TEXT NOT NULL,
+  plural TEXT,
+  source TEXT,
+  updated_at TIMESTAMPTZ DEFAULT NOW(),
+  PRIMARY KEY (locale, file, key)
+);
+
 CREATE TABLE IF NOT EXISTS sys_rule_definitions (
   sys_rule_definition_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   name VARCHAR(200) NOT NULL,
@@ -16385,7 +16418,9 @@ createServer(async (request, response) => {
  */
 
 import { Router } from "./lib/router.js";
-import { errorResponse, json, notFound } from "./lib/http.js";
+import { errorResponse, inWordsOf, json, notFound } from "./lib/http.js";
+import { say } from "./lib/say.js";
+import { speakerFor } from "./lib/catalogue.js";
 import { Database } from "./lib/db.js";
 import { resolveSession } from "./lib/auth.js";
 import { resolveReportSession } from "./lib/report-auth.js";
@@ -16396,6 +16431,7 @@ import { busRoutes } from "./modules/bus.routes.js";
 import { rulesRoutes } from "./modules/rules.routes.js";
 import { workflowRoutes } from "./modules/workflow.routes.js";
 import { auditRoutes } from "./modules/audit.routes.js";
+import { i18nRoutes } from "./modules/i18n.routes.js";
 import { modelRoutes } from "./modules/model.routes.js";
 import { reportsRoutes } from "./modules/reports.routes.js";
 import { reportAuthRoutes } from "./modules/report-auth.routes.js";
@@ -16457,6 +16493,7 @@ export async function createServer(options) {
   api.mount("/audit", auditRoutes());
   api.mount("/reports", reportsRoutes(model));
   api.mount("/model", modelRoutes(model, readAsset));
+  api.mount("/i18n", i18nRoutes(model));
 
   /*
    * The reporting application, mounted beside the one it reports on.
@@ -16515,7 +16552,11 @@ export async function createServer(options) {
         body: ["GET", "HEAD"].includes(request.method) ? undefined : await request.arrayBuffer(),
       }
     );
-    return api.handle(rewritten, await context(request));
+    const response = await api.handle(rewritten, await context(request));
+    if (response.status < 400) return response;
+    // Refusals are said in the language the request asks for; English costs nothing.
+    const speaker = await speakerFor(db, request.headers.get("accept-language")).catch(() => null);
+    return inWordsOf(speaker, response);
   }
 
   /**
@@ -16566,7 +16607,7 @@ export async function createServer(options) {
 
       const asset = await handleStatic(pathname);
       if (asset) return asset;
-      return errorResponse(notFound(\`Nothing at \${pathname}\`));
+      return errorResponse(notFound(say("http.nothingAt", { path: pathname })));
     } catch (error) {
       return errorResponse(error, request.method);
     }
@@ -16740,6 +16781,415 @@ export async function resolveSession(db, request) {
 
 export async function destroySession(db, token) {
   if (token) await db.remove("sys_session", { token });
+}
+`,
+  "server/lib/catalogue.js": `/**
+ * The labels and the translations, in the database.
+ *
+ * One direction: the Application Dictionary's rows are the source, the default
+ * language's entries in \`sys_i18n\` are written from them, and the screens read
+ * those. Nothing goes back. A deployed application keeps the same entries in
+ * \`i18n/<language>/*.json\`; a tab has no files, so here they are rows.
+ */
+
+import english from "../words.en.js";
+import screens from "../../ui/words.en.js";
+import { badRequest, conflict, notFound } from "./http.js";
+import { placeholders, say } from "./say.js";
+
+export const DEFAULT_LOCALE = "en";
+
+/** A field, a file of texts: what a translation may be as long as. */
+const LONGEST = 4000;
+
+/** The screen sends a longer sheet in parts. */
+const MOST_AT_ONCE = 1000;
+
+const SOURCES = { ui: screens, api: english };
+
+/** The dictionary tables whose rows have a label, and what each is found by. */
+const LABELLED = [
+  "sys_window",
+  "sys_tab",
+  "sys_field",
+  "sys_field_group",
+  "sys_category",
+  "sys_ref_list",
+];
+
+/** Run \`UPDATE … FROM (VALUES …)\` over \`rows\`, a few hundred at a time. */
+async function inBatches(db, rows, statement) {
+  for (let at = 0; at < rows.length; at += 300) {
+    const batch = rows.slice(at, at + 300);
+    const width = batch[0].length;
+    const values = batch
+      .map((_, row) => \`(\${batch[0].map((__, cell) => \`$\${row * width + cell + 1}::text\`).join(", ")})\`)
+      .join(", ");
+    await db.query(statement(values), batch.flat());
+  }
+}
+
+/** Put the model's keys on the dictionary's rows. */
+export async function giveKeys(db, model) {
+  const dictionary = model.dictionary || {};
+  const keyed = (list, ...columns) =>
+    (list || []).filter((row) => row.i18nKey).map((row) => [row.i18nKey, ...columns.map((column) => row[column])]);
+
+  await inBatches(db, keyed(dictionary.windows, "name"), (values) =>
+    \`UPDATE sys_window t SET i18n_key = v.key FROM (VALUES \${values}) AS v(key, name) WHERE t.name = v.name\`);
+  await inBatches(db, keyed(dictionary.tables, "tableName"), (values) =>
+    \`UPDATE sys_table t SET i18n_key = v.key FROM (VALUES \${values}) AS v(key, table_name)
+      WHERE t.table_name = v.table_name\`);
+  await inBatches(db, keyed(dictionary.tabs, "tableName", "window"), (values) =>
+    \`UPDATE sys_tab t SET i18n_key = v.key
+       FROM (VALUES \${values}) AS v(key, table_name, window_name), sys_table s, sys_window w
+      WHERE s.table_name = v.table_name AND w.name = v.window_name
+        AND t.sys_table_id = s.sys_table_id AND t.sys_window_id = w.sys_window_id\`);
+  await inBatches(db, keyed(dictionary.fields, "tableName", "columnName"), (values) =>
+    \`UPDATE sys_field f SET i18n_key = v.key
+       FROM (VALUES \${values}) AS v(key, table_name, column_name), sys_table s, sys_column c
+      WHERE s.table_name = v.table_name AND c.sys_table_id = s.sys_table_id
+        AND c.column_name = v.column_name AND f.sys_column_id = c.sys_column_id\`);
+  await inBatches(db, keyed(dictionary.fieldGroups, "tableName", "name"), (values) =>
+    \`UPDATE sys_field_group g SET i18n_key = v.key
+       FROM (VALUES \${values}) AS v(key, table_name, name), sys_table s, sys_tab t
+      WHERE s.table_name = v.table_name AND t.sys_table_id = s.sys_table_id
+        AND g.sys_tab_id = t.sys_tab_id AND g.name = v.name\`);
+  await inBatches(db, keyed(model.categories, "name"), (values) =>
+    \`UPDATE sys_category t SET i18n_key = v.key FROM (VALUES \${values}) AS v(key, name) WHERE t.name = v.name\`);
+  await inBatches(
+    db,
+    (model.enums || []).flatMap((declared) =>
+      Object.entries(declared.i18nKeys || {}).map(([value, key]) => [key, declared.referenceId, value])
+    ),
+    (values) =>
+      \`UPDATE sys_ref_list t SET i18n_key = v.key FROM (VALUES \${values}) AS v(key, reference, value)
+        WHERE t.sys_reference_id = v.reference::int AND t.value = v.value\`
+  );
+}
+
+/**
+ * Write the default language's labels from the dictionary as it stands.
+ *
+ * What the dictionary has no column for comes from the model: the plural of a
+ * window's or tab's name, while the name is still the model's, and the words of
+ * a status and of Reopen.
+ */
+export async function writeDefaultLabels(db, model) {
+  const labels = model.i18n?.labels || {};
+  const rows = [];
+  for (const table of LABELLED) {
+    rows.push(...(await db.query(\`SELECT i18n_key AS key, name FROM \${table} WHERE i18n_key IS NOT NULL\`)));
+  }
+  for (const [key, entry] of Object.entries(labels)) {
+    if (/^(state|action)\\./.test(key)) rows.push({ key, name: entry.name });
+  }
+  await db.query("INSERT INTO sys_language (locale) VALUES ($1) ON CONFLICT DO NOTHING", [DEFAULT_LOCALE]);
+  await inBatches(
+    db,
+    rows.map(({ key, name }) => [key, name, labels[key]?.name === name ? (labels[key].plural ?? null) : null]),
+    (values) => \`
+      INSERT INTO sys_i18n (locale, file, key, text, plural)
+      SELECT '\${DEFAULT_LOCALE}', 'dictionary', key, text, plural FROM (VALUES \${values}) AS v(key, text, plural)
+      ON CONFLICT (locale, file, key) DO UPDATE
+        SET text = EXCLUDED.text, plural = EXCLUDED.plural, updated_at = NOW()\`
+  );
+}
+
+/** After one row of the dictionary was saved: its label follows it. */
+export async function writeDefaultLabel(db, { i18n_key: key, name }) {
+  if (!key) return;
+  await db.query(
+    \`INSERT INTO sys_i18n (locale, file, key, text) VALUES ($1, 'dictionary', $2, $3)
+       ON CONFLICT (locale, file, key) DO UPDATE SET text = EXCLUDED.text, updated_at = NOW()\`,
+    [DEFAULT_LOCALE, key, name]
+  );
+}
+
+export async function languages(db) {
+  return (await db.query("SELECT locale FROM sys_language ORDER BY locale")).map((row) => row.locale);
+}
+
+/** The language asked for, its parent, or the default. Takes a code or an Accept-Language header. */
+export function nearest(asked, locales) {
+  for (const part of String(asked ?? "").split(",").slice(0, 10)) {
+    const tag = part.split(";")[0].trim().toLowerCase();
+    if (!tag) continue;
+    const found =
+      locales.find((locale) => locale.toLowerCase() === tag) ??
+      locales.find((locale) => locale.toLowerCase() === tag.split("-")[0]);
+    if (found) return found;
+  }
+  return DEFAULT_LOCALE;
+}
+
+async function entriesOf(db, locale, file) {
+  const rows = await db.query("SELECT key, text, plural FROM sys_i18n WHERE locale = $1 AND file = $2", [
+    locale,
+    file,
+  ]);
+  return new Map(rows.map((row) => [row.key, row]));
+}
+
+const texts = (entries) => Object.fromEntries([...entries].map(([key, row]) => [key, row.text]));
+
+/** The words of the screens in one language, over English's. */
+export async function screenWords(db, asked) {
+  const locales = await languages(db);
+  const locale = nearest(asked, locales);
+  const own = locale === DEFAULT_LOCALE ? {} : texts(await entriesOf(db, locale, "ui"));
+  return { locale, defaultLocale: DEFAULT_LOCALE, locales, messages: { ...screens, ...own } };
+}
+
+/** What the API needs to say a message in the language a request asks for. Null when that is English. */
+export async function speakerFor(db, acceptLanguage) {
+  if (!acceptLanguage) return null;
+  const locale = nearest(acceptLanguage, await languages(db));
+  if (locale === DEFAULT_LOCALE) return null;
+  return {
+    locale,
+    messages: texts(await entriesOf(db, locale, "api")),
+    labels: texts(await entriesOf(db, locale, "dictionary")),
+  };
+}
+
+/**
+ * Whose a label is: the tables a reader must be able to read to be shown it.
+ * None for a category or a list value, which everybody signed in may see. A key
+ * says what a table and its columns are called.
+ */
+const audiences = new WeakMap();
+function audienceOf(model) {
+  let audience = audiences.get(model);
+  if (audience) return audience;
+  audience = new Map();
+  const add = (key, table) => {
+    if (!key) return;
+    if (!audience.has(key)) audience.set(key, []);
+    if (table) audience.get(key).push(table);
+  };
+  const dictionary = model.dictionary || {};
+  const windowKeys = new Map((dictionary.windows || []).map((window) => [window.name, window.i18nKey]));
+  for (const tab of dictionary.tabs || []) {
+    add(tab.i18nKey, tab.tableName);
+    // A line item's reader sees the name of the window it is in.
+    add(windowKeys.get(tab.window), tab.tableName);
+  }
+  for (const row of [...(dictionary.fieldGroups || []), ...(dictionary.fields || [])]) {
+    add(row.i18nKey, row.tableName);
+  }
+  for (const category of model.categories || []) add(category.i18nKey);
+  for (const declared of model.enums || []) {
+    for (const key of Object.values(declared.i18nKeys || {})) add(key);
+  }
+  for (const table of Object.keys(model.lifecycle || {})) {
+    const stem = table.replace(/^bus_/, "");
+    add(\`action.\${stem}.reopen\`, table);
+    for (const state of model.lifecycle[table].values || []) add(\`state.\${stem}.\${state}\`, table);
+  }
+  audiences.set(model, audience);
+  return audience;
+}
+
+/**
+ * The labels in one language, over the default language's, for the tables this
+ * caller may read (\`readable\` null: all of them). A key the model does not know
+ * is the administrator's alone.
+ */
+export async function labelsFor(db, model, asked, readable, isAdmin) {
+  const locales = await languages(db);
+  const locale = nearest(asked, locales);
+  const base = await entriesOf(db, DEFAULT_LOCALE, "dictionary");
+  const own = locale === DEFAULT_LOCALE ? base : await entriesOf(db, locale, "dictionary");
+  const audience = audienceOf(model);
+  const entries = {};
+  for (const [key, row] of base) {
+    const tables = audience.get(key);
+    if (!tables && !isAdmin) continue;
+    if (tables?.length && readable && !tables.some((table) => readable.has(table))) continue;
+    // A translation with no plural uses its own name, not English's plural.
+    const shown = own.get(key) ?? row;
+    entries[key] = { name: shown.text, ...(shown.plural ? { plural: shown.plural } : {}) };
+  }
+  return { locale, defaultLocale: DEFAULT_LOCALE, locales, entries };
+}
+
+// ── Translations ─────────────────────────────────────────────────────────────
+
+/** The keys a language needs for one English file: a form for each way it counts. */
+export function neededKeys(source, forms) {
+  const out = new Map();
+  for (const [key, text] of Object.entries(source)) {
+    const base = /^(.*)_(one|other)$/.exec(key);
+    if (!base || !(\`\${base[1]}_one\` in source) || !(\`\${base[1]}_other\` in source)) {
+      out.set(key, text);
+      continue;
+    }
+    if (base[2] === "one") continue;
+    for (const form of forms) out.set(\`\${base[1]}_\${form}\`, source[\`\${base[1]}_\${form}\`] ?? text);
+  }
+  return out;
+}
+
+/** Every text a language needs, with the English it is translated from. */
+async function needed(db, locale) {
+  const out = new Map();
+  const put = (entry) => out.set(\`\${entry.file}:\${entry.key}\`, entry);
+  const labels = await entriesOf(db, DEFAULT_LOCALE, "dictionary");
+  for (const [key, row] of [...labels].sort(([a], [b]) => (a < b ? -1 : 1))) {
+    put({ file: "dictionary", key, source: row.text, ...(row.plural ? { sourcePlural: row.plural } : {}) });
+  }
+  const forms = new Intl.PluralRules(locale).resolvedOptions().pluralCategories;
+  for (const [file, source] of Object.entries(SOURCES)) {
+    for (const [key, text] of neededKeys(source, forms)) put({ file, key, source: text });
+  }
+  return out;
+}
+
+const sourceText = (entry) => (entry.sourcePlural ? \`\${entry.source}\\n\${entry.sourcePlural}\` : entry.source);
+
+/** A language that is here and is not the default, spelled as it is stored. */
+async function another(db, asked) {
+  const locale = (await languages(db)).find((each) => each === asked);
+  if (!locale) throw notFound(say("i18n.noSuchLanguage", { code: asked }));
+  if (locale === DEFAULT_LOCALE) throw badRequest(say("i18n.defaultIsWritten"));
+  return locale;
+}
+
+export async function translations(db, asked) {
+  const locale = await another(db, asked);
+  const rows = await db.query("SELECT file, key, text, plural, source FROM sys_i18n WHERE locale = $1", [locale]);
+  const has = new Map(rows.map((row) => [\`\${row.file}:\${row.key}\`, row]));
+  const entries = [...(await needed(db, locale))].map(([id, entry]) => {
+    const own = has.get(id);
+    if (!own) return entry;
+    return {
+      ...entry,
+      text: own.text,
+      ...(own.plural ? { plural: own.plural } : {}),
+      ...(own.source && own.source !== sourceText(entry) ? { changed: true } : {}),
+    };
+  });
+  return { locale, entries };
+}
+
+/** What came in, or a refusal of something that is not a translation at all. */
+function writeOf(body) {
+  const { file, key, text = null, plural = null, source = null } = body ?? {};
+  const words = (value) => value === null || typeof value === "string";
+  if (!["dictionary", "ui", "api"].includes(file) || typeof key !== "string" || ![text, plural, source].every(words)) {
+    throw badRequest(say("i18n.badWrite"));
+  }
+  return { file, key, text: text?.trim() ?? "", plural: plural?.trim() ?? "", source: source?.trim() ?? "" };
+}
+
+/** Why a translation cannot be used, or null. */
+function refusalOf(entry, { text, plural }) {
+  if (Math.max(text.length, entry.sourcePlural ? plural.length : 0) > LONGEST) {
+    return say("i18n.tooLong", { limit: LONGEST });
+  }
+  if (entry.file === "dictionary") return null;
+  // A name in braces the application does not fill in would be shown as it is typed.
+  const known = placeholders(entry.source);
+  const unknown = placeholders(text).filter((name) => !known.includes(name));
+  if (!unknown.length) return null;
+  return say("i18n.unknownPlaceholder", { names: unknown.map((name) => \`{\${name}}\`).join(", ") });
+}
+
+/** Write one text of one language, or take it away. */
+export async function translate(db, asked, body) {
+  const write = writeOf(body);
+  const { file, key, text } = write;
+  const locale = await another(db, asked);
+  const entry = (await needed(db, locale)).get(\`\${file}:\${key}\`);
+  if (!entry) throw notFound(say("i18n.noSuchEntry", { key }));
+  const refusal = refusalOf(entry, write);
+  if (refusal) throw badRequest(refusal);
+  if (!text) {
+    await db.remove("sys_i18n", { locale, file, key });
+    return entry;
+  }
+  const plural = entry.sourcePlural ? write.plural : "";
+  await save(db, locale, [[file, key, text, plural || null, sourceText(entry)]]);
+  return { ...entry, text, ...(plural ? { plural } : {}) };
+}
+
+/**
+ * Write what a sheet holds. One that cannot be used is answered with its reason
+ * and does not stop the others.
+ */
+export async function translateAll(db, asked, body) {
+  const entries = body?.entries;
+  if (!Array.isArray(entries) || entries.length > MOST_AT_ONCE) {
+    throw badRequest(say("i18n.badSheet", { limit: MOST_AT_ONCE }));
+  }
+  const writes = entries.map(writeOf);
+  const locale = await another(db, asked);
+  const known = await needed(db, locale);
+  const refused = [];
+  const good = new Map();
+  const gone = [];
+  for (const write of writes) {
+    const { file, key, text } = write;
+    const entry = known.get(\`\${file}:\${key}\`);
+    const message = entry ? refusalOf(entry, write) : say("i18n.noSuchEntry", { key });
+    if (message) refused.push({ file, key, message });
+    else if (!text) gone.push({ locale, file, key });
+    else {
+      const plural = entry.sourcePlural ? write.plural : "";
+      good.set(\`\${file}:\${key}\`, [file, key, text, plural || null, write.source || sourceText(entry)]);
+    }
+  }
+  // One transaction: outside one, the browser writes its database out after every statement.
+  await db.transaction(async (tx) => {
+    for (const row of gone) await tx.remove("sys_i18n", row);
+    await save(tx, locale, [...good.values()]);
+  });
+  return { saved: good.size + gone.length, refused };
+}
+
+/** Rows of file, key, text, plural and the default text they were translated from. */
+const save = (db, locale, rows) =>
+  inBatches(
+    db,
+    rows.map((row) => [locale, ...row]),
+    (values) => \`
+      INSERT INTO sys_i18n (locale, file, key, text, plural, source)
+      SELECT * FROM (VALUES \${values}) AS v(locale, file, key, text, plural, source)
+      ON CONFLICT (locale, file, key) DO UPDATE
+        SET text = EXCLUDED.text, plural = EXCLUDED.plural, source = EXCLUDED.source, updated_at = NOW()\`
+  );
+
+/** A language's code as it is written, or null for one that is not a language. */
+function canonical(asked) {
+  try {
+    const [locale] = Intl.getCanonicalLocales(String(asked ?? "").trim());
+    if (!locale || locale.length > 35) return null;
+    const names = new Intl.DisplayNames([DEFAULT_LOCALE], { type: "language", fallback: "none" });
+    return names.of(locale) ? locale : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Start a language: it is offered at once, in English until it is translated. */
+export async function addLanguage(db, asked) {
+  const locale = canonical(asked);
+  if (!locale) throw badRequest(say("i18n.notALanguage", { code: String(asked ?? "") }));
+  const added = await db.one(
+    "INSERT INTO sys_language (locale) VALUES ($1) ON CONFLICT DO NOTHING RETURNING locale",
+    [locale]
+  );
+  if (!added) throw conflict(say("i18n.languageExists", { code: locale }));
+  return { locale };
+}
+
+/** Take away a language nobody has translated anything into. */
+export async function removeLanguage(db, asked) {
+  const locale = await another(db, asked);
+  const count = await db.count("sys_i18n", { locale });
+  if (count > 0) throw conflict(say("i18n.languageInUse", { code: locale, count }));
+  await db.remove("sys_language", { locale });
 }
 `,
   "server/lib/db.js": `/**
@@ -18283,6 +18733,7 @@ export function logicViolations(fields, record, changes, stored) {
  */
 
 import { forbidden, unauthorized } from "./http.js";
+import { say } from "./say.js";
 
 const normalize = (value) => String(value ?? "").trim().toLowerCase().replace(/[\\s-]+/g, "_");
 
@@ -18330,13 +18781,13 @@ export function readableTables(user, model) {
 }
 
 export function requireUser(user) {
-  if (!user) throw unauthorized("Sign in to continue");
+  if (!user) throw unauthorized(say("auth.signIn"));
   return user;
 }
 
 export function requireAdmin(user) {
   requireUser(user);
-  if (!user.isAdmin) throw forbidden("Administrator role required");
+  if (!user.isAdmin) throw forbidden(say("auth.administratorOnly"));
   return user;
 }
 
@@ -18357,7 +18808,11 @@ export async function checkOperationAccess(db, user, tableName, operation) {
   if (!rows.length) return;
   if (!holdsRole(user, rows.map((row) => row.role_name))) {
     throw forbidden(
-      \`Your roles do not permit \${operation} on \${tableName} (requires \${[...new Set(rows.map((r) => r.role_name))].join(" or ")})\`
+      say("auth.notPermitted", {
+        operation,
+        table: tableName,
+        roles: [...new Set(rows.map((r) => r.role_name))].join(", "),
+      })
     );
   }
 }
@@ -18380,6 +18835,7 @@ export async function checkOperationAccess(db, user, tableName, operation) {
  */
 
 import { snakeCase } from "./naming.js";
+import { say } from "./say.js";
 
 /** Handlers keyed by the verb the directive used. \`field\` is the bound column. */
 const BUILT_INS = {
@@ -18400,15 +18856,15 @@ const BUILT_INS = {
   },
   /** Refuse the write when the bound field is empty. */
   require: (record, { field, fail }) => {
-    if (field && isBlank(record[field])) fail(\`\${field} is required\`);
+    if (field && isBlank(record[field])) fail(say("bus.fieldRequired", { field }));
     return record;
   },
   validate: (record, { field, fail }) => {
-    if (field && isBlank(record[field])) fail(\`\${field} is required\`);
+    if (field && isBlank(record[field])) fail(say("bus.fieldRequired", { field }));
     return record;
   },
   enforce: (record, { field, fail }) => {
-    if (field && isBlank(record[field])) fail(\`\${field} is required\`);
+    if (field && isBlank(record[field])) fail(say("bus.fieldRequired", { field }));
     return record;
   },
   /** Everything else that only needs to be seen: notifications, indexing, emits. */
@@ -18503,27 +18959,51 @@ export async function runHooks(hooks, lifecycle, entity, record, options = {}) {
  * Node — this way each host writes an adapter once.
  */
 
+import { inLanguage, say } from "./say.js";
+
 const JSON_HEADERS = { "Content-Type": "application/json; charset=utf-8" };
 
-/** An error a handler can throw to produce a specific status. */
+/**
+ * An error a handler can throw to produce a specific status. \`message\` is text or
+ * a phrase (lib/say.js): \`error.message\` is its English, \`said\` what was given.
+ */
 export class HttpError extends Error {
   constructor(status, message, detail) {
-    super(message);
+    super(String(message));
     this.status = status;
+    this.said = message;
     this.detail = detail;
   }
 }
 
 export const badRequest = (message, detail) => new HttpError(400, message, detail);
-export const unauthorized = (message = "Unauthorized") => new HttpError(401, message);
-export const forbidden = (message = "Forbidden") => new HttpError(403, message);
-export const notFound = (message = "Not found") => new HttpError(404, message);
+export const unauthorized = (message = say("http.unauthorized")) => new HttpError(401, message);
+export const forbidden = (message = say("http.forbidden")) => new HttpError(403, message);
+export const notFound = (message = say("http.notFound")) => new HttpError(404, message);
 export const conflict = (message) => new HttpError(409, message);
 
 export function json(body, init = {}) {
-  return new Response(JSON.stringify(body ?? null), {
+  const response = new Response(JSON.stringify(body ?? null), {
     status: init.status ?? 200,
     headers: { ...JSON_HEADERS, ...(init.headers ?? {}) },
+  });
+  // A refusal keeps the phrases it was written with, so that it can be said in
+  // the caller's language on the way out (\`inWordsOf\`).
+  if (response.status >= 400) SAID.set(response, body);
+  return response;
+}
+
+const SAID = new WeakMap();
+
+/** What a refusal was made of: its body, phrases and all. */
+export const saidIn = (response) => SAID.get(response);
+
+/** The same refusal in a speaker's language. Anything else is returned as it is. */
+export function inWordsOf(speaker, response) {
+  if (!speaker || !SAID.has(response)) return response;
+  return new Response(JSON.stringify(inLanguage(SAID.get(response), speaker)), {
+    status: response.status,
+    headers: response.headers,
   });
 }
 
@@ -18567,28 +19047,32 @@ function databaseError(error, method) {
   const code = typeof error?.code === "string" ? error.code : "";
   if (!/^(23|22)/.test(code)) return null;
   const columns = columnsFromDetail(error.detail);
-  const where = columns ? \` (\${columns})\` : "";
+  const saying = (status, key) =>
+    new HttpError(status, columns ? say(\`\${key}In\`, { columns }) : say(key));
   switch (code) {
     case "23505":
-      return new HttpError(409, \`A record with the same value\${where} already exists.\`);
+      return saying(409, "database.duplicate");
     case "23503":
       return method === "DELETE"
-        ? new HttpError(409, "This record is still referenced by other records.")
-        : new HttpError(400, \`A referenced record\${where} does not exist.\`);
-    case "23502": {
-      const field = error.column ? \` (\${String(error.column).replace(/_/g, " ")})\` : where;
-      return new HttpError(400, \`A required field\${field} was missing.\`);
-    }
+        ? new HttpError(409, say("database.stillReferenced"))
+        : saying(400, "database.noSuchReference");
+    case "23502":
+      return error.column
+        ? new HttpError(
+            400,
+            say("database.requiredIn", { columns: String(error.column).replace(/_/g, " ") })
+          )
+        : saying(400, "database.required");
     case "23514":
-      return new HttpError(400, \`A value\${where} failed a database constraint.\`);
+      return saying(400, "database.constraint");
     case "23P01":
-      return new HttpError(409, \`A record with an overlapping value\${where} already exists.\`);
+      return saying(409, "database.overlap");
     case "22001":
-      return new HttpError(400, "A value was too long for its column.");
+      return new HttpError(400, say("database.tooLong"));
     case "22P02":
     case "22007":
     case "22008":
-      return new HttpError(400, "A value was not valid for its column type.");
+      return new HttpError(400, say("database.wrongType"));
     default:
       return null;
   }
@@ -18602,7 +19086,7 @@ export function errorResponse(error, method) {
   const status = error instanceof HttpError ? error.status : 500;
   const body = {
     statusCode: status,
-    message: error?.message ?? "Internal error",
+    message: error?.said ?? error?.message ?? say("http.internal"),
     error: status === 500 ? "Internal Server Error" : undefined,
   };
   if (error?.detail !== undefined) body.detail = error.detail;
@@ -18617,7 +19101,7 @@ export async function readJson(request) {
   try {
     return JSON.parse(raw);
   } catch {
-    throw badRequest("Request body is not valid JSON");
+    throw badRequest(say("http.notJson"));
   }
 }
 `,
@@ -19141,6 +19625,7 @@ export async function logReportActivity(db, entry) {
  */
 
 import { errorResponse, notFound } from "./http.js";
+import { say } from "./say.js";
 
 /**
  * A handler that runs a sub-router's middleware first.
@@ -19267,7 +19752,7 @@ export class Router {
       }
 
       const matched = this.match(request.method, url.pathname);
-      if (!matched) throw notFound(\`No route for \${request.method} \${url.pathname}\`);
+      if (!matched) throw notFound(say("http.noRoute", { method: request.method, path: url.pathname }));
 
       ctx.params = matched.params;
       const result = await matched.route.handler(request, ctx);
@@ -19786,6 +20271,87 @@ export async function evaluateRules(rules, record, options = {}) {
 }
 `,
   "server/lib/sagas.js": "/**\n * The background workflows — a saga's steps, run after the write that started\n * them.\n *\n * A `kind: saga` workflow is a list of steps (`%%step`) compiled into\n * `model.sagas` and seeded into `sys_workflow_definitions`. A rule starts one\n * with a `trigger-workflow` action naming it; a saga declared `trigger:\n * automatic` runs on every write its `operation` names. Until this file, the\n * browser application stored the sagas and never ran one: the rule matched,\n * its row went into `_notifications`, and the step that should have moved an\n * invoice to `paid` did nothing.\n *\n * This is also the only writer of a state field. A person's request may not\n * change one (`bus.routes.js` refuses it); a saga's UpdateEntity step writes it\n * here, directly, the way the NestJS executor writes through Kysely without\n * passing its own access guard. Row targeting follows that executor exactly:\n *\n *   no entity                the triggering record\n *   entity + targetSource    the row whose id is that context value (a column of\n *                            the triggering record, or what an earlier step\n *                            published)\n *   entity + targetField     the rows whose targetField equals the triggering\n *                            record's id — children pointing back at it\n *\n * Steps it does not run here (Decision, REST, Agent, Formula beyond a copy) are\n * recorded as skipped in the run's detail rather than failing it.\n */\n\nimport { ident } from \"./db.js\";\nimport { evaluateRules } from \"./rules.js\";\nimport { stateFieldFor } from \"./workflows.js\";\nimport { lifecycleOf } from \"./lifecycle.js\";\n\n/**\n * How many state moves one write may set off. A saga that writes a state runs\n * the entity's rules again (below), and a model whose rules move a record back\n * and forth would otherwise never stop.\n */\nconst MAX_STATE_WRITE_DEPTH = 8;\n\n/** Find a saga definition by name: the table first, the model as a fallback. */\nasync function sagaNamed(db, model, name) {\n  try {\n    const row = await db.one(\n      \"SELECT definition FROM sys_workflow_definitions WHERE name = $1 AND kind = 'saga' AND is_active = true\",\n      [name]\n    );\n    if (row?.definition) {\n      return typeof row.definition === \"string\" ? JSON.parse(row.definition) : row.definition;\n    }\n  } catch {\n    /* fall through to the model */\n  }\n  return (model.sagas || []).find((saga) => saga.name === name) ?? null;\n}\n\nfunction entityNamed(model, name) {\n  const wanted = String(name ?? \"\").trim().toLowerCase().replace(/^bus_/, \"\");\n  return (\n    model.entities.find(\n      (entity) =>\n        entity.name.toLowerCase() === wanted ||\n        entity.tableName === `bus_${wanted}` ||\n        entity.tableName === wanted\n    ) ?? null\n  );\n}\n\n/** A literal step value as the column will hold it. */\nfunction literal(raw) {\n  const value = String(raw ?? \"\").trim();\n  if (value === \"true\") return true;\n  if (value === \"false\") return false;\n  if (value === \"null\") return null;\n  return value;\n}\n\nasync function updateEntity(db, model, triggering, record, step, context) {\n  const props = step.props || {};\n  const target = props.entity ? entityNamed(model, props.entity) : triggering;\n  const field = String(props.field ?? \"\").trim();\n  if (!target || !field) return { step: step.nodeId, skipped: \"no entity or field\" };\n\n  const value =\n    props.source && context[props.source.trim()] !== undefined\n      ? context[props.source.trim()]\n      : literal(props.value);\n\n  const targetSource = props.targetSource?.trim();\n  const targetField = props.targetField?.trim() || \"id\";\n  let column = \"id\";\n  let match;\n  if (targetSource) {\n    match = context[targetSource];\n  } else if (target === triggering) {\n    match = record.id;\n  } else if (targetField !== \"id\") {\n    column = targetField;\n    match = record.id;\n  }\n  if (match === undefined || match === null) {\n    return { step: step.nodeId, skipped: \"no row to update\" };\n  }\n\n  // A saga writing a record's status makes a move like anyone else: only along\n  // an edge the diagram drew, from where the record is (lib/lifecycle.js), and\n  // it stamps `<state>_at` as a button press does. Roles are not asked.\n  const lifecycle = lifecycleOf(model, target.tableName);\n  if (lifecycle?.hasMachine && lifecycle.column === field) {\n    const from = lifecycle.edges.filter((edge) => edge.to === String(value)).map((edge) => edge.from);\n    if (from.length === 0) {\n      return { step: step.nodeId, skipped: `no drawn edge reaches \"${String(value)}\"` };\n    }\n    const stamp = `${String(value).toLowerCase()}_at`;\n    const stamps = target.attributes.some((attribute) => attribute.columnName === stamp);\n    const rows = await db.query(\n      `UPDATE ${ident(target.tableName)}\n          SET ${ident(field)} = $1, updated_at = NOW(), version = COALESCE(version, 0) + 1\n              ${stamps ? `, ${ident(stamp)} = NOW()` : \"\"}\n        WHERE ${ident(column)} = $2 AND deleted_at IS NULL AND ${ident(field)} = ANY($3)\n        RETURNING id`,\n      [value, match, from]\n    );\n    return { step: step.nodeId, entity: target.name, field, value, rows: rows.length, ids: rows.map((row) => row.id) };\n  }\n\n  const rows = await db.query(\n    `UPDATE ${ident(target.tableName)}\n        SET ${ident(field)} = $1, updated_at = NOW(), version = COALESCE(version, 0) + 1\n      WHERE ${ident(column)} = $2 AND deleted_at IS NULL\n      RETURNING id`,\n    [value, match]\n  );\n  return {\n    step: step.nodeId,\n    entity: target.name,\n    field,\n    value,\n    rows: rows.length,\n    ids: rows.map((row) => row.id),\n  };\n}\n\nasync function createEntity(db, model, step, context) {\n  const props = step.props || {};\n  const target = entityNamed(model, props.entity);\n  if (!target) return { step: step.nodeId, skipped: \"unknown entity\" };\n  let fields = {};\n  try {\n    fields = props.fields ? JSON.parse(props.fields) : {};\n  } catch {\n    return { step: step.nodeId, skipped: \"fields is not JSON\" };\n  }\n  const values = {};\n  for (const [column, source] of Object.entries(fields)) {\n    values[column] =\n      typeof source === \"string\" && context[source] !== undefined ? context[source] : source;\n  }\n  // A record a workflow creates starts in its machine's initial state, as one\n  // a person creates does, unless the step names the state itself.\n  const state = await stateFieldFor(db, model, target);\n  if (state?.initial && (values[state.field] === undefined || values[state.field] === null)) {\n    values[state.field] = state.initial;\n  }\n  const created = await db.insert(target.tableName, values);\n  if (props.as) context[props.as.trim()] = created?.id;\n  return { step: step.nodeId, entity: target.name, created: created?.id ?? null };\n}\n\nasync function deleteEntity(db, model, triggering, record, step, context) {\n  const props = step.props || {};\n  const target = props.entity ? entityNamed(model, props.entity) : triggering;\n  if (!target) return { step: step.nodeId, skipped: \"unknown entity\" };\n  const targetSource = props.targetSource?.trim();\n  const targetField = props.targetField?.trim() || \"id\";\n  const column = targetSource ? \"id\" : target === triggering ? \"id\" : targetField;\n  const match = targetSource ? context[targetSource] : record.id;\n  if (match === undefined || match === null) return { step: step.nodeId, skipped: \"no row\" };\n  const rows = await db.query(\n    `UPDATE ${ident(target.tableName)} SET deleted_at = NOW()\n      WHERE ${ident(column)} = $1 AND deleted_at IS NULL RETURNING id`,\n    [match]\n  );\n  return { step: step.nodeId, entity: target.name, deleted: rows.length };\n}\n\n/**\n * A saga that failed while its caller owns the transaction. The caller rolls\n * back — the run row dies with it — so it carries the workflow and the reason to\n * put the failure back afterwards (`recordFailedSaga`) and to tell the person.\n */\nexport class SagaFailure extends Error {\n  constructor(workflow, reason, steps, operation) {\n    super(`Workflow \"${workflow}\" failed: ${reason}`);\n    this.name = \"SagaFailure\";\n    this.workflow = workflow;\n    this.reason = reason;\n    this.steps = steps;\n    this.operation = operation;\n  }\n}\n\n/**\n * Put a failed run back after the transaction that held it rolled back, on the\n * caller's own connection. Never throws: Run History is a record of the failure,\n * not part of it.\n */\nexport async function recordFailedSaga(db, entity, record, failure, user) {\n  try {\n    await db.insert(\"sys_workflow_runs\", {\n      workflow_name: failure.workflow,\n      entity_name: entity.name,\n      record_id: record.id,\n      trigger: \"saga\",\n      status: \"failed\",\n      detail: JSON.stringify({ operation: failure.operation ?? null, steps: failure.steps ?? [], error: failure.reason }),\n      created_by: user?.id ?? null,\n    });\n  } catch {\n    /* the move is already refused; a missing history row must not hide that */\n  }\n}\n\n/** Run one saga against the record that started it. */\nexport async function runSaga(db, model, entity, record, saga, user, options = {}) {\n  const context = { ...record };\n  const results = [];\n  let status = \"completed\";\n  for (const step of saga.steps || []) {\n    try {\n      if (step.type === \"UpdateEntity\") {\n        results.push(await updateEntity(db, model, entity, record, step, context));\n      } else if (step.type === \"CreateEntity\") {\n        results.push(await createEntity(db, model, step, context));\n      } else if (step.type === \"DeleteEntity\") {\n        results.push(await deleteEntity(db, model, entity, record, step, context));\n      } else {\n        results.push({ step: step.nodeId, skipped: `${step.type} is not run in the browser` });\n      }\n    } catch (error) {\n      results.push({ step: step.nodeId, error: error.message });\n      status = \"failed\";\n      // The caller owns a transaction: let it roll back rather than record a\n      // half-applied run that the rollback would take with it anyway.\n      if (options.throwOnError) {\n        throw new SagaFailure(saga.name, error.message, results, options.operation);\n      }\n      break;\n    }\n  }\n\n  await db.insert(\"sys_workflow_runs\", {\n    workflow_name: saga.name,\n    entity_name: entity.name,\n    record_id: record.id,\n    trigger: \"saga\",\n    status,\n    detail: JSON.stringify({ steps: results }),\n    created_by: user?.id ?? null,\n  });\n  return { saga: saga.name, status, steps: results };\n}\n\n/**\n * Every saga a write starts: those its rules named with `trigger-workflow`,\n * and those declared `trigger: automatic` for this operation. Run after the\n * write, against the record as stored — as the NestJS stack does.\n *\n * A saga that writes an entity's state field is itself a write that rules may\n * be keyed on (`status == \"paid\" and …`), and a person's request is no longer\n * how a state changes, so nothing else would evaluate them. After such a step\n * the moved rows are re-read and their UPDATE rules run again; only the sagas\n * those rules start are run, as `followStateWrites` does in the NestJS rules\n * service, to a depth of MAX_STATE_WRITE_DEPTH.\n *\n * `options` is for a button press, which is a write the person's request does\n * not make but a move does:\n *\n *   bound          the operations a move runs workflows under, in order —\n *                  `TRANSITION:<EVENT>` and `ENTER:<STATE>`. A saga declared\n *                  `status: <state>` is stored as `ENTER:<STATE>`, so a plain\n *                  save (UPDATE) never selects it.\n *   skipAutomatic  the form was saved a moment ago by the same press, and the\n *                  record's update sagas ran with that save.\n *   throwOnError   the caller owns a transaction: a failing saga throws\n *                  (SagaFailure) so it rolls back, instead of being recorded.\n */\nexport async function runTriggeredSagas(\n  db, model, entity, record, operation, notifications, user, depth = 0, options = {}\n) {\n  const names = new Map();\n  const add = (name, boundTo) => {\n    if (!names.has(name)) names.set(name, boundTo);\n  };\n  const automatic = () => {\n    if (depth !== 0 || options.skipAutomatic) return;\n    for (const saga of model.sagas || []) {\n      if (saga.entity !== entity.name || saga.trigger !== \"automatic\") continue;\n      if (saga.operation === \"ALL\" || saga.operation === operation) add(saga.name);\n    }\n  };\n  const bound = () => {\n    if (depth !== 0) return;\n    for (const wanted of options.bound || []) {\n      for (const saga of model.sagas || []) {\n        if (saga.entity !== entity.name || saga.trigger !== \"automatic\") continue;\n        if (String(saga.operation).toUpperCase() === wanted) add(saga.name, wanted);\n      }\n    }\n  };\n  const notified = () => {\n    for (const item of notifications || []) {\n      const action = String(item.action || \"\").toLowerCase();\n      const name = item.workflowName || item.workflow;\n      if (action.startsWith(\"trigger\") && name) add(String(name));\n    }\n  };\n  // A move runs the record's update sagas, then those bound to it, then the ones\n  // its rules start — the order the NestJS stack keeps. A write keeps its own.\n  if (options.bound) {\n    automatic();\n    bound();\n    notified();\n  } else {\n    notified();\n    automatic();\n  }\n\n  const runs = [];\n  for (const [name, boundTo] of names) {\n    const saga = await sagaNamed(db, model, name);\n    if (!saga) continue;\n    const run = await runSaga(db, model, entity, record, saga, user, {\n      throwOnError: options.throwOnError,\n      operation: boundTo ?? operation,\n    });\n    runs.push(run);\n    runs.push(...(await followStateWrites(db, model, run, user, depth, options)));\n  }\n  return runs;\n}\n\nasync function followStateWrites(db, model, run, user, depth, options = {}) {\n  if (depth >= MAX_STATE_WRITE_DEPTH) return [];\n  const runs = [];\n  for (const result of run.steps) {\n    if (!result.ids?.length) continue;\n    const target = entityNamed(model, result.entity);\n    if (!target) continue;\n    const state = await stateFieldFor(db, model, target);\n    if (!state || state.field !== result.field) continue;\n    const rules = await db.query(\n      `SELECT name, jdm_content FROM sys_rule_definitions\n        WHERE entity_name = $1 AND operation IN ('UPDATE', 'ALL') AND is_active = true\n        ORDER BY priority ASC`,\n      [target.name]\n    );\n    for (const id of result.ids) {\n      const row = await db.one(\n        `SELECT * FROM ${ident(target.tableName)} WHERE id = $1 AND deleted_at IS NULL`,\n        [id]\n      );\n      if (!row) continue;\n      const outcome = await evaluateRules(rules, row, {\n        columns: target.attributes.map((attribute) => attribute.columnName),\n      });\n      runs.push(\n        ...(await runTriggeredSagas(\n          db, model, target, row, \"UPDATE\", outcome.notifications, user, depth + 1,\n          { throwOnError: options.throwOnError }\n        ))\n      );\n    }\n  }\n  return runs;\n}\n",
+  "server/lib/say.js": `/**
+ * What the API says to a person: a key of \`server/words.en.js\` and its values.
+ *
+ * A phrase is English wherever it is turned into text — an error's message, a
+ * log, a row of the audit trail — and \`inLanguage\` turns a whole answer into the
+ * language its request asked for, once, on the way out (server/index.js). So a
+ * route says what happened and never has to know who is reading.
+ *
+ * A value may be another phrase, or a \`label\`: what a field or window is called.
+ */
+
+import english from "../words.en.js";
+
+const NO_WORDS = { locale: "en", messages: {}, labels: {} };
+
+class Phrase {
+  constructor(key, values) {
+    this.key = key;
+    this.values = values;
+  }
+
+  in(speaker) {
+    const { count } = this.values;
+    const find = (words, locale) =>
+      (typeof count === "number"
+        ? (words[\`\${this.key}_\${new Intl.PluralRules(locale).select(count)}\`] ?? words[\`\${this.key}_other\`])
+        : undefined) ?? words[this.key];
+    const text = find(speaker.messages, speaker.locale) ?? find(english, "en") ?? this.key;
+    return text.replace(/\\{(\\w+)\\}/g, (whole, name) =>
+      name in this.values ? String(inLanguage(this.values[name], speaker) ?? "") : whole
+    );
+  }
+
+  toString() {
+    return this.in(NO_WORDS);
+  }
+
+  toJSON() {
+    return this.toString();
+  }
+}
+
+class Label {
+  constructor(key, name) {
+    this.key = key;
+    this.name = name;
+  }
+
+  in(speaker) {
+    return speaker.labels[this.key] ?? this.name;
+  }
+
+  toString() {
+    return String(this.name);
+  }
+
+  toJSON() {
+    return this.toString();
+  }
+}
+
+export const say = (key, values = {}) => new Phrase(key, values);
+
+/** What a row of the dictionary is called, by its key, else by the name given. */
+export const label = (key, name) => new Label(key, name);
+
+/** \`value\` with every phrase and label in it said in the speaker's language. */
+export function inLanguage(value, speaker) {
+  if (value instanceof Phrase || value instanceof Label) return value.in(speaker);
+  if (Array.isArray(value)) return value.map((item) => inLanguage(item, speaker));
+  if (value && typeof value === "object" && Object.getPrototypeOf(value) === Object.prototype) {
+    return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, inLanguage(item, speaker)]));
+  }
+  return value;
+}
+
+/** The names in braces a text has: \`{count} rows\` → \`count\`. */
+export function placeholders(text) {
+  return [...new Set([...text.matchAll(/\\{(\\w+)\\}/g)].map((match) => match[1]))];
+}
+`,
   "server/lib/workflows.js": `/**
  * Where a workflow is read from — the table, not the model.
  *
@@ -19938,6 +20504,7 @@ export const STATE_FIELD_REFUSAL_CODE = "STATE_FIELD_SYSTEM_MANAGED";
  */
 
 import { hashPassword } from "./lib/auth.js";
+import { giveKeys, writeDefaultLabels } from "./lib/catalogue.js";
 
 /**
  * What the seed has already written, and why it is a number rather than a flag.
@@ -19948,11 +20515,12 @@ import { hashPassword } from "./lib/auth.js";
  * and a reader reopening a tab whose database was written by version 1 would
  * otherwise get a reporting sign-in screen listing no accounts at all, on a
  * database where the tables exist (the schema is \`CREATE TABLE IF NOT EXISTS\`)
- * and nothing ever filled them.
+ * and nothing ever filled them. Version 3 gave the dictionary its label keys and
+ * wrote the labels.
  *
  * Bump it whenever a seed stage is added or its rows change shape.
  */
-const SCHEMA_VERSION = 2;
+const SCHEMA_VERSION = 3;
 
 /**
  * Seeding, as a fraction of itself.
@@ -20057,6 +20625,9 @@ export async function migrate(db, model, readAsset, log = () => {}) {
     await seedReferences(tx, model, tick);
     await seedCategories(tx, model, tick);
     await seedDictionary(tx, model, tick);
+    // After every row is there: the labels are written from what the rows say.
+    await giveKeys(tx, model);
+    await writeDefaultLabels(tx, model);
     await seedRoles(tx, model, tick);
     await seedAdmin(tx, model, log);
     await seedRoleUsers(tx, model, log, tick);
@@ -20110,7 +20681,10 @@ async function seedReferences(db, model, tick = () => {}) {
         sys_reference_id: declared.referenceId,
         value,
         // \`%%enum Name: value=Label\` names it; otherwise the value, titleized.
-        name: (declared.labels && declared.labels[value]) || titleize(value),
+        name:
+          (declared.labels && declared.labels[value]) ||
+          model.i18n?.labels?.[declared.i18nKeys?.[value]]?.name ||
+          titleize(value),
         seq_no: (sequence += 10),
       });
     }
@@ -20687,6 +21261,7 @@ async function seedReporting(db, model, log, tick = () => {}) {
 import { Router } from "../lib/router.js";
 import { badRequest, json, readJson } from "../lib/http.js";
 import { requireAdmin, checkOperationAccess } from "../lib/guards.js";
+import { say } from "../lib/say.js";
 
 export async function recordAudit(db, entry) {
   try {
@@ -20828,8 +21403,8 @@ export function auditRoutes() {
 
     const body = await readJson(request);
     const note = String(body.note ?? "").trim();
-    if (!note) throw badRequest("A note needs some text.");
-    if (note.length > 4000) throw badRequest("A note is at most 4000 characters.");
+    if (!note) throw badRequest(say("notes.empty"));
+    if (note.length > 4000) throw badRequest(say("notes.tooLong", { limit: 4000 }));
 
     const created = await db.insert("sys_note", {
       table_name: params.table,
@@ -20882,6 +21457,7 @@ import {
   verifyPassword,
 } from "../lib/auth.js";
 import { requireUser } from "../lib/guards.js";
+import { say } from "../lib/say.js";
 import { recordAudit } from "./audit.routes.js";
 
 export function authRoutes(model) {
@@ -20906,7 +21482,7 @@ export function authRoutes(model) {
         success: false,
         error: "Invalid email or password",
       });
-      throw unauthorized("Invalid email or password");
+      throw unauthorized(say("auth.wrongPassword"));
     }
 
     const token = await createSession(db, user.sys_user_id, request.headers.get("user-agent"));
@@ -20965,10 +21541,10 @@ export function authRoutes(model) {
     const body = await readJson(request);
     const row = await db.one("SELECT password_hash FROM sys_user WHERE sys_user_id = $1", [user.id]);
     if (!(await verifyPassword(String(body.currentPassword ?? ""), row.password_hash))) {
-      throw unauthorized("Current password is incorrect");
+      throw unauthorized(say("auth.currentPasswordWrong"));
     }
     const next = String(body.newPassword ?? "");
-    if (next.length < 4) throw unauthorized("New password is too short");
+    if (next.length < 4) throw unauthorized(say("auth.newPasswordTooShort"));
     await db.update("sys_user", { password_hash: await hashPassword(next) }, { sys_user_id: user.id });
     await recordAudit(db, { action: "AUTH_PASSWORD_CHANGE", entityType: "auth", user });
     return json({ success: true });
@@ -21047,7 +21623,8 @@ export function authRoutes(model) {
  */
 
 import { Router } from "../lib/router.js";
-import { badRequest, errorResponse, json, notFound, readJson } from "../lib/http.js";
+import { badRequest, errorResponse, json, notFound, readJson, saidIn } from "../lib/http.js";
+import { label, say } from "../lib/say.js";
 import { ident } from "../lib/db.js";
 import { checkOperationAccess, requireUser } from "../lib/guards.js";
 import { parseRollup, readsRollup } from "../lib/field-compute.js";
@@ -21097,7 +21674,7 @@ export function resolveEntity(model, segment) {
 
 function entityOr404(model, segment) {
   const entity = resolveEntity(model, segment);
-  if (!entity) throw notFound(\`No entity "\${segment}" in this model\`);
+  if (!entity) throw notFound(say("model.noSuchEntity", { name: segment }));
   return storedView(entity);
 }
 
@@ -21128,7 +21705,7 @@ function storedView(entity) {
 function refuseComputed(entity, column) {
   if (!entity.computedColumns?.includes(column)) return;
   throw badRequest(
-    \`\${column} is a computed field: drawn on the screen, never stored, so a list cannot be filtered or sorted by it.\`,
+    say("bus.computedField", { column }),
     { code: "COMPUTED_FIELD_NOT_QUERYABLE", columns: [column] }
   );
 }
@@ -21168,6 +21745,17 @@ function resolveRollup(model, entity, expression) {
   };
 }
 
+/** The label key of every value a column may hold, or null for a column with no list. */
+function valueKeys(model, entity, column, isState) {
+  if (isState) {
+    const values = lifecycleOf(model, entity.tableName)?.values ?? [];
+    return Object.fromEntries(values.map((value) => [value, stateKeyOf(entity, value)]));
+  }
+  if (!(column.sys_reference_id >= 1000)) return null;
+  const declared = (model?.enums ?? []).find((item) => item.referenceId === column.sys_reference_id);
+  return declared?.i18nKeys ?? null;
+}
+
 /** Metadata for one entity, assembled from the dictionary rows. */
 async function entityMetadata(db, entity, model) {
   /* The state field is system-managed (lib/workflows.js stateFieldFor): never
@@ -21175,12 +21763,12 @@ async function entityMetadata(db, entity, model) {
      say — an administrator's toggle can neither make it editable nor hide it. */
   const state = model ? await stateFieldFor(db, model, entity) : null;
   const table = await db.one("SELECT * FROM sys_table WHERE table_name = $1", [entity.tableName]);
-  if (!table) throw notFound(\`\${entity.tableName} is not in the dictionary\`);
+  if (!table) throw notFound(say("bus.notInDictionary", { table: entity.tableName }));
 
   const columns = await db.query(
     \`SELECT c.sys_column_id, c.column_name, c.sys_reference_id, c.field_length, c.default_value,
             c.ref_table_name, c.is_key, c.is_identifier, c.is_selection_column, c.is_parent,
-            f.sys_field_id, f.name, COALESCE(f.description, c.description) AS description,
+            f.sys_field_id, f.name, f.i18n_key, COALESCE(f.description, c.description) AS description,
             f.is_displayed, f.is_displayed_grid,
             f.is_read_only, f.is_mandatory, f.is_updateable, f.is_insertable,
             f.seq_no, f.seq_no_grid, f.field_type, f.sys_field_group_id,
@@ -21189,7 +21777,7 @@ async function entityMetadata(db, entity, model) {
             COALESCE(f.read_only_logic, c.read_only_logic) AS read_only_logic,
             COALESCE(f.mandatory_logic, c.mandatory_logic) AS mandatory_logic,
             c.computed_kind, c.computed_expression,
-            g.name AS group_name, g.description AS group_description,
+            g.name AS group_name, g.i18n_key AS group_i18n_key, g.description AS group_description,
             g.columns AS group_columns, g.is_collapsed_by_default AS group_collapsed,
             g.seq_no AS group_seq_no
        FROM sys_column c
@@ -21203,7 +21791,7 @@ async function entityMetadata(db, entity, model) {
   );
 
   const window = table.sys_window_id
-    ? await db.one("SELECT sys_window_id, name FROM sys_window WHERE sys_window_id = $1", [
+    ? await db.one("SELECT sys_window_id, name, i18n_key FROM sys_window WHERE sys_window_id = $1", [
         table.sys_window_id,
       ])
     : null;
@@ -21213,6 +21801,7 @@ async function entityMetadata(db, entity, model) {
       sys_table_id: table.sys_table_id,
       table_name: table.table_name,
       name: table.name,
+      i18n_key: table.i18n_key,
       description: table.description,
       state_field: state?.field ?? null,
     },
@@ -21226,6 +21815,9 @@ async function entityMetadata(db, entity, model) {
       return {
       sys_field_id: column.sys_field_id,
       name: column.name || column.column_name,
+      i18n_key: column.i18n_key ?? null,
+      /* What each of the list's values, or each status, is called. */
+      value_keys: valueKeys(model, entity, column, isState),
       column_name: column.column_name,
       /* \`%%field <E>.<c> help:\` — sys_field carries it per screen and
          sys_column per model, so the field's own text wins and the column's is
@@ -21256,6 +21848,7 @@ async function entityMetadata(db, entity, model) {
       /* \`%%section\`: the heading, the sentence under it, the grid it draws
          (2 columns), and whether this field spans a row of its own. */
       group_name: column.group_name,
+      group_i18n_key: column.group_i18n_key ?? null,
       group_description: column.group_description ?? null,
       group_columns: column.group_columns ?? null,
       group_collapsed: column.group_collapsed ?? false,
@@ -21275,7 +21868,7 @@ async function entityMetadata(db, entity, model) {
         computedKind === "rollup" ? resolveRollup(model, entity, column.computed_expression) : null,
       };
     }),
-    window: window ? { sys_window_id: window.sys_window_id, name: window.name } : undefined,
+    window: window ? { sys_window_id: window.sys_window_id, name: window.name, i18n_key: window.i18n_key } : undefined,
   };
   /* A formula that reads a rollup needs the record's child rows, which a list
      does not load: on the form only, like the rollup itself. */
@@ -21383,17 +21976,24 @@ function validate(entity, values, mode) {
     const present = Object.prototype.hasOwnProperty.call(values, attribute.columnName);
     const value = values[attribute.columnName];
     if (attribute.required && (mode === "create" ? !present || isBlank(value) : present && isBlank(value))) {
-      errors.push(\`\${attribute.displayName || attribute.columnName} is required\`);
+      errors.push(say("bus.fieldRequired", { field: called(attribute) }));
     }
     if (present && attribute.maxLength && typeof value === "string" && value.length > attribute.maxLength) {
-      errors.push(\`\${attribute.displayName} must be \${attribute.maxLength} characters or fewer\`);
+      errors.push(say("bus.fieldTooLong", { field: called(attribute), limit: attribute.maxLength }));
     }
     if (present && !isBlank(value) && (attribute.type === "integer" || attribute.type === "decimal")) {
-      if (Number.isNaN(Number(value))) errors.push(\`\${attribute.displayName} must be a number\`);
+      if (Number.isNaN(Number(value))) errors.push(say("bus.fieldNotANumber", { field: called(attribute) }));
     }
   }
-  if (errors.length) throw badRequest("Validation failed", errors);
+  if (errors.length) throw badRequest(say("common.validationFailed"), errors);
 }
+
+/** A field, by its label. */
+const called = (attribute) =>
+  label(attribute.i18nKey, attribute.displayName || attribute.columnName);
+
+/** One of an entity's records, by its window's or tab's label. */
+export const nameOf = (entity) => label(entity.i18nKey, entity.displayName || entity.name);
 
 const isBlank = (value) => value == null || String(value).trim() === "";
 
@@ -21414,8 +22014,21 @@ async function enforceFieldLogic(db, entity, model, record, changes, stored) {
     (column) => column.mandatory_logic || column.read_only_logic
   );
   if (!fields.length) return;
-  const errors = logicViolations(fields, record, changes, stored);
-  if (errors.length) throw badRequest("Validation failed", errors);
+  const errors = logicViolations(fields, record, changes, stored).map((reason) =>
+    fieldLogicPhrase(reason, fields)
+  );
+  if (errors.length) throw badRequest(say("common.validationFailed"), errors);
+}
+
+/** lib/field-logic.js, a twin of the other stack's, answers in English: "X is required when L". */
+function fieldLogicPhrase(reason, fields) {
+  const [, name, kind, logic] = /^(.*?) is (required|read-only) when ([\\s\\S]*)$/.exec(reason) ?? [];
+  if (!kind) return reason;
+  const field = fields.find((item) => (item.name || item.column_name) === name);
+  return say(kind === "required" ? "bus.requiredWhen" : "bus.readOnlyWhen", {
+    field: label(field?.i18n_key, name),
+    logic,
+  });
 }
 
 /**
@@ -21451,7 +22064,7 @@ async function rulesFor(db, entity, operation) {
 function parseIfMatch(header) {
   if (header == null || header.trim() === "" || header.trim() === "*") return undefined;
   const match = /^(?:W\\/)?"?v?(\\d+)"?$/i.exec(header.trim());
-  if (!match) throw badRequest(\`If-Match must name a record version, such as "3"; got \${header}\`);
+  if (!match) throw badRequest(say("bus.badIfMatch", { header }));
   return Number(match[1]);
 }
 
@@ -21473,7 +22086,7 @@ function versionConflict(entity, id, expectedVersion, currentVersion) {
     {
       statusCode: 409,
       error: "Conflict",
-      message: "This record was changed by someone else after you opened it.",
+      message: say("bus.changedByAnother"),
       details: { code: "VERSION_CONFLICT", entity: entity.name, id, expectedVersion, currentVersion },
     },
     { status: 409 }
@@ -21595,7 +22208,7 @@ export function busRoutes(model) {
       \`SELECT * FROM \${ident(entity.tableName)} WHERE id = $1 AND deleted_at IS NULL\`,
       [params.id]
     );
-    if (!row) throw notFound(\`No \${entity.name} with id \${params.id}\`);
+    if (!row) throw notFound(say("bus.noSuchRecord", { entity: nameOf(entity), id: params.id }));
     return json(row, { headers: etagHeader(row) });
   });
 
@@ -21617,7 +22230,7 @@ export function busRoutes(model) {
     }
 
     const before = await runHooks(model.hooks, "beforeCreate", entity.name, values);
-    if (before.failures.length) throw badRequest("A lifecycle hook refused the write", before.failures);
+    if (before.failures.length) throw badRequest(say("bus.hookRefusedWrite"), before.failures);
     values = before.record;
 
     validate(entity, values, "create");
@@ -21628,7 +22241,7 @@ export function busRoutes(model) {
     });
     if (outcome.violations.length) {
       return json(
-        { statusCode: 422, message: "A business rule refused this record", violations: outcome.violations },
+        { statusCode: 422, message: say("bus.ruleRefusedRecord"), violations: outcome.violations },
         { status: 422 }
       );
     }
@@ -21669,7 +22282,7 @@ export function busRoutes(model) {
       \`SELECT * FROM \${ident(entity.tableName)} WHERE id = $1 AND deleted_at IS NULL\`,
       [params.id]
     );
-    if (!current) throw notFound(\`No \${entity.name} with id \${params.id}\`);
+    if (!current) throw notFound(say("bus.noSuchRecord", { entity: nameOf(entity), id: params.id }));
 
     // Optimistic locking, as the NestJS stack does it: the form sends the
     // version it opened the record at, and a save against a version someone
@@ -21697,9 +22310,7 @@ export function busRoutes(model) {
         return json(
           {
             statusCode: 403,
-            message:
-              \`"\${state.field}" is changed only by the record's moves, never through a form. \` +
-              "Use one of the record's action buttons (POST …/transition).",
+            message: say("bus.stateIsNotTyped", { field: state.field }),
             details: {
               code: STATE_FIELD_REFUSAL_CODE,
               entity: entity.tableName,
@@ -21713,7 +22324,7 @@ export function busRoutes(model) {
     }
 
     const before = await runHooks(model.hooks, "beforeUpdate", entity.name, values, { previous: current });
-    if (before.failures.length) throw badRequest("A lifecycle hook refused the write", before.failures);
+    if (before.failures.length) throw badRequest(say("bus.hookRefusedWrite"), before.failures);
     values = before.record;
 
     validate(entity, values, "update");
@@ -21727,7 +22338,7 @@ export function busRoutes(model) {
     });
     if (outcome.violations.length) {
       return json(
-        { statusCode: 422, message: "A business rule refused this change", violations: outcome.violations },
+        { statusCode: 422, message: say("bus.ruleRefusedChange"), violations: outcome.violations },
         { status: 422 }
       );
     }
@@ -21785,19 +22396,19 @@ export function busRoutes(model) {
       \`SELECT * FROM \${ident(entity.tableName)} WHERE id = $1 AND deleted_at IS NULL\`,
       [params.id]
     );
-    if (!current) throw notFound(\`No \${entity.name} with id \${params.id}\`);
+    if (!current) throw notFound(say("bus.noSuchRecord", { entity: nameOf(entity), id: params.id }));
     const locked = lockedResponse(model, entity, current);
     if (locked) return locked;
 
     const before = await runHooks(model.hooks, "beforeDelete", entity.name, current);
-    if (before.failures.length) throw badRequest("A lifecycle hook refused the delete", before.failures);
+    if (before.failures.length) throw badRequest(say("bus.hookRefusedDelete"), before.failures);
 
     const outcome = await evaluateRules(await rulesFor(db, entity, "DELETE"), current, {
       columns: entity.attributes.map((attribute) => attribute.columnName),
     });
     if (outcome.violations.length) {
       return json(
-        { statusCode: 422, message: "A business rule refused this delete", violations: outcome.violations },
+        { statusCode: 422, message: say("bus.ruleRefusedDelete"), violations: outcome.violations },
         { status: 422 }
       );
     }
@@ -21834,7 +22445,7 @@ export function busRoutes(model) {
       \`SELECT * FROM \${ident(entity.tableName)} WHERE id = $1 AND deleted_at IS NULL\`,
       [params.id]
     );
-    if (!record) throw notFound(\`No \${entity.name} with id \${params.id}\`);
+    if (!record) throw notFound(say("bus.noSuchRecord", { entity: nameOf(entity), id: params.id }));
     const mayUpdate = () => updateAllowed(db, user, entity.tableName);
     const actions = [];
     for (const move of movesFrom(lifecycle, record[lifecycle.column])) {
@@ -21844,6 +22455,7 @@ export function busRoutes(model) {
         event: move.event,
         to: move.to,
         label: move.label,
+        i18n_key: moveKey(entity, move),
         kind: move.kind,
         restricted: decision.roles.length > 0,
         roles: decision.roles,
@@ -21872,20 +22484,20 @@ export function busRoutes(model) {
     requireUser(user);
     await checkOperationAccess(db, user, entity.tableName, "read");
     const lifecycle = lifecycleOf(model, entity.tableName);
-    if (!lifecycle?.hasMachine) throw notFound(\`\${entity.name} has no status flow to move along\`);
+    if (!lifecycle?.hasMachine) throw notFound(say("bus.noFlow", { entity: nameOf(entity) }));
 
     let current = await db.one(
       \`SELECT * FROM \${ident(entity.tableName)} WHERE id = $1 AND deleted_at IS NULL\`,
       [params.id]
     );
-    if (!current) throw notFound(\`No \${entity.name} with id \${params.id}\`);
+    if (!current) throw notFound(say("bus.noSuchRecord", { entity: nameOf(entity), id: params.id }));
 
     let expectedVersion = parseIfMatch(request.headers.get("if-match"));
     if (expectedVersion === undefined) {
       return json(
         {
           statusCode: 428,
-          message: "A move needs the version the record was read at, as If-Match.",
+          message: say("bus.moveNeedsVersion"),
           details: { code: "PRECONDITION_REQUIRED" },
         },
         { status: 428 }
@@ -21932,9 +22544,11 @@ export function busRoutes(model) {
         json(
           {
             statusCode: 409,
-            message:
-              \`"\${body?.event ?? body?.to ?? ""}" is not a move of this record from "\${from ?? "nothing"}". \` +
-              (offered.length ? \`Its moves are: \${offered.join(", ")}.\` : "It has no moves from here."),
+            message: say(offered.length ? "bus.notAMove" : "bus.noMovesFromHere", {
+              move: body?.event ?? body?.to ?? "",
+              from: from == null ? "—" : stateName(entity, from),
+              offered: offered.join(", "),
+            }),
             details: { code: "INVALID_TRANSITION", entity: entity.tableName, id: params.id, from, offered },
           },
           { status: 409 }
@@ -21952,8 +22566,8 @@ export function busRoutes(model) {
             statusCode: 403,
             message:
               move.kind === "reopen" && decision.roles.length === 0
-                ? "Only an administrator can reopen this record."
-                : \`"\${move.label}" can be pressed by: \${decision.roles.join(", ")}.\`,
+                ? say("bus.onlyAdministratorReopens")
+                : say("bus.movePressedBy", { move: moveName(entity, move), roles: decision.roles.join(", ") }),
             details: { code: "TRANSITION_FORBIDDEN", entity: entity.tableName, id: params.id, roles: decision.roles },
           },
           { status: 403 }
@@ -21991,7 +22605,7 @@ export function busRoutes(model) {
         if (outcome.violations.length) {
           return afterSave(
             json(
-              { statusCode: 422, message: "A business rule refused this move", violations: outcome.violations },
+              { statusCode: 422, message: say("bus.ruleRefusedMove"), violations: outcome.violations },
               { status: 422 }
             )
           );
@@ -22051,7 +22665,12 @@ export function busRoutes(model) {
       return json(
         {
           statusCode: 422,
-          message: \`"\${move.label}" did not go through: \${error.message}. The record is still "\${from}".\`,
+          message: say("bus.moveFailed", {
+            move: moveName(entity, move),
+            workflow: error.workflow,
+            reason: error.reason,
+            from: from == null ? "—" : stateName(entity, from),
+          }),
           error: "Unprocessable Entity",
           details: {
             code: "WORKFLOW_FAILED",
@@ -22075,14 +22694,19 @@ export function busRoutes(model) {
 /** Whether this person may update the table — the fallback for a move nobody restricted. */
 /** The same refusal, with \`details.phase\` (and any extra) added; status and body otherwise kept. */
 async function withPhase(response, phase, extra = {}) {
-  let body;
-  try {
-    body = await response.clone().json();
-  } catch {
-    return response;
-  }
+  const body = saidIn(response);
+  if (!body) return response;
   return json({ ...body, details: { ...(body.details ?? {}), ...extra, phase } }, { status: response.status });
 }
+
+/** A status, and a button, by their labels. A button is called what it leads to. */
+const stateKeyOf = (entity, state) => \`state.\${entity.tableName.replace(/^bus_/, "")}.\${state}\`;
+const stateName = (entity, state) => label(stateKeyOf(entity, state), String(state));
+const moveKey = (entity, move) =>
+  move.kind === "reopen"
+    ? \`action.\${entity.tableName.replace(/^bus_/, "")}.reopen\`
+    : stateKeyOf(entity, move.to);
+const moveName = (entity, move) => label(moveKey(entity, move), move.label);
 
 async function updateAllowed(db, user, tableName) {
   try {
@@ -22100,7 +22724,7 @@ function lockedResponse(model, entity, current) {
   return json(
     {
       statusCode: 409,
-      message: "This record is Final and cannot be changed. Reopen it to make changes.",
+      message: say("bus.recordFinal"),
       details: {
         code: "RECORD_FINAL",
         entity: entity.tableName,
@@ -22146,6 +22770,71 @@ async function recordWorkflowRun(db, model, entity, before, after, user) {
     detail: JSON.stringify({ modelled: !!transition }),
     created_by: user.id,
   });
+}
+`,
+  "server/modules/i18n.routes.js": `/**
+ * \`/i18n\` — what the screens say, in each language.
+ *
+ * \`GET /:locale/ui\` is the one route here with no session: the sign-in page is
+ * written with it. \`GET /:locale/dictionary\` is every label the caller's own
+ * screens show. The rest is the Translations screen, for an administrator.
+ */
+
+import { Router } from "../lib/router.js";
+import { json, noContent, readJson } from "../lib/http.js";
+import { readableTables, requireAdmin, requireUser } from "../lib/guards.js";
+import { inLanguage } from "../lib/say.js";
+import {
+  addLanguage,
+  labelsFor,
+  removeLanguage,
+  screenWords,
+  speakerFor,
+  translate,
+  translateAll,
+  translations,
+} from "../lib/catalogue.js";
+
+export function i18nRoutes(model) {
+  const router = new Router();
+
+  router.get("/:locale/ui", async (_request, { db, params }) => json(await screenWords(db, params.locale)));
+
+  router.get("/:locale/dictionary", async (_request, { db, params, user }) => {
+    requireUser(user);
+    return json(await labelsFor(db, model, params.locale, readableTables(user, model), user.isAdmin));
+  });
+
+  router.get("/:locale/translations", async (_request, { db, params, user }) => {
+    requireAdmin(user);
+    return json(await translations(db, params.locale));
+  });
+
+  router.put("/:locale/translations", async (request, { db, params, user }) => {
+    requireAdmin(user);
+    return json(await translate(db, params.locale, await readJson(request)));
+  });
+
+  // Many at once, as a sheet holds them. What it refuses is inside a good answer, so it is said here.
+  router.post("/:locale/translations", async (request, { db, params, user }) => {
+    requireAdmin(user);
+    const answer = await translateAll(db, params.locale, await readJson(request));
+    const speaker = await speakerFor(db, request.headers.get("accept-language"));
+    return json(speaker ? inLanguage(answer, speaker) : answer);
+  });
+
+  router.post("/", async (request, { db, user }) => {
+    requireAdmin(user);
+    return json(await addLanguage(db, (await readJson(request)).locale), { status: 201 });
+  });
+
+  router.delete("/:locale", async (_request, { db, params, user }) => {
+    requireAdmin(user);
+    await removeLanguage(db, params.locale);
+    return noContent();
+  });
+
+  return router;
 }
 `,
   "server/modules/model.routes.js": `/**
@@ -22206,6 +22895,7 @@ export function modelRoutes(model, readAsset) {
         tableName: entity.tableName,
         route: entity.routeName,
         displayName: entity.displayName,
+        i18nKey: entity.i18nKey,
         /* A line item: no dashboard card, reached as a tab under its parent.
            The link column is the child's own key back, so the tab can ask for
            exactly the rows belonging to the record on screen. */
@@ -22214,6 +22904,7 @@ export function modelRoutes(model, readAsset) {
         attributes: entity.attributes.map((attribute) => ({
           name: attribute.columnName,
           label: attribute.displayName,
+          i18nKey: attribute.i18nKey,
           type: attribute.type,
           required: attribute.required,
           enumValues: attribute.enumValues,
@@ -23071,6 +23762,7 @@ export function reportingRoutes(model) {
 import { Router } from "../lib/router.js";
 import { badRequest, json, noContent, notFound, readJson } from "../lib/http.js";
 import { requireAdmin, requireUser } from "../lib/guards.js";
+import { say } from "../lib/say.js";
 
 /**
  * The most rows one report returns.
@@ -23093,7 +23785,7 @@ const MAX_ROWS = 2000;
 function assertReadOnly(sql) {
   const body = String(sql).replace(/;\\s*$/, "");
   if (!/^\\s*(?:with|select)\\b/i.test(body)) {
-    throw badRequest("A report query must be a SELECT or a WITH query.");
+    throw badRequest(say("reports.readOnly"));
   }
   // A semicolon outside quotes is a second statement hiding behind the first.
   let quote = null;
@@ -23107,7 +23799,7 @@ function assertReadOnly(sql) {
       continue;
     }
     if (ch === "'" || ch === '"') quote = ch;
-    else if (ch === ";") throw badRequest("A report query must be a single statement.");
+    else if (ch === ";") throw badRequest(say("reports.oneStatement"));
   }
   return body;
 }
@@ -23166,7 +23858,7 @@ export function reportsRoutes(model) {
 
   router.get("/:name", async (_request, { db, params, user }) => {
     const report = await reportByName(db, params.name);
-    if (!report) throw notFound(\`No report named "\${params.name}"\`);
+    if (!report) throw notFound(say("reports.noSuchReport", { name: params.name }));
     /*
      * The query itself goes only to an administrator, who is the only caller
      * that can edit one — everyone else gets what they always got.
@@ -23182,7 +23874,7 @@ export function reportsRoutes(model) {
 
   router.get("/:name/run", async (_request, { db, params }) => {
     const report = await reportByName(db, params.name);
-    if (!report) throw notFound(\`No report named "\${params.name}"\`);
+    if (!report) throw notFound(say("reports.noSuchReport", { name: params.name }));
 
     const body = assertReadOnly(report.sql);
     const started = Date.now();
@@ -23201,7 +23893,7 @@ export function reportsRoutes(model) {
       // The query came out of the model, so this is a defect in the document
       // rather than in the request. Name the report and quote the database —
       // an author cannot act on "the report failed".
-      throw badRequest(\`Report "\${report.name}" failed: \${error?.message || String(error)}\`);
+      throw badRequest(say("reports.failed", { name: report.name, reason: error?.message || String(error) }));
     }
 
     const truncated = rows.length > MAX_ROWS;
@@ -23239,15 +23931,15 @@ export function reportsRoutes(model) {
     const values = {};
     if (body.name !== undefined) {
       const name = String(body.name).trim();
-      if (!name) throw badRequest("A report needs a \`name\`");
+      if (!name) throw badRequest(say("reports.needsName"));
       if (!/^[a-z0-9][a-z0-9-]*$/i.test(name)) {
-        throw badRequest("\`name\` is the report's handle in a URL — letters, digits and hyphens");
+        throw badRequest(say("reports.badName"));
       }
       values.name = name;
     }
     if (body.title !== undefined) {
       const title = String(body.title).trim();
-      if (!title) throw badRequest("A report needs a \`title\` — the question it answers");
+      if (!title) throw badRequest(say("reports.needsTitle"));
       values.title = title;
     }
     if (body.entity !== undefined) {
@@ -23260,7 +23952,7 @@ export function reportsRoutes(model) {
     if (body.help !== undefined) values.help = body.help || null;
     if (body.sortOrder !== undefined) {
       const order = Number(body.sortOrder);
-      if (!Number.isInteger(order)) throw badRequest("\`sortOrder\` must be a whole number");
+      if (!Number.isInteger(order)) throw badRequest(say("common.wholeNumber", { field: "sortOrder" }));
       values.sort_order = order;
     }
     if (body.isActive !== undefined) values.is_active = !!body.isActive;
@@ -23273,12 +23965,12 @@ export function reportsRoutes(model) {
     if (body.chart !== undefined || body.x !== undefined || body.y !== undefined) {
       const chart = body.chart ? String(body.chart).trim() : null;
       if (chart && !CHART_TYPES.has(chart)) {
-        throw badRequest(\`\\\`chart\\\` must be one of \${[...CHART_TYPES].join(", ")}\`);
+        throw badRequest(say("common.oneOf", { field: "chart", values: [...CHART_TYPES].join(", ") }));
       }
       const x = body.x !== undefined ? body.x || null : (existing.x_axis ?? null);
       const y = body.y !== undefined ? body.y || null : (existing.y_axis ?? null);
       if (chart && (!x || !y)) {
-        throw badRequest("A chart needs both \`x\` and \`y\` — an axis on its own draws nothing");
+        throw badRequest(say("reports.needsBothAxes"));
       }
       values.chart = chart;
       values.x_axis = chart ? x : null;
@@ -23289,7 +23981,7 @@ export function reportsRoutes(model) {
       values.sql_text = assertReadOnly(body.sql);
     }
     if (!values.sql_text && !existing.sql_text) {
-      throw badRequest("A report needs \`sql\` — the query that answers the question");
+      throw badRequest(say("reports.needsSql"));
     }
     return values;
   }
@@ -23297,15 +23989,15 @@ export function reportsRoutes(model) {
   router.post("/", async (request, { db }) => {
     const body = await readJson(request);
     const values = { sort_order: 0, is_active: true, ...reportFields(body) };
-    if (!values.name) throw badRequest("A report needs a \`name\`");
-    if (!values.title) throw badRequest("A report needs a \`title\`");
+    if (!values.name) throw badRequest(say("reports.needsName"));
+    if (!values.title) throw badRequest(say("reports.needsTitle"));
 
     const clash = await db.one("SELECT sys_report_id FROM sys_report WHERE name = $1", [
       values.name,
     ]);
     /* Answered as a conflict rather than left to the unique index, so the
        message names the report instead of quoting a constraint. */
-    if (clash) throw badRequest(\`A report named "\${values.name}" already exists\`);
+    if (clash) throw badRequest(say("reports.nameTaken", { name: values.name }));
 
     const row = await db.insert("sys_report", values);
     return json(fromRow(row), { status: 201 });
@@ -23313,17 +24005,17 @@ export function reportsRoutes(model) {
 
   router.patch("/:name", async (request, { db, params }) => {
     const existing = await db.one("SELECT * FROM sys_report WHERE name = $1", [params.name]);
-    if (!existing) throw notFound(\`No report named "\${params.name}"\`);
+    if (!existing) throw notFound(say("reports.noSuchReport", { name: params.name }));
 
     const body = await readJson(request);
     const values = reportFields(body, existing);
-    if (Object.keys(values).length === 0) throw badRequest("Nothing to change");
+    if (Object.keys(values).length === 0) throw badRequest(say("common.nothingToChange"));
 
     if (values.name && values.name !== existing.name) {
       const clash = await db.one("SELECT sys_report_id FROM sys_report WHERE name = $1", [
         values.name,
       ]);
-      if (clash) throw badRequest(\`A report named "\${values.name}" already exists\`);
+      if (clash) throw badRequest(say("reports.nameTaken", { name: values.name }));
     }
     values.updated_at = new Date().toISOString();
 
@@ -23335,7 +24027,7 @@ export function reportsRoutes(model) {
     const existing = await db.one("SELECT sys_report_id FROM sys_report WHERE name = $1", [
       params.name,
     ]);
-    if (!existing) throw notFound(\`No report named "\${params.name}"\`);
+    if (!existing) throw notFound(say("reports.noSuchReport", { name: params.name }));
     await db.remove("sys_report", { sys_report_id: existing.sys_report_id });
     return noContent();
   });
@@ -23375,6 +24067,7 @@ import { badRequest, json, noContent, notFound, readJson } from "../lib/http.js"
 import { requireAdmin, requireUser } from "../lib/guards.js";
 import { evaluateRules, interpretCondition } from "../lib/rules.js";
 import { resolveEntity } from "./bus.routes.js";
+import { say } from "../lib/say.js";
 
 export function rulesRoutes(model) {
   const router = new Router();
@@ -23410,7 +24103,7 @@ export function rulesRoutes(model) {
     const row = await db.one("SELECT * FROM sys_rule_definitions WHERE sys_rule_definition_id = $1", [
       params.id,
     ]);
-    if (!row) throw notFound("No such rule");
+    if (!row) throw notFound(say("rules.noSuchRule"));
     return json(withReading(model)(row));
   });
 
@@ -23432,7 +24125,7 @@ export function rulesRoutes(model) {
     const values = {};
     if (body.name !== undefined) {
       const name = String(body.name).trim();
-      if (!name) throw badRequest("A rule needs a \`name\`");
+      if (!name) throw badRequest(say("rules.needsName"));
       values.name = name;
     }
     if (body.description !== undefined) values.description = body.description || null;
@@ -23442,18 +24135,18 @@ export function rulesRoutes(model) {
     }
     if (body.event !== undefined) {
       const event = String(body.event).trim();
-      if (!EVENTS.has(event)) throw badRequest(\`\\\`event\\\` must be one of \${[...EVENTS].join(", ")}\`);
+      if (!EVENTS.has(event)) throw badRequest(say("common.oneOf", { field: "event", values: [...EVENTS].join(", ") }));
       values.event = event;
     }
     if (body.operation !== undefined) {
       const operation = String(body.operation).trim().toUpperCase();
       if (!OPERATIONS.has(operation))
-        throw badRequest(\`\\\`operation\\\` must be one of \${[...OPERATIONS].join(", ")}\`);
+        throw badRequest(say("common.oneOf", { field: "operation", values: [...OPERATIONS].join(", ") }));
       values.operation = operation;
     }
     if (body.priority !== undefined) {
       const priority = Number(body.priority);
-      if (!Number.isInteger(priority)) throw badRequest("\`priority\` must be a whole number");
+      if (!Number.isInteger(priority)) throw badRequest(say("common.wholeNumber", { field: "priority" }));
       values.priority = priority;
     }
     if (body.is_active !== undefined) values.is_active = !!body.is_active;
@@ -23463,15 +24156,15 @@ export function rulesRoutes(model) {
       try {
         const graph = JSON.parse(content);
         if (!graph || typeof graph !== "object" || !Array.isArray(graph.nodes)) {
-          throw new Error("a JDM graph needs a \`nodes\` array");
+          throw badRequest(say("rules.graphNeedsNodes"));
         }
       } catch (error) {
-        throw badRequest(\`\\\`jdm_content\\\` is not a usable JDM graph: \${error.message}\`);
+        throw badRequest(say("rules.badGraph", { reason: error.said ?? error.message }));
       }
       values.jdm_content = content;
     }
     if (!values.jdm_content && !existing.jdm_content) {
-      throw badRequest("A rule needs \`jdm_content\` — the JDM graph that decides");
+      throw badRequest(say("rules.needsGraph"));
     }
     return values;
   }
@@ -23479,9 +24172,9 @@ export function rulesRoutes(model) {
   router.post("/", async (request, { db }) => {
     const body = await readJson(request);
     const entityName = body.entity_name || body.entity;
-    if (!entityName) throw badRequest("A rule needs an \`entity_name\`");
+    if (!entityName) throw badRequest(say("rules.needsEntity"));
     const entity = resolveEntity(model, entityName);
-    if (!entity) throw notFound(\`No entity "\${entityName}" in this model\`);
+    if (!entity) throw notFound(say("model.noSuchEntity", { name: entityName }));
 
     const values = {
       event: "beforeCreate",
@@ -23499,18 +24192,18 @@ export function rulesRoutes(model) {
       "SELECT * FROM sys_rule_definitions WHERE sys_rule_definition_id = $1",
       [params.id]
     );
-    if (!existing) throw notFound("No such rule");
+    if (!existing) throw notFound(say("rules.noSuchRule"));
 
     const body = await readJson(request);
     const entityName = body.entity_name || body.entity;
     let entity = null;
     if (entityName) {
       entity = resolveEntity(model, entityName);
-      if (!entity) throw notFound(\`No entity "\${entityName}" in this model\`);
+      if (!entity) throw notFound(say("model.noSuchEntity", { name: entityName }));
     }
 
     const values = ruleFields(body, entity, existing);
-    if (Object.keys(values).length === 0) throw badRequest("Nothing to change");
+    if (Object.keys(values).length === 0) throw badRequest(say("common.nothingToChange"));
     values.updated_at = new Date().toISOString();
 
     const row = await db.update("sys_rule_definitions", values, {
@@ -23524,7 +24217,7 @@ export function rulesRoutes(model) {
       "SELECT sys_rule_definition_id FROM sys_rule_definitions WHERE sys_rule_definition_id = $1",
       [params.id]
     );
-    if (!existing) throw notFound("No such rule");
+    if (!existing) throw notFound(say("rules.noSuchRule"));
     await db.remove("sys_rule_definitions", { sys_rule_definition_id: params.id });
     return noContent();
   });
@@ -23532,9 +24225,9 @@ export function rulesRoutes(model) {
   router.post("/evaluate", async (request, { db }) => {
     const body = await readJson(request);
     const entityName = body.entity || body.entityName;
-    if (!entityName) throw badRequest("evaluate needs an \`entity\`");
+    if (!entityName) throw badRequest(say("rules.evaluateNeedsEntity"));
     const entity = resolveEntity(model, entityName);
-    if (!entity) throw notFound(\`No entity "\${entityName}" in this model\`);
+    if (!entity) throw notFound(say("model.noSuchEntity", { name: entityName }));
 
     const operation = String(body.operation || "ALL").toUpperCase();
     const rules = await db.query(
@@ -23622,6 +24315,8 @@ import { Router } from "../lib/router.js";
 import { ident } from "../lib/db.js";
 import { columnsOf, labelForTable } from "../lib/labels.js";
 import { badRequest, json, notFound, readJson } from "../lib/http.js";
+import { writeDefaultLabel } from "../lib/catalogue.js";
+import { say } from "../lib/say.js";
 import { parseLogic } from "../lib/field-logic.js";
 import { readableTables, requireAdmin, requireUser } from "../lib/guards.js";
 import { recordAudit } from "./audit.routes.js";
@@ -23656,7 +24351,7 @@ export function sysRoutes(model) {
 
   router.get("/tables/:id", async (_request, { db, params }) => {
     const row = await db.one("SELECT * FROM sys_table WHERE sys_table_id = $1", [params.id]);
-    if (!row) throw notFound("No such table");
+    if (!row) throw notFound(say("sys.noSuchTable"));
     return json(row);
   });
 
@@ -23740,7 +24435,7 @@ export function sysRoutes(model) {
        the directive exists to prevent. \`tab_level\` is where the model's answer
        survives, so the dashboard reads it rather than deciding again. */
     const all = await db.query(
-      \`SELECT t.table_name, t.name, t.sys_category_id FROM sys_table t
+      \`SELECT t.table_name, t.name, t.i18n_key, t.sys_category_id FROM sys_table t
         WHERE t.entity_type = 'bus'
           AND NOT EXISTS (
             SELECT 1 FROM sys_tab tab
@@ -23809,9 +24504,17 @@ export function sysRoutes(model) {
       const parsed = parseLogic(text);
       if (!parsed.ok) problems.push(\`\${key}: \${parsed.error}\`);
     }
-    if (problems.length) throw badRequest("Validation failed", problems);
-    const updated = await db.update("sys_field", allowed, { sys_field_id: params.id });
-    if (!updated) throw notFound("No such field");
+    if (problems.length) throw badRequest(say("common.validationFailed"), problems);
+    if ("name" in allowed && !String(allowed.name ?? "").trim()) {
+      throw badRequest(say("sys.fieldNeedsName"));
+    }
+    /* A renamed field and its label are one change: the screens read the label. */
+    const updated = await db.transaction(async (tx) => {
+      const row = await tx.update("sys_field", allowed, { sys_field_id: params.id });
+      if (row && "name" in allowed) await writeDefaultLabel(tx, row);
+      return row;
+    });
+    if (!updated) throw notFound(say("sys.noSuchField"));
     return json(updated);
   });
 
@@ -23923,9 +24626,10 @@ import { isLocked, lifecycleOf, phaseOf } from "../lib/lifecycle.js";
 import { Router } from "../lib/router.js";
 import { badRequest, json, noContent, notFound, readJson } from "../lib/http.js";
 import { requireAdmin, requireUser } from "../lib/guards.js";
-import { resolveEntity } from "./bus.routes.js";
+import { nameOf, resolveEntity } from "./bus.routes.js";
 import { ident } from "../lib/db.js";
 import { stateFieldFor } from "../lib/workflows.js";
+import { say } from "../lib/say.js";
 
 export function workflowRoutes(model) {
   const router = new Router();
@@ -23947,7 +24651,7 @@ export function workflowRoutes(model) {
       "SELECT * FROM sys_workflow_definitions WHERE sys_workflow_definition_id = $1",
       [params.id]
     );
-    if (!row) throw notFound("No such workflow");
+    if (!row) throw notFound(say("workflows.noSuchWorkflow"));
     return json(row);
   });
 
@@ -23969,13 +24673,13 @@ export function workflowRoutes(model) {
     const values = {};
     if (body.name !== undefined) {
       const name = String(body.name).trim();
-      if (!name) throw badRequest("A workflow needs a \`name\`");
+      if (!name) throw badRequest(say("workflows.needsName"));
       values.name = name;
     }
     if (entity) values.entity_name = entity.name;
     if (body.kind !== undefined) {
       const kind = String(body.kind).trim();
-      if (!KINDS.has(kind)) throw badRequest(\`\\\`kind\\\` must be one of \${[...KINDS].join(", ")}\`);
+      if (!KINDS.has(kind)) throw badRequest(say("common.oneOf", { field: "kind", values: [...KINDS].join(", ") }));
       values.kind = kind;
     }
     if (body.is_active !== undefined) values.is_active = !!body.is_active;
@@ -23984,19 +24688,17 @@ export function workflowRoutes(model) {
       const definition =
         typeof body.definition === "string" ? safeParse(body.definition) : body.definition;
       if (!definition || typeof definition !== "object") {
-        throw badRequest("\`definition\` must be an object describing the workflow");
+        throw badRequest(say("workflows.definitionNotObject"));
       }
       const kind = values.kind ?? existing.kind ?? "state";
       if (kind === "state") {
         const transitions = definition.transitions;
         if (!Array.isArray(transitions) || transitions.length === 0) {
-          throw badRequest("A \`state\` workflow needs at least one transition");
+          throw badRequest(say("workflows.needsTransition"));
         }
         for (const [index, transition] of transitions.entries()) {
           if (!transition || !String(transition.from ?? "").trim() || !String(transition.to ?? "").trim()) {
-            throw badRequest(
-              \`transitions[\${index}] needs both a \\\`from\\\` and a \\\`to\\\` — a half-drawn edge is not a move\`
-            );
+            throw badRequest(say("workflows.halfDrawn", { index }));
           }
         }
       }
@@ -24004,7 +24706,7 @@ export function workflowRoutes(model) {
     }
 
     if (!values.definition && !existing.definition) {
-      throw badRequest("A workflow needs a \`definition\`");
+      throw badRequest(say("workflows.needsDefinition"));
     }
     return values;
   }
@@ -24012,9 +24714,9 @@ export function workflowRoutes(model) {
   router.post("/definitions", async (request, { db }) => {
     const body = await readJson(request);
     const entityName = body.entity_name || body.entity;
-    if (!entityName) throw badRequest("A workflow needs an \`entity_name\`");
+    if (!entityName) throw badRequest(say("workflows.needsEntity"));
     const entity = resolveEntity(model, entityName);
-    if (!entity) throw notFound(\`No entity "\${entityName}" in this model\`);
+    if (!entity) throw notFound(say("model.noSuchEntity", { name: entityName }));
 
     const values = { kind: "state", is_active: true, ...workflowFields(body, entity) };
     const row = await db.insert("sys_workflow_definitions", values);
@@ -24026,18 +24728,18 @@ export function workflowRoutes(model) {
       "SELECT * FROM sys_workflow_definitions WHERE sys_workflow_definition_id = $1",
       [params.id]
     );
-    if (!existing) throw notFound("No such workflow");
+    if (!existing) throw notFound(say("workflows.noSuchWorkflow"));
 
     const body = await readJson(request);
     const entityName = body.entity_name || body.entity;
     let entity = null;
     if (entityName) {
       entity = resolveEntity(model, entityName);
-      if (!entity) throw notFound(\`No entity "\${entityName}" in this model\`);
+      if (!entity) throw notFound(say("model.noSuchEntity", { name: entityName }));
     }
 
     const values = workflowFields(body, entity, existing);
-    if (Object.keys(values).length === 0) throw badRequest("Nothing to change");
+    if (Object.keys(values).length === 0) throw badRequest(say("common.nothingToChange"));
     values.updated_at = new Date().toISOString();
 
     const row = await db.update("sys_workflow_definitions", values, {
@@ -24056,7 +24758,7 @@ export function workflowRoutes(model) {
       "SELECT sys_workflow_definition_id FROM sys_workflow_definitions WHERE sys_workflow_definition_id = $1",
       [params.id]
     );
-    if (!existing) throw notFound("No such workflow");
+    if (!existing) throw notFound(say("workflows.noSuchWorkflow"));
     await db.remove("sys_workflow_definitions", { sys_workflow_definition_id: params.id });
     return noContent();
   });
@@ -24077,7 +24779,7 @@ export function workflowRoutes(model) {
 
   router.get("/entity/:entityName", async (_request, { db, params }) => {
     const entity = resolveEntity(model, params.entityName);
-    if (!entity) throw notFound(\`No entity "\${params.entityName}"\`);
+    if (!entity) throw notFound(say("model.noSuchEntity", { name: params.entityName }));
     const definitions = await db.select("sys_workflow_definitions", {
       where: { entity_name: entity.name },
       orderBy: "name",
@@ -24096,7 +24798,7 @@ export function workflowRoutes(model) {
    */
   router.get("/entity/:entityName/:id/transitions", async (_request, { db, params }) => {
     const entity = resolveEntity(model, params.entityName);
-    if (!entity) throw notFound(\`No entity "\${params.entityName}"\`);
+    if (!entity) throw notFound(say("model.noSuchEntity", { name: params.entityName }));
 
     const state = await stateFieldFor(db, model, entity);
     if (!state) return json({ workflow: null, column: null, current: null, transitions: [], systemManaged: true });
@@ -24105,7 +24807,7 @@ export function workflowRoutes(model) {
       \`SELECT * FROM \${ident(entity.tableName)} WHERE id = $1 AND deleted_at IS NULL\`,
       [params.id]
     );
-    if (!record) throw notFound(\`No \${entity.name} with id \${params.id}\`);
+    if (!record) throw notFound(say("bus.noSuchRecord", { entity: nameOf(entity), id: params.id }));
 
     const current = record[state.field] ?? null;
     const transitions = (state.machine.transitions || []).filter(
@@ -24147,6 +24849,109 @@ function safeParse(value) {
     return null;
   }
 }
+`,
+  "server/words.en.js": `/**
+ * What the API says, in English. \`say\` (lib/say.js) reads these; a translation
+ * of one is a row of \`sys_i18n\`. A name in braces is filled in by the route.
+ */
+export default {
+  "auth.administratorOnly": "Administrator role required",
+  "auth.currentPasswordWrong": "Current password is incorrect",
+  "auth.newPasswordTooShort": "New password is too short",
+  "auth.notPermitted": "Your roles do not permit {operation} on {table} (requires one of: {roles})",
+  "auth.signIn": "Sign in to continue",
+  "auth.wrongPassword": "Invalid email or password",
+  "bus.badIfMatch": "If-Match must name a record version, such as \\"3\\"; got {header}",
+  "bus.changedByAnother": "This record was changed by someone else after you opened it.",
+  "bus.computedField": "{column} is a computed field: drawn on the screen, never stored, so a list cannot be filtered or sorted by it.",
+  "bus.fieldNotANumber": "{field} must be a number",
+  "bus.fieldRequired": "{field} is required",
+  "bus.fieldTooLong": "{field} must be {limit} characters or fewer",
+  "bus.hookRefusedDelete": "A lifecycle hook refused the delete",
+  "bus.hookRefusedWrite": "A lifecycle hook refused the write",
+  "bus.moveFailed": "\\"{move}\\" did not go through: Workflow \\"{workflow}\\" failed: {reason}. The record is still \\"{from}\\".",
+  "bus.moveNeedsVersion": "A move needs the version the record was read at, as If-Match.",
+  "bus.movePressedBy": "\\"{move}\\" can be pressed by: {roles}.",
+  "bus.noFlow": "{entity} has no status flow to move along",
+  "bus.noMovesFromHere": "\\"{move}\\" is not a move of this record from \\"{from}\\". It has no moves from here.",
+  "bus.noSuchRecord": "No {entity} with id {id}",
+  "bus.notAMove": "\\"{move}\\" is not a move of this record from \\"{from}\\". Its moves are: {offered}.",
+  "bus.notInDictionary": "{table} is not in the dictionary",
+  "bus.onlyAdministratorReopens": "Only an administrator can reopen this record.",
+  "bus.readOnlyWhen": "{field} is read-only when {logic}",
+  "bus.recordFinal": "This record is Final and cannot be changed. Reopen it to make changes.",
+  "bus.requiredWhen": "{field} is required when {logic}",
+  "bus.ruleRefusedChange": "A business rule refused this change",
+  "bus.ruleRefusedDelete": "A business rule refused this delete",
+  "bus.ruleRefusedMove": "A business rule refused this move",
+  "bus.ruleRefusedRecord": "A business rule refused this record",
+  "bus.stateIsNotTyped": "\\"{field}\\" is changed only by the record's moves, never through a form. Use one of the record's action buttons (POST …/transition).",
+  "common.nothingToChange": "Nothing to change",
+  "common.oneOf": "\`{field}\` must be one of {values}",
+  "common.validationFailed": "Validation failed",
+  "common.wholeNumber": "\`{field}\` must be a whole number",
+  "database.constraint": "A value failed a database constraint.",
+  "database.constraintIn": "A value ({columns}) failed a database constraint.",
+  "database.duplicate": "A record with the same value already exists.",
+  "database.duplicateIn": "A record with the same value ({columns}) already exists.",
+  "database.noSuchReference": "A referenced record does not exist.",
+  "database.noSuchReferenceIn": "A referenced record ({columns}) does not exist.",
+  "database.overlap": "A record with an overlapping value already exists.",
+  "database.overlapIn": "A record with an overlapping value ({columns}) already exists.",
+  "database.required": "A required field was missing.",
+  "database.requiredIn": "A required field ({columns}) was missing.",
+  "database.stillReferenced": "This record is still referenced by other records.",
+  "database.tooLong": "A value was too long for its column.",
+  "database.wrongType": "A value was not valid for its column type.",
+  "http.forbidden": "Forbidden",
+  "http.internal": "Internal error",
+  "http.noRoute": "No route for {method} {path}",
+  "http.notFound": "Not found",
+  "http.notJson": "Request body is not valid JSON",
+  "http.nothingAt": "Nothing at {path}",
+  "http.unauthorized": "Unauthorized",
+  "i18n.badSheet": "Send translations as a list, at most {limit} at a time.",
+  "i18n.badWrite": "A translation names its file (dictionary, ui or api), its key and its text.",
+  "i18n.defaultIsWritten": "The default language is written from the Application Dictionary and is not translated here.",
+  "i18n.languageExists": "{code} is there already.",
+  "i18n.languageInUse_one": "{code} has {count} translation. Remove it first.",
+  "i18n.languageInUse_other": "{code} has {count} translations. Remove them first.",
+  "i18n.noSuchEntry": "There is no text called {key}.",
+  "i18n.noSuchLanguage": "The application has no language called {code}.",
+  "i18n.notALanguage": "{code} is not a language code. Use one like fr, de or pt-BR.",
+  "i18n.tooLong": "A translation is at most {limit} characters.",
+  "i18n.unknownPlaceholder": "{names} is not in the default text, so the application has nothing to put there.",
+  "model.noSuchEntity": "No entity \\"{name}\\" in this model",
+  "notes.empty": "A note needs some text.",
+  "notes.tooLong": "A note is at most {limit} characters.",
+  "reports.badName": "\`name\` is the report's handle in a URL — letters, digits and hyphens",
+  "reports.failed": "Report \\"{name}\\" failed: {reason}",
+  "reports.nameTaken": "A report named \\"{name}\\" already exists",
+  "reports.needsBothAxes": "A chart needs both \`x\` and \`y\` — an axis on its own draws nothing",
+  "reports.needsName": "A report needs a \`name\`",
+  "reports.needsSql": "A report needs \`sql\` — the query that answers the question",
+  "reports.needsTitle": "A report needs a \`title\` — the question it answers",
+  "reports.noSuchReport": "No report named \\"{name}\\"",
+  "reports.oneStatement": "A report query must be a single statement.",
+  "reports.readOnly": "A report query must be a SELECT or a WITH query.",
+  "rules.badGraph": "\`jdm_content\` is not a usable JDM graph: {reason}",
+  "rules.evaluateNeedsEntity": "evaluate needs an \`entity\`",
+  "rules.graphNeedsNodes": "a JDM graph needs a \`nodes\` array",
+  "rules.needsEntity": "A rule needs an \`entity_name\`",
+  "rules.needsGraph": "A rule needs \`jdm_content\` — the JDM graph that decides",
+  "rules.needsName": "A rule needs a \`name\`",
+  "rules.noSuchRule": "No such rule",
+  "sys.fieldNeedsName": "A field needs a \`name\`",
+  "sys.noSuchField": "No such field",
+  "sys.noSuchTable": "No such table",
+  "workflows.definitionNotObject": "\`definition\` must be an object describing the workflow",
+  "workflows.halfDrawn": "transitions[{index}] needs both a \`from\` and a \`to\` — a half-drawn edge is not a move",
+  "workflows.needsDefinition": "A workflow needs a \`definition\`",
+  "workflows.needsEntity": "A workflow needs an \`entity_name\`",
+  "workflows.needsName": "A workflow needs a \`name\`",
+  "workflows.needsTransition": "A \`state\` workflow needs at least one transition",
+  "workflows.noSuchWorkflow": "No such workflow",
+};
 `,
   "styles.css": `/*
  * The Swiss Clean design system, without a build step.
@@ -24303,7 +25108,7 @@ a { color: var(--primary); }
 .login { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 0.8fr); min-height: 100vh; }
 /* Out of the grid flow on purpose: the two columns are a designed proportion,
    and a third cell for a 78px control would change it. */
-.login__theme { position: absolute; top: 18px; right: 18px; z-index: 2; }
+.login__theme { position: absolute; top: 18px; right: 18px; z-index: 2; display: flex; align-items: center; gap: 10px; }
 .login__panel { display: grid; align-content: center; padding: 48px clamp(24px, 6vw, 80px); }
 .login__mark {
   width: 42px; height: 42px; display: grid; place-items: center;
@@ -24417,6 +25222,11 @@ a { color: var(--primary); }
  * Light / dark / system, as three buttons rather than a two-way switch:
  * \`system\` is a state of its own and a switch cannot express it.
  */
+.masthead__language:empty { display: none; }
+.langpick {
+  height: 28px; padding: 0 8px; border: 1px solid var(--border); border-radius: var(--radius-sm);
+  background: var(--surface); color: var(--text); font: inherit; font-size: 13px;
+}
 .themepick { display: inline-flex; gap: 2px; padding: 2px; border-radius: 999px; background: var(--surface-2); }
 .themepick__option {
   display: inline-grid; place-items: center; width: 24px; height: 24px;
@@ -25432,6 +26242,30 @@ a.er-card:hover { box-shadow: 0 0 0 1px var(--t-ring), var(--t-shadow-dropdown);
    the panel: hung off the edge as on the desktop, it peeked into the page
    while the panel was closed. */
 .er-sidebar-mobile .er-sidebar__collapse { right: 12px; top: 16px; }
+
+/* ── Translations ─────────────────────────────────────────────────────────── */
+.translations__bar, .translations__filters { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; margin-bottom: 14px; }
+.translations__filters .muted { margin: 0 0 8px; }
+.translations__choice { display: grid; gap: 4px; font-size: 12px; color: var(--text-soft); }
+.translations__choice .field__input { min-width: 180px; }
+.translations__add { display: grid; gap: 8px; max-width: 360px; margin-bottom: 18px; }
+.translations__sheet { display: grid; gap: 10px; margin-bottom: 14px; padding: 14px 16px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); }
+.translations__sheet p { margin: 0; max-width: 90ch; }
+.translations__sheet-title { margin: 0 0 4px; font-size: 14px; }
+.translations__found { display: grid; gap: 6px; font-size: 13px; }
+.translations__found ul { margin: 0; padding-left: 18px; max-height: 200px; overflow-y: auto; overflow-wrap: anywhere; }
+.translations__search { margin-bottom: 12px; max-width: 360px; }
+.translations__search input {
+  width: 100%; padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--radius-sm);
+  background: var(--surface); color: var(--text); font: inherit;
+}
+.translations__table td { vertical-align: top; white-space: normal; max-width: none; }
+.translations__table th:first-child { width: 42%; }
+.translations__source { margin: 0; white-space: pre-wrap; }
+.translations__key { font-size: 11px; color: var(--text-faint); overflow-wrap: anywhere; }
+.translations__entry { display: flex; align-items: flex-start; gap: 8px; }
+.translations__inputs { flex: 1; display: grid; gap: 6px; }
+.translations__changed { margin: 0; font-size: 12px; color: var(--warn); }
 `,
   "sw.js": `/**
  * The Service Worker — this application's HTTP layer.
@@ -25780,6 +26614,8 @@ function contentType(name) {
  * does not inherit the session, and closing the tab ends it.
  */
 
+import { language, t } from "./translate.js";
+
 const TOKEN_KEY = "appwithai.session";
 
 /**
@@ -25851,7 +26687,7 @@ export function hasReportToken() {
 
 export class ApiError extends Error {
   constructor(status, body) {
-    super(body?.message || \`Request failed (\${status})\`);
+    super(body?.message || t("common.requestFailed", { status }));
     this.status = status;
     this.body = body;
     this.detail = body?.detail;
@@ -25870,7 +26706,9 @@ export class ApiError extends Error {
  * sessions exist to prevent.
  */
 async function request(method, path, body, audience = "app", extraHeaders = {}) {
-  const headers = { ...extraHeaders };
+  /* The language to be answered in. Said outright, because a Service Worker is
+     not shown the header the browser adds; the reporting application is English. */
+  const headers = { ...extraHeaders, "Accept-Language": audience === "report" ? "en" : language() };
   if (body !== undefined) headers["Content-Type"] = "application/json";
   if (audience === "report") {
     if (reportToken) headers[REPORT_HEADER] = \`Bearer \${reportToken}\`;
@@ -26003,11 +26841,18 @@ export function toCsv(headers, rows) {
  * every non-ASCII name arrives mojibaked.
  */
 export function downloadCsv(fileName, csv) {
-  const blob = new Blob([\`\uFEFF\${csv}\`], { type: "text/csv;charset=utf-8;" });
+  downloadFile(
+    fileName.endsWith(".csv") ? fileName : \`\${fileName}.csv\`,
+    new Blob([\`\uFEFF\${csv}\`], { type: "text/csv;charset=utf-8;" })
+  );
+}
+
+/** Hand any file to the browser as a download. */
+export function downloadFile(fileName, blob) {
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
-  link.download = fileName.endsWith(".csv") ? fileName : \`\${fileName}.csv\`;
+  link.download = fileName;
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);
@@ -26036,6 +26881,9 @@ export function csvFileName(route) {
  * than written per entity — that is the part worth keeping, and it is
  * independent of which library draws them.
  */
+
+import { valueLabel } from "./labels.js";
+import { formatLocale, t } from "./translate.js";
 
 /** \`el("div.card", { onclick }, child, child)\` */
 export function el(spec, props = null, ...children) {
@@ -26094,7 +26942,7 @@ export function toast(message, tone = "info") {
   const node = el(
     \`div.toast.toast--\${tone}\`,
     el("div.toast__body", message),
-    el("button.toast__close", { onclick: () => node.remove(), "aria-label": "Dismiss" }, "×")
+    el("button.toast__close", { onclick: () => node.remove(), "aria-label": t("common.dismiss") }, "×")
   );
   tray("toasts").appendChild(node);
   if (tone !== "error") setTimeout(() => node.remove(), 4000);
@@ -26141,7 +26989,7 @@ export function helpToast(title, body) {
         el("strong.toast__title", title),
         el(
           "button.toast__close",
-          { onclick: () => node.remove(), "aria-label": "Close help", title: "Close help" },
+          { onclick: () => node.remove(), "aria-label": t("help.close"), title: t("help.close") },
           "×"
         )
       ),
@@ -26153,7 +27001,7 @@ export function helpToast(title, body) {
   return node;
 }
 
-export function spinner(label = "Loading") {
+export function spinner(label = t("common.loading")) {
   return el("div.spinner", el("div.spinner__dot"), el("span", label));
 }
 
@@ -26161,13 +27009,17 @@ export function empty(title, detail) {
   return el("div.empty", el("h3", title), detail ? el("p", detail) : null);
 }
 
+export const yesNo = (value) => (value ? t("common.yes") : t("common.no"));
+
 /** Format a value for a grid cell, using what the dictionary says it is. */
 export function displayValue(value, field) {
   if (value == null || value === "") return "—";
-  if (typeof value === "boolean") return value ? "Yes" : "No";
+  if (typeof value === "boolean") return yesNo(value);
+  const named = valueLabel(field, value);
+  if (named !== null) return named;
   if (field && field.field_type === "date") return String(value).slice(0, 10);
   if (typeof value === "string" && /^\\d{4}-\\d{2}-\\d{2}T/.test(value)) {
-    return new Date(value).toLocaleString();
+    return new Date(value).toLocaleString(formatLocale());
   }
   if (typeof value === "object") return JSON.stringify(value);
   return String(value);
@@ -26191,7 +27043,7 @@ export function formatNumeric(value) {
   const text = String(value);
   if (!/^-?\\d+(\\.\\d+)?$/.test(text)) return text;
   const fraction = /\\.\\d*[1-9]/.test(text);
-  return new Intl.NumberFormat(undefined, {
+  return new Intl.NumberFormat(formatLocale(), {
     minimumFractionDigits: fraction ? 2 : 0,
     maximumFractionDigits: 4,
   }).format(text);
@@ -26227,6 +27079,7 @@ export function formatNumeric(value) {
  */
 
 import { el, mount, toast } from "./dom.js";
+import { t } from "./translate.js";
 
 /**
  * Build a form from a field description.
@@ -26241,7 +27094,7 @@ import { el, mount, toast } from "./dom.js";
  * That is the whole reason this returns a node rather than a promise: a save
  * that fails must not lose the work.
  */
-export function editorForm({ title, lede, fields, values = {}, saveLabel = "Save", onSave, onCancel }) {
+export function editorForm({ title, lede, fields, values = {}, saveLabel = t("common.save"), onSave, onCancel }) {
   const inputs = new Map();
   const error = el("p.editor__error", { hidden: true });
 
@@ -26287,7 +27140,7 @@ export function editorForm({ title, lede, fields, values = {}, saveLabel = "Save
       el(
         "div.field__head",
         el("label.field__label", { for: id }, field.label),
-        field.required ? el("span.chip.chip--text", "Required") : null
+        field.required ? el("span.chip.chip--text", t("common.required")) : null
       ),
       input,
       field.hint ? el("p.field__hint", field.hint) : null
@@ -26323,7 +27176,7 @@ export function editorForm({ title, lede, fields, values = {}, saveLabel = "Save
         event.preventDefault();
         error.hidden = true;
         save.disabled = true;
-        save.textContent = "Saving…";
+        save.textContent = t("common.saving");
         try {
           await onSave(collect());
         } catch (failure) {
@@ -26343,7 +27196,7 @@ export function editorForm({ title, lede, fields, values = {}, saveLabel = "Save
     el(
       "div.editor__actions",
       save,
-      el("button.btn", { type: "button", onclick: () => onCancel?.() }, "Cancel")
+      el("button.btn", { type: "button", onclick: () => onCancel?.() }, t("common.cancel"))
     )
   );
 
@@ -26378,7 +27231,7 @@ export function deleteButton(label, description, onDelete) {
   button.addEventListener("click", async () => {
     if (!armed) {
       armed = true;
-      button.textContent = description || "Really delete?";
+      button.textContent = description || t("common.reallyDelete");
       button.classList.add("is-armed");
       document.addEventListener("click", away, true);
       return;
@@ -26408,6 +27261,80 @@ export function openEditor(host, form) {
   host.scrollIntoView({ block: "nearest", behavior: "smooth" });
 }
 `,
+  "ui/labels.js": `/**
+ * What a window, tab, field, section, list value and status is called.
+ *
+ * A label is found by its key, in the language on screen. The Application
+ * Dictionary's rows are what the English labels are written from, and no screen
+ * reads a name from there: a key with no label shows as the key, and says so once
+ * in the console, rather than as a name nobody can translate.
+ */
+
+import { api } from "./api.js";
+import { language } from "./translate.js";
+
+let entries = {};
+const missed = new Set();
+
+/** Every label this person's screens show. Loaded with the model, after signing in. */
+export async function loadLabels() {
+  entries = (await api.get(\`/i18n/\${encodeURIComponent(language())}/dictionary\`)).entries;
+}
+
+function find(key) {
+  const entry = entries[key];
+  if (!entry && !missed.has(key)) {
+    missed.add(key);
+    console.warn(\`No label for "\${key}".\`);
+  }
+  return entry;
+}
+
+/** The label for a key. \`code\` is shown for something that has no key at all. */
+export const labelOf = (key, code = "") => (key ? (find(key)?.name ?? key) : code);
+
+/** The label for more than one: "Accounts". */
+export function pluralOf(key, code = "") {
+  if (!key) return code;
+  const entry = find(key);
+  return entry?.plural ?? entry?.name ?? key;
+}
+
+/** Fields as the API gives them, called what their labels say. */
+export const labelled = (fields) =>
+  fields.map((field) => ({
+    ...field,
+    name: labelOf(field.i18n_key, field.column_name),
+    group_name: field.group_name && labelOf(field.group_i18n_key, field.group_name),
+  }));
+
+/** One of a list's values, or a status. Any other value is null. */
+export function valueLabel(field, value) {
+  const key = field?.value_keys?.[value];
+  return key ? labelOf(key) : null;
+}
+
+/**
+ * The model's names for things, as the administrator's screens hold them, put
+ * into labels. A name nothing was found for is shown as it is stored: a rule can
+ * outlive its entity, and a reader may not be allowed to read it.
+ */
+export function namesOf(model) {
+  const byName = new Map((model.entities || []).map((entity) => [entity.name, entity]));
+  const entity = (name) => entries[byName.get(name)?.i18nKey]?.name ?? name;
+  return {
+    entity,
+    status: (name, status) => {
+      const stem = String(byName.get(name)?.tableName ?? "").replace(/^bus_/, "");
+      return entries[\`state.\${stem}.\${status}\`]?.name ?? status;
+    },
+    /** For a list to choose from: the model's name is the value, the label is read. */
+    options: [...byName.keys()]
+      .map((name) => ({ value: name, label: entity(name) }))
+      .sort((a, b) => a.label.localeCompare(b.label)),
+  };
+}
+`,
   "ui/main.js": `/**
  * The shell: masthead, action bar, breadcrumb, and which screen is on show.
  *
@@ -26426,11 +27353,14 @@ export function openEditor(host, form) {
 import { el, helpToast, mount, toast } from "./dom.js";
 import { themeControl } from "./theme.js";
 import { api, configure, setToken } from "./api.js";
+import { labelOf, loadLabels, pluralOf } from "./labels.js";
+import { chooseLanguage, language, languageName, languages, loadWords, t } from "./translate.js";
 import { loginView } from "./views/login.js";
 import { dashboardView } from "./views/dashboard.js";
 import { entityListView } from "./views/entity-list.js";
 import { dictionaryView, rulesView, processesView, auditView, modelView } from "./views/admin.js";
 import { reportsView } from "./views/reports.js";
+import { translationsView } from "./views/translations.js";
 import { reportAppView, reportSessionEnded, resetReportView } from "./views/report-app.js";
 
 const state = {
@@ -26452,7 +27382,7 @@ const state = {
   renderId: 0,
   /** The current screen's help, and what to call it in the toaster. */
   helpText: "",
-  helpTitle: "Help",
+  helpTitle: "",
 };
 
 export async function start({ basePath, project }) {
@@ -26463,7 +27393,7 @@ export async function start({ basePath, project }) {
       if (state.user) {
         state.user = null;
         state.model = null;
-        toast("Your session ended — sign in again", "error");
+        toast(t("session.ended"), "error");
         render();
       }
     },
@@ -26484,6 +27414,9 @@ export async function start({ basePath, project }) {
       }
     },
   });
+
+  // Before anything is drawn: the sign-in screen has a language too.
+  await loadWords((path) => api.get(path));
 
   document.getElementById("app").hidden = false;
   window.addEventListener("hashchange", render);
@@ -26580,16 +27513,17 @@ async function render() {
   }
 
   if (!state.model) {
-    state.model = await api.get("/model");
+    const [model] = await Promise.all([api.get("/model"), loadLabels()]);
+    state.model = model;
     state.entities = state.model.entities.map((entity) => ({
       ...entity,
       routeName: entity.route,
-      displayName: entity.displayName || entity.name,
-      singularName: singular(entity.displayName || entity.name),
-      category: categoryOf(state.model, entity.name),
+      displayName: labelOf(entity.i18nKey, entity.name),
+      pluralName: pluralOf(entity.i18nKey, entity.name),
+      ...categoryOf(state.model, entity.name),
       attributes: entity.attributes.map((attribute) => ({
         columnName: attribute.name,
-        displayName: attribute.label,
+        displayName: labelOf(attribute.i18nKey, attribute.name),
         type: attribute.type,
         required: attribute.required,
         enumValues: attribute.enumValues,
@@ -26600,12 +27534,15 @@ async function render() {
   }
 
   const shell = ensureShell(root);
-  const outlet = shell.querySelector(".outlet");
+  /* An outlet of its own for every screen. A screen left before its data came
+     goes on to draw into the one it was given, which is no longer on the page. */
+  const outlet = el("main.outlet");
+  shell.querySelector(".outlet").replaceWith(outlet);
   const route = (window.location.hash || "#/").slice(1);
   state.actions = {};
   state.renderId += 1;
   state.helpText = "";
-  state.helpTitle = "Help";
+  state.helpTitle = "";
 
   try {
     const [, section, ...rest] = route.split("/");
@@ -26627,20 +27564,21 @@ async function render() {
     if (section === "entity") {
       const entity = state.entities.find((item) => item.routeName === rest[0]);
       if (!entity) {
-        setCrumbs([{ label: "Unknown" }]);
-        return void mount(outlet, el("div.empty", el("h3", "No such entity")));
+        setCrumbs([{ label: t("shell.unknown") }]);
+        return void mount(outlet, el("div.empty", el("h3", t("shell.noSuchEntity"))));
       }
       setCrumbs([{ label: entity.displayName }]);
       return void (await entityListView(outlet, { entity, recordId: rest[1], navigate }));
     }
 
     const admin = {
-      dictionary: ["Application Dictionary", dictionaryView],
-      rules: ["Business Rules", rulesView],
-      processes: ["Processes", processesView],
-      audit: ["Audit Log", auditView],
-      reports: ["Reports", reportsView],
-      model: ["The Model", modelView],
+      dictionary: [t("dictionary.title"), dictionaryView],
+      rules: [t("rules.title"), rulesView],
+      processes: [t("processes.title"), processesView],
+      audit: [t("audit.title"), auditView],
+      reports: [t("reports.title"), reportsView],
+      model: [t("model.title"), modelView],
+      translations: [t("translations.title"), translationsView],
     }[section];
 
     if (admin) {
@@ -26653,11 +27591,11 @@ async function render() {
       return void (await admin[1](outlet, { user: state.user }));
     }
 
-    setCrumbs([{ label: "Not found" }]);
-    mount(outlet, el("div.empty", el("h3", "Nothing here"), el("p", \`No screen for /\${section}\`)));
+    setCrumbs([{ label: t("shell.notFound") }]);
+    mount(outlet, el("div.empty", el("h3", t("shell.nothingHere")), el("p", t("shell.noScreen", { path: \`/\${section}\` }))));
   } catch (error) {
     console.error(error);
-    mount(outlet, el("div.empty", el("h3", "Something went wrong"), el("p", error.message)));
+    mount(outlet, el("div.empty", el("h3", t("shell.wentWrong")), el("p", error.message)));
   } finally {
     paintActionBar();
   }
@@ -26669,8 +27607,8 @@ function ensureShell(root) {
 
   const search = el("input", {
     type: "search",
-    placeholder: "Search…",
-    "aria-label": "Search this application",
+    placeholder: t("shell.search"),
+    "aria-label": t("shell.searchLabel"),
     onkeydown: (event) => {
       if (event.key !== "Enter") return;
       const term = event.target.value.trim();
@@ -26688,11 +27626,12 @@ function ensureShell(root) {
     "div.shell",
     el(
       "header.masthead",
-      el("a.masthead__name", { href: "#/", title: "Dashboard" }, state.project.name),
+      el("a.masthead__name", { href: "#/", title: t("shell.dashboard") }, state.project.name),
       el("div.masthead__spacer"),
       el("div.masthead__search", search),
       // Light / dark / system. The attribute lands on <html>, so this one
       // control changes every screen rather than the masthead.
+      el("div.masthead__language", languageControl()),
       themeControl(),
       el(
         "div.masthead__user",
@@ -26700,13 +27639,13 @@ function ensureShell(root) {
         el(
           "div",
           el("div.masthead__who", state.user.name || state.user.email),
-          el("div.masthead__roles", (state.user.roles || []).join(", ") || "no roles")
+          el("div.masthead__roles", (state.user.roles || []).join(", ") || t("shell.noRoles"))
         ),
         el(
           "button.btn.btn--ghost.btn--icon",
           {
-            title: "Sign out",
-            "aria-label": "Sign out",
+            title: t("shell.signOut"),
+            "aria-label": t("shell.signOut"),
             onclick: async () => {
               await api.post("/auth/logout").catch(() => {});
               setToken(null);
@@ -26729,17 +27668,36 @@ function ensureShell(root) {
   return shell;
 }
 
+/** Draw the masthead's picker again: a language was added or removed under Translations. */
+export function languagesChanged() {
+  const slot = document.querySelector(".masthead__language");
+  if (slot) mount(slot, languageControl());
+}
+
+/** Which language to read this in. Not shown while there is only one. */
+export function languageControl() {
+  if (languages().length < 2) return null;
+  const select = el(
+    "select.langpick",
+    { "aria-label": t("language.choose"), onchange: () => chooseLanguage(select.value) },
+    languages().map((code) =>
+      el("option", { value: code, lang: code, selected: code === language() }, languageName(code))
+    )
+  );
+  return select;
+}
+
 /**
  * Set the breadcrumb. Always rooted at Dashboard, because every screen in this
  * application is reached from it and a breadcrumb with one entry is a label.
  */
 function setCrumbs(trail) {
-  state.helpTitle = trail.length ? trail[trail.length - 1].label : "Dashboard";
+  state.helpTitle = trail.length ? trail[trail.length - 1].label : t("shell.dashboard");
   const crumbs = document.querySelector(".crumbs");
   if (!crumbs) return;
   mount(
     crumbs,
-    el("a", { href: "#/" }, "⌂ Dashboard"),
+    el("a", { href: "#/" }, \`⌂ \${t("shell.dashboard")}\`),
     trail.flatMap((item, index) => [
       el("span.crumbs__sep", "/"),
       item.href && index < trail.length - 1
@@ -26762,9 +27720,9 @@ function helpButton() {
     "button.crumbs__help",
     {
       type: "button",
-      title: \`Help for \${state.helpTitle}\`,
-      "aria-label": \`Help for \${state.helpTitle}\`,
-      onclick: () => helpToast(\`\${state.helpTitle} — Help\`, state.helpText),
+      title: t("help.for", { name: state.helpTitle }),
+      "aria-label": t("help.for", { name: state.helpTitle }),
+      onclick: () => helpToast(t("help.title", { name: state.helpTitle }), state.helpText),
     },
     "?"
   );
@@ -26788,22 +27746,22 @@ function paintActionBar() {
     el(
       "button.btn",
       { disabled: !onSearch, onclick: () => onSearch && onSearch() },
-      "⌕ Search"
+      \`⌕ \${t("common.search")}\`
     ),
     el(
       "button.btn",
       { disabled: !onNew, onclick: () => onNew && onNew() },
-      \`+ \${newLabel || "New"}\`
+      \`+ \${newLabel || t("common.new")}\`
     ),
     el(
       "button.btn.btn--primary",
       { disabled: !onSave || busy, onclick: () => onSave && onSave() },
-      busy ? "Saving…" : \`▤ \${saveLabel || "Save"}\`
+      busy ? t("common.saving") : \`▤ \${saveLabel || t("common.save")}\`
     ),
     el("div.actionbar__spacer"),
     el(
       "button.btn.btn--ghost.btn--icon",
-      { title: "Reload this screen", "aria-label": "Reload", onclick: () => render() },
+      { title: t("shell.reloadScreen"), "aria-label": t("shell.reload"), onclick: () => render() },
       "⟳"
     )
   );
@@ -26811,10 +27769,11 @@ function paintActionBar() {
 
 function categoryOf(model, entityName) {
   const category = (model.categories || []).find((item) => (item.entities || []).includes(entityName));
-  return category ? category.name : "General";
+  return {
+    category: category?.name ?? "",
+    categoryName: category ? labelOf(category.i18nKey, category.name) : t("shell.general"),
+  };
 }
-
-const singular = (value) => (value.endsWith("ies") ? \`\${value.slice(0, -3)}y\` : value.replace(/s$/, ""));
 
 const initials = (value) =>
   String(value)
@@ -26823,6 +27782,332 @@ const initials = (value) =>
     .slice(0, 2)
     .map((word) => (word[0] || "").toUpperCase())
     .join("") || "U";
+`,
+  "ui/sheet.js": `/**
+ * Translating in a spreadsheet: \`frontend/src/lib/translation-sheet.ts\` of the
+ * NestJS stack with its types taken off, which is where to read and change it.
+ * This application has no build step, so it carries the JavaScript:
+ *   bun build <that file> --format esm --no-bundle
+ * Held to it by generators/__tests__/translation-sheet.test.ts.
+ */
+
+export class SheetError extends Error {
+  problem;
+  constructor(problem) {
+    super(problem);
+    this.problem = problem;
+  }
+}
+const idOf = (entry) => \`\${entry.file}:\${entry.key}\`;
+const tidy = (text) => (text ?? "").replace(/\\r\\n?/g, \`
+\`).trim();
+export function sheetRows(headings, entries, where) {
+  return [
+    headings,
+    ...entries.map((entry) => [
+      entry.source,
+      entry.text ?? "",
+      entry.sourcePlural ?? "",
+      entry.plural ?? "",
+      where(entry.file),
+      idOf(entry)
+    ])
+  ];
+}
+function columnOf(rows, known, taken = []) {
+  const counts = [];
+  for (const row of rows) {
+    row.forEach((cell, at) => {
+      if (cell && !taken.includes(at) && known(cell))
+        counts[at] = (counts[at] ?? 0) + 1;
+    });
+  }
+  let best = -1;
+  counts.forEach((count, at) => {
+    if (best < 0 || count > counts[best])
+      best = at;
+  });
+  return best;
+}
+export function planImport(sheet, entries) {
+  const rows = sheet.map((row) => Array.from(row, tidy));
+  const byId = new Map(entries.map((entry) => [idOf(entry), entry]));
+  const bySource = new Map;
+  const byPlural = new Map;
+  const file = (into, text, entry) => {
+    if (text)
+      into.set(text, [...into.get(text) ?? [], entry]);
+  };
+  for (const entry of entries) {
+    file(bySource, tidy(entry.source), entry);
+    file(byPlural, tidy(entry.sourcePlural), entry);
+  }
+  const keyAt = columnOf(rows, (cell) => byId.has(cell));
+  const sourceAt = columnOf(rows, (cell) => bySource.has(cell), [keyAt]);
+  if (sourceAt < 0 && keyAt < 0)
+    throw new SheetError("unrecognised");
+  const textAt = (sourceAt < 0 ? keyAt : sourceAt) + 1;
+  const pluralAt = keyAt < 0 ? -1 : columnOf(rows, (cell) => byPlural.has(cell), [keyAt, sourceAt, textAt]);
+  const heading = tidy(byId.get("ui:translations.defaultText")?.source);
+  const found = new Map;
+  const unknown = [];
+  rows.forEach((row, at) => {
+    const text = textAt === keyAt ? "" : row[textAt] ?? "";
+    const plural = pluralAt < 0 ? "" : row[pluralAt + 1] ?? "";
+    if (!text && !plural)
+      return;
+    const source = row[sourceAt] ?? "";
+    const named = byId.get(row[keyAt] ?? "");
+    if (at === 0 && !named && (source === heading || !bySource.has(source)))
+      return;
+    const meant = named ? [named] : bySource.get(source) ?? [];
+    if (meant.length === 0)
+      unknown.push(at + 1);
+    for (const entry of meant)
+      found.set(idOf(entry), { text, plural, from: named ? source : "" });
+  });
+  const plan = { writes: [], same: 0, unknown };
+  for (const [id, { text: given, plural: givenPlural, from }] of found) {
+    const entry = byId.get(id);
+    const text = given || tidy(entry.text);
+    const plural = entry.sourcePlural ? givenPlural || tidy(entry.plural) : "";
+    if (!text)
+      continue;
+    if (text === tidy(entry.text) && plural === tidy(entry.plural)) {
+      plan.same += 1;
+      continue;
+    }
+    plan.writes.push({
+      write: {
+        file: entry.file,
+        key: entry.key,
+        text,
+        plural: plural || null,
+        ...from && from !== tidy(entry.source) ? { source: from } : {}
+      },
+      source: entry.source,
+      ...entry.text ? { before: entry.text } : {}
+    });
+  }
+  return plan;
+}
+export async function readSheet(bytes) {
+  if (bytes[0] === 208 && bytes[1] === 207)
+    throw new SheetError("oldExcel");
+  if (bytes[0] === 80 && bytes[1] === 75) {
+    try {
+      return await readXlsx(bytes);
+    } catch (error) {
+      if (error instanceof SheetError)
+        throw error;
+      throw new SheetError("unreadable");
+    }
+  }
+  return parseCsv(decode(bytes));
+}
+function decode(bytes) {
+  if (bytes[0] === 255 && bytes[1] === 254)
+    return new TextDecoder("utf-16le").decode(bytes);
+  if (bytes[0] === 254 && bytes[1] === 255)
+    return new TextDecoder("utf-16be").decode(bytes);
+  let text;
+  try {
+    text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  } catch {
+    text = new TextDecoder("windows-1252").decode(bytes);
+  }
+  if (text.includes("\\x00"))
+    throw new SheetError("unreadable");
+  return text;
+}
+export function parseCsv(text) {
+  const told = /^sep=(.)\\r?\\n/.exec(text);
+  if (told)
+    return splitCsv(text.slice(told[0].length), told[1]);
+  const paired = (rows) => rows.filter((row) => row.length > 1).length;
+  return [",", ";", "\\t"].map((separator) => splitCsv(text, separator)).reduce((best, rows) => paired(rows) > paired(best) ? rows : best);
+}
+function splitCsv(text, separator) {
+  const rows = [];
+  let row = [];
+  let cell = "";
+  let quoted = false;
+  const endCell = () => {
+    row.push(cell.replace(/^'(?=[=+\\-@])/, ""));
+    cell = "";
+  };
+  const endRow = () => {
+    endCell();
+    rows.push(row);
+    row = [];
+  };
+  for (let at = 0;at < text.length; at += 1) {
+    const char = text[at];
+    if (quoted) {
+      if (char !== '"')
+        cell += char;
+      else if (text[at + 1] === '"') {
+        cell += '"';
+        at += 1;
+      } else
+        quoted = false;
+    } else if (char === '"' && cell === "")
+      quoted = true;
+    else if (char === separator)
+      endCell();
+    else if (char === \`
+\` || char === "\\r") {
+      if (char === "\\r" && text[at + 1] === \`
+\`)
+        at += 1;
+      endRow();
+    } else
+      cell += char;
+  }
+  if (cell || row.length > 0)
+    endRow();
+  return rows;
+}
+async function inflate(bytes) {
+  const stream = new Response(bytes).body.pipeThrough(new DecompressionStream("deflate-raw"));
+  return new Uint8Array(await new Response(stream).arrayBuffer());
+}
+function unzip(bytes) {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  let end = bytes.length - 22;
+  while (end >= 0 && view.getUint32(end, true) !== 101010256)
+    end -= 1;
+  if (end < 0)
+    throw new SheetError("unreadable");
+  const files = new Map;
+  let at = view.getUint32(end + 16, true);
+  for (let left = view.getUint16(end + 10, true);left > 0; left -= 1) {
+    const [name, extra, comment] = [28, 30, 32].map((offset) => view.getUint16(at + offset, true));
+    files.set(new TextDecoder().decode(bytes.subarray(at + 46, at + 46 + name)), {
+      method: view.getUint16(at + 10, true),
+      size: view.getUint32(at + 20, true),
+      at: view.getUint32(at + 42, true)
+    });
+    at += 46 + name + extra + comment;
+  }
+  return async (name) => {
+    const file = files.get(name);
+    if (!file)
+      return null;
+    const start = file.at + 30 + view.getUint16(file.at + 26, true) + view.getUint16(file.at + 28, true);
+    const packed = bytes.slice(start, start + file.size);
+    return new TextDecoder().decode(file.method === 0 ? packed : await inflate(packed));
+  };
+}
+const parseXml = (text) => new DOMParser().parseFromString(text, "application/xml");
+const all = (node, name) => [...node.getElementsByTagNameNS("*", name)];
+const wordsOf = (node) => all(node, "t").filter((part) => part.parentNode.localName !== "rPh").map((part) => part.textContent ?? "").join("").replace(/_x([0-9A-Fa-f]{4})_/g, (_, code) => String.fromCharCode(Number.parseInt(code, 16)));
+const columnIndex = (reference) => [...reference.replace(/[^A-Z]/g, "")].reduce((sum, char) => sum * 26 + char.charCodeAt(0) - 64, 0) - 1;
+async function readXlsx(bytes) {
+  const open = unzip(bytes);
+  const read = async (name) => {
+    const text = await open(name);
+    return text === null ? null : parseXml(text);
+  };
+  const [workbook, links, strings] = await Promise.all([
+    read("xl/workbook.xml"),
+    read("xl/_rels/workbook.xml.rels"),
+    read("xl/sharedStrings.xml")
+  ]);
+  const first = workbook && all(workbook, "sheet")[0];
+  const id = first && [...first.attributes].find((each) => each.localName === "id" && each.prefix)?.value;
+  const target = links && all(links, "Relationship").find((link) => link.getAttribute("Id") === id);
+  const path = target?.getAttribute("Target") ?? "worksheets/sheet1.xml";
+  const sheet = await read(path.startsWith("/") ? path.slice(1) : \`xl/\${path}\`);
+  if (!sheet)
+    throw new SheetError("unreadable");
+  const shared = strings ? all(strings, "si").map(wordsOf) : [];
+  const rows = [];
+  for (const row of all(sheet, "row")) {
+    const cells = [];
+    for (const cell of all(row, "c")) {
+      const reference = cell.getAttribute("r");
+      const at = reference ? columnIndex(reference) : cells.length;
+      const type = cell.getAttribute("t");
+      const value = all(cell, "v")[0]?.textContent ?? "";
+      while (cells.length < at)
+        cells.push("");
+      cells[at] = type === "inlineStr" ? wordsOf(cell) : type === "s" ? shared[Number(value)] ?? "" : value;
+    }
+    const number = Number(row.getAttribute("r") ?? rows.length + 1);
+    while (rows.length < number - 1 && rows.length < 1e5)
+      rows.push([]);
+    rows.push(cells);
+  }
+  return rows;
+}
+const escapeXml = (text) => text.replace(/[^\\t\\n\\r\\u0020-\\uD7FF\\uE000-\\uFFFD\\u{10000}-\\u{10FFFF}]/gu, "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+const XML = \`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+\`;
+const OFFICE = "http://schemas.openxmlformats.org";
+const RELATIONS = \`\${OFFICE}/officeDocument/2006/relationships\`;
+const MAIN = \`\${OFFICE}/spreadsheetml/2006/main\`;
+const PART = "application/vnd.openxmlformats-officedocument.spreadsheetml";
+export function writeXlsx(name, rows, widths) {
+  const cell = (text, column, row) => \`<c r="\${String.fromCharCode(65 + column)}\${row + 1}" s="\${row === 0 ? 1 : 2}" t="inlineStr"><is><t xml:space="preserve">\${escapeXml(text)}</t></is></c>\`;
+  const sheet = \`\${XML}<worksheet xmlns="\${MAIN}"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>\${widths.map((width, at) => \`<col min="\${at + 1}" max="\${at + 1}" width="\${width}" customWidth="1"/>\`).join("")}</cols><sheetData>\${rows.map((row, at) => \`<row r="\${at + 1}">\${row.map((text, column) => cell(text, column, at)).join("")}</row>\`).join("")}</sheetData></worksheet>\`;
+  const styles = \`\${XML}<styleSheet xmlns="\${MAIN}"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="3"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="49" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1" applyNumberFormat="1"/><xf numFmtId="49" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>\`;
+  const title = escapeXml(name.replace(/[[\\]:*?/\\\\']/g, " ").slice(0, 31).trim() || "Sheet1");
+  return zip({
+    "[Content_Types].xml": \`\${XML}<Types xmlns="\${OFFICE}/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="\${PART}.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="\${PART}.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="\${PART}.styles+xml"/></Types>\`,
+    "_rels/.rels": \`\${XML}<Relationships xmlns="\${OFFICE}/package/2006/relationships"><Relationship Id="rId1" Type="\${RELATIONS}/officeDocument" Target="xl/workbook.xml"/></Relationships>\`,
+    "xl/workbook.xml": \`\${XML}<workbook xmlns="\${MAIN}" xmlns:r="\${RELATIONS}"><sheets><sheet name="\${title}" sheetId="1" r:id="rId1"/></sheets></workbook>\`,
+    "xl/_rels/workbook.xml.rels": \`\${XML}<Relationships xmlns="\${OFFICE}/package/2006/relationships"><Relationship Id="rId1" Type="\${RELATIONS}/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="\${RELATIONS}/styles" Target="styles.xml"/></Relationships>\`,
+    "xl/worksheets/sheet1.xml": sheet,
+    "xl/styles.xml": styles
+  });
+}
+function crc32(bytes) {
+  let crc = -1;
+  for (const byte of bytes) {
+    crc ^= byte;
+    for (let bit = 0;bit < 8; bit += 1)
+      crc = crc >>> 1 ^ (crc & 1 ? 3988292384 : 0);
+  }
+  return ~crc >>> 0;
+}
+function zip(files) {
+  const encoder = new TextEncoder;
+  const local = [];
+  const central = [];
+  let at = 0;
+  for (const [path, text] of Object.entries(files)) {
+    const [name, data] = [encoder.encode(path), encoder.encode(text)];
+    const about = new Uint8Array(26);
+    const view = new DataView(about.buffer);
+    view.setUint16(0, 20, true);
+    view.setUint16(8, 33, true);
+    view.setUint32(10, crc32(data), true);
+    view.setUint32(14, data.length, true);
+    view.setUint32(18, data.length, true);
+    view.setUint16(22, name.length, true);
+    local.push(Uint8Array.of(80, 75, 3, 4), about, name, data);
+    const tail = new Uint8Array(14);
+    new DataView(tail.buffer).setUint32(10, at, true);
+    central.push(Uint8Array.of(80, 75, 1, 2, 20, 0), about, tail, name);
+    at += 30 + name.length + data.length;
+  }
+  const size = central.reduce((sum, part) => sum + part.length, 0);
+  const end = new Uint8Array(22);
+  const view = new DataView(end.buffer);
+  view.setUint32(0, 101010256, true);
+  view.setUint16(8, Object.keys(files).length, true);
+  view.setUint16(10, Object.keys(files).length, true);
+  view.setUint32(12, size, true);
+  view.setUint32(16, at, true);
+  const out = new Uint8Array(at + size + 22);
+  let offset = 0;
+  for (const part of [...local, ...central, end]) {
+    out.set(part, offset);
+    offset += part.length;
+  }
+  return out;
+}
 `,
   "ui/theme.js": `/**
  * The theme: light, dark, or whatever the machine says.
@@ -26849,6 +28134,7 @@ const initials = (value) =>
  */
 
 import { el, mount } from "./dom.js";
+import { t } from "./translate.js";
 
 /** Per browser, not per account: the choice belongs to the screen being read. */
 const THEME_STORAGE_KEY = "appwithai.theme";
@@ -26876,10 +28162,10 @@ function requestedTheme() {
   return "system";
 }
 
-const THEMES = [
-  { value: "light", label: "Light", glyph: "\\u2600" },
-  { value: "dark", label: "Dark", glyph: "\\u263e" },
-  { value: "system", label: "System", glyph: "\\u25d1" },
+const themes = () => [
+  { value: "light", label: t("theme.light"), glyph: "\\u2600" },
+  { value: "dark", label: t("theme.dark"), glyph: "\\u263e" },
+  { value: "system", label: t("theme.system"), glyph: "\\u25d1" },
 ];
 
 export function storedTheme() {
@@ -26924,15 +28210,15 @@ export function applyTheme(theme) {
 }
 
 function themeChoices(active) {
-  return THEMES.map((option) =>
+  return themes().map((option) =>
     el(
       "button.themepick__option",
       {
         type: "button",
         class: option.value === active ? "is-active" : null,
         "aria-pressed": option.value === active ? "true" : "false",
-        title: \`\${option.label} theme\`,
-        "aria-label": \`\${option.label} theme\`,
+        title: option.label,
+        "aria-label": option.label,
         onclick: () => applyTheme(option.value),
       },
       option.glyph
@@ -26949,7 +28235,7 @@ function themeChoices(active) {
 export function themeControl() {
   return el(
     "div.themepick",
-    { role: "group", "aria-label": "Theme" },
+    { role: "group", "aria-label": t("theme.choose") },
     themeChoices(storedTheme())
   );
 }
@@ -26962,6 +28248,109 @@ if (typeof window.matchMedia === "function") {
   window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {
     if (storedTheme() === "system") paintTheme("system");
   });
+}
+`,
+  "ui/translate.js": `/**
+ * The words of the screens: buttons, headings, messages.
+ *
+ * \`words.en.js\` is English and ships with the application. Another language's
+ * words are rows an administrator writes under Translations; \`loadWords\` reads
+ * them once, before the first screen is drawn. What a window, tab or field is
+ * called is not here — see labels.js.
+ *
+ * Call \`t\` while drawing, never while a module loads: a word read then stays
+ * English. A constant that holds words is a function.
+ */
+
+import english from "./words.en.js";
+
+const DEFAULT_LANGUAGE = "en";
+
+/** Per browser, like the theme: the sign-in screen has a language too. */
+const LANGUAGE_STORAGE_KEY = "appwithai.language";
+
+let messages = english;
+let current = DEFAULT_LANGUAGE;
+let offered = [DEFAULT_LANGUAGE];
+
+/** The language on screen, and the ones there are. */
+export const language = () => current;
+export const languages = () => offered;
+
+/** The language chosen in this browser, else the browser's own. */
+function wantedLanguage() {
+  try {
+    const chosen = localStorage.getItem(LANGUAGE_STORAGE_KEY);
+    if (chosen) return chosen;
+  } catch {
+    // Site data blocked. The browser's language stands.
+  }
+  return navigator.language || DEFAULT_LANGUAGE;
+}
+
+/** Use a language from now on, in this browser. Loads the page again: every word on it changes. */
+export function chooseLanguage(code) {
+  try {
+    localStorage.setItem(LANGUAGE_STORAGE_KEY, code);
+  } catch {
+    // It cannot be remembered, so it cannot survive the reload either.
+  }
+  window.location.reload();
+}
+
+/** Load the nearest language there is. English stays if it cannot be read. */
+export async function loadWords(get) {
+  try {
+    const answer = await get(\`/i18n/\${encodeURIComponent(wantedLanguage())}/ui\`);
+    messages = { ...english, ...answer.messages };
+    current = answer.locale;
+    offered = answer.locales;
+  } catch (error) {
+    console.warn("The words of the screens could not be read; using English.", error);
+  }
+  document.documentElement.lang = current;
+}
+
+/**
+ * The locale for dates and numbers: the browser's when it speaks the language on
+ * screen, so a British reader of English keeps their own dates.
+ */
+export function formatLocale() {
+  const own = navigator.language || current;
+  return own.split("-")[0].toLowerCase() === current.split("-")[0].toLowerCase() ? own : current;
+}
+
+/** A language as its own speakers write it: \`fr\` → "français". */
+export function languageName(code, inLanguage = code) {
+  try {
+    return new Intl.DisplayNames([inLanguage], { type: "language" }).of(code) ?? code;
+  } catch {
+    return code;
+  }
+}
+
+function find(key, count) {
+  if (typeof count === "number") {
+    const form = new Intl.PluralRules(current).select(count);
+    const text = messages[\`\${key}_\${form}\`] ?? messages[\`\${key}_other\`];
+    if (text !== undefined) return text;
+  }
+  return messages[key] ?? key;
+}
+
+/** The words for a key, with \`{name}\` replaced by \`values.name\`; \`count\` picks the form. */
+export function t(key, values = {}) {
+  return find(key, values.count).replace(/\\{(\\w+)\\}/g, (whole, name) =>
+    name in values ? String(values[name] ?? "") : whole
+  );
+}
+
+/** \`t\` for a sentence with something drawn inside it. Gives a list of children for \`el\`. */
+export function rich(key, parts) {
+  // Every second piece is a placeholder's name.
+  return find(key, parts.count)
+    .split(/\\{(\\w+)\\}/)
+    .map((piece, index) => (index % 2 === 0 ? piece : (parts[piece] ?? \`{\${piece}}\`)));
 }
 `,
   "ui/views/admin.js": `/**
@@ -26979,10 +28368,12 @@ if (typeof window.matchMedia === "function") {
  * returns "passed".
  */
 
-import { el, mount, spinner, empty, displayValue, toast } from "../dom.js";
+import { el, mount, spinner, empty, displayValue, toast, yesNo } from "../dom.js";
 import { api } from "../api.js";
 import { setHelp } from "../main.js";
 import { deleteButton, editorForm, openEditor } from "../editor.js";
+import { namesOf } from "../labels.js";
+import { t } from "../translate.js";
 
 /**
  * The Application Dictionary, as the application actually holds it.
@@ -27001,7 +28392,7 @@ import { deleteButton, editorForm, openEditor } from "../editor.js";
  * once.
  */
 export async function dictionaryView(root, { user } = {}) {
-  mount(root, spinner("Reading the dictionary"));
+  mount(root, spinner(t("dictionary.reading")));
   const [tables, summary, references, refLists, windows, tabs, fields] = await Promise.all([
     api.get("/sys/tables"),
     api.get("/sys/model-summary"),
@@ -27025,7 +28416,7 @@ export async function dictionaryView(root, { user } = {}) {
      worth reading next to the columns that use them. */
   const modelReferences = references.filter((row) => row.sys_reference_id >= 1000);
 
-  const detail = el("div.dict__detail", el("p.muted", "Select a table to see its columns."));
+  const detail = el("div.dict__detail", el("p.muted", t("dictionary.selectTable")));
 
   /*
    * A field is not a column, and this screen used to stop one short of saying so.
@@ -27046,7 +28437,7 @@ export async function dictionaryView(root, { user } = {}) {
     fieldsByTab.get(field.sys_tab_id).push(field);
   }
 
-  const fieldDetail = el("div.dict__detail", el("p.muted", "Select a tab to see its fields."));
+  const fieldDetail = el("div.dict__detail", el("p.muted", t("dictionary.selectTab")));
 
   /* The stat counts what this caller can actually open, for the same reason the
      Tables list is scoped: a count of 323 above a list offering eight of them
@@ -27067,8 +28458,6 @@ export async function dictionaryView(root, { user } = {}) {
     }
     return columnsByTable.get(tableId);
   }
-
-  const yesNo = (value) => (value ? "Yes" : "No");
 
   /**
    * The one dictionary write this application offers, and it had no caller.
@@ -27092,10 +28481,15 @@ export async function dictionaryView(root, { user } = {}) {
   function visibilityCell(field, key, onChanged) {
     if (!user?.isAdmin) return el("td", yesNo(field[key]));
 
-    const label = key === "is_displayed" ? "the form" : "the list";
+    const onForm = key === "is_displayed";
     const button = el(
       "button.linklike",
-      { type: "button", title: \`\${field[key] ? "Remove from" : "Add to"} \${label}\` },
+      {
+        type: "button",
+        title: field[key]
+          ? t(onForm ? "dictionary.removeFromForm" : "dictionary.removeFromList")
+          : t(onForm ? "dictionary.addToForm" : "dictionary.addToList"),
+      },
       yesNo(field[key])
     );
     button.addEventListener("click", async (event) => {
@@ -27107,7 +28501,9 @@ export async function dictionaryView(root, { user } = {}) {
         });
         Object.assign(field, updated);
         toast(
-          \`\${field.name} is \${field[key] ? "on" : "off"} \${label}. The screen picks it up next time it loads.\`,
+          field[key]
+            ? t(onForm ? "dictionary.nowOnForm" : "dictionary.nowInList", { field: field.name })
+            : t(onForm ? "dictionary.nowOffForm" : "dictionary.nowOffList", { field: field.name }),
           "success"
         );
         onChanged();
@@ -27132,7 +28528,7 @@ export async function dictionaryView(root, { user } = {}) {
         el(
           "div",
           el("h3.section-title", tab.name),
-          el("p.muted", "This tab belongs to an entity your roles cannot read.")
+          el("p.muted", t("dictionary.notYours"))
         )
       );
       return;
@@ -27145,18 +28541,15 @@ export async function dictionaryView(root, { user } = {}) {
       fieldDetail,
       el(
         "div",
-        el("h3.section-title", \`\${tab.name} — \${rows.length} fields\`),
+        el("h3.section-title", t("dictionary.tabFields", { tab: tab.name, count: rows.length })),
         el(
           "p.lede",
-          "“On form” and “In grid” are what the application asks for when it draws this " +
-            "entity’s record screen and its list. Sequence is the order it draws them in." +
-            (user?.isAdmin
-              ? " Both are editable: click one to hide or show that field. The column stays in the" +
-                " database and the screen stops drawing it — no regeneration, no migration."
-              : "")
+          user?.isAdmin
+            ? \`\${t("dictionary.fieldsAbout")} \${t("dictionary.fieldsEditable")}\`
+            : t("dictionary.fieldsAbout")
         ),
         rows.length === 0
-          ? el("p.muted", "No fields are seeded against this tab.")
+          ? el("p.muted", t("dictionary.noFields"))
           : el(
               "div.table-wrap",
               el(
@@ -27165,7 +28558,7 @@ export async function dictionaryView(root, { user } = {}) {
                   "thead",
                   el(
                     "tr",
-                    ["Field", "Column", "On form", "In grid", "Form seq", "Grid seq", "Required", "Read only", "Logic", "Type", "Help"].map(
+                    [t("common.field"), t("columns.column"), t("columns.onForm"), t("columns.inGrid"), t("columns.formSeq"), t("columns.gridSeq"), t("common.required"), t("columns.readOnly"), t("columns.logic"), t("columns.type"), t("columns.help")].map(
                       (heading) => el("th", heading)
                     )
                   )
@@ -27199,9 +28592,9 @@ export async function dictionaryView(root, { user } = {}) {
      holds them — what makes the field appear, lock or become required. */
   function logicCell(field) {
     const parts = [
-      ["Display", field.display_logic],
-      ["Read only", field.read_only_logic],
-      ["Mandatory", field.mandatory_logic],
+      [t("dictionary.displayLogic"), field.display_logic],
+      [t("columns.readOnly"), field.read_only_logic],
+      [t("dictionary.mandatoryLogic"), field.mandatory_logic],
     ].filter(([, logic]) => logic);
     if (!parts.length) return "—";
     return parts.map(([label, logic]) => el("div", \`\${label}: \`, el("code", logic)));
@@ -27213,7 +28606,7 @@ export async function dictionaryView(root, { user } = {}) {
       detail,
       el(
         "div",
-        el("h3.section-title", \`\${table.name} — \${columns.length} columns\`),
+        el("h3.section-title", t("dictionary.tableColumns", { table: table.name, count: columns.length })),
         table.description ? el("p.lede", table.description) : null,
         el(
           "div.table-wrap",
@@ -27223,7 +28616,7 @@ export async function dictionaryView(root, { user } = {}) {
               "thead",
               el(
                 "tr",
-                ["Column", "Name", "Reference", "Lookup", "Required", "Length", "Default", "Help"].map(
+                [t("columns.column"), t("common.name"), t("columns.reference"), t("columns.lookup"), t("common.required"), t("columns.length"), t("columns.default"), t("columns.help")].map(
                   (heading) => el("th", heading)
                 )
               )
@@ -27238,10 +28631,10 @@ export async function dictionaryView(root, { user } = {}) {
                   el(
                     "td",
                     referenceName.get(column.sys_reference_id) ??
-                      (column.sys_reference_id >= 1000 ? "List" : String(column.sys_reference_id ?? "—"))
+                      (column.sys_reference_id >= 1000 ? t("type.list") : String(column.sys_reference_id ?? "—"))
                   ),
                   el("td", column.ref_table_name ? el("code", column.ref_table_name) : "—"),
-                  el("td", column.is_mandatory ? "Yes" : "No"),
+                  el("td", yesNo(column.is_mandatory)),
                   el("td", displayValue(column.field_length ?? "—")),
                   el("td", displayValue(column.default_value ?? "—")),
                   el("td.dict__help", column.description || "—")
@@ -27257,21 +28650,22 @@ export async function dictionaryView(root, { user } = {}) {
   mount(
     root,
     panel(
-      "Application Dictionary",
-      "Every screen in this application is drawn from these rows. Change one and the screen changes.",
+      root,
+      t("dictionary.title"),
+      t("dictionary.about"),
       el(
         "div",
         statRow([
-          ["Tables", tables.length],
-          ["References", references.length],
-          ["List values", refLists.length],
-          ["Windows", windows.length],
-          ["Tabs", tabs.length],
-          ["Fields", visibleFieldCount],
-          ["Rules", summary.counts.rules],
+          [t("columns.tables"), tables.length],
+          [t("columns.references"), references.length],
+          [t("columns.listValues"), refLists.length],
+          [t("columns.windows"), windows.length],
+          [t("columns.tabs"), tabs.length],
+          [t("columns.fields"), visibleFieldCount],
+          [t("columns.rules"), summary.counts.rules],
         ]),
 
-        el("h3.section-title", "Tables"),
+        el("h3.section-title", t("columns.tables")),
         el(
           "div.table-wrap",
           el(
@@ -27280,7 +28674,7 @@ export async function dictionaryView(root, { user } = {}) {
               "thead",
               el(
                 "tr",
-                ["Table", "Name", "Category", "Window", "Records", "Help"].map((heading) =>
+                [t("columns.table"), t("common.name"), t("columns.category"), t("columns.window"), t("columns.records"), t("columns.help")].map((heading) =>
                   el("th", heading)
                 )
               )
@@ -27292,7 +28686,7 @@ export async function dictionaryView(root, { user } = {}) {
                   "tr.dict__row",
                   {
                     onclick: () => showColumns(table),
-                    title: \`Show the columns of \${table.name}\`,
+                    title: t("dictionary.showColumns", { table: table.name }),
                   },
                   el("td", el("code", table.table_name)),
                   el("td", table.name),
@@ -27306,19 +28700,19 @@ export async function dictionaryView(root, { user } = {}) {
           )
         ),
 
-        el("h3.section-title", "Columns"),
+        el("h3.section-title", t("columns.columns")),
         detail,
 
-        el("h3.section-title", "Reference lists"),
+        el("h3.section-title", t("dictionary.lists")),
         modelReferences.length === 0
-          ? el("p.muted", "This model declares no %%enum vocabularies.")
+          ? el("p.muted", t("dictionary.noLists"))
           : el(
               "div.table-wrap",
               el(
                 "table.table",
                 el(
                   "thead",
-                  el("tr", ["Reference", "Name", "Values"].map((heading) => el("th", heading)))
+                  el("tr", [t("columns.reference"), t("common.name"), t("columns.values")].map((heading) => el("th", heading)))
                 ),
                 el(
                   "tbody",
@@ -27339,19 +28733,19 @@ export async function dictionaryView(root, { user } = {}) {
               )
             ),
 
-        el("h3.section-title", "Windows and tabs"),
+        el("h3.section-title", t("dictionary.windowsAndTabs")),
         el(
           "div.table-wrap",
           el(
             "table.table",
             el(
               "thead",
-              el("tr", ["Window", "Tab", "Table", "Sequence", "Fields"].map((heading) => el("th", heading)))
+              el("tr", [t("columns.window"), t("columns.tab"), t("columns.table"), t("columns.sequence"), t("columns.fields")].map((heading) => el("th", heading)))
             ),
             el(
               "tbody",
               tabs.length === 0
-                ? [el("tr", el("td", { colspan: 5 }, "No tabs seeded."))]
+                ? [el("tr", el("td", { colspan: 5 }, t("dictionary.noTabs")))]
                 : tabs.map((tab) => {
                     const window = windows.find((row) => row.sys_window_id === tab.sys_window_id);
                     const table = tables.find((row) => row.sys_table_id === tab.sys_table_id);
@@ -27359,7 +28753,7 @@ export async function dictionaryView(root, { user } = {}) {
                       "tr.dict__row",
                       {
                         onclick: () => showFields(tab),
-                        title: \`Show the fields of \${tab.name}\`,
+                        title: t("dictionary.showFields", { tab: tab.name }),
                       },
                       el("td", window?.name || "—"),
                       el("td", tab.name),
@@ -27372,7 +28766,7 @@ export async function dictionaryView(root, { user } = {}) {
           )
         ),
 
-        el("h3.section-title", "Fields"),
+        el("h3.section-title", t("columns.fields")),
         fieldDetail
       )
     )
@@ -27392,9 +28786,10 @@ const entityFor = (name, summary) =>
  * refuse a non-admin write regardless.
  */
 export async function rulesView(root, { user } = {}) {
-  mount(root, spinner("Loading rules"));
+  mount(root, spinner(t("rules.loading")));
   const [rules, model] = await Promise.all([api.get("/rules"), api.get("/model")]);
-  const entities = (model.entities || []).map((entity) => entity.name).sort();
+  const names = namesOf(model);
+  const entities = names.options;
   const editor = el("div.editor-host");
   const reload = () => rulesView(root, { user });
 
@@ -27406,22 +28801,22 @@ export async function rulesView(root, { user } = {}) {
             openEditor(
               editor,
               editorForm({
-                title: "New rule",
+                title: t("rules.new"),
                 lede:
-                  "A rule is evaluated against the record being written and nothing else — a condition naming a parent's column or a count of children is undefined at evaluation, and the rule silently never fires.",
+                  t("rules.newAbout"),
                 fields: ruleFields(entities),
                 values: { event: "beforeCreate", operation: "ALL", priority: 100, jdm_content: EMPTY_JDM },
-                saveLabel: "Create rule",
+                saveLabel: t("rules.create"),
                 onSave: async (values) => {
                   await api.post("/rules", values);
-                  toast("Rule created", "success");
+                  toast(t("rules.created"), "success");
                   await reload();
                 },
                 onCancel: () => mount(editor),
               })
             ),
         },
-        "New rule"
+        t("rules.new")
       )
     : null;
 
@@ -27429,13 +28824,14 @@ export async function rulesView(root, { user } = {}) {
     mount(
       root,
       panel(
-        "Business rules",
+        root,
+        t("rules.title"),
         "",
         el(
           "div",
           newButton,
           editor,
-          empty("This model declares no rules", "Add a %%rule section to the EML and regenerate — or create one here.")
+          empty(t("rules.none"), t("rules.noneHint"))
         )
       )
     );
@@ -27445,8 +28841,9 @@ export async function rulesView(root, { user } = {}) {
   mount(
     root,
     panel(
-      "Business rules",
-      "Compiled from the model's %%rule sections into GoRules JDM, and evaluated here by the browser engine. An administrator can change one without regenerating: the engine reads these rows on every write.",
+      root,
+      t("rules.title"),
+      t("rules.about"),
       el(
         "div",
         newButton,
@@ -27459,11 +28856,14 @@ export async function rulesView(root, { user } = {}) {
             el(
               "header.rule__head",
               el("h3.rule__name", rule.name),
-              el("span.badge", \`\${rule.entity_name} · \${rule.event}\`)
+              el("span.badge", \`\${names.entity(rule.entity_name)} · \${rule.event}\`)
             ),
             el(
               "p.rule__meta",
-              \`\${rule.reading.shape === "decision-table" ? "Decision table" : "Decision graph"} · priority \${rule.priority}\`
+              [
+                rule.reading.shape === "decision-table" ? t("rules.table") : t("rules.graph"),
+                t("rules.atPriority", { priority: rule.priority }),
+              ].join(" · ")
             ),
             rule.reading.decisions.length
               ? el(
@@ -27474,15 +28874,15 @@ export async function rulesView(root, { user } = {}) {
                       el("span.decision__label", decision.label),
                       el(
                         "span.decision__reading",
-                        decision.assumed ? \`assumed true — \${decision.reason}\` : decision.expression
+                        decision.assumed ? t("rules.assumed", { reason: decision.reason }) : decision.expression
                       )
                     )
                   )
                 )
-              : el("p.rule__meta", "No branching decisions."),
+              : el("p.rule__meta", t("rules.noDecisions")),
             el(
               "div.rule__actions",
-              el("button.btn.btn--small", { onclick: () => tryRule(rule) }, "Try this rule"),
+              el("button.btn.btn--small", { onclick: () => tryRule(rule) }, t("rules.try")),
               user?.isAdmin
                 ? el(
                     "button.btn.btn--small",
@@ -27491,25 +28891,25 @@ export async function rulesView(root, { user } = {}) {
                         openEditor(
                           editor,
                           editorForm({
-                            title: \`Edit \${rule.name}\`,
+                            title: t("common.editNamed", { name: rule.name }),
                             fields: ruleFields(entities),
                             values: rule,
                             onSave: async (values) => {
                               await api.patch(\`/rules/\${rule.sys_rule_definition_id}\`, values);
-                              toast("Rule saved", "success");
+                              toast(t("rules.saved"), "success");
                               await reload();
                             },
                             onCancel: () => mount(editor),
                           })
                         ),
                     },
-                    "Edit"
+                    t("common.edit")
                   )
                 : null,
               user?.isAdmin
-                ? deleteButton("Delete", \`Delete \${rule.name}?\`, async () => {
+                ? deleteButton(t("common.delete"), t("common.deleteNamed", { name: rule.name }), async () => {
                     await api.delete(\`/rules/\${rule.sys_rule_definition_id}\`);
-                    toast(\`\${rule.name} deleted\`, "success");
+                    toast(t("common.deletedNamed", { name: rule.name }), "success");
                     await reload();
                   })
                 : null
@@ -27532,26 +28932,26 @@ export async function rulesView(root, { user } = {}) {
  */
 function ruleFields(entities) {
   return [
-    { name: "name", label: "Name", required: true },
-    { name: "entity_name", label: "Entity", type: "select", options: entities, required: true },
+    { name: "name", label: t("common.name"), required: true },
+    { name: "entity_name", label: t("columns.entity"), type: "select", options: entities, required: true },
     {
       name: "event",
-      label: "Runs on",
+      label: t("rules.runsOn"),
       type: "select",
       options: ["beforeCreate", "afterCreate", "beforeUpdate", "afterUpdate", "beforeDelete", "afterDelete"],
-      hint: "When the engine evaluates it, relative to the write.",
+      hint: t("rules.runsOnHint"),
     },
-    { name: "operation", label: "Operation", type: "select", options: ["ALL", "CREATE", "UPDATE", "DELETE"] },
-    { name: "priority", label: "Priority", type: "number", hint: "Lower runs first." },
-    { name: "description", label: "Description" },
-    { name: "is_active", label: "Active", type: "checkbox" },
+    { name: "operation", label: t("rules.operation"), type: "select", options: ["ALL", "CREATE", "UPDATE", "DELETE"] },
+    { name: "priority", label: t("rules.priority"), type: "number", hint: t("rules.priorityHint") },
+    { name: "description", label: t("common.description") },
+    { name: "is_active", label: t("common.active"), type: "checkbox" },
     {
       name: "jdm_content",
-      label: "Decision graph (JDM)",
+      label: t("rules.graphField"),
       type: "textarea",
       rows: 12,
       required: true,
-      hint: "GoRules JDM: an object with a \`nodes\` array. Refused at save time if it will not parse.",
+      hint: t("rules.graphHint"),
     },
   ];
 }
@@ -27562,7 +28962,7 @@ const EMPTY_JDM = JSON.stringify({ nodes: [], edges: [] }, null, 2);
 /** Evaluate a rule against a record the reader types, and show the trace. */
 async function tryRule(rule) {
   const input = prompt(
-    \`Evaluate \${rule.name} against a record.\\nJSON, e.g. {"status":"draft"}\`,
+    \`\${t("rules.evaluate", { rule: rule.name })}\\n\${t("rules.evaluateHint")} {"status":"draft"}\`,
     '{"status":"draft"}'
   );
   if (input == null) return;
@@ -27570,7 +28970,7 @@ async function tryRule(rule) {
   try {
     data = JSON.parse(input);
   } catch {
-    toast("That is not valid JSON", "error");
+    toast(t("rules.notJson"), "error");
     return;
   }
   try {
@@ -27580,10 +28980,10 @@ async function tryRule(rule) {
       data,
     });
     const lines = [
-      \`\${result.rulesEvaluated} rule(s) evaluated\`,
-      \`\${result.violations.length} refusal(s)\`,
+      t("rules.evaluated", { count: result.rulesEvaluated }),
+      t("rules.refusals", { count: result.violations.length }),
       ...result.violations.map((violation) => \`  ✗ \${violation.message}\`),
-      ...Object.entries(result.mutations).map(([field, value]) => \`  → sets \${field} = \${value}\`),
+      ...Object.entries(result.mutations).map(([field, value]) => \`  → \${t("rules.sets", { field, value })}\`),
       ...result.notifications.map((note) => \`  ! \${note.message || note.action}\`),
     ];
     toast(lines.join("\\n"), result.violations.length ? "error" : "success");
@@ -27603,13 +29003,14 @@ async function tryRule(rule) {
  * and rules, and there is deliberately no side door.
  */
 export async function processesView(root, { user } = {}) {
-  mount(root, spinner("Loading processes"));
+  mount(root, spinner(t("processes.loading")));
   const [definitions, runs, model] = await Promise.all([
     api.get("/workflows/definitions"),
     api.get("/workflows/runs?limit=25"),
     api.get("/model"),
   ]);
-  const entities = (model.entities || []).map((entity) => entity.name).sort();
+  const names = namesOf(model);
+  const entities = names.options;
   const editor = el("div.editor-host");
   const reload = () => processesView(root, { user });
 
@@ -27621,30 +29022,31 @@ export async function processesView(root, { user } = {}) {
             openEditor(
               editor,
               editorForm({
-                title: "New process",
+                title: t("processes.new"),
                 lede:
-                  "A state machine's transitions are the only moves its records may make. A \`saga\` has steps rather than transitions and is never offered as a move.",
+                  t("processes.newAbout"),
                 fields: workflowFields(entities),
                 values: { kind: "state", definition: EMPTY_WORKFLOW },
-                saveLabel: "Create process",
+                saveLabel: t("processes.create"),
                 onSave: async (values) => {
                   await api.post("/workflows/definitions", toWorkflowBody(values));
-                  toast("Process created", "success");
+                  toast(t("processes.created"), "success");
                   await reload();
                 },
                 onCancel: () => mount(editor),
               })
             ),
         },
-        "New process"
+        t("processes.new")
       )
     : null;
 
   mount(
     root,
     panel(
-      "Processes",
-      "State machines and sagas the model declared. A record moves through one by being updated — there is no side door.",
+      root,
+      t("processes.title"),
+      t("processes.about"),
       el(
         "div",
         newButton,
@@ -27671,10 +29073,10 @@ export async function processesView(root, { user } = {}) {
                   el(
                     "header.rule__head",
                     el("h3.rule__name", definition.name),
-                    el("span.badge", \`\${definition.entity_name} · \${definition.kind}\`)
+                    el("span.badge", \`\${names.entity(definition.entity_name)} · \${definition.kind}\`)
                   ),
                   parsed === null
-                    ? el("p.rule__meta", "This definition is not readable JSON — edit it to repair it.")
+                    ? el("p.rule__meta", t("processes.unreadable"))
                     : null,
                   parsed?.states
                     ? el(
@@ -27682,7 +29084,7 @@ export async function processesView(root, { user } = {}) {
                         parsed?.states.map((state) =>
                           el(
                             \`span.state\${state === parsed?.initial ? ".state--initial" : ""}\`,
-                            typeof state === "string" ? state : state.name
+                            names.status(definition.entity_name, typeof state === "string" ? state : state.name)
                           )
                         )
                       )
@@ -27691,12 +29093,12 @@ export async function processesView(root, { user } = {}) {
                     ? el(
                         "ul.transitions",
                         parsed?.transitions.map((transition) =>
-                          el("li", \`\${transition.from} → \${transition.to}\`, transition.trigger ? el("span.badge.badge--soft", transition.trigger) : null)
+                          el("li", \`\${names.status(definition.entity_name, transition.from)} → \${names.status(definition.entity_name, transition.to)}\`, transition.trigger ? el("span.badge.badge--soft", transition.trigger) : null)
                         )
                       )
                     : null,
                   parsed?.steps
-                    ? el("ol.transitions", parsed?.steps.map((step) => el("li", \`\${step.name} (\${step.type})\`)))
+                    ? el("ol.transitions", parsed?.steps.map((step) => el("li", \`\${step.name ?? step.nodeId} (\${step.type})\`)))
                     : null,
                   user?.isAdmin
                     ? el(
@@ -27708,7 +29110,7 @@ export async function processesView(root, { user } = {}) {
                               openEditor(
                                 editor,
                                 editorForm({
-                                  title: \`Edit \${definition.name}\`,
+                                  title: t("common.editNamed", { name: definition.name }),
                                   fields: workflowFields(entities),
                                   values: {
                                     ...definition,
@@ -27722,20 +29124,20 @@ export async function processesView(root, { user } = {}) {
                                       \`/workflows/definitions/\${definition.sys_workflow_definition_id}\`,
                                       toWorkflowBody(values)
                                     );
-                                    toast("Process saved", "success");
+                                    toast(t("processes.saved"), "success");
                                     await reload();
                                   },
                                   onCancel: () => mount(editor),
                                 })
                               ),
                           },
-                          "Edit"
+                          t("common.edit")
                         ),
-                        deleteButton("Delete", \`Delete \${definition.name}?\`, async () => {
+                        deleteButton(t("common.delete"), t("common.deleteNamed", { name: definition.name }), async () => {
                           await api.delete(
                             \`/workflows/definitions/\${definition.sys_workflow_definition_id}\`
                           );
-                          toast(\`\${definition.name} deleted — its runs are kept\`, "success");
+                          toast(t("processes.deleted", { name: definition.name }), "success");
                           await reload();
                         })
                       )
@@ -27743,14 +29145,14 @@ export async function processesView(root, { user } = {}) {
                 );
               })
             )
-          : empty("This model declares no processes"),
-        el("h2.section-title", "Recent transitions"),
+          : empty(t("processes.none")),
+        el("h2.section-title", t("processes.recent")),
         runs.data.length
           ? el(
               "div.table-wrap",
               el(
                 "table.table",
-                el("thead", el("tr", ["When", "Process", "Entity", "From", "To", "Modelled"].map((h) => el("th", h)))),
+                el("thead", el("tr", [t("columns.when"), t("columns.process"), t("columns.entity"), t("columns.from"), t("columns.to"), t("columns.modelled")].map((h) => el("th", h)))),
                 el(
                   "tbody",
                   runs.data.map((run) =>
@@ -27758,36 +29160,37 @@ export async function processesView(root, { user } = {}) {
                       "tr",
                       el("td", displayValue(run.created_at)),
                       el("td", run.workflow_name),
-                      el("td", run.entity_name),
-                      el("td", run.from_state || "—"),
-                      el("td", run.to_state),
-                      el("td", run.status === "completed" ? "Yes" : "No")
+                      el("td", names.entity(run.entity_name)),
+                      el("td", run.from_state ? names.status(run.entity_name, run.from_state) : "—"),
+                      el("td", names.status(run.entity_name, run.to_state)),
+                      el("td", yesNo(run.status === "completed"))
                     )
                   )
                 )
               )
             )
-          : empty("Nothing has moved yet", "Change a record's status to see it here.")
+          : empty(t("processes.nothingMoved"), t("processes.nothingMovedHint"))
       )
     )
   );
 }
 
 export async function auditView(root) {
-  mount(root, spinner("Loading the audit trail"));
+  mount(root, spinner(t("audit.loading")));
   try {
     const page = await api.get("/audit?limit=100");
     mount(
       root,
       panel(
-        "Audit trail",
-        "Every write and every sign-in, successful or not.",
+        root,
+        t("audit.title"),
+        t("audit.about"),
         page.data.length
           ? el(
               "div.table-wrap",
               el(
                 "table.table",
-                el("thead", el("tr", ["When", "Who", "Action", "Entity", "Record", "OK"].map((h) => el("th", h)))),
+                el("thead", el("tr", [t("columns.when"), t("columns.who"), t("columns.action"), t("columns.entity"), t("columns.record"), t("columns.oK")].map((h) => el("th", h)))),
                 el(
                   "tbody",
                   page.data.map((entry) =>
@@ -27804,16 +29207,16 @@ export async function auditView(root) {
                 )
               )
             )
-          : empty("Nothing recorded yet")
+          : empty(t("audit.none"))
       )
     );
   } catch (error) {
-    mount(root, panel("Audit trail", "", empty("Not available", error.message)));
+    mount(root, panel(root, t("audit.title"), "", empty(t("audit.notAvailable"), error.message)));
   }
 }
 
 export async function modelView(root) {
-  mount(root, spinner("Loading the model"));
+  mount(root, spinner(t("model.loading")));
   // Through the client, not a bare fetch: the session is a bearer token the
   // client holds, so a direct fetch here would be the one unauthenticated
   // request in the application and would answer 401.
@@ -27825,35 +29228,36 @@ export async function modelView(root) {
   mount(
     root,
     panel(
-      "The model",
-      "The EML this application was compiled from. It ships inside the app so the app can describe itself.",
+      root,
+      t("model.title"),
+      t("model.about"),
       el(
         "div",
         statRow([
-          ["Entities", model.entities.length],
-          ["Relationships", model.relationships.length],
-          ["Rules", model.rules.length],
-          ["Processes", model.workflows.length + (model.sagas || []).length],
-          ["Hooks", model.hooks.length],
-          ["Access rules", model.rbac.operations.length + model.rbac.transitions.length],
+          [t("columns.entities"), model.entities.length],
+          [t("columns.relationships"), model.relationships.length],
+          [t("columns.rules"), model.rules.length],
+          [t("processes.title"), model.workflows.length + (model.sagas || []).length],
+          [t("columns.hooks"), model.hooks.length],
+          [t("columns.accessRules"), model.rbac.operations.length + model.rbac.transitions.length],
         ]),
         model.rbac.operations.length || model.rbac.transitions.length
           ? el(
               "div",
-              el("h2.section-title", "Access control"),
+              el("h2.section-title", t("model.access")),
               el(
                 "ul.plain-list",
                 model.rbac.operations.map((rule) =>
-                  el("li", el("code", \`\${rule.entity}.\${rule.operation}\`), \` restricted to \${rule.roles.join(" or ")}\`)
+                  el("li", el("code", \`\${rule.entity}.\${rule.operation}\`), \` \${t("model.restrictedTo", { roles: rule.roles.join(", ") })}\`)
                 ),
                 model.rbac.transitions.map((rule) =>
-                  el("li", el("code", \`\${rule.entity}.\${rule.transition}\`), \` (transition) restricted to \${rule.roles.join(" or ")}\`)
+                  el("li", el("code", \`\${rule.entity}.\${rule.transition}\`), \` \${t("model.moveRestrictedTo", { roles: rule.roles.join(", ") })}\`)
                 )
               )
             )
           : null,
-        el("h2.section-title", "Source"),
-        el("pre.source", el("code", source || "— not shipped with this application —"))
+        el("h2.section-title", t("model.source")),
+        el("pre.source", el("code", source || \`— \${t("model.notShipped")} —\`))
       )
     )
   );
@@ -27867,9 +29271,11 @@ export async function modelView(root) {
  * *and* the screen's registered help text, which is the same sentence shown
  * twice. It is the help now, and only the help, so there is one place in this
  * application that shows help and one control that opens it.
+ *
+ * A screen the reader has already left explains nothing: its root is off the page.
  */
-function panel(title, subtitle, body) {
-  if (subtitle) setHelp(subtitle);
+function panel(root, title, subtitle, body) {
+  if (subtitle && root.isConnected) setHelp(subtitle);
   return el("section", el("h2.section-title", title), body);
 }
 
@@ -27892,25 +29298,25 @@ function statRow(entries) {
  */
 function workflowFields(entities) {
   return [
-    { name: "name", label: "Name", required: true },
-    { name: "entity_name", label: "Entity", type: "select", options: entities, required: true },
+    { name: "name", label: t("common.name"), required: true },
+    { name: "entity_name", label: t("columns.entity"), type: "select", options: entities, required: true },
     {
       name: "kind",
-      label: "Kind",
+      label: t("processes.kind"),
       type: "select",
       options: [
-        { value: "state", label: "state — a record's lifecycle" },
-        { value: "saga", label: "saga — a multi-step process" },
+        { value: "state", label: t("processes.stateKind") },
+        { value: "saga", label: t("processes.sagaKind") },
       ],
     },
-    { name: "is_active", label: "Active", type: "checkbox" },
+    { name: "is_active", label: t("common.active"), type: "checkbox" },
     {
       name: "definition",
-      label: "Definition (JSON)",
+      label: t("processes.definition"),
       type: "textarea",
       rows: 14,
       required: true,
-      hint: "A \`state\` workflow needs a \`transitions\` array, each entry with a \`from\` and a \`to\`. A \`saga\` has \`steps\`.",
+      hint: t("processes.definitionHint"),
     },
   ];
 }
@@ -27927,7 +29333,7 @@ function toWorkflowBody(values) {
   try {
     definition = JSON.parse(values.definition);
   } catch (error) {
-    throw new Error(\`Definition is not readable JSON: \${error.message}\`);
+    throw new Error(t("processes.badDefinition", { reason: error.message }));
   }
   return { ...values, definition };
 }
@@ -27964,25 +29370,27 @@ const EMPTY_WORKFLOW = JSON.stringify(
 
 import { el, mount, spinner, toast } from "../dom.js";
 import { api } from "../api.js";
+import { t } from "../translate.js";
 import { setHelp } from "../main.js";
 
 /** The administrative windows every generated application has. */
-const DICTIONARY = [
-  ["Audit Log", "audit", "Every write and sign-in", "▤"],
-  ["Business Rules", "rules", "What the model decides", "◇"],
-  ["Processes", "processes", "State machines and sagas", "⇄"],
-  ["Reports", "reports", "The questions the model asks", "▥"],
-  ["Table and Column", "dictionary", "The Application Dictionary", "▦"],
-  ["The Model", "model", "The EML this was built from", "◈"],
+const dictionaryCards = (user) => [
+  [t("audit.title"), "audit", t("dashboard.auditCard"), "▤"],
+  [t("rules.title"), "rules", t("dashboard.rulesCard"), "◇"],
+  [t("processes.title"), "processes", t("dashboard.processesCard"), "⇄"],
+  [t("reports.title"), "reports", t("dashboard.reportsCard"), "▥"],
+  [t("dashboard.tableAndColumn"), "dictionary", t("dashboard.dictionaryCard"), "▦"],
+  [t("model.title"), "model", t("dashboard.modelCard"), "◈"],
+  // Only an administrator may write one, so only an administrator is offered it.
+  ...(user?.isAdmin
+    ? [[t("translations.title"), "translations", t("dashboard.translationsCard"), "文"]]
+    : []),
 ];
 
 export async function dashboardView(root, { entities, navigate, project, user }) {
-  mount(root, spinner("Loading"));
-  setHelp(
-    "Each card opens a window onto one entity. What the window shows — which columns, " +
-      "in what order, under what labels — comes from the Application Dictionary, so it can be " +
-      "changed without regenerating the application."
-  );
+  mount(root, spinner());
+  setHelp(t("dashboard.help"));
+  const cards = dictionaryCards(user);
 
   const [summary, health] = await Promise.all([
     api.get("/sys/model-summary"),
@@ -27991,7 +29399,7 @@ export async function dashboardView(root, { entities, navigate, project, user })
 
   const byCategory = new Map();
   for (const entity of entities) {
-    const key = entity.category || "General";
+    const key = entity.category;
     if (!byCategory.has(key)) byCategory.set(key, []);
     byCategory.get(key).push(entity);
   }
@@ -28029,28 +29437,25 @@ export async function dashboardView(root, { entities, navigate, project, user })
       entities.length === 0
         ? el(
             "section.category",
-            el("div.category__head", el("span.category__name", "Nothing to show")),
+            el("div.category__head", el("span.category__name", t("dashboard.nothingToShow"))),
             el(
               "p.category__desc",
-              \`This account holds no role that may read any of this application's entities. \` +
-                \`That is what the model says rather than a fault: %%rbac grants read access by \` +
-                \`role, and this one has none. Sign out and pick a role account to see the \` +
-                \`application it was given.\`
+              t("dashboard.nothingReadable")
             )
           )
         : null,
 
       [...byCategory.entries()]
-        .sort(([a], [b]) => a.localeCompare(b))
+        .sort(([, [a]], [, [b]]) => a.categoryName.localeCompare(b.categoryName))
         .map(([category, group]) =>
           el(
             "section.category",
             el(
               "div.category__head",
-              el("span.category__name", category),
+              el("span.category__name", group[0].categoryName),
               el("span.category__count", \`(\${group.length})\`)
             ),
-            el("p.category__desc", descriptions.get(category) || \`\${group.length} entities in this group\`),
+            el("p.category__desc", descriptions.get(category) || t("dashboard.inGroup", { count: group.length })),
             el(
               "div.cards",
               group.map((entity) =>
@@ -28065,7 +29470,7 @@ export async function dashboardView(root, { entities, navigate, project, user })
                   el("span.card__arrow", "→"),
                   el(
                     "p.card__sub",
-                    \`Manage \${entity.displayName} records · \`,
+                    \`\${t("dashboard.manage", { entity: entity.displayName })} · \`,
                     el("span.card__count", \`\${summary.records[entity.name] ?? 0}\`)
                   )
                 )
@@ -28087,25 +29492,23 @@ export async function dashboardView(root, { entities, navigate, project, user })
         "section.category.category--reporting",
         el(
           "div.category__head",
-          el("span.category__name", "Enterprise Reporting"),
-          el("span.category__count", "separate sign-in")
+          el("span.category__name", t("reporting.name")),
+          el("span.category__count", t("reporting.separateSignIn"))
         ),
         el(
           "p.category__desc",
-          "The reporting application built from the same model — its reports, charts and dashboard, " +
-            "and one reporting role per role this model declares. It keeps its own accounts, so it " +
-            "asks you to sign in again."
+          t("reporting.about")
         ),
         el(
           "div.cards",
           el(
             "button.card.card--reporting",
             { onclick: () => navigate("/report") },
-            el("div.card__top", el("span.card__icon", "▦"), el("span.card__name", "Open reporting")),
+            el("div.card__top", el("span.card__icon", "▦"), el("span.card__name", t("reporting.open"))),
             el("span.card__arrow", "→"),
             el(
               "p.card__sub",
-              "Sign in as a reporting role and see exactly the tables it may read"
+              t("reporting.openHint")
             )
           )
         )
@@ -28115,16 +29518,16 @@ export async function dashboardView(root, { entities, navigate, project, user })
         "section.category",
         el(
           "div.category__head",
-          el("span.category__name", "Application Dictionary"),
-          el("span.category__count", \`(\${DICTIONARY.length})\`)
+          el("span.category__name", t("dictionary.title")),
+          el("span.category__count", \`(\${cards.length})\`)
         ),
         el(
           "p.category__desc",
-          "The metadata every screen above is drawn from, and the record of what the application did"
+          t("dashboard.dictionaryAbout")
         ),
         el(
           "div.cards",
-          DICTIONARY.map(([name, route, description, icon]) =>
+          cards.map(([name, route, description, icon]) =>
             el(
               "button.card",
               { onclick: () => navigate(\`/\${route}\`) },
@@ -28155,9 +29558,14 @@ export async function dashboardView(root, { entities, navigate, project, user })
       health
         ? el(
             "p.runtime-note",
-            \`\${summary.counts.entities} entities · \${summary.counts.rules} rules · \`,
-            \`\${summary.counts.workflows + summary.counts.sagas} processes · \`,
-            \`\${Object.values(summary.records).reduce((total, value) => total + (Number(value) || 0), 0)} records\`,
+            [
+              t("dashboard.countEntities", { count: summary.counts.entities }),
+              t("dashboard.countRules", { count: summary.counts.rules }),
+              t("dashboard.countProcesses", { count: summary.counts.workflows + summary.counts.sagas }),
+              t("dashboard.countRecords", {
+                count: Object.values(summary.records).reduce((total, value) => total + (Number(value) || 0), 0),
+              }),
+            ].join(" · "),
             el("span.runtime-note__db", \`\${health.runtime} — \${String(health.database).split(",")[0]}\`)
           )
         : null
@@ -28171,12 +29579,10 @@ function manualBanner(project) {
     "section.manual",
     el(
       "div.manual__body",
-      el("h2.manual__title", "Manual"),
+      el("h2.manual__title", t("manual.title")),
       el(
         "p.manual__desc",
-        \`Every kind of record \${project?.name || "this application"} keeps, every field on it, \` +
-          "the processes it runs and the decisions it makes \\u2014 written from the same model " +
-          "this application was generated from."
+        t("manual.about", { application: project?.name || t("shell.thisApplication") })
       )
     ),
     el(
@@ -28188,7 +29594,7 @@ function manualBanner(project) {
           target: "_blank",
           rel: "noopener",
         },
-        "Open the manual"
+        t("manual.open")
       )
     )
   );
@@ -28202,12 +29608,12 @@ function purgeSection(project, navigate) {
     section.replaceChildren(
       el(
         "div.danger__body",
-        el("h2.danger__title", "Start from an empty database"),
+        el("h2.danger__title", t("purge.title")),
         el(
           "p.danger__desc",
           armed
-            ? "Every business record is deleted — the sample rows and anything you have added. The model, the dictionary, the rules and the accounts are untouched. This cannot be undone."
-            : \`Deletes every record in \${project?.name || "this application"} and leaves the application itself in place.\`
+            ? t("purge.warning")
+            : t("purge.about", { application: project?.name || t("shell.thisApplication") })
         ),
         armed
           ? el(
@@ -28218,11 +29624,11 @@ function purgeSection(project, navigate) {
                   onclick: async (event) => {
                     const button = event.currentTarget;
                     button.disabled = true;
-                    button.textContent = "Deleting…";
+                    button.textContent = t("common.deleting");
                     try {
                       const result = await api.post("/sys/purge-business-data", {});
                       toast(
-                        \`Deleted \${result.deleted} record(s) across \${result.tables} table(s)\`,
+                        t("purge.done", { records: result.deleted, tables: result.tables }),
                         "success"
                       );
                       // Straight back through the router: every count on this
@@ -28235,13 +29641,13 @@ function purgeSection(project, navigate) {
                     }
                   },
                 },
-                "Yes, delete every record"
+                t("purge.confirm")
               ),
-              el("button.btn", { onclick: () => render(false) }, "Cancel")
+              el("button.btn", { onclick: () => render(false) }, t("common.cancel"))
             )
           : el(
               "div.danger__actions",
-              el("button.btn", { onclick: () => render(true) }, "Delete all records")
+              el("button.btn", { onclick: () => render(true) }, t("purge.start"))
             )
       )
     );
@@ -28280,7 +29686,9 @@ function purgeSection(project, navigate) {
 
 import { el, helpToast, mount, spinner, toast, displayValue, formatNumeric } from "../dom.js";
 import { api } from "../api.js";
-import { setActions, childEntitiesOf } from "../main.js";
+import { currentRender, setActions, childEntitiesOf } from "../main.js";
+import { labelled, labelOf, valueLabel } from "../labels.js";
+import { formatLocale, t } from "../translate.js";
 import { fieldLogicState } from "../../server/lib/field-logic.js";
 import { computeValues, isComputed } from "../../server/lib/field-compute.js";
 
@@ -28365,13 +29773,10 @@ async function lookupOptions(table) {
   return options;
 }
 
-/** \`bus_purchase_order\` -> \`Purchase Order\`, for a message about an empty table. */
-function tableLabel(table) {
-  return String(table)
-    .replace(/^bus_/, "")
-    .split("_")
-    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-    .join(" ");
+/** When something happened, as this reader writes a date. */
+function when(value) {
+  const at = new Date(value);
+  return Number.isNaN(at.getTime()) ? String(value ?? "") : at.toLocaleString(formatLocale());
 }
 
 /**
@@ -28385,31 +29790,34 @@ const INPUT_BY_REFERENCE = { 24: "url", 29: "password", 30: "email", 31: "tel" }
 
 /** The label shown on a field's type chip, and the class that colours it. */
 function typeChip(attribute, field) {
-  if (field.sys_reference_id >= 1000 || attribute.enumValues?.length) return ["List", "list"];
-  if (attribute.refTable || /_id$/.test(attribute.columnName)) return ["Direct Lookup", "lookup"];
+  if (field.sys_reference_id >= 1000 || attribute.enumValues?.length) return [t("type.list"), "list"];
+  if (attribute.refTable || /_id$/.test(attribute.columnName)) return [t("type.lookup"), "lookup"];
   switch (Number(field.sys_reference_id)) {
-    case 24: return ["URL", "text"];
-    case 27: return ["Colour", "text"];
-    case 29: return ["Password", "text"];
-    case 30: return ["Email", "text"];
-    case 31: return ["Phone", "text"];
+    case 24: return [t("type.url"), "text"];
+    case 27: return [t("type.colour"), "text"];
+    case 29: return [t("type.password"), "text"];
+    case 30: return [t("type.email"), "text"];
+    case 31: return [t("type.phone"), "text"];
     default: break;
   }
   switch (attribute.type) {
-    case "integer": return ["Integer", "number"];
-    case "decimal": return ["Amount", "number"];
-    case "boolean": return ["Yes/No", "bool"];
-    case "date": return ["Date", "date"];
-    case "datetime": return ["Date/Time", "date"];
-    case "json": return ["JSON", "number"];
-    case "text": return ["Long Text", "text"];
-    default: return ["Text", "text"];
+    case "integer": return [t("type.integer"), "number"];
+    case "decimal": return [t("type.amount"), "number"];
+    case "boolean": return [t("type.yesNo"), "bool"];
+    case "date": return [t("type.date"), "date"];
+    case "datetime": return [t("type.dateTime"), "date"];
+    case "json": return [t("type.json"), "number"];
+    case "text": return [t("type.longText"), "text"];
+    default: return [t("type.text"), "text"];
   }
 }
 
 export async function recordPanel(root, { entity, id, onClose, onSaved, navigate }) {
   const isNew = !id || id === "new";
-  mount(root, el("div.record", el("div.record__body", spinner(isNew ? "Preparing the form" : "Loading the record"))));
+  /* Which screen this form belongs to. The action bar ignores a form that arrives
+     after the reader has moved on, or Save there would write this record. */
+  const screen = currentRender();
+  mount(root, el("div.record", el("div.record__body", spinner(isNew ? t("record.preparing") : t("record.loading")))));
 
   let fields;
   let record = {};
@@ -28418,16 +29826,16 @@ export async function recordPanel(root, { entity, id, onClose, onSaved, navigate
      fields, which always carry it, and shown in the header. */
   let stateField = null;
   try {
-    fields = await api.get(\`/bus/\${entity.routeName}/fields/form\`);
+    fields = labelled(await api.get(\`/bus/\${entity.routeName}/fields/form\`));
     if (!isNew) record = await api.get(\`/bus/\${entity.routeName}/\${id}\`);
     try {
-      const grid = await api.get(\`/bus/\${entity.routeName}/fields/grid\`);
+      const grid = labelled(await api.get(\`/bus/\${entity.routeName}/fields/grid\`));
       stateField = grid.find((field) => field.is_state_field) ?? null;
     } catch {
       stateField = null;
     }
   } catch (error) {
-    mount(root, el("div.empty", el("h3", "Could not open this record"), el("p", error.message)));
+    mount(root, el("div.empty", el("h3", t("record.couldNotOpen")), el("p", error.message)));
     return;
   }
 
@@ -28502,7 +29910,7 @@ export async function recordPanel(root, { entity, id, onClose, onSaved, navigate
       node.classList.toggle("field--logic-locked", state.readOnly && !field.is_read_only);
       if (state.mandatory) required += 1;
     }
-    requiredLabel.textContent = required ? \`\${required} required\` : "";
+    requiredLabel.textContent = required ? t("record.required", { count: required }) : "";
     requiredLabel.hidden = !required;
   };
   applyLogic();
@@ -28526,7 +29934,7 @@ export async function recordPanel(root, { entity, id, onClose, onSaved, navigate
      no sections has one ungrouped "General" list, as it always did. */
   const grouped = new Map();
   for (const [field, node] of controls) {
-    const name = field.group_name || "General";
+    const name = field.group_name || t("record.general");
     if (!grouped.has(name)) {
       grouped.set(name, {
         description: field.group_name ? field.group_description : null,
@@ -28541,7 +29949,7 @@ export async function recordPanel(root, { entity, id, onClose, onSaved, navigate
 
   const submit = async () => {
     violationBox.hidden = true;
-    setActions({ ...currentActions, busy: true });
+    setActions({ ...currentActions, busy: true }, screen);
 
     const payload = {};
     for (const [column, input] of inputs) {
@@ -28556,7 +29964,7 @@ export async function recordPanel(root, { entity, id, onClose, onSaved, navigate
             payload,
             openedVersion == null ? {} : { "If-Match": \`"\${openedVersion}"\` }
           );
-      toast(isNew ? \`\${entity.singularName} created\` : "Saved", "success");
+      toast(isNew ? t("record.created", { entity: entity.displayName }) : t("common.saved"), "success");
       /* This row may be what some other entity's lookup is missing, and its
          label may be what an existing option now reads as. Neither is worth a
          reload to discover. */
@@ -28581,22 +29989,22 @@ export async function recordPanel(root, { entity, id, onClose, onSaved, navigate
         showProblem(violationBox, error);
       }
     } finally {
-      setActions({ ...currentActions, busy: false });
+      setActions({ ...currentActions, busy: false }, screen);
     }
   };
 
   const currentActions = {
     onSave: submit,
-    saveLabel: isNew ? "Create" : "Save",
+    saveLabel: isNew ? t("common.create") : t("common.save"),
     onNew: () => navigate(\`/entity/\${entity.routeName}/new\`),
-    newLabel: entity.singularName,
+    newLabel: entity.displayName,
   };
-  setActions(currentActions);
+  setActions(currentActions, screen);
 
   const saveButton = el(
     "button.btn.btn--primary",
     { type: "submit" },
-    isNew ? "Create" : "Save changes"
+    isNew ? t("common.create") : t("record.saveChanges")
   );
 
   const form = el(
@@ -28609,9 +30017,9 @@ export async function recordPanel(root, { entity, id, onClose, onSaved, navigate
     },
     el(
       "div.record__meta",
-      \`\${editable.length} field\${editable.length === 1 ? "" : "s"}\`,
+      t("record.fields", { count: editable.length }),
       requiredLabel,
-      el("button.btn.btn--primary.btn--small", { type: "submit" }, isNew ? "Create" : "Save")
+      el("button.btn.btn--primary.btn--small", { type: "submit" }, isNew ? t("common.create") : t("common.save"))
     ),
     violationBox,
     el(
@@ -28621,7 +30029,7 @@ export async function recordPanel(root, { entity, id, onClose, onSaved, navigate
           section.columns === 2 ? "div.group__fields.group__fields--2" : "div.group__fields",
           section.nodes
         );
-        const description = section.description || \`\${group} information fields\`;
+        const description = section.description || t("record.groupFields", { group });
         /* A collapsed section is a <details>: closed until opened, and a
            browser's own control rather than one more thing to wire. */
         return section.collapsed
@@ -28643,10 +30051,10 @@ export async function recordPanel(root, { entity, id, onClose, onSaved, navigate
             {
               type: "button",
               onclick: async () => {
-                if (!confirm(\`Delete this \${entity.singularName}?\`)) return;
+                if (!confirm(t("record.confirmDelete", { entity: entity.displayName }))) return;
                 try {
                   await api.delete(\`/bus/\${entity.routeName}/\${id}\`);
-                  toast("Deleted", "success");
+                  toast(t("record.deleted"), "success");
                   await onSaved(null);
                   onClose();
                 } catch (error) {
@@ -28654,9 +30062,9 @@ export async function recordPanel(root, { entity, id, onClose, onSaved, navigate
                 }
               },
             },
-            "Delete"
+            t("common.delete")
           ),
-      el("button.btn", { type: "button", onclick: onClose }, "Cancel"),
+      el("button.btn", { type: "button", onclick: onClose }, t("common.cancel")),
       saveButton
     )
   );
@@ -28685,7 +30093,7 @@ export async function recordPanel(root, { entity, id, onClose, onSaved, navigate
   const notesSlot = el("div");
   if (!isNew) {
     void renderNotes(notesSlot, entity, id);
-    void renderAudit(auditSlot, entity, id);
+    void renderAudit(auditSlot, entity, id, [...fields, ...(stateField ? [stateField] : [])]);
   }
 
   form.touchedValues = () => {
@@ -28703,16 +30111,16 @@ export async function recordPanel(root, { entity, id, onClose, onSaved, navigate
       "div.record",
       el(
         "header.record__head",
-        el("h2.record__title", isNew ? \`New \${entity.singularName}\` : recordTitle(record, editable, entity)),
+        el("h2.record__title", isNew ? t("record.new", { entity: entity.displayName }) : recordTitle(record, editable, entity)),
         stateBadge(stateField, record, entity, isNew),
-        el("button.record__close", { title: "Close", "aria-label": "Close", onclick: onClose }, "✕")
+        el("button.record__close", { title: t("common.close"), "aria-label": t("common.close"), onclick: onClose }, "✕")
       ),
       form,
       detailSlot,
       notesSlot,
       auditSlot
     ),
-    isNew ? null : el("div.split", el("div"), el("aside.side", await sidePanels(entity, id, record, onSaved, form, () => recordPanel(root, { entity, id, onClose, onSaved, navigate }))))
+    isNew ? null : el("div.split", el("div"), el("aside.side", await sidePanels(entity, id, record, onSaved, form, () => recordPanel(root, { entity, id, onClose, onSaved, navigate }), stateField)))
   );
 }
 
@@ -28735,16 +30143,11 @@ async function renderNotes(slot, entity, id) {
   const listSlot = el("div.notes__list");
   const box = el("textarea.notes__input", {
     rows: 2,
-    placeholder: \`Add a note about this \${entity.singularName}…\`,
-    "aria-label": \`Add a note about this \${entity.singularName}\`,
+    placeholder: t("notes.add"),
+    "aria-label": t("notes.add"),
     maxlength: 4000,
   });
-  const addButton = el("button.btn.btn--primary.btn--small", { type: "button" }, "Add note");
-
-  const when = (value) => {
-    const at = new Date(value);
-    return Number.isNaN(at.getTime()) ? String(value ?? "") : at.toLocaleString();
-  };
+  const addButton = el("button.btn.btn--primary.btn--small", { type: "button" }, t("notes.addButton"));
 
   const paint = (entries) =>
     mount(
@@ -28757,7 +30160,7 @@ async function renderNotes(slot, entity, id) {
                 "li.note",
                 el(
                   "div.note__line",
-                  el("span.note__who", entry.userEmail || "unknown"),
+                  el("span.note__who", entry.userEmail || t("common.unknown")),
                   el("span.note__when", when(entry.at))
                 ),
                 /* textContent, not markup: a note is whatever somebody typed. */
@@ -28765,7 +30168,7 @@ async function renderNotes(slot, entity, id) {
               )
             )
           )
-        : el("p.notes__empty", "No notes yet.")
+        : el("p.notes__empty", t("notes.none"))
     );
 
   let entries;
@@ -28785,9 +30188,9 @@ async function renderNotes(slot, entity, id) {
       entries = [created, ...entries];
       box.value = "";
       paint(entries);
-      toast("Note added", "success");
+      toast(t("notes.added"), "success");
     } catch (error) {
-      toast(error.message || "Could not add the note", "error");
+      toast(error.message || t("notes.couldNotAdd"), "error");
     } finally {
       addButton.disabled = false;
     }
@@ -28797,14 +30200,19 @@ async function renderNotes(slot, entity, id) {
     slot,
     el(
       "section.notes",
-      el("div.notes__head", el("h3.notes__title", "Notes")),
+      el("div.notes__head", el("h3.notes__title", t("notes.title"))),
       el("div.notes__compose", box, addButton),
       listSlot
     )
   );
 }
 
-const AUDIT_LABEL = { CREATE: "Created", UPDATE: "Updated", DELETE: "Deleted" };
+const auditLabel = (action) =>
+  ({ CREATE: t("record.wasCreated"), UPDATE: t("record.wasUpdated"), DELETE: t("record.deleted") })[action] ??
+  action;
+
+/** A value in the history: as it was stored, but for one with a label. */
+const changedValue = (value, field) => valueLabel(field, value) ?? String(value ?? "—");
 
 /**
  * This record's history: who changed it, when, and which columns moved.
@@ -28817,7 +30225,8 @@ const AUDIT_LABEL = { CREATE: "Created", UPDATE: "Updated", DELETE: "Deleted" };
  * A role that may not read the entity is refused the trail with it, and the
  * section simply does not appear: its absence is the access rules working.
  */
-async function renderAudit(slot, entity, id) {
+async function renderAudit(slot, entity, id, fields) {
+  const byColumn = new Map(fields.map((field) => [field.column_name, field]));
   let entries;
   try {
     const answer = await api.get(\`/audit/record/\${entity.tableName}/\${encodeURIComponent(id)}\`);
@@ -28827,19 +30236,14 @@ async function renderAudit(slot, entity, id) {
   }
   if (!entries.length) return;
 
-  const when = (value) => {
-    const at = new Date(value);
-    return Number.isNaN(at.getTime()) ? String(value ?? "") : at.toLocaleString();
-  };
-
   mount(
     slot,
     el(
       "section.audit",
       el(
         "div.audit__head",
-        el("h3.audit__title", "History"),
-        el("span.audit__count", \`\${entries.length} change\${entries.length === 1 ? "" : "s"}\`)
+        el("h3.audit__title", t("record.history")),
+        el("span.audit__count", t("record.changes", { count: entries.length }))
       ),
       el(
         "ol.audit__list",
@@ -28852,8 +30256,8 @@ async function renderAudit(slot, entity, id) {
             { "data-action": entry.action, "data-failed": entry.success ? null : "true" },
             el(
               "div.audit__line",
-              el("span.audit__action", AUDIT_LABEL[entry.action] ?? entry.action),
-              el("span.audit__who", entry.userEmail || "unknown"),
+              el("span.audit__action", auditLabel(entry.action)),
+              el("span.audit__who", entry.userEmail || t("common.unknown")),
               el("span.audit__when", when(entry.at))
             ),
             /* Which columns moved, and to what. The old value is worth the room
@@ -28864,20 +30268,20 @@ async function renderAudit(slot, entity, id) {
                   changed.slice(0, 8).map((column) =>
                     el(
                       "li.audit__field",
-                      el("span.audit__col", column),
+                      el("span.audit__col", byColumn.get(column)?.name ?? column),
                       entry.before && entry.before[column] !== undefined
-                        ? el("span.audit__from", String(entry.before[column] ?? "—"))
+                        ? el("span.audit__from", changedValue(entry.before[column], byColumn.get(column)))
                         : null,
                       el("span.audit__arrow", "→"),
                       el(
                         "span.audit__to",
-                        String((entry.after && entry.after[column]) ?? "—")
+                        changedValue(entry.after?.[column], byColumn.get(column))
                       )
                     )
                   )
                 )
               : null,
-            entry.success ? null : el("p.audit__error", entry.error || "This attempt failed.")
+            entry.success ? null : el("p.audit__error", entry.error || t("record.attemptFailed"))
           );
         })
       )
@@ -28902,7 +30306,7 @@ async function renderDetails(slot, entity, id, navigate) {
     if (!child.parentLinkColumn) continue;
     try {
       const [fields, page] = await Promise.all([
-        api.get(\`/bus/\${child.routeName}/fields/grid\`),
+        api.get(\`/bus/\${child.routeName}/fields/grid\`).then(labelled),
         api.get(\`/bus/\${child.routeName}?\${child.parentLinkColumn}=\${encodeURIComponent(id)}&limit=100\`),
       ]);
       const columns = fields.filter((field) => field.column_name !== child.parentLinkColumn);
@@ -28918,7 +30322,7 @@ async function renderDetails(slot, entity, id, navigate) {
           el(
             "div.detail__head",
             el("h3.detail__title", child.displayName),
-            el("span.detail__count", \`\${page.total} row\${page.total === 1 ? "" : "s"}\`)
+            el("span.detail__count", t("record.rows", { count: page.total }))
           ),
           page.data.length
             ? el(
@@ -28946,7 +30350,7 @@ async function renderDetails(slot, entity, id, navigate) {
                   )
                 )
               )
-            : el("p.detail__empty", \`No \${child.displayName} on this \${entity.singularName} yet.\`)
+            : el("p.detail__empty", t("record.noLines", { entities: child.pluralName }))
         )
       );
     } catch {
@@ -28966,18 +30370,26 @@ function pressNotice(notice) {
   return el(
     "div.side__notice",
     { role: "alert", "data-testid": "press-refused" },
-    el("strong", \`\${notice.label} did not go through\`),
+    el("strong", t("moves.didNotGoThrough", { move: notice.label })),
     el(
       "p",
-      \`\${notice.saved ? "Your changes were saved. " : ""}\` +
-        \`\${notice.workflow ? \`Workflow "\${notice.workflow}" failed: \` : ""}\${notice.message}. \` +
-        "The status did not change. Fix it and press the button again."
+      [
+        notice.saved ? t("moves.changesSaved") : "",
+        notice.workflow
+          ? t("moves.workflowFailed", { workflow: notice.workflow, reason: notice.message })
+          : \`\${notice.message}.\`.replace(/\\.\\.$/, "."),
+        t("moves.tryAgain"),
+      ]
+        .filter(Boolean)
+        .join(" ")
     )
   );
 }
 
-async function sidePanels(entity, id, record, onSaved, form, reload) {
+async function sidePanels(entity, id, record, onSaved, form, reload, stateField) {
   const panels = [];
+  const statusName = (status) =>
+    status == null || status === "" ? t("moves.unset") : (valueLabel(stateField, status) ?? String(status));
 
   try {
     const workflow = await api.get(\`/workflows/entity/\${entity.routeName}/\${id}/transitions\`);
@@ -28987,7 +30399,10 @@ async function sidePanels(entity, id, record, onSaved, form, reload) {
          move or several, each a button; Reopen apart, at a locked end. */
       let actions = [];
       try {
-        actions = await api.get(\`/bus/\${entity.routeName}/\${id}/actions\`);
+        actions = (await api.get(\`/bus/\${entity.routeName}/\${id}/actions\`)).map((action) => ({
+          ...action,
+          label: labelOf(action.i18n_key, action.label),
+        }));
       } catch {
         actions = [];
       }
@@ -29005,7 +30420,7 @@ async function sidePanels(entity, id, record, onSaved, form, reload) {
             { event: action.event || undefined, to: action.to, ...(data ? { data } : {}) },
             record.version == null ? {} : { "If-Match": \`"\${record.version}"\` }
           );
-          toast(action.kind === "reopen" ? "Reopened — the record is a draft again." : \`\${action.label} — done.\`, "success");
+          toast(action.kind === "reopen" ? t("moves.reopened") : t("moves.done", { move: action.label }), "success");
         } catch (error) {
           /* The refusal stays on the record, beside the buttons: the person has
              to act on it, and a toast is gone before they have read it. */
@@ -29014,7 +30429,7 @@ async function sidePanels(entity, id, record, onSaved, form, reload) {
             label: action.label,
             saved: details.phase === "workflow" && !!data,
             workflow: details.workflow || null,
-            message: details.workflow ? details.reason || error.message : error.message || "The move was refused.",
+            message: details.workflow ? details.reason || error.message : error.message || t("moves.refused"),
           });
         }
         /* The list beside it, and this panel: the record has moved (or was
@@ -29044,29 +30459,29 @@ async function sidePanels(entity, id, record, onSaved, form, reload) {
         el(
           "div.side__card",
           { "data-testid": "record-actions" },
-          el("h3.side__title", "Process"),
+          el("h3.side__title", t("moves.process")),
           el(
             "p.side__meta",
             { "data-testid": "record-lifecycle", "data-phase": workflow.phase ?? "" },
             workflow.locked
-              ? \`Final — \${title(workflow.current ?? "")}. Locked; reopen it to change it.\`
-              : \`\${workflow.workflow} — currently \${title(workflow.current ?? "unset")}\`
+              ? t("moves.final", { status: statusName(workflow.current) })
+              : t("moves.current", { workflow: workflow.workflow, status: statusName(workflow.current) })
           ),
           pressNotices.has(noticeKey) ? pressNotice(pressNotices.get(noticeKey)) : null,
           moves.length || reopen
             ? el(
                 "div.side__actions",
-                moves.length > 1 ? el("p.side__meta", "Choose where this record goes next:") : null,
+                moves.length > 1 ? el("p.side__meta", t("moves.choose")) : null,
                 ...moves.map((move) => button(move, ".btn--primary")),
                 reopen ? button(reopen, "") : null
               )
             : el(
                 "p.side__empty",
                 workflow.locked
-                  ? "Only an administrator, or a role allowed to reopen it, can reopen this record."
+                  ? t("moves.onlyReopeners")
                   : workflow.transitions.length
-                    ? "Its next moves belong to another role."
-                    : "This is a final state."
+                    ? t("moves.anotherRole")
+                    : t("moves.finalState")
               )
         )
       );
@@ -29078,13 +30493,13 @@ async function sidePanels(entity, id, record, onSaved, form, reload) {
   panels.push(
     el(
       "div.side__card",
-      el("h3.side__title", "Record"),
+      el("h3.side__title", t("record.title")),
       el(
         "dl.side__list",
-        el("dt", "Created"), el("dd", displayValue(record.created_at)),
-        el("dt", "Updated"), el("dd", displayValue(record.updated_at)),
-        el("dt", "Version"), el("dd", displayValue(record.version)),
-        el("dt", "Id"), el("dd", String(record.id ?? "—").slice(0, 8))
+        el("dt", t("record.wasCreated")), el("dd", displayValue(record.created_at)),
+        el("dt", t("record.wasUpdated")), el("dd", displayValue(record.updated_at)),
+        el("dt", t("record.version")), el("dd", displayValue(record.version)),
+        el("dt", t("record.id")), el("dd", String(record.id ?? "—").slice(0, 8))
       )
     )
   );
@@ -29112,8 +30527,8 @@ async function control(field, record, entity, inputs, outputs) {
           el("label.field__label", { for: output.id }, field.name),
           el(
             \`span.chip.chip--computed\`,
-            { title: \`\${rollup ? "Rollup" : "Calculated"}: \${field.computed_expression ?? ""}\` },
-            rollup ? "Σ Rollup" : "ƒx Calculated"
+            { title: \`\${rollup ? t("type.rollup") : t("type.calculated")}: \${field.computed_expression ?? ""}\` },
+            rollup ? \`Σ \${t("type.rollup")}\` : \`ƒx \${t("type.calculated")}\`
           )
         ),
         output
@@ -29126,16 +30541,19 @@ async function control(field, record, entity, inputs, outputs) {
   let input;
 
   const values = attribute.enumValues?.length
-    ? attribute.enumValues.map((item) => ({ value: item, name: title(item) }))
+    ? attribute.enumValues.map((item) => ({ value: item, name: valueLabel(field, item) ?? item }))
     : field.sys_reference_id >= 1000
-      ? (await refList(field.sys_reference_id)).map((row) => ({ value: row.value, name: row.name }))
+      ? (await refList(field.sys_reference_id)).map((row) => ({
+          value: row.value,
+          name: labelOf(row.i18n_key, row.value),
+        }))
       : null;
 
   if (values) {
     input = el(
       "select.field__input",
       { id, name: field.column_name },
-      el("option", { value: "" }, field.is_mandatory ? \`Select \${field.name}...\` : "—"),
+      el("option", { value: "" }, field.is_mandatory ? t("record.select", { field: field.name }) : "—"),
       values.map((option) =>
         el("option", { value: option.value, selected: String(value ?? "") === option.value }, option.name)
       )
@@ -29152,18 +30570,18 @@ async function control(field, record, entity, inputs, outputs) {
       input = el(
         "select.field__input",
         { id, name: field.column_name, disabled: true },
-        el("option", { value: "" }, \`No \${tableLabel(field.ref_table_name)} records yet\`)
+        el("option", { value: "" }, t("record.nothingToChoose"))
       );
     } else {
       input = el(
         "select.field__input",
         { id, name: field.column_name },
-        el("option", { value: "" }, field.is_mandatory ? \`Select \${field.name}...\` : "—"),
+        el("option", { value: "" }, field.is_mandatory ? t("record.select", { field: field.name }) : "—"),
         /* A value the list does not contain — an older row, or one beyond the
            page — is kept as its own option, so opening a record and saving it
            cannot quietly drop the reference. */
         !known && current
-          ? [el("option", { value: current, selected: true }, \`\${current} (not in the list)\`)]
+          ? [el("option", { value: current, selected: true }, t("record.notInList", { value: current }))]
           : [],
         options.map((option) =>
           el(
@@ -29229,9 +30647,9 @@ async function control(field, record, entity, inputs, outputs) {
           "button.field__help",
           {
             type: "button",
-            title: \`Help for \${field.name}\`,
-            "aria-label": \`Help for \${field.name}\`,
-            onclick: () => helpToast(\`\${field.name} — Help\`, fieldHelpBody(field, attribute)),
+            title: t("help.for", { name: field.name }),
+            "aria-label": t("help.for", { name: field.name }),
+            onclick: () => helpToast(t("help.title", { name: field.name }), fieldHelpBody(field, attribute)),
           },
           "?"
         )
@@ -29242,7 +30660,7 @@ async function control(field, record, entity, inputs, outputs) {
 }
 
 function requiredMarker() {
-  return el("span.field__required", { title: "Required" }, "*");
+  return el("span.field__required", { title: t("common.required") }, "*");
 }
 
 /**
@@ -29259,17 +30677,20 @@ function requiredMarker() {
  * One \`?\`, one panel, both halves.
  */
 function fieldHelpBody(field, attribute) {
-  const facts = [\`Column: \${field.column_name}\`, \`Type: \${attribute.type ?? "text"}\`];
-  if (attribute.maxLength) facts.push(\`Up to \${attribute.maxLength} characters\`);
-  if (field.is_mandatory) facts.push("Required");
-  if (field.is_read_only) facts.push("Read-only");
+  const facts = [
+    t("facts.column", { column: field.column_name }),
+    t("facts.type", { type: attribute.type ?? "text" }),
+  ];
+  if (attribute.maxLength) facts.push(t("facts.maxLength", { limit: attribute.maxLength }));
+  if (field.is_mandatory) facts.push(t("common.required"));
+  if (field.is_read_only) facts.push(t("facts.readOnly"));
   /* The dictionary's logic, as written — what makes the field appear, lock or
      become required, which is otherwise invisible from the form. */
-  if (field.display_logic) facts.push(\`Shown when \${field.display_logic}\`);
-  if (field.read_only_logic) facts.push(\`Read-only when \${field.read_only_logic}\`);
-  if (field.mandatory_logic) facts.push(\`Required when \${field.mandatory_logic}\`);
-  if (attribute.enumValues?.length) facts.push(\`One of: \${attribute.enumValues.join(", ")}\`);
-  if (attribute.refTable) facts.push(\`References \${attribute.refTable}\`);
+  if (field.display_logic) facts.push(t("facts.shownWhen", { logic: field.display_logic }));
+  if (field.read_only_logic) facts.push(t("facts.readOnlyWhen", { logic: field.read_only_logic }));
+  if (field.mandatory_logic) facts.push(t("facts.requiredWhen", { logic: field.mandatory_logic }));
+  if (attribute.enumValues?.length) facts.push(t("facts.oneOf", { values: attribute.enumValues.map((item) => valueLabel(field, item) ?? item).join(", ") }));
+  if (attribute.refTable) facts.push(t("facts.references", { table: attribute.refTable }));
 
   return el(
     "div",
@@ -29324,33 +30745,33 @@ async function showConflict(box, { entity, id, fields, base, mine, onReload, onO
     })
     .filter(Boolean)
     .sort((a, b) => Number(b.clash) - Number(a.clash));
-  const shown = (value) => (value == null || value === "" ? "—" : displayValue(value));
-  const clashes = rows.filter((row) => row.clash).length;
+    const clashes = rows.filter((row) => row.clash).length;
 
   mount(
     box,
-    el("h4.violations__title", \`This \${entity.singularName.toLowerCase()} was changed while you were editing\`),
+    el("h4.violations__title", t("conflict.title")),
     el(
       "p",
-      \`Someone else saved it first (it is now at version \${theirs.version ?? "?"}). \` +
-        (rows.length === 0
-          ? "None of the fields on this form differ."
-          : clashes
-            ? \`\${clashes} of the fields below were changed by both of you.\`
-            : "They changed the fields below; you did not.")
+      t("conflict.savedFirst", { version: theirs.version ?? "?" }),
+      " ",
+      rows.length === 0
+        ? t("conflict.nothingDiffers")
+        : clashes
+          ? t("conflict.bothChangedCount", { count: clashes })
+          : t("conflict.theyChanged")
     ),
     rows.length
       ? el(
           "table.conflict",
-          el("thead", el("tr", el("th", "Field"), el("th", "Their saved value"), el("th", "Your value"))),
+          el("thead", el("tr", el("th", t("common.field")), el("th", t("conflict.theirs")), el("th", t("conflict.mine")))),
           el(
             "tbody",
             rows.map((row) =>
               el(
                 row.clash ? "tr.conflict__clash" : "tr",
-                el("td", row.field.name || row.field.column_name, row.clash ? el("small", " · both changed") : null),
-                el("td", shown(row.theirs)),
-                el("td", shown(row.mine))
+                el("td", row.field.name, row.clash ? el("small", \` · \${t("conflict.bothChanged")}\`) : null),
+                el("td", displayValue(row.theirs, row.field)),
+                el("td", displayValue(row.mine, row.field))
               )
             )
           )
@@ -29358,11 +30779,11 @@ async function showConflict(box, { entity, id, fields, base, mine, onReload, onO
       : null,
     el(
       "div.conflict__actions",
-      el("button.btn", { type: "button", "data-action": "conflict-reload", onclick: () => onReload() }, "Reload their version"),
+      el("button.btn", { type: "button", "data-action": "conflict-reload", onclick: () => onReload() }, t("conflict.reload")),
       el(
         "button.btn.btn--primary",
         { type: "button", "data-action": "conflict-overwrite", onclick: () => onOverwrite(theirs) },
-        "Overwrite with mine"
+        t("conflict.overwrite")
       )
     )
   );
@@ -29373,7 +30794,7 @@ async function showConflict(box, { entity, id, fields, base, mine, onReload, onO
 function showProblem(box, error) {
   const items = error.violations?.length
     ? error.violations.map((violation) =>
-        el("li", el("strong", violation.ruleId || "Rule"), \` — \${violation.message}\`)
+        el("li", el("strong", violation.ruleId || t("record.rule")), \` — \${violation.message}\`)
       )
     : error.detail?.length
       ? error.detail.map((line) => el("li", typeof line === "string" ? line : line.message))
@@ -29381,7 +30802,7 @@ function showProblem(box, error) {
 
   mount(
     box,
-    el("h4.violations__title", error.status === 422 ? "A business rule refused this" : "This could not be saved"),
+    el("h4.violations__title", error.status === 422 ? t("record.ruleRefused") : t("record.couldNotSave")),
     el("ul.violations__list", items)
   );
   box.hidden = false;
@@ -29398,15 +30819,15 @@ function showProblem(box, error) {
 function stateBadge(field, record, entity, isNew) {
   if (!field) return null;
   const value = isNew ? null : record[field.column_name];
-  const label = value == null || value === "" ? null : title(value);
+  const label = value == null || value === "" ? null : displayValue(value, field);
   return el(
     "span.record__state",
     {
       "data-testid": "record-state",
-      title: \`\${field.name} — changed only by the application's workflows, never by hand\`,
-      "aria-label": \`\${field.name}: \${label ?? "set when saved"}\`,
+      title: t("record.stateHint", { field: field.name }),
+      "aria-label": \`\${field.name}: \${label ?? t("record.setWhenSaved")}\`,
     },
-    label ?? "Set when saved"
+    label ?? t("record.setWhenSaved")
   );
 }
 
@@ -29416,13 +30837,8 @@ function recordTitle(record, fields, entity) {
   );
   return identifier && record[identifier.column_name]
     ? String(record[identifier.column_name])
-    : entity.singularName;
+    : entity.displayName;
 }
-
-const title = (value) =>
-  String(value)
-    .replace(/[_-]+/g, " ")
-    .replace(/\\b\\w/g, (character) => character.toUpperCase());
 `,
   "ui/views/entity-list.js": `/**
  * One entity's window: the record panel, then the grid.
@@ -29443,13 +30859,15 @@ import { el, mount, spinner, empty, displayValue, toast } from "../dom.js";
 import { CSV_EXPORT_LIMIT, csvFileName, downloadCsv, toCsv } from "../csv.js";
 import { api, queryString } from "../api.js";
 import { setActions, setHelp } from "../main.js";
+import { labelled, labelOf, valueLabel } from "../labels.js";
+import { t } from "../translate.js";
 import { recordPanel } from "./entity-form.js";
 import { computeValues, isComputed } from "../../server/lib/field-compute.js";
 
 const gridCache = new Map();
 
 async function gridFields(route) {
-  if (!gridCache.has(route)) gridCache.set(route, await api.get(\`/bus/\${route}/fields/grid\`));
+  if (!gridCache.has(route)) gridCache.set(route, labelled(await api.get(\`/bus/\${route}/fields/grid\`)));
   return gridCache.get(route);
 }
 
@@ -29470,32 +30888,37 @@ async function gridFields(route) {
  * stack.
  */
 
-const FILTER_OPERATORS = {
-  text: [
-    { value: "contains", label: "contains" },
-    { value: "equals", label: "equals" },
-    { value: "startsWith", label: "starts with" },
-    { value: "endsWith", label: "ends with" },
-  ],
-  number: [
-    { value: "equals", label: "=" },
-    { value: "gt", label: ">" },
-    { value: "gte", label: "≥" },
-    { value: "lt", label: "<" },
-    { value: "lte", label: "≤" },
-  ],
-  date: [
-    { value: "equals", label: "on" },
-    { value: "gt", label: "after" },
-    { value: "gte", label: "on or after" },
-    { value: "lt", label: "before" },
-    { value: "lte", label: "on or before" },
-  ],
-  boolean: [{ value: "equals", label: "is" }],
-};
+const filterOperators = (category) =>
+  ({
+    text: [
+      { value: "contains", label: t("filter.contains") },
+      { value: "equals", label: t("filter.equals") },
+      { value: "startsWith", label: t("filter.startsWith") },
+      { value: "endsWith", label: t("filter.endsWith") },
+    ],
+    number: [
+      { value: "equals", label: "=" },
+      { value: "gt", label: ">" },
+      { value: "gte", label: "≥" },
+      { value: "lt", label: "<" },
+      { value: "lte", label: "≤" },
+    ],
+    date: [
+      { value: "equals", label: t("filter.on") },
+      { value: "gt", label: t("filter.after") },
+      { value: "gte", label: t("filter.onOrAfter") },
+      { value: "lt", label: t("filter.before") },
+      { value: "lte", label: t("filter.onOrBefore") },
+    ],
+    boolean: [{ value: "equals", label: t("filter.is") }],
+    list: [{ value: "equals", label: t("filter.is") }],
+  })[category];
 
 /** The same \`sys_reference_id\` split the React stack's filter builder uses. */
-function filterCategory(referenceId) {
+function filterCategory(field) {
+  // A list's values are stored as codes and shown as labels, so they are chosen, not typed.
+  if (field?.value_keys) return "list";
+  const referenceId = field?.sys_reference_id;
   if (referenceId === 11 || referenceId === 12) return "number";
   if (referenceId === 15 || referenceId === 16) return "date";
   if (referenceId === 20) return "boolean";
@@ -29507,7 +30930,8 @@ function matchesRow(row, columns, needle, labels) {
   const term = needle.toLowerCase();
   return columns.some((column) => {
     const label = labels?.[column.column_name]?.[row[column.column_name]];
-    const cell = label === undefined ? row[column.column_name] : label;
+    const value = row[column.column_name];
+    const cell = label === undefined ? (valueLabel(column, value) ?? value) : label;
     return cell !== null && cell !== undefined && String(cell).toLowerCase().includes(term);
   });
 }
@@ -29529,8 +30953,7 @@ export async function entityListView(root, { entity, recordId, navigate }) {
   };
 
   setHelp(
-    \`\${entity.displayName} is stored in \${entity.tableName}. The columns below, and the fields on \` +
-      \`the form, come from the Application Dictionary — change a row there and this screen changes.\`
+    t("list.help", { entities: entity.pluralName, table: entity.tableName })
   );
 
   const panelSlot = el("div");
@@ -29540,9 +30963,9 @@ export async function entityListView(root, { entity, recordId, navigate }) {
      already in hand rather than asking for another one. */
   const filterInput = el("input", {
     type: "search",
-    placeholder: "Filter these records...",
+    placeholder: t("list.filter"),
     value: state.filter,
-    "aria-label": \`Filter the loaded \${entity.displayName} records\`,
+    "aria-label": t("list.filterLabel", { entities: entity.pluralName }),
     oninput: debounce(() => {
       state.filter = filterInput.value.trim();
       paint();
@@ -29554,7 +30977,7 @@ export async function entityListView(root, { entity, recordId, navigate }) {
   const openRecord = async (id) => {
     if (!id) {
       mount(panelSlot);
-      setActions({ onNew: () => openRecord("new"), newLabel: entity.singularName, onSearch: toggleSearch });
+      setActions({ onNew: () => openRecord("new"), newLabel: entity.displayName, onSearch: toggleSearch });
       return;
     }
     await recordPanel(panelSlot, {
@@ -29582,10 +31005,10 @@ export async function entityListView(root, { entity, recordId, navigate }) {
   function addSearchRow() {
     const first = (loaded?.fields ?? []).find((field) => field.column_name);
     if (!first) return;
-    const category = filterCategory(first.sys_reference_id);
+    const category = filterCategory(first);
     state.searchRows.push({
       column: first.column_name,
-      operator: FILTER_OPERATORS[category][0].value,
+      operator: filterOperators(category)[0].value,
       value: "",
     });
   }
@@ -29602,7 +31025,7 @@ export async function entityListView(root, { entity, recordId, navigate }) {
   }
 
   async function renderList() {
-    mount(listSlot, spinner(\`Loading \${entity.displayName}\`));
+    mount(listSlot, spinner(t("list.loading", { entities: entity.pluralName })));
     try {
       const [fields, page] = await Promise.all([
         gridFields(entity.routeName),
@@ -29626,7 +31049,7 @@ export async function entityListView(root, { entity, recordId, navigate }) {
       loaded = { fields, page };
       paint();
     } catch (error) {
-      mount(listSlot, empty("Could not load these records", error.message));
+      mount(listSlot, empty(t("list.couldNotLoad"), error.message));
       if (error.status !== 403) toast(error.message, "error");
     }
   }
@@ -29683,8 +31106,7 @@ export async function entityListView(root, { entity, recordId, navigate }) {
 
       if ((full.total ?? 0) > body.length) {
         toast(
-          \`Exported \${body.length} of \${full.total} rows — a download holds at most \` +
-            \`\${CSV_EXPORT_LIMIT}. Narrow the list to export the rest.\`,
+          t("list.exportCapped", { rows: body.length, total: full.total, limit: CSV_EXPORT_LIMIT }),
           "info"
         );
       }
@@ -29721,19 +31143,22 @@ export async function entityListView(root, { entity, recordId, navigate }) {
             type: "button",
             onclick: exportCsv,
             disabled: page.total === 0,
-            title: \`Download this list as CSV (at most \${CSV_EXPORT_LIMIT} rows)\`,
+            title: t("list.csvHint", { limit: CSV_EXPORT_LIMIT }),
             "data-testid": "export-csv",
           },
-          "CSV"
+          t("list.csv")
         ),
         el(
           "span.listbar__count",
           state.filter
-            ? \`\${rows.length} of \${page.data.length} on this page\`
+            ? t("list.onThisPage", { rows: rows.length, total: page.data.length })
             : page.total === 0
-              ? "No entries"
-              : \`Showing \${(page.page - 1) * page.limit + 1} to \` +
-                \`\${Math.min(page.page * page.limit, page.total)} of \${page.total} entries\`
+              ? t("list.noEntries")
+              : t("list.showing", {
+                  from: (page.page - 1) * page.limit + 1,
+                  to: Math.min(page.page * page.limit, page.total),
+                  total: page.total,
+                })
         )
       );
 
@@ -29745,10 +31170,10 @@ export async function entityListView(root, { entity, recordId, navigate }) {
           searchPanel(),
           bar,
           empty(
-            searching ? "Nothing matched that search" : \`No \${entity.displayName} records yet\`,
+            searching ? t("list.nothingFound") : t("list.none", { entities: entity.pluralName }),
             searching
-              ? "Clear the search to see every record."
-              : \`Use “New \${entity.singularName}” above to add the first one.\`
+              ? t("list.clearToSeeAll")
+              : t("list.addFirst")
           )
         );
         return;
@@ -29760,8 +31185,8 @@ export async function entityListView(root, { entity, recordId, navigate }) {
           searchPanel(),
           bar,
           empty(
-            "Nothing on this page matches",
-            "This filters the records already loaded. Use Search above to look through the whole table."
+            t("list.nothingOnPage"),
+            t("list.nothingOnPageHint")
           )
         );
         return;
@@ -29783,12 +31208,12 @@ export async function entityListView(root, { entity, recordId, navigate }) {
                   /* The server sorts this list and has no column for a computed
                      field, so its heading offers no sort. */
                   isComputed(column)
-                    ? el("th", { title: \`\${column.name} is computed on screen, so the list cannot be sorted by it\` }, column.name)
+                    ? el("th", { title: t("list.computedNotSorted", { field: column.name }) }, column.name)
                     : el(
                     "th",
                     {
                       class: state.sort === column.column_name ? "is-sorted" : "",
-                      title: \`Sort by \${column.name}\`,
+                      title: t("list.sortBy", { field: column.name }),
                       onclick: () => {
                         state.order =
                           state.sort === column.column_name && state.order === "asc" ? "desc" : "asc";
@@ -29829,7 +31254,7 @@ export async function entityListView(root, { entity, recordId, navigate }) {
         page.totalPages > 1 ? pager(page, state, renderList) : null
       );
     } catch (error) {
-      mount(listSlot, empty("Could not load these records", error.message));
+      mount(listSlot, empty(t("list.couldNotLoad"), error.message));
       if (error.status !== 403) toast(error.message, "error");
     }
   }
@@ -29846,21 +31271,21 @@ export async function entityListView(root, { entity, recordId, navigate }) {
     if (!state.searchOpen) return null;
     const fields = (loaded?.fields ?? []).filter((field) => field.column_name);
     if (!fields.length) {
-      return el("div.searchpanel", el("p.searchpanel__hint", "This entity has no searchable columns."));
+      return el("div.searchpanel", el("p.searchpanel__hint", t("list.notSearchable")));
     }
 
     const rowEl = (row, index) => {
       const field = fields.find((candidate) => candidate.column_name === row.column) ?? fields[0];
-      const category = filterCategory(field.sys_reference_id);
+      const category = filterCategory(field);
 
       const columnSelect = el(
         "select.searchpanel__col",
         {
-          "aria-label": "Column to search",
+          "aria-label": t("list.searchColumn"),
           onchange: () => {
             row.column = columnSelect.value;
             const next = fields.find((candidate) => candidate.column_name === row.column);
-            row.operator = FILTER_OPERATORS[filterCategory(next?.sys_reference_id)][0].value;
+            row.operator = filterOperators(filterCategory(next))[0].value;
             row.value = "";
             paint();
           },
@@ -29872,17 +31297,27 @@ export async function entityListView(root, { entity, recordId, navigate }) {
 
       const operatorSelect = el(
         "select.searchpanel__op",
-        { "aria-label": "How to compare", onchange: () => { row.operator = operatorSelect.value; } },
-        FILTER_OPERATORS[category].map((operator) =>
+        { "aria-label": t("list.searchHow"), onchange: () => { row.operator = operatorSelect.value; } },
+        filterOperators(category).map((operator) =>
           el("option", { value: operator.value, selected: operator.value === row.operator }, operator.label)
         )
       );
 
-      const valueInput = el("input.searchpanel__val", {
+      const valueInput = field.value_keys ? el(
+        "select.searchpanel__val",
+        {
+          "aria-label": t("list.valueFor", { field: field.name }),
+          onchange: () => { row.value = valueInput.value; },
+        },
+        el("option", { value: "" }, "—"),
+        Object.entries(field.value_keys).map(([value, key]) =>
+          el("option", { value, selected: value === row.value }, labelOf(key))
+        )
+      ) : el("input.searchpanel__val", {
         type: category === "date" ? "date" : category === "number" ? "number" : "text",
         value: row.value,
-        placeholder: "Value",
-        "aria-label": \`Value for \${field.name}\`,
+        placeholder: t("list.value"),
+        "aria-label": t("list.valueFor", { field: field.name }),
         oninput: () => { row.value = valueInput.value; },
         onkeydown: (event) => { if (event.key === "Enter") applySearch(); },
       });
@@ -29894,7 +31329,7 @@ export async function entityListView(root, { entity, recordId, navigate }) {
         valueInput,
         el(
           "button.btn.searchpanel__drop",
-          { title: "Remove this condition", onclick: () => { state.searchRows.splice(index, 1); paint(); } },
+          { title: t("list.removeCondition"), onclick: () => { state.searchRows.splice(index, 1); paint(); } },
           "✕"
         )
       );
@@ -29906,13 +31341,13 @@ export async function entityListView(root, { entity, recordId, navigate }) {
         "div.searchpanel__rows",
         state.searchRows.length
           ? state.searchRows.map(rowEl)
-          : el("p.searchpanel__hint", "No conditions yet — add one to narrow the search.")
+          : el("p.searchpanel__hint", t("list.noConditions"))
       ),
       el(
         "div.searchpanel__actions",
-        el("button.btn", { onclick: () => { addSearchRow(); paint(); } }, "+ Add condition"),
-        el("button.btn", { onclick: clearSearch }, "Clear"),
-        el("button.btn.btn--primary", { onclick: applySearch }, "Search")
+        el("button.btn", { onclick: () => { addSearchRow(); paint(); } }, \`+ \${t("list.addCondition")}\`),
+        el("button.btn", { onclick: clearSearch }, t("list.clear")),
+        el("button.btn.btn--primary", { onclick: applySearch }, t("common.search"))
       )
     );
   }
@@ -29931,7 +31366,7 @@ export async function entityListView(root, { entity, recordId, navigate }) {
 
   setActions({
     onNew: () => navigate(\`/entity/\${entity.routeName}/new\`),
-    newLabel: entity.singularName,
+    newLabel: entity.displayName,
     onSearch: toggleSearch,
   });
 
@@ -29941,18 +31376,18 @@ export async function entityListView(root, { entity, recordId, navigate }) {
 function pager(page, state, render) {
   return el(
     "div.pager",
-    el("span.pager__page", \`Page \${page.page} of \${page.totalPages}\`),
+    el("span.pager__page", t("common.page", { page: page.page, pages: page.totalPages })),
     el(
       "div.pager__controls",
       el(
         "button.btn",
         { disabled: page.page <= 1, onclick: () => { state.page -= 1; render(); } },
-        "← Previous"
+        \`← \${t("common.previous")}\`
       ),
       el(
         "button.btn",
         { disabled: page.page >= page.totalPages, onclick: () => { state.page += 1; render(); } },
-        "Next →"
+        \`\${t("common.next")} →\`
       )
     )
   );
@@ -30308,6 +31743,8 @@ export function chart(kind, xField, yField, rows) {
 import { el, mount, toast } from "../dom.js";
 import { api, setToken } from "../api.js";
 import { themeControl } from "../theme.js";
+import { languageControl } from "../main.js";
+import { rich, t } from "../translate.js";
 
 export async function loginView(root, { project, onSignedIn }) {
   let config = null;
@@ -30335,7 +31772,7 @@ export async function loginView(root, { project, onSignedIn }) {
     value: seeded?.password ?? "",
     required: true,
   });
-  const submit = el("button.btn.btn--primary", { type: "submit" }, "Sign in");
+  const submit = el("button.btn.btn--primary", { type: "submit" }, t("login.signIn"));
 
   const form = el(
     "form.login__form",
@@ -30343,7 +31780,7 @@ export async function loginView(root, { project, onSignedIn }) {
       onsubmit: async (event) => {
         event.preventDefault();
         submit.disabled = true;
-        submit.textContent = "Signing in…";
+        submit.textContent = t("login.signingIn");
         try {
           const result = await api.post("/auth/login", {
             email: email.value.trim(),
@@ -30357,19 +31794,19 @@ export async function loginView(root, { project, onSignedIn }) {
         } catch (error) {
           toast(error.message, "error");
           submit.disabled = false;
-          submit.textContent = "Sign in";
+          submit.textContent = t("login.signIn");
           password.focus();
         }
       },
     },
     el(
       "div.field",
-      el("div.field__head", el("label.field__label", { for: "email" }, "Email or username"), el("span.chip.chip--text", "Text")),
+      el("div.field__head", el("label.field__label", { for: "email" }, t("login.email")), el("span.chip.chip--text", t("type.text"))),
       email
     ),
     el(
       "div.field",
-      el("div.field__head", el("label.field__label", { for: "password" }, "Password"), el("span.chip.chip--text", "Password")),
+      el("div.field__head", el("label.field__label", { for: "password" }, t("type.password")), el("span.chip.chip--text", t("type.password"))),
       password
     ),
     submit
@@ -30383,23 +31820,24 @@ export async function loginView(root, { project, onSignedIn }) {
       // stored per browser rather than on the account, so there is nothing to
       // wait for a session for — and this is the first screen of the
       // application, a poor one to have no say over.
-      el("div.login__theme", themeControl()),
+      el("div.login__theme", languageControl(), themeControl()),
       el(
         "div.login__panel",
         el("div.login__mark", initials(project.name)),
         el("h1.login__title", project.name),
-        el("p.login__subtitle", project.description || "Generated from an EML model"),
+        el("p.login__subtitle", project.description || t("login.generated")),
         form,
         accounts.length > 1
           ? el(
               "div.accounts",
               el(
                 "p.accounts__head",
-                \`\${accounts.length} seeded accounts, password \`,
-                el("code", seeded?.password ?? "admin"),
-                config?.scoped
-                  ? ". Each role sees only its own entities — pick one to try it."
-                  : ". Pick one to fill the form."
+                rich("login.accounts", {
+                  count: accounts.length,
+                  password: el("code", seeded?.password ?? "admin"),
+                }),
+                " ",
+                config?.scoped ? t("login.pickRole") : t("login.pickOne")
               ),
               el(
                 "ul.accounts__list",
@@ -30421,15 +31859,18 @@ export async function loginView(root, { project, onSignedIn }) {
                       el(
                         "span.accounts__scope",
                         account.isAdmin
-                          ? \`all \${config?.totalEntities ?? account.entities} entities\`
+                          ? t("login.allEntities", { total: config?.totalEntities ?? account.entities })
                           : /* Zero is a real answer, not a broken seed: this is
                                the account holding no functional role, and an
                                empty application is the point of it. Said plainly
                                here, because a card reading "0 of 28" and nothing
                                else looks like the generator failed. */
                             account.entities === 0
-                            ? "no entities — signed in, holding no role"
-                            : \`\${account.entities} of \${config?.totalEntities ?? account.entities} entities\`
+                            ? t("login.noEntities")
+                            : t("login.someEntities", {
+                                some: account.entities,
+                                total: config?.totalEntities ?? account.entities,
+                              })
                       )
                     )
                   )
@@ -30439,20 +31880,21 @@ export async function loginView(root, { project, onSignedIn }) {
           : seeded
             ? el(
                 "p.login__hint",
-                \`Seeded administrator: \${seeded.email} / \${seeded.password}. \`,
-                el("span.login__hint-note", "The database lives in this browser only.")
+                t("login.administrator", { email: seeded.email, password: seeded.password }),
+                " ",
+                el("span.login__hint-note", t("login.onlyHere"))
               )
             : null
       ),
       el(
         "div.login__aside",
-        el("h2", "Running entirely in this tab"),
+        el("h2", t("login.inThisTab")),
         el(
           "ul.login__facts",
-          el("li", el("strong", "PostgreSQL 18"), " compiled to WebAssembly — a real server, not a shim"),
-          el("li", el("strong", "The application server"), " on a Worker with a Node-API runtime"),
-          el("li", el("strong", "A Service Worker"), " answering this page's own /api requests"),
-          el("li", el("strong", "No network"), " after load, and no data leaves the browser")
+          el("li", rich("login.database", { name: el("strong", "PostgreSQL 18") })),
+          el("li", rich("login.server", { name: el("strong", t("login.serverName")) })),
+          el("li", rich("login.worker", { name: el("strong", t("login.workerName")) })),
+          el("li", rich("login.network", { name: el("strong", t("login.networkName")) }))
         ),
         /*
          * The other application, named on the first screen rather than behind
@@ -30469,21 +31911,19 @@ export async function loginView(root, { project, onSignedIn }) {
          */
         el(
           "div.login__other",
-          el("h2", "The reporting application"),
+          el("h2", t("login.reporting")),
           el(
             "p.login__aside-note",
-            "The same model also generated an Enterprise Reporting application — its reports, " +
-              "charts and dashboard over this application's data, with one reporting role per " +
-              "role the model declares. It has its own accounts and its own sign-in, so you do " +
-              "not need to sign in here first."
+            t("login.reportingAbout")
           ),
-          el("a.btn.btn--report", { href: "#/report" }, "Open Enterprise Reporting →")
+          el("a.btn.btn--report", { href: "#/report" }, \`\${t("login.openReporting")} →\`)
         )
       ),
       el(
         "p.login__footer",
-        "Built with ",
-        el("a", { href: "https://appwithai.org", target: "_blank", rel: "noopener noreferrer" }, "APPWITHAI")
+        rich("login.builtWith", {
+          name: el("a", { href: "https://appwithai.org", target: "_blank", rel: "noopener noreferrer" }, "APPWITHAI"),
+        })
       )
     )
   );
@@ -32337,6 +33777,8 @@ import { el, mount, spinner, empty, toast, formatNumeric } from "../dom.js";
 import { api } from "../api.js";
 import { setHelp } from "../main.js";
 import { deleteButton, editorForm, openEditor } from "../editor.js";
+import { namesOf } from "../labels.js";
+import { formatLocale, t } from "../translate.js";
 
 /**
  * Render one SQL scalar as a cell. \`numeric\` says the column is a Postgres
@@ -32344,9 +33786,9 @@ import { deleteButton, editorForm, openEditor } from "../editor.js";
  */
 function cell(value, numeric = false) {
   if (value === null || value === undefined) return "—";
-  if (value instanceof Date) return value.toLocaleDateString();
+  if (value instanceof Date) return value.toLocaleDateString(formatLocale());
   if (numeric) return formatNumeric(value);
-  if (typeof value === "number") return value.toLocaleString();
+  if (typeof value === "number") return value.toLocaleString(formatLocale());
   if (typeof value === "object") return JSON.stringify(value);
   return String(value);
 }
@@ -32379,7 +33821,7 @@ function chart(result) {
   svg.setAttribute("viewBox", \`0 0 \${width} \${height + 34}\`);
   svg.setAttribute("class", "report-chart");
   svg.setAttribute("role", "img");
-  svg.setAttribute("aria-label", \`\${y} by \${x}\`);
+  svg.setAttribute("aria-label", t("reports.axes", { y, x }));
 
   points.forEach((point, index) => {
     const barHeight = (point.value / max) * (height - 16);
@@ -32421,12 +33863,12 @@ function chart(result) {
     svg.appendChild(text);
   });
 
-  return el("div.report-chart-wrap", svg, el("p.muted", \`\${y} by \${x}\`));
+  return el("div.report-chart-wrap", svg, el("p.muted", t("reports.axes", { y, x })));
 }
 
 /** The answer to one question, rendered into \`panel\`. */
 async function runReport(panel, name, options = {}) {
-  mount(panel, spinner("Running"));
+  mount(panel, spinner(t("reports.running")));
 
   let result;
   try {
@@ -32436,7 +33878,7 @@ async function runReport(panel, name, options = {}) {
     // quotes the database — see reports.routes.js. Show it rather than "failed".
     return void mount(
       panel,
-      empty("This report did not run", error.message || String(error))
+      empty(t("reports.didNotRun"), error.message || String(error))
     );
   }
 
@@ -32450,14 +33892,14 @@ async function runReport(panel, name, options = {}) {
   parts.push(
     el(
       "p.muted",
-      \`\${result.rowCount} row\${result.rowCount === 1 ? "" : "s"} in \${result.durationMs}ms\` +
-        (result.truncated ? " — capped; the report returns more" : "")
+      t("reports.rows", { count: result.rowCount, duration: \`\${result.durationMs}ms\` }),
+      result.truncated ? \` — \${t("reports.capped")}\` : ""
     )
   );
 
   if (result.rowCount === 0) {
     parts.push(
-      el("p.muted", "No rows. The question is valid; nothing in the database answers it yet.")
+      el("p.muted", t("reports.noRows"))
     );
   } else {
     parts.push(
@@ -32483,10 +33925,10 @@ async function runReport(panel, name, options = {}) {
       {
         onclick: () => {
           runReport(panel, name, options);
-          toast("Re-running", "info");
+          toast(t("reports.rerunning"), "info");
         },
       },
-      "Run again"
+      t("reports.runAgain")
     )
   );
 
@@ -32494,19 +33936,14 @@ async function runReport(panel, name, options = {}) {
 }
 
 export async function reportsView(root, { user } = {}) {
-  mount(root, spinner("Loading reports"));
+  mount(root, spinner(t("reports.loading")));
   setHelp(
-    "Each of these is a question the model's author wrote into the document with %%report, " +
-      "together with the query that answers it. They run against this application's own " +
-      "database, so the answers change as you use it." +
-      (user?.isAdmin
-        ? " They are rows in sys_report, so you can add a question of your own, change one, or " +
-          "retire it — a report may only ever read, and the query is refused if it does anything else."
-        : "")
+    user?.isAdmin ? \`\${t("reports.help")} \${t("reports.helpAdministrator")}\` : t("reports.help")
   );
 
   const [reports, model] = await Promise.all([api.get("/reports"), api.get("/model")]);
-  const entities = (model.entities || []).map((entity) => entity.name).sort();
+  const names = namesOf(model);
+  const entities = names.options;
   const reload = () => reportsView(root, { user });
 
   if (reports.length === 0) {
@@ -32516,10 +33953,10 @@ export async function reportsView(root, { user } = {}) {
         "div",
         user?.isAdmin ? newReportButton(root, entities, reload) : null,
         empty(
-          "This model declares no reports",
+          t("reports.none"),
           user?.isAdmin
-            ? "Add a %%report directive to the model and regenerate — or write one here."
-            : "Add a %%report directive to the model — a title, the entity it is about, and the SQL that answers it — and regenerate."
+            ? t("reports.noneAdministrator")
+            : t("reports.noneHint")
         )
       )
     );
@@ -32530,12 +33967,12 @@ export async function reportsView(root, { user } = {}) {
   // the end instead of being dropped in with the first group.
   const groups = new Map();
   for (const report of reports) {
-    const key = report.entity || "Across the application";
+    const key = report.entity ? names.entity(report.entity) : t("reports.across");
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key).push(report);
   }
 
-  const panel = el("div.report-panel", empty("Choose a question", "Pick one on the left to run it."));
+  const panel = el("div.report-panel", empty(t("reports.choose"), t("reports.chooseHint")));
 
   const list = el(
     "nav.report-list",
@@ -32594,15 +34031,15 @@ function newReportButton(root, entities, reload) {
         openEditor(
           host,
           editorForm({
-            title: "New report",
+            title: t("reports.new"),
             lede:
-              "A report may only read. A statement that writes, or a second statement behind a semicolon, is refused here and again every time the report runs.",
+              t("reports.newAbout"),
             fields: reportFields(entities),
             values: { sql: "SELECT 1 AS example" },
-            saveLabel: "Create report",
+            saveLabel: t("reports.create"),
             onSave: async (values) => {
               await api.post("/reports", values);
-              toast("Report created", "success");
+              toast(t("reports.created"), "success");
               await reload();
             },
             onCancel: () => reload(),
@@ -32610,7 +34047,7 @@ function newReportButton(root, entities, reload) {
         );
       },
     },
-    "New report"
+    t("reports.new")
   );
 }
 
@@ -32625,36 +34062,36 @@ function reportFields(entities) {
   return [
     {
       name: "name",
-      label: "Name",
+      label: t("common.name"),
       required: true,
-      hint: "The report's handle in a URL — letters, digits and hyphens.",
+      hint: t("reports.nameHint"),
     },
-    { name: "title", label: "Title", required: true, hint: "The question, as somebody would ask it." },
-    { name: "entity", label: "About", type: "select", options: ["", ...entities], hint: "Which entity this is a question about. Leave empty for a cross-cutting one." },
-    { name: "help", label: "Why it is asked", hint: "Who asks this and what they do with the answer." },
+    { name: "title", label: t("reports.fieldTitle"), required: true, hint: t("reports.titleHint") },
+    { name: "entity", label: t("reports.about"), type: "select", options: ["", ...entities], hint: t("reports.aboutHint") },
+    { name: "help", label: t("reports.why"), hint: t("reports.whyHint") },
     {
       name: "chart",
-      label: "Chart",
+      label: t("reports.chart"),
       type: "select",
       options: [
-        { value: "", label: "None — show a table" },
-        "bar",
-        "line",
-        "pie",
-        "area",
+        { value: "", label: t("reports.noChart") },
+        { value: "bar", label: t("reports.bar") },
+        { value: "line", label: t("reports.line") },
+        { value: "pie", label: t("reports.pie") },
+        { value: "area", label: t("reports.area") },
       ],
     },
-    { name: "x", label: "Chart: x axis", hint: "A column the query returns." },
-    { name: "y", label: "Chart: y axis", hint: "A column the query returns." },
-    { name: "sortOrder", label: "Sort order", type: "number" },
-    { name: "isActive", label: "Active", type: "checkbox" },
+    { name: "x", label: t("reports.xAxis"), hint: t("reports.axisHint") },
+    { name: "y", label: t("reports.yAxis"), hint: t("reports.axisHint") },
+    { name: "sortOrder", label: t("reports.sortOrder"), type: "number" },
+    { name: "isActive", label: t("common.active"), type: "checkbox" },
     {
       name: "sql",
-      label: "Query",
+      label: t("reports.query"),
       type: "textarea",
       rows: 12,
       required: true,
-      hint: "A single SELECT or WITH statement.",
+      hint: t("reports.queryHint"),
     },
   ];
 }
@@ -32684,12 +34121,12 @@ function reportActions(panel, report, { user, entities, reload }) {
           openEditor(
             panel,
             editorForm({
-              title: \`Edit \${report.name}\`,
+              title: t("common.editNamed", { name: report.name }),
               fields: reportFields(entities),
               values: full,
               onSave: async (values) => {
                 await api.patch(\`/reports/\${encodeURIComponent(report.name)}\`, values);
-                toast("Report saved", "success");
+                toast(t("reports.saved"), "success");
                 await reload();
               },
               /* Cancel returns to the answer rather than to the list: the
@@ -32699,18 +34136,985 @@ function reportActions(panel, report, { user, entities, reload }) {
           );
         },
       },
-      "Edit"
+      t("common.edit")
     ),
-    deleteButton("Delete", \`Delete \${report.name}?\`, async () => {
+    deleteButton(t("common.delete"), t("common.deleteNamed", { name: report.name }), async () => {
       await api.delete(\`/reports/\${encodeURIComponent(report.name)}\`);
-      toast(\`\${report.name} deleted\`, "success");
+      toast(t("common.deletedNamed", { name: report.name }), "success");
       await reload();
     })
   );
 }
+`,
+  "ui/views/translations.js": `/**
+ * Translations: every text of the application beside its translation.
+ *
+ * The default language is not edited here. Its labels are the Application
+ * Dictionary's, and the words of the screens and the messages came with the
+ * application. Administrator only, as an offer: the routes refuse anybody else.
+ */
+
+import { el, empty, mount, spinner, toast } from "../dom.js";
+import { api } from "../api.js";
+import { csvFileName, downloadCsv, downloadFile, toCsv } from "../csv.js";
+import { planImport, readSheet, SheetError, sheetRows, writeXlsx } from "../sheet.js";
+import { languagesChanged, setHelp } from "../main.js";
+import { language, languageName, languages, t } from "../translate.js";
+
+const DEFAULT_LANGUAGE = "en";
+const PAGE = 50;
+
+const nameOf = (code) => languageName(code, language());
+
+const files = () => [
+  { value: "dictionary", label: t("translations.file_dictionary") },
+  { value: "ui", label: t("translations.file_ui") },
+  { value: "api", label: t("translations.file_api") },
+];
+
+/** A labelled dropdown that says what was chosen. */
+function choice(label, options, chosen, onChange) {
+  const select = el(
+    "select.field__input",
+    { onchange: () => onChange(select.value) },
+    options.map((option) =>
+      el("option", { value: option.value, selected: option.value === chosen }, option.label)
+    )
+  );
+  return el("label.translations__choice", el("span", label), select);
+}
+
+export async function translationsView(root, { user } = {}, chosen = null) {
+  if (!user?.isAdmin) {
+    return void mount(root, empty(t("translations.title"), t("translations.administratorOnly")));
+  }
+  mount(root, spinner());
+  const { locales } = await api.get(\`/i18n/\${DEFAULT_LANGUAGE}/ui\`);
+  const others = locales.filter((code) => code !== DEFAULT_LANGUAGE);
+  const locale = [chosen, language(), others[0]].find((code) => others.includes(code)) ?? null;
+  const again = (code) => translationsView(root, { user }, code);
+
+  const about = t(locale ? "translations.intro" : "translations.none", {
+    language: nameOf(DEFAULT_LANGUAGE),
+  });
+  if (root.isConnected) setHelp(about);
+
+  const addSlot = el("div");
+  const texts = el("div");
+  mount(
+    root,
+    el(
+      "section.translations",
+      el("h2.section-title", t("translations.title")),
+      el("p.lede", about),
+      el(
+        "div.translations__bar",
+        locale
+          ? choice(
+              t("language.choose"),
+              others.map((code) => ({ value: code, label: nameOf(code) })),
+              locale,
+              again
+            )
+          : null,
+        el(
+          "button.btn",
+          {
+            type: "button",
+            onclick: () => mount(addSlot, addSlot.firstChild ? null : addForm(again, () => mount(addSlot))),
+          },
+          \`+ \${t("translations.addLanguage")}\`
+        )
+      ),
+      addSlot,
+      texts
+    )
+  );
+  if (locale) await textsOf(texts, locale, again);
+}
+
+function addForm(again, close) {
+  const code = el("input.field__input", { id: "language-code", name: "code", maxlength: 35, required: true });
+  const form = el(
+    "form.translations__add",
+    {
+      onsubmit: async (event) => {
+        event.preventDefault();
+        try {
+          const added = await api.post("/i18n", { locale: code.value.trim() });
+          if (!languages().includes(added.locale)) languages().push(added.locale);
+          languagesChanged();
+          toast(t("translations.languageAdded", { language: nameOf(added.locale) }), "success");
+          await again(added.locale);
+        } catch (error) {
+          toast(error.message, "error");
+        }
+      },
+    },
+    el("label.field__label", { for: "language-code" }, t("translations.code")),
+    code,
+    el("p.field__hint", t("translations.codeHint")),
+    el(
+      "div.editor__actions",
+      el("button.btn.btn--primary", { type: "submit" }, t("common.add")),
+      el("button.btn", { type: "button", onclick: close }, t("common.cancel"))
+    )
+  );
+  queueMicrotask(() => code.focus());
+  return form;
+}
+
+/** \`refusals\`: what an uploaded sheet held that could not be saved. */
+async function textsOf(root, locale, again, refusals = []) {
+  mount(root, spinner());
+  const path = \`/i18n/\${encodeURIComponent(locale)}/translations\`;
+  const { entries } = await api.get(path);
+  const state = { search: "", shown: "all", file: "all", page: 0 };
+  const count = (test) => entries.filter(test).length;
+
+  const search = el("input", {
+    type: "search",
+    placeholder: t("translations.search"),
+    "aria-label": t("translations.search"),
+    oninput: () => {
+      state.search = search.value.trim().toLowerCase();
+      state.page = 0;
+      list();
+    },
+  });
+  const filters = el("div.translations__filters");
+  const rows = el("div");
+
+  /** The counts change with every save; the search box is left alone, or it would lose its focus. */
+  const heading = () => {
+    const missing = count((entry) => !entry.text);
+    const pick = (name) => (value) => {
+      state[name] = value;
+      state.page = 0;
+      list();
+    };
+    mount(
+      filters,
+      choice(
+        t("translations.show"),
+        [
+          { value: "all", label: \`\${t("translations.all")} (\${entries.length})\` },
+          { value: "missing", label: \`\${t("translations.missing")} (\${missing})\` },
+          { value: "changed", label: \`\${t("translations.changed")} (\${count((entry) => entry.changed)})\` },
+        ],
+        state.shown,
+        pick("shown")
+      ),
+      choice(
+        t("translations.where"),
+        [{ value: "all", label: t("translations.all") }, ...files()],
+        state.file,
+        pick("file")
+      ),
+      el(
+        "p.muted",
+        t("translations.progress", { done: entries.length - missing, total: entries.length })
+      ),
+      missing === entries.length
+        ? el(
+            "button.btn",
+            {
+              type: "button",
+              title: t("translations.removeHint", { language: nameOf(locale) }),
+              onclick: async () => {
+                try {
+                  await api.delete(\`/i18n/\${encodeURIComponent(locale)}\`);
+                  if (languages().includes(locale)) languages().splice(languages().indexOf(locale), 1);
+                  languagesChanged();
+                  toast(t("translations.languageRemoved", { language: nameOf(locale) }), "success");
+                  await again(null);
+                } catch (error) {
+                  toast(error.message, "error");
+                }
+              },
+            },
+            t("translations.removeLanguage", { language: nameOf(locale) })
+          )
+        : null
+    );
+  };
+
+  const save = async (entry, text, plural) => {
+    const after = await api.put(path, { file: entry.file, key: entry.key, text, plural });
+    entries[entries.findIndex((each) => each.file === after.file && each.key === after.key)] = after;
+    heading();
+    toast(t("translations.saved"), "success");
+    return after;
+  };
+
+  /** What the search and the two filters leave: what is listed, and what a download holds. */
+  const chosen = () =>
+    entries.filter(
+      (entry) =>
+        (state.file === "all" || entry.file === state.file) &&
+        (state.shown === "all" || (state.shown === "missing" ? !entry.text : entry.changed)) &&
+        (!state.search ||
+          [entry.source, entry.text, entry.key].some((text) => text?.toLowerCase().includes(state.search)))
+    );
+
+  const list = () => {
+    const found = chosen();
+    const pages = Math.max(1, Math.ceil(found.length / PAGE));
+    state.page = Math.min(state.page, pages - 1);
+    const turn = (by) => () => {
+      state.page += by;
+      list();
+    };
+    mount(
+      rows,
+      found.length
+        ? el(
+            "div.table-wrap",
+            el(
+              "table.table.translations__table",
+              el(
+                "thead",
+                el("tr", el("th", t("translations.defaultText")), el("th", t("translations.translation")))
+              ),
+              el(
+                "tbody",
+                found
+                  .slice(state.page * PAGE, (state.page + 1) * PAGE)
+                  .map((entry) => textRow(entry, locale, save))
+              )
+            )
+          )
+        : el("p.muted", t("translations.nothing")),
+      pages > 1
+        ? el(
+            "div.pager",
+            el("span.pager__page", t("common.page", { page: state.page + 1, pages })),
+            el(
+              "div.pager__controls",
+              el("button.btn", { disabled: state.page === 0, onclick: turn(-1) }, \`← \${t("common.previous")}\`),
+              el("button.btn", { disabled: state.page + 1 >= pages, onclick: turn(1) }, \`\${t("common.next")} →\`)
+            )
+          )
+        : null
+    );
+  };
+
+  heading();
+  list();
+  const sheet = sheetPanel({ locale, path, entries, chosen, onSaved: (refused) => textsOf(root, locale, again, refused) });
+  mount(root, el("div.translations__search", search), filters, sheet, rows);
+  if (refusals.length) sheet.append(refusedList(refusals));
+}
+
+const XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+/** The widths of a sheet's columns, in characters. */
+const WIDTHS = [50, 50, 24, 24, 24, 44];
+/** How many translations go to the API in one request. */
+const AT_ONCE = 500;
+/** How many of a long list are named. */
+const EXAMPLES = 5;
+const ROWS_NAMED = 20;
+
+/** The texts as a spreadsheet: downloaded, filled in elsewhere, and uploaded again. */
+function sheetPanel({ locale, path, entries, chosen, onSaved }) {
+  const findings = el("div");
+  const rows = () =>
+    sheetRows(
+      [
+        t("translations.defaultText"),
+        t("translations.translation"),
+        t("translations.defaultPlural"),
+        t("translations.pluralTranslation"),
+        t("translations.where"),
+        t("translations.key"),
+      ],
+      chosen(),
+      (file) => files().find(({ value }) => value === file).label
+    );
+  const csvName = csvFileName(\`translations-\${locale}\`);
+  const excel = () => {
+    const book = writeXlsx(\`\${t("translations.title")} \${locale}\`, rows(), WIDTHS);
+    downloadFile(csvName.replace(/csv$/, "xlsx"), new Blob([book], { type: XLSX }));
+  };
+  const csv = () => {
+    const [headings, ...body] = rows();
+    downloadCsv(csvName, toCsv(headings, body));
+  };
+
+  const save = async (plan, buttons) => {
+    for (const button of buttons) button.disabled = true;
+    const writes = plan.writes.map(({ write }) => write);
+    const refused = [];
+    let saved = 0;
+    try {
+      for (let at = 0; at < writes.length; at += AT_ONCE) {
+        const answer = await api.post(path, { entries: writes.slice(at, at + AT_ONCE) });
+        saved += answer.saved;
+        refused.push(...answer.refused);
+      }
+    } catch (error) {
+      toast(error.message, "error");
+    }
+    // Those before one that failed are saved.
+    if (saved) toast(t("translations.sheetSaved", { count: saved }), "success");
+    await onSaved(refused);
+  };
+
+  const open = async (file) => {
+    mount(findings);
+    try {
+      const plan = planImport(await readSheet(new Uint8Array(await file.arrayBuffer())), entries);
+      const cancel = el("button.btn", { type: "button", onclick: () => mount(findings) }, t("common.cancel"));
+      const keep = el("button.btn.btn--primary", { type: "button" }, t("common.save"));
+      keep.addEventListener("click", () => save(plan, [keep, cancel]));
+      mount(
+        findings,
+        found(file.name, plan),
+        el("div.editor__actions", plan.writes.length ? keep : null, cancel)
+      );
+    } catch (error) {
+      toast(error instanceof SheetError ? problemText(error.problem) : error.message, "error");
+    }
+  };
+
+  const input = el("input", {
+    type: "file",
+    accept: ".xlsx,.xls,.csv,.txt",
+    hidden: true,
+    "aria-label": t("translations.upload"),
+    onchange: () => {
+      const [file] = input.files;
+      // Emptied, so that the same file can be chosen again once it is corrected.
+      input.value = "";
+      if (file) open(file);
+    },
+  });
+  return el(
+    "section.translations__sheet",
+    el(
+      "div",
+      el("h3.translations__sheet-title", t("translations.sheet")),
+      el("p.muted", t("translations.sheetHint"))
+    ),
+    el(
+      "div.editor__actions",
+      el("button.btn", { type: "button", onclick: excel }, \`↓ \${t("translations.downloadExcel")}\`),
+      el("button.btn", { type: "button", onclick: csv }, \`↓ \${t("translations.downloadCsv")}\`),
+      el("button.btn.btn--primary", { type: "button", onclick: () => input.click() }, \`↑ \${t("translations.upload")}\`),
+      input
+    ),
+    findings
+  );
+}
+
+const problemText = (problem) =>
+  ({
+    oldExcel: t("translations.sheet_oldExcel"),
+    unreadable: t("translations.sheet_unreadable"),
+    unrecognised: t("translations.sheet_unrecognised"),
+  })[problem];
+
+/** What saving an uploaded sheet would do. Nothing is saved until that is asked for. */
+function found(name, plan) {
+  const replaced = plan.writes.filter(({ before }) => before).length;
+  const more = plan.unknown.length > ROWS_NAMED ? ", …" : "";
+  // A text said in many places is one line here.
+  const pairs = [...new Set(plan.writes.map(({ write, source }) => \`\${source} → \${write.text}\`))];
+  return el(
+    "div.translations__found",
+    el(
+      "p",
+      el("strong", name),
+      ": ",
+      plan.writes.length
+        ? t("translations.sheetFound", { count: plan.writes.length })
+        : t("translations.sheetNothing")
+    ),
+    replaced ? el("p", t("translations.sheetReplaces", { count: replaced })) : null,
+    plan.same ? el("p.muted", t("translations.sheetSame", { count: plan.same })) : null,
+    plan.unknown.length
+      ? el(
+          "p.translations__changed",
+          t("translations.sheetUnknown", {
+            count: plan.unknown.length,
+            rows: plan.unknown.slice(0, ROWS_NAMED).join(", ") + more,
+          })
+        )
+      : null,
+    el(
+      "ul",
+      pairs.slice(0, EXAMPLES).map((pair) => el("li", pair)),
+      pairs.length > EXAMPLES ? el("li", "…") : null
+    )
+  );
+}
+
+function refusedList(refused) {
+  return el(
+    "div.translations__found",
+    { role: "alert" },
+    el("strong", t("translations.sheetRefused", { count: refused.length })),
+    el(
+      "ul",
+      refused.map(({ key, message }) => el("li", el("code.translations__key", key), \` \${message}\`))
+    )
+  );
+}
+
+function textRow(entry, locale, save) {
+  let now = entry;
+  const name = \`\${t("translations.translation")}: \${entry.source}\`;
+  const text = el("textarea.field__input", {
+    rows: entry.source.length > 90 ? 3 : 1,
+    lang: locale,
+    dir: "auto",
+    "aria-label": name,
+  });
+  const plural = entry.sourcePlural
+    ? el("input.field__input", {
+        type: "text",
+        lang: locale,
+        dir: "auto",
+        placeholder: t("translations.plural"),
+        "aria-label": \`\${name} (\${t("translations.plural")})\`,
+      })
+    : null;
+  const button = el("button.btn.btn--small", { type: "submit" }, t("common.save"));
+  const changed = el("p.translations__changed", t("translations.changedHint"));
+
+  const fill = () => {
+    text.value = now.text ?? "";
+    if (plural) plural.value = now.plural ?? "";
+    offer();
+  };
+  const offer = () => {
+    const touched = text.value !== (now.text ?? "") || (plural && plural.value !== (now.plural ?? ""));
+    button.disabled = !touched && !now.changed;
+    button.classList.toggle("btn--primary", !!touched);
+    changed.hidden = !now.changed;
+  };
+  text.addEventListener("input", offer);
+  plural?.addEventListener("input", offer);
+  fill();
+
+  return el(
+    "tr",
+    el(
+      "td",
+      el("p.translations__source", entry.source),
+      entry.sourcePlural ? el("p.muted", entry.sourcePlural) : null,
+      el("code.translations__key", entry.key)
+    ),
+    el(
+      "td",
+      el(
+        "form.translations__entry",
+        {
+          onsubmit: async (event) => {
+            event.preventDefault();
+            button.disabled = true;
+            try {
+              now = await save(now, text.value.trim() || null, plural?.value.trim() || null);
+              fill();
+            } catch (error) {
+              toast(error.message, "error");
+              offer();
+            }
+          },
+        },
+        el("div.translations__inputs", text, plural, changed),
+        button
+      )
+    )
+  );
+}
+`,
+  "ui/words.en.js": `/**
+ * The words of the screens, in English: what \`t\` and \`rich\` (translate.js) read.
+ * A translation of one is a row of \`sys_i18n\`, written under Translations. What a
+ * window, tab or field is called is not here — it comes from the Application
+ * Dictionary (labels.js).
+ */
+export default {
+  "audit.about": "Every write and every sign-in, successful or not.",
+  "audit.loading": "Loading the audit trail",
+  "audit.none": "Nothing recorded yet",
+  "audit.notAvailable": "Not available",
+  "audit.title": "Audit Log",
+  "columns.accessRules": "Access rules",
+  "columns.action": "Action",
+  "columns.category": "Category",
+  "columns.column": "Column",
+  "columns.columns": "Columns",
+  "columns.default": "Default",
+  "columns.entities": "Entities",
+  "columns.entity": "Entity",
+  "columns.fields": "Fields",
+  "columns.formSeq": "Form seq",
+  "columns.from": "From",
+  "columns.gridSeq": "Grid seq",
+  "columns.help": "Help",
+  "columns.hooks": "Hooks",
+  "columns.inGrid": "In grid",
+  "columns.length": "Length",
+  "columns.listValues": "List values",
+  "columns.logic": "Logic",
+  "columns.lookup": "Lookup",
+  "columns.modelled": "Modelled",
+  "columns.oK": "OK",
+  "columns.onForm": "On form",
+  "columns.process": "Process",
+  "columns.readOnly": "Read only",
+  "columns.record": "Record",
+  "columns.records": "Records",
+  "columns.reference": "Reference",
+  "columns.references": "References",
+  "columns.relationships": "Relationships",
+  "columns.rules": "Rules",
+  "columns.sequence": "Sequence",
+  "columns.tab": "Tab",
+  "columns.table": "Table",
+  "columns.tables": "Tables",
+  "columns.tabs": "Tabs",
+  "columns.to": "To",
+  "columns.type": "Type",
+  "columns.values": "Values",
+  "columns.when": "When",
+  "columns.who": "Who",
+  "columns.window": "Window",
+  "columns.windows": "Windows",
+  "common.active": "Active",
+  "common.add": "Add",
+  "common.cancel": "Cancel",
+  "common.close": "Close",
+  "common.create": "Create",
+  "common.delete": "Delete",
+  "common.deleteNamed": "Delete {name}?",
+  "common.deletedNamed": "{name} deleted",
+  "common.deleting": "Deleting…",
+  "common.description": "Description",
+  "common.dismiss": "Dismiss",
+  "common.edit": "Edit",
+  "common.editNamed": "Edit {name}",
+  "common.field": "Field",
+  "common.loading": "Loading",
+  "common.name": "Name",
+  "common.new": "New",
+  "common.next": "Next",
+  "common.no": "No",
+  "common.page": "Page {page} of {pages}",
+  "common.previous": "Previous",
+  "common.reallyDelete": "Really delete?",
+  "common.requestFailed": "Request failed ({status})",
+  "common.required": "Required",
+  "common.save": "Save",
+  "common.saved": "Saved",
+  "common.saving": "Saving…",
+  "common.search": "Search",
+  "common.unknown": "unknown",
+  "common.yes": "Yes",
+  "conflict.bothChanged": "both changed",
+  "conflict.bothChangedCount_one": "{count} of the fields below was changed by both of you.",
+  "conflict.bothChangedCount_other": "{count} of the fields below were changed by both of you.",
+  "conflict.mine": "Your value",
+  "conflict.nothingDiffers": "None of the fields on this form differ.",
+  "conflict.overwrite": "Overwrite with mine",
+  "conflict.reload": "Reload their version",
+  "conflict.savedFirst": "Someone else saved it first (it is now at version {version}).",
+  "conflict.theirs": "Their saved value",
+  "conflict.theyChanged": "They changed the fields below; you did not.",
+  "conflict.title": "This record was changed while you were editing",
+  "dashboard.auditCard": "Every write and sign-in",
+  "dashboard.countEntities_one": "{count} entity",
+  "dashboard.countEntities_other": "{count} entities",
+  "dashboard.countProcesses_one": "{count} process",
+  "dashboard.countProcesses_other": "{count} processes",
+  "dashboard.countRecords_one": "{count} record",
+  "dashboard.countRecords_other": "{count} records",
+  "dashboard.countRules_one": "{count} rule",
+  "dashboard.countRules_other": "{count} rules",
+  "dashboard.dictionaryAbout": "The metadata every screen above is drawn from, and the record of what the application did",
+  "dashboard.dictionaryCard": "The Application Dictionary",
+  "dashboard.help": "Each card opens a window onto one entity. What the window shows — which columns, in what order, under what labels — comes from the Application Dictionary, so it can be changed without regenerating the application.",
+  "dashboard.inGroup_one": "{count} entity in this group",
+  "dashboard.inGroup_other": "{count} entities in this group",
+  "dashboard.manage": "Manage {entity} records",
+  "dashboard.modelCard": "The EML this was built from",
+  "dashboard.nothingReadable": "This account holds no role that may read any of this application's entities. That is what the model says rather than a fault: %%rbac grants read access by role, and this one has none. Sign out and pick a role account to see the application it was given.",
+  "dashboard.nothingToShow": "Nothing to show",
+  "dashboard.processesCard": "State machines and sagas",
+  "dashboard.reportsCard": "The questions the model asks",
+  "dashboard.rulesCard": "What the model decides",
+  "dashboard.tableAndColumn": "Table and Column",
+  "dashboard.translationsCard": "The application's texts in other languages",
+  "dictionary.about": "Every screen in this application is drawn from these rows. Change one and the screen changes.",
+  "dictionary.addToForm": "Add to the form",
+  "dictionary.addToList": "Add to the list",
+  "dictionary.displayLogic": "Display",
+  "dictionary.fieldsAbout": "“On form” and “In grid” are what the application asks for when it draws this entity’s record screen and its list. Sequence is the order it draws them in.",
+  "dictionary.fieldsEditable": "Both are editable: click one to hide or show that field. The column stays in the database and the screen stops drawing it — no regeneration, no migration.",
+  "dictionary.lists": "Reference lists",
+  "dictionary.mandatoryLogic": "Mandatory",
+  "dictionary.noFields": "No fields are seeded against this tab.",
+  "dictionary.noLists": "This model declares no %%enum vocabularies.",
+  "dictionary.noTabs": "No tabs seeded.",
+  "dictionary.notYours": "This tab belongs to an entity your roles cannot read.",
+  "dictionary.nowInList": "{field} is in the list. The screen picks it up next time it loads.",
+  "dictionary.nowOffForm": "{field} is off the form. The screen picks it up next time it loads.",
+  "dictionary.nowOffList": "{field} is off the list. The screen picks it up next time it loads.",
+  "dictionary.nowOnForm": "{field} is on the form. The screen picks it up next time it loads.",
+  "dictionary.reading": "Reading the dictionary",
+  "dictionary.removeFromForm": "Remove from the form",
+  "dictionary.removeFromList": "Remove from the list",
+  "dictionary.selectTab": "Select a tab to see its fields.",
+  "dictionary.selectTable": "Select a table to see its columns.",
+  "dictionary.showColumns": "Show the columns of {table}",
+  "dictionary.showFields": "Show the fields of {tab}",
+  "dictionary.tabFields_one": "{tab} — {count} field",
+  "dictionary.tabFields_other": "{tab} — {count} fields",
+  "dictionary.tableColumns_one": "{table} — {count} column",
+  "dictionary.tableColumns_other": "{table} — {count} columns",
+  "dictionary.title": "Application Dictionary",
+  "dictionary.windowsAndTabs": "Windows and tabs",
+  "facts.column": "Column: {column}",
+  "facts.maxLength": "Up to {limit} characters",
+  "facts.oneOf": "One of: {values}",
+  "facts.readOnly": "Read-only",
+  "facts.readOnlyWhen": "Read-only when {logic}",
+  "facts.references": "References {table}",
+  "facts.requiredWhen": "Required when {logic}",
+  "facts.shownWhen": "Shown when {logic}",
+  "facts.type": "Type: {type}",
+  "filter.after": "after",
+  "filter.before": "before",
+  "filter.contains": "contains",
+  "filter.endsWith": "ends with",
+  "filter.equals": "equals",
+  "filter.is": "is",
+  "filter.on": "on",
+  "filter.onOrAfter": "on or after",
+  "filter.onOrBefore": "on or before",
+  "filter.startsWith": "starts with",
+  "help.close": "Close help",
+  "help.for": "Help for {name}",
+  "help.title": "{name} — Help",
+  "language.choose": "Language",
+  "list.addCondition": "Add condition",
+  "list.addFirst": "Use the + button above to add the first one.",
+  "list.clear": "Clear",
+  "list.clearToSeeAll": "Clear the search to see every record.",
+  "list.computedNotSorted": "{field} is computed on screen, so the list cannot be sorted by it",
+  "list.couldNotLoad": "Could not load these records",
+  "list.csv": "CSV",
+  "list.csvHint": "Download this list as CSV (at most {limit} rows)",
+  "list.exportCapped": "Exported {rows} of {total} rows — a download holds at most {limit}. Narrow the list to export the rest.",
+  "list.filter": "Filter these records...",
+  "list.filterLabel": "Filter the loaded {entities}",
+  "list.help": "{entities} — stored in {table}. The columns below, and the fields on the form, come from the Application Dictionary: change a row there and this screen changes.",
+  "list.loading": "Loading {entities}",
+  "list.noConditions": "No conditions yet — add one to narrow the search.",
+  "list.noEntries": "No entries",
+  "list.none": "No {entities} yet",
+  "list.notSearchable": "This entity has no searchable columns.",
+  "list.nothingFound": "Nothing matched that search",
+  "list.nothingOnPage": "Nothing on this page matches",
+  "list.nothingOnPageHint": "This filters the records already loaded. Use Search above to look through the whole table.",
+  "list.onThisPage": "{rows} of {total} on this page",
+  "list.removeCondition": "Remove this condition",
+  "list.searchColumn": "Column to search",
+  "list.searchHow": "How to compare",
+  "list.showing": "Showing {from} to {to} of {total} entries",
+  "list.sortBy": "Sort by {field}",
+  "list.value": "Value",
+  "list.valueFor": "Value for {field}",
+  "login.accounts_one": "{count} seeded account, password {password}.",
+  "login.accounts_other": "{count} seeded accounts, password {password}.",
+  "login.administrator": "Seeded administrator: {email} / {password}.",
+  "login.allEntities": "all {total} entities",
+  "login.builtWith": "Built with {name}",
+  "login.database": "{name} compiled to WebAssembly — a real server, not a shim",
+  "login.email": "Email or username",
+  "login.generated": "Generated from an EML model",
+  "login.inThisTab": "Running entirely in this tab",
+  "login.network": "{name} after load, and no data leaves the browser",
+  "login.networkName": "No network",
+  "login.noEntities": "no entities — signed in, holding no role",
+  "login.onlyHere": "The database lives in this browser only.",
+  "login.openReporting": "Open Enterprise Reporting",
+  "login.pickOne": "Pick one to fill the form.",
+  "login.pickRole": "Each role sees only its own entities — pick one to try it.",
+  "login.reporting": "The reporting application",
+  "login.reportingAbout": "The same model also generated an Enterprise Reporting application — its reports, charts and dashboard over this application's data, with one reporting role per role the model declares. It has its own accounts and its own sign-in, so you do not need to sign in here first.",
+  "login.server": "{name} on a Worker with a Node-API runtime",
+  "login.serverName": "The application server",
+  "login.signIn": "Sign in",
+  "login.signingIn": "Signing in…",
+  "login.someEntities": "{some} of {total} entities",
+  "login.worker": "{name} answering this page's own /api requests",
+  "login.workerName": "A Service Worker",
+  "manual.about": "Every kind of record {application} keeps, every field on it, the processes it runs and the decisions it makes — written from the same model this application was generated from.",
+  "manual.open": "Open the manual",
+  "manual.title": "Manual",
+  "model.about": "The EML this application was compiled from. It ships inside the app so the app can describe itself.",
+  "model.access": "Access control",
+  "model.loading": "Loading the model",
+  "model.moveRestrictedTo": "(transition) restricted to: {roles}",
+  "model.notShipped": "not shipped with this application",
+  "model.restrictedTo": "restricted to: {roles}",
+  "model.source": "Source",
+  "model.title": "The Model",
+  "moves.anotherRole": "Its next moves belong to another role.",
+  "moves.changesSaved": "Your changes were saved.",
+  "moves.choose": "Choose where this record goes next:",
+  "moves.current": "{workflow} — currently {status}",
+  "moves.didNotGoThrough": "{move} did not go through",
+  "moves.done": "{move} — done.",
+  "moves.final": "Final — {status}. Locked; reopen it to change it.",
+  "moves.finalState": "This is a final state.",
+  "moves.onlyReopeners": "Only an administrator, or a role allowed to reopen it, can reopen this record.",
+  "moves.process": "Process",
+  "moves.refused": "The move was refused.",
+  "moves.reopened": "Reopened — the record is a draft again.",
+  "moves.tryAgain": "The status did not change. Fix it and press the button again.",
+  "moves.unset": "not set",
+  "moves.workflowFailed": "Workflow \\"{workflow}\\" failed: {reason}.",
+  "notes.add": "Add a note about this record…",
+  "notes.addButton": "Add note",
+  "notes.added": "Note added",
+  "notes.couldNotAdd": "Could not add the note",
+  "notes.none": "No notes yet.",
+  "notes.title": "Notes",
+  "processes.about": "State machines and sagas the model declared. A record moves through one by being updated — there is no side door.",
+  "processes.badDefinition": "Definition is not readable JSON: {reason}",
+  "processes.create": "Create process",
+  "processes.created": "Process created",
+  "processes.definition": "Definition (JSON)",
+  "processes.definitionHint": "A \`state\` workflow needs a \`transitions\` array, each entry with a \`from\` and a \`to\`. A \`saga\` has \`steps\`.",
+  "processes.deleted": "{name} deleted — its runs are kept",
+  "processes.kind": "Kind",
+  "processes.loading": "Loading processes",
+  "processes.new": "New process",
+  "processes.newAbout": "A state machine's transitions are the only moves its records may make. A \`saga\` has steps rather than transitions and is never offered as a move.",
+  "processes.none": "This model declares no processes",
+  "processes.nothingMoved": "Nothing has moved yet",
+  "processes.nothingMovedHint": "Change a record's status to see it here.",
+  "processes.recent": "Recent transitions",
+  "processes.sagaKind": "saga — a multi-step process",
+  "processes.saved": "Process saved",
+  "processes.stateKind": "state — a record's lifecycle",
+  "processes.title": "Processes",
+  "processes.unreadable": "This definition is not readable JSON — edit it to repair it.",
+  "purge.about": "Deletes every record in {application} and leaves the application itself in place.",
+  "purge.confirm": "Yes, delete every record",
+  "purge.done": "Records deleted: {records}. Tables emptied: {tables}.",
+  "purge.start": "Delete all records",
+  "purge.title": "Start from an empty database",
+  "purge.warning": "Every business record is deleted — the sample rows and anything you have added. The model, the dictionary, the rules and the accounts are untouched. This cannot be undone.",
+  "record.attemptFailed": "This attempt failed.",
+  "record.changes_one": "{count} change",
+  "record.changes_other": "{count} changes",
+  "record.confirmDelete": "Delete this record? ({entity})",
+  "record.couldNotOpen": "Could not open this record",
+  "record.couldNotSave": "This could not be saved",
+  "record.created": "{entity} created",
+  "record.deleted": "Deleted",
+  "record.fields_one": "{count} field",
+  "record.fields_other": "{count} fields",
+  "record.general": "General",
+  "record.groupFields": "{group} information fields",
+  "record.history": "History",
+  "record.id": "Id",
+  "record.loading": "Loading the record",
+  "record.new": "New {entity}",
+  "record.noLines": "No {entities} here yet.",
+  "record.notInList": "{value} (not in the list)",
+  "record.nothingToChoose": "No records to choose from yet",
+  "record.preparing": "Preparing the form",
+  "record.required_one": "{count} required",
+  "record.required_other": "{count} required",
+  "record.rows_one": "{count} row",
+  "record.rows_other": "{count} rows",
+  "record.rule": "Rule",
+  "record.ruleRefused": "A business rule refused this",
+  "record.saveChanges": "Save changes",
+  "record.select": "Select {field}...",
+  "record.setWhenSaved": "Set when saved",
+  "record.stateHint": "{field} — changed only by the application's workflows, never by hand",
+  "record.title": "Record",
+  "record.version": "Version",
+  "record.wasCreated": "Created",
+  "record.wasUpdated": "Updated",
+  "reporting.about": "The reporting application built from the same model — its reports, charts and dashboard, and one reporting role per role this model declares. It keeps its own accounts, so it asks you to sign in again.",
+  "reporting.name": "Enterprise Reporting",
+  "reporting.open": "Open reporting",
+  "reporting.openHint": "Sign in as a reporting role and see exactly the tables it may read",
+  "reporting.separateSignIn": "separate sign-in",
+  "reports.about": "About",
+  "reports.aboutHint": "Which entity this is a question about. Leave empty for a cross-cutting one.",
+  "reports.across": "Across the application",
+  "reports.area": "Area",
+  "reports.axes": "{y} by {x}",
+  "reports.axisHint": "A column the query returns.",
+  "reports.bar": "Bar",
+  "reports.capped": "capped; the report returns more",
+  "reports.chart": "Chart",
+  "reports.choose": "Choose a question",
+  "reports.chooseHint": "Pick one on the left to run it.",
+  "reports.create": "Create report",
+  "reports.created": "Report created",
+  "reports.didNotRun": "This report did not run",
+  "reports.fieldTitle": "Title",
+  "reports.help": "Each of these is a question the model's author wrote into the document with %%report, together with the query that answers it. They run against this application's own database, so the answers change as you use it.",
+  "reports.helpAdministrator": "They are rows in sys_report, so you can add a question of your own, change one, or retire it — a report may only ever read, and the query is refused if it does anything else.",
+  "reports.line": "Line",
+  "reports.loading": "Loading reports",
+  "reports.nameHint": "The report's handle in a URL — letters, digits and hyphens.",
+  "reports.new": "New report",
+  "reports.newAbout": "A report may only read. A statement that writes, or a second statement behind a semicolon, is refused here and again every time the report runs.",
+  "reports.noChart": "None — show a table",
+  "reports.noRows": "No rows. The question is valid; nothing in the database answers it yet.",
+  "reports.none": "This model declares no reports",
+  "reports.noneAdministrator": "Add a %%report directive to the model and regenerate — or write one here.",
+  "reports.noneHint": "Add a %%report directive to the model — a title, the entity it is about, and the SQL that answers it — and regenerate.",
+  "reports.pie": "Pie",
+  "reports.query": "Query",
+  "reports.queryHint": "A single SELECT or WITH statement.",
+  "reports.rerunning": "Re-running",
+  "reports.rows_one": "{count} row in {duration}",
+  "reports.rows_other": "{count} rows in {duration}",
+  "reports.runAgain": "Run again",
+  "reports.running": "Running",
+  "reports.saved": "Report saved",
+  "reports.sortOrder": "Sort order",
+  "reports.title": "Reports",
+  "reports.titleHint": "The question, as somebody would ask it.",
+  "reports.why": "Why it is asked",
+  "reports.whyHint": "Who asks this and what they do with the answer.",
+  "reports.xAxis": "Chart: x axis",
+  "reports.yAxis": "Chart: y axis",
+  "rules.about": "Compiled from the model's %%rule sections into GoRules JDM, and evaluated here by the browser engine. An administrator can change one without regenerating: the engine reads these rows on every write.",
+  "rules.assumed": "assumed true — {reason}",
+  "rules.atPriority": "priority {priority}",
+  "rules.create": "Create rule",
+  "rules.created": "Rule created",
+  "rules.evaluate": "Evaluate {rule} against a record.",
+  "rules.evaluateHint": "JSON, for example:",
+  "rules.evaluated_one": "{count} rule evaluated",
+  "rules.evaluated_other": "{count} rules evaluated",
+  "rules.graph": "Decision graph",
+  "rules.graphField": "Decision graph (JDM)",
+  "rules.graphHint": "GoRules JDM: an object with a \`nodes\` array. Refused at save time if it will not parse.",
+  "rules.loading": "Loading rules",
+  "rules.new": "New rule",
+  "rules.newAbout": "A rule is evaluated against the record being written and nothing else — a condition naming a parent's column or a count of children is undefined at evaluation, and the rule silently never fires.",
+  "rules.noDecisions": "No branching decisions.",
+  "rules.none": "This model declares no rules",
+  "rules.noneHint": "Add a %%rule section to the EML and regenerate — or create one here.",
+  "rules.notJson": "That is not valid JSON",
+  "rules.operation": "Operation",
+  "rules.priority": "Priority",
+  "rules.priorityHint": "Lower runs first.",
+  "rules.refusals_one": "{count} refusal",
+  "rules.refusals_other": "{count} refusals",
+  "rules.runsOn": "Runs on",
+  "rules.runsOnHint": "When the engine evaluates it, relative to the write.",
+  "rules.saved": "Rule saved",
+  "rules.sets": "sets {field} = {value}",
+  "rules.table": "Decision table",
+  "rules.title": "Business Rules",
+  "rules.try": "Try this rule",
+  "session.ended": "Your session ended — sign in again",
+  "shell.dashboard": "Dashboard",
+  "shell.general": "General",
+  "shell.noRoles": "no roles",
+  "shell.noScreen": "No screen for {path}",
+  "shell.noSuchEntity": "No such entity",
+  "shell.notFound": "Not found",
+  "shell.nothingHere": "Nothing here",
+  "shell.reload": "Reload",
+  "shell.reloadScreen": "Reload this screen",
+  "shell.search": "Search…",
+  "shell.searchLabel": "Search this application",
+  "shell.signOut": "Sign out",
+  "shell.thisApplication": "this application",
+  "shell.unknown": "Unknown",
+  "shell.wentWrong": "Something went wrong",
+  "theme.choose": "Theme",
+  "theme.dark": "Dark theme",
+  "theme.light": "Light theme",
+  "theme.system": "System theme",
+  "translations.addLanguage": "Add a language",
+  "translations.administratorOnly": "Only an administrator can translate the application.",
+  "translations.all": "All",
+  "translations.changed": "Default text changed",
+  "translations.changedHint": "The default text has changed since this was translated. Save to say it still fits.",
+  "translations.code": "Language code",
+  "translations.codeHint": "Such as fr, de, es or pt-BR.",
+  "translations.defaultPlural": "Default plural",
+  "translations.defaultText": "Default text",
+  "translations.downloadCsv": "Download CSV",
+  "translations.downloadExcel": "Download Excel",
+  "translations.file_api": "Messages",
+  "translations.file_dictionary": "Windows, tabs and fields",
+  "translations.file_ui": "Screens",
+  "translations.intro": "Every text of the application, in {language}, beside its translation. A text with no translation is shown in {language}.",
+  "translations.key": "Key",
+  "translations.languageAdded": "{language} was added",
+  "translations.languageRemoved": "{language} was removed",
+  "translations.missing": "Missing",
+  "translations.none": "The application is in {language} only. Add a language to translate it.",
+  "translations.nothing": "No text matches.",
+  "translations.plural": "Plural",
+  "translations.pluralTranslation": "Plural translation",
+  "translations.progress": "{done} of {total} translated",
+  "translations.removeHint": "Nothing has been translated into {language}.",
+  "translations.removeLanguage": "Remove {language}",
+  "translations.saved": "Saved",
+  "translations.search": "Search the texts…",
+  "translations.sheet": "Translate in a spreadsheet",
+  "translations.sheetFound_one": "{count} translation to save",
+  "translations.sheetFound_other": "{count} translations to save",
+  "translations.sheetHint": "Download the texts listed below, write each translation in the column beside its default text, and upload the file as Excel (.xlsx) or CSV. An empty cell changes nothing. A sheet of your own works too: one column with the default texts and, to its right, one with the translations.",
+  "translations.sheetNothing": "There is nothing new to save in this sheet.",
+  "translations.sheetRefused_one": "{count} translation was not saved",
+  "translations.sheetRefused_other": "{count} translations were not saved",
+  "translations.sheetReplaces_one": "{count} of them replaces a translation there is.",
+  "translations.sheetReplaces_other": "{count} of them replace a translation there is.",
+  "translations.sheetSame_one": "{count} translation is there already.",
+  "translations.sheetSame_other": "{count} translations are there already.",
+  "translations.sheetSaved_one": "{count} translation saved",
+  "translations.sheetSaved_other": "{count} translations saved",
+  "translations.sheetUnknown_one": "{count} row is not a text of this application and is left out: {rows}",
+  "translations.sheetUnknown_other": "{count} rows are not texts of this application and are left out: {rows}",
+  "translations.sheet_oldExcel": "This is the older Excel format (.xls). Save it as .xlsx or CSV and upload that.",
+  "translations.sheet_unreadable": "This file could not be read as a sheet. Save it as .xlsx or CSV and upload that.",
+  "translations.sheet_unrecognised": "No column of this sheet holds the application's default texts. The translation goes in the column to the right of them.",
+  "translations.show": "Show",
+  "translations.title": "Translations",
+  "translations.translation": "Translation",
+  "translations.upload": "Upload a sheet",
+  "translations.where": "Where",
+  "type.amount": "Amount",
+  "type.calculated": "Calculated",
+  "type.colour": "Colour",
+  "type.date": "Date",
+  "type.dateTime": "Date/Time",
+  "type.email": "Email",
+  "type.integer": "Integer",
+  "type.json": "JSON",
+  "type.list": "List",
+  "type.longText": "Long Text",
+  "type.lookup": "Direct Lookup",
+  "type.password": "Password",
+  "type.phone": "Phone",
+  "type.rollup": "Rollup",
+  "type.text": "Text",
+  "type.url": "URL",
+  "type.yesNo": "Yes/No",
+};
 `
 });
-var RUNTIME_BYTES = 709540;
+var RUNTIME_BYTES = 813631;
 
 // packages/core/src/types/bus-entity.types.ts
 function attributeTypeToReferenceId(type) {
@@ -33199,7 +35603,7 @@ class DictionaryGenerator {
     for (const entity of entities) {
       const busEntity = entityToBusEntity(entity, declared);
       busEntities.push(busEntity);
-      const busAttrs = entity.attributes.map((attr, index) => attributeToBusAttribute(attr, index));
+      const busAttrs = entity.attributes.map((attr, index) => attributeToBusAttribute(attr, index, entity.primaryKey, declared));
       busAttributesMap.set(busEntity.tableName, busAttrs);
       const tableId = `table_${++tableCounter}`;
       const sysTable = {
@@ -33433,13 +35837,6 @@ class DictionaryGenerator {
       { id: ReferenceType.PHONE, name: "Phone", description: "Phone number" }
     ];
   }
-}
-
-// packages/generator/src/naming/tables.ts
-var snake = (value) => value.replace(/([a-z0-9])([A-Z])/g, "$1_$2").replace(/([A-Z]+)([A-Z][a-z])/g, "$1_$2").replace(/[\s-]+/g, "_").toLowerCase();
-function tableNameFor(entity) {
-  const base = snake(entity.tableName || entity.name);
-  return base.startsWith("bus_") || base.startsWith("sys_") ? base : `bus_${base}`;
 }
 
 // packages/generator/src/generators/tanstack-start-nestjs/lifecycle-module.ts
@@ -33693,6 +36090,197 @@ function lifecycleTable(entities, workflows) {
     };
   }
   return table;
+}
+
+// packages/generator/src/i18n/catalogue.ts
+function pluralLabel(label) {
+  if (label.length > 5 && !/[a-z]/.test(label))
+    return plural(label.toLowerCase()).toUpperCase();
+  return plural(label);
+}
+function plural(label) {
+  if (/[^aeiou]y$/i.test(label))
+    return `${label.slice(0, -1)}ies`;
+  if (/is$/i.test(label))
+    return `${label.slice(0, -2)}es`;
+  if (/(ss|us|sh|ch|x|z)$/i.test(label))
+    return `${label}es`;
+  if (/s$/i.test(label))
+    return label;
+  return `${label}s`;
+}
+function stateLabel(state) {
+  const words = state.replace(/[_-]+/g, " ").replace(/\s+/g, " ").trim();
+  const text = words === words.toUpperCase() ? words.toLowerCase() : words;
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+function slug(text) {
+  return text.replace(/([a-z0-9])([A-Z])/g, "$1_$2").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "_").replace(/^_+|_+$/g, "") || "unnamed";
+}
+function tableStem(tableName) {
+  return tableName.replace(/^bus_/, "");
+}
+function stateKey(tableName, state) {
+  return `state.${tableStem(tableName)}.${state}`;
+}
+function reopenKey(tableName) {
+  return `action.${tableStem(tableName)}.reopen`;
+}
+function ownTable(rows, windowId) {
+  const tab = rows.tabs.filter((candidate) => candidate.windowId === windowId).sort((a, b) => a.level - b.level)[0];
+  return rows.tables.find((table) => table.id === tab?.tableId) ?? rows.tables.find((table) => table.windowId === windowId);
+}
+function assignKeys(rows) {
+  const given = [];
+  const kinds = ["windows", "tabs", "fields", "groups", "categories", "values"];
+  const taken = new Set;
+  for (const kind of kinds)
+    for (const row of rows[kind])
+      if (row.key)
+        taken.add(row.key);
+  const give = (kind, row, wanted) => {
+    if (row.key)
+      return;
+    let key = wanted;
+    for (let n = 2;taken.has(key); n++)
+      key = `${wanted}_${n}`;
+    taken.add(key);
+    row.key = key;
+    given.push({ kind, id: row.id, key });
+  };
+  for (const window of rows.windows) {
+    const table = ownTable(rows, window.id);
+    const route = window.route?.replace(/^\/(admin\/)?/, "");
+    give("windows", window, route ? `window.sys.${slug(route)}` : `window.${table ? tableStem(table.tableName) : slug(window.name)}`);
+  }
+  const windows = new Map(rows.windows.map((window) => [window.id, window]));
+  const tables = new Map(rows.tables.map((table) => [table.id, table]));
+  for (const tab of rows.tabs) {
+    const window = windows.get(tab.windowId)?.key?.replace(/^window\./, "") ?? "none";
+    const table = tables.get(tab.tableId);
+    give("tabs", tab, `tab.${window}.${table ? tableStem(table.tableName) : slug(tab.name)}`);
+  }
+  const tabs = new Map(rows.tabs.map((tab) => [tab.id, tab.key?.replace(/^tab\./, "") ?? "none"]));
+  for (const field of rows.fields) {
+    give("fields", field, `field.${tabs.get(field.tabId) ?? "none"}.${field.columnName}`);
+  }
+  for (const group of rows.groups) {
+    give("groups", group, `group.${tabs.get(group.tabId) ?? "none"}.${slug(group.name)}`);
+  }
+  for (const category of rows.categories) {
+    give("categories", category, `category.${slug(category.code)}`);
+  }
+  for (const value of rows.values) {
+    give("values", value, `enum.${slug(value.list)}.${value.value}`);
+  }
+  for (const table of rows.tables) {
+    const own = rows.tabs.filter((tab) => tab.tableId === table.id).sort((a, b) => a.level - b.level)[0];
+    const window = windows.get(own?.windowId ?? table.windowId ?? "");
+    const key = (own && own.level > 0 ? own.key : window?.key) ?? `table.${tableStem(table.tableName)}`;
+    if (key !== table.key) {
+      table.key = key;
+      given.push({ kind: "tables", id: table.id, key });
+    }
+  }
+  return given;
+}
+function buildCatalogue(rows, lifecycles = {}) {
+  const out = {};
+  const put = (row, withPlural = false) => {
+    if (!row.key || row.active === false)
+      return;
+    out[row.key] = withPlural ? { name: row.name, plural: pluralLabel(row.name) } : { name: row.name };
+  };
+  for (const row of rows.windows)
+    put(row, true);
+  for (const row of rows.tabs)
+    put(row, true);
+  for (const row of rows.tables)
+    if (row.key?.startsWith("table."))
+      put(row, true);
+  for (const row of rows.fields)
+    put(row);
+  for (const row of rows.groups)
+    put(row);
+  for (const row of rows.categories)
+    put(row);
+  for (const row of rows.values)
+    put(row);
+  for (const [tableName, lifecycle] of Object.entries(lifecycles)) {
+    if (!lifecycle.hasMachine)
+      continue;
+    for (const state of lifecycle.values) {
+      out[stateKey(tableName, state)] = { name: stateLabel(state) };
+    }
+    out[reopenKey(tableName)] = { name: "Reopen" };
+  }
+  return sorted(out);
+}
+function sorted(catalogue) {
+  return Object.fromEntries(Object.entries(catalogue).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0));
+}
+
+// packages/generator/src/i18n/model-catalogue.ts
+function valueLabel(value) {
+  return value.split("_").map((part) => part.charAt(0).toUpperCase() + part.slice(1)).join(" ");
+}
+function sharedRows(model, context) {
+  return {
+    tables: context.sysTables.map((table) => ({
+      id: table._tempId,
+      name: table.name,
+      tableName: table.table_name
+    })),
+    tabs: context.sysTabs.map((tab) => ({
+      id: tab._tempId,
+      name: tab.name,
+      windowId: tab._windowRef,
+      tableId: tab._tableRef,
+      level: tab.tab_level ?? 0
+    })),
+    values: model.enums.flatMap((list) => list.values.map((value) => ({
+      id: `${list.referenceId}.${value}`,
+      name: list.labels?.[value] ?? valueLabel(value),
+      list: list.name,
+      value
+    })))
+  };
+}
+function flowsOf(model, context) {
+  return lifecycleTable(model.entities.map((entity, index) => ({
+    name: entity.name,
+    tableName: context.sysTables[index]?.table_name ?? "",
+    attributes: entity.attributes
+  })), model.workflows);
+}
+function browserCatalogue(model, context) {
+  const columns = new Map(context.sysColumns.map((column) => [column._tempId, column.column_name]));
+  const rows = {
+    ...sharedRows(model, context),
+    windows: context.sysWindows.map((window) => ({ id: window._tempId, name: window.name })),
+    fields: context.sysFields.map((field) => ({
+      id: field._tempId,
+      name: field.name,
+      tabId: field._tabRef,
+      columnName: columns.get(field._columnRef) ?? ""
+    })),
+    groups: context.sysFieldGroups.filter((group) => group._tabRef).map((group) => ({ id: group._tempId, name: group.name, tabId: group._tabRef })),
+    categories: model.categories.map((category) => ({
+      id: `category.${category.name}`,
+      name: category.name,
+      code: category.code
+    }))
+  };
+  assignKeys(rows);
+  const keys = new Map(Object.values(rows).flat().map((row) => [row.id, row.key ?? ""]));
+  return { labels: buildCatalogue(rows, flowsOf(model, context)), keys };
+}
+
+// packages/generator/src/naming/tables.ts
+var snake = (value) => value.replace(/([a-z0-9])([A-Z])/g, "$1_$2").replace(/([A-Z]+)([A-Z][a-z])/g, "$1_$2").replace(/[\s-]+/g, "_").toLowerCase();
+function tableNameFor(entity) {
+  const base = snake(entity.tableName || entity.name);
+  return base.startsWith("bus_") || base.startsWith("sys_") ? base : `bus_${base}`;
 }
 
 // packages/generator/src/rbac/roles.ts
@@ -34667,6 +37255,17 @@ function buildModelBundle(parsed, project) {
       categoryOf.set(entityName, category.name);
   }
   const declared = declaredEntityNames(parsed.entities);
+  const { labels, keys } = browserCatalogue(parsed, dictionary);
+  const tableKeys = new Map(dictionary.sysTables.map((table) => [table.table_name, keys.get(table._tempId)]));
+  const fieldKeys = new Map(dictionary.sysFields.map((field) => [field._columnRef, keys.get(field._tempId)]));
+  const columnIds = new Map(dictionary.sysColumns.map((column) => [
+    `${column._tableRef}.${column.column_name}`,
+    column._tempId
+  ]));
+  const keyOfColumn = (tableName, columnName) => {
+    const table = dictionary.sysTables.find((item) => item.table_name === tableName);
+    return fieldKeys.get(columnIds.get(`${table?._tempId}.${columnName}`) ?? "");
+  };
   const entities = parsed.entities.map((entity) => {
     const table = tableNameFor(entity);
     return {
@@ -34674,6 +37273,7 @@ function buildModelBundle(parsed, project) {
       tableName: table,
       routeName: kebab(entity.name),
       displayName: title(entity.name),
+      i18nKey: tableKeys.get(table),
       description: entity.description,
       primaryKey: entity.primaryKey,
       category: categoryOf.get(entity.name) ?? "General",
@@ -34684,6 +37284,7 @@ function buildModelBundle(parsed, project) {
         name: attribute.name,
         columnName: snake2(attribute.name),
         displayName: attributeDisplayName(attribute, entity.primaryKey, declared),
+        i18nKey: keyOfColumn(table, snake2(attribute.name)),
         type: attribute.type,
         sqlType: sqlType(attribute),
         required: !!attribute.required,
@@ -34720,8 +37321,10 @@ function buildModelBundle(parsed, project) {
     },
     entities,
     relationships: parsed.relationships,
+    i18n: { labels },
     categories: parsed.categories.map((category, index) => ({
       name: category.name,
+      i18nKey: keys.get(`category.${category.name}`),
       description: category.description,
       seqNo: (index + 1) * 10,
       entities: category.entities
@@ -34730,7 +37333,8 @@ function buildModelBundle(parsed, project) {
       name: declared.name,
       referenceId: declared.referenceId,
       values: declared.values,
-      ...declared.labels ? { labels: declared.labels } : {}
+      ...declared.labels ? { labels: declared.labels } : {},
+      i18nKeys: Object.fromEntries(declared.values.map((value) => [value, keys.get(`${declared.referenceId}.${value}`)]))
     })),
     rules: parsed.rules,
     hooks: parsed.hooks,
@@ -34768,6 +37372,7 @@ function buildModelBundle(parsed, project) {
       })),
       windows: dictionary.sysWindows.map((window) => ({
         name: window.name,
+        i18nKey: keys.get(window._tempId),
         description: window.description,
         windowType: "maintain"
       })),
@@ -34777,6 +37382,7 @@ function buildModelBundle(parsed, project) {
         return {
           tableName: table.table_name,
           name: table.name,
+          i18nKey: keys.get(table._tempId),
           description: table.description,
           entityType: "bus",
           accessLevel: table.access_level,
@@ -34788,6 +37394,7 @@ function buildModelBundle(parsed, project) {
         tableName: tableByTemp.get(tab._tableRef) ?? "",
         window: dictionary.sysWindows.find((window) => window._tempId === tab._windowRef)?.name ?? tab.name,
         name: tab.name,
+        i18nKey: keys.get(tab._tempId),
         description: tab.description,
         seqNo: tab.seq_no,
         isSingleRow: false,
@@ -34817,6 +37424,7 @@ function buildModelBundle(parsed, project) {
       fieldGroups: dictionary.sysFieldGroups.filter((group) => group._tabRef).map((group) => ({
         tableName: tableByTemp.get(dictionary.sysTabs.find((tab) => tab._tempId === group._tabRef)?._tableRef ?? "") ?? "",
         name: group.name,
+        i18nKey: keys.get(group._tempId),
         description: group.description,
         columns: group.columns ?? 2,
         collapsed: group.is_collapsed_by_default,
@@ -34830,6 +37438,7 @@ function buildModelBundle(parsed, project) {
           tableName,
           columnName: reference?.column ?? "",
           name: field.name,
+          i18nKey: keys.get(field._tempId),
           description: field.description,
           isDisplayed: field.is_displayed,
           isDisplayedGrid: field.is_displayed_grid && !isNoise(reference?.column ?? ""),
@@ -34901,7 +37510,7 @@ function refTableFor(entities, tableName, columnName) {
 function escapeHtml(value) {
   return String(value ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 }
-function slug(value) {
+function slug2(value) {
   return String(value).replace(/([a-z0-9])([A-Z])/g, "$1-$2").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 }
 var title2 = (value) => formatDisplayName(String(value));
@@ -35001,7 +37610,7 @@ function fieldRows(entity, declared) {
 function relationshipPhrase(relationship, entityName) {
   const outgoing = relationship.sourceEntity === entityName;
   const other = outgoing ? relationship.targetEntity : relationship.sourceEntity;
-  const link = `<a href="#entity-${slug(other)}">${escapeHtml(title2(other))}</a>`;
+  const link = `<a href="#entity-${slug2(other)}">${escapeHtml(title2(other))}</a>`;
   switch (relationship.cardinality) {
     case "oneToMany":
       return outgoing ? `has many ${link} records` : `belongs to one ${link}`;
@@ -35158,7 +37767,7 @@ ${rules.map((rule) => `          <tr><td><code>${escapeHtml(rule.name)}</code></
     parts.push(`      <p><b>Handlers:</b> ${hooks.map((hook) => `<code>${escapeHtml(hook.type)}</code>${hook.field ? ` on <code>${escapeHtml(hook.field)}</code>` : ""}`).join(", ")}</p>`);
   }
   if (sagas.length > 0) {
-    parts.push(`      <p><b>Processes:</b> ${sagas.map((saga) => `<a href="#process-${slug(saga.name)}">${escapeHtml(saga.name)}</a>`).join(", ")}</p>`);
+    parts.push(`      <p><b>Processes:</b> ${sagas.map((saga) => `<a href="#process-${slug2(saga.name)}">${escapeHtml(saga.name)}</a>`).join(", ")}</p>`);
   }
   return parts.join(`
 `);
@@ -35186,7 +37795,7 @@ ${writes.map((rule) => `          <tr><td>${escapeHtml(title2(rule.operation))}<
 function renderManual(model, options) {
   const generatedAt = options.generatedAt ?? new Date().toISOString();
   const access = deriveAccess(model.rbac, {
-    projectId: slug(options.name) || "app",
+    projectId: slug2(options.name) || "app",
     adminEmail: options.adminEmail,
     entities: model.entities.map((entity) => entity.name)
   });
@@ -35206,7 +37815,7 @@ function renderManual(model, options) {
           <li><a href="#signing-in">Signing in, and what each role sees</a></li>
           <li><a href="#entities">The records it keeps</a>
             <ul>
-${entities.map((entity) => `              <li><a href="#entity-${slug(entity.name)}">${escapeHtml(title2(entity.name))}</a></li>`).join(`
+${entities.map((entity) => `              <li><a href="#entity-${slug2(entity.name)}">${escapeHtml(title2(entity.name))}</a></li>`).join(`
 `)}
             </ul>
           </li>
@@ -35218,7 +37827,7 @@ ${model.rules.length ? `          <li><a href="#rules">The decisions it makes</a
       </nav>`;
   const entitySections = entities.map((entity) => {
     const category = categoryOf.get(entity.name);
-    return `    <section id="entity-${slug(entity.name)}" class="entity">
+    return `    <section id="entity-${slug2(entity.name)}" class="entity">
       <h3>${escapeHtml(title2(entity.name))}${category ? ` <span class="group">${escapeHtml(category)}</span>` : ""}</h3>
       <p class="lede">${entity.description ? escapeHtml(entity.description) : '<span class="missing">The model gives this entity no description. Add one with <code>%%entity ' + escapeHtml(entity.name) + " help: …</code>.</span>"}</p>
       <p class="meta">Stored as <code>${escapeHtml(tableNameFor(entity))}</code>, keyed by <code>${escapeHtml(entity.primaryKey || "id")}</code>.</p>
@@ -35250,7 +37859,7 @@ ${[
     <table>
       <thead><tr><th>Rule</th><th>Applies to</th><th>Runs on</th></tr></thead>
       <tbody>
-${model.rules.map((rule) => `        <tr><td><code>${escapeHtml(rule.name)}</code></td><td><a href="#entity-${slug(rule.entity)}">${escapeHtml(title2(rule.entity))}</a></td><td>${escapeHtml(rule.event)}</td></tr>`).join(`
+${model.rules.map((rule) => `        <tr><td><code>${escapeHtml(rule.name)}</code></td><td><a href="#entity-${slug2(rule.entity)}">${escapeHtml(title2(rule.entity))}</a></td><td>${escapeHtml(rule.event)}</td></tr>`).join(`
 `)}
       </tbody>
     </table>
@@ -35259,9 +37868,9 @@ ${model.rules.map((rule) => `        <tr><td><code>${escapeHtml(rule.name)}</cod
   const processSection = model.sagas.length ? `  <section id="processes">
     <h2>The processes it runs</h2>
     <p>A process spans more than one record. Its steps run in order and stop at the first failure.</p>
-${model.sagas.map((saga) => `    <div id="process-${slug(saga.name)}" class="process">
+${model.sagas.map((saga) => `    <div id="process-${slug2(saga.name)}" class="process">
       <h3>${escapeHtml(saga.name)}</h3>
-      <p class="meta">On <a href="#entity-${slug(saga.entity)}">${escapeHtml(title2(saga.entity))}</a>, ${escapeHtml(saga.trigger)} on ${escapeHtml(saga.operation)}.</p>
+      <p class="meta">On <a href="#entity-${slug2(saga.entity)}">${escapeHtml(title2(saga.entity))}</a>, ${escapeHtml(saga.trigger)} on ${escapeHtml(saga.operation)}.</p>
       <ol>
 ${saga.steps.map((step) => `        <li>${escapeHtml(step.label)} <span class="tag">${escapeHtml(step.type)}</span></li>`).join(`
 `)}
@@ -35377,7 +37986,7 @@ ${options.description && options.description !== "Generated application" ? `    
 ${model.categories.length ? `    <table>
       <thead><tr><th>Area</th><th>Records</th></tr></thead>
       <tbody>
-${model.categories.map((category) => `        <tr><td>${escapeHtml(category.name)}${category.description ? `<div class="detail">${escapeHtml(category.description)}</div>` : ""}</td><td>${category.entities.map((name) => `<a href="#entity-${slug(name)}">${escapeHtml(title2(name))}</a>`).join(", ")}</td></tr>`).join(`
+${model.categories.map((category) => `        <tr><td>${escapeHtml(category.name)}${category.description ? `<div class="detail">${escapeHtml(category.description)}</div>` : ""}</td><td>${category.entities.map((name) => `<a href="#entity-${slug2(name)}">${escapeHtml(title2(name))}</a>`).join(", ")}</td></tr>`).join(`
 `)}
       </tbody>
     </table>` : ""}
@@ -37951,7 +40560,7 @@ function generateWasmApp(parsed, options) {
 }
 function packageJson(options) {
   return `${JSON.stringify({
-    name: slug2(options.name),
+    name: slug3(options.name),
     version: options.version,
     description: options.description,
     private: true,
@@ -38017,6 +40626,13 @@ once: \`serve.mjs\` and the Node host then use the installed package.
 | \`ui/\` | the interface, drawn from the Application Dictionary |
 | \`model/model.eml.mmd\` | the model this was generated from |
 
+## Other languages
+
+What a window, tab or field is called is written from the Application Dictionary
+in English, and the screens read it from there. An administrator adds a language
+and translates every label, word and message under *Translations* on the
+dashboard; it is kept in the browser's database with the rest of the data.
+
 ## This model
 
 - **${parsed.entities.length}** entities: ${parsed.entities.map((entity) => entity.name).join(", ") || "—"}
@@ -38033,7 +40649,7 @@ not a secret from you. Point this model at the \`tanstackjs-nestjs\` stack when
 the data needs to be somewhere other than the reader's machine.
 `;
 }
-var slug2 = (value) => value.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "generated-app";
+var slug3 = (value) => value.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "generated-app";
 var initials2 = (value) => value.split(/[\s\-_]+/).filter(Boolean).slice(0, 2).map((word) => (word[0] ?? "").toUpperCase()).join("") || "AP";
 var escapeHtml2 = (value) => value.replace(/[&<>"']/g, (character) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[character] ?? character);
 

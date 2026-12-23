@@ -5,6 +5,7 @@ import { apiClient } from "@/lib/api-client";
 // AnkaReport keeps its stylesheet out of the JS bundle, so without this import
 // the designer mounts as a stack of unstyled divs.
 import "ankareport/dist/ankareport.css";
+import { t } from "@/lib/translate";
 
 interface ReportDesignerProps {
   /** The storage key the design is filed under. Never shown. */
@@ -71,11 +72,11 @@ export function ReportDesigner({ tableName, fields, onSaved }: ReportDesignerPro
           apiClient
             .put(`/sys/report-designs/${tableName}`, { layout })
             .then(() => {
-              toast.success("Report design saved");
+              toast.success(t("reportDesigner.reportDesignSaved"));
               onSaved?.();
             })
             .catch((err: unknown) => {
-              toast.error(err instanceof Error ? err.message : "Failed to save report design");
+              toast.error(err instanceof Error ? err.message : t("reportDesigner.failedSaveReportDesign"));
             })
             .finally(() => setIsSaving(false));
         },
@@ -103,12 +104,12 @@ export function ReportDesigner({ tableName, fields, onSaved }: ReportDesignerPro
     <div className="flex flex-col h-full">
       {isSaving && (
         <div className="px-4 py-2 text-sm text-muted-foreground border-b border-border">
-          Saving report design…
+          {t("reportDesigner.savingReportDesign")}
         </div>
       )}
       {error && (
         <div className="px-4 py-2 text-sm text-destructive border-b border-border">
-          The designer could not be loaded: {error}
+          {t("reportDesigner.designerCouldLoaded", { error })}
         </div>
       )}
       <div ref={setContainer} className="flex-1 w-full" style={{ minHeight: 600 }} />

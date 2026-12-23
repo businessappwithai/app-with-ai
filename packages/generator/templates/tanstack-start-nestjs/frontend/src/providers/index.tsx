@@ -12,8 +12,9 @@
  *                       collections over ElectricSQL. The server scopes the
  *                       shape to the session's roles, so a client only ever
  *                       holds the part of the dictionary it may see.
- * 5. TranslationProvider — i18n
- * 6. HelpProvider   — the help toaster, and the only surface help appears on.
+ * 5. TranslationProvider — the screens' own fixed words
+ * 6. LabelProvider  — what windows, tabs and fields are called, from the i18n files
+ * 7. HelpProvider   — the help toaster, and the only surface help appears on.
  *                     Innermost, so a `?` anywhere inside opens it; it renders
  *                     the toaster itself, so no screen places one.
  *
@@ -25,6 +26,7 @@ import { ElectricProvider } from './electric-provider';
 import { HelpProvider } from '@/components/help/help-toaster';
 import { ThemeProvider } from '@/components/theme/theme-provider';
 import { AuthProvider, useAuth } from '@/contexts/auth-context';
+import { LabelProvider } from '@/lib/labels';
 import { TranslationProvider } from '@/lib/translations';
 import { Toaster } from 'sonner';
 
@@ -65,8 +67,10 @@ export function Providers({ children }: ProvidersProps) {
         <AuthProvider>
           <ElectricBridge>
             <TranslationProvider>
-              <HelpProvider>{children}</HelpProvider>
-              <ClientToaster />
+              <LabelProvider>
+                <HelpProvider>{children}</HelpProvider>
+                <ClientToaster />
+              </LabelProvider>
             </TranslationProvider>
           </ElectricBridge>
         </AuthProvider>

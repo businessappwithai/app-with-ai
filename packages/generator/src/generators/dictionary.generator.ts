@@ -140,7 +140,11 @@ export class DictionaryGenerator {
       busEntities.push(busEntity);
 
       // Generate bus_ attributes
-      const busAttrs = entity.attributes.map((attr, index) => attributeToBusAttribute(attr, index));
+      const busAttrs = entity.attributes.map((attr, index) =>
+        // The declared names keep "KYC Record" from becoming "Kyc Record", as they do in the
+        // application's own seed: the two must call a reference the same.
+        attributeToBusAttribute(attr, index, entity.primaryKey, declared)
+      );
       busAttributesMap.set(busEntity.tableName, busAttrs);
 
       // Generate sys_table entry
@@ -153,12 +157,9 @@ export class DictionaryGenerator {
 
       // Generate sys_column entries. Which columns identify a record is the
       // dictionary's own question, answered once for the whole table.
-      const identifiers = new Set(identifierColumnNames(
-          busAttrs,
-          entity.primaryKey,
-          entity.name,
-          entity.identifierColumns
-        ));
+      const identifiers = new Set(
+        identifierColumnNames(busAttrs, entity.primaryKey, entity.name, entity.identifierColumns)
+      );
       const columnEntries = busAttrs.map((attr, _index) => {
         const colId = `col_${++columnCounter}`;
         return {

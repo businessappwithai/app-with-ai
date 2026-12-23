@@ -14,6 +14,8 @@ import { el, mount, spinner, empty, toast, formatNumeric } from "../dom.js";
 import { api } from "../api.js";
 import { setHelp } from "../main.js";
 import { deleteButton, editorForm, openEditor } from "../editor.js";
+import { namesOf } from "../labels.js";
+import { formatLocale, t } from "../translate.js";
 
 /**
  * Render one SQL scalar as a cell. `numeric` says the column is a Postgres
@@ -21,9 +23,9 @@ import { deleteButton, editorForm, openEditor } from "../editor.js";
  */
 function cell(value, numeric = false) {
   if (value === null || value === undefined) return "—";
-  if (value instanceof Date) return value.toLocaleDateString();
+  if (value instanceof Date) return value.toLocaleDateString(formatLocale());
   if (numeric) return formatNumeric(value);
-  if (typeof value === "number") return value.toLocaleString();
+  if (typeof value === "number") return value.toLocaleString(formatLocale());
   if (typeof value === "object") return JSON.stringify(value);
   return String(value);
 }
@@ -56,7 +58,7 @@ function chart(result) {
   svg.setAttribute("viewBox", `0 0 ${width} ${height + 34}`);
   svg.setAttribute("class", "report-chart");
   svg.setAttribute("role", "img");
-  svg.setAttribute("aria-label", `${y} by ${x}`);
+  svg.setAttribute("aria-label", t("reports.axes", { y, x }));
 
   points.forEach((point, index) => {
     const barHeight = (point.value / max) * (height - 16);
@@ -98,12 +100,12 @@ function chart(result) {
     svg.appendChild(text);
   });
 
-  return el("div.report-chart-wrap", svg, el("p.muted", `${y} by ${x}`));
+  return el("div.report-chart-wrap", svg, el("p.muted", t("reports.axes", { y, x })));
 }
 
 /** The answer to one question, rendered into `panel`. */
 async function runReport(panel, name, options = {}) {
-  mount(panel, spinner("Running"));
+  mount(panel, spinner(t("reports.running")));
 
   let result;
   try {
@@ -113,7 +115,7 @@ async function runReport(panel, name, options = {}) {
     // quotes the database — see reports.routes.js. Show it rather than "failed".
     return void mount(
       panel,
-      empty("This report did not run", error.message || String(error))
+      empty(t("reports.didNotRun"), error.message || String(error))
     );
   }
 
@@ -127,14 +129,14 @@ async function runReport(panel, name, options = {}) {
   parts.push(
     el(
       "p.muted",
-      `${result.rowCount} row${result.rowCount === 1 ? "" : "s"} in ${result.durationMs}ms` +
-        (result.truncated ? " — capped; the report returns more" : "")
+      t("reports.rows", { count: result.rowCount, duration: `${result.durationMs}ms` }),
+      result.truncated ? ` — ${t("reports.capped")}` : ""
     )
   );
 
   if (result.rowCount === 0) {
     parts.push(
-      el("p.muted", "No rows. The question is valid; nothing in the database answers it yet.")
+      el("p.muted", t("reports.noRows"))
     );
   } else {
     parts.push(
@@ -160,10 +162,10 @@ async function runReport(panel, name, options = {}) {
       {
         onclick: () => {
           runReport(panel, name, options);
-          toast("Re-running", "info");
+          toast(t("reports.rerunning"), "info");
         },
       },
-      "Run again"
+      t("reports.runAgain")
     )
   );
 
@@ -171,19 +173,14 @@ async function runReport(panel, name, options = {}) {
 }
 
 export async function reportsView(root, { user } = {}) {
-  mount(root, spinner("Loading reports"));
+  mount(root, spinner(t("reports.loading")));
   setHelp(
-    "Each of these is a question the model's author wrote into the document with %%report, " +
-      "together with the query that answers it. They run against this application's own " +
-      "database, so the answers change as you use it." +
-      (user?.isAdmin
-        ? " They are rows in sys_report, so you can add a question of your own, change one, or " +
-          "retire it — a report may only ever read, and the query is refused if it does anything else."
-        : "")
+    user?.isAdmin ? `${t("reports.help")} ${t("reports.helpAdministrator")}` : t("reports.help")
   );
 
   const [reports, model] = await Promise.all([api.get("/reports"), api.get("/model")]);
-  const entities = (model.entities || []).map((entity) => entity.name).sort();
+  const names = namesOf(model);
+  const entities = names.options;
   const reload = () => reportsView(root, { user });
 
   if (reports.length === 0) {
@@ -193,10 +190,10 @@ export async function reportsView(root, { user } = {}) {
         "div",
         user?.isAdmin ? newReportButton(root, entities, reload) : null,
         empty(
-          "This model declares no reports",
+          t("reports.none"),
           user?.isAdmin
-            ? "Add a %%report directive to the model and regenerate — or write one here."
-            : "Add a %%report directive to the model — a title, the entity it is about, and the SQL that answers it — and regenerate."
+            ? t("reports.noneAdministrator")
+            : t("reports.noneHint")
         )
       )
     );
@@ -207,12 +204,12 @@ export async function reportsView(root, { user } = {}) {
   // the end instead of being dropped in with the first group.
   const groups = new Map();
   for (const report of reports) {
-    const key = report.entity || "Across the application";
+    const key = report.entity ? names.entity(report.entity) : t("reports.across");
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key).push(report);
   }
 
-  const panel = el("div.report-panel", empty("Choose a question", "Pick one on the left to run it."));
+  const panel = el("div.report-panel", empty(t("reports.choose"), t("reports.chooseHint")));
 
   const list = el(
     "nav.report-list",
@@ -271,15 +268,15 @@ function newReportButton(root, entities, reload) {
         openEditor(
           host,
           editorForm({
-            title: "New report",
+            title: t("reports.new"),
             lede:
-              "A report may only read. A statement that writes, or a second statement behind a semicolon, is refused here and again every time the report runs.",
+              t("reports.newAbout"),
             fields: reportFields(entities),
             values: { sql: "SELECT 1 AS example" },
-            saveLabel: "Create report",
+            saveLabel: t("reports.create"),
             onSave: async (values) => {
               await api.post("/reports", values);
-              toast("Report created", "success");
+              toast(t("reports.created"), "success");
               await reload();
             },
             onCancel: () => reload(),
@@ -287,7 +284,7 @@ function newReportButton(root, entities, reload) {
         );
       },
     },
-    "New report"
+    t("reports.new")
   );
 }
 
@@ -302,36 +299,36 @@ function reportFields(entities) {
   return [
     {
       name: "name",
-      label: "Name",
+      label: t("common.name"),
       required: true,
-      hint: "The report's handle in a URL — letters, digits and hyphens.",
+      hint: t("reports.nameHint"),
     },
-    { name: "title", label: "Title", required: true, hint: "The question, as somebody would ask it." },
-    { name: "entity", label: "About", type: "select", options: ["", ...entities], hint: "Which entity this is a question about. Leave empty for a cross-cutting one." },
-    { name: "help", label: "Why it is asked", hint: "Who asks this and what they do with the answer." },
+    { name: "title", label: t("reports.fieldTitle"), required: true, hint: t("reports.titleHint") },
+    { name: "entity", label: t("reports.about"), type: "select", options: ["", ...entities], hint: t("reports.aboutHint") },
+    { name: "help", label: t("reports.why"), hint: t("reports.whyHint") },
     {
       name: "chart",
-      label: "Chart",
+      label: t("reports.chart"),
       type: "select",
       options: [
-        { value: "", label: "None — show a table" },
-        "bar",
-        "line",
-        "pie",
-        "area",
+        { value: "", label: t("reports.noChart") },
+        { value: "bar", label: t("reports.bar") },
+        { value: "line", label: t("reports.line") },
+        { value: "pie", label: t("reports.pie") },
+        { value: "area", label: t("reports.area") },
       ],
     },
-    { name: "x", label: "Chart: x axis", hint: "A column the query returns." },
-    { name: "y", label: "Chart: y axis", hint: "A column the query returns." },
-    { name: "sortOrder", label: "Sort order", type: "number" },
-    { name: "isActive", label: "Active", type: "checkbox" },
+    { name: "x", label: t("reports.xAxis"), hint: t("reports.axisHint") },
+    { name: "y", label: t("reports.yAxis"), hint: t("reports.axisHint") },
+    { name: "sortOrder", label: t("reports.sortOrder"), type: "number" },
+    { name: "isActive", label: t("common.active"), type: "checkbox" },
     {
       name: "sql",
-      label: "Query",
+      label: t("reports.query"),
       type: "textarea",
       rows: 12,
       required: true,
-      hint: "A single SELECT or WITH statement.",
+      hint: t("reports.queryHint"),
     },
   ];
 }
@@ -361,12 +358,12 @@ function reportActions(panel, report, { user, entities, reload }) {
           openEditor(
             panel,
             editorForm({
-              title: `Edit ${report.name}`,
+              title: t("common.editNamed", { name: report.name }),
               fields: reportFields(entities),
               values: full,
               onSave: async (values) => {
                 await api.patch(`/reports/${encodeURIComponent(report.name)}`, values);
-                toast("Report saved", "success");
+                toast(t("reports.saved"), "success");
                 await reload();
               },
               /* Cancel returns to the answer rather than to the list: the
@@ -376,11 +373,11 @@ function reportActions(panel, report, { user, entities, reload }) {
           );
         },
       },
-      "Edit"
+      t("common.edit")
     ),
-    deleteButton("Delete", `Delete ${report.name}?`, async () => {
+    deleteButton(t("common.delete"), t("common.deleteNamed", { name: report.name }), async () => {
       await api.delete(`/reports/${encodeURIComponent(report.name)}`);
-      toast(`${report.name} deleted`, "success");
+      toast(t("common.deletedNamed", { name: report.name }), "success");
       await reload();
     })
   );

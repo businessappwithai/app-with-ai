@@ -13,10 +13,12 @@
  * returns "passed".
  */
 
-import { el, mount, spinner, empty, displayValue, toast } from "../dom.js";
+import { el, mount, spinner, empty, displayValue, toast, yesNo } from "../dom.js";
 import { api } from "../api.js";
 import { setHelp } from "../main.js";
 import { deleteButton, editorForm, openEditor } from "../editor.js";
+import { namesOf } from "../labels.js";
+import { t } from "../translate.js";
 
 /**
  * The Application Dictionary, as the application actually holds it.
@@ -35,7 +37,7 @@ import { deleteButton, editorForm, openEditor } from "../editor.js";
  * once.
  */
 export async function dictionaryView(root, { user } = {}) {
-  mount(root, spinner("Reading the dictionary"));
+  mount(root, spinner(t("dictionary.reading")));
   const [tables, summary, references, refLists, windows, tabs, fields] = await Promise.all([
     api.get("/sys/tables"),
     api.get("/sys/model-summary"),
@@ -59,7 +61,7 @@ export async function dictionaryView(root, { user } = {}) {
      worth reading next to the columns that use them. */
   const modelReferences = references.filter((row) => row.sys_reference_id >= 1000);
 
-  const detail = el("div.dict__detail", el("p.muted", "Select a table to see its columns."));
+  const detail = el("div.dict__detail", el("p.muted", t("dictionary.selectTable")));
 
   /*
    * A field is not a column, and this screen used to stop one short of saying so.
@@ -80,7 +82,7 @@ export async function dictionaryView(root, { user } = {}) {
     fieldsByTab.get(field.sys_tab_id).push(field);
   }
 
-  const fieldDetail = el("div.dict__detail", el("p.muted", "Select a tab to see its fields."));
+  const fieldDetail = el("div.dict__detail", el("p.muted", t("dictionary.selectTab")));
 
   /* The stat counts what this caller can actually open, for the same reason the
      Tables list is scoped: a count of 323 above a list offering eight of them
@@ -101,8 +103,6 @@ export async function dictionaryView(root, { user } = {}) {
     }
     return columnsByTable.get(tableId);
   }
-
-  const yesNo = (value) => (value ? "Yes" : "No");
 
   /**
    * The one dictionary write this application offers, and it had no caller.
@@ -126,10 +126,15 @@ export async function dictionaryView(root, { user } = {}) {
   function visibilityCell(field, key, onChanged) {
     if (!user?.isAdmin) return el("td", yesNo(field[key]));
 
-    const label = key === "is_displayed" ? "the form" : "the list";
+    const onForm = key === "is_displayed";
     const button = el(
       "button.linklike",
-      { type: "button", title: `${field[key] ? "Remove from" : "Add to"} ${label}` },
+      {
+        type: "button",
+        title: field[key]
+          ? t(onForm ? "dictionary.removeFromForm" : "dictionary.removeFromList")
+          : t(onForm ? "dictionary.addToForm" : "dictionary.addToList"),
+      },
       yesNo(field[key])
     );
     button.addEventListener("click", async (event) => {
@@ -141,7 +146,9 @@ export async function dictionaryView(root, { user } = {}) {
         });
         Object.assign(field, updated);
         toast(
-          `${field.name} is ${field[key] ? "on" : "off"} ${label}. The screen picks it up next time it loads.`,
+          field[key]
+            ? t(onForm ? "dictionary.nowOnForm" : "dictionary.nowInList", { field: field.name })
+            : t(onForm ? "dictionary.nowOffForm" : "dictionary.nowOffList", { field: field.name }),
           "success"
         );
         onChanged();
@@ -166,7 +173,7 @@ export async function dictionaryView(root, { user } = {}) {
         el(
           "div",
           el("h3.section-title", tab.name),
-          el("p.muted", "This tab belongs to an entity your roles cannot read.")
+          el("p.muted", t("dictionary.notYours"))
         )
       );
       return;
@@ -179,18 +186,15 @@ export async function dictionaryView(root, { user } = {}) {
       fieldDetail,
       el(
         "div",
-        el("h3.section-title", `${tab.name} — ${rows.length} fields`),
+        el("h3.section-title", t("dictionary.tabFields", { tab: tab.name, count: rows.length })),
         el(
           "p.lede",
-          "“On form” and “In grid” are what the application asks for when it draws this " +
-            "entity’s record screen and its list. Sequence is the order it draws them in." +
-            (user?.isAdmin
-              ? " Both are editable: click one to hide or show that field. The column stays in the" +
-                " database and the screen stops drawing it — no regeneration, no migration."
-              : "")
+          user?.isAdmin
+            ? `${t("dictionary.fieldsAbout")} ${t("dictionary.fieldsEditable")}`
+            : t("dictionary.fieldsAbout")
         ),
         rows.length === 0
-          ? el("p.muted", "No fields are seeded against this tab.")
+          ? el("p.muted", t("dictionary.noFields"))
           : el(
               "div.table-wrap",
               el(
@@ -199,7 +203,7 @@ export async function dictionaryView(root, { user } = {}) {
                   "thead",
                   el(
                     "tr",
-                    ["Field", "Column", "On form", "In grid", "Form seq", "Grid seq", "Required", "Read only", "Logic", "Type", "Help"].map(
+                    [t("common.field"), t("columns.column"), t("columns.onForm"), t("columns.inGrid"), t("columns.formSeq"), t("columns.gridSeq"), t("common.required"), t("columns.readOnly"), t("columns.logic"), t("columns.type"), t("columns.help")].map(
                       (heading) => el("th", heading)
                     )
                   )
@@ -233,9 +237,9 @@ export async function dictionaryView(root, { user } = {}) {
      holds them — what makes the field appear, lock or become required. */
   function logicCell(field) {
     const parts = [
-      ["Display", field.display_logic],
-      ["Read only", field.read_only_logic],
-      ["Mandatory", field.mandatory_logic],
+      [t("dictionary.displayLogic"), field.display_logic],
+      [t("columns.readOnly"), field.read_only_logic],
+      [t("dictionary.mandatoryLogic"), field.mandatory_logic],
     ].filter(([, logic]) => logic);
     if (!parts.length) return "—";
     return parts.map(([label, logic]) => el("div", `${label}: `, el("code", logic)));
@@ -247,7 +251,7 @@ export async function dictionaryView(root, { user } = {}) {
       detail,
       el(
         "div",
-        el("h3.section-title", `${table.name} — ${columns.length} columns`),
+        el("h3.section-title", t("dictionary.tableColumns", { table: table.name, count: columns.length })),
         table.description ? el("p.lede", table.description) : null,
         el(
           "div.table-wrap",
@@ -257,7 +261,7 @@ export async function dictionaryView(root, { user } = {}) {
               "thead",
               el(
                 "tr",
-                ["Column", "Name", "Reference", "Lookup", "Required", "Length", "Default", "Help"].map(
+                [t("columns.column"), t("common.name"), t("columns.reference"), t("columns.lookup"), t("common.required"), t("columns.length"), t("columns.default"), t("columns.help")].map(
                   (heading) => el("th", heading)
                 )
               )
@@ -272,10 +276,10 @@ export async function dictionaryView(root, { user } = {}) {
                   el(
                     "td",
                     referenceName.get(column.sys_reference_id) ??
-                      (column.sys_reference_id >= 1000 ? "List" : String(column.sys_reference_id ?? "—"))
+                      (column.sys_reference_id >= 1000 ? t("type.list") : String(column.sys_reference_id ?? "—"))
                   ),
                   el("td", column.ref_table_name ? el("code", column.ref_table_name) : "—"),
-                  el("td", column.is_mandatory ? "Yes" : "No"),
+                  el("td", yesNo(column.is_mandatory)),
                   el("td", displayValue(column.field_length ?? "—")),
                   el("td", displayValue(column.default_value ?? "—")),
                   el("td.dict__help", column.description || "—")
@@ -291,21 +295,22 @@ export async function dictionaryView(root, { user } = {}) {
   mount(
     root,
     panel(
-      "Application Dictionary",
-      "Every screen in this application is drawn from these rows. Change one and the screen changes.",
+      root,
+      t("dictionary.title"),
+      t("dictionary.about"),
       el(
         "div",
         statRow([
-          ["Tables", tables.length],
-          ["References", references.length],
-          ["List values", refLists.length],
-          ["Windows", windows.length],
-          ["Tabs", tabs.length],
-          ["Fields", visibleFieldCount],
-          ["Rules", summary.counts.rules],
+          [t("columns.tables"), tables.length],
+          [t("columns.references"), references.length],
+          [t("columns.listValues"), refLists.length],
+          [t("columns.windows"), windows.length],
+          [t("columns.tabs"), tabs.length],
+          [t("columns.fields"), visibleFieldCount],
+          [t("columns.rules"), summary.counts.rules],
         ]),
 
-        el("h3.section-title", "Tables"),
+        el("h3.section-title", t("columns.tables")),
         el(
           "div.table-wrap",
           el(
@@ -314,7 +319,7 @@ export async function dictionaryView(root, { user } = {}) {
               "thead",
               el(
                 "tr",
-                ["Table", "Name", "Category", "Window", "Records", "Help"].map((heading) =>
+                [t("columns.table"), t("common.name"), t("columns.category"), t("columns.window"), t("columns.records"), t("columns.help")].map((heading) =>
                   el("th", heading)
                 )
               )
@@ -326,7 +331,7 @@ export async function dictionaryView(root, { user } = {}) {
                   "tr.dict__row",
                   {
                     onclick: () => showColumns(table),
-                    title: `Show the columns of ${table.name}`,
+                    title: t("dictionary.showColumns", { table: table.name }),
                   },
                   el("td", el("code", table.table_name)),
                   el("td", table.name),
@@ -340,19 +345,19 @@ export async function dictionaryView(root, { user } = {}) {
           )
         ),
 
-        el("h3.section-title", "Columns"),
+        el("h3.section-title", t("columns.columns")),
         detail,
 
-        el("h3.section-title", "Reference lists"),
+        el("h3.section-title", t("dictionary.lists")),
         modelReferences.length === 0
-          ? el("p.muted", "This model declares no %%enum vocabularies.")
+          ? el("p.muted", t("dictionary.noLists"))
           : el(
               "div.table-wrap",
               el(
                 "table.table",
                 el(
                   "thead",
-                  el("tr", ["Reference", "Name", "Values"].map((heading) => el("th", heading)))
+                  el("tr", [t("columns.reference"), t("common.name"), t("columns.values")].map((heading) => el("th", heading)))
                 ),
                 el(
                   "tbody",
@@ -373,19 +378,19 @@ export async function dictionaryView(root, { user } = {}) {
               )
             ),
 
-        el("h3.section-title", "Windows and tabs"),
+        el("h3.section-title", t("dictionary.windowsAndTabs")),
         el(
           "div.table-wrap",
           el(
             "table.table",
             el(
               "thead",
-              el("tr", ["Window", "Tab", "Table", "Sequence", "Fields"].map((heading) => el("th", heading)))
+              el("tr", [t("columns.window"), t("columns.tab"), t("columns.table"), t("columns.sequence"), t("columns.fields")].map((heading) => el("th", heading)))
             ),
             el(
               "tbody",
               tabs.length === 0
-                ? [el("tr", el("td", { colspan: 5 }, "No tabs seeded."))]
+                ? [el("tr", el("td", { colspan: 5 }, t("dictionary.noTabs")))]
                 : tabs.map((tab) => {
                     const window = windows.find((row) => row.sys_window_id === tab.sys_window_id);
                     const table = tables.find((row) => row.sys_table_id === tab.sys_table_id);
@@ -393,7 +398,7 @@ export async function dictionaryView(root, { user } = {}) {
                       "tr.dict__row",
                       {
                         onclick: () => showFields(tab),
-                        title: `Show the fields of ${tab.name}`,
+                        title: t("dictionary.showFields", { tab: tab.name }),
                       },
                       el("td", window?.name || "—"),
                       el("td", tab.name),
@@ -406,7 +411,7 @@ export async function dictionaryView(root, { user } = {}) {
           )
         ),
 
-        el("h3.section-title", "Fields"),
+        el("h3.section-title", t("columns.fields")),
         fieldDetail
       )
     )
@@ -426,9 +431,10 @@ const entityFor = (name, summary) =>
  * refuse a non-admin write regardless.
  */
 export async function rulesView(root, { user } = {}) {
-  mount(root, spinner("Loading rules"));
+  mount(root, spinner(t("rules.loading")));
   const [rules, model] = await Promise.all([api.get("/rules"), api.get("/model")]);
-  const entities = (model.entities || []).map((entity) => entity.name).sort();
+  const names = namesOf(model);
+  const entities = names.options;
   const editor = el("div.editor-host");
   const reload = () => rulesView(root, { user });
 
@@ -440,22 +446,22 @@ export async function rulesView(root, { user } = {}) {
             openEditor(
               editor,
               editorForm({
-                title: "New rule",
+                title: t("rules.new"),
                 lede:
-                  "A rule is evaluated against the record being written and nothing else — a condition naming a parent's column or a count of children is undefined at evaluation, and the rule silently never fires.",
+                  t("rules.newAbout"),
                 fields: ruleFields(entities),
                 values: { event: "beforeCreate", operation: "ALL", priority: 100, jdm_content: EMPTY_JDM },
-                saveLabel: "Create rule",
+                saveLabel: t("rules.create"),
                 onSave: async (values) => {
                   await api.post("/rules", values);
-                  toast("Rule created", "success");
+                  toast(t("rules.created"), "success");
                   await reload();
                 },
                 onCancel: () => mount(editor),
               })
             ),
         },
-        "New rule"
+        t("rules.new")
       )
     : null;
 
@@ -463,13 +469,14 @@ export async function rulesView(root, { user } = {}) {
     mount(
       root,
       panel(
-        "Business rules",
+        root,
+        t("rules.title"),
         "",
         el(
           "div",
           newButton,
           editor,
-          empty("This model declares no rules", "Add a %%rule section to the EML and regenerate — or create one here.")
+          empty(t("rules.none"), t("rules.noneHint"))
         )
       )
     );
@@ -479,8 +486,9 @@ export async function rulesView(root, { user } = {}) {
   mount(
     root,
     panel(
-      "Business rules",
-      "Compiled from the model's %%rule sections into GoRules JDM, and evaluated here by the browser engine. An administrator can change one without regenerating: the engine reads these rows on every write.",
+      root,
+      t("rules.title"),
+      t("rules.about"),
       el(
         "div",
         newButton,
@@ -493,11 +501,14 @@ export async function rulesView(root, { user } = {}) {
             el(
               "header.rule__head",
               el("h3.rule__name", rule.name),
-              el("span.badge", `${rule.entity_name} · ${rule.event}`)
+              el("span.badge", `${names.entity(rule.entity_name)} · ${rule.event}`)
             ),
             el(
               "p.rule__meta",
-              `${rule.reading.shape === "decision-table" ? "Decision table" : "Decision graph"} · priority ${rule.priority}`
+              [
+                rule.reading.shape === "decision-table" ? t("rules.table") : t("rules.graph"),
+                t("rules.atPriority", { priority: rule.priority }),
+              ].join(" · ")
             ),
             rule.reading.decisions.length
               ? el(
@@ -508,15 +519,15 @@ export async function rulesView(root, { user } = {}) {
                       el("span.decision__label", decision.label),
                       el(
                         "span.decision__reading",
-                        decision.assumed ? `assumed true — ${decision.reason}` : decision.expression
+                        decision.assumed ? t("rules.assumed", { reason: decision.reason }) : decision.expression
                       )
                     )
                   )
                 )
-              : el("p.rule__meta", "No branching decisions."),
+              : el("p.rule__meta", t("rules.noDecisions")),
             el(
               "div.rule__actions",
-              el("button.btn.btn--small", { onclick: () => tryRule(rule) }, "Try this rule"),
+              el("button.btn.btn--small", { onclick: () => tryRule(rule) }, t("rules.try")),
               user?.isAdmin
                 ? el(
                     "button.btn.btn--small",
@@ -525,25 +536,25 @@ export async function rulesView(root, { user } = {}) {
                         openEditor(
                           editor,
                           editorForm({
-                            title: `Edit ${rule.name}`,
+                            title: t("common.editNamed", { name: rule.name }),
                             fields: ruleFields(entities),
                             values: rule,
                             onSave: async (values) => {
                               await api.patch(`/rules/${rule.sys_rule_definition_id}`, values);
-                              toast("Rule saved", "success");
+                              toast(t("rules.saved"), "success");
                               await reload();
                             },
                             onCancel: () => mount(editor),
                           })
                         ),
                     },
-                    "Edit"
+                    t("common.edit")
                   )
                 : null,
               user?.isAdmin
-                ? deleteButton("Delete", `Delete ${rule.name}?`, async () => {
+                ? deleteButton(t("common.delete"), t("common.deleteNamed", { name: rule.name }), async () => {
                     await api.delete(`/rules/${rule.sys_rule_definition_id}`);
-                    toast(`${rule.name} deleted`, "success");
+                    toast(t("common.deletedNamed", { name: rule.name }), "success");
                     await reload();
                   })
                 : null
@@ -566,26 +577,26 @@ export async function rulesView(root, { user } = {}) {
  */
 function ruleFields(entities) {
   return [
-    { name: "name", label: "Name", required: true },
-    { name: "entity_name", label: "Entity", type: "select", options: entities, required: true },
+    { name: "name", label: t("common.name"), required: true },
+    { name: "entity_name", label: t("columns.entity"), type: "select", options: entities, required: true },
     {
       name: "event",
-      label: "Runs on",
+      label: t("rules.runsOn"),
       type: "select",
       options: ["beforeCreate", "afterCreate", "beforeUpdate", "afterUpdate", "beforeDelete", "afterDelete"],
-      hint: "When the engine evaluates it, relative to the write.",
+      hint: t("rules.runsOnHint"),
     },
-    { name: "operation", label: "Operation", type: "select", options: ["ALL", "CREATE", "UPDATE", "DELETE"] },
-    { name: "priority", label: "Priority", type: "number", hint: "Lower runs first." },
-    { name: "description", label: "Description" },
-    { name: "is_active", label: "Active", type: "checkbox" },
+    { name: "operation", label: t("rules.operation"), type: "select", options: ["ALL", "CREATE", "UPDATE", "DELETE"] },
+    { name: "priority", label: t("rules.priority"), type: "number", hint: t("rules.priorityHint") },
+    { name: "description", label: t("common.description") },
+    { name: "is_active", label: t("common.active"), type: "checkbox" },
     {
       name: "jdm_content",
-      label: "Decision graph (JDM)",
+      label: t("rules.graphField"),
       type: "textarea",
       rows: 12,
       required: true,
-      hint: "GoRules JDM: an object with a `nodes` array. Refused at save time if it will not parse.",
+      hint: t("rules.graphHint"),
     },
   ];
 }
@@ -596,7 +607,7 @@ const EMPTY_JDM = JSON.stringify({ nodes: [], edges: [] }, null, 2);
 /** Evaluate a rule against a record the reader types, and show the trace. */
 async function tryRule(rule) {
   const input = prompt(
-    `Evaluate ${rule.name} against a record.\nJSON, e.g. {"status":"draft"}`,
+    `${t("rules.evaluate", { rule: rule.name })}\n${t("rules.evaluateHint")} {"status":"draft"}`,
     '{"status":"draft"}'
   );
   if (input == null) return;
@@ -604,7 +615,7 @@ async function tryRule(rule) {
   try {
     data = JSON.parse(input);
   } catch {
-    toast("That is not valid JSON", "error");
+    toast(t("rules.notJson"), "error");
     return;
   }
   try {
@@ -614,10 +625,10 @@ async function tryRule(rule) {
       data,
     });
     const lines = [
-      `${result.rulesEvaluated} rule(s) evaluated`,
-      `${result.violations.length} refusal(s)`,
+      t("rules.evaluated", { count: result.rulesEvaluated }),
+      t("rules.refusals", { count: result.violations.length }),
       ...result.violations.map((violation) => `  ✗ ${violation.message}`),
-      ...Object.entries(result.mutations).map(([field, value]) => `  → sets ${field} = ${value}`),
+      ...Object.entries(result.mutations).map(([field, value]) => `  → ${t("rules.sets", { field, value })}`),
       ...result.notifications.map((note) => `  ! ${note.message || note.action}`),
     ];
     toast(lines.join("\n"), result.violations.length ? "error" : "success");
@@ -637,13 +648,14 @@ async function tryRule(rule) {
  * and rules, and there is deliberately no side door.
  */
 export async function processesView(root, { user } = {}) {
-  mount(root, spinner("Loading processes"));
+  mount(root, spinner(t("processes.loading")));
   const [definitions, runs, model] = await Promise.all([
     api.get("/workflows/definitions"),
     api.get("/workflows/runs?limit=25"),
     api.get("/model"),
   ]);
-  const entities = (model.entities || []).map((entity) => entity.name).sort();
+  const names = namesOf(model);
+  const entities = names.options;
   const editor = el("div.editor-host");
   const reload = () => processesView(root, { user });
 
@@ -655,30 +667,31 @@ export async function processesView(root, { user } = {}) {
             openEditor(
               editor,
               editorForm({
-                title: "New process",
+                title: t("processes.new"),
                 lede:
-                  "A state machine's transitions are the only moves its records may make. A `saga` has steps rather than transitions and is never offered as a move.",
+                  t("processes.newAbout"),
                 fields: workflowFields(entities),
                 values: { kind: "state", definition: EMPTY_WORKFLOW },
-                saveLabel: "Create process",
+                saveLabel: t("processes.create"),
                 onSave: async (values) => {
                   await api.post("/workflows/definitions", toWorkflowBody(values));
-                  toast("Process created", "success");
+                  toast(t("processes.created"), "success");
                   await reload();
                 },
                 onCancel: () => mount(editor),
               })
             ),
         },
-        "New process"
+        t("processes.new")
       )
     : null;
 
   mount(
     root,
     panel(
-      "Processes",
-      "State machines and sagas the model declared. A record moves through one by being updated — there is no side door.",
+      root,
+      t("processes.title"),
+      t("processes.about"),
       el(
         "div",
         newButton,
@@ -705,10 +718,10 @@ export async function processesView(root, { user } = {}) {
                   el(
                     "header.rule__head",
                     el("h3.rule__name", definition.name),
-                    el("span.badge", `${definition.entity_name} · ${definition.kind}`)
+                    el("span.badge", `${names.entity(definition.entity_name)} · ${definition.kind}`)
                   ),
                   parsed === null
-                    ? el("p.rule__meta", "This definition is not readable JSON — edit it to repair it.")
+                    ? el("p.rule__meta", t("processes.unreadable"))
                     : null,
                   parsed?.states
                     ? el(
@@ -716,7 +729,7 @@ export async function processesView(root, { user } = {}) {
                         parsed?.states.map((state) =>
                           el(
                             `span.state${state === parsed?.initial ? ".state--initial" : ""}`,
-                            typeof state === "string" ? state : state.name
+                            names.status(definition.entity_name, typeof state === "string" ? state : state.name)
                           )
                         )
                       )
@@ -725,12 +738,12 @@ export async function processesView(root, { user } = {}) {
                     ? el(
                         "ul.transitions",
                         parsed?.transitions.map((transition) =>
-                          el("li", `${transition.from} → ${transition.to}`, transition.trigger ? el("span.badge.badge--soft", transition.trigger) : null)
+                          el("li", `${names.status(definition.entity_name, transition.from)} → ${names.status(definition.entity_name, transition.to)}`, transition.trigger ? el("span.badge.badge--soft", transition.trigger) : null)
                         )
                       )
                     : null,
                   parsed?.steps
-                    ? el("ol.transitions", parsed?.steps.map((step) => el("li", `${step.name} (${step.type})`)))
+                    ? el("ol.transitions", parsed?.steps.map((step) => el("li", `${step.name ?? step.nodeId} (${step.type})`)))
                     : null,
                   user?.isAdmin
                     ? el(
@@ -742,7 +755,7 @@ export async function processesView(root, { user } = {}) {
                               openEditor(
                                 editor,
                                 editorForm({
-                                  title: `Edit ${definition.name}`,
+                                  title: t("common.editNamed", { name: definition.name }),
                                   fields: workflowFields(entities),
                                   values: {
                                     ...definition,
@@ -756,20 +769,20 @@ export async function processesView(root, { user } = {}) {
                                       `/workflows/definitions/${definition.sys_workflow_definition_id}`,
                                       toWorkflowBody(values)
                                     );
-                                    toast("Process saved", "success");
+                                    toast(t("processes.saved"), "success");
                                     await reload();
                                   },
                                   onCancel: () => mount(editor),
                                 })
                               ),
                           },
-                          "Edit"
+                          t("common.edit")
                         ),
-                        deleteButton("Delete", `Delete ${definition.name}?`, async () => {
+                        deleteButton(t("common.delete"), t("common.deleteNamed", { name: definition.name }), async () => {
                           await api.delete(
                             `/workflows/definitions/${definition.sys_workflow_definition_id}`
                           );
-                          toast(`${definition.name} deleted — its runs are kept`, "success");
+                          toast(t("processes.deleted", { name: definition.name }), "success");
                           await reload();
                         })
                       )
@@ -777,14 +790,14 @@ export async function processesView(root, { user } = {}) {
                 );
               })
             )
-          : empty("This model declares no processes"),
-        el("h2.section-title", "Recent transitions"),
+          : empty(t("processes.none")),
+        el("h2.section-title", t("processes.recent")),
         runs.data.length
           ? el(
               "div.table-wrap",
               el(
                 "table.table",
-                el("thead", el("tr", ["When", "Process", "Entity", "From", "To", "Modelled"].map((h) => el("th", h)))),
+                el("thead", el("tr", [t("columns.when"), t("columns.process"), t("columns.entity"), t("columns.from"), t("columns.to"), t("columns.modelled")].map((h) => el("th", h)))),
                 el(
                   "tbody",
                   runs.data.map((run) =>
@@ -792,36 +805,37 @@ export async function processesView(root, { user } = {}) {
                       "tr",
                       el("td", displayValue(run.created_at)),
                       el("td", run.workflow_name),
-                      el("td", run.entity_name),
-                      el("td", run.from_state || "—"),
-                      el("td", run.to_state),
-                      el("td", run.status === "completed" ? "Yes" : "No")
+                      el("td", names.entity(run.entity_name)),
+                      el("td", run.from_state ? names.status(run.entity_name, run.from_state) : "—"),
+                      el("td", names.status(run.entity_name, run.to_state)),
+                      el("td", yesNo(run.status === "completed"))
                     )
                   )
                 )
               )
             )
-          : empty("Nothing has moved yet", "Change a record's status to see it here.")
+          : empty(t("processes.nothingMoved"), t("processes.nothingMovedHint"))
       )
     )
   );
 }
 
 export async function auditView(root) {
-  mount(root, spinner("Loading the audit trail"));
+  mount(root, spinner(t("audit.loading")));
   try {
     const page = await api.get("/audit?limit=100");
     mount(
       root,
       panel(
-        "Audit trail",
-        "Every write and every sign-in, successful or not.",
+        root,
+        t("audit.title"),
+        t("audit.about"),
         page.data.length
           ? el(
               "div.table-wrap",
               el(
                 "table.table",
-                el("thead", el("tr", ["When", "Who", "Action", "Entity", "Record", "OK"].map((h) => el("th", h)))),
+                el("thead", el("tr", [t("columns.when"), t("columns.who"), t("columns.action"), t("columns.entity"), t("columns.record"), t("columns.oK")].map((h) => el("th", h)))),
                 el(
                   "tbody",
                   page.data.map((entry) =>
@@ -838,16 +852,16 @@ export async function auditView(root) {
                 )
               )
             )
-          : empty("Nothing recorded yet")
+          : empty(t("audit.none"))
       )
     );
   } catch (error) {
-    mount(root, panel("Audit trail", "", empty("Not available", error.message)));
+    mount(root, panel(root, t("audit.title"), "", empty(t("audit.notAvailable"), error.message)));
   }
 }
 
 export async function modelView(root) {
-  mount(root, spinner("Loading the model"));
+  mount(root, spinner(t("model.loading")));
   // Through the client, not a bare fetch: the session is a bearer token the
   // client holds, so a direct fetch here would be the one unauthenticated
   // request in the application and would answer 401.
@@ -859,35 +873,36 @@ export async function modelView(root) {
   mount(
     root,
     panel(
-      "The model",
-      "The EML this application was compiled from. It ships inside the app so the app can describe itself.",
+      root,
+      t("model.title"),
+      t("model.about"),
       el(
         "div",
         statRow([
-          ["Entities", model.entities.length],
-          ["Relationships", model.relationships.length],
-          ["Rules", model.rules.length],
-          ["Processes", model.workflows.length + (model.sagas || []).length],
-          ["Hooks", model.hooks.length],
-          ["Access rules", model.rbac.operations.length + model.rbac.transitions.length],
+          [t("columns.entities"), model.entities.length],
+          [t("columns.relationships"), model.relationships.length],
+          [t("columns.rules"), model.rules.length],
+          [t("processes.title"), model.workflows.length + (model.sagas || []).length],
+          [t("columns.hooks"), model.hooks.length],
+          [t("columns.accessRules"), model.rbac.operations.length + model.rbac.transitions.length],
         ]),
         model.rbac.operations.length || model.rbac.transitions.length
           ? el(
               "div",
-              el("h2.section-title", "Access control"),
+              el("h2.section-title", t("model.access")),
               el(
                 "ul.plain-list",
                 model.rbac.operations.map((rule) =>
-                  el("li", el("code", `${rule.entity}.${rule.operation}`), ` restricted to ${rule.roles.join(" or ")}`)
+                  el("li", el("code", `${rule.entity}.${rule.operation}`), ` ${t("model.restrictedTo", { roles: rule.roles.join(", ") })}`)
                 ),
                 model.rbac.transitions.map((rule) =>
-                  el("li", el("code", `${rule.entity}.${rule.transition}`), ` (transition) restricted to ${rule.roles.join(" or ")}`)
+                  el("li", el("code", `${rule.entity}.${rule.transition}`), ` ${t("model.moveRestrictedTo", { roles: rule.roles.join(", ") })}`)
                 )
               )
             )
           : null,
-        el("h2.section-title", "Source"),
-        el("pre.source", el("code", source || "— not shipped with this application —"))
+        el("h2.section-title", t("model.source")),
+        el("pre.source", el("code", source || `— ${t("model.notShipped")} —`))
       )
     )
   );
@@ -901,9 +916,11 @@ export async function modelView(root) {
  * *and* the screen's registered help text, which is the same sentence shown
  * twice. It is the help now, and only the help, so there is one place in this
  * application that shows help and one control that opens it.
+ *
+ * A screen the reader has already left explains nothing: its root is off the page.
  */
-function panel(title, subtitle, body) {
-  if (subtitle) setHelp(subtitle);
+function panel(root, title, subtitle, body) {
+  if (subtitle && root.isConnected) setHelp(subtitle);
   return el("section", el("h2.section-title", title), body);
 }
 
@@ -926,25 +943,25 @@ function statRow(entries) {
  */
 function workflowFields(entities) {
   return [
-    { name: "name", label: "Name", required: true },
-    { name: "entity_name", label: "Entity", type: "select", options: entities, required: true },
+    { name: "name", label: t("common.name"), required: true },
+    { name: "entity_name", label: t("columns.entity"), type: "select", options: entities, required: true },
     {
       name: "kind",
-      label: "Kind",
+      label: t("processes.kind"),
       type: "select",
       options: [
-        { value: "state", label: "state — a record's lifecycle" },
-        { value: "saga", label: "saga — a multi-step process" },
+        { value: "state", label: t("processes.stateKind") },
+        { value: "saga", label: t("processes.sagaKind") },
       ],
     },
-    { name: "is_active", label: "Active", type: "checkbox" },
+    { name: "is_active", label: t("common.active"), type: "checkbox" },
     {
       name: "definition",
-      label: "Definition (JSON)",
+      label: t("processes.definition"),
       type: "textarea",
       rows: 14,
       required: true,
-      hint: "A `state` workflow needs a `transitions` array, each entry with a `from` and a `to`. A `saga` has `steps`.",
+      hint: t("processes.definitionHint"),
     },
   ];
 }
@@ -961,7 +978,7 @@ function toWorkflowBody(values) {
   try {
     definition = JSON.parse(values.definition);
   } catch (error) {
-    throw new Error(`Definition is not readable JSON: ${error.message}`);
+    throw new Error(t("processes.badDefinition", { reason: error.message }));
   }
   return { ...values, definition };
 }

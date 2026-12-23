@@ -30,6 +30,7 @@ import { Roles } from '../auth/decorators/roles.decorator';
 import { Public } from '../auth/decorators/public.decorator';
 import { SysService } from './sys.service';
 import { ModelSyncInterceptor } from '../model-sync/model-sync.interceptor';
+import { I18nInterceptor } from '../i18n/i18n.interceptor';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { SystemConfigService } from './services/system-config.service';
 
@@ -74,7 +75,8 @@ function parseFilters(rawFilters: Record<string, any>): Record<string, any> {
 // hooks need them to render a form at all.
 @UseGuards(SessionAuthGuard, RolesGuard, DictionaryWriteGuard)
 // A change to a column, field, tab, role or setting is written back into the model.
-@UseInterceptors(ModelSyncInterceptor)
+// And its labels into i18n/en/dictionary.json, which is what the screens read.
+@UseInterceptors(I18nInterceptor, ModelSyncInterceptor)
 @Controller('sys')
 export class SysController {
   constructor(

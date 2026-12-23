@@ -1,3 +1,4 @@
+import { say } from "../../common/say";
 import {
   Body,
   Controller,
@@ -34,7 +35,7 @@ export class NotificationsController {
   /** The id the audit trail records — see AuditInterceptor, which writes the same one. */
   private userId(req: any): string {
     const id = req?.user?.id;
-    if (!id) throw new UnauthorizedException("No signed-in user");
+    if (!id) throw new UnauthorizedException(say("notifications.noSignedUser"));
     return String(id);
   }
 

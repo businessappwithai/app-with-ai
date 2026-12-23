@@ -1,5 +1,6 @@
 import { HelpSection, HelpText, HelpButton } from "@/components/help/help-toaster";
 import { useWindowHelp } from "@/hooks/use-entities";
+import { t } from "@/lib/translate";
 
 /**
  * The dictionary windows that describe the application rather than an entity.
@@ -62,7 +63,7 @@ export function WindowHelpButton({
   const { data: helpData } = useWindowHelp(key);
 
   const windowHelp = helpData?.window;
-  const tabs = (helpData?.tabs ?? []).filter((t) => t.help);
+  const tabs = (helpData?.tabs ?? []).filter((tab) => tab.help);
   const fields = (helpData?.fields ?? []).filter((f) => f.help);
   const hasHelp = !!windowHelp?.help || tabs.length > 0 || fields.length > 0;
 
@@ -77,13 +78,13 @@ export function WindowHelpButton({
         body: (
           <div className="space-y-5">
             {windowHelp?.help ? (
-              <HelpSection title="Window overview">
+              <HelpSection title={t("windowHelpButton.windowOverview")}>
                 <HelpText>{windowHelp.help}</HelpText>
               </HelpSection>
             ) : null}
 
             {tabs.length > 0 ? (
-              <HelpSection title="Tabs">
+              <HelpSection title={t("common.tabs")}>
                 <div className="space-y-2">
                   {tabs.map((tab) => (
                     <div
@@ -101,14 +102,14 @@ export function WindowHelpButton({
             ) : null}
 
             {fields.length > 0 ? (
-              <HelpSection title={`Fields (${fields.length})`}>
+              <HelpSection title={t("windowHelpButton.fields", { count: fields.length })}>
                 <dl className="divide-y divide-border/60 overflow-hidden rounded-lg border border-border/60">
                   {fields.map((field) => (
                     <div key={field.sys_field_id} className="p-2.5 odd:bg-muted/20">
                       <dt className="flex items-start gap-1 text-xs font-semibold text-foreground">
                         <span>{field.name}</span>
                         {field.is_mandatory ? (
-                          <span className="text-destructive" title="Required">
+                          <span className="text-destructive" title={t("common.required")}>
                             *
                           </span>
                         ) : null}

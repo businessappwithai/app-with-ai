@@ -153,7 +153,7 @@ a { color: var(--primary); }
 .login { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 0.8fr); min-height: 100vh; }
 /* Out of the grid flow on purpose: the two columns are a designed proportion,
    and a third cell for a 78px control would change it. */
-.login__theme { position: absolute; top: 18px; right: 18px; z-index: 2; }
+.login__theme { position: absolute; top: 18px; right: 18px; z-index: 2; display: flex; align-items: center; gap: 10px; }
 .login__panel { display: grid; align-content: center; padding: 48px clamp(24px, 6vw, 80px); }
 .login__mark {
   width: 42px; height: 42px; display: grid; place-items: center;
@@ -267,6 +267,11 @@ a { color: var(--primary); }
  * Light / dark / system, as three buttons rather than a two-way switch:
  * `system` is a state of its own and a switch cannot express it.
  */
+.masthead__language:empty { display: none; }
+.langpick {
+  height: 28px; padding: 0 8px; border: 1px solid var(--border); border-radius: var(--radius-sm);
+  background: var(--surface); color: var(--text); font: inherit; font-size: 13px;
+}
 .themepick { display: inline-flex; gap: 2px; padding: 2px; border-radius: 999px; background: var(--surface-2); }
 .themepick__option {
   display: inline-grid; place-items: center; width: 24px; height: 24px;
@@ -1282,3 +1287,27 @@ a.er-card:hover { box-shadow: 0 0 0 1px var(--t-ring), var(--t-shadow-dropdown);
    the panel: hung off the edge as on the desktop, it peeked into the page
    while the panel was closed. */
 .er-sidebar-mobile .er-sidebar__collapse { right: 12px; top: 16px; }
+
+/* ── Translations ─────────────────────────────────────────────────────────── */
+.translations__bar, .translations__filters { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; margin-bottom: 14px; }
+.translations__filters .muted { margin: 0 0 8px; }
+.translations__choice { display: grid; gap: 4px; font-size: 12px; color: var(--text-soft); }
+.translations__choice .field__input { min-width: 180px; }
+.translations__add { display: grid; gap: 8px; max-width: 360px; margin-bottom: 18px; }
+.translations__sheet { display: grid; gap: 10px; margin-bottom: 14px; padding: 14px 16px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); }
+.translations__sheet p { margin: 0; max-width: 90ch; }
+.translations__sheet-title { margin: 0 0 4px; font-size: 14px; }
+.translations__found { display: grid; gap: 6px; font-size: 13px; }
+.translations__found ul { margin: 0; padding-left: 18px; max-height: 200px; overflow-y: auto; overflow-wrap: anywhere; }
+.translations__search { margin-bottom: 12px; max-width: 360px; }
+.translations__search input {
+  width: 100%; padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--radius-sm);
+  background: var(--surface); color: var(--text); font: inherit;
+}
+.translations__table td { vertical-align: top; white-space: normal; max-width: none; }
+.translations__table th:first-child { width: 42%; }
+.translations__source { margin: 0; white-space: pre-wrap; }
+.translations__key { font-size: 11px; color: var(--text-faint); overflow-wrap: anywhere; }
+.translations__entry { display: flex; align-items: flex-start; gap: 8px; }
+.translations__inputs { flex: 1; display: grid; gap: 6px; }
+.translations__changed { margin: 0; font-size: 12px; color: var(--warn); }

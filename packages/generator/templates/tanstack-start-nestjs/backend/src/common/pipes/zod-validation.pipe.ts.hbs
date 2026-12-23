@@ -1,3 +1,4 @@
+import { say } from '../../common/say';
 import { PipeTransform, Injectable, BadRequestException } from '@nestjs/common';
 import { ZodSchema } from 'zod';
 
@@ -10,7 +11,7 @@ export class ZodValidationPipe implements PipeTransform {
 
     if (!result.success) {
       throw new BadRequestException({
-        message: 'Validation failed',
+        message: say('common.validationFailed'),
         errors: result.error.errors,
       });
     }

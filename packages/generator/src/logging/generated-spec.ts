@@ -192,3 +192,13 @@ export function generatedErrorCatalogue(): string {
     "",
   ].join("\n");
 }
+
+/** The catalogue's messages as `api.json` holds them: `error.NOT_FOUND` → "Not found." */
+export function generatedErrorMessages(): Record<string, string> {
+  const spec = canonical as unknown as Spec;
+  return Object.fromEntries(
+    spec.errors
+      .filter((error) => error.surfaces.includes(SURFACE))
+      .map((error) => [`error.${error.code}`, error.message])
+  );
+}

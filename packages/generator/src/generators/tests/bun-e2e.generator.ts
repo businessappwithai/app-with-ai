@@ -210,6 +210,8 @@ const SHARED_SUITES = [
   // the application and the platform on one set of data.
   "28-reporting-platform.test.ts",
   "29-app-and-reports-together.test.ts",
+  // The label file: written from the dictionary, and in step with it after a change.
+  "33-i18n.test.ts",
   // Last, so they measure the fullest the tables will be this run.
   "10-benchmark.test.ts",
   "18-write-benchmark.test.ts",

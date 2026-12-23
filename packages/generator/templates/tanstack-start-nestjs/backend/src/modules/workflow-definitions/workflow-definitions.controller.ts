@@ -10,12 +10,14 @@ import {
   Put,
   Query,
   UseGuards,
+  UseInterceptors,
 } from "@nestjs/common";
 import { SessionAuthGuard } from "../auth/guards/session-auth.guard";
 import { RolesGuard } from "../auth/guards/roles.guard";
 import { Roles } from "../auth/decorators/roles.decorator";
 import { WorkflowDefinitionsService } from "./workflow-definitions.service";
 import type { WorkflowDefinitionDto } from "./workflow-definitions.service";
+import { I18nInterceptor } from "../i18n/i18n.interceptor";
 import { ModelSyncService } from "../model-sync/model-sync.service";
 
 /**
@@ -30,6 +32,8 @@ import { ModelSyncService } from "../model-sync/model-sync.service";
  * table, or redraw a status flow — found by the hospital logic E2E suite.
  */
 @UseGuards(SessionAuthGuard, RolesGuard)
+// A status flow names its buttons, so a changed one changes the labels file.
+@UseInterceptors(I18nInterceptor)
 @Controller("workflow-definitions")
 export class WorkflowDefinitionsController {
   constructor(

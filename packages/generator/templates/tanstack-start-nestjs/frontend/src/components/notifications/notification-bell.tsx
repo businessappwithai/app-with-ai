@@ -22,6 +22,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { AlertCircle, Bell, CheckCircle2, Clock } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { apiClient } from "@/lib/api-client";
+import { t } from "@/lib/translate";
 
 export type TransactionOutcome = "pending" | "succeeded" | "failed";
 
@@ -51,13 +52,13 @@ function relativeTime(iso: string): string {
   const then = new Date(iso).getTime();
   if (Number.isNaN(then)) return "";
   const seconds = Math.max(0, Math.round((Date.now() - then) / 1000));
-  if (seconds < 45) return "just now";
+  if (seconds < 45) return t("notifications.justNow");
   const minutes = Math.round(seconds / 60);
-  if (minutes < 60) return `${minutes} min ago`;
+  if (minutes < 60) return t("notifications.minAgo", { minutes });
   const hours = Math.round(minutes / 60);
-  if (hours < 24) return `${hours} h ago`;
+  if (hours < 24) return t("notifications.hAgo", { hours });
   const days = Math.round(hours / 24);
-  if (days < 7) return `${days} d ago`;
+  if (days < 7) return t("notifications.dAgo", { days });
   return new Date(iso).toLocaleDateString();
 }
 
@@ -72,9 +73,15 @@ function OutcomeIcon({ outcome }: { outcome: TransactionOutcome }) {
 }
 
 const OUTCOME_LABEL: Record<TransactionOutcome, string> = {
-  pending: "In progress",
-  succeeded: "Succeeded",
-  failed: "Failed",
+  get pending() {
+    return t("common.inProgress");
+  },
+  get succeeded() {
+    return t("common.succeeded");
+  },
+  get failed() {
+    return t("common.failed");
+  },
 };
 
 export function NotificationBell() {
@@ -148,11 +155,11 @@ export function NotificationBell() {
       <button
         type="button"
         onClick={() => setOpen((value) => !value)}
-        aria-label={unread > 0 ? `Notifications, ${unread} unread` : "Notifications"}
+        aria-label={unread > 0 ? t("notifications.notificationsUnread", { unread }) : t("notifications.notifications")}
         aria-expanded={open}
         aria-haspopup="dialog"
         className="relative p-1.5 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
-        title="Notifications"
+        title={t("notifications.notifications")}
       >
         <Bell className="w-4 h-4" />
         {unread > 0 && (
@@ -165,14 +172,14 @@ export function NotificationBell() {
       {open && (
         <div
           role="dialog"
-          aria-label="Notifications"
+          aria-label={t("notifications.notifications")}
           className="absolute right-0 z-50 mt-2 w-[min(24rem,calc(100vw-2rem))] overflow-hidden rounded-lg border border-border bg-card shadow-lg"
         >
           <div className="flex items-center justify-between border-b border-border px-4 py-3">
             <div>
-              <p className="text-sm font-semibold text-foreground">Your transactions</p>
+              <p className="text-sm font-semibold text-foreground">{t("notifications.yourTransactions")}</p>
               <p className="text-xs text-muted-foreground">
-                {unread > 0 ? `${unread} unread` : "All caught up"}
+                {unread > 0 ? t("notifications.unread", { unread }) : t("notifications.allCaughtUp")}
               </p>
             </div>
             {items.length > 0 && (
@@ -182,7 +189,7 @@ export function NotificationBell() {
                 disabled={markAllRead.isPending || unread === 0}
                 className="text-xs font-medium text-primary hover:underline disabled:cursor-not-allowed disabled:text-muted-foreground disabled:no-underline"
               >
-                Mark all read
+                {t("notifications.markAllRead")}
               </button>
             )}
           </div>
@@ -195,18 +202,18 @@ export function NotificationBell() {
                 had with an error. Only a panel with nothing to show says so. */}
             {isError && data && (
               <p className="border-b border-border px-4 py-2 text-xs text-muted-foreground">
-                Could not refresh — showing what was last loaded.
+                {t("notifications.couldRefreshShowingWhatLast")}
               </p>
             )}
             {isLoading ? (
-              <p className="px-4 py-6 text-sm text-muted-foreground">Loading…</p>
+              <p className="px-4 py-6 text-sm text-muted-foreground">{t("common.loading")}</p>
             ) : isError && !data ? (
               <p className="px-4 py-6 text-sm text-destructive">
-                Your transactions could not be loaded.
+                {t("notifications.transactionsCouldLoaded")}
               </p>
             ) : items.length === 0 ? (
               <p className="px-4 py-6 text-sm text-muted-foreground">
-                Nothing yet. Saving or updating a record will show its progress here.
+                {t("notifications.nothingYetSavingUpdatingRecord")}
               </p>
             ) : (
               <ul className="divide-y divide-border">
@@ -262,7 +269,7 @@ export function NotificationBell() {
                           {!item.read && (
                             <span
                               className="h-1.5 w-1.5 rounded-full bg-primary"
-                              aria-label="Unread"
+                              aria-label={t("notifications.unread2")}
                             />
                           )}
                         </span>

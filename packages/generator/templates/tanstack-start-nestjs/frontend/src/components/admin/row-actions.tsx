@@ -6,6 +6,7 @@
 import { useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Loader2, Pencil, Trash2 } from 'lucide-react';
+import { t } from "@/lib/translate";
 
 /** The server's own words for a refusal, or `fallback` when it gave none. */
 export const errorText = (error: unknown, fallback: string) =>
@@ -42,7 +43,7 @@ export function RowActions({
               className="inline-flex items-center gap-1 rounded-md bg-destructive px-2.5 py-1 text-xs font-medium text-destructive-foreground disabled:opacity-60"
             >
               {removal.isPending && <Loader2 className="w-3 h-3 animate-spin" />}
-              Delete {label}
+              {t("rowActions.delete", { label })}
             </button>
             <button
               type="button"
@@ -52,7 +53,7 @@ export function RowActions({
               }}
               className="rounded-md border border-border px-2.5 py-1 text-xs font-medium hover:bg-muted"
             >
-              Keep
+              {t("rowActions.keep")}
             </button>
           </>
         ) : (
@@ -60,7 +61,7 @@ export function RowActions({
             <button
               type="button"
               onClick={onEdit}
-              aria-label={`Edit ${label}`}
+              aria-label={t("common.edit2", { label })}
               className="rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
             >
               <Pencil className="w-4 h-4" />
@@ -68,7 +69,7 @@ export function RowActions({
             <button
               type="button"
               onClick={() => setConfirming(true)}
-              aria-label={`Delete ${label}`}
+              aria-label={t("rowActions.delete", { label })}
               className="rounded-md p-1.5 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
             >
               <Trash2 className="w-4 h-4" />
@@ -77,7 +78,7 @@ export function RowActions({
         )}
       </div>
       {removal.isError && (
-        <p className="max-w-xs text-right text-xs text-destructive">{errorText(removal.error, 'Could not delete')}</p>
+        <p className="max-w-xs text-right text-xs text-destructive">{errorText(removal.error, t("rowActions.couldNotDelete"))}</p>
       )}
     </div>
   );

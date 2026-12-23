@@ -9,6 +9,7 @@ import { UserCog, ArrowLeft, Loader2, AlertCircle, Star, Users, ChevronRight, X,
 import { errorText } from '@/components/admin/row-actions';
 import { toast } from 'sonner';
 import { useSysRoles } from '@/hooks/use-sys-rbac';
+import { t } from '@/lib/translate';
 
 export const Route = createFileRoute('/admin/roles/$roleName')({
   component: RoleDetailPage,
@@ -121,7 +122,7 @@ function RoleDetailPage() {
 
   const saveDetails = useMutation({
     mutationFn: async () => {
-      if (!role) throw new Error('Role not found');
+      if (!role) throw new Error(t('roles.roleNotFound'));
       const body: Record<string, unknown> = {};
       if (name.trim() !== role.name) body.name = name.trim();
       if (description !== (role.description ?? '')) body.description = description;
@@ -131,14 +132,14 @@ function RoleDetailPage() {
       }
     },
     onSuccess: () => {
-      toast.success('Role details saved.');
+      toast.success(t('roles.roleDetailsSaved'));
       setHasChanges(false);
       setIsEditing(false);
       setEditBase(null);
       void queryClient.invalidateQueries({ queryKey: ['admin', 'sys-roles'] });
     },
     onError: (err: any) => {
-      toast.error(errorText(err, 'Could not save changes'));
+      toast.error(errorText(err, t('common.couldSaveChanges')));
     },
   });
 
@@ -149,14 +150,14 @@ function RoleDetailPage() {
     mutationFn: (accessControlId: string) =>
       apiClient.post(`/sys/roles/${role!.sys_role_id}/access-controls`, { accessControlId }),
     onSuccess: () => { refreshAc(); setNewAc(''); },
-    onError: (err: any) => toast.error(errorText(err, 'Could not assign access control')),
+    onError: (err: any) => toast.error(errorText(err, t('roles.couldAssignAccessControl'))),
   });
 
   const unassignAc = useMutation({
     mutationFn: (accessControlId: string) =>
       apiClient.delete(`/sys/roles/${role!.sys_role_id}/access-controls/${accessControlId}`),
     onSuccess: refreshAc,
-    onError: (err: any) => toast.error(errorText(err, 'Could not unassign access control')),
+    onError: (err: any) => toast.error(errorText(err, t('roles.couldUnassignAccessControl'))),
   });
 
   const [newAc, setNewAc] = useState('');
@@ -195,7 +196,7 @@ function RoleDetailPage() {
           <div className="flex h-14 items-center gap-3">
             <Link
               to="/admin/roles"
-              aria-label="Back to roles"
+              aria-label={t('roles.backToRoles')}
               className="text-muted-foreground hover:text-foreground"
             >
               <ArrowLeft className="w-4 h-4" />
@@ -209,7 +210,7 @@ function RoleDetailPage() {
                 </span>
               ) : roleName}
             </h1>
-            <WindowHelpButton windowName="/admin/roles" entityLabel="Role" />
+            <WindowHelpButton windowName="/admin/roles" entityLabel={t('common.role')} />
           </div>
         </div>
       </header>
@@ -224,7 +225,7 @@ function RoleDetailPage() {
         {!isLoading && !role && (
           <div className="swiss-alert-error p-8 text-center">
             <AlertCircle className="w-8 h-8 mx-auto mb-2 text-destructive" />
-            <p>Role &ldquo;{roleName}&rdquo; not found</p>
+            <p>{t('roles.roleNotFound2', { roleName })}</p>
           </div>
         )}
 
@@ -233,13 +234,13 @@ function RoleDetailPage() {
             {/* Role details — view/edit via ADToolbar */}
             <section className="swiss-card p-6">
               <h2 className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-4">
-                Role details
+                {t('roles.roleDetails')}
               </h2>
               {isEditing ? (
                 <div className="space-y-4">
                   <div className="grid gap-4 sm:grid-cols-2">
                     <label className="text-sm">
-                      <span className="mb-1 block text-xs font-medium text-muted-foreground uppercase tracking-wide">Name</span>
+                      <span className="mb-1 block text-xs font-medium text-muted-foreground uppercase tracking-wide">{t('common.name')}</span>
                       <input
                         required
                         maxLength={100}
@@ -249,7 +250,7 @@ function RoleDetailPage() {
                       />
                     </label>
                     <label className="text-sm">
-                      <span className="mb-1 block text-xs font-medium text-muted-foreground uppercase tracking-wide">Description</span>
+                      <span className="mb-1 block text-xs font-medium text-muted-foreground uppercase tracking-wide">{t('common.description')}</span>
                       <input
                         value={description}
                         onChange={(e) => { setDescription(e.target.value); setHasChanges(true); }}
@@ -264,27 +265,27 @@ function RoleDetailPage() {
                       onChange={(e) => { setIsMasterRole(e.target.checked); setHasChanges(true); }}
                       className="w-4 h-4 accent-primary"
                     />
-                    <span>Master role (sees and changes everything, like the administrator)</span>
+                    <span>{t('roles.masterRoleSeesChangesEverything')}</span>
                   </label>
                 </div>
               ) : (
                 <div className="grid gap-6 sm:grid-cols-2">
-                  <ReadOnlyField label="Name" value={name} />
-                  <ReadOnlyField label="Description" value={description} />
+                  <ReadOnlyField label={t('common.name')} value={name} />
+                  <ReadOnlyField label={t('common.description')} value={description} />
                   <div className="text-sm">
-                    <span className="block text-xs font-medium text-muted-foreground uppercase tracking-wide mb-0.5">Type</span>
+                    <span className="block text-xs font-medium text-muted-foreground uppercase tracking-wide mb-0.5">{t('roles.type')}</span>
                     {isMasterRole ? (
                       <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-xs font-medium bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300">
-                        <Star className="w-3 h-3 fill-current" /> Master
+                        <Star className="w-3 h-3 fill-current" /> {t('roles.master')}
                       </span>
                     ) : (
-                      <span className="inline-block px-2 py-0.5 rounded-full text-xs font-medium bg-muted text-muted-foreground">Standard</span>
+                      <span className="inline-block px-2 py-0.5 rounded-full text-xs font-medium bg-muted text-muted-foreground">{t('roles.standard')}</span>
                     )}
                   </div>
                   <div className="text-sm">
-                    <span className="block text-xs font-medium text-muted-foreground uppercase tracking-wide mb-0.5">Status</span>
+                    <span className="block text-xs font-medium text-muted-foreground uppercase tracking-wide mb-0.5">{t('common.status')}</span>
                     <span className={`inline-block px-2 py-0.5 rounded-full text-xs font-medium ${role.is_active ? 'bg-green-100 dark:bg-green-900/40 text-green-700 dark:text-green-300' : 'bg-muted text-muted-foreground'}`}>
-                      {role.is_active ? 'Active' : 'Inactive'}
+                      {role.is_active ? t('common.active') : t('common.inactive')}
                     </span>
                   </div>
                 </div>
@@ -296,19 +297,19 @@ function RoleDetailPage() {
               <div className="px-4 py-3 border-b border-border flex items-center justify-between">
                 <div>
                   <h2 className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">
-                    Users with this role
+                    {t('roles.usersRole')}
                   </h2>
                   <p className="mt-0.5 text-xs text-muted-foreground">
                     {members.length === 0
-                      ? 'No users currently hold this role.'
-                      : `${members.length} ${members.length === 1 ? 'user holds' : 'users hold'} this role.`}
+                      ? t('roles.noUsersCurrentlyHoldRole')
+                      : t("roles.usersHold", { count: members.length })}
                   </p>
                 </div>
                 <Link
                   to="/admin/users"
                   className="inline-flex items-center gap-1 text-xs text-primary hover:underline"
                 >
-                  Manage users
+                  {t('roles.manageUsers')}
                   <ChevronRight className="w-3 h-3" />
                 </Link>
               </div>
@@ -316,10 +317,10 @@ function RoleDetailPage() {
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="border-b border-border bg-muted/40">
-                      <th className="text-left px-4 py-2 font-medium text-muted-foreground">Name</th>
-                      <th className="text-left px-4 py-2 font-medium text-muted-foreground">Email</th>
-                      <th className="text-left px-4 py-2 font-medium text-muted-foreground">Status</th>
-                      <th className="px-4 py-2"><span className="sr-only">Actions</span></th>
+                      <th className="text-left px-4 py-2 font-medium text-muted-foreground">{t('common.name')}</th>
+                      <th className="text-left px-4 py-2 font-medium text-muted-foreground">{t('common.email')}</th>
+                      <th className="text-left px-4 py-2 font-medium text-muted-foreground">{t('common.status')}</th>
+                      <th className="px-4 py-2"><span className="sr-only">{t('common.actions')}</span></th>
                     </tr>
                   </thead>
                   <tbody>
@@ -337,7 +338,7 @@ function RoleDetailPage() {
                         <td className="px-4 py-2 text-muted-foreground">{m.email}</td>
                         <td className="px-4 py-2">
                           <span className={`inline-block px-2 py-0.5 rounded-full text-xs font-medium ${m.is_active ? 'bg-green-100 dark:bg-green-900/40 text-green-700 dark:text-green-300' : 'bg-muted text-muted-foreground'}`}>
-                            {m.is_active ? 'Active' : 'Inactive'}
+                            {m.is_active ? t('common.active') : t('common.inactive')}
                           </span>
                         </td>
                         <td className="px-4 py-2 text-right">
@@ -346,7 +347,7 @@ function RoleDetailPage() {
                             params={{ userId: m.sys_user_id }}
                             className="inline-flex items-center gap-1 text-xs text-primary hover:underline"
                           >
-                            View
+                            {t('common.view')}
                             <ChevronRight className="w-3 h-3" />
                           </Link>
                         </td>
@@ -362,12 +363,12 @@ function RoleDetailPage() {
               <div className="px-4 py-3 border-b border-border flex items-center justify-between">
                 <div>
                   <h2 className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">
-                    Access controls
+                    {t('roles.accessControls')}
                   </h2>
                   <p className="mt-0.5 text-xs text-muted-foreground">
                     {role.is_master_role
-                      ? 'Master roles have full access to every entity — no restrictions apply.'
-                      : `${roleAccessControls.length} access ${roleAccessControls.length === 1 ? 'control' : 'controls'} assigned. Each policy grants access to a set of entities.`}
+                      ? t('roles.masterRolesFullAccessEvery')
+                      : t("roles.controlsAssigned", { count: roleAccessControls.length })}
                   </p>
                 </div>
                 <Link
@@ -375,7 +376,7 @@ function RoleDetailPage() {
                   search={{ id: undefined }}
                   className="inline-flex items-center gap-1 text-xs text-primary hover:underline shrink-0"
                 >
-                  Manage access controls
+                  {t('roles.manageAccessControls')}
                   <ChevronRight className="w-3 h-3" />
                 </Link>
               </div>
@@ -383,13 +384,13 @@ function RoleDetailPage() {
               {acLoading && (
                 <div className="p-8 text-center text-sm text-muted-foreground">
                   <Loader2 className="w-6 h-6 mx-auto animate-spin text-primary mb-2" />
-                  Loading…
+                  {t('common.loading')}
                 </div>
               )}
 
               {!acLoading && role.is_master_role && (
                 <div className="p-6 text-sm text-muted-foreground">
-                  Full access to all entities and operations.
+                  {t('roles.fullAccessAllEntitiesOperations')}
                 </div>
               )}
 
@@ -397,7 +398,7 @@ function RoleDetailPage() {
                 <>
                   {roleAccessControls.length === 0 && !isEditing && (
                     <div className="p-8 text-center text-sm text-muted-foreground">
-                      No access controls assigned to this role. Click Edit to add.
+                      {t('roles.noAccessControlsAssignedRole')}
                     </div>
                   )}
 
@@ -409,7 +410,7 @@ function RoleDetailPage() {
                           <div className="flex-1 min-w-0">
                             <span className="text-sm font-medium">{ac.name}</span>
                             <span className="ml-2 text-xs text-muted-foreground">
-                              {ac.entity_count} {ac.entity_count === 1 ? 'entity' : 'entities'}
+                              {t("common.entityCount", { count: Number(ac.entity_count) })}
                             </span>
                           </div>
                           {isEditing && (
@@ -417,7 +418,7 @@ function RoleDetailPage() {
                               type="button"
                               disabled={acBusy}
                               onClick={() => unassignAc.mutate(ac.sys_access_control_id)}
-                              aria-label={`Remove ${ac.name} from this role`}
+                              aria-label={t('roles.removeRole', { name: ac.name })}
                               className="text-muted-foreground hover:text-destructive disabled:opacity-40"
                             >
                               <X className="w-3.5 h-3.5" />
@@ -435,12 +436,12 @@ function RoleDetailPage() {
                         onChange={(e) => setNewAc(e.target.value)}
                         className="flex-1 rounded-md border border-border bg-background px-2 py-1.5 text-sm"
                       >
-                        <option value="">Assign access control…</option>
+                        <option value="">{t('roles.assignAccessControl')}</option>
                         {allAccessControls
                           .filter((ac) => !assignedAcIds.has(ac.sys_access_control_id))
                           .map((ac) => (
                             <option key={ac.sys_access_control_id} value={ac.sys_access_control_id}>
-                              {ac.name} ({ac.entity_count} entities)
+                              {ac.name} ({t("common.entityCount", { count: Number(ac.entity_count) })})
                             </option>
                           ))}
                       </select>
@@ -451,7 +452,7 @@ function RoleDetailPage() {
                         className="inline-flex items-center gap-1 px-3 py-1.5 rounded-md bg-primary text-primary-foreground text-xs font-medium hover:bg-primary/90 disabled:opacity-40 disabled:cursor-not-allowed"
                       >
                         {assignAc.isPending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Plus className="w-3.5 h-3.5" />}
-                        Assign
+                        {t('common.assign')}
                       </button>
                     </div>
                   )}

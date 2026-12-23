@@ -26,6 +26,7 @@
  *   LOG_LEVEL_DB=debug         one channel, louder, leaving the rest alone
  */
 
+import { beginLanguages } from '../languages';
 import { Injectable, type LoggerService as NestLoggerService, Scope } from '@nestjs/common';
 import { destination, pino, type Logger as PinoLogger } from 'pino';
 import * as nodeFs from 'fs';
@@ -639,6 +640,7 @@ export function installHttpLogging(fastify: {
       userId: null,
       ...(trace && { traceId: trace.traceId, spanId: trace.spanId }),
     });
+    beginLanguages(request.headers);
     request.__logTrace = trace;
 
     // With a collector configured (OTEL_EXPORTER_OTLP_ENDPOINT) the request is a server span.

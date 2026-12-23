@@ -22,6 +22,8 @@
  * writes, workflow mutations, the status flip) is transactional.
  */
 
+import { stateKey } from '../../common/i18n-catalogue';
+import { labelOf, say } from '../../common/say';
 import { Injectable, Inject, forwardRef } from '@nestjs/common';
 import { sql, type Kysely } from 'kysely';
 import { InjectDatabase } from '../../database/database.service.decorator';
@@ -250,13 +252,9 @@ export class EntityPromotionService {
       : intoFlow
         ? `moving the record to "${lifecycle!.afterDraft}"`
         : 'marking the record final';
-    const finalisedMessage = isDelete
-      ? 'Deleted'
-      : intoFlow
-        ? `Saved and moved to "${lifecycle!.afterDraft}"`
-        : lifecycle?.hasMachine
-          ? 'Saved'
-          : 'Finalised';
+    const state = intoFlow
+      ? labelOf({ i18n_key: stateKey(tableName, lifecycle!.afterDraft), name: lifecycle!.afterDraft })
+      : '';
 
     // ── 2. Nothing associated → finalise directly ────────────────────────────
     if (actions.length === 0 && workflowNames.length === 0) {
@@ -277,10 +275,12 @@ export class EntityPromotionService {
         ...(await this.outcome(tableName, entityId, isDelete)),
         promoted: true,
         message: isDelete
-          ? 'No business rules or workflows are associated with this record, so it was deleted directly.'
-          : `No business rules or workflows are associated with this record, so it was ${
-              intoFlow ? `moved to "${lifecycle!.afterDraft}"` : lifecycle?.hasMachine ? 'saved' : 'finalised'
-            } automatically.`,
+          ? say('promotion.deletedDirectly')
+          : intoFlow
+            ? say('promotion.movedDirectly', { state })
+            : lifecycle?.hasMachine
+              ? say('promotion.savedDirectly')
+              : say('promotion.finalisedDirectly'),
         durationMs: Date.now() - startedAt,
         state: 'completed',
       };
@@ -341,7 +341,12 @@ export class EntityPromotionService {
       ranWorkflows: workflowNames,
       ...(await this.outcome(tableName, entityId, isDelete)),
       promoted: true,
-      message: `${finalisedMessage} after successfully running ${summary}.`,
+      message: (() => {
+        const ran = { rules: ruleNames.length, workflows: workflowNames.length };
+        if (isDelete) return say('promotion.deleted', ran);
+        if (intoFlow) return say('promotion.moved', { state, ...ran });
+        return lifecycle?.hasMachine ? say('promotion.saved', ran) : say('promotion.finalised', ran);
+      })(),
       durationMs: Date.now() - startedAt,
       state: 'completed',
     };

@@ -40,6 +40,7 @@ import { WindowHelpButton } from "@/components/admin/window-help-button";
 import { apiClient } from "@/lib/api-client";
 import { LIFECYCLES_QUERY_KEY } from "@/lib/use-lifecycles";
 import { ruleEntityLabel, useRuleEntities } from "@/hooks/use-rule-entities";
+import { rich, t } from "@/lib/translate";
 
 export const Route = createFileRoute("/admin/state-flows/")({
   component: StateFlowsListPage,
@@ -124,12 +125,12 @@ function StateFlowsListPage() {
       queryClient.invalidateQueries({ queryKey: ["workflow-definitions"] });
       // The table runs the model's flow again: its records' buttons change.
       queryClient.invalidateQueries({ queryKey: LIFECYCLES_QUERY_KEY });
-      toast.success("State flow deleted");
+      toast.success(t("stateFlows.stateFlowDeleted"));
       setDeleteDialogOpen(false);
       setItemToDelete(null);
     },
     onError: (error: Error) => {
-      toast.error(`Failed to delete: ${error.message}`);
+      toast.error(t("tabs.deleteFailed", { message: error.message }));
     },
   });
 
@@ -158,23 +159,23 @@ function StateFlowsListPage() {
           <div className="flex h-14 items-center gap-3">
             <Link
               to="/admin"
-              aria-label="Back to administration"
+              aria-label={t("common.backToAdministration")}
               className="text-muted-foreground hover:text-foreground"
             >
               <ArrowLeft className="w-4 h-4" />
             </Link>
             <GitBranch className="w-4 h-4 text-primary" />
-            <h1 className="font-display text-lg font-semibold">State Flows</h1>
-            <WindowHelpButton windowName="State Flows" entityLabel="State Flows" />
+            <h1 className="font-display text-lg font-semibold">{t("common.stateFlows")}</h1>
+            <WindowHelpButton windowName="State Flows" entityLabel={t("common.stateFlows")} />
             <div className="ml-auto flex items-center gap-2">
               <Button variant="outline" size="sm" onClick={refetch} disabled={isLoading}>
                 <RefreshCw className={`h-3.5 w-3.5 mr-1.5 ${isLoading ? "animate-spin" : ""}`} />
-                Refresh
+                {t("common.refresh")}
               </Button>
               <Link to="/admin/workflow-definitions/new" search={{ kind: "state" }}>
                 <Button size="sm" className="gap-1.5">
                   <Plus className="w-3.5 h-3.5" />
-                  New State Flow
+                  {t("stateFlows.newStateFlow")}
                 </Button>
               </Link>
             </div>
@@ -186,18 +187,18 @@ function StateFlowsListPage() {
         {/* Stats */}
         <div className="grid grid-cols-3 gap-3 mb-6">
           <div className="rounded-lg border border-border bg-card p-4">
-            <p className="text-xs text-muted-foreground mb-1">Total State Flows</p>
+            <p className="text-xs text-muted-foreground mb-1">{t("stateFlows.totalStateFlows")}</p>
             <p className="text-2xl font-bold text-primary">{totalItems}</p>
           </div>
           <div className="rounded-lg border border-border bg-card p-4">
-            <p className="text-xs text-muted-foreground mb-1">Active</p>
+            <p className="text-xs text-muted-foreground mb-1">{t("common.active")}</p>
             <p className="text-2xl font-bold text-emerald-600 dark:text-emerald-400">
               {items.filter((i) => i.is_active).length}
             </p>
           </div>
           <div className="rounded-lg border border-border bg-card p-4">
-            <p className="text-xs text-muted-foreground mb-1">Showing</p>
-            <p className="text-2xl font-bold text-muted-foreground">{filtered.length} of {totalItems}</p>
+            <p className="text-xs text-muted-foreground mb-1">{t("common.showing")}</p>
+            <p className="text-2xl font-bold text-muted-foreground">{t("common.countOf", { shown: filtered.length, total: totalItems })}</p>
           </div>
         </div>
 
@@ -207,7 +208,7 @@ function StateFlowsListPage() {
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground/70" />
             <Input
               type="text"
-              placeholder="Search by name, entity, or description…"
+              placeholder={t("common.searchNameEntityDescription")}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="pl-10"
@@ -218,7 +219,7 @@ function StateFlowsListPage() {
             onChange={(e) => { setEntityFilter(e.target.value); setPage(0); }}
             className="rounded-md border border-input bg-background px-3 py-1.5 text-sm"
           >
-            <option value="">All entities</option>
+            <option value="">{t("common.allEntities")}</option>
             {entityNames.map((entity) => (
               <option key={entity} value={entity}>
                 {entityLabel(entity)}
@@ -230,20 +231,20 @@ function StateFlowsListPage() {
         {/* Table */}
         {isLoading ? (
           <div className="text-center py-16 text-muted-foreground border rounded-lg">
-            Loading…
+            {t("common.loading")}
           </div>
         ) : filtered.length === 0 ? (
           <div className="text-center py-16 border rounded-lg">
             <GitBranch className="h-10 w-10 text-muted-foreground/40 mx-auto mb-3" />
             <p className="text-muted-foreground">
               {searchQuery || entityFilter
-                ? "No state flows match your filters."
-                : "No state flows yet. Create one to define a lifecycle for any entity."}
+                ? t("stateFlows.noStateFlowsMatchFilters")
+                : t("stateFlows.noStateFlowsYetCreate")}
             </p>
             <Link to="/admin/workflow-definitions/new" search={{ kind: "state" }} className="inline-block mt-4">
               <Button variant="outline" size="sm">
                 <Plus className="h-3.5 w-3.5 mr-1.5" />
-                New State Flow
+                {t("stateFlows.newStateFlow")}
               </Button>
             </Link>
           </div>
@@ -252,10 +253,10 @@ function StateFlowsListPage() {
             <table className="w-full text-sm">
               <thead className="border-b bg-muted/40">
                 <tr>
-                  <th className="text-left px-4 py-3 font-medium text-muted-foreground">Name</th>
-                  <th className="text-left px-4 py-3 font-medium text-muted-foreground">Entity</th>
-                  <th className="text-left px-4 py-3 font-medium text-muted-foreground">Status</th>
-                  <th className="text-left px-4 py-3 font-medium text-muted-foreground">Updated</th>
+                  <th className="text-left px-4 py-3 font-medium text-muted-foreground">{t("common.name")}</th>
+                  <th className="text-left px-4 py-3 font-medium text-muted-foreground">{t("common.entity")}</th>
+                  <th className="text-left px-4 py-3 font-medium text-muted-foreground">{t("common.status")}</th>
+                  <th className="text-left px-4 py-3 font-medium text-muted-foreground">{t("common.updated")}</th>
                   <th className="px-4 py-3" />
                 </tr>
               </thead>
@@ -274,7 +275,7 @@ function StateFlowsListPage() {
                         </Link>
                         {isFromModel && (
                           <span className="ml-2 inline-flex items-center text-[10px] px-1.5 py-0.5 rounded border border-indigo-200/60 dark:border-indigo-800 text-indigo-700 dark:text-indigo-300">
-                            Model
+                            {t("common.model")}
                           </span>
                         )}
                         {item.description && (
@@ -292,12 +293,12 @@ function StateFlowsListPage() {
                         {item.is_active ? (
                           <span className="inline-flex items-center gap-1 text-xs px-2 py-0.5 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 rounded-sm">
                             <CheckCircle className="h-3 w-3" />
-                            Active
+                            {t("common.active")}
                           </span>
                         ) : (
                           <span className="inline-flex items-center gap-1 text-xs px-2 py-0.5 bg-muted text-muted-foreground rounded-sm">
                             <XCircle className="h-3 w-3" />
-                            Inactive
+                            {t("common.inactive")}
                           </span>
                         )}
                       </td>
@@ -311,7 +312,7 @@ function StateFlowsListPage() {
                               variant="ghost"
                               size="sm"
                               className="h-7 w-7 p-0"
-                              title={isFromModel ? "View" : "Edit"}
+                              title={isFromModel ? t("common.view") : t("common.edit")}
                             >
                               <Edit className="h-3.5 w-3.5" />
                             </Button>
@@ -324,8 +325,8 @@ function StateFlowsListPage() {
                             disabled={isFromModel}
                             title={
                               isFromModel
-                                ? "Declared in the model — regenerate to change it"
-                                : "Delete"
+                                ? t("common.declaredModelRegenerateChange")
+                                : t("common.delete")
                             }
                           >
                             <Trash2 className="h-3.5 w-3.5" />
@@ -344,7 +345,11 @@ function StateFlowsListPage() {
         {totalItems > PAGE_SIZE && (
           <div className="flex items-center justify-between mt-4">
             <p className="text-sm text-muted-foreground">
-              Showing {page * PAGE_SIZE + 1}–{Math.min((page + 1) * PAGE_SIZE, totalItems)} of {totalItems}
+              {t("common.showingRange", {
+                from: page * PAGE_SIZE + 1,
+                to: Math.min((page + 1) * PAGE_SIZE, totalItems),
+                total: totalItems,
+              })}
             </p>
             <div className="flex items-center gap-2">
               <Button
@@ -354,10 +359,10 @@ function StateFlowsListPage() {
                 disabled={page === 0}
               >
                 <ChevronLeft className="h-4 w-4 mr-1" />
-                Previous
+                {t("common.previous")}
               </Button>
               <span className="text-sm text-muted-foreground">
-                Page {page + 1} of {totalPages}
+                {t("common.pageOf", { page: page + 1, pages: totalPages })}
               </span>
               <Button
                 variant="outline"
@@ -365,7 +370,7 @@ function StateFlowsListPage() {
                 onClick={() => setPage((p) => p + 1)}
                 disabled={page >= totalPages - 1}
               >
-                Next
+                {t("common.next")}
                 <ChevronRight className="h-4 w-4 ml-1" />
               </Button>
             </div>
@@ -377,20 +382,18 @@ function StateFlowsListPage() {
       <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete State Flow</AlertDialogTitle>
+            <AlertDialogTitle>{t("stateFlows.deleteStateFlow")}</AlertDialogTitle>
             <AlertDialogDescription>
-              <strong>{itemToDelete?.name}</strong> will be permanently removed.
-              Records will keep their current status but will no longer follow this lifecycle.
-              This cannot be undone.
+              {rich("stateFlows.willPermanentlyRemovedRecordsWill", { name: <strong>{itemToDelete?.name}</strong> })}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
             <AlertDialogAction
               onClick={() => itemToDelete && deleteSf.mutate(itemToDelete)}
               className="bg-red-600 hover:bg-red-700"
             >
-              Delete
+              {t("common.delete")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

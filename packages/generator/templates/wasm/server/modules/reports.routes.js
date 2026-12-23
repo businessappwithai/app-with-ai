@@ -33,6 +33,7 @@
 import { Router } from "../lib/router.js";
 import { badRequest, json, noContent, notFound, readJson } from "../lib/http.js";
 import { requireAdmin, requireUser } from "../lib/guards.js";
+import { say } from "../lib/say.js";
 
 /**
  * The most rows one report returns.
@@ -55,7 +56,7 @@ const MAX_ROWS = 2000;
 function assertReadOnly(sql) {
   const body = String(sql).replace(/;\s*$/, "");
   if (!/^\s*(?:with|select)\b/i.test(body)) {
-    throw badRequest("A report query must be a SELECT or a WITH query.");
+    throw badRequest(say("reports.readOnly"));
   }
   // A semicolon outside quotes is a second statement hiding behind the first.
   let quote = null;
@@ -69,7 +70,7 @@ function assertReadOnly(sql) {
       continue;
     }
     if (ch === "'" || ch === '"') quote = ch;
-    else if (ch === ";") throw badRequest("A report query must be a single statement.");
+    else if (ch === ";") throw badRequest(say("reports.oneStatement"));
   }
   return body;
 }
@@ -128,7 +129,7 @@ export function reportsRoutes(model) {
 
   router.get("/:name", async (_request, { db, params, user }) => {
     const report = await reportByName(db, params.name);
-    if (!report) throw notFound(`No report named "${params.name}"`);
+    if (!report) throw notFound(say("reports.noSuchReport", { name: params.name }));
     /*
      * The query itself goes only to an administrator, who is the only caller
      * that can edit one — everyone else gets what they always got.
@@ -144,7 +145,7 @@ export function reportsRoutes(model) {
 
   router.get("/:name/run", async (_request, { db, params }) => {
     const report = await reportByName(db, params.name);
-    if (!report) throw notFound(`No report named "${params.name}"`);
+    if (!report) throw notFound(say("reports.noSuchReport", { name: params.name }));
 
     const body = assertReadOnly(report.sql);
     const started = Date.now();
@@ -163,7 +164,7 @@ export function reportsRoutes(model) {
       // The query came out of the model, so this is a defect in the document
       // rather than in the request. Name the report and quote the database —
       // an author cannot act on "the report failed".
-      throw badRequest(`Report "${report.name}" failed: ${error?.message || String(error)}`);
+      throw badRequest(say("reports.failed", { name: report.name, reason: error?.message || String(error) }));
     }
 
     const truncated = rows.length > MAX_ROWS;
@@ -201,15 +202,15 @@ export function reportsRoutes(model) {
     const values = {};
     if (body.name !== undefined) {
       const name = String(body.name).trim();
-      if (!name) throw badRequest("A report needs a `name`");
+      if (!name) throw badRequest(say("reports.needsName"));
       if (!/^[a-z0-9][a-z0-9-]*$/i.test(name)) {
-        throw badRequest("`name` is the report's handle in a URL — letters, digits and hyphens");
+        throw badRequest(say("reports.badName"));
       }
       values.name = name;
     }
     if (body.title !== undefined) {
       const title = String(body.title).trim();
-      if (!title) throw badRequest("A report needs a `title` — the question it answers");
+      if (!title) throw badRequest(say("reports.needsTitle"));
       values.title = title;
     }
     if (body.entity !== undefined) {
@@ -222,7 +223,7 @@ export function reportsRoutes(model) {
     if (body.help !== undefined) values.help = body.help || null;
     if (body.sortOrder !== undefined) {
       const order = Number(body.sortOrder);
-      if (!Number.isInteger(order)) throw badRequest("`sortOrder` must be a whole number");
+      if (!Number.isInteger(order)) throw badRequest(say("common.wholeNumber", { field: "sortOrder" }));
       values.sort_order = order;
     }
     if (body.isActive !== undefined) values.is_active = !!body.isActive;
@@ -235,12 +236,12 @@ export function reportsRoutes(model) {
     if (body.chart !== undefined || body.x !== undefined || body.y !== undefined) {
       const chart = body.chart ? String(body.chart).trim() : null;
       if (chart && !CHART_TYPES.has(chart)) {
-        throw badRequest(`\`chart\` must be one of ${[...CHART_TYPES].join(", ")}`);
+        throw badRequest(say("common.oneOf", { field: "chart", values: [...CHART_TYPES].join(", ") }));
       }
       const x = body.x !== undefined ? body.x || null : (existing.x_axis ?? null);
       const y = body.y !== undefined ? body.y || null : (existing.y_axis ?? null);
       if (chart && (!x || !y)) {
-        throw badRequest("A chart needs both `x` and `y` — an axis on its own draws nothing");
+        throw badRequest(say("reports.needsBothAxes"));
       }
       values.chart = chart;
       values.x_axis = chart ? x : null;
@@ -251,7 +252,7 @@ export function reportsRoutes(model) {
       values.sql_text = assertReadOnly(body.sql);
     }
     if (!values.sql_text && !existing.sql_text) {
-      throw badRequest("A report needs `sql` — the query that answers the question");
+      throw badRequest(say("reports.needsSql"));
     }
     return values;
   }
@@ -259,15 +260,15 @@ export function reportsRoutes(model) {
   router.post("/", async (request, { db }) => {
     const body = await readJson(request);
     const values = { sort_order: 0, is_active: true, ...reportFields(body) };
-    if (!values.name) throw badRequest("A report needs a `name`");
-    if (!values.title) throw badRequest("A report needs a `title`");
+    if (!values.name) throw badRequest(say("reports.needsName"));
+    if (!values.title) throw badRequest(say("reports.needsTitle"));
 
     const clash = await db.one("SELECT sys_report_id FROM sys_report WHERE name = $1", [
       values.name,
     ]);
     /* Answered as a conflict rather than left to the unique index, so the
        message names the report instead of quoting a constraint. */
-    if (clash) throw badRequest(`A report named "${values.name}" already exists`);
+    if (clash) throw badRequest(say("reports.nameTaken", { name: values.name }));
 
     const row = await db.insert("sys_report", values);
     return json(fromRow(row), { status: 201 });
@@ -275,17 +276,17 @@ export function reportsRoutes(model) {
 
   router.patch("/:name", async (request, { db, params }) => {
     const existing = await db.one("SELECT * FROM sys_report WHERE name = $1", [params.name]);
-    if (!existing) throw notFound(`No report named "${params.name}"`);
+    if (!existing) throw notFound(say("reports.noSuchReport", { name: params.name }));
 
     const body = await readJson(request);
     const values = reportFields(body, existing);
-    if (Object.keys(values).length === 0) throw badRequest("Nothing to change");
+    if (Object.keys(values).length === 0) throw badRequest(say("common.nothingToChange"));
 
     if (values.name && values.name !== existing.name) {
       const clash = await db.one("SELECT sys_report_id FROM sys_report WHERE name = $1", [
         values.name,
       ]);
-      if (clash) throw badRequest(`A report named "${values.name}" already exists`);
+      if (clash) throw badRequest(say("reports.nameTaken", { name: values.name }));
     }
     values.updated_at = new Date().toISOString();
 
@@ -297,7 +298,7 @@ export function reportsRoutes(model) {
     const existing = await db.one("SELECT sys_report_id FROM sys_report WHERE name = $1", [
       params.name,
     ]);
-    if (!existing) throw notFound(`No report named "${params.name}"`);
+    if (!existing) throw notFound(say("reports.noSuchReport", { name: params.name }));
     await db.remove("sys_report", { sys_report_id: existing.sys_report_id });
     return noContent();
   });

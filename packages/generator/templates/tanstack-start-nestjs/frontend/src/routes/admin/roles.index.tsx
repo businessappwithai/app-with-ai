@@ -7,6 +7,7 @@ import { apiClient } from '@/lib/api-client';
 import { UserCog, ArrowLeft, Loader2, AlertCircle, Star, Plus } from 'lucide-react';
 import { RowActions, errorText } from '@/components/admin/row-actions';
 import { useSysRolesWithCounts } from '@/hooks/use-sys-rbac';
+import { t } from '@/lib/translate';
 
 export const Route = createFileRoute('/admin/roles/')({
   component: RolesPage,
@@ -58,21 +59,21 @@ function RolesPage() {
           <div className="flex h-14 items-center gap-3">
             <Link
               to="/admin"
-              aria-label="Back to administration"
+              aria-label={t('common.backToAdministration')}
               className="text-muted-foreground hover:text-foreground"
             >
               <ArrowLeft className="w-4 h-4" />
             </Link>
             <UserCog className="w-4 h-4 text-primary" />
-            <h1 className="font-display text-lg font-semibold">Role Management</h1>
-            <WindowHelpButton windowName="/admin/roles" entityLabel="Role" />
+            <h1 className="font-display text-lg font-semibold">{t('roles.roleManagement')}</h1>
+            <WindowHelpButton windowName="/admin/roles" entityLabel={t('common.role')} />
             <button
               type="button"
               onClick={() => setShowForm((open) => !open)}
               className="ml-auto inline-flex items-center gap-2 rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground hover:opacity-90"
             >
               <Plus className="w-4 h-4" />
-              {showForm ? 'Cancel' : 'New role'}
+              {showForm ? t('common.cancel') : t('roles.newRole')}
             </button>
           </div>
         </div>
@@ -89,7 +90,7 @@ function RolesPage() {
           >
             <div className="grid gap-3 sm:grid-cols-2">
               <label className="text-sm">
-                <span className="mb-1 block text-muted-foreground">Name</span>
+                <span className="mb-1 block text-muted-foreground">{t('common.name')}</span>
                 <input
                   required
                   maxLength={100}
@@ -99,7 +100,7 @@ function RolesPage() {
                 />
               </label>
               <label className="text-sm">
-                <span className="mb-1 block text-muted-foreground">Description</span>
+                <span className="mb-1 block text-muted-foreground">{t('common.description')}</span>
                 <input
                   value={form.description}
                   onChange={(event) => setForm({ ...form, description: event.target.value })}
@@ -113,11 +114,11 @@ function RolesPage() {
                 checked={form.isMasterRole}
                 onChange={(event) => setForm({ ...form, isMasterRole: event.target.checked })}
               />
-              <span>Master role (sees and changes everything, like the administrator)</span>
+              <span>{t('roles.masterRoleSeesChangesEverything')}</span>
             </label>
             {createRole.isError && (
               <p className="text-sm text-destructive">
-                {errorText(createRole.error, 'Could not create the role')}
+                {errorText(createRole.error, t('roles.couldCreateRole'))}
               </p>
             )}
             <button
@@ -126,7 +127,7 @@ function RolesPage() {
               className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground disabled:opacity-60"
             >
               {createRole.isPending && <Loader2 className="w-4 h-4 animate-spin" />}
-              Create role
+              {t('roles.createRole')}
             </button>
           </form>
         )}
@@ -138,7 +139,7 @@ function RolesPage() {
         {error && (
           <div className="swiss-alert-error p-8 text-center">
             <AlertCircle className="w-8 h-8 mx-auto mb-2 text-destructive" />
-            <p>Failed to load roles</p>
+            <p>{t('roles.failedLoadRoles')}</p>
           </div>
         )}
         {!isLoading && !error && (
@@ -146,11 +147,11 @@ function RolesPage() {
             <table className="w-full min-w-[36rem] text-sm">
               <thead>
                 <tr className="border-b border-border bg-muted/40">
-                  <th className="text-left px-4 py-3 font-medium text-muted-foreground">Role Name</th>
-                  <th className="text-left px-4 py-3 font-medium text-muted-foreground">Type</th>
-                  <th className="text-left px-4 py-3 font-medium text-muted-foreground">Access Controls</th>
-                  <th className="text-left px-4 py-3 font-medium text-muted-foreground">Members</th>
-                  <th className="px-4 py-3"><span className="sr-only">Actions</span></th>
+                  <th className="text-left px-4 py-3 font-medium text-muted-foreground">{t('roles.roleName')}</th>
+                  <th className="text-left px-4 py-3 font-medium text-muted-foreground">{t('roles.type')}</th>
+                  <th className="text-left px-4 py-3 font-medium text-muted-foreground">{t('common.accessControls')}</th>
+                  <th className="text-left px-4 py-3 font-medium text-muted-foreground">{t('roles.members')}</th>
+                  <th className="px-4 py-3"><span className="sr-only">{t('common.actions')}</span></th>
                 </tr>
               </thead>
               <tbody>
@@ -168,13 +169,13 @@ function RolesPage() {
                     </td>
                     <td className="px-4 py-3">
                       {r.is_master_role ? (
-                        <span className="inline-block px-2 py-0.5 rounded-full text-xs font-medium bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300">Master</span>
+                        <span className="inline-block px-2 py-0.5 rounded-full text-xs font-medium bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300">{t('roles.master')}</span>
                       ) : (
-                        <span className="inline-block px-2 py-0.5 rounded-full text-xs font-medium bg-muted text-muted-foreground">Standard</span>
+                        <span className="inline-block px-2 py-0.5 rounded-full text-xs font-medium bg-muted text-muted-foreground">{t('roles.standard')}</span>
                       )}
                     </td>
                     <td className="px-4 py-3 text-muted-foreground">
-                      {r.is_master_role ? 'All' : (r.grant_count ?? '—')}
+                      {r.is_master_role ? t('roles.all') : (r.grant_count ?? '—')}
                     </td>
                     <td className="px-4 py-3 text-muted-foreground">
                       {r.member_count ?? '—'}
@@ -191,7 +192,7 @@ function RolesPage() {
                 ))}
                 {roles.length === 0 && (
                   <tr>
-                    <td colSpan={5} className="px-4 py-12 text-center text-muted-foreground">No roles found</td>
+                    <td colSpan={5} className="px-4 py-12 text-center text-muted-foreground">{t('roles.noRolesFound')}</td>
                   </tr>
                 )}
               </tbody>

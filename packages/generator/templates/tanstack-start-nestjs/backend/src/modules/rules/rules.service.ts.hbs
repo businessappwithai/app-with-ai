@@ -8,6 +8,7 @@
  * Project: {{project.name}}
  */
 
+import { say } from '../../common/say';
 import { Injectable, NotFoundException, BadRequestException, Inject, forwardRef } from '@nestjs/common';
 import type { Kysely } from 'kysely';
 import { InjectDatabase } from '../../database/database.service.decorator';
@@ -236,7 +237,7 @@ export class RulesService {
       .executeTakeFirst();
 
     if (!rule) {
-      throw new NotFoundException(`Rule with ID ${id} not found`);
+      throw new NotFoundException(say('rules.ruleIdNotFound', { id }));
     }
 
     return this.mapDbRuleToRule(rule);
@@ -256,13 +257,13 @@ export class RulesService {
 
     if (existing) {
       throw new BadRequestException(
-        `Rule ${dto.ruleName} already exists for ${dto.entityName}:${dto.operation}`
+        say('rules.ruleAlreadyExists', { ruleName: dto.ruleName, entityName: dto.entityName, operation: dto.operation })
       );
     }
 
     const validation = await this.validateJDM(dto.jdmContent);
     if (!validation.valid) {
-      throw new BadRequestException({ message: 'Invalid JDM content', errors: validation.errors });
+      throw new BadRequestException({ message: say('rules.invalidJdmContent'), errors: validation.errors });
     }
 
     const rule = await this.db
@@ -302,7 +303,7 @@ export class RulesService {
     if (dto.jdmContent) {
       const validation = await this.validateJDM(dto.jdmContent);
       if (!validation.valid) {
-        throw new BadRequestException({ message: 'Invalid JDM content', errors: validation.errors });
+        throw new BadRequestException({ message: say('rules.invalidJdmContent'), errors: validation.errors });
       }
     }
 
@@ -336,7 +337,7 @@ export class RulesService {
         .executeTakeFirst();
       if (taken) {
         throw new BadRequestException(
-          `Rule ${rule.ruleName} already exists for ${rule.entityName}:${dto.operation}`,
+          say('rules.ruleAlreadyExists', { ruleName: rule.ruleName, entityName: rule.entityName, operation: dto.operation }),
         );
       }
       updateData.operation = dto.operation;
@@ -396,7 +397,7 @@ export class RulesService {
   async purge(id: string): Promise<void> {
     const rule = await this.findById(id);
     if (rule.isActive) {
-      throw new BadRequestException('Deactivate the rule before deleting it permanently');
+      throw new BadRequestException(say('rules.deactivateRuleBeforeDeletingPermanently'));
     }
     await this.db.deleteFrom('sys_rule_definitions').where('id', '=', id).execute();
     this.log.event('rules.definition.changed', {
@@ -446,11 +447,11 @@ export class RulesService {
         Array.isArray(parsed?.rules)
       ) {
         const errors: string[] = [];
-        if (parsed.inputs.length === 0) errors.push('Add at least one input column to test against.');
+        if (parsed.inputs.length === 0) errors.push(say('rules.addLeastOneInputColumn'));
         if (parsed.outputs.length === 0) {
-          errors.push('Add at least one outcome column — a table that decides nothing does nothing.');
+          errors.push(say('rules.addLeastOneOutcomeColumn'));
         }
-        if (parsed.rules.length === 0) errors.push('Add at least one row.');
+        if (parsed.rules.length === 0) errors.push(say('rules.addLeastOneRow'));
         // A `collect` table's field-less input reads the whole record: it is
         // what `%%action` compiles to, and each cell is a check such as
         // `status == "completed" and final_grade == null`. Demanding a field
@@ -458,7 +459,7 @@ export class RulesService {
         const named = parsed.hitPolicy === 'collect' ? parsed.outputs : [...parsed.inputs, ...parsed.outputs];
         for (const column of named) {
           if (!String(column?.field ?? '').trim()) {
-            errors.push(`Column "${column?.name ?? column?.id}" does not say which field it reads.`);
+            errors.push(say('rules.columnDoesNotSayWhich', { name: column?.name ?? column?.id }));
           }
         }
         return { valid: errors.length === 0, errors };
@@ -573,10 +574,7 @@ export class RulesService {
         if (missing.length > 0) {
           const rowId = (row._id as string) || `row ${index + 1}`;
           errors.push(
-            `Decision table "${node.name ?? node.id}" row "${rowId}" is missing output ` +
-              `${missing.join(', ')}. zen-engine silently discards rows that do not set ` +
-              `every declared output column, so the whole table would stop matching. ` +
-              `Set the column to '' if the row has no value for it.`,
+            say('rules.decisionTableRowMissingOutput', { name: node.name ?? node.id, rowId, missing: missing.join(', ') }),
           );
         }
       });
@@ -746,7 +744,7 @@ export class RulesService {
             rule: result.ruleName,
             reason: message || 'no message declared',
           });
-          errors.push(message || `Rule violation: ${result.ruleName}`);
+          errors.push(message || say('rules.ruleViolation', { ruleName: result.ruleName }));
         } else if (ruleAction.type === 'validate') {
           const message = ruleAction.config.message as string | undefined;
           warnings.push(message || `Validation warning: ${result.ruleName}`);

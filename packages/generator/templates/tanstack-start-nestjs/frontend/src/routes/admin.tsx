@@ -19,6 +19,7 @@ import { createFileRoute, Outlet, redirect, useNavigate } from '@tanstack/react-
 import { Component, type ErrorInfo, lazy, type ReactNode, Suspense, useState } from 'react';
 import { Sparkles, AlertTriangle, ArrowLeft } from 'lucide-react';
 import { getClientLogger, reportClientError } from '@/lib/logger'
+import { t } from '@/lib/translate'
 
 function AdminNotFound() {
   const navigate = useNavigate();
@@ -26,10 +27,9 @@ function AdminNotFound() {
     <div className="min-h-screen bg-background flex items-center justify-center p-8">
       <div className="text-center space-y-4 max-w-sm">
         <AlertTriangle className="w-10 h-10 mx-auto text-muted-foreground" />
-        <h1 className="text-lg font-semibold">Page not found</h1>
+        <h1 className="text-lg font-semibold">{t('common.pageNotFound')}</h1>
         <p className="text-sm text-muted-foreground">
-          This administration page does not exist or hasn&apos;t loaded yet.
-          If you just restarted the app, the route tree may still be regenerating — try refreshing.
+          {t('admin.administrationPageDoesExistHasnt')}
         </p>
         <button
           type="button"
@@ -37,7 +37,7 @@ function AdminNotFound() {
           className="inline-flex items-center gap-2 px-3 py-1.5 rounded-md border border-input text-sm hover:bg-muted/50"
         >
           <ArrowLeft className="w-3.5 h-3.5" />
-          Back to Administration
+          {t('admin.backToAdministration')}
         </button>
       </div>
     </div>
@@ -69,12 +69,12 @@ function AssistantLauncher({ onOpen }: { onOpen: () => void }) {
     <button
       type="button"
       onClick={onOpen}
-      aria-label="Open the model assistant"
+      aria-label={t('admin.openModelAssistant')}
       data-testid="assistant-launcher"
       className="fixed bottom-6 right-6 z-40 flex items-center gap-2 rounded-full bg-primary px-4 py-3 text-primary-foreground shadow-lg transition-colors hover:bg-primary/90"
     >
       <Sparkles className="h-4 w-4" />
-      <span className="text-sm font-medium">Assistant</span>
+      <span className="text-sm font-medium">{t('admin.assistant')}</span>
     </button>
   );
 }

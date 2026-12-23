@@ -14,6 +14,7 @@
  */
 
 import { useEffect, useRef } from "react";
+import { t } from "@/lib/translate";
 import { cn } from "@/lib/utils";
 import { type Theme, THEMES, useTheme } from "./theme-provider";
 
@@ -31,10 +32,10 @@ export function ThemeToggle({ className }: { className?: string }) {
     return () => document.removeEventListener("click", onDocumentClick);
   }, []);
 
-  const active = THEMES.find((t) => t.value === theme) ?? THEMES[0]!;
+  const active = THEMES.find((option) => option.value === theme) ?? THEMES[0]!;
   // The icon shows what is on screen, not what was chosen: under `system` the
   // useful answer to "is this dark?" is the resolved one.
-  const Icon = (THEMES.find((t) => t.value === resolvedTheme) ?? active).icon;
+  const Icon = (THEMES.find((option) => option.value === resolvedTheme) ?? active).icon;
 
   const choose = (next: Theme) => {
     setTheme(next);
@@ -44,8 +45,8 @@ export function ThemeToggle({ className }: { className?: string }) {
   return (
     <details ref={box} className={cn("relative", className)}>
       <summary
-        aria-label={`Theme: ${active.label}`}
-        title={`Theme: ${active.label}`}
+        aria-label={t("theme.title", { name: active.label })}
+        title={t("theme.title", { name: active.label })}
         className="flex h-9 w-9 cursor-pointer list-none items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary [&::-webkit-details-marker]:hidden"
       >
         <Icon className="h-4 w-4" />

@@ -3,6 +3,7 @@ import * as AlertDialogPrimitive from "@radix-ui/react-alert-dialog";
 import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { t } from "@/lib/translate";
 
 const AlertDialog = AlertDialogPrimitive.Root;
 
@@ -117,8 +118,8 @@ export function ConfirmDialog({
   onOpenChange,
   title,
   description,
-  confirmText = "Continue",
-  cancelText = "Cancel",
+  confirmText = t("alertDialog.continue"),
+  cancelText = t("common.cancel"),
   variant = "destructive",
   onConfirm,
   isConfirming = false,
@@ -137,7 +138,7 @@ export function ConfirmDialog({
             className={cn(variant === "destructive" && "bg-red-600 hover:bg-red-700")}
             disabled={isConfirming}
           >
-            {isConfirming ? "Processing..." : confirmText}
+            {isConfirming ? t("alertDialog.processing") : confirmText}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
@@ -149,7 +150,7 @@ export function ConfirmDialog({
 export function DeleteConfirmDialog({
   open,
   onOpenChange,
-  title = "Delete Record",
+  title = t("common.deleteRecord"),
   description,
   itemName,
   onConfirm,
@@ -170,17 +171,19 @@ export function DeleteConfirmDialog({
           <AlertDialogTitle className="text-red-600 dark:text-red-400">{title}</AlertDialogTitle>
           <AlertDialogDescription>
             {description ||
-              `Are you sure you want to delete ${itemName || "this record"}? This action cannot be undone.`}
+              (itemName
+                ? t("common.confirmDeleteNamed", { name: itemName })
+                : t("common.confirmDelete"))}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel disabled={isConfirming}>Cancel</AlertDialogCancel>
+          <AlertDialogCancel disabled={isConfirming}>{t("common.cancel")}</AlertDialogCancel>
           <AlertDialogAction
             onClick={onConfirm}
             className="bg-red-600 hover:bg-red-700 focus:ring-red-600"
             disabled={isConfirming}
           >
-            {isConfirming ? "Deleting..." : "Delete"}
+            {isConfirming ? t("alertDialog.deleting") : t("common.delete")}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

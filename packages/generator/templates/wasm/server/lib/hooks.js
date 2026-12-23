@@ -16,6 +16,7 @@
  */
 
 import { snakeCase } from "./naming.js";
+import { say } from "./say.js";
 
 /** Handlers keyed by the verb the directive used. `field` is the bound column. */
 const BUILT_INS = {
@@ -36,15 +37,15 @@ const BUILT_INS = {
   },
   /** Refuse the write when the bound field is empty. */
   require: (record, { field, fail }) => {
-    if (field && isBlank(record[field])) fail(`${field} is required`);
+    if (field && isBlank(record[field])) fail(say("bus.fieldRequired", { field }));
     return record;
   },
   validate: (record, { field, fail }) => {
-    if (field && isBlank(record[field])) fail(`${field} is required`);
+    if (field && isBlank(record[field])) fail(say("bus.fieldRequired", { field }));
     return record;
   },
   enforce: (record, { field, fail }) => {
-    if (field && isBlank(record[field])) fail(`${field} is required`);
+    if (field && isBlank(record[field])) fail(say("bus.fieldRequired", { field }));
     return record;
   },
   /** Everything else that only needs to be seen: notifications, indexing, emits. */

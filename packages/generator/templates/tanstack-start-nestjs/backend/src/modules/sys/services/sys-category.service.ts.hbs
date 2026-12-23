@@ -9,6 +9,7 @@
  * Project: {{project.name}}
  */
 
+import { say } from '../../../common/say';
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { sql } from 'kysely';
 import { v4 as uuidv4 } from 'uuid';
@@ -18,6 +19,7 @@ import { DatabaseService } from '../../../database/database.service';
 interface DashboardEntityRow {
   sys_category_id: string | null;
   category_name: string | null;
+  category_i18n_key: string | null;
   code: string | null;
   category_description: string | null;
   category_icon: string | null;
@@ -26,6 +28,7 @@ interface DashboardEntityRow {
   sys_table_id: string | null;
   table_name: string | null;
   entity_name: string | null;
+  entity_i18n_key: string | null;
   entity_description: string | null;
   entity_icon: string | null;
   entity_type: string | null;
@@ -35,6 +38,7 @@ interface DashboardEntityRow {
 interface DashboardWindowRow {
   sys_window_id: string;
   name: string;
+  i18n_key: string | null;
   route: string | null;
   icon: string | null;
   entity_type: string | null;
@@ -112,7 +116,7 @@ export class SysCategoryService {
       .where('sys_category_id', '=', id)
       .executeTakeFirst();
 
-    if (!category) throw new NotFoundException(`Category ${id} not found`);
+    if (!category) throw new NotFoundException(say('sys.categoryNotFound', { id }));
     return category;
   }
 
@@ -250,7 +254,7 @@ export class SysCategoryService {
         SELECT lower(regexp_replace(name, '[[:space:]_-]+', '', 'g')) AS folded FROM myroles
       ),
       visible AS (
-        SELECT t.sys_table_id, t.table_name, t.name, t.description, t.icon,
+        SELECT t.sys_table_id, t.table_name, t.name, t.i18n_key, t.description, t.icon,
                t.entity_type, t.sys_category_id
           FROM sys_table t
          WHERE t.is_active
@@ -273,10 +277,10 @@ export class SysCategoryService {
                )
       ),
       grouped AS (
-        SELECT c.sys_category_id, c.name AS category_name, c.code,
+        SELECT c.sys_category_id, c.name AS category_name, c.i18n_key AS category_i18n_key, c.code,
                c.description AS category_description, c.icon AS category_icon,
                c.color, c.seq_no,
-               v.sys_table_id, v.table_name, v.name AS entity_name,
+               v.sys_table_id, v.table_name, v.name AS entity_name, v.i18n_key AS entity_i18n_key,
                v.description AS entity_description, v.icon AS entity_icon,
                v.entity_type
           FROM sys_category c
@@ -284,14 +288,14 @@ export class SysCategoryService {
          WHERE c.sys_category_id IS NULL OR c.is_active
       ),
       win AS (
-        SELECT DISTINCT w.sys_window_id, w.name, w.description AS route, w.icon,
+        SELECT DISTINCT w.sys_window_id, w.name, w.i18n_key, w.description AS route, w.icon,
                w.entity_type, bool_and(a.is_read_only) AS is_read_only
           FROM sys_access a
           JOIN sys_window w ON w.sys_window_id = a.sys_window_id
          WHERE a.sys_role_id IN (SELECT sys_role_id FROM myroles)
            AND a.is_exclude = false
            AND w.is_active
-         GROUP BY w.sys_window_id, w.name, w.description, w.icon, w.entity_type
+         GROUP BY w.sys_window_id, w.name, w.i18n_key, w.description, w.icon, w.entity_type
       )
       SELECT
         (SELECT json_agg(row_to_json(g) ORDER BY g.category_name NULLS LAST, g.entity_name)
@@ -311,6 +315,7 @@ export class SysCategoryService {
       windows: windows.map((w) => ({
         sys_window_id: w.sys_window_id,
         name: w.name,
+        i18n_key: w.i18n_key,
         route: w.route,
         icon: w.icon ?? null,
         category: w.entity_type === 'S' ? 'admin' : 'business',
@@ -340,6 +345,7 @@ export class SysCategoryService {
     const rows = await sql<{
       sys_category_id: string | null;
       category_name: string | null;
+      category_i18n_key: string | null;
       code: string | null;
       category_description: string | null;
       category_icon: string | null;
@@ -348,6 +354,7 @@ export class SysCategoryService {
       sys_table_id: string | null;
       table_name: string | null;
       entity_name: string | null;
+      entity_i18n_key: string | null;
       entity_description: string | null;
       entity_icon: string | null;
       entity_type: string | null;
@@ -356,6 +363,7 @@ export class SysCategoryService {
         SELECT t.sys_table_id,
                t.table_name,
                t.name        AS entity_name,
+               t.i18n_key    AS entity_i18n_key,
                t.description AS entity_description,
                t.icon        AS entity_icon,
                t.entity_type,
@@ -385,6 +393,7 @@ export class SysCategoryService {
       )
       SELECT c.sys_category_id,
              c.name        AS category_name,
+             c.i18n_key    AS category_i18n_key,
              c.code,
              c.description AS category_description,
              c.icon        AS category_icon,
@@ -393,6 +402,7 @@ export class SysCategoryService {
              v.sys_table_id,
              v.table_name,
              v.entity_name,
+             v.entity_i18n_key,
              v.entity_description,
              v.entity_icon,
              v.entity_type
@@ -423,6 +433,7 @@ export class SysCategoryService {
             sys_table_id: row.sys_table_id,
             table_name: row.table_name,
             name: row.entity_name,
+            i18n_key: row.entity_i18n_key,
             description: row.entity_description,
             icon: row.entity_icon,
             entity_type: row.entity_type,
@@ -442,6 +453,7 @@ export class SysCategoryService {
         {
           sys_category_id: row.sys_category_id,
           name: row.category_name,
+          i18n_key: row.category_i18n_key,
           code: row.code,
           description: row.category_description,
           icon: row.category_icon,
@@ -493,10 +505,10 @@ export class SysCategoryService {
   }
 
   async create(dto: CreateCategoryDto) {
-    if (!dto.name?.trim()) throw new BadRequestException('name is required');
+    if (!dto.name?.trim()) throw new BadRequestException(say('sys.nameIsRequired'));
 
     const code = (dto.code?.trim() || slugify(dto.name));
-    if (!code) throw new BadRequestException('code could not be derived from name');
+    if (!code) throw new BadRequestException(say('sys.codeCouldNotDerivedName'));
 
     const clash = await this.db.kysely
       .selectFrom('sys_category')
@@ -504,7 +516,7 @@ export class SysCategoryService {
       .where((eb) => eb.or([eb('name', '=', dto.name.trim()), eb('code', '=', code)]))
       .executeTakeFirst();
 
-    if (clash) throw new ConflictException(`A category with that name or code already exists`);
+    if (clash) throw new ConflictException(say('sys.categoryNameCodeAlreadyExists'));
 
     if (dto.is_default) await this.clearDefault();
 
@@ -533,7 +545,7 @@ export class SysCategoryService {
     await this.findById(id);
 
     if (dto.name !== undefined && !dto.name.trim()) {
-      throw new BadRequestException('name cannot be empty');
+      throw new BadRequestException(say('sys.nameCannotEmpty'));
     }
 
     if (dto.name || dto.code) {
@@ -549,7 +561,7 @@ export class SysCategoryService {
         })
         .executeTakeFirst();
 
-      if (clash) throw new ConflictException('A category with that name or code already exists');
+      if (clash) throw new ConflictException(say('sys.categoryNameCodeAlreadyExists'));
     }
 
     if (dto.is_default) await this.clearDefault(id);

@@ -220,9 +220,7 @@ export class TanStackStartFrontendGenerator extends BaseGenerator {
       "src/components/skeletons",
       "src/contexts",
       "src/hooks",
-      "src/i18n",
       "src/lib",
-      "src/messages",
       "src/providers",
       "src/styles",
       "src/types",
@@ -495,6 +493,10 @@ export class TanStackStartFrontendGenerator extends BaseGenerator {
     const csvContent = await this.component("src/lib/csv.ts");
     await fs.writeFile(path.join(outputDir, "src/lib/csv.ts"), csvContent);
 
+    // Admin → Translations as a spreadsheet: written, and read back.
+    const sheetContent = await this.component("src/lib/translation-sheet.ts");
+    await fs.writeFile(path.join(outputDir, "src/lib/translation-sheet.ts"), sheetContent);
+
     // How the browser logs, and how it reads what the API says went wrong. The API
     // client, the query provider and the root error component all import them, so
     // leaving them out fails the generated build.
@@ -568,14 +570,18 @@ export class TanStackStartFrontendGenerator extends BaseGenerator {
       console.warn("sys-collections template not found, skipping:", (e as Error).message);
     }
 
-    // i18n translation utilities (static files, copy directly)
+    // The labels from the i18n files, and the screens' own fixed words. Every
+    // hook that reads the dictionary imports the first (static, copied as they are).
     const i18nFiles = [
+      "src/lib/labels.tsx",
+      "src/lib/localize-dashboard.ts",
       "src/lib/translations.tsx",
-      "src/lib/i18n-fields.ts",
-      "src/i18n/config.ts",
-      "src/messages/en.json",
-      "src/messages/de.json",
+      "src/lib/translate.ts",
+      "src/i18n/ui.en.json",
+      "src/components/layout/language-picker.tsx",
     ];
+    await fs.mkdir(path.join(outputDir, "src/i18n"), { recursive: true });
+    await fs.mkdir(path.join(outputDir, "src/components/layout"), { recursive: true });
 
     for (const file of i18nFiles) {
       try {
@@ -1199,6 +1205,14 @@ export class TanStackStartFrontendGenerator extends BaseGenerator {
       console.warn("Admin rules page template not found");
     }
 
+    // Every text of the application beside its translation
+    try {
+      const translationsContent = await this.component("src/routes/admin/translations.tsx");
+      await fs.writeFile(path.join(adminDir, "translations.tsx"), translationsContent);
+    } catch (_e) {
+      console.warn("Admin translations page template not found");
+    }
+
     // Entity categories - the grouping the dashboard renders by
     try {
       const categoriesContent = await this.component("src/routes/admin/categories.tsx");
@@ -1460,7 +1474,6 @@ export class TanStackStartFrontendGenerator extends BaseGenerator {
     } catch (_e) {
       console.warn("Custom tsconfig template not found, keeping TanStack Start default");
     }
-
 
     // Generate environment configuration for TanStack Start.
     //

@@ -4,7 +4,8 @@ import { ArrowRight, FileText, Home, Plus } from "lucide-react";
 import { useMemo } from "react";
 import { Button } from "@/components/ui/button";
 import { apiClient } from "@/lib/api-client";
-import { slugifyWindowName, useDictionaryTabs } from "@/hooks/use-dictionary-windows";
+import { useDictionaryTabs } from "@/hooks/use-dictionary-windows";
+import { t } from "@/lib/translate";
 
 export const Route = createFileRoute("/admin/reports")({
   component: ReportsRoute,
@@ -61,23 +62,23 @@ function ReportsListPage() {
               className="flex items-center gap-1 hover:text-primary transition-colors"
             >
               <Home className="h-3.5 w-3.5" />
-              Dashboard
+              {t("common.dashboard")}
             </Link>
             <span>/</span>
             <Link to="/admin" className="hover:text-primary transition-colors">
-              Admin
+              {t("common.admin")}
             </Link>
             <span>/</span>
-            <span className="text-foreground">Report Designs</span>
+            <span className="text-foreground">{t("reports.reportDesigns")}</span>
           </div>
           <div className="flex items-start justify-between">
             <div>
               <h1 className="text-4xl font-bold tracking-tight text-foreground font-display flex items-center gap-3">
                 <FileText className="h-8 w-8 text-primary" />
-                Report Designs
+                {t("reports.reportDesigns")}
               </h1>
               <p className="text-muted-foreground mt-2 max-w-xl">
-                Design document reports for each entity. Once designed, users see a Print button when viewing records.
+                {t("reports.designDocumentReportsEachEntity")}
               </p>
             </div>
           </div>
@@ -85,7 +86,7 @@ function ReportsListPage() {
 
         <div className="flex-1 overflow-auto px-8 py-8">
           {tables.length === 0 ? (
-            <p className="text-muted-foreground">No windows found.</p>
+            <p className="text-muted-foreground">{t("reports.noWindowsFound")}</p>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
               {tables.map((table) => {
@@ -93,19 +94,19 @@ function ReportsListPage() {
                 return (
                   <Link
                     key={table.tabId}
-                    to={`/admin/reports/${slugifyWindowName(table.label)}` as never}
+                    to={`/admin/reports/${table.slug}` as never}
                     className="group relative rounded-xl border border-border bg-card p-6 hover:border-primary/50 hover:shadow-md transition-all"
                   >
                     <div className="flex items-start justify-between mb-3">
                       <FileText className="h-6 w-6 text-muted-foreground group-hover:text-primary transition-colors" />
                       {design ? (
                         <span className="text-xs bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200/60 dark:border-emerald-800 rounded-full px-2 py-0.5 font-medium">
-                          Designed
+                          {t("reports.designed")}
                         </span>
                       ) : (
                         <span className="text-xs bg-muted text-muted-foreground border border-border rounded-full px-2 py-0.5 flex items-center gap-1">
                           <Plus className="h-3 w-3" />
-                          New
+                          {t("common.new2")}
                         </span>
                       )}
                     </div>
@@ -117,11 +118,11 @@ function ReportsListPage() {
                     )}
                     {design && (
                       <p className="text-xs text-muted-foreground mt-2">
-                        Last updated: {new Date(design.updated_at).toLocaleDateString()}
+                        {t("reports.lastUpdated", { updatedAt: new Date(design.updated_at).toLocaleDateString() })}
                       </p>
                     )}
                     <div className="mt-4 flex items-center gap-1 text-sm font-medium text-primary opacity-0 group-hover:opacity-100 transition-opacity">
-                      {design ? "Edit Design" : "Create Design"}
+                      {design ? t("reports.editDesign") : t("reports.createDesign")}
                       <ArrowRight className="h-4 w-4" />
                     </div>
                   </Link>

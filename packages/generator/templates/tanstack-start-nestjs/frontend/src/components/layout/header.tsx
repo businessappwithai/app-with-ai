@@ -15,8 +15,10 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { NotificationBell } from "@/components/notifications/notification-bell";
+import { LanguagePicker } from "@/components/layout/language-picker";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { useAuth } from "@/contexts/auth-context";
+import { t } from "@/lib/translate";
 
 interface HeaderProps {
   className?: string;
@@ -53,7 +55,7 @@ export function Header({ className, onOpenNavigation, isNavigationOpen }: Header
           size="icon"
           className="h-9 w-9 md:hidden"
           onClick={onOpenNavigation}
-          aria-label="Open the navigation"
+          aria-label={t("header.openTheNavigation")}
           aria-expanded={isNavigationOpen ?? false}
           aria-haspopup="dialog"
         >
@@ -83,6 +85,8 @@ export function Header({ className, onOpenNavigation, isNavigationOpen }: Header
             something to read and then that there was not. */}
         <NotificationBell />
 
+        <LanguagePicker />
+
         {/* Light / dark / system. The class lands on <html>, so this one
             control changes every screen rather than this header. */}
         <ThemeToggle />
@@ -110,7 +114,7 @@ export function Header({ className, onOpenNavigation, isNavigationOpen }: Header
             <DropdownMenuSeparator />
             <DropdownMenuItem onClick={handleLogout}>
               <LogOut className="mr-2 h-4 w-4" />
-              <span>Log out</span>
+              <span>{t("header.logOut")}</span>
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>

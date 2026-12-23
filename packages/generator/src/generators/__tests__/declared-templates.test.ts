@@ -71,6 +71,10 @@ const TEMPLATE_ROOTS = [
  * template, `templates/common/field-logic.ts`, itself held byte-identical to
  * `common/language/field-logic.ts` by `field-logic.test.ts`. One source, two outputs.
  *
+ * `src/common/i18n-catalogue.ts` and `src/common/i18n-store.ts` likewise: they are written
+ * from `templates/common/`, the first held byte-identical to `src/i18n/catalogue.ts` by
+ * `labels-from-catalogue.test.ts`.
+ *
  * An addition here needs a reason written beside it. That is the point of the
  * allowlist being short: a new entry is a review conversation, not a habit.
  */
@@ -78,6 +82,10 @@ const OUTPUT_ONLY_PATHS = new Set([
   "src/common/logging/log-spec.json",
   "src/common/state-fields.ts",
   "src/common/field-logic.ts",
+  "src/common/i18n-catalogue.ts",
+  "src/common/i18n-store.ts",
+  // The API's words: `backend/src/common/api.en.json` and the error catalogue's own, as one module.
+  "src/common/api-en.ts",
   "src/lib/field-logic.ts",
   // `templates/common/field-values.ts`, copied the same way: Default Value and
   // Obscure Type for the bus service and for the form and grid.

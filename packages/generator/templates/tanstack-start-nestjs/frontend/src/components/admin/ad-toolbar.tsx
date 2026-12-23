@@ -25,6 +25,7 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
+import { t } from "@/lib/translate";
 
 interface ADToolbarProps {
   onNew?: () => void;
@@ -87,7 +88,7 @@ export function ADToolbar({
               className="h-9 gap-2 px-3 text-sm font-medium"
             >
               <SlidersHorizontal className="h-4 w-4" />
-              <span className="sr-only sm:not-sr-only">Search</span>
+              <span className="sr-only sm:not-sr-only">{t("toolbar.search")}</span>
               {advancedFilterCount > 0 && (
                 <Badge variant="default" className="h-4 px-1 text-[10px] min-w-[16px]">
                   {advancedFilterCount}
@@ -95,7 +96,7 @@ export function ADToolbar({
               )}
             </Button>
           </TooltipTrigger>
-          <TooltipContent>Advanced Search</TooltipContent>
+          <TooltipContent>{t("toolbar.advancedSearch")}</TooltipContent>
         </Tooltip>
 
         {canCreate && (
@@ -108,10 +109,10 @@ export function ADToolbar({
                 className="h-9 gap-2 px-3 text-sm font-medium hover:bg-primary/10 hover:text-primary hover:border-primary/30"
               >
                 <Plus className="h-4 w-4" />
-                <span className="sr-only sm:not-sr-only">New</span>
+                <span className="sr-only sm:not-sr-only">{t("common.new2")}</span>
               </Button>
             </TooltipTrigger>
-            <TooltipContent>New Record</TooltipContent>
+            <TooltipContent>{t("common.newRecord")}</TooltipContent>
           </Tooltip>
         )}
 
@@ -125,10 +126,10 @@ export function ADToolbar({
                 className="h-9 gap-2 px-3 text-sm font-medium"
               >
                 <Copy className="h-4 w-4" />
-                <span className="sr-only sm:not-sr-only">Copy</span>
+                <span className="sr-only sm:not-sr-only">{t("toolbar.copy")}</span>
               </Button>
             </TooltipTrigger>
-            <TooltipContent>Copy Record</TooltipContent>
+            <TooltipContent>{t("toolbar.copyRecord")}</TooltipContent>
           </Tooltip>
         )}
 
@@ -145,11 +146,11 @@ export function ADToolbar({
                 className="h-9 gap-2 px-4 text-sm font-semibold bg-teal-700 hover:bg-teal-800 text-white shadow-sm"
               >
                 <Pencil className="h-4 w-4" />
-                Edit
+                {t("common.edit")}
               </Button>
             </TooltipTrigger>
             <TooltipContent>
-              {canEdit ? "Edit Record" : "You do not have permission to edit, or this record is locked."}
+              {canEdit ? t("toolbar.editRecord") : t("toolbar.doPermissionEditRecordLocked")}
             </TooltipContent>
           </Tooltip>
         )}
@@ -165,10 +166,10 @@ export function ADToolbar({
                   className="h-9 gap-2 px-4 text-sm font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm disabled:opacity-50"
                 >
                   <Save className="h-4 w-4" />
-                  {isSaving ? "Saving…" : "Save Changes"}
+                  {isSaving ? t("common.saving") : t("common.saveChanges")}
                 </Button>
               </TooltipTrigger>
-              <TooltipContent>Save Changes</TooltipContent>
+              <TooltipContent>{t("common.saveChanges")}</TooltipContent>
             </Tooltip>
 
             <Tooltip>
@@ -179,10 +180,10 @@ export function ADToolbar({
                   className="h-9 gap-2 px-4 text-sm font-semibold bg-amber-500 hover:bg-amber-600 text-white shadow-sm"
                 >
                   <X className="h-4 w-4" />
-                  Cancel
+                  {t("common.cancel")}
                 </Button>
               </TooltipTrigger>
-              <TooltipContent>Cancel Editing</TooltipContent>
+              <TooltipContent>{t("toolbar.cancelEditing")}</TooltipContent>
             </Tooltip>
 
             {canDelete && (
@@ -196,26 +197,26 @@ export function ADToolbar({
                         className="h-9 gap-2 px-4 text-sm font-semibold bg-red-600 hover:bg-red-700 text-white shadow-sm disabled:opacity-50"
                       >
                         <Trash2 className="h-4 w-4" />
-                        {isDeleting ? "Deleting…" : "Delete"}
+                        {isDeleting ? t("common.deleting") : t("common.delete")}
                       </Button>
                     </AlertDialogTrigger>
                   </TooltipTrigger>
-                  <TooltipContent>Delete Record</TooltipContent>
+                  <TooltipContent>{t("common.deleteRecord")}</TooltipContent>
                 </Tooltip>
                 <AlertDialogContent>
                   <AlertDialogHeader>
-                    <AlertDialogTitle>Delete this record?</AlertDialogTitle>
+                    <AlertDialogTitle>{t("toolbar.deleteThisRecord")}</AlertDialogTitle>
                     <AlertDialogDescription>
-                      This action cannot be undone. The record will be permanently deleted.
+                      {t("toolbar.actionCannotUndoneRecordWill")}
                     </AlertDialogDescription>
                   </AlertDialogHeader>
                   <AlertDialogFooter>
-                    <AlertDialogCancel>Cancel</AlertDialogCancel>
+                    <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
                     <AlertDialogAction
                       onClick={onDelete}
                       className="bg-red-600 hover:bg-red-700 text-white"
                     >
-                      Delete
+                      {t("common.delete")}
                     </AlertDialogAction>
                   </AlertDialogFooter>
                 </AlertDialogContent>
@@ -232,10 +233,10 @@ export function ADToolbar({
                     className="h-9 gap-2 px-3 text-sm font-medium"
                   >
                     <RotateCcw className="h-4 w-4" />
-                    <span className="sr-only sm:not-sr-only">Undo</span>
+                    <span className="sr-only sm:not-sr-only">{t("toolbar.undo")}</span>
                   </Button>
                 </TooltipTrigger>
-                <TooltipContent>Undo Changes</TooltipContent>
+                <TooltipContent>{t("toolbar.undoChanges")}</TooltipContent>
               </Tooltip>
             )}
           </>
@@ -252,10 +253,10 @@ export function ADToolbar({
                 className="h-9 gap-2 px-4 text-sm font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm disabled:opacity-50"
               >
                 <Save className="h-4 w-4" />
-                {isSaving ? "Saving…" : "Save"}
+                {isSaving ? t("common.saving") : t("common.save")}
               </Button>
             </TooltipTrigger>
-            <TooltipContent>Save</TooltipContent>
+            <TooltipContent>{t("common.save")}</TooltipContent>
           </Tooltip>
         )}
 
@@ -270,10 +271,10 @@ export function ADToolbar({
                   className="h-9 gap-2 px-3 text-sm font-medium text-violet-700 dark:text-violet-300 border-violet-300 dark:border-violet-800 hover:bg-violet-50 dark:hover:bg-violet-950/40 hover:border-violet-400"
                 >
                   <Printer className="h-4 w-4" />
-                  <span className="sr-only sm:not-sr-only">Print</span>
+                  <span className="sr-only sm:not-sr-only">{t("toolbar.print")}</span>
                 </Button>
               </TooltipTrigger>
-              <TooltipContent>Print Report</TooltipContent>
+              <TooltipContent>{t("common.printReport")}</TooltipContent>
             </Tooltip>
           )}
           <Tooltip>
@@ -282,13 +283,13 @@ export function ADToolbar({
                 variant="ghost"
                 size="sm"
                 onClick={onRefresh}
-                aria-label="Refresh"
+                aria-label={t("common.refresh")}
                 className="h-9 w-9 p-0 hover:bg-primary/10 hover:text-primary"
               >
                 <RefreshCw className="h-4 w-4" />
               </Button>
             </TooltipTrigger>
-            <TooltipContent>Refresh</TooltipContent>
+            <TooltipContent>{t("common.refresh")}</TooltipContent>
           </Tooltip>
           {/* No theme control here any more. It was in this toolbar because the
               four AD shells were the only chrome an entity screen had, and it

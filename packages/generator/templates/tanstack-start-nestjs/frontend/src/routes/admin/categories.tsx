@@ -25,7 +25,9 @@ import { ADBreadcrumb } from '@/components/admin/ad-breadcrumb';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { apiClient } from '@/lib/api-client';
+import { useLabels } from '@/lib/labels';
 import { Icon } from '@/components/ui/icon';
+import { t } from '@/lib/translate';
 
 export const Route = createFileRoute('/admin/categories')({
   component: CategoriesPage,
@@ -47,6 +49,7 @@ interface TableRow {
   sys_table_id: string;
   table_name: string;
   name: string;
+  i18n_key?: string | null;
   description?: string | null;
   sys_category_id?: string | null;
 }
@@ -107,6 +110,7 @@ function CategoriesPage() {
       apiClient.get<{ data: Category[] }>('/sys/categories', { includeInactive: 'true' }),
   });
 
+  const labels = useLabels();
   const tablesQuery = useQuery({
     queryKey: ['admin', 'categories', 'tables'],
     queryFn: () => apiClient.get<{ data: TableRow[] }>('/sys/tables', { limit: 500 }),
@@ -122,8 +126,9 @@ function CategoriesPage() {
     () =>
       (tablesQuery.data?.data ?? [])
         .filter((t) => t.table_name?.startsWith('bus_'))
+        .map((t) => ({ ...t, name: labels.name(t.i18n_key, t.table_name) }))
         .sort((a, b) => a.name.localeCompare(b.name)),
-    [tablesQuery.data],
+    [tablesQuery.data, labels],
   );
 
   const invalidate = () => {
@@ -152,7 +157,7 @@ function CategoriesPage() {
       closeForm();
     },
     onError: (error: any) => {
-      setFormError(error?.message ?? 'Could not save the category');
+      setFormError(error?.message ?? t('categories.couldSaveCategory'));
     },
   });
 
@@ -215,7 +220,7 @@ function CategoriesPage() {
   function submit(event: React.FormEvent) {
     event.preventDefault();
     if (!form.name.trim()) {
-      setFormError('Name is required');
+      setFormError(t('common.nameIsRequired'));
       return;
     }
     saveMutation.mutate({ ...form, id: editing?.sys_category_id });
@@ -233,16 +238,15 @@ function CategoriesPage() {
           <div className="flex items-center gap-3">
             <Tags className="w-6 h-6 text-primary" />
             <div>
-              <h1 className="text-2xl font-semibold">Entity Categories</h1>
+              <h1 className="text-2xl font-semibold">{t('categories.entityCategories')}</h1>
               <p className="text-sm text-muted-foreground mt-1">
-                Group business entities into sections. The dashboard renders one block per
-                category, ordered by name.
+                {t('categories.groupBusinessEntitiesIntoSections')}
               </p>
             </div>
           </div>
           <Button onClick={openCreate} data-testid="new-category">
             <Plus className="w-4 h-4 mr-2" />
-            New Category
+            {t('categories.newCategory')}
           </Button>
         </div>
 
@@ -250,8 +254,8 @@ function CategoriesPage() {
         {showForm && (
           <Card data-testid="category-form">
             <CardHeader className="flex flex-row items-center justify-between">
-              <CardTitle>{editing ? `Edit “${editing.name}”` : 'New Category'}</CardTitle>
-              <Button variant="ghost" size="sm" onClick={closeForm} aria-label="Close">
+              <CardTitle>{editing ? t('categories.edit', { name: editing.name }) : t('categories.newCategory')}</CardTitle>
+              <Button variant="ghost" size="sm" onClick={closeForm} aria-label={t('common.close')}>
                 <X className="w-4 h-4" />
               </Button>
             </CardHeader>
@@ -259,7 +263,7 @@ function CategoriesPage() {
               <form onSubmit={submit} className="grid gap-4 md:grid-cols-2">
                 <label className="flex flex-col gap-1.5">
                   <span className="text-sm font-medium">
-                    Name <span className="text-destructive">*</span>
+                    {t('common.name')} <span className="text-destructive">*</span>
                   </span>
                   <input
                     name="name"
@@ -267,15 +271,15 @@ function CategoriesPage() {
                     value={form.name}
                     onChange={(e) => setForm({ ...form, name: e.target.value })}
                     className="swiss-input h-9 px-3 text-sm"
-                    placeholder="Compound Management"
+                    placeholder={t('categories.compoundManagement')}
                   />
                   <span className="text-xs text-muted-foreground">
-                    Shown as the group heading on the dashboard, and its sort key.
+                    {t('categories.shownGroupHeadingDashboardSort')}
                   </span>
                 </label>
 
                 <label className="flex flex-col gap-1.5">
-                  <span className="text-sm font-medium">Code</span>
+                  <span className="text-sm font-medium">{t('categories.code')}</span>
                   <input
                     name="code"
                     value={form.code}
@@ -287,24 +291,24 @@ function CategoriesPage() {
                     placeholder="compound-management"
                   />
                   <span className="text-xs text-muted-foreground">
-                    Stable identifier. Derived from the name when left blank.
+                    {t('categories.stableIdentifierDerivedNameWhen')}
                   </span>
                 </label>
 
                 <label className="flex flex-col gap-1.5 md:col-span-2">
-                  <span className="text-sm font-medium">Description</span>
+                  <span className="text-sm font-medium">{t('common.description')}</span>
                   <textarea
                     name="description"
                     rows={2}
                     value={form.description}
                     onChange={(e) => setForm({ ...form, description: e.target.value })}
                     className="swiss-input px-3 py-2 text-sm"
-                    placeholder="Registration and structural data for compounds"
+                    placeholder={t('categories.registrationStructuralDataCompounds')}
                   />
                 </label>
 
                 <label className="flex flex-col gap-1.5">
-                  <span className="text-sm font-medium">Icon</span>
+                  <span className="text-sm font-medium">{t('categories.icon')}</span>
                   <input
                     name="icon"
                     value={form.icon}
@@ -313,12 +317,12 @@ function CategoriesPage() {
                     placeholder="FlaskConical"
                   />
                   <span className="text-xs text-muted-foreground">
-                    Any lucide-react icon name.
+                    {t('categories.anyLucideReactIconName')}
                   </span>
                 </label>
 
                 <label className="flex flex-col gap-1.5">
-                  <span className="text-sm font-medium">Colour</span>
+                  <span className="text-sm font-medium">{t('categories.colour')}</span>
                   <div className="flex items-center gap-2">
                     <input
                       name="color"
@@ -338,7 +342,7 @@ function CategoriesPage() {
                 </label>
 
                 <label className="flex flex-col gap-1.5">
-                  <span className="text-sm font-medium">Sequence</span>
+                  <span className="text-sm font-medium">{t('categories.sequence')}</span>
                   <input
                     name="seq_no"
                     type="number"
@@ -347,7 +351,7 @@ function CategoriesPage() {
                     className="swiss-input h-9 px-3 text-sm"
                   />
                   <span className="text-xs text-muted-foreground">
-                    Ordering hint for admin listings.
+                    {t('categories.orderingHintAdminListings')}
                   </span>
                 </label>
 
@@ -358,7 +362,7 @@ function CategoriesPage() {
                       checked={form.is_default}
                       onChange={(e) => setForm({ ...form, is_default: e.target.checked })}
                     />
-                    Default category for uncategorised entities
+                    {t('categories.defaultCategoryUncategorisedEntities')}
                   </label>
                   <label className="flex items-center gap-2 text-sm">
                     <input
@@ -366,7 +370,7 @@ function CategoriesPage() {
                       checked={form.is_active}
                       onChange={(e) => setForm({ ...form, is_active: e.target.checked })}
                     />
-                    Active
+                    {t('common.active')}
                   </label>
                 </div>
 
@@ -384,10 +388,10 @@ function CategoriesPage() {
                     ) : (
                       <Check className="w-4 h-4 mr-2" />
                     )}
-                    {editing ? 'Save changes' : 'Create category'}
+                    {editing ? t('categories.saveChanges') : t('categories.createCategory')}
                   </Button>
                   <Button type="button" variant="outline" onClick={closeForm}>
-                    Cancel
+                    {t('common.cancel')}
                   </Button>
                 </div>
               </form>
@@ -399,22 +403,22 @@ function CategoriesPage() {
         {isLoading ? (
           <div className="flex items-center gap-2 text-muted-foreground p-8">
             <Loader2 className="w-4 h-4 animate-spin" />
-            Loading categories…
+            {t('categories.loadingCategories')}
           </div>
         ) : (
           <Card>
             <CardHeader>
-              <CardTitle>Categories ({categories.length})</CardTitle>
+              <CardTitle>{t('categories.categories', { count: categories.length })}</CardTitle>
             </CardHeader>
             <CardContent className="p-0">
               <table className="w-full text-sm" data-testid="categories-table">
                 <thead className="border-b border-border">
                   <tr className="text-left text-muted-foreground">
-                    <th className="px-4 py-2 font-medium">Name</th>
-                    <th className="px-4 py-2 font-medium">Code</th>
-                    <th className="px-4 py-2 font-medium">Description</th>
-                    <th className="px-4 py-2 font-medium">Entities</th>
-                    <th className="px-4 py-2 font-medium w-24">Actions</th>
+                    <th className="px-4 py-2 font-medium">{t('common.name')}</th>
+                    <th className="px-4 py-2 font-medium">{t('categories.code')}</th>
+                    <th className="px-4 py-2 font-medium">{t('common.description')}</th>
+                    <th className="px-4 py-2 font-medium">{t('common.entities')}</th>
+                    <th className="px-4 py-2 font-medium w-24">{t('common.actions')}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -435,10 +439,10 @@ function CategoriesPage() {
                             )}
                             <span className="font-medium">{category.name}</span>
                             {category.is_default && (
-                              <Star className="w-3.5 h-3.5 text-amber-500" aria-label="Default" />
+                              <Star className="w-3.5 h-3.5 text-amber-500" aria-label={t('categories.default')} />
                             )}
                             {!category.is_active && (
-                              <span className="text-xs text-muted-foreground">(inactive)</span>
+                              <span className="text-xs text-muted-foreground">{t('categories.inactive')}</span>
                             )}
                           </div>
                         </td>
@@ -455,7 +459,7 @@ function CategoriesPage() {
                               variant="ghost"
                               size="sm"
                               onClick={() => openEdit(category)}
-                              aria-label={`Edit ${category.name}`}
+                              aria-label={t('categories.edit2', { name: category.name })}
                             >
                               <Pencil className="w-3.5 h-3.5" />
                             </Button>
@@ -463,7 +467,7 @@ function CategoriesPage() {
                               variant="ghost"
                               size="sm"
                               onClick={() => deleteMutation.mutate(category.sys_category_id)}
-                              aria-label={`Delete ${category.name}`}
+                              aria-label={t('categories.delete', { name: category.name })}
                             >
                               <Trash2 className="w-3.5 h-3.5 text-destructive" />
                             </Button>
@@ -475,7 +479,7 @@ function CategoriesPage() {
                   {categories.length === 0 && (
                     <tr>
                       <td colSpan={5} className="px-4 py-8 text-center text-muted-foreground">
-                        No categories yet — create one to group your entities.
+                        {t('categories.noCategoriesYetCreateOne')}
                       </td>
                     </tr>
                   )}
@@ -489,15 +493,15 @@ function CategoriesPage() {
         {!isLoading && (
           <Card>
             <CardHeader>
-              <CardTitle>Entity Assignment ({businessTables.length})</CardTitle>
+              <CardTitle>{t('categories.entityAssignment', { count: businessTables.length })}</CardTitle>
             </CardHeader>
             <CardContent className="p-0">
               <table className="w-full text-sm" data-testid="assignment-table">
                 <thead className="border-b border-border">
                   <tr className="text-left text-muted-foreground">
-                    <th className="px-4 py-2 font-medium">Entity</th>
-                    <th className="px-4 py-2 font-medium">Table</th>
-                    <th className="px-4 py-2 font-medium w-72">Category</th>
+                    <th className="px-4 py-2 font-medium">{t('common.entity')}</th>
+                    <th className="px-4 py-2 font-medium">{t('common.table')}</th>
+                    <th className="px-4 py-2 font-medium w-72">{t('categories.category')}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -521,9 +525,9 @@ function CategoriesPage() {
                               categoryId: e.target.value,
                             })
                           }
-                          aria-label={`Category for ${table.name}`}
+                          aria-label={t('categories.categoryFor', { name: table.name })}
                         >
-                          <option value="">— Uncategorized —</option>
+                          <option value="">{t('categories.uncategorized')}</option>
                           {categories
                             .filter((c) => c.is_active)
                             .map((c) => (

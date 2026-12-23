@@ -16,6 +16,7 @@
  * Generated from templates in tanstack-start-nestjs/backend/
  */
 
+import { parseMessages, serializeMessages } from "../../i18n/catalogue";
 import * as fs from "node:fs/promises";
 import * as path from "node:path";
 import {
@@ -28,7 +29,11 @@ import {
 } from "@appwithai/core/types";
 import { type CompiledHook, HOOK_CONTRACTS, hooksByEntity } from "../../hooks";
 import { type CompiledTrigger, triggersByEntity } from "../../triggers";
-import { generatedErrorCatalogue, generatedLogSpec } from "../../logging/generated-spec";
+import {
+  generatedErrorCatalogue,
+  generatedErrorMessages,
+  generatedLogSpec,
+} from "../../logging/generated-spec";
 import type { EntityCategory } from "../../parsers/category.parser";
 import { type CompiledRbac, hasRbacRules, rbacRoleNames } from "../../rbac";
 import { deriveAccess } from "../../rbac/roles";
@@ -342,6 +347,9 @@ export class NestJsBackendGenerator extends BaseGenerator {
     // Generate model-sync module (static files)
     await this.generateModelSyncModule(outputDir);
 
+    // The labels on screen: i18n/<language>/dictionary.json (static files)
+    await this.generateI18nModule(outputDir);
+
     // Generate the model-context module — retrieval over the app's own model
     await this.generateModelContextModule(outputDir, context);
 
@@ -427,6 +435,7 @@ export class NestJsBackendGenerator extends BaseGenerator {
       "src/modules/workflow",
       "src/modules/workflow-definitions",
       "src/modules/model-sync",
+      "src/modules/i18n",
       "src/modules/triggers/handlers",
       "src/trigger",
       "src/migrations",
@@ -1903,6 +1912,12 @@ export async function executeCustomValidateHooks(
         template: "src/migrations/029_window_mobile.ts.hbs",
         required: true,
       },
+      // Each label's key in i18n/<language>/dictionary.json, which the screens read.
+      {
+        slug: "i18n_keys",
+        template: "src/migrations/030_i18n_keys.ts.hbs",
+        required: true,
+      },
     ];
 
     // Drop previously generated scaffold migrations under *any* prefix. This
@@ -3182,6 +3197,48 @@ export async function seed(db: Kysely<any>): Promise<void> {
         console.warn(`Model-sync file not found, skipping: ${file} — ${(e as Error).message}`);
       }
     }
+  }
+
+  /**
+   * The module that writes the default labels file from the Application
+   * Dictionary and serves every language's, with the two src/common files it and
+   * the seeds read, and the two seeds that keep a renamed label across a restart.
+   */
+  private async generateI18nModule(outputDir: string): Promise<void> {
+    const backend = resolveTemplateDir("tanstack-start-nestjs/backend");
+    const common = path.join(backend, "../../common");
+    const files: Array<[string, string]> = [
+      ...[
+        "i18n.module.ts",
+        "i18n.controller.ts",
+        "i18n.interceptor.ts",
+        "i18n-catalogue.service.ts",
+      ].map((file): [string, string] => [
+        path.join(backend, "src/modules/i18n", file),
+        `src/modules/i18n/${file}`,
+      ]),
+      [path.join(common, "i18n-catalogue.ts"), "src/common/i18n-catalogue.ts"],
+      [path.join(common, "i18n-store.ts"), "src/common/i18n-store.ts"],
+      // Before the seeds that empty the dictionary, and after every one of them.
+      [path.join(common, "seeds/i18n-remember.ts"), "seeds/00b_i18n_remember.ts"],
+      [path.join(common, "seeds/i18n-labels.ts"), "seeds/99_i18n_labels.ts"],
+    ];
+    for (const file of ["say.ts", "languages.ts"]) {
+      files.push([path.join(backend, "src/common", file), `src/common/${file}`]);
+    }
+    for (const [from, to] of files) await fs.copyFile(from, path.join(outputDir, to));
+
+    // The API's messages, with the error catalogue's own. A module and not a JSON file: the same
+    // import then works under Bun, compiled by Nest and under Node.
+    const own = parseMessages(
+      await fs.readFile(path.join(backend, "src/common/api.en.json"), "utf-8")
+    );
+    const messages = serializeMessages({ ...own, ...generatedErrorMessages() });
+    await fs.writeFile(
+      path.join(outputDir, "src/common/api-en.ts"),
+      "/** The API's messages in English, as this application was generated. i18n/en/api.json is written from it. */\n" +
+        `export const english = ${messages.trimEnd()};\n`
+    );
   }
 
   /**

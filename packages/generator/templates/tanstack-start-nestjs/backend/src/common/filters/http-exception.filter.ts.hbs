@@ -16,6 +16,7 @@ import { ExceptionFilter, Catch, ArgumentsHost } from '@nestjs/common';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 
 import { classify } from '../errors/classify';
+import { sayKey } from '../say';
 
 export interface ErrorResponse {
   statusCode: number;
@@ -52,7 +53,10 @@ export class HttpExceptionFilter implements ExceptionFilter {
 
     const errorResponse: ErrorResponse = {
       statusCode: classified.status,
-      message: classified.message,
+      // In the caller's language, when it is the application's own sentence.
+      message:
+        (classified.phrase && sayKey(classified.phrase.key, classified.phrase.values)) ??
+        classified.message,
       error: classified.error,
       timestamp: new Date().toISOString(),
       path: request.url,

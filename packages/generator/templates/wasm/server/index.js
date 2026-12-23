@@ -14,7 +14,9 @@
  */
 
 import { Router } from "./lib/router.js";
-import { errorResponse, json, notFound } from "./lib/http.js";
+import { errorResponse, inWordsOf, json, notFound } from "./lib/http.js";
+import { say } from "./lib/say.js";
+import { speakerFor } from "./lib/catalogue.js";
 import { Database } from "./lib/db.js";
 import { resolveSession } from "./lib/auth.js";
 import { resolveReportSession } from "./lib/report-auth.js";
@@ -25,6 +27,7 @@ import { busRoutes } from "./modules/bus.routes.js";
 import { rulesRoutes } from "./modules/rules.routes.js";
 import { workflowRoutes } from "./modules/workflow.routes.js";
 import { auditRoutes } from "./modules/audit.routes.js";
+import { i18nRoutes } from "./modules/i18n.routes.js";
 import { modelRoutes } from "./modules/model.routes.js";
 import { reportsRoutes } from "./modules/reports.routes.js";
 import { reportAuthRoutes } from "./modules/report-auth.routes.js";
@@ -86,6 +89,7 @@ export async function createServer(options) {
   api.mount("/audit", auditRoutes());
   api.mount("/reports", reportsRoutes(model));
   api.mount("/model", modelRoutes(model, readAsset));
+  api.mount("/i18n", i18nRoutes(model));
 
   /*
    * The reporting application, mounted beside the one it reports on.
@@ -144,7 +148,11 @@ export async function createServer(options) {
         body: ["GET", "HEAD"].includes(request.method) ? undefined : await request.arrayBuffer(),
       }
     );
-    return api.handle(rewritten, await context(request));
+    const response = await api.handle(rewritten, await context(request));
+    if (response.status < 400) return response;
+    // Refusals are said in the language the request asks for; English costs nothing.
+    const speaker = await speakerFor(db, request.headers.get("accept-language")).catch(() => null);
+    return inWordsOf(speaker, response);
   }
 
   /**
@@ -195,7 +203,7 @@ export async function createServer(options) {
 
       const asset = await handleStatic(pathname);
       if (asset) return asset;
-      return errorResponse(notFound(`Nothing at ${pathname}`));
+      return errorResponse(notFound(say("http.nothingAt", { path: pathname })));
     } catch (error) {
       return errorResponse(error, request.method);
     }

@@ -260,7 +260,7 @@ function pack(machine: string): void {
   const kept: Record<Part, string[]> = {
     app: [
       ...(windows ? ["windows.ts"] : ["start.sh", "stop.sh"]),
-      ".env", ".env.example", "password_list.txt", "model", "definition",
+      ".env", ".env.example", "password_list.txt", "model", "definition", "i18n",
       "backend/.env", "backend/.env.example", "backend/src/migrations", "backend/seeds",
       "backend/src/common/logging/log-spec.json", "backend/src/modules/rules/jdm", "frontend/.output/public",
     ],

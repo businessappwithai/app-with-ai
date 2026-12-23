@@ -29,6 +29,8 @@
  * Project: {{project.name}}
  */
 
+import { labelOf, say } from '../../common/say';
+import { reopenKey, stateKey } from '../../common/i18n-catalogue';
 import {
   ConflictException,
   ForbiddenException,
@@ -113,8 +115,14 @@ export class TransitionService {
   private lifecycle(entity: string): { tableName: string; lifecycle: Lifecycle } {
     const tableName = this.busService.getTableName(entity);
     const lifecycle = lifecycleOf(tableName);
-    if (!lifecycle) throw new NotFoundException(`"${entity}" is not a business entity.`);
+    if (!lifecycle) throw new NotFoundException(say('bus.notBusinessEntity', { entity }));
     return { tableName, lifecycle };
+  }
+
+  /** What the button says: the status it leads to, or Reopen, in the caller's language. */
+  private labelOfMove(tableName: string, move: LifecycleMove): string {
+    const key = move.kind === 'reopen' ? reopenKey(tableName) : stateKey(tableName, move.to);
+    return labelOf({ i18n_key: key, name: move.label });
   }
 
   /**
@@ -140,7 +148,7 @@ export class TransitionService {
       .where('id' as any, '=', id)
       .where('deleted_at' as any, 'is', null)
       .executeTakeFirst();
-    if (!row) throw new NotFoundException(`Record not found in ${tableName} with id: ${id}`);
+    if (!row) throw new NotFoundException(say('bus.recordNotFoundId', { tableName, id }));
     const actions: AvailableAction[] = [];
     for (const move of movesFrom(lifecycle, row[lifecycle.column])) {
       const decision = await this.decide(actor, tableName, move);
@@ -148,7 +156,7 @@ export class TransitionService {
       actions.push({
         event: move.event,
         to: move.to,
-        label: move.label,
+        label: this.labelOfMove(tableName, move),
         kind: move.kind,
         restricted: decision.restricted,
         roles: decision.roles,
@@ -320,7 +328,7 @@ export class TransitionService {
       .where('deleted_at' as any, 'is', null)
       .forUpdate()
       .executeTakeFirst();
-    if (!existing) throw new NotFoundException(`Record not found in ${tableName} with id: ${id}`);
+    if (!existing) throw new NotFoundException(say('bus.recordNotFoundId', { tableName, id }));
 
     const from = existing[lifecycle.column] == null ? null : String(existing[lifecycle.column]);
     const wanted = { event: request.event, to: request.to };
@@ -330,7 +338,7 @@ export class TransitionService {
     if (request.version !== undefined && currentVersion !== request.version) {
       noteRefusal({ from, to: request.to ?? label, event: request.event ?? '', message: 'version conflict' });
       this.refuse(tableName, id, from, request.to ?? label, 'version-conflict', new ConflictException({
-        message: 'This record was changed by someone else after you opened it.',
+        message: say('bus.recordChangedSomeoneElseAfter'),
         error: 'Conflict',
         details: { code: 'VERSION_CONFLICT', entity: tableName, id, expectedVersion: request.version, currentVersion },
       }));
@@ -341,9 +349,9 @@ export class TransitionService {
       const offered = movesFrom(lifecycle, from).map((m) => m.event || m.to);
       noteRefusal({ from, to: request.to ?? label, event: request.event ?? '', message: 'no such move' });
       this.refuse(tableName, id, from, request.to ?? label, 'invalid-transition', new ConflictException({
-        message:
-          `"${label}" is not a move of this record from "${from ?? 'nothing'}". ` +
-          (offered.length ? `Its moves are: ${offered.join(', ')}.` : 'It has no moves from here.'),
+        message: offered.length
+          ? say('bus.notAMove', { label, from: from ?? '–', offered: offered.join(', ') })
+          : say('bus.noMovesFromHere', { label, from: from ?? '–' }),
         error: 'Conflict',
         details: { code: 'INVALID_TRANSITION', entity: tableName, id, from, offered },
       }));
@@ -353,8 +361,8 @@ export class TransitionService {
     if (!decision.allowed) {
       const message =
         move.kind === 'reopen' && decision.roles.length === 0
-          ? 'Only an administrator can reopen this record.'
-          : `"${move.label}" can be pressed by: ${decision.roles.join(', ')}.`;
+          ? say('bus.onlyAdministratorReopens')
+          : say('bus.movePressedBy', { label: this.labelOfMove(tableName, move), roles: decision.roles.join(', ') });
       noteRefusal({ from, to: move.to, event: move.event, message });
       this.refuse(tableName, id, from, move.to, 'role', new ForbiddenException({
         message,
@@ -387,7 +395,7 @@ export class TransitionService {
       const message = verdict.errors.join(' ');
       noteRefusal({ from, to: move.to, event: move.event, message });
       this.refuse(tableName, id, from, move.to, 'rule', new UnprocessableEntityException({
-        message: message || 'A business rule refused this move.',
+        message: message || say('bus.businessRuleRefusedMove'),
         error: 'Unprocessable Entity',
         details: { code: 'RULE_REFUSED', entity: tableName, id, errors: verdict.errors },
       }));
@@ -430,7 +438,11 @@ export class TransitionService {
       const message = error?.message ?? String(error);
       noteRefusal({ from, to: move.to, event: move.event, message }, error);
       throw new UnprocessableEntityException({
-        message: `"${move.label}" did not go through: ${message}. The record is still "${from}".`,
+        message: say('bus.didNotGoThroughRecord', {
+          label: this.labelOfMove(tableName, move),
+          reason: message,
+          from: labelOf({ i18n_key: stateKey(tableName, String(from)), name: from }),
+        }),
         error: 'Unprocessable Entity',
         details: {
           code: 'WORKFLOW_FAILED',

@@ -21,6 +21,7 @@ import { useEffect } from 'react';
 import { useModelAssistant } from '../../hooks/useModelAssistant';
 import '@copilotkit/react-ui/styles.css';
 import { APP_NAME } from '@/lib/app-meta';
+import { t } from '@/lib/translate';
 
 /**
  * The hook has to run below CopilotKit's provider — calling it in
@@ -57,12 +58,12 @@ function useMessageBoxLabel(label: string) {
 }
 
 const ASSISTANT_LABELS = {
-  title: `${APP_NAME} assistant`,
-  initial:
-    "I can search this application's model — its entities and fields, the business " +
-    'rules that run on them, and the processes that create, update and delete records. ' +
-    'Ask what already happens on an entity, or describe a change and I will tell you ' +
-    'what it would affect.',
+  get title() {
+    return t('modelAssistant.title', { app: APP_NAME });
+  },
+  get initial() {
+    return t('modelAssistant.initial');
+  },
 };
 
 /**
@@ -70,7 +71,7 @@ const ASSISTANT_LABELS = {
  * asking for the assistant, so starting closed would ask them twice.
  */
 export default function ModelAssistant() {
-  useMessageBoxLabel(`Message the ${APP_NAME} assistant`);
+  useMessageBoxLabel(t('modelAssistant.messageTheAssistant', { appname: APP_NAME }));
   return (
     <CopilotKit
       runtimeUrl="/api/copilotkit"

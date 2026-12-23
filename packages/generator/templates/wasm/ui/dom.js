@@ -11,6 +11,9 @@
  * independent of which library draws them.
  */
 
+import { valueLabel } from "./labels.js";
+import { formatLocale, t } from "./translate.js";
+
 /** `el("div.card", { onclick }, child, child)` */
 export function el(spec, props = null, ...children) {
   const [tag, ...classes] = String(spec).split(".");
@@ -68,7 +71,7 @@ export function toast(message, tone = "info") {
   const node = el(
     `div.toast.toast--${tone}`,
     el("div.toast__body", message),
-    el("button.toast__close", { onclick: () => node.remove(), "aria-label": "Dismiss" }, "×")
+    el("button.toast__close", { onclick: () => node.remove(), "aria-label": t("common.dismiss") }, "×")
   );
   tray("toasts").appendChild(node);
   if (tone !== "error") setTimeout(() => node.remove(), 4000);
@@ -115,7 +118,7 @@ export function helpToast(title, body) {
         el("strong.toast__title", title),
         el(
           "button.toast__close",
-          { onclick: () => node.remove(), "aria-label": "Close help", title: "Close help" },
+          { onclick: () => node.remove(), "aria-label": t("help.close"), title: t("help.close") },
           "×"
         )
       ),
@@ -127,7 +130,7 @@ export function helpToast(title, body) {
   return node;
 }
 
-export function spinner(label = "Loading") {
+export function spinner(label = t("common.loading")) {
   return el("div.spinner", el("div.spinner__dot"), el("span", label));
 }
 
@@ -135,13 +138,17 @@ export function empty(title, detail) {
   return el("div.empty", el("h3", title), detail ? el("p", detail) : null);
 }
 
+export const yesNo = (value) => (value ? t("common.yes") : t("common.no"));
+
 /** Format a value for a grid cell, using what the dictionary says it is. */
 export function displayValue(value, field) {
   if (value == null || value === "") return "—";
-  if (typeof value === "boolean") return value ? "Yes" : "No";
+  if (typeof value === "boolean") return yesNo(value);
+  const named = valueLabel(field, value);
+  if (named !== null) return named;
   if (field && field.field_type === "date") return String(value).slice(0, 10);
   if (typeof value === "string" && /^\d{4}-\d{2}-\d{2}T/.test(value)) {
-    return new Date(value).toLocaleString();
+    return new Date(value).toLocaleString(formatLocale());
   }
   if (typeof value === "object") return JSON.stringify(value);
   return String(value);
@@ -165,7 +172,7 @@ export function formatNumeric(value) {
   const text = String(value);
   if (!/^-?\d+(\.\d+)?$/.test(text)) return text;
   const fraction = /\.\d*[1-9]/.test(text);
-  return new Intl.NumberFormat(undefined, {
+  return new Intl.NumberFormat(formatLocale(), {
     minimumFractionDigits: fraction ? 2 : 0,
     maximumFractionDigits: 4,
   }).format(text);

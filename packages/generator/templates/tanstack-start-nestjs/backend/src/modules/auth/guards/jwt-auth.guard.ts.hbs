@@ -6,6 +6,7 @@
  * Generated: {{now}}
  */
 
+import { say } from '../../../common/say';
 import { Injectable, CanActivate, ExecutionContext, UnauthorizedException, ServiceUnavailableException, Inject } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { getAuth } from '../../../lib/better-auth';
@@ -37,7 +38,7 @@ export class JwtAuthGuard implements CanActivate {
       });
 
       if (!session) {
-        throw new UnauthorizedException('Invalid or expired session');
+        throw new UnauthorizedException(say('auth.invalidExpiredSession'));
       }
 
       // Attach user and session to request

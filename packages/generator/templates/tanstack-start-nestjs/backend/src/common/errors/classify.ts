@@ -30,12 +30,19 @@ import {
 } from './app-error';
 import { ERROR_CATALOGUE, ERROR_CATEGORIES, type ErrorCategory, type ErrorCode } from './catalogue';
 
+export interface Phrase {
+  key: string;
+  values?: Record<string, string>;
+}
+
 export interface Classified {
   status: number;
   category: ErrorCategory;
   code: ErrorCode;
   /** What the caller is told. */
   message: string | string[];
+  /** Where `message` is in i18n/<language>/api.json, when it is the application's own words. */
+  phrase?: Phrase;
   /** The HTTP reason phrase. */
   error: string;
   /** What the caller may be given besides the message. `code` and `category` are always in it. */
@@ -82,10 +89,13 @@ function humanize(columns: string): string {
 export function mapDatabaseError(
   error: DriverError,
   method: string,
-): { code: ErrorCode; message: string } | null {
+): { code: ErrorCode; message: string; phrase: Phrase } | null {
   const code = error.code ?? '';
   const columns = columnsFromDetail(error.detail);
-  const where = columns ? ` (${humanize(columns)})` : '';
+  const of = (column: string | null | undefined, code: ErrorCode, key: string, text: (where: string) => string) => {
+    const where = column ? ` (${humanize(column)})` : '';
+    return { code, message: text(where), phrase: { key: `database.${key}`, values: { where } } };
+  };
 
   // Unique violation. SQLite reports the whole family under one code, and the
   // driver only distinguishes them in the message.
@@ -95,7 +105,7 @@ export function mapDatabaseError(
     code === 'SQLITE_CONSTRAINT_PRIMARYKEY' ||
     (code === 'SQLITE_CONSTRAINT' && /UNIQUE constraint failed/i.test(error.message ?? ''))
   ) {
-    return { code: 'UNIQUE_VIOLATION', message: `A record with the same value${where} already exists.` };
+    return of(columns, 'UNIQUE_VIOLATION', 'unique', (where) => `A record with the same value${where} already exists.`);
   }
 
   // Foreign key. Deleting a parent that still has children is a conflict;
@@ -103,35 +113,31 @@ export function mapDatabaseError(
   // driver reports both the same way, so the verb is what separates them.
   if (code === '23503' || code === 'SQLITE_CONSTRAINT_FOREIGNKEY') {
     return method === 'DELETE'
-      ? { code: 'REFERENCE_VIOLATION', message: 'This record is still referenced by other records.' }
-      : { code: 'VALIDATION_FAILED', message: `A referenced record${where} does not exist.` };
+      ? of(null, 'REFERENCE_VIOLATION', 'referenced', () => 'This record is still referenced by other records.')
+      : of(columns, 'VALIDATION_FAILED', 'missingReference', (where) => `A referenced record${where} does not exist.`);
   }
 
   if (code === '23502' || code === 'SQLITE_CONSTRAINT_NOTNULL') {
-    const field = error.column ? ` (${humanize(error.column)})` : where;
-    return { code: 'VALIDATION_FAILED', message: `A required field${field} was missing.` };
+    return of(error.column ?? columns, 'VALIDATION_FAILED', 'required', (where) => `A required field${where} was missing.`);
   }
 
   if (code === '23514' || code === 'SQLITE_CONSTRAINT_CHECK') {
-    return { code: 'VALIDATION_FAILED', message: `A value${where} failed a database constraint.` };
+    return of(columns, 'VALIDATION_FAILED', 'constraint', (where) => `A value${where} failed a database constraint.`);
   }
 
   if (code === '23P01') {
-    return {
-      code: 'CONFLICT',
-      message: `A record with an overlapping value${where} already exists.`,
-    };
+    return of(columns, 'CONFLICT', 'overlap', (where) => `A record with an overlapping value${where} already exists.`);
   }
 
   // Value too long for its column.
   if (code === '22001') {
-    return { code: 'VALIDATION_FAILED', message: 'A value was too long for its column.' };
+    return of(null, 'VALIDATION_FAILED', 'tooLong', () => 'A value was too long for its column.');
   }
 
   // Malformed input for the column type — a non-uuid where a uuid is expected,
   // a word where a number is expected.
   if (code === '22P02' || code === '22007' || code === '22008') {
-    return { code: 'VALIDATION_FAILED', message: 'A value was not valid for its column type.' };
+    return of(null, 'VALIDATION_FAILED', 'wrongType', () => 'A value was not valid for its column type.');
   }
 
   return null;
@@ -158,17 +164,20 @@ function isDatabaseError(error: DriverError): boolean {
 
 function describe(
   code: ErrorCode,
-  extra: Partial<Pick<Classified, 'message' | 'details' | 'errors'>> = {},
+  extra: Partial<Pick<Classified, 'message' | 'phrase' | 'details' | 'errors'>> = {},
   status?: number,
 ): Classified {
   const definition = ERROR_CATALOGUE[code];
   const category = definition.category as ErrorCategory;
   const finalStatus = status ?? definition.status;
+  const message = extra.message ?? definition.message;
+  const phrase = extra.phrase ?? (message === definition.message ? { key: `error.${code}` } : undefined);
   return {
     status: finalStatus,
     category,
     code,
-    message: extra.message ?? definition.message,
+    message,
+    ...(phrase && { phrase }),
     error: reasonPhrase(finalStatus),
     details: { ...extra.details, code, category },
     ...(extra.errors && { errors: extra.errors }),
@@ -247,6 +256,7 @@ export function classify(exception: unknown, method = 'GET'): Classified {
     if (mapped) {
       return describe(mapped.code, {
         message: mapped.message,
+        phrase: mapped.phrase,
         details: { constraint: driver.constraint, table: driver.table },
       });
     }

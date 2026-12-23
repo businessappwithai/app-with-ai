@@ -33,7 +33,7 @@ import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import { useTableMetadata } from "@/hooks/use-entities";
 import { apiClient } from "@/lib/api-client";
-import { useTranslations } from "@/lib/translations";
+import { t } from "@/lib/translate";
 import { cn } from "@/lib/utils";
 
 interface MasterDetailTab {
@@ -68,7 +68,7 @@ export function MasterDetailTabs({ parentId, parentTable, tabs }: MasterDetailTa
     <div className="space-y-6">
       {/* Tab Navigation - Swiss Clean Design */}
       <div className="rounded-xl border border-primary/20 bg-gradient-to-r from-primary/5 via-primary/10 to-primary/5 backdrop-blur-sm p-1 shadow-sm">
-        <nav className="flex flex-wrap gap-1" aria-label="Tabs">
+        <nav className="flex flex-wrap gap-1" aria-label={t("common.tabs")}>
           {tabs.map((tab) => (
             <TabWithIcon
               key={tab.id}
@@ -139,7 +139,6 @@ function MasterDetailTabContent({
   parentTable,
   onClose,
 }: MasterDetailTabContentProps) {
-  const { t } = useTranslations();
   const queryClient = useQueryClient();
   const [isCreating, setIsCreating] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -174,10 +173,10 @@ function MasterDetailTabContent({
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [tab.tableName, parentId] });
-      toast.success(t("tabs.recordDeleted" as any));
+      toast.success(t("tabs.recordDeleted"));
     },
     onError: (error: Error) => {
-      toast.error(`${t("tabs.deleteFailed" as any)}: ${error.message}`);
+      toast.error(t("tabs.deleteFailed", { message: error.message }));
     },
   });
 
@@ -189,7 +188,7 @@ function MasterDetailTabContent({
           <div className="flex flex-col items-center gap-4">
             <Loader2 className="h-12 w-12 animate-spin text-primary/70" />
             <p className="text-sm text-muted-foreground">
-              {`${t("tabs.loading" as any)} ${tab.label.toLowerCase()}`}
+              {t("tabs.loading", { label: tab.label.toLowerCase() })}
             </p>
           </div>
         </div>
@@ -207,14 +206,14 @@ function MasterDetailTabContent({
           </div>
           <div className="flex-1">
             <p className="font-semibold text-destructive">
-              {`${t("tabs.loadFailed" as any)} ${tab.label}`}
+              {t("tabs.loadFailed", { label: tab.label })}
             </p>
             <p className="text-sm text-muted-foreground mt-1">
-              {error instanceof Error ? error.message : "Unknown error"}
+              {error instanceof Error ? error.message : t("tabs.unknownError")}
             </p>
           </div>
           <Button variant="outline" size="sm" onClick={() => refetch()} className="shadow-sm">
-            Retry
+            {t("tabs.retry")}
           </Button>
         </div>
       </div>
@@ -232,11 +231,10 @@ function MasterDetailTabContent({
             </div>
             <div>
               <h3 className="text-xl font-semibold text-foreground">
-                New {tab.label.slice(0, -1)}
+                {t("common.new", { label: tab.label })}
               </h3>
               <p className="text-sm text-muted-foreground">
-                Create a new record linked to this{" "}
-                {parentTable.replace("bus_", "").replace("_", " ")}
+                {t("tabs.createNewRecordLinked", { parentTable: parentTable.replace("bus_", "").replace("_", " ") })}
               </p>
             </div>
           </div>
@@ -247,7 +245,7 @@ function MasterDetailTabContent({
             className="shadow-sm"
           >
             <ChevronLeft className="mr-2 h-4 w-4" />
-            Back to List
+            {t("tabs.backToList")}
           </Button>
         </div>
         <CreateEntityForm
@@ -275,9 +273,9 @@ function MasterDetailTabContent({
             </div>
             <div>
               <h3 className="text-xl font-semibold text-foreground">
-                Edit {tab.label.slice(0, -1)}
+                {t("common.edit2", { label: tab.label })}
               </h3>
-              <p className="text-sm text-muted-foreground">Modify the record details</p>
+              <p className="text-sm text-muted-foreground">{t("tabs.modifyRecordDetails")}</p>
             </div>
           </div>
           <Button
@@ -287,7 +285,7 @@ function MasterDetailTabContent({
             className="shadow-sm"
           >
             <ChevronLeft className="mr-2 h-4 w-4" />
-            Back to List
+            {t("tabs.backToList")}
           </Button>
         </div>
         <EditEntityWrapper
@@ -320,14 +318,14 @@ function MasterDetailTabContent({
             <h3 className="text-xl font-semibold text-foreground">{tab.label}</h3>
             <p className="text-sm text-muted-foreground">
               {hasData
-                ? `${data.length} record${data.length > 1 ? "s" : ""} found`
-                : "No records yet"}
+                ? t("tabs.recordsFound", { count: data.length })
+                : t("tabs.noRecordsYet")}
             </p>
           </div>
         </div>
         <Button onClick={() => setIsCreating(true)} className="shadow-md">
           <Plus className="mr-2 h-4 w-4" />
-          New {tab.label.slice(0, -1)}
+          {t("common.new", { label: tab.label })}
         </Button>
       </div>
 
@@ -349,10 +347,10 @@ function MasterDetailTabContent({
             </div>
             <div>
               <p className="text-muted-foreground font-medium">
-                No {tab.label.toLowerCase()} found
+                {t("tabs.noFound", { label: tab.label.toLowerCase() })}
               </p>
               <p className="text-sm text-muted-foreground mt-1">
-                Click "New {tab.label.slice(0, -1)}" to create the first record
+                {t("tabs.clickNewCreateFirstRecord", { label: tab.label })}
               </p>
             </div>
           </div>
@@ -378,7 +376,6 @@ function CreateEntityForm({
   onCancel,
   onSuccess,
 }: CreateEntityFormProps) {
-  const { t } = useTranslations();
   const mutation = useMutation({
     mutationFn: async (formData: Record<string, unknown>) => {
       // Set the parent field value
@@ -389,11 +386,11 @@ function CreateEntityForm({
       return apiClient.post(`/api/bus/${tableName}`, dataWithParent);
     },
     onSuccess: () => {
-      toast.success(t("tabs.recordCreated" as any));
+      toast.success(t("tabs.recordCreated"));
       onSuccess();
     },
     onError: (error: Error) => {
-      toast.error(`${t("tabs.createFailed" as any)}: ${error.message}`);
+      toast.error(t("tabs.createFailed", { message: error.message }));
     },
   });
 
@@ -429,7 +426,6 @@ function EditEntityWrapper({
   onCancel,
   onSuccess,
 }: EditEntityWrapperProps) {
-  const { t } = useTranslations();
   const { data: record, isLoading } = useQuery({
     queryKey: [tableName, recordId],
     queryFn: () => apiClient.get<any>(`/api/bus/${tableName}/${recordId}`),
@@ -442,11 +438,11 @@ function EditEntityWrapper({
       return apiClient.patch(`/api/bus/${tableName}/${recordId}`, formData);
     },
     onSuccess: () => {
-      toast.success(t("tabs.recordUpdated" as any));
+      toast.success(t("tabs.recordUpdated"));
       onSuccess();
     },
     onError: (error: Error) => {
-      toast.error(`${t("tabs.updateFailed" as any)}: ${error.message}`);
+      toast.error(t("tabs.updateFailed", { message: error.message }));
     },
   });
 
@@ -455,7 +451,7 @@ function EditEntityWrapper({
       <div className="flex items-center justify-center py-12">
         <div className="flex flex-col items-center gap-4">
           <Loader2 className="h-12 w-12 animate-spin text-primary/70" />
-          <p className="text-sm text-muted-foreground">{t("common.loading" as any)} record...</p>
+          <p className="text-sm text-muted-foreground">{t("common.loading")}</p>
         </div>
       </div>
     );

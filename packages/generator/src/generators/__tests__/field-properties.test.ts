@@ -17,23 +17,33 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { OBSCURE_TYPES, obscureValue, resolveDefaultValue } from "../../../templates/common/field-values";
+import {
+  OBSCURE_TYPES,
+  obscureValue,
+  resolveDefaultValue,
+} from "../../../templates/common/field-values";
 
 const TEMPLATES = join(import.meta.dirname, "../../../templates");
 const read = (path: string) => readFileSync(join(TEMPLATES, path), "utf8");
 
 const MIGRATION = read("common/migrations/sys-tables.migration.ts.hbs");
-const FIELD_MIGRATION = read("tanstack-start-nestjs/backend/src/migrations/021_field_dictionary.ts.hbs");
+const FIELD_MIGRATION = read(
+  "tanstack-start-nestjs/backend/src/migrations/021_field_dictionary.ts.hbs"
+);
 const BUS_SERVICE = read("tanstack-start-nestjs/backend/src/modules/bus/bus.service.ts.hbs");
 const FORM = read("tanstack-start-nestjs/frontend/src/components/forms/dynamic-form.tsx");
 const GRID = read("tanstack-start-nestjs/frontend/src/components/tables/dynamic-table.tsx");
-const ADMIN = read("tanstack-start-nestjs/frontend/src/components/admin/ad-field-definitions.ts");
+const WORDS = JSON.parse(read("tanstack-start-nestjs/frontend/src/i18n/ui.en.json"));
+const ADMIN = read(
+  "tanstack-start-nestjs/frontend/src/components/admin/ad-field-definitions.ts"
+).replace(/"(\w+\.\w+)"/g, (quoted, key) => (WORDS[key] ? JSON.stringify(WORDS[key]) : quoted));
 const SEED = read("common/seeds/sys-dictionary.ts.hbs");
 const BROWSER_SCHEMA = read("wasm/app/schema.sys.sql");
 
 /** The columns `CREATE TABLE sys_field` declares, plus any the field migration adds. */
 function sysFieldColumns(): string[] {
-  const body = /CREATE TABLE IF NOT EXISTS sys_field \(([\s\S]*?)\n\s*\)\s*`/.exec(MIGRATION)?.[1] ?? "";
+  const body =
+    /CREATE TABLE IF NOT EXISTS sys_field \(([\s\S]*?)\n\s*\)\s*`/.exec(MIGRATION)?.[1] ?? "";
   const declared = body
     .split("\n")
     .map((line) => /^\s*([a-z_]+)\s+[A-Z]/.exec(line)?.[1])
@@ -81,10 +91,14 @@ describe("the Field window's properties", () => {
   });
 
   it("store a Reference Type Override in a column that exists", () => {
-    expect(MIGRATION).toMatch(/CREATE TABLE IF NOT EXISTS sys_field \([\s\S]*sys_reference_id INTEGER/);
+    expect(MIGRATION).toMatch(
+      /CREATE TABLE IF NOT EXISTS sys_field \([\s\S]*sys_reference_id INTEGER/
+    );
     expect(FIELD_MIGRATION).toContain("ADD COLUMN IF NOT EXISTS sys_reference_id INTEGER");
     // …and the override replaces the column's reference before anything reads it.
-    expect(BUS_SERVICE).toContain("if (col.field_reference_id) col.sys_reference_id = col.field_reference_id;");
+    expect(BUS_SERVICE).toContain(
+      "if (col.field_reference_id) col.sys_reference_id = col.field_reference_id;"
+    );
   });
 
   it.each([
@@ -114,16 +128,22 @@ describe("the Field window's properties", () => {
     // Read Only refuses a change on update; the field's Default Value fills a create.
     expect(BUS_SERVICE).toContain("this.enforceReadOnlyFields(metadata, processedData, current);");
     expect(BUS_SERVICE).toContain("default_value: col.field_default_value || col.default_value");
-    expect(BUS_SERVICE).toContain("resolveDefaultValue(column.default_value, column.sys_reference_id)");
+    expect(BUS_SERVICE).toContain(
+      "resolveDefaultValue(column.default_value, column.sys_reference_id)"
+    );
     // Sort Number orders a list nobody asked to order.
-    expect(BUS_SERVICE).toMatch(/nextOptions\.orderDir = sortField\.sort_no! < 0 \? 'desc' : 'asc'/);
+    expect(BUS_SERVICE).toMatch(
+      /nextOptions\.orderDir = sortField\.sort_no! < 0 \? 'desc' : 'asc'/
+    );
     // …which the seeded default clause (`updated_at DESC`, written into every
     // window) must not prevent: found by driving the CRM, where it always did.
     expect(BUS_SERVICE).toContain("!== DEFAULT_ORDER_BY_CLAUSE.toLowerCase()");
   });
 
   it("explain themselves in the Field window", () => {
-    const fieldWindow = ADMIN.slice(ADMIN.indexOf("The column of this tab's table the field shows."));
+    const fieldWindow = ADMIN.slice(
+      ADMIN.indexOf("The column of this tab's table the field shows.")
+    );
     for (const label of [
       "Description",
       "Display Length",
@@ -140,7 +160,9 @@ describe("the Field window's properties", () => {
     ]) {
       const at = fieldWindow.indexOf(`"${label}"`);
       expect(at, label).toBeGreaterThan(-1);
-      expect(fieldWindow.slice(at, fieldWindow.indexOf("}),", at)), label).toContain("help:");
+      expect(fieldWindow.slice(at, fieldWindow.indexOf("}),", at)), label).toMatch(
+        /\bhelp(:|\(\))/
+      );
     }
   });
 });
@@ -185,7 +207,11 @@ describe("Obscure Type, as iDempiere masks a value", () => {
     [OBSCURE_TYPES.DIGITS_BUT_LAST_4, "4111-1111-1111-1234", "****-****-****-1234"],
     [OBSCURE_TYPES.DIGITS_BUT_FIRST_LAST_4, "4111-1111-1111-1234", "4111-****-****-1234"],
     [OBSCURE_TYPES.ALPHANUMERIC_BUT_LAST_4, "GB29NWBK60161331926819", "******************6819"],
-    [OBSCURE_TYPES.ALPHANUMERIC_BUT_FIRST_LAST_4, "GB29NWBK60161331926819", "GB29**************6819"],
+    [
+      OBSCURE_TYPES.ALPHANUMERIC_BUT_FIRST_LAST_4,
+      "GB29NWBK60161331926819",
+      "GB29**************6819",
+    ],
     [OBSCURE_TYPES.DIGITS_BUT_LAST_4, "AB-123456", "AB-**3456"],
   ])("%s masks %s as %s", (type, value, expected) => {
     expect(obscureValue(value, type)).toBe(expected);

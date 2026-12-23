@@ -355,6 +355,13 @@
       "surfaces": ["generated"]
     },
     {
+      "code": "I18N_FILE_UNWRITABLE",
+      "category": "integration",
+      "status": 503,
+      "message": "The labels file cannot be written, so nothing was changed.",
+      "surfaces": ["generated"]
+    },
+    {
       "code": "SESSION_UNAVAILABLE",
       "category": "database",
       "status": 503,
@@ -1233,6 +1240,30 @@
       "level": "warn",
       "message": "Model sync failed (non-fatal): {reason}",
       "fields": ["reason"],
+      "surfaces": ["generated"]
+    },
+    {
+      "id": "app.i18n.written",
+      "channel": "app",
+      "level": "info",
+      "message": "Labels file written: {entries} labels",
+      "fields": ["entries"],
+      "surfaces": ["generated"]
+    },
+    {
+      "id": "app.i18n.write_failed",
+      "channel": "app",
+      "level": "error",
+      "message": "The default labels file could not be written: {reason}",
+      "fields": ["reason"],
+      "surfaces": ["generated"]
+    },
+    {
+      "id": "app.i18n.invalid",
+      "channel": "app",
+      "level": "warn",
+      "message": "A labels file is not valid JSON and was not used: {file}",
+      "fields": ["file", "reason"],
       "surfaces": ["generated"]
     },
     {
