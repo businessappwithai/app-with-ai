@@ -101,7 +101,7 @@ jobs:
   check:
     name: ${{ matrix.model }} on ${{ matrix.machine }}
     needs: [models, make]
-    runs-on: ${{ fromJSON('{"linux-x64":"ubuntu-latest","macos-arm64":"macos-15","macos-x64":"macos-15-intel","windows-x64":"windows-2025"}')[matrix.machine] }}
+    runs-on: ${{ fromJSON('{"linux-x64":"ubuntu-latest","macos-arm64":"macos-latest","macos-x64":"macos-15-intel","windows-x64":"windows-2025"}')[matrix.machine] }}
     timeout-minutes: 45
     strategy:
       fail-fast: false
