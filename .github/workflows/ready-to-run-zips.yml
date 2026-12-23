@@ -27,10 +27,14 @@ jobs:
       list: ${{ steps.list.outputs.list }}
     steps:
       - uses: actions/checkout@v4
+      # The website's own download links are the list: an example it does not offer is not published.
       - id: list
         run: |
-          cd common/language/examples
-          echo "list=$(ls *.eml.mmd | sed 's/\.eml\.mmd$//' | jq -Rnc '[inputs]')" >> "$GITHUB_OUTPUT"
+          list=$(grep -o 'releases/download/ready-to-run/[a-z0-9-]*-linux-x64\.zip' website/try-it-yourself.html |
+            sed 's|.*/||; s|-linux-x64\.zip$||' | sort -u | jq -Rnc '[inputs]')
+          [ "$list" != "[]" ] || { echo "website/try-it-yourself.html links no zip"; exit 1; }
+          echo "$list"
+          echo "list=$list" >> "$GITHUB_OUTPUT"
 
   # Builds and starts code from the repository, so it holds no write access.
   zip:
