@@ -9,6 +9,7 @@ import { useState, useEffect } from 'react';
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
 import { signIn } from '@/lib/auth';
 import { useAuth } from '@/contexts/auth-context';
+import { LanguagePicker } from '@/components/layout/language-picker';
 import { ThemeToggle } from '@/components/theme/theme-toggle';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -21,6 +22,7 @@ import {
   TOTAL_ENTITIES,
   LINE_ITEM_ENTITIES,
 } from "@/lib/app-meta";
+import { rich, t } from '@/lib/translate';
 
 interface DemoAccount {
   email: string;
@@ -100,7 +102,7 @@ function LoginPage() {
     setIsPending(true);
 
     if (!email || !password) {
-      setError('Please enter both email and password');
+      setError(t('login.pleaseEnterBothEmailPassword'));
       setIsPending(false);
       return;
     }
@@ -109,7 +111,7 @@ function LoginPage() {
       const { data, error: signInError } = await signIn(email, password);
 
       if (signInError || !data) {
-        const msg = signInError || 'Invalid email or password';
+        const msg = signInError || t('login.invalidEmailPassword');
         setError(msg);
         setIsPending(false);
         return;
@@ -126,7 +128,7 @@ function LoginPage() {
       await refreshSession();
       setSignedIn(true);
     } catch (err: any) {
-      const errorMessage = err?.message || 'An unexpected error occurred';
+      const errorMessage = err?.message || t('common.unexpectedError');
       setError(errorMessage);
       setIsPending(false);
     }
@@ -138,7 +140,8 @@ function LoginPage() {
           stored per browser rather than on the account, so there is nothing to
           wait for a session for — and the first screen of the application is a
           poor one to have no say over. */}
-      <div className="absolute right-4 top-4">
+      <div className="absolute right-4 top-4 flex items-center gap-1">
+        <LanguagePicker />
         <ThemeToggle />
       </div>
       <div className="w-full max-w-md">
@@ -147,8 +150,8 @@ function LoginPage() {
           <div className="inline-flex items-center justify-center w-20 h-20 rounded-2xl bg-gradient-to-br from-primary to-primary/80 text-primary-foreground shadow-lg mb-6">
             <Shield className="w-10 h-10" />
           </div>
-          <h1 className="text-3xl font-bold text-foreground mb-2">Welcome Back</h1>
-          <p className="text-muted-foreground">Sign in to access {APP_NAME}</p>
+          <h1 className="text-3xl font-bold text-foreground mb-2">{t('login.welcomeBack')}</h1>
+          <p className="text-muted-foreground">{t('login.signAccess', { appname: APP_NAME })}</p>
         </div>
 
         {/* Login Form Card */}
@@ -165,7 +168,7 @@ function LoginPage() {
               >
                 <AlertCircle className="w-5 h-5 text-destructive flex-shrink-0 mt-0.5" />
                 <div className="flex-1">
-                  <p className="text-sm text-destructive font-medium">Sign in failed</p>
+                  <p className="text-sm text-destructive font-medium">{t('login.signInFailed')}</p>
                   <p className="text-sm text-destructive/80 mt-1">{error}</p>
                 </div>
               </div>
@@ -174,7 +177,7 @@ function LoginPage() {
             {/* Email Field */}
             <div className="space-y-2">
               <Label htmlFor="email" className="text-sm font-medium text-foreground">
-                Email Address
+                {t('login.emailAddress')}
               </Label>
               <div className="relative">
                 <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
@@ -195,7 +198,7 @@ function LoginPage() {
             {/* Password Field */}
             <div className="space-y-2">
               <Label htmlFor="password" className="text-sm font-medium text-foreground">
-                Password
+                {t('common.password')}
               </Label>
               <div className="relative">
                 <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
@@ -226,14 +229,14 @@ function LoginPage() {
                   htmlFor="remember"
                   className="text-sm font-normal text-muted-foreground cursor-pointer"
                 >
-                  Remember me
+                  {t('login.rememberMe')}
                 </Label>
               </div>
               <a
                 href="/auth/forgot-password"
                 className="text-sm text-primary hover:underline font-medium"
               >
-                Forgot password?
+                {t('login.forgotPassword')}
               </a>
             </div>
 
@@ -246,12 +249,12 @@ function LoginPage() {
               {isPending ? (
                 <>
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  Signing in...
+                  {t('login.signingIn')}
                 </>
               ) : (
                 <>
                   <LogIn className="mr-2 h-4 w-4" />
-                  Sign In
+                  {t('login.signIn')}
                 </>
               )}
             </Button>
@@ -277,18 +280,18 @@ function LoginPage() {
                 </div>
                 <div className="relative flex justify-center text-sm">
                   <span className="px-2 bg-card text-muted-foreground bg-gradient-to-r from-card via-card to-card">
-                    Seeded accounts
+                    {t('login.seededAccounts')}
                   </span>
                 </div>
               </div>
 
               <p className="text-sm text-muted-foreground mb-3">
-                Password <code className="px-1.5 py-0.5 rounded bg-muted font-mono text-xs">{demoPassword}</code> for all of them.
+                {rich('login.passwordAllThem', { demoPassword: <code className="px-1.5 py-0.5 rounded bg-muted font-mono text-xs">{demoPassword}</code> })}
                 {ACCESS_IS_SCOPED
-                  ? " Each role sees only its own entities — pick one to try it."
-                  : " Pick one to fill the form."}
+                  ? ` ${t('login.eachRoleSeesOnlyOwn')}`
+                  : ` ${t('login.pickOneFillForm')}`}
                 {LINE_ITEM_ENTITIES.length > 0 &&
-                  ` Counts include ${LINE_ITEM_ENTITIES.length === 1 ? 'a line item' : 'line items'}, which open from the parent record rather than the sidebar.`}
+                  ` ${t("login.countsIncludeLineItems", { count: LINE_ITEM_ENTITIES.length })}`}
               </p>
 
               <ul className="space-y-1.5">
@@ -306,8 +309,8 @@ function LoginPage() {
                       <span className="block font-mono text-xs text-muted-foreground break-all">{account.email}</span>
                       <span className="block text-xs text-muted-foreground">
                         {account.isAdmin
-                          ? `all ${TOTAL_ENTITIES} entities`
-                          : `${account.entities} of ${TOTAL_ENTITIES} entities`}
+                          ? t('login.allEntities', { totalentities: TOTAL_ENTITIES })
+                          : t('login.ofEntities', { entities: account.entities, totalentities: TOTAL_ENTITIES })}
                       </span>
                     </button>
                   </li>
@@ -315,7 +318,7 @@ function LoginPage() {
               </ul>
 
               <p className="text-center text-xs text-muted-foreground mt-4">
-                Any other account is created by an administrator.
+                {t('login.anyOtherAccountCreatedAdministrator')}
               </p>
             </>
           )}
@@ -328,19 +331,18 @@ function LoginPage() {
               to="/"
               className="text-sm text-muted-foreground hover:text-foreground transition-colors"
             >
-              ← Back to Home
+              {t('login.backToHome')}
             </Link>
           </div>
           <p className="text-xs text-muted-foreground">
-            Built with{' '}
-            <a
+            {rich('login.builtWith', { link: <a
               href="https://appwithai.org"
               target="_blank"
               rel="noopener noreferrer"
               className="hover:text-foreground transition-colors"
             >
               APPWITHAI
-            </a>
+            </a> })}
           </p>
         </div>
       </div>

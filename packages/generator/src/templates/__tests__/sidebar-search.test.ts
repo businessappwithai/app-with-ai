@@ -30,7 +30,7 @@ const SIDEBAR = readFileSync(
 
 describe("the sidebar search", () => {
   it("renders an input that filters without a round trip", () => {
-    expect(SIDEBAR).toContain('placeholder="Search screens..."');
+    expect(SIDEBAR).toContain("placeholder={t('sidebar.searchScreens')}");
     // No fetch, no query key, no endpoint: the rows are already here.
     const searchRegion = SIDEBAR.slice(SIDEBAR.indexOf("const results = useMemo"));
     expect(searchRegion).not.toMatch(/apiClient\.(get|post)/);

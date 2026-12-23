@@ -6,6 +6,7 @@
 import { getClientLogger } from "./logger";
 import { errorCategory, errorCode, errorRef, errorStatus } from "./api-error";
 import { BACKEND_PORT } from "./app-meta";
+import { t } from "@/lib/translate";
 
 // Empty is the recommended setting, in development and in production alike: it
 // makes every call a relative /api/… request against the page's own origin,
@@ -235,8 +236,8 @@ class ApiClient {
       onUnauthorizedCallback?.();
       const error = {
         statusCode: 401,
-        message: 'Session expired. Please sign in again.',
-        error: 'Unauthorized',
+        message: t("api.sessionExpiredPleaseSignAgain"),
+        error: t("api.unauthorized"),
         timestamp: new Date().toISOString(),
         path: response.url,
       } as ApiError;
@@ -280,7 +281,7 @@ class ApiClient {
       const error = {
         statusCode: response.status,
         message: response.statusText,
-        error: "Request Failed",
+        error: t("api.requestFailed"),
         timestamp: new Date().toISOString(),
         path: response.url,
         ref: response.headers.get("x-request-id") ?? undefined,
@@ -430,7 +431,7 @@ export function getErrorMessage(error: unknown): string {
   if (error instanceof Error) {
     return error.message;
   }
-  return "An unexpected error occurred";
+  return t("common.unexpectedError");
 }
 
 export function getErrorDetails(error: unknown): Record<string, unknown> | undefined {
@@ -473,8 +474,8 @@ export function formatApiError(error: unknown): {
       }
 
       return {
-        title: error.error || "Validation Error",
-        message: (error.message as string) || "Please check the form for errors",
+        title: error.error || t("api.validationError"),
+        message: (error.message as string) || t("api.pleaseCheckFormErrors"),
         details: fieldErrors,
       };
     }
@@ -482,22 +483,22 @@ export function formatApiError(error: unknown): {
     const details = Array.isArray(error.message) ? error.message : [error.message];
 
     return {
-      title: error.error || "Error",
-      message: details[0] || "An error occurred",
+      title: error.error || t("common.error"),
+      message: details[0] || t("api.anErrorOccurred"),
       details: details.length > 1 ? details.slice(1) : undefined,
     };
   }
 
   if (error instanceof Error) {
     return {
-      title: error.name || "Error",
-      message: error.message || "An unexpected error occurred",
+      title: error.name || t("common.error"),
+      message: error.message || t("common.unexpectedError"),
     };
   }
 
   return {
-    title: "Error",
-    message: "An unexpected error occurred",
+    title: t("common.error"),
+    message: t("common.unexpectedError"),
   };
 }
 

@@ -41,6 +41,7 @@ import { VersionConflictDialog } from "./version-conflict-dialog";
 import { helpTableNameFromEndpoint, WindowHelpButton } from "./window-help-button";
 import { useUserAccess } from "@/hooks/use-user-access";
 import { format } from "date-fns";
+import { t } from "@/lib/translate";
 
 type AnyRecord = Record<string, unknown>;
 
@@ -62,18 +63,18 @@ function formatSystemDate(value: unknown): string {
 
 function SystemAuditCard({ record }: { record: AnyRecord }) {
   const fields: { label: string; value: React.ReactNode }[] = [
-    { label: "Created By", value: (record._created_by_name as string) || (record.created_by as string) || "—" },
-    { label: "Created Date", value: formatSystemDate(record.created_at) },
-    { label: "Updated By", value: (record._updated_by_name as string) || (record.updated_by as string) || "—" },
-    { label: "Updated Date", value: formatSystemDate(record.updated_at) },
+    { label: t("record.createdBy"), value: (record._created_by_name as string) || (record.created_by as string) || "—" },
+    { label: t("record.createdDate"), value: formatSystemDate(record.created_at) },
+    { label: t("record.updatedBy"), value: (record._updated_by_name as string) || (record.updated_by as string) || "—" },
+    { label: t("record.updatedDate"), value: formatSystemDate(record.updated_at) },
   ];
   return (
     <div className="mx-6 my-4 rounded-lg border border-border bg-muted/30">
       <div className="flex items-center gap-2 px-4 py-2 border-b border-border">
         <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">
-          System Information
+          {t("record.systemInformation")}
         </span>
-        <span className="text-xs text-muted-foreground/60 ml-auto">Read-only</span>
+        <span className="text-xs text-muted-foreground/60 ml-auto">{t("common.readOnly")}</span>
       </div>
       <div className="grid grid-cols-2 gap-x-6 gap-y-3 px-4 py-3">
         {fields.map(({ label, value }) => (
@@ -155,7 +156,7 @@ function ChildPanel({ childTab, parentRecord, selfLevel, parentContext }: ChildP
     mutationFn: (formData: AnyRecord) =>
       apiClient.post<AnyRecord>(childLevel.endpoint, { ...formData, ...parentLink }),
     onSuccess: () => {
-      toast.success(`${childLevel.label} created`);
+      toast.success(t("common.created", { label: childLevel.label }));
       queryClient.invalidateQueries({ queryKey: ["ad-child", childLevel.endpoint, parentId] });
       queryClient.invalidateQueries({
         queryKey: ["ad-child-count", childLevel.endpoint, parentId],
@@ -168,7 +169,7 @@ function ChildPanel({ childTab, parentRecord, selfLevel, parentContext }: ChildP
       const specific = Array.isArray(err?.errors) ? (err.errors as string[]) : null;
       const fallback = Array.isArray(err?.message)
         ? err.message.join(", ")
-        : (err?.message ?? "Failed to create");
+        : (err?.message ?? t("common.failedToCreate"));
       setCreateErrors(specific ?? [fallback]);
       toast.error(withReference(specific?.[0] ?? fallback, err));
     },
@@ -179,8 +180,7 @@ function ChildPanel({ childTab, parentRecord, selfLevel, parentContext }: ChildP
       {/* Child list link */}
       <div className="px-4 pt-3 pb-1 flex items-center justify-between">
         <span className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
-          {totalCount} {childLevel.label}
-          {totalCount !== 1 ? "s" : ""}
+          {totalCount} {totalCount === 1 ? childLevel.label : childLevel.plural}
         </span>
         <div className="flex items-center gap-3">
           {childAccess.canCreate && (
@@ -194,10 +194,10 @@ function ChildPanel({ childTab, parentRecord, selfLevel, parentContext }: ChildP
               }}
             >
               {isCreating ? (
-                "Cancel"
+                t("common.cancel")
               ) : (
                 <>
-                  <FilePlus2 className="h-3.5 w-3.5" /> New {childLevel.label}
+                  <FilePlus2 className="h-3.5 w-3.5" /> {t("common.new", { label: childLevel.label })}
                 </>
               )}
             </Button>
@@ -206,7 +206,7 @@ function ChildPanel({ childTab, parentRecord, selfLevel, parentContext }: ChildP
             to={buildAdminListUrl(childParentCtx, childLevel) as never}
             className="flex items-center gap-1 text-xs text-primary hover:underline"
           >
-            View all <ExternalLink className="h-3 w-3" />
+            {t("record.viewAll")} <ExternalLink className="h-3 w-3" />
           </Link>
         </div>
       </div>
@@ -225,7 +225,7 @@ function ChildPanel({ childTab, parentRecord, selfLevel, parentContext }: ChildP
           />
           {createErrors.length > 0 && (
             <div className="mt-3 rounded-md border border-destructive/50 bg-destructive/10 p-3">
-              <p className="text-sm font-medium text-destructive mb-1">Validation failed</p>
+              <p className="text-sm font-medium text-destructive mb-1">{t("common.validationFailed")}</p>
               <ul className="text-xs text-destructive/90 space-y-0.5 list-disc list-inside">
                 {createErrors.map((e, i) => (
                   <li key={i}>{e}</li>
@@ -330,7 +330,7 @@ function SummaryFieldValue({ field, record }: { field: FieldMetadata; record: An
     return <span className="text-muted-foreground/60 italic">—</span>;
   }
 
-  if (typeof value === "boolean") return <span>{value ? "Yes" : "No"}</span>;
+  if (typeof value === "boolean") return <span>{value ? t("common.yes") : t("common.no")}</span>;
 
   // dd/MM/yyyy everywhere, as in the grid and the record form — not
   // `toLocaleDateString`, which follows the runtime's locale and so disagreed
@@ -359,7 +359,7 @@ function SummaryPanel({ fields, record }: { fields: FieldMetadata[]; record: Any
       <div className="flex items-center gap-1.5 mb-2 pb-1.5 border-b border-amber-200/60 dark:border-amber-800/60">
         <Star className="h-3.5 w-3.5 text-amber-500 fill-amber-400" />
         <span className="text-xs font-semibold text-amber-700 dark:text-amber-300 uppercase tracking-wide">
-          Highlights
+          {t("record.highlights")}
         </span>
       </div>
       <div className="space-y-1.5">
@@ -422,10 +422,10 @@ function EntityNotes({ entityType, recordId }: { entityType: string; recordId: s
     onSuccess: () => {
       setDraft("");
       queryClient.invalidateQueries({ queryKey: ["entity-notes", entityType, recordId] });
-      toast.success("Note added");
+      toast.success(t("record.noteAdded"));
     },
     onError: (error: any) => {
-      toast.error(error?.message ?? "Could not add the note");
+      toast.error(error?.message ?? t("record.couldAddNote"));
     },
   });
 
@@ -436,7 +436,7 @@ function EntityNotes({ entityType, recordId }: { entityType: string; recordId: s
     <div className="px-6 py-4 border-t border-border">
       <div className="flex items-center gap-2 mb-3">
         <MessageSquare className="h-4 w-4 text-muted-foreground" />
-        <span className="text-sm font-semibold">Notes</span>
+        <span className="text-sm font-semibold">{t("record.notes")}</span>
         {notes.length > 0 && (
           <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
             {notes.length}
@@ -448,7 +448,7 @@ function EntityNotes({ entityType, recordId }: { entityType: string; recordId: s
         <Textarea
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
-          placeholder="Add a note about this record…"
+          placeholder={t("record.addNoteAboutRecord")}
           rows={2}
           maxLength={4000}
           className="flex-1 text-sm"
@@ -459,14 +459,14 @@ function EntityNotes({ entityType, recordId }: { entityType: string; recordId: s
           disabled={!trimmed || addNote.isPending}
           onClick={() => addNote.mutate(trimmed)}
         >
-          {addNote.isPending ? "Adding…" : "Add note"}
+          {addNote.isPending ? t("record.adding") : t("record.addNote")}
         </Button>
       </div>
 
       {isLoading ? (
         <Skeleton className="h-8 w-full" />
       ) : notes.length === 0 ? (
-        <p className="text-xs text-muted-foreground italic">No notes yet.</p>
+        <p className="text-xs text-muted-foreground italic">{t("record.noNotesYet")}</p>
       ) : (
         <ol className="space-y-2">
           {notes.map((note) => (
@@ -517,9 +517,9 @@ function auditActionIcon(action: string) {
 }
 
 function auditActionLabel(action: string): string {
-  if (action === "ENTITY_CREATE") return "Created";
-  if (action === "ENTITY_DELETE") return "Deleted";
-  if (action === "ENTITY_UPDATE") return "Updated";
+  if (action === "ENTITY_CREATE") return t("common.created2");
+  if (action === "ENTITY_DELETE") return t("record.deleted");
+  if (action === "ENTITY_UPDATE") return t("common.updated");
   return action.replace(/_/g, " ");
 }
 
@@ -552,7 +552,7 @@ function EntityAuditTrail({ entityType, recordId }: { entityType: string; record
       <div className="px-6 py-4 border-t border-border">
         <div className="flex items-center gap-2 mb-3">
           <History className="h-4 w-4 text-muted-foreground" />
-          <span className="text-sm font-semibold text-muted-foreground">Audit Trail</span>
+          <span className="text-sm font-semibold text-muted-foreground">{t("record.auditTrail")}</span>
         </div>
         <div className="space-y-2">
           {[1, 2, 3].map((i) => (
@@ -574,7 +574,7 @@ function EntityAuditTrail({ entityType, recordId }: { entityType: string; record
       >
         <div className="flex items-center gap-2">
           <History className="h-4 w-4 text-muted-foreground" />
-          <span className="text-sm font-semibold">Audit Trail</span>
+          <span className="text-sm font-semibold">{t("record.auditTrail")}</span>
           <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
             {data?.meta?.total ?? events.length}
           </span>
@@ -604,7 +604,7 @@ function EntityAuditTrail({ entityType, recordId }: { entityType: string; record
                     <span className="font-medium">{auditActionLabel(event.action)}</span>
                     {event.user_name || event.user_email ? (
                       <span className="text-muted-foreground text-xs">
-                        by {event.user_name ?? event.user_email}
+                        {t("record.by", { userName: event.user_name ?? event.user_email })}
                       </span>
                     ) : null}
                     <time className="text-xs text-muted-foreground ml-auto">
@@ -617,7 +617,7 @@ function EntityAuditTrail({ entityType, recordId }: { entityType: string; record
 
                   {changedFields.length > 0 && (
                     <p className="text-xs text-muted-foreground mt-0.5">
-                      Changed: {changedFields.join(", ")}
+                      {t("record.changed", { changedFields: changedFields.join(", ") })}
                     </p>
                   )}
                 </div>
@@ -628,7 +628,7 @@ function EntityAuditTrail({ entityType, recordId }: { entityType: string; record
                     onClick={() => setExpanded(isEventOpen ? null : event.id)}
                     className="text-[11px] text-primary hover:underline shrink-0"
                   >
-                    {isEventOpen ? "Less" : "Details"}
+                    {isEventOpen ? t("record.less") : t("common.details")}
                   </button>
                 )}
               </div>
@@ -636,13 +636,13 @@ function EntityAuditTrail({ entityType, recordId }: { entityType: string; record
               {isEventOpen && (event.before_value || event.after_value) && (
                 <div className="mt-2 grid grid-cols-2 gap-3 text-xs">
                   <div>
-                    <p className="font-semibold text-muted-foreground mb-1">Before</p>
+                    <p className="font-semibold text-muted-foreground mb-1">{t("common.before")}</p>
                     <pre className="bg-red-50 dark:bg-red-950/40 border border-red-100 dark:border-red-900/50 rounded p-2 overflow-auto max-h-36 whitespace-pre-wrap text-red-900 dark:text-red-200 text-[11px]">
                       {event.before_value ? JSON.stringify(event.before_value, null, 2) : "—"}
                     </pre>
                   </div>
                   <div>
-                    <p className="font-semibold text-muted-foreground mb-1">After</p>
+                    <p className="font-semibold text-muted-foreground mb-1">{t("common.after")}</p>
                     <pre className="bg-green-50 dark:bg-green-950/40 border border-green-100 dark:border-green-900/50 rounded p-2 overflow-auto max-h-36 whitespace-pre-wrap text-green-900 dark:text-green-200 text-[11px]">
                       {event.after_value ? JSON.stringify(event.after_value, null, 2) : "—"}
                     </pre>
@@ -882,11 +882,13 @@ export function ADDetailShell({
       const promotion = (saved as { promotion?: { docStatus?: string; message?: string } } | null)
         ?.promotion;
       if (promotion?.docStatus === "error") {
-        toast.error(`Saved — Error: ${promotion.message ?? "a rule or workflow refused it"}`);
+        toast.error(promotion.message
+            ? t("record.savedError", { reason: promotion.message })
+            : t("record.savedErrorNoReason"));
       } else if (promotion?.docStatus === "final") {
-        toast.success("Saved — Final");
+        toast.success(t("record.savedFinal"));
       } else {
-        toast.success("Saved");
+        toast.success(t("record.saved"));
       }
       setHasChanges(false);
       setSaveErrors([]);
@@ -924,14 +926,14 @@ export function ADDetailShell({
           ).filter((f) => visible.size === 0 || visible.has(f.field));
           setConflict({ mine: variables.data, theirs, fields });
         } catch {
-          toast.error("This record was changed by someone else, and could not be reloaded.");
+          toast.error(t("record.recordChangedSomeoneElseCould"));
         }
         return;
       }
       const specific = Array.isArray(err?.errors) ? (err.errors as string[]) : null;
       const fallback = Array.isArray(err?.message)
         ? err.message.join(", ")
-        : (err?.message ?? "Save failed");
+        : (err?.message ?? t("common.saveFailed"));
       setSaveErrors(specific ?? [fallback]);
       toast.error(withReference(specific?.[0] ?? fallback, err));
     },
@@ -948,7 +950,7 @@ export function ADDetailShell({
     setFormNonce((n) => n + 1);
     queryClient.invalidateQueries({ queryKey: ["ad-detail-list", level.endpoint] });
     refetch();
-    toast.info("Showing the record as it was last saved.");
+    toast.info(t("record.showingRecordLastSaved"));
   };
 
   const handleConflictOverwrite = () => {
@@ -965,13 +967,13 @@ export function ADDetailShell({
   const deleteMutation = useMutation({
     mutationFn: () => apiClient.delete(`${level.endpoint}/${recordId}`),
     onSuccess: () => {
-      toast.success("Deleted");
+      toast.success(t("record.deleted"));
       queryClient.invalidateQueries({ queryKey: ["ad-detail-list", level.endpoint] });
       queryClient.invalidateQueries({ queryKey: ["ad-child"] });
       queryClient.invalidateQueries({ queryKey: ["ad-child-count"] });
       navigate({ to: buildAdminListUrl(parentContext, level) as never });
     },
-    onError: (err: any) => toast.error(err?.message ?? "Failed"),
+    onError: (err: any) => toast.error(err?.message ?? t("common.failed")),
   });
 
   // Record navigation — URL changes to reflect the selected sibling
@@ -1095,7 +1097,7 @@ export function ADDetailShell({
             className="flex items-center gap-1 hover:text-primary transition-colors"
           >
             <Home className="h-3.5 w-3.5" />
-            <span>Dashboard</span>
+            <span>{t("common.dashboard")}</span>
           </Link>
           {crumbs.slice(0, -1).map((c, i) => (
             <span key={i} className="flex items-center gap-1.5">
@@ -1123,7 +1125,7 @@ export function ADDetailShell({
                 onClick={() => navigate({ to: listHref as never })}
                 className="text-xs text-primary hover:underline font-medium flex-shrink-0 flex items-center gap-1"
               >
-                ← List
+                {t("record.list")}
               </button>
               <span aria-hidden="true" className="text-muted-foreground/40">|</span>
               <h1 className="text-xl font-semibold text-foreground truncate">{currentName}</h1>
@@ -1184,13 +1186,13 @@ export function ADDetailShell({
           data-testid="record-error"
           className="mx-6 mt-3 rounded-md border border-red-300 dark:border-red-800 bg-red-50 dark:bg-red-950/40 px-4 py-3 text-sm text-red-800 dark:text-red-200"
         >
-          <p className="font-semibold">The last save was refused, so this record is in Error.</p>
+          <p className="font-semibold">{t("record.lastSaveRefusedSoRecord")}</p>
           <p className="mt-1">
             {(currentRecord?.doc_status_message as string) ||
-              "A rule or workflow refused it. Correct the record and save it again."}
+              t("record.ruleWorkflowRefusedCorrectRecord")}
           </p>
           <p className="mt-1 text-xs opacity-80">
-            Your changes are saved. Edit the record and save it again to run its rules and workflows.
+            {t("record.changesSavedEditRecordSave")}
           </p>
         </div>
       )}
@@ -1235,9 +1237,9 @@ export function ADDetailShell({
           </div>
         ) : !currentRecord ? (
           <div className="flex flex-col items-center justify-center h-64 text-muted-foreground">
-            <p className="text-lg">Record not found</p>
+            <p className="text-lg">{t("record.recordNotFound")}</p>
             <Button variant="link" onClick={() => navigate({ to: listHref as never })}>
-              Back to list
+              {t("record.backToList")}
             </Button>
           </div>
         ) : (
@@ -1281,7 +1283,7 @@ export function ADDetailShell({
               />
               {saveErrors.length > 0 && (
                 <div className="mt-3 rounded-md border border-destructive/50 bg-destructive/10 p-3">
-                  <p className="text-sm font-medium text-destructive mb-1">Validation failed</p>
+                  <p className="text-sm font-medium text-destructive mb-1">{t("common.validationFailed")}</p>
                   <ul className="text-xs text-destructive/90 space-y-0.5 list-disc list-inside">
                     {saveErrors.map((e, i) => (
                       <li key={i}>{e}</li>

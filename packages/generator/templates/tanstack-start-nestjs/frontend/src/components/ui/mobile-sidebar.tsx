@@ -3,6 +3,7 @@ import { X } from "lucide-react";
 import type * as React from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { t } from "@/lib/translate";
 
 interface MobileSidebarProps {
   open: boolean;
@@ -25,14 +26,14 @@ export function MobileSidebar({ open, onOpenChange, children }: MobileSidebarPro
           aria-describedby={undefined}
         >
           {/* A dialog must be named; Radix reports one without a Title as an error. */}
-          <DialogPrimitive.Title className="sr-only">Navigation menu</DialogPrimitive.Title>
+          <DialogPrimitive.Title className="sr-only">{t("mobileSidebar.navigationMenu")}</DialogPrimitive.Title>
           <div className="flex flex-col h-full overflow-y-auto">{children}</div>
           <DialogPrimitive.Close asChild>
             <Button
               variant="ghost"
               size="icon"
               className="absolute right-2 top-4 h-8 w-8"
-              aria-label="Close navigation"
+              aria-label={t("mobileSidebar.closeNavigation")}
             >
               <X className="h-4 w-4" />
             </Button>

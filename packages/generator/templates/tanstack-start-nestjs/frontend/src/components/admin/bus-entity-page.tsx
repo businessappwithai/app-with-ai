@@ -5,6 +5,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { useBusEntityLevel } from "@/hooks/use-bus-entity-level";
 import type { ParentContext } from "./ad-window-configs";
 import { ADListShell } from "./ad-list-shell";
+import { rich, t } from "@/lib/translate";
 
 interface BusEntityPageProps {
   entityName: string;
@@ -40,14 +41,16 @@ export function BusEntityPage({ entityName, parentEntityName, parentId }: BusEnt
       <div className="p-6">
         <div className="swiss-card mx-auto max-w-md p-8 text-center">
           <FileQuestion className="mx-auto mb-4 h-10 w-10 text-muted-foreground" />
-          <h1 className="text-lg font-semibold text-foreground">No screen at this address</h1>
+          <h1 className="text-lg font-semibold text-foreground">{t("entityPage.noScreenAddress")}</h1>
           <p className="mt-2 text-sm text-muted-foreground">
-            This application has no entity called{" "}
-            <span className="font-mono-display text-foreground">{entityName}</span>. It may have
-            been renamed, or the address may be mistyped.
+            {rich("entityPage.noSuchEntity", {
+              entity: (
+                <span className="font-mono-display text-foreground">{entityName}</span>
+              ),
+            })}
           </p>
           <Link to="/dashboard" className={`${buttonVariants({ size: "sm" })} mt-6`}>
-            Back to the dashboard
+            {t("entityPage.backDashboard")}
           </Link>
         </div>
       </div>

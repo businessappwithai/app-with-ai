@@ -4,6 +4,7 @@ import { useMemo } from "react";
 import { ReportDesigner } from "@/components/reports/ReportDesigner";
 import { Skeleton } from "@/components/ui/skeleton";
 import { tabForTable, useDictionaryTabs } from "@/hooks/use-dictionary-windows";
+import { t } from "@/lib/translate";
 
 export const Route = createFileRoute("/admin/reports/$tableName")({
   component: ReportDesignPage,
@@ -18,7 +19,7 @@ function ReportDesignPage() {
   // this page displays it.
   const { data: tabs, isLoading } = useDictionaryTabs();
   const tab = tabForTable(tabs, tableName);
-  const title = tab?.label ?? "Report Designer";
+  const title = tab?.label ?? t("reports.reportDesigner");
 
   // Memoised: `ReportDesigner` keys its mount effect on this array, and a fresh
   // one every render would tear the designer down and rebuild it — losing
@@ -37,21 +38,21 @@ function ReportDesignPage() {
               className="flex items-center gap-1 hover:text-primary transition-colors"
             >
               <Home className="h-3.5 w-3.5" />
-              Dashboard
+              {t("common.dashboard")}
             </Link>
             <span className="text-muted-foreground/40">/</span>
             <Link
               to="/admin"
               className="hover:text-primary transition-colors"
             >
-              Admin
+              {t("common.admin")}
             </Link>
             <span className="text-muted-foreground/40">/</span>
             <Link
               to="/admin/reports"
               className="hover:text-primary transition-colors"
             >
-              Report Designs
+              {t("reports.reportDesigns")}
             </Link>
             <span className="text-muted-foreground/40">/</span>
             <span className="text-foreground font-medium">{title}</span>
@@ -59,11 +60,11 @@ function ReportDesignPage() {
           <div className="flex items-center gap-3">
             <FileText className="h-5 w-5 text-primary" />
             <h1 className="text-2xl font-bold text-foreground">
-              Report Designer — <span className="text-primary">{title}</span>
+              {t("reports.reportDesigner2")} <span className="text-primary">{title}</span>
             </h1>
           </div>
           <p className="text-sm text-muted-foreground mt-1">
-            Design the document layout for this entity. Users will see a Print button when viewing records.
+            {t("reports.designDocumentLayoutEntityUsers")}
           </p>
         </header>
 

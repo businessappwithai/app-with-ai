@@ -22,6 +22,7 @@ import { useLabels } from "@/lib/labels";
 import { localizeDashboard } from "@/lib/localize-dashboard";
 import { entityPath } from "@/lib/utils";
 import { ADMIN_PAGES } from '@/components/admin/admin-pages';
+import { rich, t } from '@/lib/translate';
 
 export const Route = createFileRoute('/dashboard')({
   component: DashboardPage,
@@ -273,25 +274,25 @@ function DashboardPage() {
         */}
 
       <div className="container-swiss py-8 space-y-10">
-        <h1 className="sr-only">Dashboard</h1>
+        <h1 className="sr-only">{t('common.dashboard')}</h1>
         {/* The card filter. Its own control on the page rather than chrome in
             a header, because that is what it is: it narrows what is shown
             below and means nothing anywhere else in the application. */}
         <div className="relative max-w-sm">
           <input
             type="text"
-            placeholder="Filter entities and screens..."
+            placeholder={t('dashboard.filterEntitiesScreens')}
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             className="swiss-input h-9 w-full pl-9 pr-8 text-sm"
-            aria-label="Filter the cards on this screen"
+            aria-label={t('dashboard.filterCardsScreen')}
           />
           <Search className="w-4 h-4 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
           {searchQuery && (
             <button
               type="button"
               onClick={() => setSearchQuery('')}
-              aria-label="Clear the filter"
+              aria-label={t('dashboard.clearTheFilter')}
               className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
             >
               <X className="w-3.5 h-3.5" />
@@ -313,7 +314,7 @@ function DashboardPage() {
         {categoriesLoading && (
           <div className="swiss-card p-12 text-center">
             <Loader2 className="w-8 h-8 mx-auto animate-spin text-primary" />
-            <p className="text-muted-foreground mt-4 text-sm">Loading entities...</p>
+            <p className="text-muted-foreground mt-4 text-sm">{t('dashboard.loadingEntities')}</p>
           </div>
         )}
 
@@ -321,9 +322,9 @@ function DashboardPage() {
         {error && (
           <div className="swiss-alert-error p-12 text-center">
             <AlertCircle className="w-10 h-10 mx-auto mb-3 text-destructive" />
-            <p className="font-semibold">Failed to load entities</p>
+            <p className="font-semibold">{t('dashboard.failedLoadEntities')}</p>
             <p className="text-sm text-muted-foreground mt-1">
-              Unable to fetch entity list from Application Dictionary
+              {t('dashboard.unableFetchEntityListApplication')}
             </p>
           </div>
         )}
@@ -373,7 +374,7 @@ function DashboardPage() {
                     <Dashlet
                       key={table.table_name}
                       name={table.name}
-                      description={table.description || `Manage ${table.name} records`}
+                      description={table.description || t('dashboard.manageRecords', { name: table.name })}
                       icon={table.icon}
                       href={entityPath(table.table_name)}
                     />
@@ -390,15 +391,15 @@ function DashboardPage() {
           <div className="flex items-center justify-between gap-3 swiss-card p-4">
             <p className="text-sm text-muted-foreground">
               {showEntitiesAsAdmin
-                ? `Showing this application's ${groupedEntityCount} business entities.`
-                : `This application has ${groupedEntityCount} business entities. They are hidden here because you are signed in as an administrator.`}
+                ? t('dashboard.showingApplicationsBusinessEntities', { groupedEntityCount })
+                : t('dashboard.applicationBusinessEntitiesTheyHidden', { groupedEntityCount })}
             </p>
             <Button
               size="sm"
               variant="outline"
               onClick={() => setShowEntitiesAsAdmin((shown) => !shown)}
             >
-              {showEntitiesAsAdmin ? 'Hide business entities' : 'Show business entities'}
+              {showEntitiesAsAdmin ? t('dashboard.hideBusinessEntities') : t('dashboard.showBusinessEntities')}
             </Button>
           </div>
         )}
@@ -411,7 +412,7 @@ function DashboardPage() {
           <section>
             <div className="flex items-center gap-2 mb-5">
               <LayoutGrid className="w-4 h-4 text-primary" />
-              <h2 className="section-header mb-0">Administration</h2>
+              <h2 className="section-header mb-0">{t('common.administration')}</h2>
               <span className="font-mono-display text-muted-foreground">({filteredAdminPages.length})</span>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -441,8 +442,8 @@ function DashboardPage() {
         {!categoriesLoading && !error && query && (groupedEntityCount === 0 || !entitiesVisible) && filteredAdminPages.length === 0 && (
           <div className="swiss-card p-12 text-center">
             <Search className="w-10 h-10 mx-auto mb-3 text-muted-foreground/50" />
-            <p className="font-semibold">No results for &ldquo;{searchQuery}&rdquo;</p>
-            <p className="text-sm text-muted-foreground mt-1">Try a different search term</p>
+            <p className="font-semibold">{t('dashboard.noResultsFor', { searchQuery })}</p>
+            <p className="text-sm text-muted-foreground mt-1">{t('dashboard.tryDifferentSearchTerm')}</p>
           </div>
         )}
 
@@ -458,13 +459,9 @@ function DashboardPage() {
         {!categoriesLoading && !error && !query && groupedEntityCount === 0 && filteredAdminPages.length === 0 && (
           <div className="swiss-card p-12 text-center">
             <Database className="w-10 h-10 mx-auto mb-3 text-muted-foreground/50" />
-            <p className="font-semibold">Nothing to show</p>
+            <p className="font-semibold">{t('dashboard.nothingToShow')}</p>
             <p className="text-sm text-muted-foreground mt-1 max-w-prose mx-auto">
-              This account holds no role that may read any of this
-              application&rsquo;s entities. That is what the model says rather
-              than a fault: <code>%%rbac</code> grants read access by role, and
-              this one has none. Sign out and pick a role account to see the
-              application it was given.
+              {rich('dashboard.accountHoldsNoRoleMay', { directive: <code>%%rbac</code> })}
             </p>
           </div>
         )}
@@ -477,11 +474,9 @@ function ManualBanner() {
   return (
     <section className="flex flex-wrap items-center gap-5 rounded-lg border border-border border-l-4 border-l-primary bg-card p-5">
       <div className="flex-1 min-w-[20rem]">
-        <h2 className="text-sm font-semibold mb-1">Manual</h2>
+        <h2 className="text-sm font-semibold mb-1">{t('dashboard.manual')}</h2>
         <p className="text-sm text-muted-foreground max-w-prose">
-          Every kind of record {APP_NAME} keeps, every field on it, the processes it runs and
-          the decisions it makes &mdash; written from the same model this application was
-          generated from.
+          {t('dashboard.everyKindRecordKeepsEvery', { appname: APP_NAME })}
         </p>
       </div>
       {/* An anchor wearing the button's classes: this Button renders a
@@ -493,7 +488,7 @@ function ManualBanner() {
         rel="noopener noreferrer"
         className={buttonVariants({ variant: 'outline', size: 'sm' })}
       >
-        Open the manual
+        {t('dashboard.openTheManual')}
       </a>
     </section>
   );
@@ -512,11 +507,14 @@ function AccessControlsBanner() {
         <ShieldCheck className="w-5 h-5 text-primary" />
       </div>
       <div className="flex-1 min-w-[20rem]">
-        <h2 className="text-sm font-semibold mb-1">Access Controls</h2>
+        <h2 className="text-sm font-semibold mb-1">{t('common.accessControls')}</h2>
         <p className="text-sm text-muted-foreground">
           {data
-            ? `${data.roles} role${data.roles !== 1 ? 's' : ''}, ${data.grants} operation grant${data.grants !== 1 ? 's' : ''} across all entities.`
-            : 'Who may read, create, update and delete each entity — by role.'}
+            ? t("dashboard.rolesAndGrants", {
+                roles: t("dashboard.roleCount", { count: data.roles }),
+                grants: t("dashboard.grantCount", { count: data.grants }),
+              })
+            : t('dashboard.whoMayReadCreateUpdate')}
         </p>
       </div>
       <Link
@@ -524,7 +522,7 @@ function AccessControlsBanner() {
         search={{ id: undefined }}
         className={buttonVariants({ variant: 'outline', size: 'sm' })}
       >
-        Edit access controls
+        {t('dashboard.editAccessControls')}
       </Link>
     </section>
   );
@@ -542,13 +540,13 @@ function PurgeBusinessData() {
         '/sys/purge-business-data',
         {},
       );
-      toast.success(`Deleted ${result.deleted} record(s) across ${result.tables} table(s)`);
+      toast.success(t('dashboard.deletedRecordSAcrossTable', { deleted: result.deleted, tables: result.tables }));
       // Every count on this screen is now wrong, and a stale dashboard after a
       // purge reads as the purge having failed.
       await queryClient.invalidateQueries();
       setArmed(false);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Could not delete the records');
+      toast.error(error instanceof Error ? error.message : t('dashboard.couldDeleteRecords'));
     } finally {
       setBusy(false);
     }
@@ -557,25 +555,25 @@ function PurgeBusinessData() {
   return (
     <section className="mt-10 rounded-lg border border-border border-l-4 border-l-destructive bg-card">
       <div className="p-5">
-        <h2 className="text-sm font-semibold mb-1">Start from an empty database</h2>
+        <h2 className="text-sm font-semibold mb-1">{t('dashboard.startEmptyDatabase')}</h2>
         <p className="text-sm text-muted-foreground mb-4 max-w-prose">
           {armed
-            ? 'Every business record is deleted — the seeded rows and anything you have added. The model, the dictionary, the rules and the accounts are untouched. This cannot be undone.'
-            : 'Deletes every business record and leaves the application itself in place.'}
+            ? t('dashboard.everyBusinessRecordDeletedSeeded')
+            : t('dashboard.deletesEveryBusinessRecordLeaves')}
         </p>
         <div className="flex flex-wrap gap-2">
           {armed ? (
             <>
               <Button variant="destructive" size="sm" onClick={run} disabled={busy}>
-                {busy ? 'Deleting…' : 'Yes, delete every record'}
+                {busy ? t('common.deleting') : t('dashboard.yesDeleteEveryRecord')}
               </Button>
               <Button variant="outline" size="sm" onClick={() => setArmed(false)} disabled={busy}>
-                Cancel
+                {t('common.cancel')}
               </Button>
             </>
           ) : (
             <Button variant="outline" size="sm" onClick={() => setArmed(true)}>
-              Delete all records
+              {t('dashboard.deleteAllRecords')}
             </Button>
           )}
         </div>

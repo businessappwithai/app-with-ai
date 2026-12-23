@@ -1,13 +1,31 @@
-import { Controller, Get, Param, Req, UseGuards } from "@nestjs/common";
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  Param,
+  Post,
+  Put,
+  Req,
+  UseGuards,
+} from "@nestjs/common";
+import { appError } from "../../common/errors/app-error";
+import { say } from "../../common/say";
 import { EntityAccessPolicy } from "../auth/entity-access.policy";
+import { AdminOnlyGuard } from "../auth/guards/admin-only.guard";
 import { SessionAuthGuard } from "../auth/guards/session-auth.guard";
-import { I18nCatalogueService } from "./i18n-catalogue.service";
+import { I18nCatalogueService, type TranslationWrite } from "./i18n-catalogue.service";
 
 /**
  * `GET /api/i18n/:locale/dictionary` — every label the caller's screens show, in
  * the language asked for, or the nearest there is a file for.
+ *
+ * `GET /api/i18n/:locale/ui` — the words of the screens themselves. The one route
+ * here with no session: the sign-in page is written with them.
+ *
+ * The rest is Admin → Translations, for an administrator.
  */
-@UseGuards(SessionAuthGuard)
 @Controller("i18n")
 export class I18nController {
   constructor(
@@ -15,8 +33,54 @@ export class I18nController {
     private readonly access: EntityAccessPolicy
   ) {}
 
+  @Get(":locale/ui")
+  async ui(@Param("locale") locale: string) {
+    return this.catalogue.serveMessages(locale);
+  }
+
+  @UseGuards(SessionAuthGuard)
   @Get(":locale/dictionary")
   async dictionary(@Param("locale") locale: string, @Req() request: any) {
     return this.catalogue.serve(locale, await this.access.capabilitiesOf(request));
   }
+
+  @UseGuards(SessionAuthGuard, AdminOnlyGuard)
+  @Get(":locale/translations")
+  async translations(@Param("locale") locale: string) {
+    return this.catalogue.translations(locale);
+  }
+
+  @UseGuards(SessionAuthGuard, AdminOnlyGuard)
+  @Put(":locale/translations")
+  async translate(@Param("locale") locale: string, @Body() body: unknown) {
+    return this.catalogue.translate(locale, writeOf(body));
+  }
+
+  @UseGuards(SessionAuthGuard, AdminOnlyGuard)
+  @Post()
+  async addLanguage(@Body() body: { locale?: unknown } | undefined) {
+    return this.catalogue.addLanguage(String(body?.locale ?? ""));
+  }
+
+  @UseGuards(SessionAuthGuard, AdminOnlyGuard)
+  @Delete(":locale")
+  @HttpCode(204)
+  async removeLanguage(@Param("locale") locale: string): Promise<void> {
+    await this.catalogue.removeLanguage(locale);
+  }
+}
+
+function writeOf(body: unknown): TranslationWrite {
+  const { file, key, text = null, plural = null } = (body ?? {}) as Record<string, unknown>;
+  const words = (value: unknown): value is string | null =>
+    value === null || typeof value === "string";
+  if (
+    (file !== "dictionary" && file !== "ui" && file !== "api") ||
+    typeof key !== "string" ||
+    !words(text) ||
+    !words(plural)
+  ) {
+    throw appError("VALIDATION_FAILED", { message: say("i18n.badWrite") });
+  }
+  return { file, key, text, plural };
 }

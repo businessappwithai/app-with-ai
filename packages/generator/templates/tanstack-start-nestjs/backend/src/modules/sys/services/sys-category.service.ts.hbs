@@ -9,6 +9,7 @@
  * Project: {{project.name}}
  */
 
+import { say } from '../../../common/say';
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { sql } from 'kysely';
 import { v4 as uuidv4 } from 'uuid';
@@ -115,7 +116,7 @@ export class SysCategoryService {
       .where('sys_category_id', '=', id)
       .executeTakeFirst();
 
-    if (!category) throw new NotFoundException(`Category ${id} not found`);
+    if (!category) throw new NotFoundException(say('sys.categoryNotFound', { id }));
     return category;
   }
 
@@ -504,10 +505,10 @@ export class SysCategoryService {
   }
 
   async create(dto: CreateCategoryDto) {
-    if (!dto.name?.trim()) throw new BadRequestException('name is required');
+    if (!dto.name?.trim()) throw new BadRequestException(say('sys.nameIsRequired'));
 
     const code = (dto.code?.trim() || slugify(dto.name));
-    if (!code) throw new BadRequestException('code could not be derived from name');
+    if (!code) throw new BadRequestException(say('sys.codeCouldNotDerivedName'));
 
     const clash = await this.db.kysely
       .selectFrom('sys_category')
@@ -515,7 +516,7 @@ export class SysCategoryService {
       .where((eb) => eb.or([eb('name', '=', dto.name.trim()), eb('code', '=', code)]))
       .executeTakeFirst();
 
-    if (clash) throw new ConflictException(`A category with that name or code already exists`);
+    if (clash) throw new ConflictException(say('sys.categoryNameCodeAlreadyExists'));
 
     if (dto.is_default) await this.clearDefault();
 
@@ -544,7 +545,7 @@ export class SysCategoryService {
     await this.findById(id);
 
     if (dto.name !== undefined && !dto.name.trim()) {
-      throw new BadRequestException('name cannot be empty');
+      throw new BadRequestException(say('sys.nameCannotEmpty'));
     }
 
     if (dto.name || dto.code) {
@@ -560,7 +561,7 @@ export class SysCategoryService {
         })
         .executeTakeFirst();
 
-      if (clash) throw new ConflictException('A category with that name or code already exists');
+      if (clash) throw new ConflictException(say('sys.categoryNameCodeAlreadyExists'));
     }
 
     if (dto.is_default) await this.clearDefault(id);

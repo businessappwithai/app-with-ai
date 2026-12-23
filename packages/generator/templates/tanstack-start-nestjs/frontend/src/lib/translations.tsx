@@ -1,72 +1,74 @@
-import React, { createContext, type ReactNode, useContext } from "react";
+/**
+ * Loads the words of the screens in the language asked for, and draws them again
+ * once they are there. `t` in lib/translate.ts is what reads them.
+ *
+ * The first render is in English, on the server and in the browser alike; a page
+ * already in English is not drawn twice. When the words cannot be loaded the
+ * screens stay in English.
+ */
 
-const translations = {
-  en: {
-    "common.dashboard": "Dashboard",
-    "common.logout": "Logout",
-    "common.login": "Login",
-    "common.save": "Save",
-    "common.cancel": "Cancel",
-    "common.delete": "Delete",
-    "common.edit": "Edit",
-    "common.create": "Create",
-    "common.search": "Search",
-    "common.loading": "Loading...",
-    "common.error": "An error occurred",
-    "common.success": "Operation successful",
-    "common.actions": "Actions",
-    "common.unexpectedError": "An unexpected error occurred",
-    "table.deleteFailed": "Delete failed",
-    "tabs.recordCreated": "Record created successfully",
-    "tabs.recordUpdated": "Record updated successfully",
-    "tabs.recordDeleted": "Record deleted successfully",
-    "tabs.createFailed": "Failed to create",
-    "tabs.updateFailed": "Failed to update",
-    "tabs.deleteFailed": "Failed to delete",
-    "tabs.loading": "Loading",
-    "tabs.loadFailed": "Failed to load",
-    "form.createSuccess": "{entity} created successfully",
-    "form.updateSuccess": "{entity} updated successfully",
-    "form.createFailed": "Failed to create {entity}",
-    "form.updateFailed": "Failed to update {entity}",
-    "form.deleteFailed": "Delete failed",
-  },
-};
+import { createContext, Fragment, type ReactNode, useContext, useEffect, useState } from "react";
+import { getClientLogger } from "@/lib/logger";
+import {
+  DEFAULT_LANGUAGE,
+  sameMessages,
+  setMessages,
+  type UiMessages,
+  wantedLanguage,
+} from "@/lib/translate";
 
-interface TranslationContextType {
-  t: (key: string) => string;
+interface Language {
   locale: string;
+  /** Every language there are files for. */
+  locales: string[];
 }
 
-const TranslationContext = createContext<TranslationContextType | undefined>(undefined);
+const LanguageContext = createContext<Language>({
+  locale: DEFAULT_LANGUAGE,
+  locales: [DEFAULT_LANGUAGE],
+});
 
-interface TranslationProviderProps {
-  children: ReactNode;
-  locale?: string;
-}
+const log = getClientLogger("translations");
 
-export function TranslationProvider({ children, locale = "en" }: TranslationProviderProps) {
-  const t = (key: string): string => {
-    const dict = translations[locale as keyof typeof translations] || translations.en;
-    return (dict as Record<string, string>)[key] || key;
-  };
+export function TranslationProvider({ children }: { children: ReactNode }) {
+  const [language, setLanguage] = useState<Language>({
+    locale: DEFAULT_LANGUAGE,
+    locales: [DEFAULT_LANGUAGE],
+  });
+  const [version, setVersion] = useState(0);
+
+  useEffect(() => {
+    let gone = false;
+    // Not the API client: the sign-in page needs this before there is a session.
+    fetch(`/api/i18n/${encodeURIComponent(wantedLanguage())}/ui`)
+      .then(async (response) => {
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        return (await response.json()) as Language & { messages: UiMessages };
+      })
+      .then(({ locale, locales, messages }) => {
+        if (gone) return;
+        const same = sameMessages(messages);
+        setMessages(locale, messages);
+        document.documentElement.lang = locale;
+        setLanguage({ locale, locales });
+        if (!same) setVersion((before) => before + 1);
+      })
+      .catch((error) => {
+        log.warn(`The words of the screens could not be loaded: ${error?.message ?? error}`);
+      });
+    return () => {
+      gone = true;
+    };
+  }, []);
 
   return (
-    <TranslationContext.Provider value={{ t, locale }}>{children}</TranslationContext.Provider>
+    <LanguageContext.Provider value={language}>
+      {/* A new key draws everything below again: `t` is a function, not state. */}
+      <Fragment key={version}>{children}</Fragment>
+    </LanguageContext.Provider>
   );
 }
 
-export function useTranslation() {
-  const context = useContext(TranslationContext);
-  if (!context) {
-    throw new Error("useTranslation must be used within TranslationProvider");
-  }
-  return context;
+export function useLanguage(): Language {
+  return useContext(LanguageContext);
 }
-
-export function translate(key: string, locale = "en"): string {
-  const dict = translations[locale as keyof typeof translations] || translations.en;
-  return (dict as Record<string, string>)[key] || key;
-}
-
-export const useTranslations = useTranslation;

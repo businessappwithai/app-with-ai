@@ -9,7 +9,7 @@
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import {
   describeError,
@@ -27,6 +27,16 @@ import {
   pathOf,
   text,
 } from "../../../templates/tanstack-start-nestjs/backend/src/modules/client-logs/client-log-rules";
+
+// The real one is React's too, which this package does not have.
+vi.mock("../../../templates/tanstack-start-nestjs/frontend/src/lib/translate", async () => {
+  const { default: words } =
+    await import("../../../templates/tanstack-start-nestjs/frontend/src/i18n/ui.en.json");
+  return {
+    t: (key: keyof typeof words, values: Record<string, unknown> = {}) =>
+      words[key].replace(/\{(\w+)\}/g, (_, name) => String(values[name])),
+  };
+});
 
 const FRONTEND = join(import.meta.dirname, "../../../templates/tanstack-start-nestjs/frontend/src");
 
@@ -104,7 +114,7 @@ describe("what a browser may report", () => {
   });
 
   it("truncates text and removes the control characters that could forge a log line", () => {
-    expect(text("a\nb\r\n{\"level\":\"fatal\"}", 100)).not.toMatch(/[\r\n]/);
+    expect(text('a\nb\r\n{"level":"fatal"}', 100)).not.toMatch(/[\r\n]/);
     expect(text("x".repeat(5000), CLIENT_LOG_LIMITS.messageChars)).toHaveLength(
       CLIENT_LOG_LIMITS.messageChars
     );

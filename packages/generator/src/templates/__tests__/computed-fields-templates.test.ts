@@ -75,8 +75,8 @@ describe("the API serves the definition and never stores the value", () => {
     // sum of a text column or a count of an unrelated table was saved.
     expect(sys).toContain("errors.push(...(await this.rollupErrors(tableId, expression)))");
     expect(sys).toContain("rollupProblems(expression, parentName, child");
-    expect(sys).toContain("A stored column cannot become a computed one");
-    expect(sys).toContain("A computed column cannot become a stored one");
+    expect(sys).toContain("sys.storedColumnCannotBecomeComputed");
+    expect(sys).toContain("sys.computedColumnCannotBecomeStored");
     // A computed column has no table column: no ALTER TABLE for one.
     expect(sys).toContain("if (!computed) {");
     expect(sys).toContain("!isVirtual && 'is_mandatory' in data");

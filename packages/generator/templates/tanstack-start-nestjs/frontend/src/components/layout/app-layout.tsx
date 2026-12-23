@@ -13,6 +13,7 @@ import { useAuth } from "@/contexts/auth-context";
 import { isEmbedded } from "@/lib/api-client";
 import { useLabels } from "@/lib/labels";
 import { APP_NAME } from "@/lib/app-meta";
+import { t } from "@/lib/translate";
 
 /**
  * Keeps the document title naming the screen.
@@ -94,8 +95,8 @@ export function AppLayout({ children }: AppLayoutProps) {
   if (labels.failed) {
     return (
       <div role="alert" className="flex min-h-screen flex-col items-center justify-center gap-4">
-        <p>The names of the screens and fields could not be loaded.</p>
-        <Button onClick={labels.retry}>Try again</Button>
+        <p>{t("appLayout.namesScreensFieldsCouldLoaded")}</p>
+        <Button onClick={labels.retry}>{t("appLayout.tryAgain")}</Button>
       </div>
     );
   }

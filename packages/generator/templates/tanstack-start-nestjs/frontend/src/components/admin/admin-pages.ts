@@ -6,6 +6,7 @@ import {
   GitBranch,
   Hash,
   History,
+  Languages,
   LayoutList,
   Printer,
   Scale,
@@ -17,6 +18,7 @@ import {
   Users,
   Zap,
 } from "lucide-react";
+import { t } from "@/lib/translate";
 
 export interface AdminPage {
   title: string;
@@ -34,101 +36,173 @@ export interface AdminPage {
  */
 export const ADMIN_PAGES: AdminPage[] = [
   {
-    title: "Table and Column",
-    description: "Browse database tables and their column definitions in master/detail view",
+    get title() {
+      return t("adminPages.tableAndColumn");
+    },
+    get description() {
+      return t("adminPages.browseDatabaseTablesTheirColumn");
+    },
     icon: Database,
     to: "/admin/tables",
   },
   {
-    title: "Window, Tab and Field",
-    description: "Manage application windows with nested tabs and field configurations",
+    get title() {
+      return t("adminPages.windowTabField");
+    },
+    get description() {
+      return t("adminPages.manageApplicationWindowsNestedTabs");
+    },
     icon: AppWindow,
     to: "/admin/windows",
   },
   {
-    title: "Element",
-    description: "Manage system elements — column names, print names, and descriptions",
+    get title() {
+      return t("adminPages.element");
+    },
+    get description() {
+      return t("adminPages.manageSystemElementsColumnNames");
+    },
     icon: FileText,
     to: "/admin/elements",
   },
   {
-    title: "Reference",
-    description: "Manage data types, validation rules, and lookup definitions",
+    get title() {
+      return t("adminPages.reference");
+    },
+    get description() {
+      return t("adminPages.manageDataTypesValidationRules");
+    },
     icon: Hash,
     to: "/admin/references",
   },
   {
-    title: "Entity Categories",
-    description: "Organise entities into named groups shown on the dashboard and sidebar",
+    get title() {
+      return t("adminPages.entityCategories");
+    },
+    get description() {
+      return t("adminPages.organiseEntitiesIntoNamedGroups");
+    },
     icon: Tags,
     to: "/admin/categories",
   },
   {
-    title: "Field Layouts",
-    description: "Arrange fields in each window and tab with drag-and-drop",
+    get title() {
+      return t("adminPages.fieldLayouts");
+    },
+    get description() {
+      return t("adminPages.arrangeFieldsEachWindowTab");
+    },
     icon: LayoutList,
     to: "/admin/fieldlayouts",
   },
   {
-    title: "Business Rules",
-    description: "Decision tables that validate, transform or trigger workflows on each save",
+    get title() {
+      return t("adminPages.businessRules");
+    },
+    get description() {
+      return t("adminPages.decisionTablesValidateTransformTrigger");
+    },
     icon: Scale,
     to: "/admin/rules-list",
   },
   {
-    title: "Workflows",
-    description: "Automated processes triggered by record events — create, edit and monitor",
+    get title() {
+      return t("adminPages.workflows");
+    },
+    get description() {
+      return t("adminPages.automatedProcessesTriggeredRecordEvents");
+    },
     icon: Zap,
     to: "/admin/workflows-list",
   },
   {
-    title: "State Flows",
-    description: "Status lifecycles that control how records move through their stages",
+    get title() {
+      return t("adminPages.stateFlows");
+    },
+    get description() {
+      return t("adminPages.statusLifecyclesControlHowRecords");
+    },
     icon: GitBranch,
     to: "/admin/state-flows",
   },
   {
-    title: "Workflow Run History",
-    description: "Monitor workflow execution history, status and step-level details",
+    get title() {
+      return t("adminPages.workflowRunHistory");
+    },
+    get description() {
+      return t("adminPages.monitorWorkflowExecutionHistoryStatus");
+    },
     icon: History,
     to: "/admin/workflows",
   },
   {
-    title: "User Management",
-    description: "Create and manage application users, assign roles, and control account status",
+    get title() {
+      return t("adminPages.userManagement");
+    },
+    get description() {
+      return t("adminPages.createManageApplicationUsersAssign");
+    },
     icon: Users,
     to: "/admin/users",
   },
   {
-    title: "Role Management",
-    description: "Create and manage roles that define what users may do in this application",
+    get title() {
+      return t("adminPages.roleManagement");
+    },
+    get description() {
+      return t("adminPages.createManageRolesDefineWhat");
+    },
     icon: UserCog,
     to: "/admin/roles",
   },
   {
-    title: "Access Controls",
-    description: "Grant or revoke entity-level read, create, update and delete permissions per role",
+    get title() {
+      return t("adminPages.accessControls");
+    },
+    get description() {
+      return t("adminPages.grantRevokeEntityLevelRead");
+    },
     icon: Shield,
     to: "/admin/access-controls",
   },
   {
-    title: "Audit Log",
-    description: "Immutable tamper-proof audit trail of all user and system actions",
+    get title() {
+      return t("adminPages.auditLog");
+    },
+    get description() {
+      return t("adminPages.immutableTamperProofAuditTrail");
+    },
     icon: ShieldCheck,
     to: "/admin/audit",
   },
   {
-    title: "Report Designs",
-    description:
-      "Design printable document reports for each entity; users get a Print button on their records",
+    get title() {
+      return t("adminPages.reportDesigns");
+    },
+    get description() {
+      return t("adminPages.designPrintableDocumentReportsEach");
+    },
     icon: Printer,
     to: "/admin/reports",
   },
   {
-    title: "System Configuration",
-    description:
-      "Runtime settings: AI endpoints, feature toggles, rate limits, and application identity",
+    get title() {
+      return t("adminPages.systemConfiguration");
+    },
+    get description() {
+      return t("adminPages.runtimeSettingsAiEndpointsFeature");
+    },
     icon: SlidersHorizontal,
     to: "/admin/system-config",
+  },
+  {
+    get title() {
+      return t("adminPages.translations");
+    },
+    get description() {
+      return t("adminPages.translationsDescription");
+    },
+    icon: Languages,
+    to: "/admin/translations",
   },
 ];

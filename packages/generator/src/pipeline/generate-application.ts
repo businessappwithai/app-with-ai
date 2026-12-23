@@ -21,9 +21,12 @@ import {
 import {
   DEFAULT_LOCALE,
   type LabelCatalogue,
+  mergeMessages,
   mergeRegenerated,
   parseCatalogue,
+  parseMessages,
   serializeCatalogue,
+  serializeMessages,
 } from "../i18n/catalogue";
 import { modelCatalogue } from "../i18n/model-catalogue";
 import { renderManual } from "../manual";
@@ -473,6 +476,35 @@ async function writeI18n(
   ] as const) {
     await fs.mkdir(path.dirname(target), { recursive: true });
     await fs.writeFile(target, serializeCatalogue(labels), "utf-8");
+  }
+
+  // The words of the screens and of the API, from the English each was just built with.
+  const messagesIn = async (target: string) => {
+    const text = await fs.readFile(target, "utf-8").catch(() => null);
+    try {
+      return text ? parseMessages(text) : {};
+    } catch (err) {
+      log.event("pipeline.artifact.write_failed", { artifact: target, err });
+      await fs.writeFile(`${target}.invalid`, text ?? "", "utf-8");
+      return {};
+    }
+  };
+  // A half that was not generated (`skipFrontend`, `skipBackend`) has no words.
+  const source = (file: string) =>
+    fs.readFile(path.join(outputDir, file), "utf-8").catch(() => null);
+  const module = await source("backend/src/common/api-en.ts");
+  const english = {
+    ui: await source("frontend/src/i18n/ui.en.json"),
+    api: module && module.slice(module.indexOf("{"), module.lastIndexOf("}") + 1),
+  };
+  for (const [name, text] of Object.entries(english)) {
+    if (!text) continue;
+    const words = parseMessages(text);
+    const target = path.join(outputDir, "i18n", DEFAULT_LOCALE, `${name}.json`);
+    const generated = path.join(outputDir, "model", "i18n", DEFAULT_LOCALE, `${name}.json`);
+    const now = mergeMessages(await messagesIn(generated), await messagesIn(target), words);
+    await fs.writeFile(target, serializeMessages(now), "utf-8");
+    await fs.writeFile(generated, serializeMessages(words), "utf-8");
   }
 }
 

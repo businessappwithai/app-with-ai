@@ -5,6 +5,7 @@ import type { FieldMetadata } from "@/hooks/use-entities";
 import { isLocked, lifecycleOf, phaseOf, type LifecyclePhase } from "@/lib/lifecycle";
 import { stateKey, useLabels } from "@/lib/labels";
 import { useLifecycles } from "@/lib/use-lifecycles";
+import { t } from "@/lib/translate";
 
 interface LifecycleBadgeProps {
   /** The record's table, e.g. `bus_opportunity`. */
@@ -20,24 +21,32 @@ const PHASE: Record<
   { label: string; className: string; icon: React.ComponentType<{ className?: string }> }
 > = {
   draft: {
-    label: "Draft",
+    get label() {
+      return t("lifecycleBadge.draft");
+    },
     className:
       "border-amber-300 dark:border-amber-800 text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40",
     icon: FileEdit,
   },
   active: {
-    label: "In progress",
+    get label() {
+      return t("common.inProgress");
+    },
     className: "border-primary/40 bg-primary/10 text-primary",
     icon: Workflow,
   },
   final: {
-    label: "Final",
+    get label() {
+      return t("lifecycleBadge.final");
+    },
     className:
       "border-green-300 dark:border-green-800 text-green-700 dark:text-green-300 bg-green-50 dark:bg-green-950/40",
     icon: CheckCircle,
   },
   error: {
-    label: "Error",
+    get label() {
+      return t("common.error");
+    },
     className:
       "border-red-300 dark:border-red-800 text-red-700 dark:text-red-300 bg-red-50 dark:bg-red-950/40",
     icon: AlertTriangle,
@@ -71,14 +80,14 @@ export function LifecycleBadge({ tableName, fields, record, className = "" }: Li
 
   const tip =
     phase === "error"
-      ? message || "The last save was refused. Fix the record and save it again."
+      ? message || t("lifecycleBadge.lastSaveRefusedFixRecord")
       : phase === "final" && lifecycle.hasMachine
-        ? "Final — this record is locked. Reopen it to change it."
+        ? t("lifecycleBadge.finalRecordLockedReopenChange")
         : phase === "final"
-          ? "Final — every rule and workflow accepted the last save."
+          ? t("lifecycleBadge.finalEveryRuleWorkflowAccepted")
           : phase === "draft"
-            ? "Draft — saving it runs its rules and workflows."
-            : "Moves only by its action buttons, never by typing.";
+            ? t("lifecycleBadge.draftSavingRunsRulesWorkflows")
+            : t("lifecycleBadge.movesOnlyActionButtonsNever");
 
   return (
     <TooltipProvider>

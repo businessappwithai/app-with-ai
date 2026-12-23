@@ -75,7 +75,7 @@ describe("a status-bound saga in a generated backend", () => {
     );
     expect(service).toContain("ENTER:[A-Z0-9_]+");
     expect(service).toContain("export function assertOperation(");
-    expect(service).toContain("does not draw");
+    expect(service).toContain("workflowDefinitions.sStatusFlowDoesNot");
   });
 });
 
@@ -147,8 +147,8 @@ describe("the record form shows what a press came to", () => {
   it("sends the unsaved form with the press and keeps a refusal on the record", () => {
     expect(actions).toContain("data: unsaved");
     expect(actions).toContain('data-testid="press-refused"');
-    expect(actions).toContain("Your changes were saved. ");
-    expect(actions).toContain("The status did not change.");
+    expect(actions).toContain("recordActions.changesSaved");
+    expect(actions).toContain("recordActions.statusDidChangeFixPress");
   });
 
   it("links a refusal to Run History", () => {

@@ -10,6 +10,7 @@
  * Project: {{project.name}}
  */
 
+import { say } from '../../../common/say';
 import { CanActivate, ExecutionContext, Injectable } from '@nestjs/common';
 
 import { appError } from '../../../common/errors/app-error';
@@ -20,6 +21,6 @@ export class AdminOnlyGuard implements CanActivate {
   canActivate(context: ExecutionContext): boolean {
     const request = context.switchToHttp().getRequest();
     if (isAdministrator(request.user)) return true;
-    throw appError('FORBIDDEN', { message: 'This requires an administrator.' });
+    throw appError('FORBIDDEN', { message: say('auth.requiresAdministrator') });
   }
 }

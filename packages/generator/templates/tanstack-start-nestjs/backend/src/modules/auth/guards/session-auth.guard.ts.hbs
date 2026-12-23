@@ -8,6 +8,7 @@
  * and validates it against BetterAuth's session store.
  */
 
+import { say } from '../../../common/say';
 import { Injectable, CanActivate, ExecutionContext, ForbiddenException, UnauthorizedException, ServiceUnavailableException, Inject, Optional } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { getAuth } from '../../../lib/better-auth';
@@ -43,7 +44,7 @@ export class SessionAuthGuard implements CanActivate {
       const session = await auth.api.getSession({ headers: request.headers });
 
       if (!session) {
-        throw new UnauthorizedException('Invalid or expired session. Please sign in again.');
+        throw new UnauthorizedException(say('auth.invalidExpiredSessionPleaseSign'));
       }
 
       // Attach base user from Better Auth
@@ -69,7 +70,7 @@ export class SessionAuthGuard implements CanActivate {
       if (isMobileSession(session)) {
         if (!mobileMayReach(String(request.method ?? ''), String(request.url ?? ''))) {
           throw new ForbiddenException({
-            message: 'This part of the application is not available in the phone app.',
+            message: say('auth.partApplicationNotAvailablePhone'),
             error: 'Forbidden',
             details: { code: NOT_ON_MOBILE_CODE },
           });
@@ -84,7 +85,7 @@ export class SessionAuthGuard implements CanActivate {
       // A deactivated or deleted account is refused here, on every request —
       // not when its session cookie next goes back to the database.
       if (sysUserId && this.capabilities && !(await this.capabilities.isActive(sysUserId))) {
-        throw new UnauthorizedException('This account has been deactivated.');
+        throw new UnauthorizedException(say('auth.accountHasBeenDeactivated'));
       }
       if (this.capabilities) {
         try {
@@ -137,7 +138,7 @@ export class SessionAuthGuard implements CanActivate {
         }))
       ) {
         throw new ForbiddenException({
-          message: 'This application is used through the assistant. Open the assistant to continue.',
+          message: say('auth.applicationUsedThroughAssistantOpen'),
           error: 'Forbidden',
           details: { code: CHAT_ONLY_CODE },
         });

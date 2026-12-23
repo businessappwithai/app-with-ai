@@ -84,6 +84,8 @@ const OUTPUT_ONLY_PATHS = new Set([
   "src/common/field-logic.ts",
   "src/common/i18n-catalogue.ts",
   "src/common/i18n-store.ts",
+  // The API's words: `backend/src/common/api.en.json` and the error catalogue's own, as one module.
+  "src/common/api-en.ts",
   "src/lib/field-logic.ts",
   // `templates/common/field-values.ts`, copied the same way: Default Value and
   // Obscure Type for the bus service and for the form and grid.

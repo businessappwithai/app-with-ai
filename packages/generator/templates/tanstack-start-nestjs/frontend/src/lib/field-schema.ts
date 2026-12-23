@@ -1,5 +1,6 @@
 import { z, type ZodTypeAny } from 'zod';
 import type { FieldMetadata } from '@/hooks/use-entities';
+import { t } from '@/lib/translate';
 
 const REFERENCE_TYPE = {
   STRING: 10,
@@ -29,35 +30,35 @@ function buildFieldValidator(field: FieldMetadata, mode: 'create' | 'edit'): Zod
       break;
 
     case REFERENCE_TYPE.INTEGER:
-      schema = z.coerce.number({ invalid_type_error: `${label} must be a number` })
-        .int({ message: `${label} must be a whole number` })
+      schema = z.coerce.number({ invalid_type_error: t('fieldSchema.mustNumber', { label }) })
+        .int({ message: t('fieldSchema.mustWholeNumber', { label }) })
         .or(z.literal(''))
         .or(z.null());
       break;
 
     case REFERENCE_TYPE.AMOUNT:
-      schema = z.coerce.number({ invalid_type_error: `${label} must be a number` })
+      schema = z.coerce.number({ invalid_type_error: t('fieldSchema.mustNumber', { label }) })
         .or(z.literal(''))
         .or(z.null());
       break;
 
     case REFERENCE_TYPE.EMAIL: {
-      let s = z.string().email({ message: `${label} must be a valid email` });
-      if (field.field_length) s = s.max(field.field_length, { message: `${label} max ${field.field_length} chars` });
+      let s = z.string().email({ message: t('fieldSchema.mustValidEmail', { label }) });
+      if (field.field_length) s = s.max(field.field_length, { message: t('fieldSchema.maxChars', { label, fieldLength: field.field_length }) });
       schema = s.or(z.literal(''));
       break;
     }
 
     case REFERENCE_TYPE.URL: {
-      let s = z.string().url({ message: `${label} must be a valid URL` });
-      if (field.field_length) s = s.max(field.field_length, { message: `${label} max ${field.field_length} chars` });
+      let s = z.string().url({ message: t('fieldSchema.mustValidUrl', { label }) });
+      if (field.field_length) s = s.max(field.field_length, { message: t('fieldSchema.maxChars', { label, fieldLength: field.field_length }) });
       schema = s.or(z.literal(''));
       break;
     }
 
     case REFERENCE_TYPE.PHONE: {
-      let s = z.string().regex(/^[+\d\s\-().]*$/, { message: `${label} must be a valid phone number` });
-      if (field.field_length) s = s.max(field.field_length, { message: `${label} max ${field.field_length} chars` });
+      let s = z.string().regex(/^[+\d\s\-().]*$/, { message: t('fieldSchema.mustValidPhoneNumber', { label }) });
+      if (field.field_length) s = s.max(field.field_length, { message: t('fieldSchema.maxChars', { label, fieldLength: field.field_length }) });
       schema = s.or(z.literal(''));
       break;
     }
@@ -68,15 +69,15 @@ function buildFieldValidator(field: FieldMetadata, mode: 'create' | 'edit'): Zod
       break;
 
     case REFERENCE_TYPE.PASSWORD: {
-      let s = z.string().min(6, { message: `${label} must be at least 6 characters` });
-      if (field.field_length) s = s.max(field.field_length, { message: `${label} max ${field.field_length} chars` });
+      let s = z.string().min(6, { message: t('fieldSchema.mustLeast6Characters', { label }) });
+      if (field.field_length) s = s.max(field.field_length, { message: t('fieldSchema.maxChars', { label, fieldLength: field.field_length }) });
       schema = s.or(z.literal(''));
       break;
     }
 
     default: {
       let s = z.string();
-      if (field.field_length) s = s.max(field.field_length, { message: `${label} max ${field.field_length} chars` });
+      if (field.field_length) s = s.max(field.field_length, { message: t('fieldSchema.maxChars', { label, fieldLength: field.field_length }) });
       schema = s.or(z.literal('')).or(z.null()).or(z.number());
       break;
     }
@@ -85,7 +86,7 @@ function buildFieldValidator(field: FieldMetadata, mode: 'create' | 'edit'): Zod
   if (field.is_mandatory && !(field.is_read_only && mode === 'edit')) {
     schema = schema.refine(
       (val) => val !== undefined && val !== null && val !== '',
-      { message: `${label} is required` }
+      { message: t('fieldSchema.isRequired', { label }) }
     );
   } else {
     schema = schema.optional();
@@ -132,22 +133,22 @@ export function validateFormData(
 
 export function getFieldTypeLabel(sysReferenceId: number): string {
   switch (sysReferenceId) {
-    case REFERENCE_TYPE.STRING: return 'Text';
-    case REFERENCE_TYPE.INTEGER: return 'Integer';
-    case REFERENCE_TYPE.AMOUNT: return 'Amount';
+    case REFERENCE_TYPE.STRING: return t('common.text');
+    case REFERENCE_TYPE.INTEGER: return t('common.integer');
+    case REFERENCE_TYPE.AMOUNT: return t('common.amount');
     case REFERENCE_TYPE.ID: return 'ID';
-    case REFERENCE_TYPE.TEXT: return 'Long Text';
-    case REFERENCE_TYPE.DATE: return 'Date';
-    case REFERENCE_TYPE.DATETIME: return 'Date/Time';
-    case REFERENCE_TYPE.LIST: return 'List';
-    case REFERENCE_TYPE.TABLE: return 'Lookup';
-    case REFERENCE_TYPE.TABLE_DIRECT: return 'Direct Lookup';
-    case REFERENCE_TYPE.YES_NO: return 'Yes/No';
+    case REFERENCE_TYPE.TEXT: return t('fieldSchema.longText');
+    case REFERENCE_TYPE.DATE: return t('common.date');
+    case REFERENCE_TYPE.DATETIME: return t('fieldSchema.dateTime');
+    case REFERENCE_TYPE.LIST: return t('common.list');
+    case REFERENCE_TYPE.TABLE: return t('fieldSchema.lookup');
+    case REFERENCE_TYPE.TABLE_DIRECT: return t('fieldSchema.directLookup');
+    case REFERENCE_TYPE.YES_NO: return t('fieldSchema.yesNo');
     case REFERENCE_TYPE.URL: return 'URL';
-    case REFERENCE_TYPE.EMAIL: return 'Email';
-    case REFERENCE_TYPE.PHONE: return 'Phone';
-    case REFERENCE_TYPE.PASSWORD: return 'Password';
-    default: return sysReferenceId >= 1000 ? 'Dropdown' : 'Text';
+    case REFERENCE_TYPE.EMAIL: return t('common.email');
+    case REFERENCE_TYPE.PHONE: return t('common.phone');
+    case REFERENCE_TYPE.PASSWORD: return t('common.password');
+    default: return sysReferenceId >= 1000 ? t('fieldSchema.dropdown') : t('common.text');
   }
 }
 

@@ -8,6 +8,7 @@ import { Settings, ArrowLeft, Loader2, AlertCircle, Eye, EyeOff, Power, PowerOff
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { errorText } from '@/components/admin/row-actions';
+import { t } from '@/lib/translate';
 
 export const Route = createFileRoute('/admin/system-config')({
   component: SystemConfigPage,
@@ -26,14 +27,28 @@ interface ConfigRow {
 
 const CATEGORY_ORDER = ['app_identity', 'ai', 'chat', 'features', 'rate_limiting', 'logging', 'cors', 'general'];
 const CATEGORY_LABELS: Record<string, string> = {
-  app_identity: 'Application Identity',
-  ai: 'AI Configuration',
-  chat: 'Chat Assistant',
-  features: 'Feature Toggles',
-  rate_limiting: 'Rate Limiting',
-  logging: 'Logging',
+  get app_identity() {
+    return t('systemConfig.applicationIdentity');
+  },
+  get ai() {
+    return t('systemConfig.aiConfiguration');
+  },
+  get chat() {
+    return t('systemConfig.chatAssistant');
+  },
+  get features() {
+    return t('systemConfig.featureToggles');
+  },
+  get rate_limiting() {
+    return t('systemConfig.rateLimiting');
+  },
+  get logging() {
+    return t('systemConfig.logging');
+  },
   cors: 'CORS',
-  general: 'General',
+  get general() {
+    return t('systemConfig.general');
+  },
 };
 
 function SystemConfigPage() {
@@ -117,10 +132,10 @@ function SystemConfigPage() {
     try {
       await Promise.all(patches);
       await queryClient.invalidateQueries({ queryKey: ['admin', 'system-config'] });
-      toast.success('Configuration saved.');
+      toast.success(t('systemConfig.configurationSaved'));
       cancelEdit();
     } catch (err: any) {
-      toast.error(errorText(err, 'Could not save configuration'));
+      toast.error(errorText(err, t('systemConfig.couldSaveConfiguration')));
     } finally {
       setIsSaving(false);
     }
@@ -150,14 +165,14 @@ function SystemConfigPage() {
           <div className="flex h-14 items-center gap-3">
             <Link
               to="/admin"
-              aria-label="Back to administration"
+              aria-label={t('common.backToAdministration')}
               className="text-muted-foreground hover:text-foreground"
             >
               <ArrowLeft className="w-4 h-4" />
             </Link>
             <Settings className="w-4 h-4 text-primary" />
-            <h1 className="font-display text-lg font-semibold">System Configuration</h1>
-            <WindowHelpButton windowName="System Configuration" entityLabel="System Configuration" />
+            <h1 className="font-display text-lg font-semibold">{t('systemConfig.systemConfiguration')}</h1>
+            <WindowHelpButton windowName="System Configuration" entityLabel={t('systemConfig.systemConfiguration')} />
           </div>
         </div>
         <ADToolbar
@@ -181,7 +196,7 @@ function SystemConfigPage() {
         {error && (
           <div className="swiss-alert-error p-8 text-center">
             <AlertCircle className="w-8 h-8 mx-auto mb-2 text-destructive" />
-            <p>Failed to load system configuration</p>
+            <p>{t('systemConfig.failedLoadSystemConfiguration')}</p>
           </div>
         )}
         {!isLoading &&
@@ -218,12 +233,12 @@ function SystemConfigPage() {
                               <code className="text-sm font-mono font-medium">{row.config_key}</code>
                               {row.is_sensitive && (
                                 <span className="text-xs px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-400">
-                                  sensitive
+                                  {t('systemConfig.sensitive')}
                                 </span>
                               )}
                               {!activeVal && (
                                 <span className="text-xs px-1.5 py-0.5 rounded bg-muted text-muted-foreground">
-                                  inactive — using env var
+                                  {t('systemConfig.inactiveUsingEnvVar')}
                                 </span>
                               )}
                             </div>
@@ -244,7 +259,7 @@ function SystemConfigPage() {
                                   ? 'text-green-600 dark:text-green-400'
                                   : 'text-muted-foreground'
                               }`}
-                              title={activeVal ? 'Deactivate (fall back to env var)' : 'Activate (use this database value)'}
+                              title={activeVal ? t('systemConfig.deactivateFallBackEnvVar') : t('systemConfig.activateUseDatabaseValue')}
                             >
                               {activeVal ? <Power className="w-3.5 h-3.5" /> : <PowerOff className="w-3.5 h-3.5" />}
                             </button>
@@ -275,7 +290,7 @@ function SystemConfigPage() {
                               onChange={(e) =>
                                 setDraftValues((prev) => ({ ...prev, [row.sys_system_id]: e.target.value }))
                               }
-                              placeholder="Type replacement value…"
+                              placeholder={t('systemConfig.typeReplacementValue')}
                               className="w-full px-3 py-1.5 rounded-md border border-primary/50 bg-background text-sm font-mono focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                             />
                             <div className="flex items-center gap-3">
@@ -285,13 +300,13 @@ function SystemConfigPage() {
                                 className="text-xs text-muted-foreground hover:text-foreground flex items-center gap-1"
                               >
                                 {isRevealed ? (
-                                  <><EyeOff className="w-3 h-3" /> Hide</>
+                                  <><EyeOff className="w-3 h-3" /> {t('systemConfig.hide')}</>
                                 ) : (
-                                  <><Eye className="w-3 h-3" /> Show</>
+                                  <><Eye className="w-3 h-3" /> {t('systemConfig.show')}</>
                                 )}
                               </button>
                               <span className="text-xs text-muted-foreground">
-                                The existing value is not shown. Leave blank to keep it unchanged.
+                                {t('systemConfig.existingValueShownLeaveBlank')}
                               </span>
                             </div>
                           </div>
@@ -318,8 +333,8 @@ function SystemConfigPage() {
                             }
                             className="mt-1 px-3 py-1.5 rounded-md border border-primary/50 bg-background text-sm"
                           >
-                            <option value="true">true</option>
-                            <option value="false">false</option>
+                            <option value="true">{t('systemConfig.true')}</option>
+                            <option value="false">{t('systemConfig.false')}</option>
                           </select>
                         )}
 

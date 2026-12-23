@@ -1,7 +1,6 @@
 # Generated applications load their labels from i18n resource files
 
-Status: **phases 1 to 3 are implemented, in English.** Phases 4 (fixed screen text, a language picker) and 5
-(the browser application) are not. "What is there now" describes the application before the change.
+Status: **phases 1 to 4 are implemented; only English is shipped.** Phase 5 (the browser application) is not. "What is there now" describes the application before the change.
 
 ## What was built, where it differs from the plan
 
@@ -17,10 +16,18 @@ Status: **phases 1 to 3 are implemented, in English.** Phases 4 (fixed screen te
   hand shows until the application next writes it, at a start or a change of the dictionary, and is then replaced.
 - **A status has one key**, `state.<table>.<state>`, for its badge and for the button that leads to it.
   `action.<table>.reopen` is the only `action` key.
-- **There is no `ui.json` yet**; `lib/translations.tsx` keeps the fixed words until phase 4. The labels are read
-  through `lib/labels.tsx`.
-- **The language** is the `app_language` cookie, else the browser's. Nothing sets the cookie until phase 4. Dates
-  and numbers are formatted as before.
+- **The language** is the `app_language` cookie, which the picker in the header and on the sign-in page sets, else
+  the browser's. The picker shows once there is more than one language. Dates and numbers are formatted as before.
+- **Fixed text is two files** (phase 4): `ui.json` for the screens and `api.json` for the API's messages and MCP
+  titles. `ui.json` is served without a session, because the sign-in page needs it.
+- **Admin → Translations** writes `i18n/<language>/`, and `source.json` there remembers the English each text was
+  translated from, so one whose default has changed since is marked. A language that has translations cannot be removed.
+- **Only English ships.** Regenerating leaves every other language's files as they are.
+
+Still English in another language: help and description text, a rule's message written in the model, document
+report designs, the rule and workflow editors, MCP tool descriptions (they are for the model), and what background work writes. The
+reason stored on a record (`doc_status_message`) is in the language of whoever pressed the button. A page shows its
+English for a moment before another language's words arrive.
 
 Known limits: a rename does not reach a new, empty database, because EML has no `%%field … label:`; a document
 report design keeps the words it was designed with; the seed still removes a row an administrator created at run time;

@@ -8426,8 +8426,12 @@ docker compose run --rm e2e
 - **Backend**: NestJS + Fastify + Kysely, in \`backend/\`
 - **Frontend**: TanStack Start + Shadcn UI + TanStack Query/Table/Form, in \`frontend/\`
 - **The labels** on every screen: \`i18n/en/dictionary.json\`. Renaming a window, tab or field in the
-  administration screens rewrites it, so change an English name there and not in the file. For another language, copy the folder (\`i18n/fr/\`) and translate the
-  names; a browser set to that language shows them, and anything missing stays in English
+  administration screens rewrites it, so change an English name there and not in the file
+- **The other words**: \`i18n/en/ui.json\` for the screens and \`i18n/en/api.json\` for the API's messages.
+  Correct them in the file
+- **Another language**: Admin → Translations. Add the language there and translate each text beside its English;
+  the texts are kept in \`i18n/<language>/\`. People choose the language in the header, else their browser's is
+  used, and anything not translated stays in English
 - **The model** it was generated from: \`model/model.eml.mmd\`
 
 You need **Bun.js 1.5.0** (this exact version)
@@ -13911,6 +13915,191 @@ function generatePrimaryKeyName(tableName) {
 function generateForeignKeyName(referencedTableName) {
   return `${referencedTableName}_id`;
 }
+// packages/generator/src/i18n/catalogue.ts
+var DEFAULT_LOCALE = "en";
+function pluralLabel(label) {
+  if (label.length > 5 && !/[a-z]/.test(label))
+    return plural2(label.toLowerCase()).toUpperCase();
+  return plural2(label);
+}
+function plural2(label) {
+  if (/[^aeiou]y$/i.test(label))
+    return `${label.slice(0, -1)}ies`;
+  if (/is$/i.test(label))
+    return `${label.slice(0, -2)}es`;
+  if (/(ss|us|sh|ch|x|z)$/i.test(label))
+    return `${label}es`;
+  if (/s$/i.test(label))
+    return label;
+  return `${label}s`;
+}
+function stateLabel(state) {
+  const words = state.replace(/[_-]+/g, " ").replace(/\s+/g, " ").trim();
+  const text = words === words.toUpperCase() ? words.toLowerCase() : words;
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+function slug(text) {
+  return text.replace(/([a-z0-9])([A-Z])/g, "$1_$2").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "_").replace(/^_+|_+$/g, "") || "unnamed";
+}
+function tableStem(tableName) {
+  return tableName.replace(/^bus_/, "");
+}
+function stateKey(tableName, state) {
+  return `state.${tableStem(tableName)}.${state}`;
+}
+function reopenKey(tableName) {
+  return `action.${tableStem(tableName)}.reopen`;
+}
+function ownTable(rows, windowId) {
+  const tab = rows.tabs.filter((candidate) => candidate.windowId === windowId).sort((a, b) => a.level - b.level)[0];
+  return rows.tables.find((table) => table.id === tab?.tableId) ?? rows.tables.find((table) => table.windowId === windowId);
+}
+function assignKeys(rows) {
+  const given = [];
+  const kinds = ["windows", "tabs", "fields", "groups", "categories", "values"];
+  const taken = new Set;
+  for (const kind of kinds)
+    for (const row of rows[kind])
+      if (row.key)
+        taken.add(row.key);
+  const give = (kind, row, wanted) => {
+    if (row.key)
+      return;
+    let key = wanted;
+    for (let n = 2;taken.has(key); n++)
+      key = `${wanted}_${n}`;
+    taken.add(key);
+    row.key = key;
+    given.push({ kind, id: row.id, key });
+  };
+  for (const window of rows.windows) {
+    const table = ownTable(rows, window.id);
+    const route = window.route?.replace(/^\/(admin\/)?/, "");
+    give("windows", window, route ? `window.sys.${slug(route)}` : `window.${table ? tableStem(table.tableName) : slug(window.name)}`);
+  }
+  const windows = new Map(rows.windows.map((window) => [window.id, window]));
+  const tables = new Map(rows.tables.map((table) => [table.id, table]));
+  for (const tab of rows.tabs) {
+    const window = windows.get(tab.windowId)?.key?.replace(/^window\./, "") ?? "none";
+    const table = tables.get(tab.tableId);
+    give("tabs", tab, `tab.${window}.${table ? tableStem(table.tableName) : slug(tab.name)}`);
+  }
+  const tabs = new Map(rows.tabs.map((tab) => [tab.id, tab.key?.replace(/^tab\./, "") ?? "none"]));
+  for (const field of rows.fields) {
+    give("fields", field, `field.${tabs.get(field.tabId) ?? "none"}.${field.columnName}`);
+  }
+  for (const group of rows.groups) {
+    give("groups", group, `group.${tabs.get(group.tabId) ?? "none"}.${slug(group.name)}`);
+  }
+  for (const category of rows.categories) {
+    give("categories", category, `category.${slug(category.code)}`);
+  }
+  for (const value of rows.values) {
+    give("values", value, `enum.${slug(value.list)}.${value.value}`);
+  }
+  for (const table of rows.tables) {
+    const own = rows.tabs.filter((tab) => tab.tableId === table.id).sort((a, b) => a.level - b.level)[0];
+    const window = windows.get(own?.windowId ?? table.windowId ?? "");
+    const key = (own && own.level > 0 ? own.key : window?.key) ?? `table.${tableStem(table.tableName)}`;
+    if (key !== table.key) {
+      table.key = key;
+      given.push({ kind: "tables", id: table.id, key });
+    }
+  }
+  return given;
+}
+function buildCatalogue(rows, lifecycles = {}) {
+  const out = {};
+  const put = (row, withPlural = false) => {
+    if (!row.key || row.active === false)
+      return;
+    out[row.key] = withPlural ? { name: row.name, plural: pluralLabel(row.name) } : { name: row.name };
+  };
+  for (const row of rows.windows)
+    put(row, true);
+  for (const row of rows.tabs)
+    put(row, true);
+  for (const row of rows.tables)
+    if (row.key?.startsWith("table."))
+      put(row, true);
+  for (const row of rows.fields)
+    put(row);
+  for (const row of rows.groups)
+    put(row);
+  for (const row of rows.categories)
+    put(row);
+  for (const row of rows.values)
+    put(row);
+  for (const [tableName, lifecycle] of Object.entries(lifecycles)) {
+    if (!lifecycle.hasMachine)
+      continue;
+    for (const state of lifecycle.values) {
+      out[stateKey(tableName, state)] = { name: stateLabel(state) };
+    }
+    out[reopenKey(tableName)] = { name: "Reopen" };
+  }
+  return sorted(out);
+}
+function sorted(catalogue) {
+  return Object.fromEntries(Object.entries(catalogue).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0));
+}
+function mergeRegenerated(baseline, live, next) {
+  const out = {};
+  for (const [key, entry] of Object.entries(live))
+    if (!baseline[key])
+      out[key] = entry;
+  for (const [key, entry] of Object.entries(next)) {
+    const before = baseline[key];
+    const now = live[key];
+    const changed = !!now && (!before || now.name !== before.name || now.plural !== before.plural);
+    out[key] = changed ? now : entry;
+  }
+  return sorted(out);
+}
+function serializeCatalogue(catalogue) {
+  return `${JSON.stringify(catalogue, null, 2)}
+`;
+}
+function parseCatalogue(text) {
+  const parsed = JSON.parse(text);
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    throw new Error("a label file is one JSON object of key → { name }");
+  }
+  const out = {};
+  for (const [key, value] of Object.entries(parsed)) {
+    const entry = value;
+    if (typeof entry?.name !== "string" || !entry.name.trim())
+      continue;
+    out[key] = { name: entry.name };
+    if (typeof entry.plural === "string" && entry.plural.trim())
+      out[key].plural = entry.plural;
+  }
+  return out;
+}
+function serializeMessages(messages) {
+  const keys = Object.keys(messages).sort((a, b) => a < b ? -1 : a > b ? 1 : 0);
+  return `${JSON.stringify(Object.fromEntries(keys.map((key) => [key, messages[key]])), null, 2)}
+`;
+}
+function parseMessages(text) {
+  const parsed = JSON.parse(text);
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    throw new Error("a file of messages is one JSON object of key → text");
+  }
+  const entries = Object.entries(parsed).filter((entry) => typeof entry[1] === "string" && !!entry[1].trim());
+  return Object.fromEntries(entries);
+}
+function mergeMessages(baseline, live, next) {
+  const out = {};
+  for (const [key, text] of Object.entries(live))
+    if (!(key in baseline))
+      out[key] = text;
+  for (const [key, text] of Object.entries(next)) {
+    out[key] = key in live && live[key] !== baseline[key] ? live[key] : text;
+  }
+  return out;
+}
+
 // packages/generator/src/generators/tanstack-start-nestjs/nestjs-backend.generator.ts
 init_memory_fs();
 init_node_path();
@@ -16130,6 +16319,10 @@ function generatedErrorCatalogue() {
     ""
   ].join(`
 `);
+}
+function generatedErrorMessages() {
+  const spec = log_spec_default;
+  return Object.fromEntries(spec.errors.filter((error) => error.surfaces.includes(SURFACE)).map((error) => [`error.${error.code}`, error.message]));
 }
 
 // common/language/state-field.ts
@@ -20308,8 +20501,16 @@ ${handlers.join(`
       [join(common, "seeds/i18n-remember.ts"), "seeds/00b_i18n_remember.ts"],
       [join(common, "seeds/i18n-labels.ts"), "seeds/99_i18n_labels.ts"]
     ];
+    for (const file of ["say.ts", "languages.ts"]) {
+      files.push([join(backend, "src/common", file), `src/common/${file}`]);
+    }
     for (const [from, to] of files)
       await copyFile(from, join(outputDir, to));
+    const own = parseMessages(await readFile(join(backend, "src/common/api.en.json"), "utf-8"));
+    const messages = serializeMessages({ ...own, ...generatedErrorMessages() });
+    await writeFile(join(outputDir, "src/common/api-en.ts"), `/** The API's messages in English, as this application was generated. i18n/en/api.json is written from it. */
+` + `export const english = ${messages.trimEnd()};
+`);
   }
   async generateWorkflowDefinitionsModule(outputDir) {
     const wdTemplateDir = join(resolveTemplateDir("tanstack-start-nestjs/backend"), "src/modules/workflow-definitions");
@@ -20676,8 +20877,13 @@ class TanStackStartFrontendGenerator extends BaseGenerator {
     const i18nFiles = [
       "src/lib/labels.tsx",
       "src/lib/localize-dashboard.ts",
-      "src/lib/translations.tsx"
+      "src/lib/translations.tsx",
+      "src/lib/translate.ts",
+      "src/i18n/ui.en.json",
+      "src/components/layout/language-picker.tsx"
     ];
+    await mkdir(join(outputDir, "src/i18n"), { recursive: true });
+    await mkdir(join(outputDir, "src/components/layout"), { recursive: true });
     for (const file of i18nFiles) {
       try {
         await copyFile(join(templateDir, file), join(outputDir, file));
@@ -21103,6 +21309,12 @@ class TanStackStartFrontendGenerator extends BaseGenerator {
       await writeFile(join(adminDir, "rules.tsx"), rulesContent);
     } catch (_e) {
       console.warn("Admin rules page template not found");
+    }
+    try {
+      const translationsContent = await this.component("src/routes/admin/translations.tsx");
+      await writeFile(join(adminDir, "translations.tsx"), translationsContent);
+    } catch (_e) {
+      console.warn("Admin translations page template not found");
     }
     try {
       const categoriesContent = await this.component("src/routes/admin/categories.tsx");
@@ -22258,168 +22470,6 @@ reporting/password_list.txt
   getStackDescription() {
     return "tanstackjs-nestjs - Modern Web (TanStack Start + NestJS)";
   }
-}
-
-// packages/generator/src/i18n/catalogue.ts
-var DEFAULT_LOCALE = "en";
-function pluralLabel(label) {
-  if (label.length > 5 && !/[a-z]/.test(label))
-    return plural2(label.toLowerCase()).toUpperCase();
-  return plural2(label);
-}
-function plural2(label) {
-  if (/[^aeiou]y$/i.test(label))
-    return `${label.slice(0, -1)}ies`;
-  if (/is$/i.test(label))
-    return `${label.slice(0, -2)}es`;
-  if (/(ss|us|sh|ch|x|z)$/i.test(label))
-    return `${label}es`;
-  if (/s$/i.test(label))
-    return label;
-  return `${label}s`;
-}
-function stateLabel(state) {
-  const words = state.replace(/[_-]+/g, " ").replace(/\s+/g, " ").trim();
-  const text = words === words.toUpperCase() ? words.toLowerCase() : words;
-  return text.charAt(0).toUpperCase() + text.slice(1);
-}
-function slug(text) {
-  return text.replace(/([a-z0-9])([A-Z])/g, "$1_$2").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "_").replace(/^_+|_+$/g, "") || "unnamed";
-}
-function tableStem(tableName) {
-  return tableName.replace(/^bus_/, "");
-}
-function stateKey(tableName, state) {
-  return `state.${tableStem(tableName)}.${state}`;
-}
-function reopenKey(tableName) {
-  return `action.${tableStem(tableName)}.reopen`;
-}
-function ownTable(rows, windowId) {
-  const tab = rows.tabs.filter((candidate) => candidate.windowId === windowId).sort((a, b) => a.level - b.level)[0];
-  return rows.tables.find((table) => table.id === tab?.tableId) ?? rows.tables.find((table) => table.windowId === windowId);
-}
-function assignKeys(rows) {
-  const given = [];
-  const kinds = ["windows", "tabs", "fields", "groups", "categories", "values"];
-  const taken = new Set;
-  for (const kind of kinds)
-    for (const row of rows[kind])
-      if (row.key)
-        taken.add(row.key);
-  const give = (kind, row, wanted) => {
-    if (row.key)
-      return;
-    let key = wanted;
-    for (let n = 2;taken.has(key); n++)
-      key = `${wanted}_${n}`;
-    taken.add(key);
-    row.key = key;
-    given.push({ kind, id: row.id, key });
-  };
-  for (const window of rows.windows) {
-    const table = ownTable(rows, window.id);
-    const route = window.route?.replace(/^\/(admin\/)?/, "");
-    give("windows", window, route ? `window.sys.${slug(route)}` : `window.${table ? tableStem(table.tableName) : slug(window.name)}`);
-  }
-  const windows = new Map(rows.windows.map((window) => [window.id, window]));
-  const tables = new Map(rows.tables.map((table) => [table.id, table]));
-  for (const tab of rows.tabs) {
-    const window = windows.get(tab.windowId)?.key?.replace(/^window\./, "") ?? "none";
-    const table = tables.get(tab.tableId);
-    give("tabs", tab, `tab.${window}.${table ? tableStem(table.tableName) : slug(tab.name)}`);
-  }
-  const tabs = new Map(rows.tabs.map((tab) => [tab.id, tab.key?.replace(/^tab\./, "") ?? "none"]));
-  for (const field of rows.fields) {
-    give("fields", field, `field.${tabs.get(field.tabId) ?? "none"}.${field.columnName}`);
-  }
-  for (const group of rows.groups) {
-    give("groups", group, `group.${tabs.get(group.tabId) ?? "none"}.${slug(group.name)}`);
-  }
-  for (const category of rows.categories) {
-    give("categories", category, `category.${slug(category.code)}`);
-  }
-  for (const value of rows.values) {
-    give("values", value, `enum.${slug(value.list)}.${value.value}`);
-  }
-  for (const table of rows.tables) {
-    const own = rows.tabs.filter((tab) => tab.tableId === table.id).sort((a, b) => a.level - b.level)[0];
-    const window = windows.get(own?.windowId ?? table.windowId ?? "");
-    const key = (own && own.level > 0 ? own.key : window?.key) ?? `table.${tableStem(table.tableName)}`;
-    if (key !== table.key) {
-      table.key = key;
-      given.push({ kind: "tables", id: table.id, key });
-    }
-  }
-  return given;
-}
-function buildCatalogue(rows, lifecycles = {}) {
-  const out = {};
-  const put = (row, withPlural = false) => {
-    if (!row.key || row.active === false)
-      return;
-    out[row.key] = withPlural ? { name: row.name, plural: pluralLabel(row.name) } : { name: row.name };
-  };
-  for (const row of rows.windows)
-    put(row, true);
-  for (const row of rows.tabs)
-    put(row, true);
-  for (const row of rows.tables)
-    if (row.key?.startsWith("table."))
-      put(row, true);
-  for (const row of rows.fields)
-    put(row);
-  for (const row of rows.groups)
-    put(row);
-  for (const row of rows.categories)
-    put(row);
-  for (const row of rows.values)
-    put(row);
-  for (const [tableName, lifecycle] of Object.entries(lifecycles)) {
-    if (!lifecycle.hasMachine)
-      continue;
-    for (const state of lifecycle.values) {
-      out[stateKey(tableName, state)] = { name: stateLabel(state) };
-    }
-    out[reopenKey(tableName)] = { name: "Reopen" };
-  }
-  return sorted(out);
-}
-function sorted(catalogue) {
-  return Object.fromEntries(Object.entries(catalogue).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0));
-}
-function mergeRegenerated(baseline, live, next) {
-  const out = {};
-  for (const [key, entry] of Object.entries(live))
-    if (!baseline[key])
-      out[key] = entry;
-  for (const [key, entry] of Object.entries(next)) {
-    const before = baseline[key];
-    const now = live[key];
-    const changed = !!now && (!before || now.name !== before.name || now.plural !== before.plural);
-    out[key] = changed ? now : entry;
-  }
-  return sorted(out);
-}
-function serializeCatalogue(catalogue) {
-  return `${JSON.stringify(catalogue, null, 2)}
-`;
-}
-function parseCatalogue(text) {
-  const parsed = JSON.parse(text);
-  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
-    throw new Error("a label file is one JSON object of key → { name }");
-  }
-  const out = {};
-  for (const [key, value] of Object.entries(parsed)) {
-    const entry = value;
-    if (typeof entry?.name !== "string" || !entry.name.trim())
-      continue;
-    out[key] = { name: entry.name };
-    if (typeof entry.plural === "string" && entry.plural.trim())
-      out[key].plural = entry.plural;
-  }
-  return out;
 }
 
 // common/language/field-properties.ts
@@ -27766,6 +27816,32 @@ async function writeI18n(outputDir, model, log) {
   ]) {
     await mkdir(dirname(target), { recursive: true });
     await writeFile(target, serializeCatalogue(labels), "utf-8");
+  }
+  const messagesIn = async (target) => {
+    const text = await readFile(target, "utf-8").catch(() => null);
+    try {
+      return text ? parseMessages(text) : {};
+    } catch (err) {
+      log.event("pipeline.artifact.write_failed", { artifact: target, err });
+      await writeFile(`${target}.invalid`, text ?? "", "utf-8");
+      return {};
+    }
+  };
+  const source = (file) => readFile(join(outputDir, file), "utf-8").catch(() => null);
+  const module = await source("backend/src/common/api-en.ts");
+  const english = {
+    ui: await source("frontend/src/i18n/ui.en.json"),
+    api: module && module.slice(module.indexOf("{"), module.lastIndexOf("}") + 1)
+  };
+  for (const [name, text] of Object.entries(english)) {
+    if (!text)
+      continue;
+    const words = parseMessages(text);
+    const target = join(outputDir, "i18n", DEFAULT_LOCALE, `${name}.json`);
+    const generated = join(outputDir, "model", "i18n", DEFAULT_LOCALE, `${name}.json`);
+    const now = mergeMessages(await messagesIn(generated), await messagesIn(target), words);
+    await writeFile(target, serializeMessages(now), "utf-8");
+    await writeFile(generated, serializeMessages(words), "utf-8");
   }
 }
 async function writeSkills(outputDir, model, options, log = NO_LOG) {

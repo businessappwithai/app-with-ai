@@ -17,6 +17,7 @@ import type { FieldMetadata } from "@/hooks/use-entities";
 import { apiClient } from "@/lib/api-client";
 import { getClientLogger } from "@/lib/logger";
 import { pluralLabel } from "@/lib/plural-label";
+import { wantedLanguage } from "@/lib/translate";
 
 interface LabelEntry {
   name: string;
@@ -83,15 +84,6 @@ export function stateKey(tableName: string, state: string): string {
 
 export function reopenKey(tableName: string): string {
   return `action.${tableName.replace(/^bus_/, "")}.reopen`;
-}
-
-const LANGUAGE_COOKIE = "app_language";
-
-/** The language to ask for: the one chosen, else the browser's. The API answers with the nearest it has. */
-function wantedLanguage(): string {
-  if (typeof document === "undefined") return "en";
-  const chosen = document.cookie.match(new RegExp(`(?:^|; )${LANGUAGE_COOKIE}=([^;]+)`))?.[1];
-  return (chosen && decodeURIComponent(chosen)) || navigator.language || "en";
 }
 
 export function LabelProvider({ children }: { children: ReactNode }) {

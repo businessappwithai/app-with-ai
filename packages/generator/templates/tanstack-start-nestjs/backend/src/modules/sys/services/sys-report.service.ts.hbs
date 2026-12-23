@@ -13,6 +13,7 @@
  * Project: {{project.name}}
  */
 
+import { say } from '../../../common/say';
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { sql } from 'kysely';
 import { DatabaseService } from '../../../database/database.service';
@@ -66,7 +67,7 @@ const MAX_ROWS = 5000;
 function assertReadOnly(text: string): void {
   const body = text.replace(/;\s*$/, '');
   if (!/^\s*(?:with|select)\b/i.test(body)) {
-    throw new BadRequestException('A report query must be a SELECT or a WITH query.');
+    throw new BadRequestException(say('sys.reportQueryMustSelectQuery'));
   }
   // A semicolon outside quotes means a second statement is hiding behind the
   // first: `SELECT 1; DROP TABLE bus_account` passes the test above.
@@ -82,7 +83,7 @@ function assertReadOnly(text: string): void {
     }
     if (ch === "'" || ch === '"') quote = ch;
     else if (ch === ';') {
-      throw new BadRequestException('A report query must be a single statement.');
+      throw new BadRequestException(say('sys.reportQueryMustSingleStatement'));
     }
   }
 }
@@ -125,7 +126,7 @@ export class SysReportService {
       .selectAll()
       .where('name' as never, '=', name as never)
       .executeTakeFirst();
-    if (!row) throw new NotFoundException(`No report named "${name}".`);
+    if (!row) throw new NotFoundException(say('sys.noReportNamed', { name }));
     return row as unknown as SysReportRecord;
   }
 
@@ -155,7 +156,7 @@ export class SysReportService {
       // document rather than in the request. Say which report and what the
       // database said — an author cannot fix "500 Internal Server Error".
       throw new BadRequestException(
-        `Report "${report.name}" failed: ${error?.message ?? String(error)}`,
+        say('sys.reportFailed', { name: report.name, reason: error?.message ?? String(error) }),
       );
     }
 

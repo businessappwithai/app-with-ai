@@ -15,6 +15,7 @@ import { referenceLabel } from "@/lib/utils";
 // AnkaReport ships its stylesheet as a separate file rather than inlining it in
 // the bundle, so importing the module alone gives an unstyled document.
 import "ankareport/dist/ankareport.css";
+import { t } from "@/lib/translate";
 
 interface ReportPrintModalProps {
   open: boolean;
@@ -68,7 +69,7 @@ const HIDDEN_COLUMNS = new Set(["deleted_at", "version"]);
  */
 function displayValue(value: unknown): string {
   if (value === null || value === undefined || value === "") return "—";
-  if (typeof value === "boolean") return value ? "Yes" : "No";
+  if (typeof value === "boolean") return value ? t("common.yes") : t("common.no");
   if (value instanceof Date) return value.toLocaleString();
   if (typeof value === "string") {
     // An ISO timestamp is the common case and reads badly unformatted.
@@ -358,15 +359,15 @@ export function ReportPrintModal({
       <DialogContent className="max-w-4xl w-full h-[90vh] flex flex-col p-0">
         <DialogHeader className="flex flex-row items-center justify-between px-6 py-4 border-b border-border shrink-0">
           <DialogTitle className="text-base font-semibold">
-            {entityLabel ? `Print — ${entityLabel}` : "Print Report"}
+            {entityLabel ? t("reportPrintModal.print", { entityLabel }) : t("common.printReport")}
           </DialogTitle>
           <div className="flex items-center gap-2">
             <Button size="sm" variant="outline" onClick={handleExportPdf}>
               <Printer className="h-4 w-4 mr-2" />
-              Export PDF
+              {t("reportPrintModal.exportPdf")}
             </Button>
             <Button size="sm" variant="outline" onClick={handleExportXlsx}>
-              Export Excel
+              {t("reportPrintModal.exportExcel")}
             </Button>
             <Button size="sm" variant="ghost" onClick={onClose}>
               <X className="h-4 w-4" />
@@ -376,7 +377,7 @@ export function ReportPrintModal({
         <div className="flex-1 overflow-auto p-6 bg-muted/30">
           {error && (
             <p className="mb-4 text-sm text-destructive">
-              The document could not be rendered: {error}
+              {t("reportPrintModal.documentCouldRendered", { error })}
             </p>
           )}
           <div ref={setContainer} className="mx-auto bg-card shadow-sm" />

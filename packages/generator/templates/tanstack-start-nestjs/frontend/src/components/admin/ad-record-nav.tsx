@@ -1,5 +1,6 @@
 import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { t } from "@/lib/translate";
 
 interface ADRecordNavProps {
   currentIndex: number;
@@ -36,7 +37,7 @@ export function ADRecordNav({
         className="h-7 w-7 p-0"
         onClick={onFirst}
         disabled={!canGoPrev}
-        aria-label="First record"
+        aria-label={t("adRecordNav.firstRecord")}
       >
         <ChevronsLeft className="h-4 w-4" />
       </Button>
@@ -46,13 +47,13 @@ export function ADRecordNav({
         className="h-7 w-7 p-0"
         onClick={onPrev}
         disabled={!canGoPrev}
-        aria-label="Previous record"
+        aria-label={t("adRecordNav.previousRecord")}
       >
         <ChevronLeft className="h-4 w-4" />
       </Button>
 
       <span className="text-sm text-muted-foreground px-2 min-w-[80px] text-center tabular-nums">
-        {totalCount === 0 ? "0 of 0" : `${globalPosition} of ${totalCount}`}
+        {totalCount === 0 ? "0 of 0" : t("adRecordNav.of", { globalPosition, totalCount })}
       </span>
 
       <Button
@@ -61,7 +62,7 @@ export function ADRecordNav({
         className="h-7 w-7 p-0"
         onClick={onNext}
         disabled={!canGoNext}
-        aria-label="Next record"
+        aria-label={t("adRecordNav.nextRecord")}
       >
         <ChevronRight className="h-4 w-4" />
       </Button>
@@ -71,7 +72,7 @@ export function ADRecordNav({
         className="h-7 w-7 p-0"
         onClick={onLast}
         disabled={!canGoNext}
-        aria-label="Last record"
+        aria-label={t("adRecordNav.lastRecord")}
       >
         <ChevronsRight className="h-4 w-4" />
       </Button>

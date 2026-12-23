@@ -24,6 +24,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { WindowHelpButton } from "@/components/admin/window-help-button";
 import { apiClient } from "@/lib/api-client";
+import { t } from "@/lib/translate";
 
 export const Route = createFileRoute("/admin/audit")({
   component: AuditLogPage,
@@ -108,18 +109,18 @@ function JsonDiff({
   after?: Record<string, unknown>;
 }) {
   if (!before && !after)
-    return <p className="text-xs text-muted-foreground italic">No change data</p>;
+    return <p className="text-xs text-muted-foreground italic">{t("audit.noChangeData")}</p>;
   const allKeys = Array.from(new Set([...Object.keys(before ?? {}), ...Object.keys(after ?? {})]));
   return (
     <div className="grid grid-cols-2 gap-4 text-xs">
       <div>
-        <p className="font-semibold text-muted-foreground mb-1">Before</p>
+        <p className="font-semibold text-muted-foreground mb-1">{t("common.before")}</p>
         <pre className="bg-red-50 dark:bg-red-950/40 border border-red-100 dark:border-red-900/50 rounded p-2 overflow-auto max-h-48 whitespace-pre-wrap text-red-900 dark:text-red-200">
           {before ? JSON.stringify(before, null, 2) : "—"}
         </pre>
       </div>
       <div>
-        <p className="font-semibold text-muted-foreground mb-1">After</p>
+        <p className="font-semibold text-muted-foreground mb-1">{t("common.after")}</p>
         <pre className="bg-green-50 dark:bg-green-950/40 border border-green-100 dark:border-green-900/50 rounded p-2 overflow-auto max-h-48 whitespace-pre-wrap text-green-900 dark:text-green-200">
           {after ? JSON.stringify(after, null, 2) : "—"}
         </pre>
@@ -144,7 +145,7 @@ function VerifyButton({ id, immudbKey }: { id: string; immudbKey?: string }) {
       );
       setResult(res);
     } catch {
-      setResult({ verified: false, reason: "Request failed" });
+      setResult({ verified: false, reason: t("audit.requestFailed") });
     } finally {
       setLoading(false);
     }
@@ -157,22 +158,22 @@ function VerifyButton({ id, immudbKey }: { id: string; immudbKey?: string }) {
       return (
         <span className="flex items-center gap-1 text-xs text-green-700 dark:text-green-300">
           <ShieldCheck className="h-3.5 w-3.5" />
-          Verified
+          {t("audit.verified")}
         </span>
       );
     }
     const isOffline =
-      result.reason?.toLowerCase().includes("not connected") ||
-      result.reason?.toLowerCase().includes("not found");
+      result.reason?.toLowerCase().includes(t("audit.notConnected")) ||
+      result.reason?.toLowerCase().includes(t("audit.notFound"));
     return isOffline ? (
       <span className="flex items-center gap-1 text-xs text-muted-foreground" title={result.reason}>
         <Shield className="h-3.5 w-3.5" />
-        Offline
+        {t("audit.offline")}
       </span>
     ) : (
       <span className="flex items-center gap-1 text-xs text-red-600 dark:text-red-400" title={result.reason}>
         <ShieldAlert className="h-3.5 w-3.5" />
-        Tampered?
+        {t("audit.tampered")}
       </span>
     );
   }
@@ -186,7 +187,7 @@ function VerifyButton({ id, immudbKey }: { id: string; immudbKey?: string }) {
       disabled={loading}
     >
       <Shield className="h-3 w-3" />
-      {loading ? "…" : "Verify"}
+      {loading ? "…" : t("audit.verify")}
     </Button>
   );
 }
@@ -203,30 +204,30 @@ function DetailRow({ event }: { event: AuditEvent }) {
           <div className="grid grid-cols-2 gap-4 text-xs">
             <div className="space-y-1">
               <p>
-                <span className="font-medium text-muted-foreground">ID:</span>{" "}
+                <span className="font-medium text-muted-foreground">{t("audit.id")}</span>{" "}
                 <span className="font-mono">{event.id}</span>
               </p>
               {event.immudb_key && (
                 <p>
-                  <span className="font-medium text-muted-foreground">immudb key:</span>{" "}
+                  <span className="font-medium text-muted-foreground">{t("audit.immudbKey")}</span>{" "}
                   <span className="font-mono">{event.immudb_key}</span>
                 </p>
               )}
               {event.session_id && (
                 <p>
-                  <span className="font-medium text-muted-foreground">Session:</span>{" "}
+                  <span className="font-medium text-muted-foreground">{t("audit.session")}</span>{" "}
                   {event.session_id}
                 </p>
               )}
               {event.request_id && (
                 <p>
-                  <span className="font-medium text-muted-foreground">Request ID:</span>{" "}
+                  <span className="font-medium text-muted-foreground">{t("audit.requestId")}</span>{" "}
                   {event.request_id}
                 </p>
               )}
               {event.correlation_id && (
                 <p>
-                  <span className="font-medium text-muted-foreground">Correlation:</span>{" "}
+                  <span className="font-medium text-muted-foreground">{t("audit.correlation")}</span>{" "}
                   {event.correlation_id}
                 </p>
               )}
@@ -234,24 +235,24 @@ function DetailRow({ event }: { event: AuditEvent }) {
             <div className="space-y-1">
               {event.ip_address && (
                 <p>
-                  <span className="font-medium text-muted-foreground">IP:</span> {event.ip_address}
+                  <span className="font-medium text-muted-foreground">{t("audit.ip")}</span> {event.ip_address}
                 </p>
               )}
               {event.user_agent && (
                 <p>
-                  <span className="font-medium text-muted-foreground">UA:</span>{" "}
+                  <span className="font-medium text-muted-foreground">{t("audit.ua")}</span>{" "}
                   <span className="truncate block max-w-sm">{event.user_agent}</span>
                 </p>
               )}
               {event.changed_fields && event.changed_fields.length > 0 && (
                 <p>
-                  <span className="font-medium text-muted-foreground">Changed:</span>{" "}
+                  <span className="font-medium text-muted-foreground">{t("audit.changed")}</span>{" "}
                   {event.changed_fields.join(", ")}
                 </p>
               )}
               {event.error_message && (
                 <p className="text-red-600 dark:text-red-400">
-                  <span className="font-medium">Error:</span> {event.error_message}
+                  <span className="font-medium">{t("audit.error")}</span> {event.error_message}
                 </p>
               )}
             </div>
@@ -362,14 +363,14 @@ function AuditLogPage() {
           onClick={() => setShowFilters((p) => !p)}
         >
           <Filter className="h-3.5 w-3.5" />
-          Filters{hasFilters ? ` (${Object.values(applied).filter((v) => v !== "").length})` : ""}
+          {t("audit.filters")}{hasFilters ? ` (${Object.values(applied).filter((v) => v !== "").length})` : ""}
         </Button>
         <Button size="sm" variant="ghost" className="h-8 gap-1 text-xs" onClick={() => refetch()}>
           <RefreshCw className="h-3.5 w-3.5" />
-          Refresh
+          {t("common.refresh")}
         </Button>
         <span className="ml-auto text-xs text-muted-foreground">
-          {total.toLocaleString()} {total === 1 ? "record" : "records"}
+          {t("common.recordCount", { count: total })}
         </span>
       </div>
 
@@ -379,14 +380,14 @@ function AuditLogPage() {
           <div className="flex flex-wrap gap-2 items-center">
             <input
               type="text"
-              placeholder="Search…"
+              placeholder={t("audit.search")}
               value={filters.search}
               onChange={(e) => setFilters((p) => ({ ...p, search: e.target.value }))}
               className={ipt + " min-w-[180px]"}
             />
             <input
               type="text"
-              placeholder="User email…"
+              placeholder={t("audit.userEmail")}
               value={filters.user_email}
               onChange={(e) => setFilters((p) => ({ ...p, user_email: e.target.value }))}
               className={ipt + " min-w-[160px]"}
@@ -396,7 +397,7 @@ function AuditLogPage() {
               onChange={(e) => setFilters((p) => ({ ...p, action: e.target.value }))}
               className={sel}
             >
-              <option value="">All actions</option>
+              <option value="">{t("audit.allActions")}</option>
               {[
                 "ENTITY_CREATE",
                 "ENTITY_UPDATE",
@@ -418,7 +419,7 @@ function AuditLogPage() {
               onChange={(e) => setFilters((p) => ({ ...p, entity_type: e.target.value }))}
               className={sel}
             >
-              <option value="">All entities</option>
+              <option value="">{t("common.allEntities")}</option>
               {(entityTypes ?? []).map((t) => (
                 <option key={t} value={t}>
                   {t}
@@ -430,7 +431,7 @@ function AuditLogPage() {
               onChange={(e) => setFilters((p) => ({ ...p, source: e.target.value }))}
               className={sel}
             >
-              <option value="">All sources</option>
+              <option value="">{t("audit.allSources")}</option>
               {["WEB_UI", "API", "AGENT", "SYSTEM"].map((s) => (
                 <option key={s} value={s}>
                   {s}
@@ -442,20 +443,20 @@ function AuditLogPage() {
               onChange={(e) => setFilters((p) => ({ ...p, success: e.target.value }))}
               className={sel}
             >
-              <option value="">Success / Failure</option>
-              <option value="true">Success only</option>
-              <option value="false">Failures only</option>
+              <option value="">{t("audit.successFailure")}</option>
+              <option value="true">{t("audit.successOnly")}</option>
+              <option value="false">{t("audit.failuresOnly")}</option>
             </select>
           </div>
           <div className="flex flex-wrap gap-2 items-center">
-            <label className="text-xs text-muted-foreground">From</label>
+            <label className="text-xs text-muted-foreground">{t("common.from")}</label>
             <input
               type="datetime-local"
               value={filters.from}
               onChange={(e) => setFilters((p) => ({ ...p, from: e.target.value }))}
               className={ipt}
             />
-            <label className="text-xs text-muted-foreground">To</label>
+            <label className="text-xs text-muted-foreground">{t("common.to")}</label>
             <input
               type="datetime-local"
               value={filters.to}
@@ -464,14 +465,14 @@ function AuditLogPage() {
             />
             <input
               type="text"
-              placeholder="Entity ID…"
+              placeholder={t("audit.entityId")}
               value={filters.entity_id}
               onChange={(e) => setFilters((p) => ({ ...p, entity_id: e.target.value }))}
               className={ipt + " min-w-[160px]"}
             />
             <Button size="sm" className="h-8 gap-1 text-xs" onClick={applyFilters}>
               <Search className="h-3.5 w-3.5" />
-              Apply
+              {t("common.apply")}
             </Button>
             {hasFilters && (
               <Button
@@ -481,7 +482,7 @@ function AuditLogPage() {
                 onClick={clearFilters}
               >
                 <X className="h-3.5 w-3.5 mr-1" />
-                Clear
+                {t("common.clear")}
               </Button>
             )}
           </div>
@@ -495,18 +496,18 @@ function AuditLogPage() {
           className="flex items-center gap-1 text-muted-foreground hover:text-primary transition-colors"
         >
           <Home className="h-3.5 w-3.5" />
-          <span>Dashboard</span>
+          <span>{t("common.dashboard")}</span>
         </Link>
         <span className="text-muted-foreground">/</span>
         <Link to="/admin" className="text-muted-foreground hover:text-primary transition-colors">
-          Admin
+          {t("common.admin")}
         </Link>
         <span className="text-muted-foreground">/</span>
-        <span className="font-medium text-foreground">Audit Log</span>
-        <WindowHelpButton windowName="Audit Log" entityLabel="Audit Log" />
+        <span className="font-medium text-foreground">{t("audit.auditLog")}</span>
+        <WindowHelpButton windowName="Audit Log" entityLabel={t("audit.auditLog")} />
         {hasFilters && (
           <span className="text-xs text-muted-foreground ml-1">
-            ({total.toLocaleString()} filtered)
+            ({t("common.filteredCount", { total: total.toLocaleString() })})
           </span>
         )}
       </div>
@@ -522,12 +523,12 @@ function AuditLogPage() {
         ) : records.length === 0 ? (
           <div className="flex flex-col items-center justify-center h-64 text-muted-foreground">
             <p className="text-lg">
-              {hasFilters ? "No records match your filters" : "No audit records yet"}
+              {hasFilters ? t("common.noRecordsMatchFilters") : t("audit.noAuditRecordsYet")}
             </p>
             <p className="text-sm mt-1">
               {hasFilters
-                ? "Try adjusting filters"
-                : "Audit events will appear here as users interact with the app"}
+                ? t("audit.tryAdjustingFilters")
+                : t("audit.auditEventsWillAppearHere")}
             </p>
           </div>
         ) : (
@@ -535,15 +536,15 @@ function AuditLogPage() {
             <thead className="sticky top-0 bg-muted/80 backdrop-blur-sm border-b border-border">
               <tr>
                 <th className="text-left px-4 py-2 font-medium text-muted-foreground whitespace-nowrap">
-                  Timestamp
+                  {t("audit.timestamp")}
                 </th>
-                <th className="text-left px-4 py-2 font-medium text-muted-foreground">User</th>
-                <th className="text-left px-4 py-2 font-medium text-muted-foreground">Action</th>
-                <th className="text-left px-4 py-2 font-medium text-muted-foreground">Entity</th>
-                <th className="text-left px-4 py-2 font-medium text-muted-foreground">Changed</th>
-                <th className="text-left px-4 py-2 font-medium text-muted-foreground">Source</th>
-                <th className="text-left px-4 py-2 font-medium text-muted-foreground">Status</th>
-                <th className="text-left px-4 py-2 font-medium text-muted-foreground">Verify</th>
+                <th className="text-left px-4 py-2 font-medium text-muted-foreground">{t("common.user")}</th>
+                <th className="text-left px-4 py-2 font-medium text-muted-foreground">{t("audit.action")}</th>
+                <th className="text-left px-4 py-2 font-medium text-muted-foreground">{t("common.entity")}</th>
+                <th className="text-left px-4 py-2 font-medium text-muted-foreground">{t("audit.changed2")}</th>
+                <th className="text-left px-4 py-2 font-medium text-muted-foreground">{t("audit.source")}</th>
+                <th className="text-left px-4 py-2 font-medium text-muted-foreground">{t("common.status")}</th>
+                <th className="text-left px-4 py-2 font-medium text-muted-foreground">{t("audit.verify")}</th>
                 <th className="w-8" />
               </tr>
             </thead>
@@ -593,13 +594,13 @@ function AuditLogPage() {
                     <td className="px-4 py-2">{sourceBadge(ev.source)}</td>
                     <td className="px-4 py-2">
                       {ev.success ? (
-                        <span className="text-green-600 dark:text-green-400 text-xs font-medium">✓ OK</span>
+                        <span className="text-green-600 dark:text-green-400 text-xs font-medium">{t("audit.ok")}</span>
                       ) : (
                         <span
                           className="text-red-600 dark:text-red-400 text-xs font-medium"
                           title={ev.error_message ?? ""}
                         >
-                          ✗ Failed
+                          {t("audit.failed")}
                         </span>
                       )}
                     </td>
@@ -627,13 +628,17 @@ function AuditLogPage() {
       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border bg-background px-4 py-2 text-xs text-muted-foreground">
         <span className={isFetching ? "opacity-60" : undefined}>
           {total === 0
-            ? "No records"
-            : `Showing ${firstRow.toLocaleString()}–${lastRow.toLocaleString()} of ${total.toLocaleString()}`}
+            ? t("audit.noRecords")
+            : t("common.showingRange", {
+                from: firstRow.toLocaleString(),
+                to: lastRow.toLocaleString(),
+                total: total.toLocaleString(),
+              })}
         </span>
 
         <div className="flex items-center gap-3">
           <label className="flex items-center gap-1.5">
-            <span>Rows</span>
+            <span>{t("audit.rows")}</span>
             <select
               className="swiss-input h-7 w-auto px-2 text-xs"
               value={effectiveLimit}
@@ -641,7 +646,7 @@ function AuditLogPage() {
                 setPageSize(Number(e.target.value));
                 setPage(1);
               }}
-              aria-label="Rows per page"
+              aria-label={t("audit.rowsPerPage")}
             >
               {PAGE_SIZES.map((size) => (
                 <option key={size} value={size}>
@@ -652,7 +657,7 @@ function AuditLogPage() {
           </label>
 
           <span className="tabular-nums">
-            Page {currentPage} of {totalPages}
+            {t("common.pageOf", { page: currentPage, pages: totalPages })}
           </span>
 
           <div className="flex gap-1">
@@ -662,7 +667,7 @@ function AuditLogPage() {
               className="h-7 w-7 p-0"
               onClick={() => setPage(1)}
               disabled={currentPage === 1}
-              aria-label="First page"
+              aria-label={t("common.firstPage")}
             >
               <ChevronsLeft className="h-3.5 w-3.5" />
             </Button>
@@ -672,7 +677,7 @@ function AuditLogPage() {
               className="h-7 w-7 p-0"
               onClick={() => setPage((p) => Math.max(1, p - 1))}
               disabled={currentPage === 1}
-              aria-label="Previous page"
+              aria-label={t("common.previousPage")}
             >
               <ChevronLeft className="h-3.5 w-3.5" />
             </Button>
@@ -682,7 +687,7 @@ function AuditLogPage() {
               className="h-7 w-7 p-0"
               onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
               disabled={currentPage >= totalPages}
-              aria-label="Next page"
+              aria-label={t("common.nextPage")}
             >
               <ChevronRight className="h-3.5 w-3.5" />
             </Button>
@@ -692,7 +697,7 @@ function AuditLogPage() {
               className="h-7 w-7 p-0"
               onClick={() => setPage(totalPages)}
               disabled={currentPage >= totalPages}
-              aria-label="Last page"
+              aria-label={t("common.lastPage")}
             >
               <ChevronsRight className="h-3.5 w-3.5" />
             </Button>

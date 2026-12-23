@@ -26,6 +26,7 @@
  * Project: {{project.name}}
  */
 
+import { say } from '../../../common/say';
 import {
   CanActivate,
   ExecutionContext,
@@ -59,8 +60,7 @@ export class DictionaryWriteGuard implements CanActivate {
     const held = heldRoles(user);
 
     throw new ForbiddenException(
-      'Changing the Application Dictionary requires an administrator. ' +
-        `Your roles: ${[...held].join(', ') || 'none'}.`,
+      say('auth.changingApplicationDictionaryRequiresAdministrator', { roles: [...held].join(', ') || 'none' }),
     );
   }
 }

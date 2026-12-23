@@ -1,4 +1,5 @@
 import { Inject, Injectable, } from "@nestjs/common";
+import { labelOf, say } from "../../common/say";
 import { type Kysely, sql } from "kysely";
 import { KYSELY_CONNECTION } from "../../database/database.constants";
 import { TRANSACTION_ACTIONS } from "../audit/audit.types";
@@ -27,7 +28,7 @@ import { getLogger } from "../../common/logging/logger.service";
 export class NotificationsService {
 
   /** table_name → display name, from the Application Dictionary. */
-  private entityLabels: Map<string, string> | null = null;
+  private entityLabels: Map<string, { name: string; i18n_key: string | null }> | null = null;
 
   constructor(@Inject(KYSELY_CONNECTION) private readonly kysely: Kysely<any>) {}
 
@@ -158,17 +159,17 @@ export class NotificationsService {
    * name every screen shows, so the notification list uses that rather than
    * inventing a second way of writing entity names.
    */
-  private async labels(): Promise<Map<string, string>> {
+  private async labels(): Promise<Map<string, { name: string; i18n_key: string | null }>> {
     if (this.entityLabels) return this.entityLabels;
 
-    const map = new Map<string, string>();
+    const map = new Map<string, { name: string; i18n_key: string | null }>();
     try {
       const rows = await this.kysely
         .selectFrom("sys_table")
-        .select(["table_name", "name"])
+        .select(["table_name", "name", "i18n_key"])
         .execute();
-      for (const row of rows as Array<{ table_name: string; name: string }>) {
-        if (row.table_name && row.name) map.set(row.table_name, row.name);
+      for (const row of rows as Array<{ table_name: string; name: string; i18n_key: string | null }>) {
+        if (row.table_name && row.name) map.set(row.table_name, row);
       }
     } catch (err) {
       getLogger("notifications").event("notifications.send.failed", { step: "reading entity names from the dictionary", err });
@@ -204,7 +205,7 @@ export class NotificationsService {
         if (typeof value === "string" && value.trim()) return value.trim();
       }
     }
-    return recordId ? `#${recordId.slice(0, 8)}` : "a record";
+    return recordId ? `#${recordId.slice(0, 8)}` : say("notifications.aRecord");
   }
 
   private entitySlug(table: string): string {
@@ -225,10 +226,10 @@ export class NotificationsService {
       error_message: string | null;
       read_at: string | Date | null;
     },
-    labels: Map<string, string>
+    labels: Map<string, { name: string; i18n_key: string | null }>
   ): TransactionNotification {
     const table = row.entity_type ?? "";
-    const entityLabel = labels.get(table) ?? this.titleCase(this.entitySlug(table));
+    const entityLabel = labelOf(labels.get(table) ?? {}, this.titleCase(this.entitySlug(table)));
     // A delete keeps the record on the `before` side, so the name has to be
     // read from whichever side the transaction actually populated.
     const record = (row.after_value ?? row.before_value ?? null) as Record<
@@ -280,20 +281,20 @@ export class NotificationsService {
     operation: TransactionNotification["operation"],
     outcome: TransactionOutcome
   ): string {
-    const subject = `${entityLabel} “${recordLabel}”`;
+    const subject = { entity: entityLabel, record: recordLabel };
 
     if (phase === "draft") {
-      if (operation === "delete") return `${subject} — delete in progress`;
-      return `${subject} saved as a draft`;
+      if (operation === "delete") return say("notifications.deleting", subject);
+      return say("notifications.savedAsDraft", subject);
     }
 
     if (outcome === "succeeded") {
-      if (operation === "delete") return `${subject} was deleted`;
-      return `${subject} is now final`;
+      if (operation === "delete") return say("notifications.deleted", subject);
+      return say("notifications.nowFinal", subject);
     }
 
-    if (operation === "delete") return `${subject} could not be deleted`;
-    return `${subject} could not be finalised`;
+    if (operation === "delete") return say("notifications.notDeleted", subject);
+    return say("notifications.notFinalised", subject);
   }
 
   private detail(
@@ -304,23 +305,17 @@ export class NotificationsService {
   ): string {
     if (phase === "draft") {
       if (operation === "delete") {
-        return "The delete was accepted. Its workflows are running now — the record is removed once they finish.";
+        return say("notifications.deletingDetail");
       }
-      return (
-        "Your changes are saved. The record's business rules and workflows are running now, " +
-        "and it becomes final once they all pass."
-      );
+      return say("notifications.savedAsDraftDetail");
     }
 
     if (outcome === "succeeded") {
-      if (operation === "delete") return "Every workflow the delete had to run completed.";
-      return "Every business rule and workflow passed, so the record is final.";
+      if (operation === "delete") return say("notifications.deletedDetail");
+      return say("notifications.nowFinalDetail");
     }
 
-    return (
-      errorMessage?.trim() ||
-      "The record was kept as a draft. Open it to see what needs correcting, then save again."
-    );
+    return errorMessage?.trim() || say("notifications.keptAsDraftDetail");
   }
 
   private titleCase(slug: string): string {

@@ -25,7 +25,10 @@ describe("record toolbar", () => {
     expect(source).not.toMatch(/className="hidden sm:inline"/);
   });
 
-  it.each(["Search", "New", "Copy", "Undo", "Print"])("keeps %s announced", (word) => {
-    expect(source).toContain(`<span className="sr-only sm:not-sr-only">${word}</span>`);
-  });
+  it.each(["toolbar.search", "common.new2", "toolbar.copy", "toolbar.undo", "toolbar.print"])(
+    "keeps %s announced",
+    (key) => {
+      expect(source).toContain(`<span className="sr-only sm:not-sr-only">{t("${key}")}</span>`);
+    }
+  );
 });

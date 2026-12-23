@@ -16,6 +16,7 @@ import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { WindowHelpButton } from "@/components/admin/window-help-button";
 import { apiClient, type PaginatedResponse } from "@/lib/api-client";
+import { t } from "@/lib/translate";
 
 export const Route = createFileRoute("/admin/fieldlayouts/")({
   component: FieldLayoutsListPage,
@@ -81,14 +82,14 @@ function FieldLayoutsListPage() {
 
   const entries: LayoutEntry[] = useMemo(() => {
     return tabs
-      .map((t) => ({
-        windowId: t.sys_window_id,
-        windowName: windowMap.get(t.sys_window_id) ?? "Unknown",
-        tabId: t.sys_tab_id,
-        tabName: t.name,
-        tabLevel: t.tab_level,
-        seqNo: t.seq_no,
-        isActive: t.is_active !== false,
+      .map((tab) => ({
+        windowId: tab.sys_window_id,
+        windowName: windowMap.get(tab.sys_window_id) ?? t("common.unknown"),
+        tabId: tab.sys_tab_id,
+        tabName: tab.name,
+        tabLevel: tab.tab_level,
+        seqNo: tab.seq_no,
+        isActive: tab.is_active !== false,
       }))
       .sort((a, b) => a.windowName.localeCompare(b.windowName) || a.seqNo - b.seqNo);
   }, [tabs, windowMap]);
@@ -132,27 +133,27 @@ function FieldLayoutsListPage() {
               </Button>
             </Link>
             <LayoutGrid className="h-5 w-5 text-primary" />
-            <h1 className="text-xl font-semibold">Field Layouts</h1>
-            <WindowHelpButton tableName="sys_field" entityLabel="Field Layouts" />
+            <h1 className="text-xl font-semibold">{t("fieldLayout.fieldLayouts")}</h1>
+            <WindowHelpButton tableName="sys_field" entityLabel={t("fieldLayout.fieldLayouts")} />
           </div>
           <Button variant="outline" size="sm" onClick={() => refetch()}>
             <RefreshCw className="h-3.5 w-3.5 mr-1.5" />
-            Refresh
+            {t("common.refresh")}
           </Button>
         </div>
         <p className="text-sm text-muted-foreground mt-1 ml-11">
-          Select a window and tab to arrange its fields with drag-and-drop.
+          {t("fieldLayout.selectWindowTabArrangeFields")}
         </p>
       </div>
 
       {/* Stats */}
       <div className="grid grid-cols-2 gap-4">
         <div className="rounded-lg border border-border bg-card p-4">
-          <div className="text-sm text-muted-foreground">Windows</div>
+          <div className="text-sm text-muted-foreground">{t("common.windows")}</div>
           <div className="text-2xl font-bold mt-1">{isLoading ? "…" : uniqueWindows.length}</div>
         </div>
         <div className="rounded-lg border border-border bg-card p-4">
-          <div className="text-sm text-muted-foreground">Tabs</div>
+          <div className="text-sm text-muted-foreground">{t("common.tabs")}</div>
           <div className="text-2xl font-bold mt-1">{isLoading ? "…" : entries.length}</div>
         </div>
       </div>
@@ -162,7 +163,7 @@ function FieldLayoutsListPage() {
         <div className="relative flex-1">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
-            placeholder="Search by window or tab name..."
+            placeholder={t("fieldLayout.searchWindowTabName")}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             className="pl-9"
@@ -173,7 +174,7 @@ function FieldLayoutsListPage() {
           onChange={(e) => setWindowFilter(e.target.value)}
           className="h-9 rounded-md border border-input bg-background px-3 text-sm"
         >
-          <option value="all">All windows</option>
+          <option value="all">{t("fieldLayout.allWindows")}</option>
           {uniqueWindows.map((w) => (
             <option key={w.id} value={w.id}>{w.name}</option>
           ))}
@@ -190,7 +191,7 @@ function FieldLayoutsListPage() {
       ) : filtered.length === 0 ? (
         <div className="flex flex-col items-center justify-center py-16 text-center">
           <LayoutGrid className="h-10 w-10 text-muted-foreground/30 mb-3" />
-          <p className="text-muted-foreground">No matching layouts found</p>
+          <p className="text-muted-foreground">{t("fieldLayout.noMatchingLayoutsFound")}</p>
         </div>
       ) : (
         <div className="rounded-lg border border-border overflow-hidden">
@@ -198,10 +199,10 @@ function FieldLayoutsListPage() {
             <thead>
               <tr className="bg-muted/50 border-b border-border">
                 <th className="text-left px-4 py-3 font-medium text-muted-foreground">#</th>
-                <th className="text-left px-4 py-3 font-medium text-muted-foreground">Window</th>
-                <th className="text-left px-4 py-3 font-medium text-muted-foreground">Tab</th>
-                <th className="text-left px-4 py-3 font-medium text-muted-foreground">Level</th>
-                <th className="text-left px-4 py-3 font-medium text-muted-foreground">Status</th>
+                <th className="text-left px-4 py-3 font-medium text-muted-foreground">{t("fieldLayout.window")}</th>
+                <th className="text-left px-4 py-3 font-medium text-muted-foreground">{t("fieldLayout.tab")}</th>
+                <th className="text-left px-4 py-3 font-medium text-muted-foreground">{t("fieldLayout.level")}</th>
+                <th className="text-left px-4 py-3 font-medium text-muted-foreground">{t("common.status")}</th>
               </tr>
             </thead>
             <tbody>
@@ -229,17 +230,17 @@ function FieldLayoutsListPage() {
                   </td>
                   <td className="px-4 py-3">
                     <Badge variant="secondary" className="text-xs">
-                      {entry.tabLevel === 0 ? "Main" : `Level ${entry.tabLevel}`}
+                      {entry.tabLevel === 0 ? t("fieldLayout.main") : t("fieldLayout.level2", { tabLevel: entry.tabLevel })}
                     </Badge>
                   </td>
                   <td className="px-4 py-3">
                     {entry.isActive ? (
                       <Badge variant="outline" className="text-xs text-emerald-600 border-emerald-200 bg-emerald-50">
-                        Active
+                        {t("common.active")}
                       </Badge>
                     ) : (
                       <Badge variant="outline" className="text-xs text-gray-500">
-                        Inactive
+                        {t("common.inactive")}
                       </Badge>
                     )}
                   </td>

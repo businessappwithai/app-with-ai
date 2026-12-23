@@ -21,6 +21,7 @@
  * Generated: {{now}}
  * Project: {{project.name}}
  */
+import { say } from '../../common/say';
 import {
   ConflictException,
   ForbiddenException,
@@ -88,7 +89,7 @@ export class EntityAccessPolicy {
     }
     if (!capabilities) {
       throw new ForbiddenException(
-        'Access rules could not be read, so the request was refused. Please retry.',
+        say('auth.accessRulesCouldNotRead'),
       );
     }
     return capabilities;
@@ -173,8 +174,7 @@ export class EntityAccessPolicy {
     if (!current || !isLocked(lifecycle, current[lifecycle.column])) return;
     throw new ConflictException({
       message:
-        'This record is Final and cannot be changed. Reopen it to make changes — ' +
-        'an administrator, or a role allowed to reopen it, can.',
+        say('auth.recordFinalCannotChangedReopen'),
       error: 'Conflict',
       details: {
         code: RECORD_FINAL_CODE,
@@ -246,8 +246,7 @@ export class EntityAccessPolicy {
     });
     throw new ForbiddenException({
       message:
-        `"${state.field}" on "${tableName}" is changed only by the record's moves, ` +
-        `never through a form. Use one of the record's action buttons (POST …/transition).`,
+        say('auth.changedOnlyRecordsMovesNever', { field: state.field, tableName }),
       error: 'Forbidden',
       details: {
         code: STATE_FIELD_REFUSAL_CODE,
@@ -304,7 +303,7 @@ export class EntityAccessPolicy {
       reason: 'EntityAccessPolicy has no DatabaseService or CapabilityService, so %%rbac rules cannot be read; refusing',
     });
     throw new ForbiddenException(
-      'Access rules are unavailable. This is a server misconfiguration, not a permission you lack.',
+      say('auth.accessRulesUnavailableServerMisconfiguration'),
     );
   }
 }

@@ -18,6 +18,7 @@ import { Button } from "../../../components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "../../../components/ui/card";
 import { WindowHelpButton } from "../../../components/admin/window-help-button";
 import { apiClient } from "../../../lib/api-client";
+import { t } from "@/lib/translate";
 
 export const Route = createFileRoute("/admin/workflow-definitions/")({
   component: WorkflowDefinitionsList,
@@ -63,26 +64,26 @@ function WorkflowDefinitionsList() {
   return (
     <div className="max-w-6xl mx-auto p-6 space-y-6">
       {/* Breadcrumb */}
-      <nav aria-label="breadcrumb" className="flex items-center gap-1 text-sm text-muted-foreground">
+      <nav aria-label={t("breadcrumb.breadcrumb")} className="flex items-center gap-1 text-sm text-muted-foreground">
         <Link to="/dashboard" className="hover:text-foreground/80 hover:underline">
-          Dashboard
+          {t("common.dashboard")}
         </Link>
         <ChevronRight className="h-3.5 w-3.5" />
-        <span className="text-foreground font-medium">Workflow Designer</span>
+        <span className="text-foreground font-medium">{t("common.workflowDesigner")}</span>
       </nav>
 
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
           <div className="flex items-center gap-3">
-            <h1 className="text-2xl font-bold text-foreground">Workflows</h1>
-            <WindowHelpButton windowName="Workflow Designer" entityLabel="Workflow Designer" />
+            <h1 className="text-2xl font-bold text-foreground">{t("common.workflows")}</h1>
+            <WindowHelpButton windowName="Workflow Designer" entityLabel={t("common.workflowDesigner")} />
           </div>
           <p className="text-sm text-muted-foreground mt-1">
-            Everything that runs automatically on your records. Built in the automation builder.
+            {t("workflowDefinitions.everythingRunsAutomaticallyRecordsBuilt")}
           </p>
         </div>
-        <Button onClick={() => navigate({ to: "/admin/workflows-list" })}>+ New Workflow</Button>
+        <Button onClick={() => navigate({ to: "/admin/workflows-list" })}>{t("workflowDefinitions.newWorkflow")}</Button>
       </div>
 
       {/* Stats */}
@@ -90,19 +91,19 @@ function WorkflowDefinitionsList() {
         <Card>
           <CardContent className="pt-4">
             <div className="text-2xl font-bold">{stats.total}</div>
-            <div className="text-xs text-muted-foreground">Total workflows</div>
+            <div className="text-xs text-muted-foreground">{t("workflowDefinitions.totalWorkflows")}</div>
           </CardContent>
         </Card>
         <Card>
           <CardContent className="pt-4">
             <div className="text-2xl font-bold text-green-600 dark:text-green-400">{stats.active}</div>
-            <div className="text-xs text-muted-foreground">Active</div>
+            <div className="text-xs text-muted-foreground">{t("common.active")}</div>
           </CardContent>
         </Card>
         <Card>
           <CardContent className="pt-4">
             <div className="text-2xl font-bold">{stats.entities}</div>
-            <div className="text-xs text-muted-foreground">Entities covered</div>
+            <div className="text-xs text-muted-foreground">{t("workflowDefinitions.entitiesCovered")}</div>
           </CardContent>
         </Card>
       </div>
@@ -111,7 +112,7 @@ function WorkflowDefinitionsList() {
       <div className="flex gap-2">
         <input
           className="border rounded px-3 py-1.5 text-sm w-64"
-          placeholder="Filter by entity..."
+          placeholder={t("workflowDefinitions.filterByEntity")}
           value={filterEntity}
           onChange={(e) => setFilterEntity(e.target.value)}
         />
@@ -119,12 +120,12 @@ function WorkflowDefinitionsList() {
 
       {/* Table */}
       {isLoading ? (
-        <div className="text-center py-12 text-muted-foreground/70">Loading…</div>
+        <div className="text-center py-12 text-muted-foreground/70">{t("common.loading")}</div>
       ) : filtered.length === 0 ? (
         <div className="text-center py-12 text-muted-foreground/70">
-          No workflows yet.{" "}
+          {t("workflowDefinitions.noWorkflowsYet")}
           <Link to="/admin/workflows-list" className="text-teal-600 dark:text-teal-400 underline">
-            Create one
+            {t("workflowDefinitions.createOne")}
           </Link>
         </div>
       ) : (
@@ -133,12 +134,12 @@ function WorkflowDefinitionsList() {
             <table className="w-full text-sm">
               <thead className="border-b bg-muted/40">
                 <tr>
-                  <th className="text-left px-4 py-3 font-medium text-muted-foreground">Name</th>
-                  <th className="text-left px-4 py-3 font-medium text-muted-foreground">Entity</th>
-                  <th className="text-left px-4 py-3 font-medium text-muted-foreground">Operation</th>
-                  <th className="text-left px-4 py-3 font-medium text-muted-foreground">Runs when</th>
-                  <th className="text-left px-4 py-3 font-medium text-muted-foreground">Status</th>
-                  <th className="text-left px-4 py-3 font-medium text-muted-foreground">Created</th>
+                  <th className="text-left px-4 py-3 font-medium text-muted-foreground">{t("common.name")}</th>
+                  <th className="text-left px-4 py-3 font-medium text-muted-foreground">{t("common.entity")}</th>
+                  <th className="text-left px-4 py-3 font-medium text-muted-foreground">{t("common.operation")}</th>
+                  <th className="text-left px-4 py-3 font-medium text-muted-foreground">{t("workflowDefinitions.runsWhen")}</th>
+                  <th className="text-left px-4 py-3 font-medium text-muted-foreground">{t("common.status")}</th>
+                  <th className="text-left px-4 py-3 font-medium text-muted-foreground">{t("common.created2")}</th>
                   <th className="px-4 py-3" />
                 </tr>
               </thead>
@@ -157,9 +158,9 @@ function WorkflowDefinitionsList() {
                         <Badge
                           variant="outline"
                           className="ml-2 text-[10px] border-indigo-200/60 dark:border-indigo-800 text-indigo-700 dark:text-indigo-300"
-                          title="Declared by a %%workflow section in the model. Edit the model and regenerate."
+                          title={t("workflowDefinitions.declaredWorkflowSectionModelEdit")}
                         >
-                          From the model
+                          {t("workflowDefinitions.fromTheModel")}
                         </Badge>
                       )}
                       {d.description && (
@@ -174,7 +175,7 @@ function WorkflowDefinitionsList() {
                     </td>
                     <td className="px-4 py-3">
                       <Badge variant="outline" className="text-xs">
-                        {d.trigger_type === "rule" ? "When a rule triggers it" : "Every write"}
+                        {d.trigger_type === "rule" ? t("workflowDefinitions.whenRuleTriggers") : t("workflowDefinitions.everyWrite")}
                       </Badge>
                     </td>
                     <td className="px-4 py-3">
@@ -185,7 +186,7 @@ function WorkflowDefinitionsList() {
                             : "bg-muted text-muted-foreground"
                         }
                       >
-                        {d.is_active ? "Active" : "Inactive"}
+                        {d.is_active ? t("common.active") : t("common.inactive")}
                       </Badge>
                     </td>
                     <td className="px-4 py-3 text-xs text-muted-foreground">
@@ -210,7 +211,7 @@ function WorkflowDefinitionsList() {
                             })
                           }
                         >
-                          {d.source === "model" ? "View" : "Edit"}
+                          {d.source === "model" ? t("common.view") : t("common.edit")}
                         </Button>
                         <AlertDialog>
                           <AlertDialogTrigger asChild>
@@ -221,27 +222,27 @@ function WorkflowDefinitionsList() {
                               disabled={d.source === "model"}
                               title={
                                 d.source === "model"
-                                  ? "Declared in the model — remove the %%workflow section and regenerate"
+                                  ? t("workflowDefinitions.declaredModelRemoveWorkflowSection")
                                   : undefined
                               }
                             >
-                              Delete
+                              {t("common.delete")}
                             </Button>
                           </AlertDialogTrigger>
                           <AlertDialogContent>
                             <AlertDialogHeader>
-                              <AlertDialogTitle>Delete workflow?</AlertDialogTitle>
+                              <AlertDialogTitle>{t("workflowDefinitions.deleteWorkflow")}</AlertDialogTitle>
                               <AlertDialogDescription>
-                                "{d.name}" will be permanently removed.
+                                {t("workflowDefinitions.willPermanentlyRemoved", { name: d.name })}
                               </AlertDialogDescription>
                             </AlertDialogHeader>
                             <AlertDialogFooter>
-                              <AlertDialogCancel>Cancel</AlertDialogCancel>
+                              <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
                               <AlertDialogAction
                                 className="bg-red-600 hover:bg-red-700"
                                 onClick={() => deleteMutation.mutate(d.id)}
                               >
-                                Delete
+                                {t("common.delete")}
                               </AlertDialogAction>
                             </AlertDialogFooter>
                           </AlertDialogContent>

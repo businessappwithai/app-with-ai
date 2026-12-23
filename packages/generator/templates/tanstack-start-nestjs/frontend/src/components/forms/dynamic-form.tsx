@@ -32,7 +32,7 @@ import { computeValues, isComputed, stripComputed } from "@/lib/field-compute";
 import { fieldLogicState } from "@/lib/field-logic";
 import { obscureValue, resolveDefaultValue } from "@/lib/field-values";
 import { getFieldTypeColor, getFieldTypeLabel, validateFormData } from "@/lib/field-schema";
-import { useTranslations } from "@/lib/translations";
+import { t } from "@/lib/translate";
 import { cn, referenceLabel } from "@/lib/utils";
 import { format } from "date-fns";
 
@@ -267,8 +267,8 @@ function TableReferenceField({
     >
       <option value="">
         {awaitingParent
-          ? `Select ${field.ref_filter_source?.replace(/_id$/, "").replace(/_/g, " ")} first...`
-          : `Select ${field.name}...`}
+          ? t("form.selectFirst", { refFilterSource: field.ref_filter_source?.replace(/_id$/, "").replace(/_/g, " ") })
+          : t("form.select", { name: field.name })}
       </option>
       {tableRecords.map((record: any) => {
         const optValue = record[idField];
@@ -325,7 +325,7 @@ function FieldHelpButton({ help, fieldName }: { help: string; fieldName: string 
 function FieldConstraints({ field, charCount }: { field: FieldMetadata; charCount?: number }) {
   const hints: string[] = [];
   if (field.field_length && field.sys_reference_id !== REFERENCE_TYPE.YES_NO) {
-    hints.push(`max ${field.field_length}`);
+    hints.push(t("form.max", { fieldLength: field.field_length }));
   }
   if (field.sys_reference_id === REFERENCE_TYPE.PASSWORD) {
     hints.push("min 6");
@@ -448,7 +448,7 @@ function FieldRenderer({
             <FieldTypeBadge field={field} />
             {isDisabled && (
               <span className="inline-flex items-center gap-0.5 rounded-full bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground">
-                <Lock className="w-2.5 h-2.5" /> Read-only
+                <Lock className="w-2.5 h-2.5" /> {t("common.readOnly")}
               </span>
             )}
             {fieldHelp && <FieldHelpButton help={fieldHelp} fieldName={fieldLabel} />}
@@ -511,7 +511,7 @@ function FieldRenderer({
             // Encrypted: never shown. Obscure Type: masked as iDempiere masks it.
             if (field.is_encrypted) return "••••••••";
             if (field.obscure_type) return obscureValue(currentValue, field.obscure_type);
-            if (typeof currentValue === "boolean") return currentValue ? "Yes" : "No";
+            if (typeof currentValue === "boolean") return currentValue ? t("common.yes") : t("common.no");
             // Same formats the grid uses (see components/tables/dynamic-table.tsx).
             // `toLocaleDateString` rendered 15 January 2000 as "1/15/2000" here
             // and "15/01/2000" one screen earlier, because it follows whichever
@@ -581,7 +581,7 @@ function FieldRenderer({
                 )}
                 style={widthStyle}
               >
-                <option value="">Select {fieldLabel}...</option>
+                <option value="">{t("form.select2", { fieldLabel })}</option>
                 {field.options.map((opt) => (
                   <option key={opt.value} value={opt.value}>
                     {opt.label}
@@ -614,7 +614,7 @@ function FieldRenderer({
                   )}
                   style={widthStyle}
                 >
-                  <option value="">Select {fieldLabel}...</option>
+                  <option value="">{t("form.select2", { fieldLabel })}</option>
                   {refListValues?.map((refValue) => (
                     <option key={refValue.sys_ref_list_id} value={refValue.value}>
                       {refValue.name}
@@ -963,7 +963,7 @@ function ComputedFieldView({ field, label }: { field: FieldMetadata; label: stri
         <span className="text-xs font-medium text-muted-foreground">{label}</span>
         <span
           className="inline-flex items-center rounded-full bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground"
-          title={`${rollup ? "Rollup" : "Calculated"}: ${field.computed_expression ?? ""}`}
+          title={`${rollup ? t("form.rollup") : t("form.calculated")}: ${field.computed_expression ?? ""}`}
         >
           {rollup ? "Σ Rollup" : "ƒx Calculated"}
         </span>
@@ -1018,7 +1018,7 @@ function IncludedTab({
       <div className="p-3">
         {!recordId ? (
           <p className="text-xs text-muted-foreground">
-            Save this record to see its {tab.name.toLowerCase()}.
+            {t("form.saveRecordSee", { name: tab.name.toLowerCase() })}
           </p>
         ) : isLoading ? (
           <Skeleton className="h-16 w-full" />
@@ -1059,7 +1059,6 @@ export function DynamicForm({
   skipGroups,
   rollupRows,
 }: DynamicFormProps) {
-  const { t } = useTranslations();
   const {
     data: fetchedFields,
     isLoading: fieldsLoading,
@@ -1096,7 +1095,7 @@ export function DynamicForm({
         );
         if (!validation.success) {
           setZodErrors(validation.errors);
-          toast.error("Please fix the validation errors");
+          toast.error(t("form.pleaseFixValidationErrors"));
           return;
         }
         setZodErrors({});
@@ -1283,7 +1282,7 @@ export function DynamicForm({
   if (error && !externalFields) {
     return (
       <div className="rounded-md bg-destructive/15 p-4 text-destructive">
-        Failed to load form fields: {error.message}
+        {t("form.failedLoadFormFields", { message: error.message })}
       </div>
     );
   }
@@ -1291,7 +1290,7 @@ export function DynamicForm({
   if (!fields || fields.length === 0) {
     return (
       <div className="rounded-md bg-muted p-4 text-muted-foreground">
-        No fields configured for this entity.
+        {t("common.noFieldsConfiguredEntity")}
       </div>
     );
   }
@@ -1318,7 +1317,7 @@ export function DynamicForm({
       const validation = validateFormData(displayedFields, value, mode === "view" ? "edit" : mode);
       if (!validation.success) {
         setZodErrors(validation.errors);
-        toast.error("Please fix the validation errors");
+        toast.error(t("form.pleaseFixValidationErrors"));
         return;
       }
       setZodErrors({});
@@ -1369,12 +1368,12 @@ export function DynamicForm({
         {/* Form summary bar */}
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <span className="text-xs text-muted-foreground">{totalDisplayed} fields</span>
+            <span className="text-xs text-muted-foreground">{t("form.fields", { totalDisplayed })}</span>
             {requiredCount > 0 && (
               <>
                 <span className="text-muted-foreground/30">|</span>
                 <span className="text-xs text-red-500/80 font-medium">
-                  {requiredCount} required
+                  {t("form.required", { requiredCount })}
                 </span>
               </>
             )}
@@ -1383,8 +1382,7 @@ export function DynamicForm({
                 <span className="text-muted-foreground/30">|</span>
                 <span className="inline-flex items-center gap-1 text-xs text-destructive font-medium">
                   <AlertCircle className="w-3 h-3" />
-                  {Object.keys(zodErrors).length} validation{" "}
-                  {Object.keys(zodErrors).length === 1 ? "error" : "errors"}
+                  {t("form.validationErrors", { count: Object.keys(zodErrors).length })}
                 </span>
               </>
             )}
@@ -1399,10 +1397,10 @@ export function DynamicForm({
                   className="bg-primary hover:bg-primary/90"
                 >
                   {isSaving || isFormSubmitting
-                    ? "Saving..."
+                    ? t("common.saving2")
                     : mode === "create"
-                      ? "Create"
-                      : "Save"}
+                      ? t("common.create")
+                      : t("common.save")}
                 </Button>
               )}
             </form.Subscribe>
@@ -1528,10 +1526,10 @@ export function DynamicForm({
                   className="bg-primary hover:bg-primary/90"
                 >
                   {isSaving || isFormSubmitting
-                    ? "Saving..."
+                    ? t("common.saving2")
                     : mode === "create"
-                      ? "Create"
-                      : "Save"}
+                      ? t("common.create")
+                      : t("common.save")}
                 </Button>
               )}
             </form.Subscribe>

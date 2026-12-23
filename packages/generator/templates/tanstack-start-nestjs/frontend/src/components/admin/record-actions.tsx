@@ -16,6 +16,7 @@ import { reopenKey, stateKey, useLabels } from "@/lib/labels";
 import { lifecycleOf } from "@/lib/lifecycle";
 import { useLifecycles } from "@/lib/use-lifecycles";
 import { ifMatchHeader } from "@/lib/version-conflict";
+import { t } from "@/lib/translate";
 
 /** One move the server offers this caller from where the record is. */
 interface AvailableAction {
@@ -123,7 +124,7 @@ export function RecordActions({
     onSuccess: (moved, action) => {
       if (unsaved && action.kind === "move") onSaved?.();
       if (action.kind === "reopen") {
-        toast.success("Reopened — the record is a draft again.");
+        toast.success(t("recordActions.reopenedRecordDraftAgain"));
       } else {
         setOutcome({ kind: "moved", label: action.label });
       }
@@ -144,7 +145,7 @@ export function RecordActions({
       setOutcome({
         kind: "refused",
         label: action.label,
-        message: err?.message ?? "The move was refused.",
+        message: err?.message ?? t("recordActions.moveRefused"),
         saved,
         workflow: details.workflow,
         reason: details.reason,
@@ -178,13 +179,13 @@ export function RecordActions({
           <DropdownMenuTrigger asChild>
             <Button size="sm" disabled={busy} data-testid="record-actions-menu">
               {press.isPending && <Loader2 className="mr-1 h-3 w-3 animate-spin" />}
-              Move to…
+              {t("recordActions.moveTo")}
               <ChevronDown className="ml-1 h-3 w-3" />
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start">
             <DropdownMenuLabel className="text-xs text-muted-foreground">
-              Choose where this record goes next
+              {t("recordActions.chooseWhereRecordGoesNext")}
             </DropdownMenuLabel>
             {moves.map((move) => (
               <DropdownMenuItem
@@ -228,7 +229,7 @@ function PressOutcome({ outcome }: { outcome: Outcome }) {
         className="flex basis-full items-center gap-1.5 text-xs text-emerald-700 dark:text-emerald-300"
       >
         <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-        Moved to {outcome.label}
+        {t("recordActions.movedTo", { label: outcome.label })}
       </p>
     );
   }
@@ -240,16 +241,16 @@ function PressOutcome({ outcome }: { outcome: Outcome }) {
     >
       <p className="flex items-center gap-1.5 font-semibold">
         <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
-        {outcome.label} did not go through
+        {t("recordActions.didGoThrough", { label: outcome.label })}
       </p>
       <p className="mt-1">
-        {outcome.saved ? "Your changes were saved. " : ""}
-        {outcome.workflow ? `Workflow "${outcome.workflow}" failed: ${outcome.reason ?? outcome.message}. ` : `${outcome.message} `}
-        The status did not change. Fix it and press the button again.
+        {outcome.saved ? `${t("recordActions.changesSaved")} ` : ""}
+        {outcome.workflow ? `${t("recordActions.workflowFailed", { workflow: outcome.workflow, reason: outcome.reason ?? outcome.message })} ` : `${outcome.message} `}
+        {t("recordActions.statusDidChangeFixPress")}
       </p>
       {outcome.workflow && (
         <Link to="/admin/workflows" className="mt-1 inline-block underline">
-          Open run history
+          {t("recordActions.openRunHistory")}
         </Link>
       )}
     </div>

@@ -51,7 +51,7 @@ import { apiClient, type PaginatedResponse } from "@/lib/api-client";
 import { CSV_EXPORT_LIMIT, csvFileName, downloadCsv, toCsv } from "@/lib/csv";
 import { computeValues } from "@/lib/field-compute";
 import { obscureValue } from "@/lib/field-values";
-import { useTranslations } from "@/lib/translations";
+import { t } from "@/lib/translate";
 import { referenceLabel } from "@/lib/utils";
 
 // ============================================================================
@@ -143,7 +143,7 @@ export function formatCellValue(value: unknown, referenceId: number): string {
 
   switch (referenceId) {
     case REFERENCE_TYPE.YES_NO:
-      return value ? "Yes" : "No";
+      return value ? t("common.yes") : t("common.no");
 
     case REFERENCE_TYPE.DATE:
       try {
@@ -340,7 +340,6 @@ export function DynamicTable({
   exportParams,
   toggles,
 }: DynamicTableProps) {
-  const { t } = useTranslations();
   const {
     data: fetchedFields,
     isLoading: fetchFieldsLoading,
@@ -552,12 +551,12 @@ export function DynamicTable({
       downloadCsv(csvFileName(tableName), toCsv(headers, body));
 
       if (totalCount > rows.length) {
-        toast.success(`Exported ${rows.length} of ${totalCount} rows`, {
-          description: `A download holds at most ${CSV_EXPORT_LIMIT} rows. Narrow the list with a filter to export the rest.`,
+        toast.success(t("table.exportedOfRows", { count: rows.length, totalCount }), {
+          description: t("table.downloadHoldsMostRowsNarrow", { csvexportlimit: CSV_EXPORT_LIMIT }),
         });
       }
     } catch (error) {
-      toast.error("Export failed", {
+      toast.error(t("table.exportFailed"), {
         description: error instanceof Error ? error.message : String(error),
       });
     } finally {
@@ -569,7 +568,7 @@ export function DynamicTable({
   const handleDeleteClick = (rowId: string) => {
     const row = data.find((r) => (r as any).id === rowId);
     const rowName = row
-      ? (row as any).name || (row as any).title || (row as any).patient_name || `Record #${rowId}`
+      ? (row as any).name || (row as any).title || (row as any).patient_name || t("table.record", { rowId })
       : undefined;
     setRowToDelete({ id: rowId, name: rowName });
     setDeleteDialogOpen(true);
@@ -588,8 +587,8 @@ export function DynamicTable({
     } catch (error) {
       // Show error toast
       const errorMessage =
-        error instanceof Error ? error.message : t("common.unexpectedError" as any);
-      toast.error(t("table.deleteFailed" as any), {
+        error instanceof Error ? error.message : t("common.unexpectedError");
+      toast.error(t("table.deleteFailed"), {
         description: errorMessage,
       });
     } finally {
@@ -627,7 +626,7 @@ export function DynamicTable({
     if (onView || onEdit || _onDelete) {
       baseColumns.unshift({
         id: "actions",
-        header: t("common.actions" as any),
+        header: t("common.actions"),
         cell: ({ row }) => {
           // The primary key column is always 'id' in the database schema
           const rowId = row.original.id as string;
@@ -639,7 +638,7 @@ export function DynamicTable({
                   onClick={() => onView(rowId)}
                   className="text-blue-600 dark:text-blue-400 hover:text-blue-800 dark:hover:text-blue-300 text-sm"
                 >
-                  View
+                  {t("common.view")}
                 </button>
               )}
               {onEdit && (
@@ -647,7 +646,7 @@ export function DynamicTable({
                   onClick={() => onEdit(rowId)}
                   className="text-green-600 dark:text-green-400 hover:text-green-800 dark:hover:text-green-300 text-sm"
                 >
-                  Edit
+                  {t("common.edit")}
                 </button>
               )}
               {_onDelete && (
@@ -655,7 +654,7 @@ export function DynamicTable({
                   onClick={() => handleDeleteClick(rowId)}
                   className="text-red-600 dark:text-red-400 hover:text-red-800 dark:hover:text-red-300 text-sm"
                 >
-                  Delete
+                  {t("common.delete")}
                 </button>
               )}
             </div>
@@ -667,7 +666,7 @@ export function DynamicTable({
     }
 
     return baseColumns;
-  }, [fields, onView, onEdit, _onDelete, tableName, t, lookupMap, toggles]);
+  }, [fields, onView, onEdit, _onDelete, tableName, lookupMap, toggles]);
 
   const table = useReactTable({
     data: rows,
@@ -694,7 +693,7 @@ export function DynamicTable({
   if (error && !externalFields) {
     return (
       <div className="rounded-md bg-destructive/15 p-4 text-destructive">
-        Failed to load table columns: {error.message}
+        {t("table.failedLoadTableColumns", { message: error.message })}
       </div>
     );
   }
@@ -702,7 +701,7 @@ export function DynamicTable({
   if (!fields || fields.length === 0) {
     return (
       <div className="rounded-md bg-muted p-4 text-muted-foreground">
-        No columns configured for grid display.
+        {t("table.noColumnsConfiguredGridDisplay")}
       </div>
     );
   }
@@ -725,8 +724,8 @@ export function DynamicTable({
         <div className="relative flex-1 max-w-sm">
           <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
           <Input
-            placeholder="Search..."
-            aria-label="Search rows"
+            placeholder={t("table.search")}
+            aria-label={t("table.searchRows")}
             value={globalFilter}
             onChange={(e) => setGlobalFilter(e.target.value)}
             className="pl-8"
@@ -738,23 +737,21 @@ export function DynamicTable({
           onClick={handleExportCsv}
           disabled={isExporting || totalCount === 0}
           data-testid="export-csv"
-          aria-label="Download this list as CSV"
+          aria-label={t("table.downloadListCsv")}
         >
           <Download className="mr-2 h-4 w-4" />
-          {isExporting ? "Exporting..." : "CSV"}
+          {isExporting ? t("table.exporting") : "CSV"}
         </Button>
         {/* Record Count - Moved above table */}
         {totalCount > 0 && (
           <div className="text-sm text-muted-foreground">
             {globalFilter ? (
               <>
-                {table.getFilteredRowModel().rows.length} match
-                {table.getFilteredRowModel().rows.length !== 1 ? "es" : ""} on this page
+                {t("list.matchesOnPage", { count: table.getFilteredRowModel().rows.length })}
               </>
             ) : (
               <>
-                Showing {(page - 1) * pageSize + 1} to {Math.min(page * pageSize, totalCount)} of{" "}
-                {totalCount} entries
+                {t("table.showingEntries", { from: (page - 1) * pageSize + 1, to: Math.min(page * pageSize, totalCount), total: totalCount })}
               </>
             )}
           </div>
@@ -802,7 +799,7 @@ export function DynamicTable({
             ) : (
               <TableRow data-testid="no-results-row">
                 <TableCell colSpan={columns.length} className="h-24 text-center">
-                  No results.
+                  {t("table.noResults")}
                 </TableCell>
               </TableRow>
             )}
@@ -818,7 +815,7 @@ export function DynamicTable({
             size="sm"
             onClick={() => onPageChange?.(1)}
             disabled={page === 1}
-            aria-label="First page"
+            aria-label={t("common.firstPage")}
           >
             <ChevronsLeft className="h-4 w-4" />
           </Button>
@@ -827,19 +824,19 @@ export function DynamicTable({
             size="sm"
             onClick={() => onPageChange?.(page - 1)}
             disabled={page === 1}
-            aria-label="Previous page"
+            aria-label={t("common.previousPage")}
           >
             <ChevronLeft className="h-4 w-4" />
           </Button>
           <span className="text-sm">
-            Page {page} of {totalPages}
+            {t("table.pageOf", { page, totalPages })}
           </span>
           <Button
             variant="outline"
             size="sm"
             onClick={() => onPageChange?.(page + 1)}
             disabled={page === totalPages}
-            aria-label="Next page"
+            aria-label={t("common.nextPage")}
           >
             <ChevronRight className="h-4 w-4" />
           </Button>
@@ -848,7 +845,7 @@ export function DynamicTable({
             size="sm"
             onClick={() => onPageChange?.(totalPages)}
             disabled={page === totalPages}
-            aria-label="Last page"
+            aria-label={t("common.lastPage")}
           >
             <ChevronsRight className="h-4 w-4" />
           </Button>

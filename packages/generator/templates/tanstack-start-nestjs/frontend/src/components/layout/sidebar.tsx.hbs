@@ -54,6 +54,7 @@ import {
   Search,
   X,
 } from 'lucide-react';
+import { t } from '@/lib/translate';
 
 /** One entity as the dictionary describes it. */
 interface DictionaryTable {
@@ -220,10 +221,14 @@ function highlight(title: string, needle: string) {
  * on every keystroke — which is exactly what the memo was added to prevent.
  */
 const DASHBOARD_ENTRY: NavEntry = {
-  title: 'Dashboard',
+  get title() {
+    return t('common.dashboard');
+  },
   href: '/dashboard',
   icon: null,
-  description: 'Overview and statistics',
+  get description() {
+    return t('sidebar.overviewAndStatistics');
+  },
   keywords: 'home overview start',
 };
 
@@ -291,7 +296,7 @@ export function Sidebar({ className, inDrawer = false }: SidebarProps) {
         icon: null as string | null,
         description: page.description,
         keywords: `${page.to} administration admin`,
-        group: 'Administration',
+        group: t('common.administration'),
       })) : []),
     ],
     [groups, isAdmin]
@@ -383,7 +388,7 @@ export function Sidebar({ className, inDrawer = false }: SidebarProps) {
             size="icon"
             onClick={() => setIsCollapsed(!isCollapsed)}
             className="h-8 w-8"
-            aria-label={isCollapsed ? 'Expand the navigation' : 'Collapse the navigation'}
+            aria-label={isCollapsed ? t('sidebar.expandTheNavigation') : t('sidebar.collapseTheNavigation')}
           >
             {isCollapsed ? (
               <ChevronRight className="h-4 w-4" />
@@ -409,7 +414,7 @@ export function Sidebar({ className, inDrawer = false }: SidebarProps) {
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               onKeyDown={onKeyDown}
-              placeholder="Search screens..."
+              placeholder={t('sidebar.searchScreens')}
               className="h-9 w-full rounded-md border border-input bg-background pl-8 pr-8 text-sm outline-none focus:border-primary"
               /* Combobox semantics, so a screen reader is told there is a list
                  below and which row is current — without them this is an input
@@ -422,7 +427,7 @@ export function Sidebar({ className, inDrawer = false }: SidebarProps) {
                   ? `sidebar-result-${activeIndex}`
                   : undefined
               }
-              aria-label="Search the navigation"
+              aria-label={t('sidebar.searchTheNavigation')}
               autoComplete="off"
             />
             {query && (
@@ -432,7 +437,7 @@ export function Sidebar({ className, inDrawer = false }: SidebarProps) {
                   setQuery('');
                   inputRef.current?.focus();
                 }}
-                aria-label="Clear the search"
+                aria-label={t('sidebar.clearTheSearch')}
                 className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
               >
                 <X className="h-3.5 w-3.5" />
@@ -451,10 +456,10 @@ export function Sidebar({ className, inDrawer = false }: SidebarProps) {
            * matched nothing, and the reader counts empty sections looking for
            * the one hit.
            */
-          <div id="sidebar-search-results" role="listbox" aria-label="Search results" className="space-y-1">
+          <div id="sidebar-search-results" role="listbox" aria-label={t('sidebar.searchResults')} className="space-y-1">
             {results.length === 0 ? (
               <p className="px-4 py-6 text-center text-xs text-muted-foreground">
-                No screen matches <span className="font-medium text-foreground">{query}</span>.
+                {t('sidebar.noScreenMatches')} <span className="font-medium text-foreground">{query}</span>.
               </p>
             ) : (
               results.map((item, index) => (
@@ -504,7 +509,7 @@ export function Sidebar({ className, inDrawer = false }: SidebarProps) {
             <div className="space-y-1">
               {!isCollapsed && (
                 <p className="mb-2 px-4 text-xs font-semibold text-muted-foreground">
-                  Administration
+                  {t('common.administration')}
                 </p>
               )}
               {ADMIN_PAGES.map((page) => {

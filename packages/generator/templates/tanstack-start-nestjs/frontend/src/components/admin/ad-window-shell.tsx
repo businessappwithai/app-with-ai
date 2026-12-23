@@ -15,6 +15,7 @@ import { ADBreadcrumb, type BreadcrumbLevel } from "./ad-breadcrumb";
 import { ADRecordNav } from "./ad-record-nav";
 import { ADToolbar } from "./ad-toolbar";
 import type { ADChildTabConfig, ADLevel, ADWindowConfig } from "./ad-window-configs";
+import { t } from "@/lib/translate";
 
 // ============================================================================
 // URL helpers — encode/decode drill state as ?l0=id&l1=id&l2=id search params
@@ -68,10 +69,18 @@ interface FilterRow {
 
 const FILTER_OPERATORS = {
   text: [
-    { value: "contains", label: "contains" },
-    { value: "equals", label: "equals" },
-    { value: "startsWith", label: "starts with" },
-    { value: "endsWith", label: "ends with" },
+    { value: "contains", get label() {
+                           return t("common.contains");
+                         } },
+    { value: "equals", get label() {
+                         return t("common.equals");
+                       } },
+    { value: "startsWith", get label() {
+                             return t("common.startsWith");
+                           } },
+    { value: "endsWith", get label() {
+                           return t("common.endsWith");
+                         } },
   ],
   number: [
     { value: "equals", label: "=" },
@@ -81,16 +90,32 @@ const FILTER_OPERATORS = {
     { value: "lte", label: "<=" },
   ],
   date: [
-    { value: "equals", label: "on" },
-    { value: "gt", label: "after" },
-    { value: "gte", label: "on or after" },
-    { value: "lt", label: "before" },
-    { value: "lte", label: "on or before" },
+    { value: "equals", get label() {
+                         return t("common.on");
+                       } },
+    { value: "gt", get label() {
+                     return t("common.after2");
+                   } },
+    { value: "gte", get label() {
+                      return t("common.onOrAfter");
+                    } },
+    { value: "lt", get label() {
+                     return t("common.before2");
+                   } },
+    { value: "lte", get label() {
+                      return t("common.onOrBefore");
+                    } },
   ],
-  boolean: [{ value: "equals", label: "is" }],
+  boolean: [{ value: "equals", get label() {
+                                 return t("common.is");
+                               } }],
   lookup: [
-    { value: "contains", label: "contains" },
-    { value: "equals", label: "equals" },
+    { value: "contains", get label() {
+                           return t("common.contains");
+                         } },
+    { value: "equals", get label() {
+                         return t("common.equals");
+                       } },
   ],
 } as const;
 
@@ -126,9 +151,9 @@ function FilterValueInput({
         className={cls}
         style={{ minWidth: 100 }}
       >
-        <option value="">Any</option>
-        <option value="true">Yes</option>
-        <option value="false">No</option>
+        <option value="">{t("common.any")}</option>
+        <option value="true">{t("common.yes")}</option>
+        <option value="false">{t("common.no")}</option>
       </select>
     );
   }
@@ -148,7 +173,7 @@ function FilterValueInput({
         type="number"
         value={row.value}
         onChange={(e) => onChange(e.target.value)}
-        placeholder="Value…"
+        placeholder={t("common.value")}
         className={cls}
         style={{ minWidth: 120 }}
       />
@@ -159,7 +184,7 @@ function FilterValueInput({
       type="text"
       value={row.value}
       onChange={(e) => onChange(e.target.value)}
-      placeholder="Value…"
+      placeholder={t("common.value")}
       className={cls}
     />
   );
@@ -220,7 +245,7 @@ function FilterBuilder({
     <div className="border-b border-border bg-muted/10 px-4 py-3 space-y-2">
       {rows.length === 0 && (
         <p className="text-xs text-muted-foreground italic py-1">
-          No filters — click Add Filter to narrow results.
+          {t("common.noFiltersClickAddFilter")}
         </p>
       )}
       {rows.map((row) => {
@@ -278,7 +303,7 @@ function FilterBuilder({
           disabled={searchableFields.length === 0}
         >
           <Plus className="h-3 w-3" />
-          Add Filter
+          {t("common.addFilter")}
         </Button>
         <Button
           type="button"
@@ -288,7 +313,7 @@ function FilterBuilder({
           disabled={rows.length === 0}
         >
           <Search className="h-3.5 w-3.5" />
-          Apply
+          {t("common.apply")}
         </Button>
         {rows.length > 0 && (
           <Button
@@ -298,7 +323,7 @@ function FilterBuilder({
             className="h-7 text-xs text-muted-foreground"
             onClick={onClear}
           >
-            Clear All
+            {t("common.clearAll")}
           </Button>
         )}
       </div>
@@ -485,14 +510,14 @@ export function ADWindowShell({ config }: ADWindowShellProps) {
       return apiClient.patch(`${currentLevel.endpoint}/${currentRecordId}`, data);
     },
     onSuccess: () => {
-      toast.success(isCreating ? "Record created" : "Record saved");
+      toast.success(isCreating ? t("adminList.recordCreated") : t("adminList.recordSaved"));
       setHasChanges(false);
       setIsCreating(false);
       queryClient.invalidateQueries({ queryKey: ["ad-records", currentLevel.endpoint] });
       refetch();
     },
     onError: (error: any) => {
-      const msg = error?.message || "Save failed";
+      const msg = error?.message || t("common.saveFailed");
       toast.error(Array.isArray(msg) ? msg.join(", ") : msg);
     },
   });
@@ -500,16 +525,16 @@ export function ADWindowShell({ config }: ADWindowShellProps) {
   // Delete mutation
   const deleteMutation = useMutation({
     mutationFn: () => {
-      if (!currentRecordId) throw new Error("No record selected");
+      if (!currentRecordId) throw new Error(t("common.noRecordSelected"));
       return apiClient.patch(`${currentLevel.endpoint}/${currentRecordId}`, { is_active: false });
     },
     onSuccess: () => {
-      toast.success("Record deactivated");
+      toast.success(t("adminList.recordDeactivated"));
       queryClient.invalidateQueries({ queryKey: ["ad-records", currentLevel.endpoint] });
       refetch();
     },
     onError: (error: any) => {
-      toast.error(error?.message || "Delete failed");
+      toast.error(error?.message || t("table.deleteFailed"));
     },
   });
 
@@ -594,7 +619,7 @@ export function ADWindowShell({ config }: ADWindowShellProps) {
   // Build breadcrumb levels — always start with Dashboard link
   const breadcrumbLevels: BreadcrumbLevel[] = [
     {
-      label: "Dashboard",
+      label: t("common.dashboard"),
       onClick: undefined, // rendered as Link separately
     },
     {
@@ -711,7 +736,7 @@ export function ADWindowShell({ config }: ADWindowShellProps) {
               }}
               className="text-sm text-primary hover:underline font-medium"
             >
-              ← Back to List
+              {t("adminList.backToList")}
             </button>
           )}
           {/* Dashboard home link */}
@@ -720,12 +745,12 @@ export function ADWindowShell({ config }: ADWindowShellProps) {
             className="flex items-center gap-1 text-sm text-muted-foreground hover:text-primary transition-colors"
           >
             <Home className="h-3.5 w-3.5" />
-            <span>Dashboard</span>
+            <span>{t("common.dashboard")}</span>
           </Link>
           <span className="text-muted-foreground text-sm">/</span>
           <ADBreadcrumb levels={breadcrumbLevels.slice(1)} />
           {appliedRows.filter((r) => r.value !== "").length > 0 && (
-            <span className="text-xs text-muted-foreground ml-2">({totalCount} filtered)</span>
+            <span className="text-xs text-muted-foreground ml-2">{t("adminList.filtered", { totalCount })}</span>
           )}
         </div>
         {viewMode === "detail" && !isCreating && (
@@ -761,13 +786,13 @@ export function ADWindowShell({ config }: ADWindowShellProps) {
             <div className="flex flex-col items-center justify-center h-64 text-muted-foreground">
               <p className="text-lg">
                 {appliedRows.filter((r) => r.value !== "").length > 0
-                  ? "No records match your filters"
-                  : "No records found"}
+                  ? t("common.noRecordsMatchFilters")
+                  : t("common.noRecordsFound")}
               </p>
               <p className="text-sm mt-1">
                 {appliedRows.filter((r) => r.value !== "").length > 0
-                  ? "Try adjusting your filters"
-                  : `Click + to create a new ${currentLevel.label.toLowerCase()}`}
+                  ? t("common.tryAdjustingFilters")
+                  : t("common.clickCreateNew", { label: currentLevel.label.toLowerCase() })}
               </p>
             </div>
           ) : (
@@ -788,9 +813,9 @@ export function ADWindowShell({ config }: ADWindowShellProps) {
         ) : /* ===== DETAIL VIEW ===== */
         records.length === 0 && !isCreating ? (
           <div className="flex flex-col items-center justify-center h-64 text-muted-foreground">
-            <p className="text-lg">No records found</p>
+            <p className="text-lg">{t("common.noRecordsFound")}</p>
             <p className="text-sm mt-1">
-              Click + to create a new {currentLevel.label.toLowerCase()}
+              {t("common.clickCreateNew", { label: currentLevel.label.toLowerCase() })}
             </p>
           </div>
         ) : (

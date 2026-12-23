@@ -9,6 +9,9 @@
  *
  * Labels only. Help and description text stays in the dictionary.
  *
+ * `ui.json` (the words of the screens) and `api.json` (the API's messages) stand
+ * beside it: key → text, their English written by the generator.
+ *
  * A key is made of table and column names, never of a label or a row id: a label
  * changes when somebody renames it, and the ids are new on every seed.
  *
@@ -279,6 +282,67 @@ export function parseCatalogue(text: string): LabelCatalogue {
     if (typeof entry?.name !== "string" || !entry.name.trim()) continue;
     out[key] = { name: entry.name };
     if (typeof entry.plural === "string" && entry.plural.trim()) out[key].plural = entry.plural;
+  }
+  return out;
+}
+
+/** `ui.json` and `api.json`: key → text. */
+export type MessageCatalogue = Record<string, string>;
+
+export function serializeMessages(messages: MessageCatalogue): string {
+  const keys = Object.keys(messages).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+  return `${JSON.stringify(Object.fromEntries(keys.map((key) => [key, messages[key]])), null, 2)}\n`;
+}
+
+/** Read a file of messages. Throws on text that is not one; drops an entry with no text. */
+export function parseMessages(text: string): MessageCatalogue {
+  const parsed: unknown = JSON.parse(text);
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    throw new Error("a file of messages is one JSON object of key → text");
+  }
+  const entries = Object.entries(parsed).filter(
+    (entry): entry is [string, string] => typeof entry[1] === "string" && !!entry[1].trim()
+  );
+  return Object.fromEntries(entries);
+}
+
+/** `mergeRegenerated` for messages: a text somebody changed stays, the rest is the new one. */
+export function mergeMessages(
+  baseline: MessageCatalogue,
+  live: MessageCatalogue,
+  next: MessageCatalogue
+): MessageCatalogue {
+  const out: MessageCatalogue = {};
+  for (const [key, text] of Object.entries(live)) if (!(key in baseline)) out[key] = text;
+  for (const [key, text] of Object.entries(next)) {
+    out[key] = key in live && live[key] !== baseline[key] ? live[key]! : text;
+  }
+  return out;
+}
+
+/** The names in braces a text has: `{count} rows` → `count`. */
+export function placeholders(text: string): string[] {
+  return [...new Set([...text.matchAll(/\{(\w+)\}/g)].map((match) => match[1]!))];
+}
+
+/**
+ * The keys a language needs for one English file. English has a form for one and
+ * a form for the rest; another language may have more (`few`, `many`) or only one,
+ * and each is a key of its own, translated from English's `_other`.
+ */
+export function neededKeys(
+  source: MessageCatalogue,
+  forms: readonly string[]
+): Map<string, string> {
+  const out = new Map<string, string>();
+  for (const [key, text] of Object.entries(source)) {
+    const base = /^(.*)_(one|other)$/.exec(key);
+    if (!base || !(`${base[1]}_one` in source) || !(`${base[1]}_other` in source)) {
+      out.set(key, text);
+      continue;
+    }
+    if (base[2] === "one") continue;
+    for (const form of forms) out.set(`${base[1]}_${form}`, source[`${base[1]}_${form}`] ?? text);
   }
   return out;
 }

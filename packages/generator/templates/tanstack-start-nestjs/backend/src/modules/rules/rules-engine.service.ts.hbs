@@ -21,6 +21,7 @@
  * Project: {{project.name}}
  */
 
+import { say } from '../../common/say';
 import { Injectable, OnModuleDestroy } from '@nestjs/common';
 import { ZenEngine } from '@gorules/zen-engine';
 import { readFileSync } from 'fs';
@@ -302,7 +303,7 @@ export class RulesEngine implements OnModuleDestroy {
       ids.add(String(node.id));
       if (node.type === 'inputNode' || node.type === 'outputNode') continue;
       if (node.content === undefined || node.content === null) {
-        problems.push(`${node.type} "${label}" has no content, so the engine would reject it`);
+        problems.push(say('rules.hasNoContentSoEngine', { type: node.type, label }));
       }
       if (node.type === 'functionNode') {
         const content = node.content;
@@ -314,19 +315,19 @@ export class RulesEngine implements OnModuleDestroy {
               : '';
         if (!/\bhandler\b/.test(source)) {
           problems.push(
-            `functionNode "${label}" defines no handler; write export const handler = async (input) => ({ ... })`,
+            say('rules.functionnodeDefinesNoHandlerWrite', { label }),
           );
         }
         if (RulesEngine.FORBIDDEN_FUNCTION_SOURCE.test(source)) {
           problems.push(
-            `functionNode "${label}" uses import, require, fetch, eval, process or globalThis, which the sandbox does not allow`,
+            say('rules.functionnodeUsesImportRequireFetch', { label }),
           );
         }
       }
     }
     for (const edge of graph.edges ?? []) {
       if (!ids.has(String(edge.sourceId)) || !ids.has(String(edge.targetId))) {
-        problems.push(`edge "${String(edge.id)}" joins a node that is not in the graph`);
+        problems.push(say('rules.edgeJoinsNodeNotGraph', { id: String(edge.id) }));
       }
     }
     return problems;

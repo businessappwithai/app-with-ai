@@ -8,6 +8,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import type { ConflictField } from "@/lib/version-conflict";
+import { t } from "@/lib/translate";
 
 function show(value: unknown): string {
   if (value === null || value === undefined || value === "") return "—";
@@ -50,14 +51,16 @@ export function VersionConflictDialog({
     <AlertDialog open={open} onOpenChange={(next) => (!next ? onCancel() : undefined)}>
       <AlertDialogContent className="max-w-2xl" data-testid="version-conflict-dialog">
         <AlertDialogHeader>
-          <AlertDialogTitle>This {entityLabel.toLowerCase()} was changed while you were editing</AlertDialogTitle>
+          <AlertDialogTitle>{t("versionConflict.changedWhileEditing", { entityLabel: entityLabel.toLowerCase() })}</AlertDialogTitle>
           <AlertDialogDescription>
-            Someone else saved it first{theirVersion ? ` (it is now at version ${theirVersion})` : ""}.
+            {theirVersion
+              ? t("versionConflict.savedFirstAtVersion", { version: theirVersion })
+              : t("versionConflict.savedFirst")}
             {fields.length === 0
-              ? " None of the fields you can see differ — saving yours will keep your changes."
+              ? ` ${t("versionConflict.noneDiffer")}`
               : clashes > 0
-                ? ` ${clashes} of the fields below were changed by both of you.`
-                : " They changed the fields below; you did not."}
+                ? ` ${t("versionConflict.changedByBoth", { count: clashes })}`
+                : ` ${t("versionConflict.changedByThem")}`}
           </AlertDialogDescription>
         </AlertDialogHeader>
 
@@ -66,9 +69,9 @@ export function VersionConflictDialog({
             <table className="w-full text-sm">
               <thead className="bg-muted/50 text-left">
                 <tr>
-                  <th className="px-3 py-2 font-medium">Field</th>
-                  <th className="px-3 py-2 font-medium">Their saved value</th>
-                  <th className="px-3 py-2 font-medium">Your value</th>
+                  <th className="px-3 py-2 font-medium">{t("common.field")}</th>
+                  <th className="px-3 py-2 font-medium">{t("versionConflict.theirSavedValue")}</th>
+                  <th className="px-3 py-2 font-medium">{t("versionConflict.yourValue")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -76,7 +79,7 @@ export function VersionConflictDialog({
                   <tr key={f.field} className={f.clash ? "bg-amber-50 dark:bg-amber-950/30" : undefined}>
                     <td className="px-3 py-2 font-medium">
                       {labelOf(f.field)}
-                      {f.clash && <span className="ml-2 text-xs text-amber-700 dark:text-amber-400">both changed</span>}
+                      {f.clash && <span className="ml-2 text-xs text-amber-700 dark:text-amber-400">{t("versionConflict.bothChanged")}</span>}
                     </td>
                     <td className="px-3 py-2 font-mono text-xs">{show(f.theirs)}</td>
                     <td className="px-3 py-2 font-mono text-xs">{show(f.mine)}</td>
@@ -89,13 +92,13 @@ export function VersionConflictDialog({
 
         <AlertDialogFooter className="gap-2">
           <Button variant="ghost" onClick={onCancel} disabled={isSaving}>
-            Keep editing
+            {t("versionConflict.keepEditing")}
           </Button>
           <Button variant="outline" onClick={onReload} disabled={isSaving} data-testid="version-conflict-reload">
-            Reload their version
+            {t("versionConflict.reloadTheirVersion")}
           </Button>
           <Button onClick={onOverwrite} disabled={isSaving} data-testid="version-conflict-overwrite">
-            {isSaving ? "Saving…" : "Overwrite with mine"}
+            {isSaving ? t("common.saving") : t("versionConflict.overwriteWithMine")}
           </Button>
         </AlertDialogFooter>
       </AlertDialogContent>

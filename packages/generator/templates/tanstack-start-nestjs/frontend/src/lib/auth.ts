@@ -1,3 +1,4 @@
+import { t } from "@/lib/translate";
 /**
  * Authentication Client
  *
@@ -55,7 +56,7 @@ async function authFetch<T = unknown>(
   } catch (err: unknown) {
     return {
       data: null,
-      error: err instanceof Error ? err.message : "Network error",
+      error: err instanceof Error ? err.message : t("auth.networkError"),
     };
   }
 }

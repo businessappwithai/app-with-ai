@@ -17,6 +17,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { apiClient } from "@/lib/api-client";
+import { t } from "@/lib/translate";
 
 export const Route = createFileRoute("/admin/rules/new")({
   component: NewRulePage,
@@ -48,22 +49,22 @@ function NewRulePage() {
       return await apiClient.post("/rules", data);
     },
     onSuccess: () => {
-      toast.success("Rule created successfully");
+      toast.success(t("ruleNew.ruleCreatedSuccessfully"));
       navigate({ to: "/admin/rules-list" });
     },
     onError: (error: Error) => {
-      toast.error(`Failed to create rule: ${error.message}`);
+      toast.error(t("ruleNew.failedCreateRule", { message: error.message }));
     },
   });
 
   const validate = () => {
     const newErrors: Record<string, string> = {};
-    if (!entityName) newErrors.entityName = "Entity is required";
-    if (!ruleName.trim()) newErrors.ruleName = "Rule name is required";
+    if (!entityName) newErrors.entityName = t("common.entityIsRequired");
+    if (!ruleName.trim()) newErrors.ruleName = t("ruleNew.ruleNameRequired");
     try {
       JSON.parse(jdmContent);
     } catch {
-      newErrors.jdmContent = "Invalid JDM content";
+      newErrors.jdmContent = t("common.invalidJdmContent");
     }
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
@@ -88,14 +89,13 @@ function NewRulePage() {
             <Link to="/admin/rules">
               <Button variant="ghost" size="sm" className="rounded-none">
                 <ArrowLeft className="h-4 w-4 mr-1" />
-                Back
+                {t("common.back")}
               </Button>
             </Link>
             <div>
-              <h1 className="text-3xl font-bold tracking-tight text-foreground">Create Business Rule</h1>
+              <h1 className="text-3xl font-bold tracking-tight text-foreground">{t("ruleNew.createBusinessRule")}</h1>
               <p className="text-sm text-muted-foreground mt-1">
-                Define conditions and actions that run automatically when entity records are
-                created, updated, or deleted.
+                {t("ruleNew.defineConditionsActionsRunAutomatically")}
               </p>
             </div>
           </div>
@@ -110,22 +110,22 @@ function NewRulePage() {
           {/* Rule metadata section */}
           <div className="border-2 border-foreground mb-8">
             <div className="bg-muted/40 px-6 py-3 border-b-2 border-foreground">
-              <h2 className="text-sm font-semibold uppercase tracking-wider">Rule Configuration</h2>
+              <h2 className="text-sm font-semibold uppercase tracking-wider">{t("ruleNew.ruleConfiguration")}</h2>
             </div>
             <div className="p-6">
               <div className="grid grid-cols-2 gap-6">
                 <div>
                   <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                    Entity *
+                    {t("common.entity2")}
                   </Label>
                   <Select value={entityName} onValueChange={setEntityName}>
                     <SelectTrigger className="mt-1 border-2 border-border rounded-none">
-                      <SelectValue placeholder="Select entity..." />
+                      <SelectValue placeholder={t("common.selectEntity")} />
                     </SelectTrigger>
                     <SelectContent>
                       {entitiesLoading ? (
                         <SelectItem value="__loading" disabled>
-                          Loading…
+                          {t("common.loading")}
                         </SelectItem>
                       ) : null}
                       {entities.map((e) => (
@@ -142,12 +142,12 @@ function NewRulePage() {
 
                 <div>
                   <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                    Rule Name *
+                    {t("ruleNew.ruleName")}
                   </Label>
                   <Input
                     value={ruleName}
                     onChange={(e) => setRuleName(e.target.value)}
-                    placeholder="e.g. Validate Email Format"
+                    placeholder={t("ruleNew.eGValidateEmailFormat")}
                     className="mt-1 border-2 border-border rounded-none"
                   />
                   {errors.ruleName && (
@@ -164,7 +164,7 @@ function NewRulePage() {
           {/* The rule: the modelling tool's own graph editor */}
           <div className="border-2 border-foreground mb-8">
             <div className="bg-muted/40 px-6 py-3 border-b-2 border-foreground">
-              <h2 className="text-sm font-semibold uppercase tracking-wider">Decision Logic</h2>
+              <h2 className="text-sm font-semibold uppercase tracking-wider">{t("common.decisionLogic")}</h2>
             </div>
             {/* Keyed by the record type: the editor offers only that type's fields. */}
             <RuleGraphEditor
@@ -188,7 +188,7 @@ function NewRulePage() {
                 variant="outline"
                 className="rounded-none border-2 border-foreground"
               >
-                Cancel
+                {t("common.cancel")}
               </Button>
             </Link>
             <Button
@@ -202,7 +202,7 @@ function NewRulePage() {
               ) : (
                 <Save className="h-4 w-4 mr-2" />
               )}
-              {createMutation.isPending ? "Creating..." : "Create Rule"}
+              {createMutation.isPending ? t("common.creating") : t("ruleNew.createRule")}
             </Button>
           </div>
       </div>

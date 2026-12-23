@@ -14,6 +14,7 @@
  * Project: {{project.name}}
  */
 
+import { say } from '../../common/say';
 import { Inject, Injectable, NotFoundException, forwardRef } from '@nestjs/common';
 
 import { getLogger } from '../../common/logging/logger.service';
@@ -1333,7 +1334,7 @@ export class WorkflowService {
 
     // NotFoundException rather than a bare Error: an unknown id is a 404, and
     // a thrown Error becomes a 500 that reads as a broken endpoint.
-    if (!workflowRun) throw new NotFoundException(`Workflow run ${runId} not found`);
+    if (!workflowRun) throw new NotFoundException(say('workflow.workflowRunNotFound', { runId }));
 
     return {
       runId: workflowRun.id as string,

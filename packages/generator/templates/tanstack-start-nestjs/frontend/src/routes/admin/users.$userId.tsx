@@ -9,6 +9,7 @@ import { Users, ArrowLeft, Loader2, AlertCircle, Shield, ChevronRight, X, Plus }
 import { errorText } from '@/components/admin/row-actions';
 import { toast } from 'sonner';
 import { useSysRoles } from '@/hooks/use-sys-rbac';
+import { t } from '@/lib/translate';
 
 export const Route = createFileRoute('/admin/users/$userId')({
   component: UserDetailPage,
@@ -123,7 +124,7 @@ function UserDetailPage() {
 
   const saveDetails = useMutation({
     mutationFn: async () => {
-      if (!user) throw new Error('User not found');
+      if (!user) throw new Error(t('users.userNotFound'));
       const body: Record<string, unknown> = {};
       if (name.trim() !== user.name) body.name = name.trim();
       if (email.trim() !== user.email) body.email = email.trim();
@@ -143,7 +144,7 @@ function UserDetailPage() {
       }
     },
     onSuccess: () => {
-      toast.success('User saved.');
+      toast.success(t('users.userSaved'));
       setPassword('');
       setHasChanges(false);
       setIsEditing(false);
@@ -151,7 +152,7 @@ function UserDetailPage() {
       void queryClient.invalidateQueries({ queryKey: ['admin', 'sys-users'] });
     },
     onError: (err: any) => {
-      toast.error(errorText(err, 'Could not save changes'));
+      toast.error(errorText(err, t('common.couldSaveChanges')));
     },
   });
 
@@ -183,12 +184,12 @@ function UserDetailPage() {
         </div>
         <div className="container-swiss">
           <div className="flex h-14 items-center gap-3">
-            <Link to="/admin/users" aria-label="Back to users" className="text-muted-foreground hover:text-foreground">
+            <Link to="/admin/users" aria-label={t('users.backToUsers')} className="text-muted-foreground hover:text-foreground">
               <ArrowLeft className="w-4 h-4" />
             </Link>
             <Users className="w-4 h-4 text-primary" />
             <h1 className="font-display text-lg font-semibold">{user?.name ?? userId}</h1>
-            <WindowHelpButton windowName="/admin/users" entityLabel="User" />
+            <WindowHelpButton windowName="/admin/users" entityLabel={t('common.user')} />
           </div>
         </div>
       </header>
@@ -203,7 +204,7 @@ function UserDetailPage() {
         {!isLoading && !user && (
           <div className="swiss-alert-error p-8 text-center">
             <AlertCircle className="w-8 h-8 mx-auto mb-2 text-destructive" />
-            <p>User not found</p>
+            <p>{t('users.userNotFound')}</p>
           </div>
         )}
 
@@ -212,13 +213,13 @@ function UserDetailPage() {
             {/* User details */}
             <section className="swiss-card p-6">
               <h2 className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-4">
-                User details
+                {t('users.userDetails')}
               </h2>
               {isEditing ? (
                 <div className="space-y-4">
                   <div className="grid gap-4 sm:grid-cols-2">
                     <label className="text-sm">
-                      <span className="mb-1 block text-xs font-medium text-muted-foreground uppercase tracking-wide">Name</span>
+                      <span className="mb-1 block text-xs font-medium text-muted-foreground uppercase tracking-wide">{t('common.name')}</span>
                       <input
                         required
                         value={name}
@@ -227,7 +228,7 @@ function UserDetailPage() {
                       />
                     </label>
                     <label className="text-sm">
-                      <span className="mb-1 block text-xs font-medium text-muted-foreground uppercase tracking-wide">Email</span>
+                      <span className="mb-1 block text-xs font-medium text-muted-foreground uppercase tracking-wide">{t('common.email')}</span>
                       <input
                         required
                         type="email"
@@ -237,7 +238,7 @@ function UserDetailPage() {
                       />
                     </label>
                     <label className="text-sm">
-                      <span className="mb-1 block text-xs font-medium text-muted-foreground uppercase tracking-wide">New password (leave blank to keep)</span>
+                      <span className="mb-1 block text-xs font-medium text-muted-foreground uppercase tracking-wide">{t('users.newPasswordLeaveBlankKeep')}</span>
                       <input
                         type="password"
                         minLength={8}
@@ -255,17 +256,17 @@ function UserDetailPage() {
                       onChange={(e) => { setIsActive(e.target.checked); setHasChanges(true); }}
                       className="w-4 h-4 accent-primary"
                     />
-                    <span>Active — clear to stop this person signing in, at once</span>
+                    <span>{t('users.activeClearStopPersonSigning')}</span>
                   </label>
                 </div>
               ) : (
                 <div className="grid gap-6 sm:grid-cols-2">
-                  <ReadOnlyField label="Name" value={name} />
-                  <ReadOnlyField label="Email" value={email} />
+                  <ReadOnlyField label={t('common.name')} value={name} />
+                  <ReadOnlyField label={t('common.email')} value={email} />
                   <div className="text-sm">
-                    <span className="block text-xs font-medium text-muted-foreground uppercase tracking-wide mb-0.5">Status</span>
+                    <span className="block text-xs font-medium text-muted-foreground uppercase tracking-wide mb-0.5">{t('common.status')}</span>
                     <span className={`inline-block px-2 py-0.5 rounded-full text-xs font-medium ${isActive ? 'bg-green-100 dark:bg-green-900/40 text-green-700 dark:text-green-300' : 'bg-muted text-muted-foreground'}`}>
-                      {isActive ? 'Active' : 'Inactive'}
+                      {isActive ? t('common.active') : t('common.inactive')}
                     </span>
                   </div>
                 </div>
@@ -277,26 +278,26 @@ function UserDetailPage() {
               <div className="px-4 py-3 border-b border-border flex items-center justify-between">
                 <div>
                   <h2 className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">
-                    Roles
+                    {t('common.roles')}
                   </h2>
                   <p className="mt-0.5 text-xs text-muted-foreground">
                     {pendingRoles.length === 0
-                      ? 'No roles assigned to this user.'
-                      : `${pendingRoles.length} ${pendingRoles.length === 1 ? 'role' : 'roles'} assigned.`}
+                      ? t('users.noRolesAssignedUser')
+                      : t("users.rolesAssigned", { count: pendingRoles.length })}
                   </p>
                 </div>
                 <Link
                   to="/admin/roles"
                   className="inline-flex items-center gap-1 text-xs text-primary hover:underline shrink-0"
                 >
-                  Manage roles
+                  {t('users.manageRoles')}
                   <ChevronRight className="w-3 h-3" />
                 </Link>
               </div>
 
               {pendingRoles.length === 0 && !isEditing && (
                 <div className="p-8 text-center text-sm text-muted-foreground">
-                  No roles assigned. Click Edit to add roles.
+                  {t('users.noRolesAssignedClickEdit')}
                 </div>
               )}
 
@@ -318,7 +319,7 @@ function UserDetailPage() {
                         <button
                           type="button"
                           onClick={() => removeRole(rn)}
-                          aria-label={`Remove ${rn} from this user`}
+                          aria-label={t('users.removeUser', { rn })}
                           className="text-muted-foreground hover:text-destructive"
                         >
                           <X className="w-3.5 h-3.5" />
@@ -336,7 +337,7 @@ function UserDetailPage() {
                     onChange={(e) => setNewRole(e.target.value)}
                     className="flex-1 rounded-md border border-border bg-background px-2 py-1.5 text-sm"
                   >
-                    <option value="">Assign role…</option>
+                    <option value="">{t('users.assignRole')}</option>
                     {availableRoles.map((r) => (
                       <option key={r.sys_role_id} value={r.name}>
                         {r.name}
@@ -350,7 +351,7 @@ function UserDetailPage() {
                     className="inline-flex items-center gap-1 px-3 py-1.5 rounded-md bg-primary text-primary-foreground text-xs font-medium hover:bg-primary/90 disabled:opacity-40 disabled:cursor-not-allowed"
                   >
                     <Plus className="w-3.5 h-3.5" />
-                    Assign
+                    {t('common.assign')}
                   </button>
                 </div>
               )}

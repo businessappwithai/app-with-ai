@@ -46,6 +46,7 @@ import { type StoredWorkflow, toEditableWorkflow } from "@/editors/lib/eml/workf
 import { apiClient } from "@/lib/api-client";
 import { MODEL_WORKFLOWS } from "@/lib/model-logic";
 import { RULE_MODEL, type RuleModelEntity } from "@/lib/rule-model";
+import { t } from "@/lib/translate";
 
 type Operation = "CREATE" | "UPDATE" | "DELETE" | "ALL";
 
@@ -98,7 +99,7 @@ async function write(method: string, path: string, body?: unknown): Promise<unkn
   // Removing what is already gone is the outcome that was asked for.
   if (method === "DELETE" && response.status === 404) return data;
   if (!response.ok) {
-    const message = [data.message ?? `The server refused the change (${response.status}).`].flat();
+    const message = [data.message ?? t("logicHost.serverRefusedChange", { status: response.status })].flat();
     throw new Error(message.join(" "));
   }
   return data;
@@ -112,7 +113,7 @@ export const simulateRule: RuleDryRun = async ({ graph, record, entity }) => {
     trace?: Array<{ node: string; output: unknown }>;
     problems?: string[];
   }>("/rules/simulate", { jdmContent: graph, testData: record, entityName: entity });
-  if (!data.ok) return { ok: false, problems: data.problems ?? ["The rule did not run."] };
+  if (!data.ok) return { ok: false, problems: data.problems ?? [t("logicHost.ruleDidRun")] };
   const answer: DryRunResult = {
     ok: true,
     result: data.result,
@@ -203,7 +204,7 @@ function toEditableRule(row: RuleRow): EditableRule {
   const operation = row.operation ?? "CREATE";
   return {
     key: row.id,
-    name: row.ruleName ?? row.rule_name ?? "Untitled rule",
+    name: row.ruleName ?? row.rule_name ?? t("logicHost.untitledRule"),
     ...(row.title ? { title: row.title } : {}),
     entity: entityNameOf(row.entityName ?? row.entity_name ?? ""),
     event: eventForOperation(operation),
@@ -328,7 +329,7 @@ export function createLogicHost() {
       readJson<{ items?: WorkflowRow[] }>("/workflow-definitions?kind=automation&limit=200"),
       readJson<{ items?: WorkflowRow[] }>("/workflow-definitions?kind=state&limit=200"),
     ]);
-    if (!ruleData && !automationData) throw new Error("Could not load the rules and workflows.");
+    if (!ruleData && !automationData) throw new Error(t("logicHost.couldLoadRulesWorkflows"));
 
     const ruleRows = Array.isArray(ruleData) ? ruleData : (ruleData?.rules ?? ruleData?.items ?? []);
     const rules = ruleRows.filter((row) => (row.isActive ?? row.is_active) !== false).map(toEditableRule);

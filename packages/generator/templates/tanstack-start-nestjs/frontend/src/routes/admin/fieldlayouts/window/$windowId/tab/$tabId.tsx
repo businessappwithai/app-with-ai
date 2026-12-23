@@ -21,6 +21,7 @@ import { WindowHelpButton } from "@/components/admin/window-help-button";
 import { UnifiedFieldLayout } from "@/components/admin/unified-field-layout";
 import { apiClient, type PaginatedResponse } from "@/lib/api-client";
 import type { FieldMetadata } from "@/hooks/use-entities";
+import { t } from "@/lib/translate";
 
 export const Route = createFileRoute(
   "/admin/fieldlayouts/window/$windowId/tab/$tabId"
@@ -176,19 +177,19 @@ function FieldLayoutDetailPage() {
               </Button>
             </Link>
             <LayoutGrid className="h-5 w-5 text-primary" />
-            <h1 className="text-xl font-semibold">Field Layout</h1>
-            <WindowHelpButton tableName="sys_field" entityLabel="Field Layout" />
+            <h1 className="text-xl font-semibold">{t("fieldLayout.fieldLayout")}</h1>
+            <WindowHelpButton tableName="sys_field" entityLabel={t("fieldLayout.fieldLayout")} />
           </div>
           <div className="flex items-center gap-2">
             {!editing ? (
               <Button variant="default" size="sm" onClick={() => setEditing(true)}>
                 <Pencil className="h-3.5 w-3.5 mr-1.5" />
-                Edit Layout
+                {t("fieldLayout.editLayout")}
               </Button>
             ) : (
               <Button variant="outline" size="sm" onClick={() => setEditing(false)}>
                 <X className="h-3.5 w-3.5 mr-1.5" />
-                Cancel
+                {t("common.cancel")}
               </Button>
             )}
           </div>
@@ -199,16 +200,16 @@ function FieldLayoutDetailPage() {
       <div className="flex items-center gap-4 p-4 rounded-xl border border-border bg-muted/20">
         <div className="flex items-center gap-2">
           <AppWindow className="h-4 w-4 text-muted-foreground" />
-          <span className="text-sm font-medium text-muted-foreground">Window:</span>
+          <span className="text-sm font-medium text-muted-foreground">{t("fieldLayout.window2")}</span>
           <Badge variant="secondary">{windowName}</Badge>
         </div>
         <div className="flex items-center gap-2">
           <Layers className="h-4 w-4 text-muted-foreground" />
-          <span className="text-sm font-medium text-muted-foreground">Tab:</span>
+          <span className="text-sm font-medium text-muted-foreground">{t("fieldLayout.tab2")}</span>
           <Badge variant="secondary">{tabName}</Badge>
         </div>
         <div className="flex items-center gap-2 ml-auto">
-          <span className="text-xs text-muted-foreground">Entity:</span>
+          <span className="text-xs text-muted-foreground">{t("fieldLayout.entity")}</span>
           <Badge variant="outline" className="text-xs">{tableName}</Badge>
         </div>
       </div>
@@ -252,7 +253,7 @@ function FieldLayoutViewMode({
     return (
       <div className="flex flex-col items-center justify-center py-16 text-center">
         <LayoutGrid className="h-10 w-10 text-muted-foreground/30 mb-3" />
-        <p className="text-muted-foreground">No fields configured for this tab</p>
+        <p className="text-muted-foreground">{t("fieldLayout.noFieldsConfiguredTab")}</p>
       </div>
     );
   }
@@ -262,17 +263,17 @@ function FieldLayoutViewMode({
       {/* Stats */}
       <div className="grid grid-cols-3 gap-4">
         <div className="rounded-lg border border-border bg-card p-4">
-          <div className="text-sm text-muted-foreground">Total Fields</div>
+          <div className="text-sm text-muted-foreground">{t("fieldLayout.totalFields")}</div>
           <div className="text-2xl font-bold mt-1">{fields.length}</div>
         </div>
         <div className="rounded-lg border border-border bg-card p-4">
-          <div className="text-sm text-muted-foreground">Displayed</div>
+          <div className="text-sm text-muted-foreground">{t("fieldLayout.displayed")}</div>
           <div className="text-2xl font-bold mt-1 text-emerald-600">
             {fields.filter((f) => f.is_displayed).length}
           </div>
         </div>
         <div className="rounded-lg border border-border bg-card p-4">
-          <div className="text-sm text-muted-foreground">Groups</div>
+          <div className="text-sm text-muted-foreground">{t("fieldLayout.groups")}</div>
           <div className="text-2xl font-bold mt-1">{groupedFields.filter((g) => g.group).length}</div>
         </div>
       </div>
@@ -288,12 +289,12 @@ function FieldLayoutViewMode({
               <Star className="h-4 w-4 text-amber-500" />
             )}
             <span className="font-medium text-sm">
-              {group?.name ?? "Unassigned Fields"}
+              {group?.name ?? t("fieldLayout.unassignedFields")}
             </span>
             {group && (
               <>
                 <Badge variant="secondary" className="text-xs">
-                  {group.columns} {group.columns === 1 ? "column" : "columns"}
+                  {t("common.columns", { count: group.columns })}
                 </Badge>
                 {group.description && (
                   <span className="text-xs text-muted-foreground">{group.description}</span>
@@ -301,7 +302,7 @@ function FieldLayoutViewMode({
               </>
             )}
             <span className="text-xs text-muted-foreground ml-auto">
-              {gFields.length} {gFields.length === 1 ? "field" : "fields"}
+              {t("common.fieldCount", { count: gFields.length })}
             </span>
           </div>
           <div className="divide-y divide-border">
@@ -329,7 +330,7 @@ function FieldLayoutViewMode({
                   )}
                   {field.is_read_only && (
                     <Badge variant="outline" className="text-xs text-amber-600 border-amber-200">
-                      Read only
+                      {t("fieldLayout.readOnly")}
                     </Badge>
                   )}
                 </div>

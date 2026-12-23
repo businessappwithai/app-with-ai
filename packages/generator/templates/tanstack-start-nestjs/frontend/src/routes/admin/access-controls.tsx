@@ -9,6 +9,7 @@ import { useLabels } from '@/lib/labels';
 import { Shield, ArrowLeft, Loader2, AlertCircle, ChevronRight, X, Plus, Pencil, Trash2 } from 'lucide-react';
 import { RowActions, errorText } from '@/components/admin/row-actions';
 import { toast } from 'sonner';
+import { t } from '@/lib/translate';
 
 export const Route = createFileRoute('/admin/access-controls')({
   validateSearch: (search: Record<string, unknown>) => ({
@@ -97,10 +98,10 @@ function AccessControlListView({ onSelect }: { onSelect: (id: string) => void })
       setFormName('');
       setFormDesc('');
       setShowForm(false);
-      toast.success('Access control created.');
+      toast.success(t('accessControls.accessControlCreated'));
       void refresh();
     },
-    onError: (err: any) => toast.error(errorText(err, 'Could not create access control')),
+    onError: (err: any) => toast.error(errorText(err, t('accessControls.couldCreateAccessControl'))),
   });
 
   return (
@@ -119,21 +120,21 @@ function AccessControlListView({ onSelect }: { onSelect: (id: string) => void })
             <button
               type="button"
               onClick={() => void navigate({ to: '/admin' })}
-              aria-label="Back to administration"
+              aria-label={t('common.backToAdministration')}
               className="text-muted-foreground hover:text-foreground"
             >
               <ArrowLeft className="w-4 h-4" />
             </button>
             <Shield className="w-4 h-4 text-primary" />
-            <h1 className="font-display text-lg font-semibold">Access Controls</h1>
-            <WindowHelpButton windowName="/admin/access-controls" entityLabel="Access Control" />
+            <h1 className="font-display text-lg font-semibold">{t('common.accessControls')}</h1>
+            <WindowHelpButton windowName="/admin/access-controls" entityLabel={t('accessControls.accessControl')} />
             <button
               type="button"
               onClick={() => setShowForm((o) => !o)}
               className="ml-auto inline-flex items-center gap-2 rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground hover:opacity-90"
             >
               <Plus className="w-4 h-4" />
-              {showForm ? 'Cancel' : 'New policy'}
+              {showForm ? t('common.cancel') : t('accessControls.newPolicy')}
             </button>
           </div>
         </div>
@@ -141,8 +142,7 @@ function AccessControlListView({ onSelect }: { onSelect: (id: string) => void })
 
       <div className="container-swiss py-8">
         <p className="mb-6 text-sm text-muted-foreground">
-          An access control is a named policy that covers one or more entities.
-          Assign policies to roles to control which entities each role can access.
+          {t('accessControls.accessControlNamedPolicyCovers')}
         </p>
 
         {showForm && (
@@ -152,28 +152,28 @@ function AccessControlListView({ onSelect }: { onSelect: (id: string) => void })
           >
             <div className="grid gap-3 sm:grid-cols-2">
               <label className="text-sm">
-                <span className="mb-1 block text-muted-foreground">Policy name</span>
+                <span className="mb-1 block text-muted-foreground">{t('accessControls.policyName')}</span>
                 <input
                   required
                   maxLength={200}
                   value={formName}
                   onChange={(e) => setFormName(e.target.value)}
-                  placeholder="e.g. Clinical Data Access"
+                  placeholder={t('accessControls.eGClinicalDataAccess')}
                   className="w-full rounded-md border border-border bg-background px-3 py-2"
                 />
               </label>
               <label className="text-sm">
-                <span className="mb-1 block text-muted-foreground">Description</span>
+                <span className="mb-1 block text-muted-foreground">{t('common.description')}</span>
                 <input
                   value={formDesc}
                   onChange={(e) => setFormDesc(e.target.value)}
-                  placeholder="What this policy grants access to"
+                  placeholder={t('accessControls.whatPolicyGrantsAccess')}
                   className="w-full rounded-md border border-border bg-background px-3 py-2"
                 />
               </label>
             </div>
             {createAc.isError && (
-              <p className="text-sm text-destructive">{errorText(createAc.error, 'Could not create')}</p>
+              <p className="text-sm text-destructive">{errorText(createAc.error, t('accessControls.couldNotCreate'))}</p>
             )}
             <button
               type="submit"
@@ -181,7 +181,7 @@ function AccessControlListView({ onSelect }: { onSelect: (id: string) => void })
               className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground disabled:opacity-60"
             >
               {createAc.isPending && <Loader2 className="w-4 h-4 animate-spin" />}
-              Create policy
+              {t('accessControls.createPolicy')}
             </button>
           </form>
         )}
@@ -195,7 +195,7 @@ function AccessControlListView({ onSelect }: { onSelect: (id: string) => void })
         {error && (
           <div className="swiss-alert-error p-8 text-center">
             <AlertCircle className="w-8 h-8 mx-auto mb-2 text-destructive" />
-            <p>Failed to load access controls</p>
+            <p>{t('accessControls.failedLoadAccessControls')}</p>
           </div>
         )}
 
@@ -204,11 +204,11 @@ function AccessControlListView({ onSelect }: { onSelect: (id: string) => void })
             <table className="w-full min-w-[48rem] text-sm">
               <thead>
                 <tr className="border-b border-border bg-muted/40">
-                  <th className="text-left px-4 py-3 font-medium text-muted-foreground">Policy Name</th>
-                  <th className="text-left px-4 py-3 font-medium text-muted-foreground">Description</th>
-                  <th className="text-center px-4 py-3 font-medium text-muted-foreground">Entities</th>
-                  <th className="text-center px-4 py-3 font-medium text-muted-foreground">Roles</th>
-                  <th className="px-4 py-3"><span className="sr-only">Actions</span></th>
+                  <th className="text-left px-4 py-3 font-medium text-muted-foreground">{t('accessControls.policyName2')}</th>
+                  <th className="text-left px-4 py-3 font-medium text-muted-foreground">{t('common.description')}</th>
+                  <th className="text-center px-4 py-3 font-medium text-muted-foreground">{t('common.entities')}</th>
+                  <th className="text-center px-4 py-3 font-medium text-muted-foreground">{t('common.roles')}</th>
+                  <th className="px-4 py-3"><span className="sr-only">{t('common.actions')}</span></th>
                 </tr>
               </thead>
               <tbody>
@@ -240,7 +240,7 @@ function AccessControlListView({ onSelect }: { onSelect: (id: string) => void })
                 {accessControls.length === 0 && (
                   <tr>
                     <td colSpan={5} className="px-4 py-12 text-center text-muted-foreground">
-                      No access control policies yet. Create one to get started.
+                      {t('accessControls.noAccessControlPoliciesYet')}
                     </td>
                   </tr>
                 )}
@@ -439,7 +439,7 @@ function AccessControlDetailView({ accessControlId, onBack }: { accessControlId:
       }
     },
     onSuccess: () => {
-      toast.success('Access control saved.');
+      toast.success(t('accessControls.accessControlSaved'));
       setPendingEntities([]);
       setPendingAdds([]);
       setPendingRemoves(new Set());
@@ -447,7 +447,7 @@ function AccessControlDetailView({ accessControlId, onBack }: { accessControlId:
       setIsEditing(false);
       refresh();
     },
-    onError: (err: any) => toast.error(errorText(err, 'Could not save')),
+    onError: (err: any) => toast.error(errorText(err, t('accessControls.couldNotSave'))),
   });
 
   const CHECK = '✓';
@@ -484,14 +484,14 @@ function AccessControlDetailView({ accessControlId, onBack }: { accessControlId:
             <button
               type="button"
               onClick={onBack}
-              aria-label="Back to access controls"
+              aria-label={t('accessControls.backAccessControls')}
               className="text-muted-foreground hover:text-foreground"
             >
               <ArrowLeft className="w-4 h-4" />
             </button>
             <Shield className="w-4 h-4 text-primary" />
-            <h1 className="font-display text-lg font-semibold">{ac?.name ?? 'Loading…'}</h1>
-            <WindowHelpButton windowName="/admin/access-controls" entityLabel="Access Control" />
+            <h1 className="font-display text-lg font-semibold">{ac?.name ?? t('common.loading')}</h1>
+            <WindowHelpButton windowName="/admin/access-controls" entityLabel={t('accessControls.accessControl')} />
           </div>
         </div>
       </header>
@@ -506,7 +506,7 @@ function AccessControlDetailView({ accessControlId, onBack }: { accessControlId:
         {!isLoading && !ac && (
           <div className="swiss-alert-error p-8 text-center">
             <AlertCircle className="w-8 h-8 mx-auto mb-2 text-destructive" />
-            <p>Access control not found</p>
+            <p>{t('accessControls.accessControlFound')}</p>
           </div>
         )}
 
@@ -515,12 +515,12 @@ function AccessControlDetailView({ accessControlId, onBack }: { accessControlId:
             {/* Policy details */}
             <section className="swiss-card p-6">
               <h2 className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-4">
-                Policy details
+                {t('accessControls.policyDetails')}
               </h2>
               {isEditing ? (
                 <div className="grid gap-4 sm:grid-cols-2">
                   <label className="text-sm">
-                    <span className="mb-1 block text-xs font-medium text-muted-foreground uppercase tracking-wide">Name</span>
+                    <span className="mb-1 block text-xs font-medium text-muted-foreground uppercase tracking-wide">{t('common.name')}</span>
                     <input
                       required
                       maxLength={200}
@@ -530,7 +530,7 @@ function AccessControlDetailView({ accessControlId, onBack }: { accessControlId:
                     />
                   </label>
                   <label className="text-sm">
-                    <span className="mb-1 block text-xs font-medium text-muted-foreground uppercase tracking-wide">Description</span>
+                    <span className="mb-1 block text-xs font-medium text-muted-foreground uppercase tracking-wide">{t('common.description')}</span>
                     <input
                       value={editDesc}
                       onChange={(e) => { setEditDesc(e.target.value); setHasChanges(true); }}
@@ -541,11 +541,11 @@ function AccessControlDetailView({ accessControlId, onBack }: { accessControlId:
               ) : (
                 <div className="grid gap-6 sm:grid-cols-2">
                   <div className="text-sm">
-                    <span className="block text-xs font-medium text-muted-foreground uppercase tracking-wide mb-0.5">Name</span>
+                    <span className="block text-xs font-medium text-muted-foreground uppercase tracking-wide mb-0.5">{t('common.name')}</span>
                     <span className="text-foreground">{ac.name}</span>
                   </div>
                   <div className="text-sm">
-                    <span className="block text-xs font-medium text-muted-foreground uppercase tracking-wide mb-0.5">Description</span>
+                    <span className="block text-xs font-medium text-muted-foreground uppercase tracking-wide mb-0.5">{t('common.description')}</span>
                     <span className="text-foreground">{ac.description || <em className="text-muted-foreground">—</em>}</span>
                   </div>
                 </div>
@@ -556,14 +556,14 @@ function AccessControlDetailView({ accessControlId, onBack }: { accessControlId:
             <section className="swiss-card">
               <div className="px-4 py-3 border-b border-border">
                 <h2 className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">
-                  Entity Permissions
+                  {t('accessControls.entityPermissions')}
                 </h2>
                 <p className="mt-0.5 text-xs text-muted-foreground">
                   {(displayEntities.length + pendingAdds.length) === 0
-                    ? 'No entities assigned to this policy yet.'
+                    ? t('accessControls.noEntitiesAssignedPolicyYet')
                     : isEditing
-                      ? `${displayEntities.length + pendingAdds.length} ${(displayEntities.length + pendingAdds.length) === 1 ? 'entity' : 'entities'}. Toggle permissions and save to apply changes.`
-                      : `${displayEntities.length} ${displayEntities.length === 1 ? 'entity' : 'entities'} in this policy. Click Edit to modify permissions.`}
+                      ? t("accessControls.entitiesEditing", { count: displayEntities.length + pendingAdds.length })
+                      : t("accessControls.entitiesInPolicy", { count: displayEntities.length })}
                 </p>
               </div>
 
@@ -572,12 +572,12 @@ function AccessControlDetailView({ accessControlId, onBack }: { accessControlId:
                   <table className="w-full min-w-[36rem] text-sm">
                     <thead>
                       <tr className="border-b border-border bg-muted/40">
-                        <th className="text-left px-4 py-2.5 font-medium text-muted-foreground">Entity</th>
-                        <th className="text-center px-3 py-2.5 font-medium text-muted-foreground w-20">Read</th>
-                        <th className="text-center px-3 py-2.5 font-medium text-muted-foreground w-20">Create</th>
-                        <th className="text-center px-3 py-2.5 font-medium text-muted-foreground w-20">Update</th>
-                        <th className="text-center px-3 py-2.5 font-medium text-muted-foreground w-20">Delete</th>
-                        {isEditing && <th className="px-3 py-2.5 w-10"><span className="sr-only">Remove</span></th>}
+                        <th className="text-left px-4 py-2.5 font-medium text-muted-foreground">{t('common.entity')}</th>
+                        <th className="text-center px-3 py-2.5 font-medium text-muted-foreground w-20">{t('accessControls.read')}</th>
+                        <th className="text-center px-3 py-2.5 font-medium text-muted-foreground w-20">{t('common.create')}</th>
+                        <th className="text-center px-3 py-2.5 font-medium text-muted-foreground w-20">{t('accessControls.update')}</th>
+                        <th className="text-center px-3 py-2.5 font-medium text-muted-foreground w-20">{t('common.delete')}</th>
+                        {isEditing && <th className="px-3 py-2.5 w-10"><span className="sr-only">{t('accessControls.remove')}</span></th>}
                       </tr>
                     </thead>
                     <tbody>
@@ -608,7 +608,7 @@ function AccessControlDetailView({ accessControlId, onBack }: { accessControlId:
                               <button
                                 type="button"
                                 onClick={() => removePendingEntity(ent.sys_access_control_entity_id)}
-                                aria-label={`Remove ${nameOf(ent.table_name)}`}
+                                aria-label={t('accessControls.remove2', { nameOf: nameOf(ent.table_name) })}
                                 className="text-muted-foreground hover:text-destructive"
                               >
                                 <X className="w-3.5 h-3.5" />
@@ -622,7 +622,7 @@ function AccessControlDetailView({ accessControlId, onBack }: { accessControlId:
                           <td className="px-4 py-2.5">
                             <span className="font-medium">{ent.entity_name}</span>
                             <span className="ml-2 text-xs text-muted-foreground font-mono">{ent.table_name}</span>
-                            <span className="ml-2 text-xs text-green-600 dark:text-green-400 font-medium">new</span>
+                            <span className="ml-2 text-xs text-green-600 dark:text-green-400 font-medium">{t('accessControls.new')}</span>
                           </td>
                           {(['can_read', 'can_create', 'can_update', 'can_delete'] as const).map((flag) => (
                             <td key={flag} className="text-center px-3 py-2.5">
@@ -638,7 +638,7 @@ function AccessControlDetailView({ accessControlId, onBack }: { accessControlId:
                             <button
                               type="button"
                               onClick={() => removePendingAdd(ent.table_name)}
-                              aria-label={`Remove ${ent.entity_name}`}
+                              aria-label={t('accessControls.remove3', { entityName: ent.entity_name })}
                               className="text-muted-foreground hover:text-destructive"
                             >
                               <X className="w-3.5 h-3.5" />
@@ -653,7 +653,7 @@ function AccessControlDetailView({ accessControlId, onBack }: { accessControlId:
 
               {!isEditing && displayEntities.length === 0 && (
                 <div className="p-8 text-center text-sm text-muted-foreground">
-                  No entities in this policy. Click Edit to add entities.
+                  {t('accessControls.noEntitiesPolicyClickEdit')}
                 </div>
               )}
 
@@ -664,7 +664,7 @@ function AccessControlDetailView({ accessControlId, onBack }: { accessControlId:
                     onChange={(e) => setNewEntity(e.target.value)}
                     className="flex-1 rounded-md border border-border bg-background px-2 py-1.5 text-sm"
                   >
-                    <option value="">Add entity…</option>
+                    <option value="">{t('accessControls.addEntity')}</option>
                     {allTables
                       .filter((t) => !assignedTableNames.has(t.table_name))
                       .map((t) => (
@@ -678,7 +678,7 @@ function AccessControlDetailView({ accessControlId, onBack }: { accessControlId:
                     className="inline-flex items-center gap-1 px-3 py-1.5 rounded-md bg-primary text-primary-foreground text-xs font-medium hover:bg-primary/90 disabled:opacity-40 disabled:cursor-not-allowed"
                   >
                     <Plus className="w-3.5 h-3.5" />
-                    Add
+                    {t('common.add')}
                   </button>
                 </div>
               )}
@@ -688,12 +688,12 @@ function AccessControlDetailView({ accessControlId, onBack }: { accessControlId:
             <section className="swiss-card overflow-hidden">
               <div className="px-4 py-3 border-b border-border">
                 <h2 className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">
-                  Roles using this policy
+                  {t('accessControls.rolesUsingPolicy')}
                 </h2>
                 <p className="mt-0.5 text-xs text-muted-foreground">
                   {ac.roles.length === 0
-                    ? 'No roles have this policy assigned.'
-                    : `${ac.roles.length} ${ac.roles.length === 1 ? 'role uses' : 'roles use'} this policy. Manage assignments from each role's detail page.`}
+                    ? t('accessControls.noRolesPolicyAssigned')
+                    : t("accessControls.rolesUsing", { count: ac.roles.length })}
                 </p>
               </div>
               {ac.roles.length > 0 && (
@@ -706,7 +706,7 @@ function AccessControlDetailView({ accessControlId, onBack }: { accessControlId:
                         params={{ roleName: r.name }}
                         className="inline-flex items-center gap-1 text-xs text-primary hover:underline"
                       >
-                        View role
+                        {t('accessControls.viewRole')}
                         <ChevronRight className="w-3 h-3" />
                       </Link>
                     </li>

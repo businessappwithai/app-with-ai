@@ -39,6 +39,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { apiClient } from "@/lib/api-client";
+import { rich, t } from "@/lib/translate";
 
 export const Route = createFileRoute("/admin/workflow-definitions/new")({
   component: NewWorkflowPage,
@@ -48,10 +49,18 @@ export const Route = createFileRoute("/admin/workflow-definitions/new")({
 });
 
 const OPERATIONS = [
-  { value: "CREATE", label: "On Create" },
-  { value: "UPDATE", label: "On Update" },
-  { value: "DELETE", label: "On Delete" },
-  { value: "ALL", label: "Any Operation" },
+  { value: "CREATE", get label() {
+                       return t("workflowNew.onCreate");
+                     } },
+  { value: "UPDATE", get label() {
+                       return t("workflowNew.onUpdate");
+                     } },
+  { value: "DELETE", get label() {
+                       return t("workflowNew.onDelete");
+                     } },
+  { value: "ALL", get label() {
+                    return t("workflowNew.anyOperation");
+                  } },
 ];
 
 const STATUS_TRIGGER_PREFIX = "ENTER:";
@@ -201,9 +210,9 @@ function StateGraphView({ mermaid }: { mermaid: string }) {
         </svg>
       </div>
       <div className="flex gap-4 mt-2 text-xs text-muted-foreground">
-        <span className="flex items-center gap-1"><Circle className="h-2.5 w-2.5 fill-blue-500 text-blue-500" /> Initial</span>
-        <span className="flex items-center gap-1"><CheckCircle className="h-2.5 w-2.5 text-emerald-500" /> Terminal</span>
-        <span className="ml-auto text-muted-foreground/60">{parsed.states.length} states · {parsed.edges.length} transitions</span>
+        <span className="flex items-center gap-1"><Circle className="h-2.5 w-2.5 fill-blue-500 text-blue-500" /> {t("common.initial")}</span>
+        <span className="flex items-center gap-1"><CheckCircle className="h-2.5 w-2.5 text-emerald-500" /> {t("common.terminal")}</span>
+        <span className="ml-auto text-muted-foreground/60">{t("common.statesTransitions", { states: parsed.states.length, transitions: parsed.edges.length })}</span>
       </div>
     </div>
   );
@@ -325,7 +334,7 @@ function InlineStateFlowEditor({
       <div className="grid grid-cols-2 gap-5">
         {/* States panel */}
         <div className="space-y-3">
-          <h3 className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">States</h3>
+          <h3 className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">{t("common.states")}</h3>
           <div className="space-y-1.5 max-h-48 overflow-y-auto">
             {states.map((s, i) => (
               <div key={s} className="flex items-center gap-1.5 group text-sm">
@@ -342,7 +351,7 @@ function InlineStateFlowEditor({
                   <span
                     className="flex-1 px-2 py-1 text-xs font-mono rounded bg-muted/40 cursor-pointer hover:bg-muted/60 truncate"
                     onDoubleClick={() => startRename(i)}
-                    title="Double-click to rename"
+                    title={t("common.doubleClickRename")}
                   >
                     {s}
                   </span>
@@ -351,7 +360,7 @@ function InlineStateFlowEditor({
                   type="button"
                   onClick={() => toggleInitial(s)}
                   className={`p-1 rounded transition-colors ${initial === s ? "text-blue-600 bg-blue-50 dark:bg-blue-950/40" : "text-muted-foreground/40 hover:text-blue-500"}`}
-                  title={initial === s ? "Remove as initial" : "Set as initial"}
+                  title={initial === s ? t("common.removeAsInitial") : t("common.setAsInitial")}
                 >
                   <Circle className="h-3 w-3" />
                 </button>
@@ -359,7 +368,7 @@ function InlineStateFlowEditor({
                   type="button"
                   onClick={() => toggleTerminal(s)}
                   className={`p-1 rounded transition-colors ${terminal.has(s) ? "text-emerald-600 bg-emerald-50 dark:bg-emerald-950/40" : "text-muted-foreground/40 hover:text-emerald-500"}`}
-                  title={terminal.has(s) ? "Remove as terminal" : "Set as terminal"}
+                  title={terminal.has(s) ? t("common.removeAsTerminal") : t("common.setAsTerminal")}
                 >
                   <CheckCircle className="h-3 w-3" />
                 </button>
@@ -367,7 +376,7 @@ function InlineStateFlowEditor({
                   type="button"
                   onClick={() => removeState(s)}
                   className="p-1 rounded text-muted-foreground/40 hover:text-red-500 opacity-0 group-hover:opacity-100 transition-opacity"
-                  title="Remove state"
+                  title={t("common.removeState")}
                 >
                   <Trash2 className="h-3 w-3" />
                 </button>
@@ -379,7 +388,7 @@ function InlineStateFlowEditor({
               value={newState}
               onChange={(e) => setNewState(e.target.value)}
               onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addState(); } }}
-              placeholder="New state name…"
+              placeholder={t("common.newStateName")}
               className="flex-1 px-2 py-1.5 text-xs border border-border rounded bg-background focus:outline-none focus:ring-1 focus:ring-primary/50"
             />
             <Button type="button" size="sm" variant="outline" onClick={addState} disabled={!toIdentifier(newState)} className="h-7 px-2">
@@ -387,14 +396,14 @@ function InlineStateFlowEditor({
             </Button>
           </div>
           <div className="flex gap-3 text-[10px] text-muted-foreground">
-            <span className="flex items-center gap-1"><Circle className="h-2.5 w-2.5 text-blue-500" /> Initial</span>
-            <span className="flex items-center gap-1"><CheckCircle className="h-2.5 w-2.5 text-emerald-500" /> Terminal</span>
+            <span className="flex items-center gap-1"><Circle className="h-2.5 w-2.5 text-blue-500" /> {t("common.initial")}</span>
+            <span className="flex items-center gap-1"><CheckCircle className="h-2.5 w-2.5 text-emerald-500" /> {t("common.terminal")}</span>
           </div>
         </div>
 
         {/* Transitions panel */}
         <div className="space-y-3">
-          <h3 className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">Transitions</h3>
+          <h3 className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">{t("common.transitions")}</h3>
           <div className="space-y-1.5 max-h-48 overflow-y-auto">
             {edges.map((e, i) => (
               <div key={i} className="flex items-center gap-1.5 text-xs group">
@@ -412,7 +421,7 @@ function InlineStateFlowEditor({
               </div>
             ))}
             {edges.length === 0 && (
-              <p className="text-xs text-muted-foreground/50 italic py-2">No transitions yet</p>
+              <p className="text-xs text-muted-foreground/50 italic py-2">{t("common.noTransitionsYet")}</p>
             )}
           </div>
           {states.length >= 2 && (
@@ -423,7 +432,7 @@ function InlineStateFlowEditor({
                   onChange={(e) => setNewFrom(e.target.value)}
                   className="flex-1 px-2 py-1.5 text-xs border border-border rounded bg-background focus:outline-none focus:ring-1 focus:ring-primary/50"
                 >
-                  <option value="">From…</option>
+                  <option value="">{t("common.from2")}</option>
                   {states.map((s) => <option key={s} value={s}>{s}</option>)}
                 </select>
                 <ArrowRight className="h-4 w-4 text-muted-foreground shrink-0 self-center" />
@@ -432,7 +441,7 @@ function InlineStateFlowEditor({
                   onChange={(e) => setNewTo(e.target.value)}
                   className="flex-1 px-2 py-1.5 text-xs border border-border rounded bg-background focus:outline-none focus:ring-1 focus:ring-primary/50"
                 >
-                  <option value="">To…</option>
+                  <option value="">{t("common.to2")}</option>
                   {states.filter((s) => s !== newFrom).map((s) => <option key={s} value={s}>{s}</option>)}
                 </select>
               </div>
@@ -441,7 +450,7 @@ function InlineStateFlowEditor({
                   value={newLabel}
                   onChange={(e) => setNewLabel(e.target.value)}
                   onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addEdge(); } }}
-                  placeholder="Label (optional)…"
+                  placeholder={t("common.labelOptional")}
                   className="flex-1 px-2 py-1.5 text-xs border border-border rounded bg-background focus:outline-none focus:ring-1 focus:ring-primary/50"
                 />
                 <Button type="button" size="sm" variant="outline" onClick={addEdge} disabled={!newFrom || !newTo || newFrom === newTo} className="h-7 px-2">
@@ -476,7 +485,7 @@ function NewWorkflowPage() {
   const navigate = useNavigate();
   const { kind } = useSearch({ from: "/admin/workflow-definitions/new" });
   const isState = kind === "state";
-  const title = isState ? "State Flow" : "Workflow";
+  const title = isState ? t("workflowNew.stateFlow") : t("common.workflow");
 
   const [entityName, setEntityName] = useState("");
   const [name, setName] = useState("");
@@ -515,7 +524,7 @@ function NewWorkflowPage() {
       return await apiClient.post("/workflow-definitions", data);
     },
     onSuccess: () => {
-      toast.success(`${title} created successfully`);
+      toast.success(t("workflowNew.createdSuccessfully", { title }));
       setMigrationConflict(null);
       navigate({ to: isState ? "/admin/state-flows" : "/admin/workflows-list" });
     },
@@ -528,15 +537,15 @@ function NewWorkflowPage() {
         );
         return;
       }
-      toast.error(`Failed to create ${title.toLowerCase()}: ${error.message}`);
+      toast.error(t("workflowNew.failedToCreate", { title: title.toLowerCase(), message: error.message }));
     },
   });
 
   const validate = () => {
     const newErrors: Record<string, string> = {};
-    if (!entityName) newErrors.entityName = "Entity is required";
-    if (!name.trim()) newErrors.name = "Name is required";
-    if (!mermaid.trim()) newErrors.mermaid = "Definition is required";
+    if (!entityName) newErrors.entityName = t("common.entityIsRequired");
+    if (!name.trim()) newErrors.name = t("common.nameIsRequired");
+    if (!mermaid.trim()) newErrors.mermaid = t("workflowNew.definitionIsRequired");
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   };
@@ -557,7 +566,7 @@ function NewWorkflowPage() {
   const handleMigrationSubmit = () => {
     const unmapped = stateMappings.filter((m) => !m.to);
     if (unmapped.length > 0) {
-      toast.error("All states must be mapped to a target state.");
+      toast.error(t("common.allStatesMustMappedTarget"));
       return;
     }
     createMutation.mutate({
@@ -585,17 +594,17 @@ function NewWorkflowPage() {
             <Link to={isState ? "/admin/state-flows" : "/admin/workflows-list"}>
               <Button variant="ghost" size="sm" className="rounded-none">
                 <ArrowLeft className="h-4 w-4 mr-1" />
-                Back
+                {t("common.back")}
               </Button>
             </Link>
             <div>
               <h1 className="text-3xl font-bold tracking-tight text-foreground">
-                Create {title}
+                {t("workflowNew.create", { title })}
               </h1>
               <p className="text-sm text-muted-foreground mt-1">
                 {isState
-                  ? "Define a state machine that controls how records move through lifecycle stages."
-                  : "Define an automated process that runs when records are created, updated, or deleted."}
+                  ? t("workflowNew.defineStateMachineControlsHow")
+                  : t("workflowNew.defineAutomatedProcessRunsWhen")}
               </p>
             </div>
           </div>
@@ -608,20 +617,20 @@ function NewWorkflowPage() {
           <div className="border-2 border-foreground mb-8">
             <div className="bg-muted/40 px-6 py-3 border-b-2 border-foreground">
               <h2 className="text-sm font-semibold uppercase tracking-wider">
-                Select Entity
+                {t("workflowNew.selectEntity")}
               </h2>
             </div>
             <div className="p-6">
               <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                Entity *
+                {t("common.entity2")}
               </Label>
               <Select value={entityName} onValueChange={(v) => { setEntityName(v); setMigrationConflict(null); }}>
                 <SelectTrigger className="mt-1 border-2 border-border rounded-none max-w-md">
-                  <SelectValue placeholder="Select entity..." />
+                  <SelectValue placeholder={t("common.selectEntity")} />
                 </SelectTrigger>
                 <SelectContent>
                   {entitiesLoading ? (
-                    <SelectItem value="__loading" disabled>Loading…</SelectItem>
+                    <SelectItem value="__loading" disabled>{t("common.loading")}</SelectItem>
                   ) : null}
                   {entities.map((e) => (
                     <SelectItem key={e.value} value={e.value}>{e.label}</SelectItem>
@@ -630,7 +639,7 @@ function NewWorkflowPage() {
               </Select>
               {checkingExisting && entityName && (
                 <p className="text-xs text-muted-foreground mt-2 flex items-center gap-1">
-                  <Loader2 className="h-3 w-3 animate-spin" /> Checking for existing flow…
+                  <Loader2 className="h-3 w-3 animate-spin" /> {t("workflowNew.checkingExistingFlow")}
                 </p>
               )}
             </div>
@@ -643,7 +652,7 @@ function NewWorkflowPage() {
             <div className="bg-blue-50/50 dark:bg-blue-950/20 px-6 py-3 border-b-2 border-blue-400 dark:border-blue-600 flex items-center justify-between">
               <h2 className="text-sm font-semibold uppercase tracking-wider flex items-center gap-2">
                 <CheckCircle className="h-4 w-4 text-blue-600 dark:text-blue-400" />
-                Existing State Flow: {(existingFlow as any).name}
+                {t("workflowNew.existingStateFlow", { name: (existingFlow as any).name })}
               </h2>
               <Button
                 size="sm"
@@ -651,18 +660,18 @@ function NewWorkflowPage() {
                 onClick={() => navigate({ to: "/admin/workflow-definitions/$id/edit", params: { id: (existingFlow as any).id } })}
               >
                 <Edit3 className="h-3.5 w-3.5 mr-1.5" />
-                Edit Flow
+                {t("workflowNew.editFlow")}
               </Button>
             </div>
             <div className="p-6">
               <p className="text-sm text-muted-foreground mb-4">
-                This entity already has a state flow defined. You can view it below or edit it.
+                {t("workflowNew.entityAlreadyStateFlowDefined")}
               </p>
               {(existingFlow as any).mermaid_code && (
                 <StateGraphView mermaid={(existingFlow as any).mermaid_code} />
               )}
               {!(existingFlow as any).mermaid_code && (
-                <p className="text-sm text-muted-foreground italic">No diagram available for this flow.</p>
+                <p className="text-sm text-muted-foreground italic">{t("workflowNew.noDiagramAvailableFlow")}</p>
               )}
             </div>
           </div>
@@ -677,13 +686,12 @@ function NewWorkflowPage() {
                 <div className="bg-amber-100/60 dark:bg-amber-900/30 px-6 py-3 border-b-2 border-amber-500 dark:border-amber-600">
                   <h2 className="text-sm font-semibold uppercase tracking-wider flex items-center gap-2">
                     <AlertCircle className="h-4 w-4 text-amber-600 dark:text-amber-400" />
-                    State Migration Required
+                    {t("common.stateMigrationRequired")}
                   </h2>
                 </div>
                 <div className="p-6">
                   <p className="text-sm text-muted-foreground mb-4">
-                    Some records are in states that your new flow does not include.
-                    Map each old state to a state in the new flow to migrate those records.
+                    {t("workflowNew.someRecordsStatesNewFlow")}
                   </p>
                   <div className="space-y-3">
                     {migrationConflict.states.map((stateInfo) => (
@@ -691,7 +699,7 @@ function NewWorkflowPage() {
                         <div className="flex-1">
                           <span className="text-sm font-medium">{stateInfo.state}</span>
                           <span className="text-xs text-muted-foreground ml-2">
-                            ({stateInfo.records} record{stateInfo.records !== 1 ? "s" : ""})
+                            ({t("common.recordCount", { count: Number(stateInfo.records) })})
                           </span>
                         </div>
                         <ArrowRight className="h-4 w-4 text-muted-foreground shrink-0" />
@@ -701,7 +709,7 @@ function NewWorkflowPage() {
                             onValueChange={(v) => updateMapping(stateInfo.state, v)}
                           >
                             <SelectTrigger className="border-2 border-border rounded-none">
-                              <SelectValue placeholder="Map to…" />
+                              <SelectValue placeholder={t("common.mapTo")} />
                             </SelectTrigger>
                             <SelectContent>
                               {migrationConflict.newStates.map((s) => (
@@ -725,7 +733,7 @@ function NewWorkflowPage() {
                       ) : (
                         <Save className="h-4 w-4 mr-2" />
                       )}
-                      Migrate & Create
+                      {t("workflowNew.migrateCreate")}
                     </Button>
                     <Button
                       type="button"
@@ -733,7 +741,7 @@ function NewWorkflowPage() {
                       onClick={() => setMigrationConflict(null)}
                       className="rounded-none"
                     >
-                      Cancel
+                      {t("common.cancel")}
                     </Button>
                   </div>
                 </div>
@@ -744,7 +752,7 @@ function NewWorkflowPage() {
               <div className="border-2 border-foreground mb-8">
                 <div className="bg-muted/40 px-6 py-3 border-b-2 border-foreground">
                   <h2 className="text-sm font-semibold uppercase tracking-wider">
-                    {title} Configuration
+                    {t("workflowNew.configuration", { title })}
                   </h2>
                 </div>
                 <div className="p-6 space-y-6">
@@ -753,7 +761,7 @@ function NewWorkflowPage() {
                     {!isState && (
                       <div>
                         <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                          Entity *
+                          {t("common.entity2")}
                         </Label>
                         <Select value={entityName} onValueChange={(v) => {
                           setEntityName(v);
@@ -761,11 +769,11 @@ function NewWorkflowPage() {
                           if (operation.startsWith(STATUS_TRIGGER_PREFIX)) setOperation("UPDATE");
                         }}>
                           <SelectTrigger className="mt-1 border-2 border-border rounded-none">
-                            <SelectValue placeholder="Select entity..." />
+                            <SelectValue placeholder={t("common.selectEntity")} />
                           </SelectTrigger>
                           <SelectContent>
                             {entitiesLoading ? (
-                              <SelectItem value="__loading" disabled>Loading…</SelectItem>
+                              <SelectItem value="__loading" disabled>{t("common.loading")}</SelectItem>
                             ) : null}
                             {entities.map((e) => (
                               <SelectItem key={e.value} value={e.value}>{e.label}</SelectItem>
@@ -781,7 +789,7 @@ function NewWorkflowPage() {
                     {isState && (
                       <div>
                         <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                          Selected Entity
+                          {t("workflowNew.selectedEntity")}
                         </Label>
                         <p className="mt-1 px-3 py-2 border-2 border-border rounded-none bg-muted/30 text-sm">
                           {entities.find((e) => e.value === entityName)?.label ?? entityName}
@@ -791,7 +799,7 @@ function NewWorkflowPage() {
 
                     <div>
                       <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                        Name *
+                        {t("workflowNew.name")}
                       </Label>
                       <Input
                         value={name}
@@ -813,7 +821,7 @@ function NewWorkflowPage() {
                     <div className="grid grid-cols-2 gap-6">
                       <div>
                         <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                          Trigger Operation
+                          {t("workflowNew.triggerOperation")}
                         </Label>
                         <Select
                           value={operation.startsWith(STATUS_TRIGGER_PREFIX) ? "__status__" : operation}
@@ -834,7 +842,7 @@ function NewWorkflowPage() {
                               <SelectItem key={op.value} value={op.value}>{op.label}</SelectItem>
                             ))}
                             {hasEntityStates && (
-                              <SelectItem value="__status__">When Status Becomes…</SelectItem>
+                              <SelectItem value="__status__">{t("workflowNew.whenStatusBecomes")}</SelectItem>
                             )}
                           </SelectContent>
                         </Select>
@@ -842,14 +850,14 @@ function NewWorkflowPage() {
                       {operation.startsWith(STATUS_TRIGGER_PREFIX) && hasEntityStates && (
                         <div>
                           <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                            Target State
+                            {t("workflowNew.targetState")}
                           </Label>
                           <Select
                             value={operation.replace(STATUS_TRIGGER_PREFIX, "")}
                             onValueChange={(v) => setOperation(`${STATUS_TRIGGER_PREFIX}${v}`)}
                           >
                             <SelectTrigger className="mt-1 border-2 border-border rounded-none">
-                              <SelectValue placeholder="Select state…" />
+                              <SelectValue placeholder={t("workflowNew.selectState")} />
                             </SelectTrigger>
                             <SelectContent>
                               {entityStates!.states.map((s) => (
@@ -869,16 +877,16 @@ function NewWorkflowPage() {
                       <div className="flex items-center gap-2 mb-3">
                         <CheckCircle className="h-4 w-4 text-blue-500" />
                         <span className="text-xs font-semibold uppercase tracking-wider text-blue-700 dark:text-blue-300">
-                          Entity State Flow
+                          {t("workflowNew.entityStateFlow")}
                         </span>
                         <span className="text-xs text-muted-foreground ml-auto">
-                          {entityStates!.states.length} states · {entityStates!.edges.length} transitions
+                          {t("common.statesTransitions", { states: entityStates!.states.length, transitions: entityStates!.edges.length })}
                         </span>
                       </div>
                       <StateGraphView mermaid={existingFlow!.mermaid_code!} />
                       {operation.startsWith(STATUS_TRIGGER_PREFIX) && (
                         <p className="text-xs text-muted-foreground mt-2">
-                          This workflow will run when a record enters the <strong className="text-foreground">{fmt(operation.replace(STATUS_TRIGGER_PREFIX, ""))}</strong> state.
+                          {rich("workflowNew.workflowWillRunWhenRecord", { state: <strong className="text-foreground">{fmt(operation.replace(STATUS_TRIGGER_PREFIX, ""))}</strong> })}
                         </p>
                       )}
                     </div>
@@ -886,12 +894,12 @@ function NewWorkflowPage() {
 
                   <div>
                     <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                      Description
+                      {t("common.description")}
                     </Label>
                     <Input
                       value={description}
                       onChange={(e) => setDescription(e.target.value)}
-                      placeholder="What does this do?"
+                      placeholder={t("workflowNew.whatDoesDo")}
                       className="mt-1 border-2 border-border rounded-none"
                     />
                   </div>
@@ -901,12 +909,12 @@ function NewWorkflowPage() {
               <div className="border-2 border-foreground mb-8">
                 <div className="bg-muted/40 px-6 py-3 border-b-2 border-foreground">
                   <h2 className="text-sm font-semibold uppercase tracking-wider">
-                    {isState ? "State Diagram" : "Process Definition"}
+                    {isState ? t("workflowNew.stateDiagram") : t("workflowNew.processDefinition")}
                   </h2>
                   <p className="text-xs text-muted-foreground mt-1">
                     {isState
-                      ? "Add states and transitions visually. Set initial and terminal states."
-                      : "Define the process flow using Mermaid flowchart syntax."}
+                      ? t("workflowNew.addStatesTransitionsVisuallySet")
+                      : t("workflowNew.defineProcessFlowUsingMermaid")}
                   </p>
                 </div>
                 <div className="p-6">
@@ -934,7 +942,7 @@ function NewWorkflowPage() {
                     variant="outline"
                     className="rounded-none border-2 border-foreground"
                   >
-                    Cancel
+                    {t("common.cancel")}
                   </Button>
                 </Link>
                 <Button
@@ -947,7 +955,7 @@ function NewWorkflowPage() {
                   ) : (
                     <Save className="h-4 w-4 mr-2" />
                   )}
-                  {createMutation.isPending ? "Creating..." : `Create ${title}`}
+                  {createMutation.isPending ? t("common.creating") : t("workflowNew.create", { title })}
                 </Button>
               </div>
             </form>
@@ -958,7 +966,7 @@ function NewWorkflowPage() {
         {isState && !entityName && (
           <div className="border-2 border-dashed border-muted-foreground/30 p-8 text-center">
             <p className="text-sm text-muted-foreground">
-              Select an entity above to create a new state flow or view an existing one.
+              {t("workflowNew.selectEntityAboveCreateNew")}
             </p>
           </div>
         )}

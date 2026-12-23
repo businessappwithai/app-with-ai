@@ -26,6 +26,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { APP_NAME } from "@/lib/app-meta";
+import { t } from '@/lib/translate';
 
 export const Route = createFileRoute('/admin/workflows')({
   component: AdminWorkflowsPage,
@@ -142,12 +143,12 @@ function AdminWorkflowsPage() {
     <div className="min-h-screen bg-card">
       <header className="border-b-4 border-foreground bg-card">
         <div className="max-w-7xl mx-auto px-8 pt-6 pb-0">
-          <nav aria-label="breadcrumb" className="flex items-center gap-1 text-sm text-muted-foreground mb-4">
-            <Link to="/dashboard" className="hover:text-foreground/80 hover:underline">Dashboard</Link>
+          <nav aria-label={t("breadcrumb.breadcrumb")} className="flex items-center gap-1 text-sm text-muted-foreground mb-4">
+            <Link to="/dashboard" className="hover:text-foreground/80 hover:underline">{t('common.dashboard')}</Link>
             <ChevronRight className="h-3.5 w-3.5" />
-            <Link to="/admin/workflow-definitions" className="hover:text-foreground/80 hover:underline">Workflow Designer</Link>
+            <Link to="/admin/workflow-definitions" className="hover:text-foreground/80 hover:underline">{t('common.workflowDesigner')}</Link>
             <ChevronRight className="h-3.5 w-3.5" />
-            <span className="text-foreground font-medium">Run History</span>
+            <span className="text-foreground font-medium">{t('workflowRuns.runHistory')}</span>
           </nav>
         </div>
         <div className="max-w-7xl mx-auto px-8 pb-10">
@@ -155,9 +156,9 @@ function AdminWorkflowsPage() {
             <div className="flex items-center gap-4">
               <Workflow className="h-8 w-8 text-foreground" />
               <div>
-                <h1 className="text-5xl font-bold tracking-tight text-foreground">Workflow Monitor</h1>
+                <h1 className="text-5xl font-bold tracking-tight text-foreground">{t('workflowRuns.workflowMonitor')}</h1>
                 <p className="text-lg text-muted-foreground font-light mt-1">
-                  Real-time automation run history — refreshing every 5 seconds
+                  {t('workflowRuns.realTimeAutomationRunHistory')}
                 </p>
               </div>
             </div>
@@ -169,7 +170,7 @@ function AdminWorkflowsPage() {
               className="border-2 border-foreground hover:bg-foreground hover:text-background transition-colors rounded-none"
             >
               <RefreshCw className={`h-4 w-4 mr-2 ${isLoading ? 'animate-spin' : ''}`} />
-              Refresh
+              {t('common.refresh')}
             </Button>
           </div>
         </div>
@@ -180,11 +181,11 @@ function AdminWorkflowsPage() {
         <section className="mb-10">
           <div className="grid grid-cols-5 gap-0 border border-foreground">
             {[
-              { label: 'Total Runs', value: workflows?.length ?? 0, color: 'text-foreground' },
-              { label: 'In Progress', value: (workflows ?? []).filter((w) => w.status === 'draft').length, color: 'text-blue-700 dark:text-blue-300' },
-              { label: 'Succeeded', value: (workflows ?? []).filter((w) => w.status === 'success').length, color: 'text-emerald-700 dark:text-emerald-300' },
-              { label: 'Failed', value: (workflows ?? []).filter((w) => w.status === 'error').length, color: 'text-red-700 dark:text-red-300' },
-              { label: 'Avg Duration', value: formatDuration(avgDuration), color: 'text-foreground' },
+              { label: t('workflowRuns.totalRuns'), value: workflows?.length ?? 0, color: 'text-foreground' },
+              { label: t('workflowRuns.inProgress'), value: (workflows ?? []).filter((w) => w.status === 'draft').length, color: 'text-blue-700 dark:text-blue-300' },
+              { label: t('common.succeeded'), value: (workflows ?? []).filter((w) => w.status === 'success').length, color: 'text-emerald-700 dark:text-emerald-300' },
+              { label: t('common.failed'), value: (workflows ?? []).filter((w) => w.status === 'error').length, color: 'text-red-700 dark:text-red-300' },
+              { label: t('workflowRuns.avgDuration'), value: formatDuration(avgDuration), color: 'text-foreground' },
             ].map((stat, i) => (
               <div key={stat.label} className={`p-6 bg-muted/40 ${i < 4 ? 'border-r border-foreground' : ''}`}>
                 <p className="text-xs uppercase tracking-widest text-muted-foreground mb-2">{stat.label}</p>
@@ -200,7 +201,7 @@ function AdminWorkflowsPage() {
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground/70" />
             <Input
               type="text"
-              placeholder="Search by entity, workflow name, or record ID…"
+              placeholder={t('workflowRuns.searchEntityWorkflowNameRecord')}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="pl-10 border-2 border-foreground rounded-none focus:ring-0 focus:border-foreground"
@@ -211,7 +212,7 @@ function AdminWorkflowsPage() {
             onChange={(e) => setEntityFilter(e.target.value)}
             className="px-4 py-2 border-2 border-foreground rounded-none focus:ring-0 focus:border-foreground bg-card text-sm"
           >
-            <option value="">All Entities</option>
+            <option value="">{t('common.allEntities2')}</option>
             {entityNames.map((entity) => (
               <option key={entity} value={entity}>{formatEntity(entity)}</option>
             ))}
@@ -221,7 +222,7 @@ function AdminWorkflowsPage() {
             onChange={(e) => setOperationFilter(e.target.value)}
             className="px-4 py-2 border-2 border-foreground rounded-none focus:ring-0 focus:border-foreground bg-card text-sm"
           >
-            <option value="">All Operations</option>
+            <option value="">{t('common.allOperations')}</option>
             {operations.map((op) => (
               <option key={op} value={op}>{op}</option>
             ))}
@@ -231,25 +232,25 @@ function AdminWorkflowsPage() {
             onChange={(e) => setStatusFilter(e.target.value)}
             className="px-4 py-2 border-2 border-foreground rounded-none focus:ring-0 focus:border-foreground bg-card text-sm"
           >
-            <option value="">All Status</option>
-            <option value="draft">In Progress</option>
-            <option value="success">Success</option>
-            <option value="error">Error</option>
+            <option value="">{t('common.allStatus')}</option>
+            <option value="draft">{t('workflowRuns.inProgress')}</option>
+            <option value="success">{t('workflowRuns.success')}</option>
+            <option value="error">{t('common.error')}</option>
           </select>
         </section>
 
         {/* Table */}
         {isLoading ? (
           <div className="text-center py-16 text-muted-foreground/70 border-2 border-foreground animate-pulse">
-            Loading workflow runs…
+            {t('workflowRuns.loadingWorkflowRuns')}
           </div>
         ) : filteredWorkflows.length === 0 ? (
           <div className="text-center py-16 border-2 border-foreground">
             <Zap className="h-10 w-10 text-muted-foreground/40 mx-auto mb-3" />
             <p className="text-muted-foreground">
               {searchQuery || statusFilter || entityFilter || operationFilter
-                ? 'No runs match your filters.'
-                : 'No runs yet. Automations will appear here after records are created or updated.'}
+                ? t('workflowRuns.noRunsMatchFilters')
+                : t('workflowRuns.noRunsYetAutomationsWill')}
             </p>
           </div>
         ) : (
@@ -257,12 +258,12 @@ function AdminWorkflowsPage() {
             {/* Header */}
             <div className="grid grid-cols-12 px-6 py-3 bg-foreground text-background text-xs uppercase tracking-widest font-semibold">
               <div className="col-span-1" />
-              <div className="col-span-2">Entity</div>
-              <div className="col-span-3">Workflow</div>
-              <div className="col-span-1">Op</div>
-              <div className="col-span-2">Status</div>
-              <div className="col-span-1">Duration</div>
-              <div className="col-span-2">Started</div>
+              <div className="col-span-2">{t('common.entity')}</div>
+              <div className="col-span-3">{t('common.workflow')}</div>
+              <div className="col-span-1">{t('workflowRuns.op')}</div>
+              <div className="col-span-2">{t('common.status')}</div>
+              <div className="col-span-1">{t('workflowRuns.duration')}</div>
+              <div className="col-span-2">{t('workflowRuns.started')}</div>
             </div>
 
             {filteredWorkflows.map((wf) => {
@@ -297,11 +298,11 @@ function AdminWorkflowsPage() {
                           <span className="text-sm text-foreground truncate">{wf.workflow_name}</span>
                         </div>
                       ) : (
-                        <span className="text-xs text-muted-foreground/70 italic">unnamed run</span>
+                        <span className="text-xs text-muted-foreground/70 italic">{t('workflowRuns.unnamedRun')}</span>
                       )}
                       {mutations > 0 && (
                         <div className="text-xs text-muted-foreground mt-0.5 ml-5">
-                          {mutations} mutation{mutations !== 1 ? 's' : ''} applied
+                          {t("workflowRuns.mutationsApplied", { count: mutations })}
                         </div>
                       )}
                     </div>
@@ -315,7 +316,7 @@ function AdminWorkflowsPage() {
                     <div className="col-span-2">
                       <span className={`inline-flex items-center gap-1 text-xs px-2 py-1 border ${getStatusBadge(wf.status)}`}>
                         {getStatusIcon(wf.status)}
-                        {wf.status === 'draft' ? 'Running' : wf.status}
+                        {wf.status === 'draft' ? t('workflowRuns.running') : wf.status}
                       </span>
                     </div>
 
@@ -339,22 +340,22 @@ function AdminWorkflowsPage() {
                   {isExpanded && (
                     <div className="border-t border-border bg-muted/40 px-8 py-5 grid grid-cols-2 gap-6 text-sm">
                       <div>
-                        <p className="text-xs uppercase tracking-widest text-muted-foreground/70 mb-2 font-semibold">Run ID</p>
+                        <p className="text-xs uppercase tracking-widest text-muted-foreground/70 mb-2 font-semibold">{t('workflowRuns.runId')}</p>
                         <code className="text-xs text-muted-foreground font-mono break-all">{wf.id}</code>
                       </div>
                       <div>
-                        <p className="text-xs uppercase tracking-widest text-muted-foreground/70 mb-2 font-semibold">Record ID</p>
+                        <p className="text-xs uppercase tracking-widest text-muted-foreground/70 mb-2 font-semibold">{t('common.recordId')}</p>
                         <code className="text-xs text-muted-foreground font-mono break-all">{wf.entity_id}</code>
                       </div>
                       {wf.completed_at && (
                         <div>
-                          <p className="text-xs uppercase tracking-widest text-muted-foreground/70 mb-2 font-semibold">Completed</p>
+                          <p className="text-xs uppercase tracking-widest text-muted-foreground/70 mb-2 font-semibold">{t('workflowRuns.completed')}</p>
                           <span className="text-foreground/80">{new Date(wf.completed_at).toLocaleString()}</span>
                         </div>
                       )}
                       {wf.mutations_applied && mutations > 0 && (
                         <div className="col-span-2">
-                          <p className="text-xs uppercase tracking-widest text-muted-foreground/70 mb-2 font-semibold">Mutations Applied</p>
+                          <p className="text-xs uppercase tracking-widest text-muted-foreground/70 mb-2 font-semibold">{t('workflowRuns.mutationsApplied')}</p>
                           <pre className="text-xs bg-card border border-border p-3 rounded overflow-auto max-h-40 text-foreground/80">
                             {JSON.stringify(wf.mutations_applied, null, 2)}
                           </pre>
@@ -362,7 +363,7 @@ function AdminWorkflowsPage() {
                       )}
                       {wf.error_details && (
                         <div className="col-span-2">
-                          <p className="text-xs uppercase tracking-widest text-red-400 mb-2 font-semibold">Error Details</p>
+                          <p className="text-xs uppercase tracking-widest text-red-400 mb-2 font-semibold">{t('workflowRuns.errorDetails')}</p>
                           <pre className="text-xs bg-red-50 dark:bg-red-950/40 border border-red-200/60 dark:border-red-800 p-3 rounded overflow-auto max-h-40 text-red-700 dark:text-red-300">
                             {wf.error_details}
                           </pre>
@@ -380,7 +381,7 @@ function AdminWorkflowsPage() {
       <footer className="border-t-2 border-foreground mt-16">
         <div className="max-w-7xl mx-auto px-8 py-6">
           <p className="text-sm text-muted-foreground/70">
-            {APP_NAME} · Workflow Monitor · Auto-refreshing every 5 seconds
+            {t('workflowRuns.workflowMonitorAutoRefreshingEvery', { appname: APP_NAME })}
           </p>
         </div>
       </footer>

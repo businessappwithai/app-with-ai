@@ -44,6 +44,7 @@ import {
 import { apiClient } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
 import { getClientLogger } from "@/lib/logger";
+import { t } from "@/lib/translate";
 
 const log = getClientLogger("field-layout");
 
@@ -62,14 +63,30 @@ interface EditableField extends FieldMetadata {
 
 // Color options for field styling
 const COLOR_OPTIONS = [
-  { value: "contrast", label: "Auto", color: "bg-muted border-border" },
-  { value: "#3b82f6", label: "Blue", color: "bg-blue-500" },
-  { value: "#ef4444", label: "Red", color: "bg-red-500" },
-  { value: "#22c55e", label: "Green", color: "bg-green-500" },
-  { value: "#f59e0b", label: "Orange", color: "bg-orange-500" },
-  { value: "#8b5cf6", label: "Purple", color: "bg-purple-500" },
-  { value: "#06b6d4", label: "Cyan", color: "bg-cyan-500" },
-  { value: "#ec4899", label: "Pink", color: "bg-pink-500" },
+  { value: "contrast", get label() {
+                         return t("fieldLayoutEditor.auto");
+                       }, color: "bg-muted border-border" },
+  { value: "#3b82f6", get label() {
+                        return t("fieldLayoutEditor.blue");
+                      }, color: "bg-blue-500" },
+  { value: "#ef4444", get label() {
+                        return t("fieldLayoutEditor.red");
+                      }, color: "bg-red-500" },
+  { value: "#22c55e", get label() {
+                        return t("fieldLayoutEditor.green");
+                      }, color: "bg-green-500" },
+  { value: "#f59e0b", get label() {
+                        return t("fieldLayoutEditor.orange");
+                      }, color: "bg-orange-500" },
+  { value: "#8b5cf6", get label() {
+                        return t("fieldLayoutEditor.purple");
+                      }, color: "bg-purple-500" },
+  { value: "#06b6d4", get label() {
+                        return t("fieldLayoutEditor.cyan");
+                      }, color: "bg-cyan-500" },
+  { value: "#ec4899", get label() {
+                        return t("fieldLayoutEditor.pink");
+                      }, color: "bg-pink-500" },
 ];
 
 // ============================================================================
@@ -77,20 +94,44 @@ const COLOR_OPTIONS = [
 // ============================================================================
 
 const REFERENCE_TYPE_LABELS: Record<number, string> = {
-  10: "String",
-  11: "Integer",
-  12: "Decimal",
+  get 10() {
+    return t("common.string");
+  },
+  get 11() {
+    return t("common.integer");
+  },
+  get 12() {
+    return t("fieldLayoutEditor.decimal");
+  },
   13: "UUID",
-  14: "Text",
-  15: "Date",
-  16: "DateTime",
-  17: "List",
-  18: "Table Ref",
-  19: "Direct Ref",
-  20: "Boolean",
+  get 14() {
+    return t("common.text");
+  },
+  get 15() {
+    return t("common.date");
+  },
+  get 16() {
+    return t("common.datetime");
+  },
+  get 17() {
+    return t("common.list");
+  },
+  get 18() {
+    return t("common.tableRef");
+  },
+  get 19() {
+    return t("common.directRef");
+  },
+  get 20() {
+    return t("common.boolean");
+  },
   24: "URL",
-  30: "Email",
-  31: "Phone",
+  get 30() {
+    return t("common.email");
+  },
+  get 31() {
+    return t("common.phone");
+  },
 };
 
 // ============================================================================
@@ -190,10 +231,10 @@ export function FieldLayoutEditor({ entityName }: FieldLayoutEditorProps) {
       await queryClient.refetchQueries({ queryKey: ["field-groups", entityName] });
 
       setHasChanges(false);
-      toast.success("Field layout saved successfully");
+      toast.success(t("fieldLayoutEditor.fieldLayoutSavedSuccessfully"));
     },
     onError: (error: any) => {
-      toast.error(`Failed to update field layout: ${error.message}`);
+      toast.error(t("fieldLayoutEditor.failedUpdateFieldLayout", { message: error.message }));
     },
   });
 
@@ -327,7 +368,7 @@ export function FieldLayoutEditor({ entityName }: FieldLayoutEditorProps) {
             setEditableFields((prev) =>
               prev.map((f) => (f.sys_field_id === fieldId ? { ...f, col_span: colSpan } : f))
             );
-            toast.success("Column span updated");
+            toast.success(t("fieldLayoutEditor.columnSpanUpdated"));
           },
         }
       );
@@ -346,7 +387,7 @@ export function FieldLayoutEditor({ entityName }: FieldLayoutEditorProps) {
             setEditableFields((prev) =>
               prev.map((f) => (f.sys_field_id === fieldId ? { ...f, color } : f))
             );
-            toast.success("Field color updated");
+            toast.success(t("fieldLayoutEditor.fieldColorUpdated"));
           },
         }
       );
@@ -377,7 +418,7 @@ export function FieldLayoutEditor({ entityName }: FieldLayoutEditorProps) {
       <Card>
         <CardContent className="pt-6">
           <div className="rounded-md bg-destructive/15 p-4 text-destructive">
-            Failed to load fields: {error.message}
+            {t("fieldLayoutEditor.failedLoadFields", { message: error.message })}
           </div>
         </CardContent>
       </Card>
@@ -390,20 +431,20 @@ export function FieldLayoutEditor({ entityName }: FieldLayoutEditorProps) {
         <div className="flex items-center justify-between">
           <div>
             <CardTitle className="flex items-center gap-2">
-              Field Layout Editor
+              {t("fieldLayoutEditor.fieldLayoutEditor")}
               <Badge variant="outline" className="ml-2">
-                {editMode === "form" ? "Form Fields" : "Grid Columns"}
+                {editMode === "form" ? t("common.formFields") : t("fieldLayoutEditor.gridColumns")}
               </Badge>
               {hasChanges && (
                 <Badge variant="secondary" className="ml-2">
-                  Unsaved changes
+                  {t("fieldLayoutEditor.unsavedChanges")}
                 </Badge>
               )}
             </CardTitle>
             <CardDescription>
               {editMode === "form"
-                ? "Configure field order and visibility for forms (create/edit screens)."
-                : "Configure column order and visibility for data grids/lists."}
+                ? t("fieldLayoutEditor.configureFieldOrderVisibilityForms")
+                : t("fieldLayoutEditor.configureColumnOrderVisibilityData")}
             </CardDescription>
           </div>
 
@@ -416,7 +457,7 @@ export function FieldLayoutEditor({ entityName }: FieldLayoutEditorProps) {
                 onClick={() => setEditMode("form")}
               >
                 <FormInput className="h-4 w-4 mr-1" />
-                Form
+                {t("fieldLayoutEditor.form")}
               </Button>
               <Button
                 variant={editMode === "grid" ? "secondary" : "ghost"}
@@ -424,14 +465,14 @@ export function FieldLayoutEditor({ entityName }: FieldLayoutEditorProps) {
                 onClick={() => setEditMode("grid")}
               >
                 <Columns className="h-4 w-4 mr-1" />
-                Grid
+                {t("fieldLayoutEditor.grid")}
               </Button>
             </div>
 
             {/* Action buttons */}
             <Button variant="outline" size="sm" onClick={handleReset} disabled={!hasChanges}>
               <RotateCcw className="h-4 w-4 mr-1" />
-              Reset
+              {t("common.reset")}
             </Button>
             <Button
               size="sm"
@@ -439,7 +480,7 @@ export function FieldLayoutEditor({ entityName }: FieldLayoutEditorProps) {
               disabled={!hasChanges || batchUpdateMutation.isPending}
             >
               <Save className="h-4 w-4 mr-1" />
-              {batchUpdateMutation.isPending ? "Saving..." : "Save"}
+              {batchUpdateMutation.isPending ? t("common.saving2") : t("common.save")}
             </Button>
           </div>
         </div>
@@ -494,11 +535,11 @@ export function FieldLayoutEditor({ entityName }: FieldLayoutEditorProps) {
                               {field.column_name}
                             </Badge>
                             <Badge variant="secondary" className="text-xs">
-                              {REFERENCE_TYPE_LABELS[field.sys_reference_id] || "Unknown"}
+                              {REFERENCE_TYPE_LABELS[field.sys_reference_id] || t("common.unknown")}
                             </Badge>
                             {field.is_mandatory && (
                               <Badge variant="destructive" className="text-xs">
-                                Required
+                                {t("common.required")}
                               </Badge>
                             )}
                             {/* Show group badge if field is in a group */}
@@ -511,12 +552,12 @@ export function FieldLayoutEditor({ entityName }: FieldLayoutEditorProps) {
                             {/* Show "Hidden" badge for fields not displayed in current mode */}
                             {editMode === "form" && !field.is_displayed && (
                               <Badge variant="outline" className="text-xs border-dashed">
-                                Hidden in Form
+                                {t("fieldLayoutEditor.hiddenInForm")}
                               </Badge>
                             )}
                             {editMode === "grid" && !field.is_displayed_grid && (
                               <Badge variant="outline" className="text-xs border-dashed">
-                                Hidden in Grid
+                                {t("fieldLayoutEditor.hiddenInGrid")}
                               </Badge>
                             )}
                           </div>
@@ -526,7 +567,7 @@ export function FieldLayoutEditor({ entityName }: FieldLayoutEditorProps) {
                             <div className="mt-4 pt-4 border-t space-y-4">
                               {/* Column span control */}
                               <div className="flex items-center gap-4">
-                                <Label className="text-sm w-24">Column Span:</Label>
+                                <Label className="text-sm w-24">{t("fieldLayoutEditor.columnSpan")}</Label>
                                 <div className="flex-1 flex items-center gap-3">
                                   <Slider
                                     value={[field.col_span || 1]}
@@ -548,7 +589,7 @@ export function FieldLayoutEditor({ entityName }: FieldLayoutEditorProps) {
                               <div className="flex items-center gap-4">
                                 <Label className="text-sm w-24 flex items-center gap-2">
                                   <Palette className="h-4 w-4" />
-                                  Color:
+                                  {t("fieldLayoutEditor.color")}
                                 </Label>
                                 <div className="flex-1 flex items-center gap-2 flex-wrap">
                                   {COLOR_OPTIONS.map((colorOption) => (
@@ -589,8 +630,8 @@ export function FieldLayoutEditor({ entityName }: FieldLayoutEditorProps) {
                             className="h-8 w-8 p-0"
                             title={
                               expandedFieldIds.has(field.sys_field_id)
-                                ? "Hide styling options"
-                                : "Show styling options"
+                                ? t("fieldLayoutEditor.hideStylingOptions")
+                                : t("fieldLayoutEditor.showStylingOptions")
                             }
                           >
                             {expandedFieldIds.has(field.sys_field_id) ? (
@@ -609,7 +650,7 @@ export function FieldLayoutEditor({ entityName }: FieldLayoutEditorProps) {
                             <Label
                               htmlFor={`form-${field.sys_field_id}`}
                               className="text-sm cursor-pointer"
-                              title={field.is_displayed ? "Visible in forms" : "Hidden in forms"}
+                              title={field.is_displayed ? t("fieldLayoutEditor.visibleInForms") : t("fieldLayoutEditor.hiddenInForms")}
                             >
                               {field.is_displayed ? (
                                 <Eye className="h-4 w-4" />
@@ -629,7 +670,7 @@ export function FieldLayoutEditor({ entityName }: FieldLayoutEditorProps) {
                               htmlFor={`grid-${field.sys_field_id}`}
                               className="text-sm cursor-pointer flex items-center gap-1"
                               title={
-                                field.is_displayed_grid ? "Visible in grids" : "Hidden in grids"
+                                field.is_displayed_grid ? t("fieldLayoutEditor.visibleInGrids") : t("fieldLayoutEditor.hiddenInGrids")
                               }
                             >
                               <Columns className="h-4 w-4" />
@@ -648,7 +689,7 @@ export function FieldLayoutEditor({ entityName }: FieldLayoutEditorProps) {
 
         {editableFields.length === 0 && (
           <div className="rounded-md bg-muted p-8 text-center text-muted-foreground">
-            No fields configured for this entity.
+            {t("common.noFieldsConfiguredEntity")}
           </div>
         )}
       </CardContent>

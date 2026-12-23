@@ -6,6 +6,7 @@
  * Generated: {{now}}
  */
 
+import { say } from '../../common/say';
 import {
   BadRequestException,
   ConflictException,
@@ -244,14 +245,14 @@ export class SysService {
   async findTableById(id: string) {
     const table = await this.db.kysely.selectFrom('sys_table').selectAll()
       .where('sys_table_id', '=', id).executeTakeFirst();
-    if (!table) throw new NotFoundException(`Table with ID ${id} not found`);
+    if (!table) throw new NotFoundException(say('sys.tableIdNotFound', { id }));
     return table;
   }
 
   async findTableByName(tableName: string) {
     const table = await this.db.kysely.selectFrom('sys_table').selectAll()
       .where('table_name', '=', tableName).executeTakeFirst();
-    if (!table) throw new NotFoundException(`Table ${tableName} not found`);
+    if (!table) throw new NotFoundException(say('sys.tableNotFound', { tableName }));
     return table;
   }
 
@@ -279,7 +280,7 @@ export class SysService {
           )
         `.execute(trx);
       } catch (error: any) {
-        throw new ConflictException(error?.message ?? 'Could not create the table');
+        throw new ConflictException(error?.message ?? say('sys.couldNotCreateTable'));
       }
 
       return inserted;
@@ -324,7 +325,7 @@ export class SysService {
   async createColumn(data: Record<string, unknown>) {
     // Accept either sys_table_id or tableId (parentField param from ADListShell)
     const tableId = (data.sys_table_id ?? data.tableId) as string;
-    if (!tableId) throw new NotFoundException('sys_table_id is required');
+    if (!tableId) throw new NotFoundException(say('sys.sysTableIdRequired'));
     const parentTable = await this.findTableById(tableId);
     const dbTableName = physicalTableName(parentTable.table_name);
     const columnName = data.column_name as string;
@@ -354,7 +355,7 @@ export class SysService {
           `.execute(trx);
         }
       } catch (error: any) {
-        throw new ConflictException(error?.message ?? 'Could not add the column to the table');
+        throw new ConflictException(error?.message ?? say('sys.couldNotAddColumnTable'));
       }
 
       // Insert sys_column metadata
@@ -450,7 +451,7 @@ export class SysService {
     // default one.
     if (value === null || value === undefined || value === '') return null;
     if (typeof value !== 'string') {
-      throw new BadRequestException('icon must be a string, or null to clear it');
+      throw new BadRequestException(say('sys.iconMustStringNullClear'));
     }
 
     const icon = value.trim();
@@ -465,7 +466,7 @@ export class SysService {
        */
       if (icon.length > 64 || !/^[A-Za-z][A-Za-z0-9 _-]*$/.test(icon)) {
         throw new BadRequestException(
-          'icon must be a lucide icon name (letters, digits, spaces, - and _; 64 characters at most) or an uploaded image',
+          say('sys.iconMustLucideIconName'),
         );
       }
       return icon;
@@ -474,14 +475,14 @@ export class SysService {
     const match = /^data:([a-z+/-]+);base64,([A-Za-z0-9+/=]+)$/i.exec(icon);
     if (!match?.[1] || !match[2]) {
       throw new BadRequestException(
-        'an uploaded icon must be a base64 data URI, e.g. data:image/svg+xml;base64,...',
+        say('sys.uploadedIconMustBase64Data'),
       );
     }
 
     const [, mediaType, payload] = match;
     if (!SysService.ICON_MEDIA_TYPES.has(mediaType.toLowerCase())) {
       throw new BadRequestException(
-        `unsupported image type '${mediaType}'; use SVG, PNG, WEBP, GIF or JPEG`,
+        say('sys.unsupportedImageTypeUseSvg', { mediaType }),
       );
     }
 
@@ -493,7 +494,7 @@ export class SysService {
     const decoded = Math.floor((payload.length * 3) / 4) - padding;
     if (decoded > SysService.ICON_MAX_DECODED_BYTES) {
       throw new BadRequestException(
-        `the icon is ${Math.ceil(decoded / 1024)}KB; the limit is ${SysService.ICON_MAX_DECODED_BYTES / 1024}KB`,
+        say('sys.iconKbLimitKb', { size: Math.ceil(decoded / 1024), limit: SysService.ICON_MAX_DECODED_BYTES / 1024 }),
       );
     }
 
@@ -518,7 +519,7 @@ export class SysService {
     if ('table_name' in data && data.table_name !== table.table_name) {
       // Renaming the live bus_ table would desync it from the NestJS
       // controllers/services already generated against the old name.
-      throw new ConflictException('The database table name cannot be changed after creation');
+      throw new ConflictException(say('sys.databaseTableNameCannotChanged'));
     }
     /*
      * This method spreads the caller's body into the UPDATE, so a dedicated
@@ -588,7 +589,7 @@ export class SysService {
   async findColumnById(id: string) {
     const column = await this.db.kysely.selectFrom('sys_column').selectAll()
       .where('sys_column_id', '=', id).executeTakeFirst();
-    if (!column) throw new NotFoundException(`Column with ID ${id} not found`);
+    if (!column) throw new NotFoundException(say('sys.columnIdNotFound', { id }));
     return column;
   }
 
@@ -596,11 +597,11 @@ export class SysService {
     data = this.normalizeLogic(data);
     const existing = await this.findColumnById(id);
     if ('column_name' in data && data.column_name !== existing.column_name) {
-      throw new ConflictException('The database column name cannot be changed after creation');
+      throw new ConflictException(say('sys.databaseColumnNameCannotChanged'));
     }
     if ('sys_reference_id' in data && data.sys_reference_id !== existing.sys_reference_id) {
       throw new ConflictException(
-        'The column type cannot be changed after creation; delete and recreate the column instead'
+        say('sys.columnTypeCannotChangedAfter')
       );
     }
     const computed = await this.normalizeComputed(
@@ -651,7 +652,7 @@ export class SysService {
           }
         }
       } catch (error: any) {
-        throw new ConflictException(error?.message ?? 'Could not alter the column');
+        throw new ConflictException(error?.message ?? say('sys.couldNotAlterColumn'));
       }
 
       await trx.updateTable('sys_column')
@@ -668,7 +669,7 @@ export class SysService {
   async deleteColumn(id: string) {
     const column = await this.findColumnById(id);
     if ((column as any).entity_type === 'D') {
-      throw new BadRequestException('System-managed columns cannot be deleted.');
+      throw new BadRequestException(say('sys.systemManagedColumnsCannotDeleted'));
     }
     const parentTable = await this.findTableById(column.sys_table_id as string);
     const dbTableName = physicalTableName(parentTable.table_name);
@@ -763,7 +764,7 @@ export class SysService {
       .select(['sys_column.computed_kind', 'sys_column.computed_expression'])
       .where('sys_field_id', '=', id)
       .executeTakeFirst();
-    if (!field) throw new NotFoundException(`Field with ID ${id} not found`);
+    if (!field) throw new NotFoundException(say('sys.fieldIdNotFound', { id }));
     return field;
   }
 
@@ -859,8 +860,8 @@ export class SysService {
     if (existing && !!before !== !!kind) {
       throw new ConflictException(
         before
-          ? 'A computed column cannot become a stored one: it has no table column. Delete it and add a stored column instead.'
-          : 'A stored column cannot become a computed one: its data would be hidden. Add a new computed column instead.',
+          ? say('sys.computedColumnCannotBecomeStored')
+          : say('sys.storedColumnCannotBecomeComputed'),
       );
     }
     if (!kind) return null;
@@ -869,7 +870,7 @@ export class SysService {
     ).trim();
     const problem = computedExpressionError(kind, expression);
     if (problem) {
-      throw new BadRequestException({ message: 'Validation failed', errors: [`computed_expression: ${problem}`] });
+      throw new BadRequestException({ message: say('common.validationFailed'), errors: [`computed_expression: ${problem}`] });
     }
     const columns = (await this.db.kysely
       .selectFrom('sys_column')
@@ -881,13 +882,13 @@ export class SysService {
     if (kind === 'calculated') {
       const names = new Set(columns.map((c) => c.column_name));
       for (const variable of formulaVariables(expression)) {
-        if (!names.has(variable)) errors.push(`computed_expression: reads @${variable}@, which this table does not have.`);
+        if (!names.has(variable)) errors.push(say('sys.computedExpressionReadsWhichTable', { variable }));
       }
       const next = columns
         .filter((c) => c.column_name !== columnName)
         .concat([{ column_name: columnName, computed_kind: kind, computed_expression: expression }]);
       const { cycle } = computeOrder(next);
-      if (cycle) errors.push(`computed_expression: computed fields read each other in a circle: ${cycle.join(' → ')}.`);
+      if (cycle) errors.push(say('sys.computedExpressionComputedFieldsRead', { cycle: cycle.join(' → ') }));
     } else {
       // The checker's own judgement (EML180-EML185), asked of the dictionary: a
       // child linked to this table, an aggregate its column can take, a where
@@ -895,7 +896,7 @@ export class SysService {
       // that drew a number read from the wrong rows, or none, and said nothing.
       errors.push(...(await this.rollupErrors(tableId, expression)));
     }
-    if (errors.length) throw new BadRequestException({ message: 'Validation failed', errors });
+    if (errors.length) throw new BadRequestException({ message: say('common.validationFailed'), errors });
     return { computed_kind: kind, computed_expression: expression };
   }
 
@@ -910,7 +911,7 @@ export class SysService {
       const parsed = parseLogic(text);
       if (!parsed.ok) errors.push(`${key}: ${parsed.error}`);
     }
-    if (errors.length > 0) throw new BadRequestException({ message: 'Validation failed', errors });
+    if (errors.length > 0) throw new BadRequestException({ message: say('common.validationFailed'), errors });
     return out;
   }
 
@@ -919,7 +920,7 @@ export class SysService {
     data = this.normalizeLogic(data);
 
     if (version !== undefined && (field as any).version !== version) {
-      throw new ConflictException('Field was modified by another user');
+      throw new ConflictException(say('sys.fieldModifiedAnotherUser'));
     }
 
     // Whitelist only valid sys_field columns (strip joined columns from sys_column/sys_table)
@@ -1003,7 +1004,7 @@ export class SysService {
   async deleteField(id: string) {
     const field = await this.findFieldById(id);
     if ((field as any).entity_type === 'D') {
-      throw new BadRequestException('System-managed fields cannot be deleted.');
+      throw new BadRequestException(say('sys.systemManagedFieldsCannotDeleted'));
     }
     await (this.db.kysely.updateTable('sys_field' as any)
       .set({ is_active: false, updated_at: new Date().toISOString(), updated_by: 'system' } as any)
@@ -1067,7 +1068,7 @@ export class SysService {
   async findFieldGroupById(id: string) {
     const group = await this.db.kysely.selectFrom('sys_field_group').selectAll()
       .where('sys_field_group_id', '=', id).executeTakeFirst();
-    if (!group) throw new NotFoundException(`Field group with ID ${id} not found`);
+    if (!group) throw new NotFoundException(say('sys.fieldGroupIdNotFound', { id }));
     return group;
   }
 
@@ -1144,7 +1145,7 @@ export class SysService {
   async findReferenceById(id: number) {
     const ref = await this.db.kysely.selectFrom('sys_reference').selectAll()
       .where('sys_reference_id', '=', id).executeTakeFirst();
-    if (!ref) throw new NotFoundException(`Reference with ID ${id} not found`);
+    if (!ref) throw new NotFoundException(say('sys.referenceIdNotFound', { id }));
     return ref;
   }
 
@@ -1166,7 +1167,7 @@ export class SysService {
 
   async updateReference(id: number, data: Record<string, unknown>) {
     const ref = await this.findReferenceById(id);
-    if (!ref) throw new NotFoundException(`Reference with ID ${id} not found`);
+    if (!ref) throw new NotFoundException(say('sys.referenceIdNotFound', { id }));
     const { name, description, entity_type, is_active, validation_type, vformat } = data as { name?: string; description?: string; entity_type?: string; is_active?: boolean; validation_type?: string; vformat?: string };
     const updates: Record<string, unknown> = {};
     if (name !== undefined) updates['name'] = name;
@@ -1225,7 +1226,7 @@ export class SysService {
   async findWindowById(id: string) {
     const window = await this.db.kysely.selectFrom('sys_window' as any).selectAll()
       .where('sys_window_id' as any, '=', id).executeTakeFirst();
-    if (!window) throw new NotFoundException(`Window with ID ${id} not found`);
+    if (!window) throw new NotFoundException(say('sys.windowIdNotFound', { id }));
     return window;
   }
 
@@ -1268,7 +1269,7 @@ export class SysService {
       .executeTakeFirst();
     if (!tab) {
       throw new BadRequestException(
-        'This window holds no business records, so it cannot be shown in the phone app.',
+        say('sys.windowHoldsNoBusinessRecords'),
       );
     }
   }
@@ -1319,7 +1320,7 @@ export class SysService {
   async findTabById(id: string) {
     const tab = await this.db.kysely.selectFrom('sys_tab' as any).selectAll()
       .where('sys_tab_id' as any, '=', id).executeTakeFirst();
-    if (!tab) throw new NotFoundException(`Tab with ID ${id} not found`);
+    if (!tab) throw new NotFoundException(say('sys.tabIdNotFound', { id }));
     return tab;
   }
 
@@ -1608,9 +1609,9 @@ export class SysService {
     const email = input.email.trim().toLowerCase();
     const name = input.name.trim();
 
-    if (!email || !name) throw new ConflictException('A name and an email address are required');
+    if (!email || !name) throw new ConflictException(say('sys.nameEmailAddressRequired'));
     if ((input.password ?? '').length < 8) {
-      throw new ConflictException('The password must be at least 8 characters');
+      throw new ConflictException(say('sys.passwordMustLeast8Characters'));
     }
 
     const existing = await this.db.kysely
@@ -1618,7 +1619,7 @@ export class SysService {
       .select('sys_user_id')
       .where('email', '=', email)
       .executeTakeFirst();
-    if (existing) throw new ConflictException(`${email} already has an account`);
+    if (existing) throw new ConflictException(say('sys.alreadyHasAccount', { email }));
 
     // `auth` is the getter, not the instance — it throws if initAuth has not run.
     const { getAuth } = await import('../../lib/better-auth');
@@ -1626,7 +1627,7 @@ export class SysService {
       await getAuth().api.signUpEmail({ body: { email, password: input.password, name } });
     } catch (error: any) {
       // Better Auth refuses duplicates itself; anything else is worth showing.
-      throw new ConflictException(error?.message ?? 'Could not create the sign-in account');
+      throw new ConflictException(error?.message ?? say('sys.couldNotCreateSignAccount'));
     }
 
     const sysUserId = randomUUID();
@@ -1683,15 +1684,15 @@ export class SysService {
    */
   async createSysRole(input: { name: string; description?: string; isMasterRole?: boolean }) {
     const name = (input.name ?? '').trim();
-    if (!name) throw new ConflictException('A role needs a name');
-    if (name.length > 100) throw new ConflictException('A role name is at most 100 characters');
+    if (!name) throw new ConflictException(say('sys.roleNeedsName'));
+    if (name.length > 100) throw new ConflictException(say('sys.roleNameMost100Characters'));
 
     const existing = await this.db.kysely
       .selectFrom('sys_role')
       .select('sys_role_id')
       .where(sql`lower(name)`, '=', name.toLowerCase())
       .executeTakeFirst();
-    if (existing) throw new ConflictException(`A role named "${name}" already exists`);
+    if (existing) throw new ConflictException(say('sys.roleNamedAlreadyExists', { name }));
 
     const sysRoleId = randomUUID();
     const isMasterRole = input.isMasterRole === true;
@@ -1967,7 +1968,7 @@ export class SysService {
   private async keepAnAdministrator(id: string): Promise<void> {
     const admins = (await this.administrators().execute()).map((r) => r.sys_user_id);
     if (admins.includes(id) && admins.length === 1) {
-      throw new ConflictException('This is the last administrator; give another account the role first');
+      throw new ConflictException(say('sys.lastAdministratorGiveAnotherAccount'));
     }
   }
 
@@ -2001,17 +2002,17 @@ export class SysService {
       .select(['sys_user_id', 'name', 'email', 'is_active'])
       .where('sys_user_id', '=', id)
       .executeTakeFirst();
-    if (!current) throw new NotFoundException('No such user');
+    if (!current) throw new NotFoundException(say('sys.noSuchUser'));
 
     const changes: Record<string, any> = {};
     if (input.name !== undefined) {
       const name = input.name.trim();
-      if (!name) throw new BadRequestException('A name is required');
+      if (!name) throw new BadRequestException(say('sys.nameRequired'));
       changes.name = name;
     }
     if (input.email !== undefined) {
       const email = input.email.trim().toLowerCase();
-      if (!email) throw new BadRequestException('An email address is required');
+      if (!email) throw new BadRequestException(say('sys.emailAddressRequired'));
       if (email !== current.email) {
         const taken = await this.db.kysely
           .selectFrom('sys_user')
@@ -2019,12 +2020,12 @@ export class SysService {
           .where('email', '=', email)
           .where('sys_user_id', '!=', id)
           .executeTakeFirst();
-        if (taken) throw new ConflictException(`${email} already has an account`);
+        if (taken) throw new ConflictException(say('sys.alreadyHasAccount', { email }));
         changes.email = email;
       }
     }
     if (input.password !== undefined && input.password.length < 8) {
-      throw new BadRequestException('The password must be at least 8 characters');
+      throw new BadRequestException(say('sys.passwordMustLeast8Characters'));
     }
 
     let roleIds: string[] | undefined;
@@ -2040,7 +2041,7 @@ export class SysService {
             .execute()
         : [];
       const missing = wanted.filter((n) => !roles.some((r) => r.name.toLowerCase() === n.toLowerCase()));
-      if (missing.length) throw new BadRequestException(`No such role: ${missing.join(', ')}`);
+      if (missing.length) throw new BadRequestException(say('sys.noSuchRole', { missing: missing.join(', ') }));
       roleIds = roles.map((r) => r.sys_role_id);
       grantsAdmin = roles.some((r) => r.is_master_role || r.name.toLowerCase() === 'administrator');
     }
@@ -2050,8 +2051,8 @@ export class SysService {
     if ((deactivating || losingAdmin) && id === callerSysUserId) {
       throw new ConflictException(
         deactivating
-          ? 'You cannot deactivate your own account'
-          : 'You cannot remove the administrator role from your own account',
+          ? say('sys.cannotDeactivateOwnAccount')
+          : say('sys.cannotRemoveAdministratorRoleOwn'),
       );
     }
     if (deactivating || losingAdmin) await this.keepAnAdministrator(id);
@@ -2122,13 +2123,13 @@ export class SysService {
    * the caller's own account, and never the last administrator.
    */
   async deleteSysUser(id: string, callerSysUserId?: string) {
-    if (id === callerSysUserId) throw new ConflictException('You cannot delete your own account');
+    if (id === callerSysUserId) throw new ConflictException(say('sys.cannotDeleteOwnAccount'));
     const current = await this.db.kysely
       .selectFrom('sys_user')
       .select(['sys_user_id', 'email'])
       .where('sys_user_id', '=', id)
       .executeTakeFirst();
-    if (!current) throw new NotFoundException('No such user');
+    if (!current) throw new NotFoundException(say('sys.noSuchUser'));
 
     await this.keepAnAdministrator(id);
 
@@ -2158,15 +2159,15 @@ export class SysService {
       .select(['sys_role_id', 'name', 'description', 'is_master_role', 'is_active'])
       .where('sys_role_id', '=', id)
       .executeTakeFirst();
-    if (!role) throw new NotFoundException('No such role');
+    if (!role) throw new NotFoundException(say('sys.noSuchRole2'));
 
     const changes: Record<string, any> = { updated_at: new Date() };
     if (input.name !== undefined && input.name.trim() !== role.name) {
       const name = input.name.trim();
-      if (!name) throw new BadRequestException('A role needs a name');
-      if (name.length > 100) throw new BadRequestException('A role name is at most 100 characters');
+      if (!name) throw new BadRequestException(say('sys.roleNeedsName'));
+      if (name.length > 100) throw new BadRequestException(say('sys.roleNameMost100Characters'));
       if (SysService.BUILT_IN_ROLES.has(role.name.toLowerCase())) {
-        throw new ConflictException(`"${role.name}" is built in and keeps its name`);
+        throw new ConflictException(say('sys.builtKeepsName', { name: role.name }));
       }
       const fold = (s: string) => s.trim().toLowerCase().replace(/[\s\-_]+/g, '');
       const ruleNames = await this.db.kysely
@@ -2177,7 +2178,7 @@ export class SysService {
         .catch(() => [] as any[]);
       if ((ruleNames as any[]).some((r) => fold(r.role_name) === fold(role.name))) {
         throw new ConflictException(
-          `"${role.name}" is named by the model's access rules, so renaming it would take its access away. Change the model instead.`,
+          say('sys.namedModelsAccessRulesSo', { name: role.name }),
         );
       }
       const taken = await this.db.kysely
@@ -2186,13 +2187,13 @@ export class SysService {
         .where(sql`lower(name)`, '=', name.toLowerCase())
         .where('sys_role_id', '!=', id)
         .executeTakeFirst();
-      if (taken) throw new ConflictException(`A role named "${name}" already exists`);
+      if (taken) throw new ConflictException(say('sys.roleNamedAlreadyExists', { name }));
       changes.name = name;
     }
     if (input.description !== undefined) changes.description = input.description.trim() || null;
     if (input.isMasterRole !== undefined) {
       if (role.name.toLowerCase() === 'administrator' && input.isMasterRole === false) {
-        throw new ConflictException('Administrator stays a master role');
+        throw new ConflictException(say('sys.administratorStaysMasterRole'));
       }
       changes.is_master_role = input.isMasterRole;
       changes.user_level = input.isMasterRole ? 'S' : 'C';
@@ -2218,9 +2219,9 @@ export class SysService {
       .select(['sys_role_id', 'name', 'role_key'])
       .where('sys_role_id', '=', id)
       .executeTakeFirst();
-    if (!role) throw new NotFoundException('No such role');
+    if (!role) throw new NotFoundException(say('sys.noSuchRole2'));
     if (SysService.BUILT_IN_ROLES.has(role.name.toLowerCase())) {
-      throw new ConflictException(`"${role.name}" is built in and cannot be deleted`);
+      throw new ConflictException(say('sys.builtCannotDeleted', { name: role.name }));
     }
 
     const held = await this.db.kysely
@@ -2231,9 +2232,7 @@ export class SysService {
       .executeTakeFirst();
     const holders = Number(held?.n ?? 0);
     if (holders > 0) {
-      throw new ConflictException(
-        `${holders} ${holders === 1 ? 'account holds' : 'accounts hold'} "${role.name}"; give them another role first`,
-      );
+      throw new ConflictException(say('sys.roleStillHeld', { name: role.name, count: holders }));
     }
 
     await this.db.kysely.transaction().execute(async (trx) => {
@@ -2277,7 +2276,7 @@ export class SysService {
   async findElementById(id: string) {
     const el = await (this.db.kysely as any).selectFrom('sys_element').selectAll()
       .where('sys_element_id', '=', id).executeTakeFirst();
-    if (!el) throw new NotFoundException(`Element with ID ${id} not found`);
+    if (!el) throw new NotFoundException(say('sys.elementIdNotFound', { id }));
     return el;
   }
 
@@ -2295,7 +2294,7 @@ export class SysService {
       .where('sys_element_id', '=', id)
       .returningAll()
       .executeTakeFirst();
-    if (!row) throw new NotFoundException(`Element with ID ${id} not found`);
+    if (!row) throw new NotFoundException(say('sys.elementIdNotFound', { id }));
     return row;
   }
 

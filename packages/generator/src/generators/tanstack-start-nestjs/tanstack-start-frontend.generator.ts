@@ -572,7 +572,12 @@ export class TanStackStartFrontendGenerator extends BaseGenerator {
       "src/lib/labels.tsx",
       "src/lib/localize-dashboard.ts",
       "src/lib/translations.tsx",
+      "src/lib/translate.ts",
+      "src/i18n/ui.en.json",
+      "src/components/layout/language-picker.tsx",
     ];
+    await fs.mkdir(path.join(outputDir, "src/i18n"), { recursive: true });
+    await fs.mkdir(path.join(outputDir, "src/components/layout"), { recursive: true });
 
     for (const file of i18nFiles) {
       try {
@@ -1194,6 +1199,14 @@ export class TanStackStartFrontendGenerator extends BaseGenerator {
       await fs.writeFile(path.join(adminDir, "rules.tsx"), rulesContent);
     } catch (_e) {
       console.warn("Admin rules page template not found");
+    }
+
+    // Every text of the application beside its translation
+    try {
+      const translationsContent = await this.component("src/routes/admin/translations.tsx");
+      await fs.writeFile(path.join(adminDir, "translations.tsx"), translationsContent);
+    } catch (_e) {
+      console.warn("Admin translations page template not found");
     }
 
     // Entity categories - the grouping the dashboard renders by

@@ -1,3 +1,4 @@
+import { say } from "../../common/say";
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from "@nestjs/common";
 import { type Kysely, sql } from "kysely";
 import { InjectDatabase } from "../../database/database.service.decorator";
@@ -79,7 +80,7 @@ const OPERATION = /^(CREATE|UPDATE|DELETE|ALL|ENTER:[A-Z0-9_]+|TRANSITION:[A-Z0-
 export function assertOperation(entityName: string, operation: string): void {
   if (!OPERATION.test(operation)) {
     throw new BadRequestException(
-      `"${operation}" is not an operation. Use CREATE, UPDATE, DELETE, ALL, ENTER:<STATE> or TRANSITION:<EVENT>.`,
+      say("workflowDefinitions.notOperationUseCreateUpdate", { operation }),
     );
   }
   const [kind, wanted] = operation.split(":");
@@ -87,7 +88,7 @@ export function assertOperation(entityName: string, operation: string): void {
   const lifecycle = lifecycleOf(lifecycleTableFor(entityName));
   if (!lifecycle?.hasMachine) {
     throw new BadRequestException(
-      `${entityName} has no status flow, so ${operation} can never run. Draw one, or use UPDATE.`,
+      say("workflowDefinitions.hasNoStatusFlowSo", { entityName, operation }),
     );
   }
   const drawn =
@@ -97,7 +98,7 @@ export function assertOperation(entityName: string, operation: string): void {
   if (!drawn) {
     const names = lifecycle.edges.map((edge) => (kind === "ENTER" ? edge.to : edge.event));
     throw new BadRequestException(
-      `${entityName}'s status flow does not draw "${wanted.toLowerCase()}". It draws: ${[...new Set(names)].join(", ")}.`,
+      say("workflowDefinitions.sStatusFlowDoesNot", { entityName, wanted: wanted.toLowerCase(), states: [...new Set(names)].join(", ") }),
     );
   }
 }
@@ -179,7 +180,7 @@ export class WorkflowDefinitionsService {
       .selectAll()
       .where("id", "=", id)
       .executeTakeFirst();
-    if (!def) throw new NotFoundException(`Workflow definition ${id} not found`);
+    if (!def) throw new NotFoundException(say("workflowDefinitions.workflowDefinitionNotFound", { id }));
     return def;
   }
 
@@ -216,13 +217,13 @@ export class WorkflowDefinitionsService {
 
     if (kind === "state") return this.createFlow(dto, userId);
     if (kind === "automation") {
-      if (!dto.mermaid?.trim()) throw new BadRequestException("mermaid is required");
+      if (!dto.mermaid?.trim()) throw new BadRequestException(say("workflowDefinitions.mermaidIsRequired"));
       if (!/^\s*(flowchart|graph)\b/m.test(dto.mermaid)) {
-        throw new BadRequestException("An automation must be a mermaid flowchart");
+        throw new BadRequestException(say("workflowDefinitions.automationMustMermaidFlowchart"));
       }
     } else {
-      if (!dto.bpmnXml?.trim()) throw new BadRequestException("bpmnXml is required");
-      if (!dto.bpmnXml.includes("<bpmn:")) throw new BadRequestException("Invalid BPMN XML");
+      if (!dto.bpmnXml?.trim()) throw new BadRequestException(say("workflowDefinitions.bpmnxmlIsRequired"));
+      if (!dto.bpmnXml.includes("<bpmn:")) throw new BadRequestException(say("workflowDefinitions.invalidBpmnXml"));
     }
 
     assertOperation(dto.entityName, dto.operation ?? "ALL");
@@ -267,8 +268,7 @@ export class WorkflowDefinitionsService {
       const attempted = MODEL_OWNED_FIELDS.filter((field) => dto[field] !== undefined);
       if (attempted.length > 0) {
         throw new BadRequestException(
-          `"${(existing as any).name}" is declared in the model — edit the %%workflow section and regenerate. ` +
-            `Rejected: ${attempted.join(", ")}.`,
+          say("workflowDefinitions.declaredModelEditWorkflowSection", { name: (existing as any).name, attempted: attempted.join(", ") }),
         );
       }
     }
@@ -286,7 +286,7 @@ export class WorkflowDefinitionsService {
     // automation was created with, which for a new one is none at all.
     if (dto.mermaid !== undefined) {
       if (!/^\s*(flowchart|graph)\b/m.test(dto.mermaid)) {
-        throw new BadRequestException("An automation must be a mermaid flowchart");
+        throw new BadRequestException(say("workflowDefinitions.automationMustMermaidFlowchart"));
       }
       updates.mermaid_code = dto.mermaid;
       // Recompiled with it, or a saved edit would keep running the steps it was
@@ -317,8 +317,7 @@ export class WorkflowDefinitionsService {
     if ((existing as any).kind === "state") return this.removeFlow(existing as any);
     if ((existing as any).source === "model") {
       throw new BadRequestException(
-        `"${(existing as any).name}" is declared in the model — remove the %%workflow section and regenerate. ` +
-          "Deactivate it instead if you need it off now.",
+        say("workflowDefinitions.declaredModelRemoveWorkflowSection", { name: (existing as any).name }),
       );
     }
     await this.db.deleteFrom("sys_workflow_definitions").where("id", "=", id).execute();
@@ -336,7 +335,7 @@ export class WorkflowDefinitionsService {
 
   /** The diagram compiled for its table, or a 400 saying why it cannot be a flow. */
   private compileFlow(table: string, mermaid: string | undefined): Lifecycle {
-    if (!mermaid?.trim()) throw new BadRequestException("mermaid is required");
+    if (!mermaid?.trim()) throw new BadRequestException(say("workflowDefinitions.mermaidIsRequired"));
     const { lifecycle, problems } = lifecycleFromDiagram(table, mermaid);
     if (!lifecycle) throw new BadRequestException(problems.join(" "));
     return lifecycle;
@@ -351,7 +350,7 @@ export class WorkflowDefinitionsService {
       .where("kind", "=", "state")
       .where("entity_name", "in", [table, dto.entityName])
       .executeTakeFirst();
-    if (taken) throw new BadRequestException(`${dto.entityName} already has a status flow — edit that one.`);
+    if (taken) throw new BadRequestException(say("workflowDefinitions.alreadyHasStatusFlowEdit", { entityName: dto.entityName }));
 
     const created = await this.db.transaction().execute(async (trx) => {
       await this.moveTo(trx, table, next, dto.stateMappings);
@@ -410,7 +409,7 @@ export class WorkflowDefinitionsService {
   async getFlowGrants(id: string) {
     const existing = await this.findOne(id);
     if ((existing as any).kind !== "state") {
-      throw new BadRequestException("Transition grants are only for state flows");
+      throw new BadRequestException(say("workflowDefinitions.transitionGrantsOnlyStateFlows"));
     }
     const table = lifecycleTableFor((existing as any).entity_name);
     const grants = await this.db
@@ -430,7 +429,7 @@ export class WorkflowDefinitionsService {
   ) {
     const existing = await this.findOne(id);
     if ((existing as any).kind !== "state") {
-      throw new BadRequestException("Transition grants are only for state flows");
+      throw new BadRequestException(say("workflowDefinitions.transitionGrantsOnlyStateFlows"));
     }
     const table = lifecycleTableFor((existing as any).entity_name);
 
@@ -526,8 +525,7 @@ export class WorkflowDefinitionsService {
             const listed = inUse.map((row) => `"${row.state}" (${row.n})`).join(", ");
             throw new ConflictException({
               message:
-                `Records are still in ${listed}, which this flow no longer has. ` +
-                "Move them to a state the flow keeps, then save it again.",
+                say("workflowDefinitions.recordsStillWhichFlowNo", { listed }),
               error: "Conflict",
               details: {
                 code: "LIFECYCLE_STATES_IN_USE",
@@ -540,7 +538,7 @@ export class WorkflowDefinitionsService {
           const badTargets = [...mappingMap.values()].filter((to) => !next.values.includes(to));
           if (badTargets.length > 0) {
             throw new BadRequestException(
-              `Mapping targets ${badTargets.map((s) => `"${s}"`).join(", ")} are not in the new flow.`,
+              say("workflowDefinitions.mappingTargetsNotNewFlow", { badTargets: badTargets.map((s) => `"${s}"`).join(", ") }),
             );
           }
           for (const row of inUse) {

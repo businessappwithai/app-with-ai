@@ -1,3 +1,4 @@
+import { say } from "../../common/say";
 import { ForbiddenException, Inject, Injectable, } from "@nestjs/common";
 import type { Kysely } from "kysely";
 import { KYSELY_CONNECTION } from "../../database/database.constants";
@@ -61,8 +62,7 @@ export class RecordHistoryService {
     if (allowedRoles.some((role) => heldFolded.has(role.toLowerCase()))) return;
 
     throw new ForbiddenException(
-      `Access denied. "${operation}" on "${tableName}" requires one of: ` +
-        `${allowedRoles.join(", ")}. Your roles: ${held.join(", ") || "none"}.`,
+      say("audit.accessDeniedRequiresOneRoles", { operation, tableName, allowedRoles: allowedRoles.join(", "), held: held.join(", ") || "none" }),
     );
   }
 

@@ -16,6 +16,7 @@ import { asDecisionTable } from "@/editors/lib/automation/rule-content";
 import { simulateRule as dryRun } from "@/lib/logic-host";
 import { sampleRecord } from "@/editors/lib/eml/rule-templates";
 import { RULE_MODEL } from "@/lib/rule-model";
+import { t } from "@/lib/translate";
 
 const GoRulesEditorPanel = lazy(() =>
   import("@/editors/components/eml/GoRulesEditorPanel").then((m) => ({ default: m.GoRulesEditorPanel }))
@@ -88,12 +89,12 @@ export function RuleGraphEditor({
   if (!entityName) {
     return (
       <p className="px-6 py-8 text-sm text-muted-foreground">
-        Choose the record type first: the editor offers only its fields.
+        {t("ruleGraphEditor.chooseRecordTypeFirstEditor")}
       </p>
     );
   }
   if (!mounted) {
-    return <div className="py-8 text-center text-sm text-muted-foreground">Loading editor…</div>;
+    return <div className="py-8 text-center text-sm text-muted-foreground">{t("ruleGraphEditor.loadingEditor")}</div>;
   }
 
   return (

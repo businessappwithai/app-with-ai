@@ -6,6 +6,7 @@ import { EntityIconField } from "@/components/admin/entity-icon-field";
 import { TABLE_LEVEL } from "@/components/admin/ad-window-configs";
 import { Button } from "@/components/ui/button";
 import { apiClient } from "@/lib/api-client";
+import { t } from "@/lib/translate";
 
 export const Route = createFileRoute("/admin/table/$tableId/")({
   component: TableDetailPage,
@@ -35,12 +36,12 @@ function SetupDictionaryButton({ tableId }: { tableId: string }) {
       const count = result.created.length;
       setMessage(
         count === 0
-          ? "Already configured — nothing to create."
-          : `Created ${count} record(s): ${result.created.join(", ")}`
+          ? t("tableSetup.alreadyConfiguredNothingCreate")
+          : t("tableSetup.createdRecordS", { count, created: result.created.join(", ") })
       );
       setStatus("done");
     } catch (err: any) {
-      setMessage(err?.message || "Failed to setup dictionary.");
+      setMessage(err?.message || t("tableSetup.failedSetupDictionary"));
       setStatus("error");
     }
   };
@@ -56,7 +57,7 @@ function SetupDictionaryButton({ tableId }: { tableId: string }) {
         disabled={status === "loading"}
         className="border-amber-400 text-amber-800 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-900/40"
       >
-        {status === "loading" ? "Setting up…" : "⚙ Setup Dictionary (Window / Tab / Fields)"}
+        {status === "loading" ? t("tableSetup.settingUp") : t("tableSetup.setupDictionaryWindowTabFields")}
       </Button>
       {status !== "idle" && (
         <span
@@ -67,8 +68,7 @@ function SetupDictionaryButton({ tableId }: { tableId: string }) {
       )}
       {status === "idle" && (
         <span className="text-xs text-amber-700 dark:text-amber-300">
-          Auto-creates sys_window, sys_tab, and sys_field records so this entity appears in the
-          application.
+          {t("tableSetup.autoCreatesSysWindowSys")}
         </span>
       )}
     </div>

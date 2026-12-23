@@ -23,6 +23,7 @@
  *    application with it without a reload.
  */
 
+import { t } from "@/lib/translate";
 import { Monitor, Moon, Sun } from "lucide-react";
 import {
   createContext,
@@ -47,9 +48,9 @@ export type ResolvedTheme = "light" | "dark";
 export const THEME_STORAGE_KEY = "appwithai.theme";
 
 export const THEMES: { value: Theme; label: string; icon: typeof Sun }[] = [
-  { value: "light", label: "Light", icon: Sun },
-  { value: "dark", label: "Dark", icon: Moon },
-  { value: "system", label: "System", icon: Monitor },
+  { value: "light", get label() { return t("theme.light"); }, icon: Sun },
+  { value: "dark", get label() { return t("theme.dark"); }, icon: Moon },
+  { value: "system", get label() { return t("theme.system"); }, icon: Monitor },
 ];
 
 function isTheme(value: unknown): value is Theme {

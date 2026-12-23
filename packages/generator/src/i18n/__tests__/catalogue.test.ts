@@ -8,6 +8,8 @@ import {
   parseCatalogue,
   serializeCatalogue,
   stateLabel,
+  mergeMessages,
+  neededKeys,
 } from "../catalogue";
 
 function dictionary(): DictionaryRows {
@@ -140,5 +142,33 @@ describe("bringing the default file into step", () => {
       edited: { name: "Mine" },
       untouched: { name: "Due" },
     });
+  });
+});
+
+describe("files of messages", () => {
+  it("a regeneration keeps a corrected text, takes a new one, and drops one that is gone", () => {
+    expect(
+      mergeMessages(
+        { save: "Save", gone: "Gone", back: "Back" },
+        { save: "Keep", gone: "Gone", back: "Back", own_few: "x" },
+        { save: "Store", back: "Go back", more: "More" }
+      )
+    ).toEqual({ own_few: "x", save: "Keep", back: "Go back", more: "More" });
+  });
+
+  it("asks a language for the forms it has, from English's own two", () => {
+    const source = {
+      rows_one: "{count} row",
+      rows_other: "{count} rows",
+      name_other: "Other name",
+    };
+    expect([...neededKeys(source, ["one", "few", "many", "other"])]).toEqual([
+      ["rows_one", "{count} row"],
+      ["rows_few", "{count} rows"],
+      ["rows_many", "{count} rows"],
+      ["rows_other", "{count} rows"],
+      ["name_other", "Other name"],
+    ]);
+    expect([...neededKeys(source, ["other"]).keys()]).toEqual(["rows_other", "name_other"]);
   });
 });

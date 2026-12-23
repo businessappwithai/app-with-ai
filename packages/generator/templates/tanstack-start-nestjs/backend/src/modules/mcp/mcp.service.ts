@@ -34,6 +34,7 @@
  * Validation failures return MRTR `input_required` with a signed requestState.
  */
 
+import { labelOf, say } from "../../common/say";
 import { HttpException, Inject, Injectable } from "@nestjs/common";
 import { Kysely } from "kysely";
 import { KYSELY_CONNECTION } from "../../database/database.constants";
@@ -179,10 +180,12 @@ export class McpService {
   }
 
   /** The business tables, as the dictionary declares them and active. */
-  private async businessTables(): Promise<Array<{ table_name: string; name: string | null; description: string | null }>> {
+  private async businessTables(): Promise<
+    Array<{ table_name: string; name: string | null; i18n_key: string | null; description: string | null }>
+  > {
     return (await this.kysely
       .selectFrom("sys_table")
-      .select(["table_name", "name", "description"])
+      .select(["table_name", "name", "i18n_key", "description"])
       .where("is_active", "=", true)
       .where("table_name", "like", "bus_%")
       .orderBy("name")
@@ -210,21 +213,21 @@ export class McpService {
       } catch {
         continue;
       }
-      const label = table.name || entity;
+      const label = labelOf(table, entity);
       const about = table.description || label;
 
       tools.push({
         name: `read_${entity}`,
-        title: `Read a ${label}`,
+        title: say("mcp.read", { label }),
         description: `Read one ${label} record by its id. The answer carries its version, which an update or a move names.`,
         inputSchema: { type: "object", required: ["id"], properties: { id: RECORD_ID }, additionalProperties: false },
-        annotations: annotations("read", `Read a ${label}`),
+        annotations: annotations("read", say("mcp.read", { label })),
         _meta: { effect: "read" },
       });
 
       tools.push({
         name: `list_${entity}`,
-        title: `List ${label} records`,
+        title: say("mcp.list", { label }),
         description:
           `List ${label} records, one page at a time — ${about}. \`search\` matches the text columns ` +
           `the list shows; \`awaiting: "me"\` keeps the records waiting for you to act on.`,
@@ -245,21 +248,21 @@ export class McpService {
           },
           additionalProperties: false,
         },
-        annotations: annotations("read", `List ${label} records`),
+        annotations: annotations("read", say("mcp.list", { label })),
         _meta: { effect: "read" },
       });
 
       if (allowed.has("create")) {
         tools.push({
           name: `create_${entity}`,
-          title: `Create a ${label}`,
+          title: say("mcp.create", { label }),
           description: `Create a new ${label} record.`,
           inputSchema: metadataToJsonSchema(entity, metadata.columns, {
             basePath: "/api/bus",
             windowHelp: about,
             mode: "create",
           }) as unknown as Record<string, unknown>,
-          annotations: annotations("write", `Create a ${label}`),
+          annotations: annotations("write", say("mcp.create", { label })),
           _meta: { effect: "write" },
         });
       }
@@ -267,7 +270,7 @@ export class McpService {
       if (allowed.has("update")) {
         tools.push({
           name: `update_${entity}`,
-          title: `Update a ${label}`,
+          title: say("mcp.update", { label }),
           description:
             `Change some fields of one ${label} record, naming the version you read it at. ` +
             `Its status changes only by transition_${entity}.`,
@@ -284,7 +287,7 @@ export class McpService {
               version: VERSION,
             },
           },
-          annotations: annotations("write", `Update a ${label}`),
+          annotations: annotations("write", say("mcp.update", { label })),
           _meta: { effect: "write" },
         });
       }
@@ -292,10 +295,10 @@ export class McpService {
       if (allowed.has("delete")) {
         tools.push({
           name: `delete_${entity}`,
-          title: `Delete a ${label}`,
+          title: say("mcp.delete", { label }),
           description: `Delete one ${label} record by its id.`,
           inputSchema: { type: "object", required: ["id"], properties: { id: RECORD_ID }, additionalProperties: false },
-          annotations: annotations("destructive", `Delete a ${label}`),
+          annotations: annotations("destructive", say("mcp.delete", { label })),
           _meta: { effect: "destructive" },
         });
       }
@@ -303,15 +306,15 @@ export class McpService {
       if (metadata.table.lifecycle) {
         tools.push({
           name: `actions_${entity}`,
-          title: `A ${label}'s action buttons`,
+          title: say("mcp.actions", { label }),
           description: `The moves (action buttons) you may press on one ${label} record now, with the status each leads to.`,
           inputSchema: { type: "object", required: ["id"], properties: { id: RECORD_ID }, additionalProperties: false },
-          annotations: annotations("read", `A ${label}'s action buttons`),
+          annotations: annotations("read", say("mcp.actions", { label })),
           _meta: { effect: "read" },
         });
         tools.push({
           name: `transition_${entity}`,
-          title: `Press a ${label} action button`,
+          title: say("mcp.press", { label }),
           description:
             `Press one of a ${label} record's action buttons (an event from actions_${entity}), ` +
             `naming the version you read it at.`,
@@ -325,7 +328,7 @@ export class McpService {
               data: { type: "object", title: "Fields to save first, in the current status" },
             },
           },
-          annotations: annotations("write", `Press a ${label} action button`),
+          annotations: annotations("write", say("mcp.press", { label })),
           _meta: { effect: "write" },
         });
       }
@@ -339,34 +342,34 @@ export class McpService {
     return [
       {
         name: "session_me",
-        title: "Who I am",
+        title: say("mcp.me"),
         description: "The signed-in person: e-mail, name, the role names they hold, and whether a role is the administrator's.",
         inputSchema: none,
-        annotations: annotations("read", "Who I am"),
+        annotations: annotations("read", say("mcp.me")),
         _meta: { effect: "read" },
       },
       {
         name: "catalog_entities",
-        title: "The record types I can read",
+        title: say("mcp.entities"),
         description: "Every business record type you may read: its table (use it in the entity tools without the bus_ prefix), its label and what it is for.",
         inputSchema: none,
-        annotations: annotations("read", "The record types I can read"),
+        annotations: annotations("read", say("mcp.entities")),
         _meta: { effect: "read" },
       },
       {
         name: "catalog_admin_pages",
-        title: "The administration pages I can open",
+        title: say("mcp.adminPages"),
         description: "The administration windows your roles open, with their names and routes.",
         inputSchema: none,
-        annotations: annotations("read", "The administration pages I can open"),
+        annotations: annotations("read", say("mcp.adminPages")),
         _meta: { effect: "read" },
       },
       {
         name: "app_info",
-        title: "This application",
+        title: say("mcp.appInfo"),
         description: "The application's name and description, and the administrator's chat switches.",
         inputSchema: none,
-        annotations: annotations("read", "This application"),
+        annotations: annotations("read", say("mcp.appInfo")),
         _meta: { effect: "read" },
       },
     ];
@@ -562,7 +565,7 @@ export class McpService {
       entities.push({
         table,
         entity: table.replace(/^bus_/, ""),
-        label: String(row.name ?? table),
+        label: labelOf(row, table),
         description: String(row.description ?? ""),
       });
     }
@@ -574,7 +577,7 @@ export class McpService {
     const permissions = await this.me.permissions(caller.user ?? {}, capabilities);
     const pages = permissions.windows
       .filter((w) => w.category === "admin" && typeof w.route === "string" && w.route.startsWith("/"))
-      .map((w) => ({ label: w.name, route: w.route }));
+      .map((w) => ({ label: labelOf(w), route: w.route }));
     return complete(`${pages.length} administration pages.`, { pages });
   }
 

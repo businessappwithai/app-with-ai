@@ -17,6 +17,7 @@ import {
   useUpdateFieldGroup,
 } from "@/hooks/use-entities";
 import { cn } from "@/lib/utils";
+import { t } from "@/lib/translate";
 
 interface FieldGroupManagerProps {
   entityName: string;
@@ -29,10 +30,10 @@ interface ColumnLayoutOption {
 }
 
 const COLUMN_LAYOUTS: ColumnLayoutOption[] = [
-  { value: 1, label: "1 Column", icon: "▯" },
-  { value: 2, label: "2 Columns", icon: "▯▯" },
-  { value: 3, label: "3 Columns", icon: "▯▯▯" },
-  { value: 4, label: "4 Columns", icon: "▯▯▯▯" },
+  { value: 1, get label() { return t("common.columns", { count: 1 }); }, icon: "▯" },
+  { value: 2, get label() { return t("common.columns", { count: 2 }); }, icon: "▯▯" },
+  { value: 3, get label() { return t("common.columns", { count: 3 }); }, icon: "▯▯▯" },
+  { value: 4, get label() { return t("common.columns", { count: 4 }); }, icon: "▯▯▯▯" },
 ];
 
 export function FieldGroupManager({ entityName }: FieldGroupManagerProps) {
@@ -91,7 +92,7 @@ export function FieldGroupManager({ entityName }: FieldGroupManagerProps) {
   if (isLoading) {
     return (
       <div className="flex items-center justify-center p-8">
-        <div className="text-sm text-muted-foreground">Loading field groups...</div>
+        <div className="text-sm text-muted-foreground">{t("fieldGroupManager.loadingFieldGroups")}</div>
       </div>
     );
   }
@@ -101,9 +102,9 @@ export function FieldGroupManager({ entityName }: FieldGroupManagerProps) {
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h3 className="text-lg font-semibold">Field Groups</h3>
+          <h3 className="text-lg font-semibold">{t("fieldGroupManager.fieldGroups")}</h3>
           <p className="text-sm text-muted-foreground">
-            Organize fields into sections with multi-column layouts
+            {t("fieldGroupManager.organizeFieldsIntoSectionsMulti")}
           </p>
         </div>
         <button
@@ -114,14 +115,14 @@ export function FieldGroupManager({ entityName }: FieldGroupManagerProps) {
           className="flex items-center gap-2 px-4 py-2 bg-primary text-primary-foreground rounded-md hover:bg-primary/90 transition-colors"
         >
           <Plus className="h-4 w-4" />
-          Add Group
+          {t("common.addGroup")}
         </button>
       </div>
 
       {/* New Group Form */}
       {newGroupMode && (
         <div className="border rounded-lg p-6 bg-card">
-          <h4 className="text-md font-medium mb-4">Create New Field Group</h4>
+          <h4 className="text-md font-medium mb-4">{t("fieldGroupManager.createNewFieldGroup")}</h4>
           <GroupForm
             formData={formData}
             setFormData={setFormData}
@@ -142,9 +143,9 @@ export function FieldGroupManager({ entityName }: FieldGroupManagerProps) {
       <div className="space-y-4">
         {!groups || groups.length === 0 ? (
           <div className="text-center p-8 border rounded-lg border-dashed">
-            <p className="text-muted-foreground">No field groups defined yet.</p>
+            <p className="text-muted-foreground">{t("fieldGroupManager.noFieldGroupsDefinedYet")}</p>
             <p className="text-sm text-muted-foreground mt-2">
-              Click "Add Group" to create your first group.
+              {t("fieldGroupManager.clickAddGroupCreateFirst")}
             </p>
           </div>
         ) : (
@@ -170,7 +171,7 @@ export function FieldGroupManager({ entityName }: FieldGroupManagerProps) {
               onDelete={() => {
                 if (
                   confirm(
-                    `Are you sure you want to delete "${group.name}"? Fields in this group will become ungrouped.`
+                    t("fieldGroupManager.sureWantDeleteFieldsGroup", { name: group.name })
                   )
                 ) {
                   deleteMutation.mutate(group.sys_field_group_id);
@@ -204,23 +205,23 @@ function GroupForm({ formData, setFormData, onCancel, onSave, isSaving = false }
     <div className="space-y-4">
       {/* Group Name */}
       <div>
-        <label className="block text-sm font-medium mb-1">Group Name *</label>
+        <label className="block text-sm font-medium mb-1">{t("fieldGroupManager.groupName")}</label>
         <input
           type="text"
           value={formData.name}
           onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-          placeholder="e.g., Personal Information"
+          placeholder={t("fieldGroupManager.eGPersonalInformation")}
           className="w-full px-3 py-2 border rounded-md bg-background focus:outline-none focus:ring-2 focus:ring-primary"
         />
       </div>
 
       {/* Description */}
       <div>
-        <label className="block text-sm font-medium mb-1">Description</label>
+        <label className="block text-sm font-medium mb-1">{t("common.description")}</label>
         <textarea
           value={formData.description}
           onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-          placeholder="Optional description of this group"
+          placeholder={t("fieldGroupManager.optionalDescriptionGroup")}
           rows={2}
           className="w-full px-3 py-2 border rounded-md bg-background focus:outline-none focus:ring-2 focus:ring-primary resize-none"
         />
@@ -228,7 +229,7 @@ function GroupForm({ formData, setFormData, onCancel, onSave, isSaving = false }
 
       {/* Column Layout */}
       <div>
-        <label className="block text-sm font-medium mb-2">Column Layout</label>
+        <label className="block text-sm font-medium mb-2">{t("fieldGroupManager.columnLayout")}</label>
         <div className="flex gap-3">
           {COLUMN_LAYOUTS.map((layout) => (
             <button
@@ -264,7 +265,7 @@ function GroupForm({ formData, setFormData, onCancel, onSave, isSaving = false }
           disabled={isSaving}
           className="px-4 py-2 border rounded-md hover:bg-accent transition-colors disabled:opacity-50"
         >
-          Cancel
+          {t("common.cancel")}
         </button>
         <button
           type="button"
@@ -277,7 +278,7 @@ function GroupForm({ formData, setFormData, onCancel, onSave, isSaving = false }
           )}
         >
           {isSaving && <Loader2 className="h-4 w-4 animate-spin" />}
-          Save Group
+          {t("fieldGroupManager.saveGroup")}
         </button>
       </div>
     </div>
@@ -320,7 +321,7 @@ function GroupCard({
     >
       {isEditing ? (
         <div className="p-6">
-          <h4 className="text-md font-medium mb-4">Edit Group</h4>
+          <h4 className="text-md font-medium mb-4">{t("fieldGroupManager.editGroup")}</h4>
           <GroupForm
             formData={formData}
             setFormData={setFormData}
@@ -343,7 +344,7 @@ function GroupCard({
                 <div className="flex items-center gap-3 mb-2">
                   <h4 className="text-md font-semibold">{group.name}</h4>
                   <span className="text-xs px-2 py-1 bg-primary/10 text-primary rounded-full">
-                    {group.columns} column{group.columns > 1 ? "s" : ""}
+                    {t("common.columns", { count: group.columns })}
                   </span>
                 </div>
 
@@ -355,7 +356,7 @@ function GroupCard({
                 <div className="flex items-center gap-2 text-xs text-muted-foreground">
                   <LayoutGrid className="h-3 w-3" />
                   <span>
-                    Layout: <span className="font-medium capitalize">{group.layout_type}</span>
+                    {t("fieldGroupManager.layout")} <span className="font-medium capitalize">{group.layout_type}</span>
                   </span>
                 </div>
               </div>
@@ -367,7 +368,7 @@ function GroupCard({
                 onClick={onEdit}
                 disabled={isSaving || isDeleting}
                 className="p-2 hover:bg-accent rounded-md transition-colors disabled:opacity-50"
-                title="Edit group"
+                title={t("common.editGroup")}
               >
                 <Pencil className="h-4 w-4" />
               </button>
@@ -375,7 +376,7 @@ function GroupCard({
                 onClick={onDelete}
                 disabled={isDeleting}
                 className="p-2 hover:bg-destructive/10 text-destructive rounded-md transition-colors disabled:opacity-50"
-                title="Delete group"
+                title={t("common.deleteGroup")}
               >
                 {isDeleting ? (
                   <Loader2 className="h-4 w-4 animate-spin" />

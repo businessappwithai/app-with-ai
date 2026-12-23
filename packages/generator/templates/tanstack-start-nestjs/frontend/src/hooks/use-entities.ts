@@ -13,7 +13,7 @@ import { useCallback } from 'react';
 import { apiClient, type PaginatedResponse, type ApiError } from '@/lib/api-client';
 import { toast } from 'sonner';
 import { localizeField, useLabels } from '@/lib/labels';
-import { translate } from '@/lib/translations';
+import { t } from '@/lib/translate';
 import { ifMatchHeader } from '@/lib/version-conflict';
 
 // ============================================================================
@@ -422,7 +422,7 @@ export function useUpdateFieldStyle(entity: string) {
       queryClient.invalidateQueries({ queryKey: ['fields-all', entity] });
       queryClient.invalidateQueries({ queryKey: [entityKeys.fields(entity, 'form')] });
       queryClient.invalidateQueries({ queryKey: [entityKeys.fields(entity, 'grid')] });
-      toast.success(translate('entities.fieldStyleUpdated' as any));
+      toast.success(t('entities.fieldStyleUpdated'));
     },
   });
 }
@@ -464,7 +464,7 @@ export function useCreateEntity<T extends EntityRecord = EntityRecord>(
       // Rollback to previous value on error
       queryClient.setQueryData(entityKeys.lists(), context?.previousData);
       const errorMessage = Array.isArray(err.message) ? err.message.join(', ') : err.message;
-      toast.error(`${translate('entities.createFailed' as any)}: ${errorMessage}`);
+      toast.error(t('entities.createFailed', { message: errorMessage }));
     },
     onSettled: () => {
       // Refetch to ensure server state
@@ -523,7 +523,7 @@ export function useUpdateEntity<T extends EntityRecord = EntityRecord>(
       queryClient.setQueryData(entityKeys.detail(entity, variables.id), context?.previousDetail);
       queryClient.setQueryData(entityKeys.lists(), context?.previousList);
       const errorMessage = Array.isArray(err.message) ? err.message.join(', ') : err.message;
-      toast.error(`${translate('entities.updateFailed' as any)}: ${errorMessage}`);
+      toast.error(t('entities.updateFailed', { message: errorMessage }));
     },
     onSettled: (_data, _error, variables) => {
       // Refetch to ensure server state
@@ -571,7 +571,7 @@ export function useDeleteEntity(entity: string) {
       queryClient.setQueryData(entityKeys.detail(entity, id), context?.previousDetail);
       queryClient.setQueryData(entityKeys.lists(), context?.previousList);
       const errorMessage = Array.isArray(err.message) ? err.message.join(', ') : err.message;
-      toast.error(`${translate('entities.deleteFailed' as any)}: ${errorMessage}`);
+      toast.error(t('entities.deleteFailed', { message: errorMessage }));
     },
     onSettled: () => {
       // Refetch to ensure server state
@@ -649,7 +649,7 @@ export function useCreateFieldGroup(entity: string) {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: fieldGroupKeys.list(entity) });
       queryClient.invalidateQueries({ queryKey: [...entityKeys.all, 'fields'] });
-      toast.success(translate('entities.fieldGroupCreated' as any));
+      toast.success(t('entities.fieldGroupCreated'));
     },
   });
 }
@@ -670,7 +670,7 @@ export function useUpdateFieldGroup(entity: string) {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: fieldGroupKeys.list(entity) });
       queryClient.invalidateQueries({ queryKey: [...entityKeys.all, 'fields'] });
-      toast.success(translate('entities.fieldGroupUpdated' as any));
+      toast.success(t('entities.fieldGroupUpdated'));
     },
   });
 }
@@ -684,7 +684,7 @@ export function useDeleteFieldGroup(entity: string) {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: fieldGroupKeys.list(entity) });
       queryClient.invalidateQueries({ queryKey: [...entityKeys.all, 'fields'] });
-      toast.success(translate('entities.fieldGroupDeleted' as any));
+      toast.success(t('entities.fieldGroupDeleted'));
     },
   });
 }

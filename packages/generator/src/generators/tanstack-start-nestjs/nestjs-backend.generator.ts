@@ -16,6 +16,7 @@
  * Generated from templates in tanstack-start-nestjs/backend/
  */
 
+import { parseMessages, serializeMessages } from "../../i18n/catalogue";
 import * as fs from "node:fs/promises";
 import * as path from "node:path";
 import {
@@ -28,7 +29,11 @@ import {
 } from "@appwithai/core/types";
 import { type CompiledHook, HOOK_CONTRACTS, hooksByEntity } from "../../hooks";
 import { type CompiledTrigger, triggersByEntity } from "../../triggers";
-import { generatedErrorCatalogue, generatedLogSpec } from "../../logging/generated-spec";
+import {
+  generatedErrorCatalogue,
+  generatedErrorMessages,
+  generatedLogSpec,
+} from "../../logging/generated-spec";
 import type { EntityCategory } from "../../parsers/category.parser";
 import { type CompiledRbac, hasRbacRules, rbacRoleNames } from "../../rbac";
 import { deriveAccess } from "../../rbac/roles";
@@ -3218,7 +3223,22 @@ export async function seed(db: Kysely<any>): Promise<void> {
       [path.join(common, "seeds/i18n-remember.ts"), "seeds/00b_i18n_remember.ts"],
       [path.join(common, "seeds/i18n-labels.ts"), "seeds/99_i18n_labels.ts"],
     ];
+    for (const file of ["say.ts", "languages.ts"]) {
+      files.push([path.join(backend, "src/common", file), `src/common/${file}`]);
+    }
     for (const [from, to] of files) await fs.copyFile(from, path.join(outputDir, to));
+
+    // The API's messages, with the error catalogue's own. A module and not a JSON file: the same
+    // import then works under Bun, compiled by Nest and under Node.
+    const own = parseMessages(
+      await fs.readFile(path.join(backend, "src/common/api.en.json"), "utf-8")
+    );
+    const messages = serializeMessages({ ...own, ...generatedErrorMessages() });
+    await fs.writeFile(
+      path.join(outputDir, "src/common/api-en.ts"),
+      "/** The API's messages in English, as this application was generated. i18n/en/api.json is written from it. */\n" +
+        `export const english = ${messages.trimEnd()};\n`
+    );
   }
 
   /**

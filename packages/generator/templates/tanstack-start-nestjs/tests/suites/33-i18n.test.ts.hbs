@@ -165,3 +165,136 @@ describe("i18n label file", () => {
     }
   });
 });
+
+interface Words {
+  locale: string;
+  locales: string[];
+  messages: Record<string, string>;
+}
+
+interface Translation {
+  file: string;
+  key: string;
+  source: string;
+  text?: string;
+  changed?: boolean;
+}
+
+/** A language no model ships, added by the first test and taken away by the last. */
+const LANGUAGE = "eo";
+
+describe("translations", () => {
+  const nobody = new HttpClient();
+  const path = `/i18n/${LANGUAGE}/translations`;
+  const write = (file: string, key: string, text: string | null, options = {}) =>
+    harness.client.put<Translation>(path, { file, key, text }, options);
+
+  async function clear(): Promise<void> {
+    const { locales } = (await nobody.get<Words>("/i18n/en/ui")).data;
+    if (!locales.includes(LANGUAGE)) return;
+    const { entries } = (await harness.client.get<{ entries: Translation[] }>(path)).data;
+    for (const entry of entries) if (entry.text) await write(entry.file, entry.key, null);
+    await harness.client.delete(`/i18n/${LANGUAGE}`);
+  }
+
+  beforeAll(async () => {
+    await harness.setup();
+    await clear();
+    await harness.client.post("/i18n", { locale: LANGUAGE });
+  });
+
+  afterAll(async () => {
+    await clear();
+    await harness.teardown();
+  });
+
+  it("serves the words of the screens without a session, and nothing else", async () => {
+    const { data } = await nobody.get<Words>(`/i18n/${LANGUAGE}/ui`);
+    expect(data.locale).toBe(LANGUAGE);
+    expect(data.locales).toContain(LANGUAGE);
+    expect(data.messages["common.save"]).toBe("Save");
+    for (const closed of [path, `/i18n/${LANGUAGE}/dictionary`]) {
+      expect((await nobody.get(closed, { allowFailure: true })).status).toBe(401);
+    }
+  });
+
+  it("shows a translated text in its language and leaves the default alone", async () => {
+    await write("ui", "common.save", "Konservi");
+    expect((await nobody.get<Words>(`/i18n/${LANGUAGE}/ui`)).data.messages["common.save"]).toBe(
+      "Konservi"
+    );
+    expect((await nobody.get<Words>("/i18n/en/ui")).data.messages["common.save"]).toBe("Save");
+  });
+
+  it("answers in the caller's language", async () => {
+    await write("api", "error.UNAUTHENTICATED", "Bonvolu ensaluti.");
+    await write("api", "auth.invalidExpiredSessionPleaseSign", "Bonvolu ensaluti denove.");
+    const ask = async (language: string) =>
+      (
+        await nobody.get<{ message: string }>("/sys/windows", {
+          allowFailure: true,
+          headers: { "accept-language": `${language};q=0.9, en;q=0.5` },
+        })
+      ).data.message;
+    expect(await ask(LANGUAGE)).toMatch(/^Bonvolu ensaluti/);
+    expect(await ask("en")).not.toMatch(/^Bonvolu/);
+  });
+
+  it("marks a translation whose default text has changed since", async () => {
+    const { data: meta } = await harness.client.get<Meta>(`/bus/${entities[0]!.route}/meta`);
+    const field = meta.columns.find((column) => column.sys_field_id && column.i18n_key)!;
+    const key = field.i18n_key!;
+    const before = (await labels()).entries[key]!.name;
+    await write("dictionary", key, "Kampo");
+    const entry = async () =>
+      (await harness.client.get<{ entries: Translation[] }>(path)).data.entries.find(
+        (each) => each.file === "dictionary" && each.key === key
+      )!;
+    expect((await labels(harness.client, LANGUAGE)).entries[key]!.name).toBe("Kampo");
+    expect(Boolean((await entry()).changed)).toBe(false);
+    try {
+      await harness.client.patch(`/sys/fields/${field.sys_field_id}`, { name: `${before} E2E` });
+      const { source, text, changed } = await entry();
+      expect({ source, text, changed }).toEqual({
+        source: `${before} E2E`,
+        text: "Kampo",
+        changed: true,
+      });
+    } finally {
+      await harness.client.patch(`/sys/fields/${field.sys_field_id}`, { name: before });
+    }
+  });
+
+  it("refuses what it cannot use", async () => {
+    const refused = { allowFailure: true };
+    expect((await write("ui", "common.save", "{nothing}", refused)).status).toBe(400);
+    expect((await write("ui", "no.such.key", "x", refused)).status).toBe(404);
+    const put = (locale: string) =>
+      harness.client.put(
+        `/i18n/${locale}/translations`,
+        { file: "ui", key: "common.save", text: "x" },
+        refused
+      );
+    // The default language is the dictionary's, and a path is not a language.
+    expect((await put("en")).status).toBe(400);
+    expect((await put("..%2F..")).status).toBe(404);
+    const add = (locale: string) => harness.client.post("/i18n", { locale }, refused);
+    expect((await add("../x")).status).toBe(400);
+    expect((await add(LANGUAGE)).status).toBe(409);
+    expect((await harness.client.delete(`/i18n/${LANGUAGE}`, refused)).status).toBe(409);
+  });
+
+  it("is the administrator's alone", async () => {
+    const account = restrictedAccounts()[0];
+    if (!account) return;
+    const client = new HttpClient();
+    await login(client, account.email);
+    const refused = { allowFailure: true };
+    expect((await client.get(path, refused)).status).toBe(403);
+    expect(
+      (await client.put(path, { file: "ui", key: "common.save", text: "x" }, refused)).status
+    ).toBe(403);
+    expect((await client.post("/i18n", { locale: "ia" }, refused)).status).toBe(403);
+    expect((await client.delete(`/i18n/${LANGUAGE}`, refused)).status).toBe(403);
+  });
+});

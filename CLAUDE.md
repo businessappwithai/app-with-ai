@@ -736,7 +736,11 @@ Every window, tab, field, section heading, list value, category and status in a 
 application is called what the label file says. The dictionary's `name` is the **source** the default language's file
 (`i18n/en/`) is written from: at generation, at start, and before the answer to any change of the dictionary. Names
 only: help and descriptions stay in the dictionary, and **an address is never made from a label**. Plan, limits and what
-is left (fixed screen text, a language picker, the browser stack): `docs/plans/i18n-resource-files.md`.
+is left (the browser stack): `docs/plans/i18n-resource-files.md`.
+
+The words around those names are in two more files: `i18n/en/ui.json`, the screens', and `i18n/en/api.json`, the API's
+messages and MCP titles. An administrator adds a language and translates in **Admin → Translations**, the header's
+picker chooses one, and a text with no translation is shown in English. Only English is shipped.
 
 | Piece | Where |
 |---|---|
@@ -746,6 +750,9 @@ is left (fixed screen text, a language picker, the browser stack): `docs/plans/i
 | Renames kept over the seed, which truncates the dictionary on every start | seeds `00b_i18n_remember` and `99_i18n_labels`, `common/i18n-store.ts` |
 | Writing and serving | `backend/src/modules/i18n/`: `I18nInterceptor` on every controller that changes the dictionary, `GET /api/i18n/:locale/dictionary` (only what the caller may read) |
 | Reading | `frontend/src/lib/labels.tsx` |
+| The screens' words | `frontend/src/i18n/ui.en.json`, read with `t` and `rich` (`lib/translate.ts`); the language's own come from the public `GET /api/i18n/:locale/ui` (`lib/translations.tsx`) |
+| The API's words | `backend/src/common/api.en.json`, read with `say` (`common/say.ts`) in the caller's language (`common/languages.ts`: the `app_language` cookie, else `Accept-Language`); written into an application as `common/api-en.ts` together with the error catalogue's messages |
+| Translating | `routes/admin/translations.tsx` and `GET`/`PUT /api/i18n/:locale/translations`, administrator only. `i18n/<language>/source.json` holds the English each text was translated from, which is how a changed one is marked |
 
 Things to keep true:
 
@@ -758,11 +765,14 @@ Things to keep true:
 - **The administrator's Window, Tab, Field and layout screens show the dictionary's own names**: they edit the source.
 - **A new controller that changes the dictionary needs `@UseInterceptors(I18nInterceptor)`.**
 - **One direction: dictionary → default file → screen.** Nothing reads a name back from the file into the dictionary.
-  Only the default language's file is ever written; a status's words and a corrected plural, which the dictionary has no
-  place for, are kept from it.
+  The application writes only the default language's dictionary file and, from Admin → Translations, another language's;
+  a status's words and a corrected plural, which the dictionary has no place for, are kept from the default one.
+- **No text of its own in a screen, and no message of its own in the API.** Add the key to `ui.en.json` or
+  `api.en.json` and call `t` or `say` **while drawing or answering**, never while a module loads: that is before the
+  language is known. `packages/editors`, the reporting platform, the assistant and the phone app keep their own words.
 
-Held by `src/i18n/__tests__/catalogue.test.ts`, `templates/__tests__/labels-from-catalogue.test.ts` and generated suite
-`33-i18n`.
+Held by `src/i18n/__tests__/catalogue.test.ts`, `templates/__tests__/{labels-from-catalogue,screen-words}.test.ts` and
+generated suite `33-i18n`.
 
 ### Optimistic locking — one contract, every target
 

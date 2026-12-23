@@ -33,6 +33,7 @@ import { getFieldTypeColor, getFieldTypeLabel } from "@/lib/field-schema";
 import { ADRecordNav } from "./ad-record-nav";
 import { ADToolbar } from "./ad-toolbar";
 import { WindowHelpButton } from "./window-help-button";
+import { t } from "@/lib/translate";
 
 type AnyRecord = Record<string, unknown>;
 
@@ -49,10 +50,18 @@ interface FilterRow {
 
 const FILTER_OPERATORS = {
   text: [
-    { value: "contains", label: "contains" },
-    { value: "equals", label: "equals" },
-    { value: "startsWith", label: "starts with" },
-    { value: "endsWith", label: "ends with" },
+    { value: "contains", get label() {
+                           return t("common.contains");
+                         } },
+    { value: "equals", get label() {
+                         return t("common.equals");
+                       } },
+    { value: "startsWith", get label() {
+                             return t("common.startsWith");
+                           } },
+    { value: "endsWith", get label() {
+                           return t("common.endsWith");
+                         } },
   ],
   number: [
     { value: "equals", label: "=" },
@@ -62,16 +71,32 @@ const FILTER_OPERATORS = {
     { value: "lte", label: "<=" },
   ],
   date: [
-    { value: "equals", label: "on" },
-    { value: "gt", label: "after" },
-    { value: "gte", label: "on or after" },
-    { value: "lt", label: "before" },
-    { value: "lte", label: "on or before" },
+    { value: "equals", get label() {
+                         return t("common.on");
+                       } },
+    { value: "gt", get label() {
+                     return t("common.after2");
+                   } },
+    { value: "gte", get label() {
+                      return t("common.onOrAfter");
+                    } },
+    { value: "lt", get label() {
+                     return t("common.before2");
+                   } },
+    { value: "lte", get label() {
+                      return t("common.onOrBefore");
+                    } },
   ],
-  boolean: [{ value: "equals", label: "is" }],
+  boolean: [{ value: "equals", get label() {
+                                 return t("common.is");
+                               } }],
   lookup: [
-    { value: "contains", label: "contains" },
-    { value: "equals", label: "equals" },
+    { value: "contains", get label() {
+                           return t("common.contains");
+                         } },
+    { value: "equals", get label() {
+                         return t("common.equals");
+                       } },
   ],
 } as const;
 
@@ -107,9 +132,9 @@ function FilterValueInput({
         className={cls}
         style={{ minWidth: 100 }}
       >
-        <option value="">Any</option>
-        <option value="true">Yes</option>
-        <option value="false">No</option>
+        <option value="">{t("common.any")}</option>
+        <option value="true">{t("common.yes")}</option>
+        <option value="false">{t("common.no")}</option>
       </select>
     );
   }
@@ -129,7 +154,7 @@ function FilterValueInput({
         type="number"
         value={row.value}
         onChange={(e) => onChange(e.target.value)}
-        placeholder="Value…"
+        placeholder={t("common.value")}
         className={cls}
         style={{ minWidth: 120 }}
       />
@@ -140,7 +165,7 @@ function FilterValueInput({
       type="text"
       value={row.value}
       onChange={(e) => onChange(e.target.value)}
-      placeholder="Value…"
+      placeholder={t("common.value")}
       className={cls}
     />
   );
@@ -201,7 +226,7 @@ function FilterBuilder({
     <div className="border-b border-border bg-muted/10 px-4 py-3 space-y-2">
       {rows.length === 0 && (
         <p className="text-xs text-muted-foreground italic py-1">
-          No filters — click Add Filter to narrow results.
+          {t("common.noFiltersClickAddFilter")}
         </p>
       )}
       {rows.map((row) => {
@@ -259,7 +284,7 @@ function FilterBuilder({
           disabled={searchableFields.length === 0}
         >
           <Plus className="h-3 w-3" />
-          Add Filter
+          {t("common.addFilter")}
         </Button>
         <Button
           type="button"
@@ -269,7 +294,7 @@ function FilterBuilder({
           disabled={rows.length === 0}
         >
           <Search className="h-3.5 w-3.5" />
-          Apply
+          {t("common.apply")}
         </Button>
         {rows.length > 0 && (
           <Button
@@ -279,7 +304,7 @@ function FilterBuilder({
             className="h-7 text-xs text-muted-foreground"
             onClick={onClear}
           >
-            Clear All
+            {t("common.clearAll")}
           </Button>
         )}
       </div>
@@ -325,7 +350,7 @@ function MetadataPanel({
         <div className="flex items-center gap-2 mb-1">
           <Info className="w-4 h-4 text-primary" />
           <h3 className="text-xs font-semibold uppercase tracking-wider text-primary">
-            Record Info
+            {t("entityWindow.recordInfo")}
           </h3>
         </div>
       </div>
@@ -336,7 +361,7 @@ function MetadataPanel({
             <Tag className="w-3.5 h-3.5 text-primary/60 mt-0.5 flex-shrink-0" />
             <div className="min-w-0">
               <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-medium">
-                Entity
+                {t("common.entity")}
               </p>
               <p className="text-sm font-medium text-foreground truncate">{entityLabel}</p>
             </div>
@@ -346,7 +371,7 @@ function MetadataPanel({
             <Database className="w-3.5 h-3.5 text-primary/60 mt-0.5 flex-shrink-0" />
             <div className="min-w-0">
               <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-medium">
-                Table
+                {t("common.table")}
               </p>
               <p className="text-sm font-mono text-foreground">{tableName}</p>
             </div>
@@ -357,7 +382,7 @@ function MetadataPanel({
               <FileText className="w-3.5 h-3.5 text-primary/60 mt-0.5 flex-shrink-0" />
               <div className="min-w-0">
                 <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-medium">
-                  Description
+                  {t("common.description")}
                 </p>
                 <p className="text-xs text-muted-foreground leading-relaxed">
                   {tableMeta.description}
@@ -369,24 +394,24 @@ function MetadataPanel({
 
         <div className="border-t border-border pt-3">
           <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-medium mb-2">
-            Field Summary
+            {t("entityWindow.fieldSummary")}
           </p>
           <div className="grid grid-cols-2 gap-2">
             <div className="rounded-lg bg-primary/10 px-2.5 py-1.5 text-center">
               <p className="text-lg font-semibold text-primary">{fieldCount}</p>
-              <p className="text-[10px] text-primary/70">Fields</p>
+              <p className="text-[10px] text-primary/70">{t("common.fields")}</p>
             </div>
             <div className="rounded-lg bg-amber-500/10 px-2.5 py-1.5 text-center">
               <p className="text-lg font-semibold text-amber-600 dark:text-amber-400">{mandatoryCount}</p>
-              <p className="text-[10px] text-amber-600/70 dark:text-amber-400">Required</p>
+              <p className="text-[10px] text-amber-600/70 dark:text-amber-400">{t("common.required")}</p>
             </div>
             <div className="rounded-lg bg-muted px-2.5 py-1.5 text-center">
               <p className="text-lg font-semibold text-muted-foreground">{readOnlyCount}</p>
-              <p className="text-[10px] text-muted-foreground/70">Read-only</p>
+              <p className="text-[10px] text-muted-foreground/70">{t("common.readOnly")}</p>
             </div>
             <div className="rounded-lg bg-emerald-500/10 px-2.5 py-1.5 text-center">
               <p className="text-lg font-semibold text-emerald-600 dark:text-emerald-400">{fieldCount - readOnlyCount}</p>
-              <p className="text-[10px] text-emerald-600/70 dark:text-emerald-400">Editable</p>
+              <p className="text-[10px] text-emerald-600/70 dark:text-emerald-400">{t("entityWindow.editable")}</p>
             </div>
           </div>
         </div>
@@ -396,7 +421,7 @@ function MetadataPanel({
             <div className="flex items-center gap-1.5 mb-2">
               <Layers className="w-3 h-3 text-muted-foreground" />
               <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-medium">
-                Field Types
+                {t("entityWindow.fieldTypes")}
               </p>
             </div>
             <div className="flex flex-wrap gap-1">
@@ -421,12 +446,12 @@ function MetadataPanel({
         {!!record.id && (
           <div className="border-t border-border pt-3 space-y-2">
             <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-medium">
-              Record Details
+              {t("entityWindow.recordDetails")}
             </p>
             <div className="flex items-start gap-2">
               <Hash className="w-3.5 h-3.5 text-muted-foreground mt-0.5 flex-shrink-0" />
               <div className="min-w-0">
-                <p className="text-[10px] text-muted-foreground">ID</p>
+                <p className="text-[10px] text-muted-foreground">{t("entityWindow.id")}</p>
                 <p className="text-xs font-mono text-foreground truncate">{String(record.id)}</p>
               </div>
             </div>
@@ -434,7 +459,7 @@ function MetadataPanel({
               <div className="flex items-start gap-2">
                 <Calendar className="w-3.5 h-3.5 text-emerald-500 mt-0.5 flex-shrink-0" />
                 <div className="min-w-0">
-                  <p className="text-[10px] text-muted-foreground">Created</p>
+                  <p className="text-[10px] text-muted-foreground">{t("common.created2")}</p>
                   <p className="text-xs text-foreground">
                     {new Date(record.created_at as string).toLocaleString()}
                   </p>
@@ -445,7 +470,7 @@ function MetadataPanel({
               <div className="flex items-start gap-2">
                 <Calendar className="w-3.5 h-3.5 text-blue-500 mt-0.5 flex-shrink-0" />
                 <div className="min-w-0">
-                  <p className="text-[10px] text-muted-foreground">Updated</p>
+                  <p className="text-[10px] text-muted-foreground">{t("common.updated")}</p>
                   <p className="text-xs text-foreground">
                     {new Date(record.updated_at as string).toLocaleString()}
                   </p>
@@ -456,7 +481,7 @@ function MetadataPanel({
               <div className="flex items-start gap-2">
                 <Shield className="w-3.5 h-3.5 text-violet-500 mt-0.5 flex-shrink-0" />
                 <div className="min-w-0">
-                  <p className="text-[10px] text-muted-foreground">Version</p>
+                  <p className="text-[10px] text-muted-foreground">{t("common.version")}</p>
                   <p className="text-xs font-mono text-foreground">{String(record.version)}</p>
                 </div>
               </div>
@@ -543,7 +568,7 @@ export function EntityWindowShell({ tableName, entityLabel }: EntityWindowShellP
       });
     },
     onSuccess: () => {
-      toast.success(isCreating ? `${entityLabel} created` : `${entityLabel} saved`);
+      toast.success(isCreating ? t("entityWindow.created", { entityLabel }) : t("entityWindow.saved", { entityLabel }));
       setHasChanges(false);
       setIsCreating(false);
       setIsEditing(false);
@@ -552,28 +577,28 @@ export function EntityWindowShell({ tableName, entityLabel }: EntityWindowShellP
     },
     onError: (error: any) => {
       if (error.statusCode === 412) {
-        toast.error("Record was modified by another user. Please refresh and try again.");
+        toast.error(t("entityWindow.recordModifiedAnotherUserPlease"));
         return;
       }
-      const msg = error?.message || "Save failed";
+      const msg = error?.message || t("common.saveFailed");
       toast.error(Array.isArray(msg) ? msg.join(", ") : msg);
     },
   });
 
   const deleteMutation = useMutation({
     mutationFn: () => {
-      if (!currentRecordId) throw new Error("No record selected");
+      if (!currentRecordId) throw new Error(t("common.noRecordSelected"));
       return apiClient.delete(`/bus/${tableName}/${currentRecordId}`);
     },
     onSuccess: () => {
-      toast.success(`${entityLabel} deleted`);
+      toast.success(t("entityWindow.deleted", { entityLabel }));
       setDeleteDialogOpen(false);
       setViewMode("list");
       queryClient.invalidateQueries({ queryKey: ["entity-records", tableName] });
       refetch();
     },
     onError: (error: any) => {
-      toast.error(error?.message || "Delete failed");
+      toast.error(error?.message || t("table.deleteFailed"));
     },
   });
 
@@ -722,7 +747,7 @@ export function EntityWindowShell({ tableName, entityLabel }: EntityWindowShellP
             className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-primary transition-colors"
           >
             <Home className="w-3.5 h-3.5" />
-            <span>Dashboard</span>
+            <span>{t("common.dashboard")}</span>
           </Link>
           <span className="text-muted-foreground/40">/</span>
           {viewMode === "detail" ? (
@@ -741,7 +766,7 @@ export function EntityWindowShell({ tableName, entityLabel }: EntityWindowShellP
               <span className="text-muted-foreground/40">/</span>
               <span className="text-xs font-medium text-foreground">
                 {isCreating
-                  ? "New Record"
+                  ? t("common.newRecord")
                   : (currentRecord?.name as string) || (currentRecord?.id as string) || ""}
               </span>
             </>
@@ -750,7 +775,7 @@ export function EntityWindowShell({ tableName, entityLabel }: EntityWindowShellP
               <span className="text-xs font-medium text-foreground">{entityLabel}</span>
               {totalCount > 0 && (
                 <span className="inline-flex items-center rounded-full bg-primary/10 text-primary px-2 py-0.5 text-[10px] font-medium">
-                  {totalCount} records
+                  {t("entityWindow.records", { totalCount })}
                 </span>
               )}
             </>
@@ -787,8 +812,8 @@ export function EntityWindowShell({ tableName, entityLabel }: EntityWindowShellP
           records.length === 0 ? (
             <div className="flex flex-col items-center justify-center h-64 text-muted-foreground">
               <Database className="w-12 h-12 text-muted-foreground/30 mb-3" />
-              <p className="text-lg font-medium">No records found</p>
-              <p className="text-sm mt-1">Click + to create a new {entityLabel.toLowerCase()}</p>
+              <p className="text-lg font-medium">{t("common.noRecordsFound")}</p>
+              <p className="text-sm mt-1">{t("entityWindow.clickCreateNew", { entityLabel: entityLabel.toLowerCase() })}</p>
             </div>
           ) : (
             <div className="p-4">
