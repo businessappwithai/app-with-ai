@@ -54,8 +54,30 @@ describe("a sheet of translations", () => {
     expect(await readSheet(bytes(`\ufeff${toCsv(rows[0]!, rows.slice(1))}`))).toEqual(rows);
   });
 
+  it("tells of a text given two translations, and saves the one furthest down", () => {
+    const plan = planImport(
+      [
+        ["Default text", "Translation"],
+        ["Cancel", "Abbrechen"],
+        ["Name", "Name"],
+        ["Cancel", "Stornieren"],
+        ["Name", "Name"],
+      ],
+      entries
+    );
+    expect(plan.conflicts).toEqual([
+      { source: "Cancel", given: ["Abbrechen", "Stornieren"], used: "Stornieren" },
+    ]);
+    expect(saved(plan)["ui:common.cancel"]).toBe("Stornieren");
+  });
+
   it("changes nothing until something is filled in", () => {
-    expect(planImport(written(), entries)).toEqual({ writes: [], same: 2, unknown: [] });
+    expect(planImport(written(), entries)).toEqual({
+      writes: [],
+      same: 2,
+      unknown: [],
+      conflicts: [],
+    });
   });
 
   it("saves the text and the plural, and says what a text takes the place of", () => {

@@ -220,6 +220,16 @@ report.sheet = {
   notATranslation: (await sheet([{ file: "../x", key: "a", text: "b" }])).status,
 };
 report.removeUsed = (await call("DELETE", "/i18n/fr", { token: admin })).status;
+const clearedByClerk = (await call("DELETE", "/i18n/fr/translations", { token: clerk })).status;
+const cleared = await call("DELETE", "/i18n/fr/translations", { token: admin });
+report.cleared = {
+  clerk: clearedByClerk,
+  some: cleared.body.cleared > 0,
+  left: (await call("GET", "/i18n/fr/translations", { token: admin })).body.entries.filter(
+    (entry: { text?: string }) => entry.text
+  ).length,
+  removed: (await call("DELETE", "/i18n/fr", { token: admin })).status,
+};
 
 console.log(JSON.stringify(report));
 process.exit(0);

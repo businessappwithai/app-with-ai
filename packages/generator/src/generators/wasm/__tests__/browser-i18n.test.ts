@@ -190,6 +190,12 @@ describe("a sheet of translations", () => {
   });
 });
 
+describe("clearing a language", () => {
+  it("removes every translation, so that the language can then be removed", () => {
+    expect(report.cleared).toEqual({ clerk: 403, some: true, left: 0, removed: 204 });
+  });
+});
+
 describe("the sources of a browser application", () => {
   it("draw no text of their own", () => {
     const own = screens.flatMap(([file, source]) =>

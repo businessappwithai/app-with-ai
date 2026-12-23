@@ -41,6 +41,8 @@ export interface SheetPlan {
   same: number;
   /** Rows with a translation of something the application does not say, counted from 1. */
   unknown: number[];
+  /** Texts the sheet gives two different translations. The one furthest down is saved. */
+  conflicts: Array<{ source: string; given: string[]; used: string }>;
 }
 
 export type SheetProblem = "oldExcel" | "unreadable" | "unrecognised";
@@ -118,6 +120,8 @@ export function planImport(sheet: string[][], entries: SheetEntry[]): SheetPlan 
   const heading = tidy(byId.get("ui:translations.defaultText")?.source);
   const found = new Map<string, { text: string; plural: string; from: string }>();
   const unknown: number[] = [];
+  // Every translation the sheet gives each entry, to tell of one that is given two.
+  const said = new Map<string, Set<string>>();
   rows.forEach((row, at) => {
     const text = textAt === keyAt ? "" : (row[textAt] ?? "");
     const plural = pluralAt < 0 ? "" : (row[pluralAt + 1] ?? "");
@@ -128,10 +132,25 @@ export function planImport(sheet: string[][], entries: SheetEntry[]): SheetPlan 
     // Without a key, a text is translated wherever the application says it.
     const meant = named ? [named] : (bySource.get(source) ?? []);
     if (meant.length === 0) unknown.push(at + 1);
-    for (const entry of meant) found.set(idOf(entry), { text, plural, from: named ? source : "" });
+    for (const entry of meant) {
+      const id = idOf(entry);
+      found.set(id, { text, plural, from: named ? source : "" });
+      if (text) said.set(id, (said.get(id) ?? new Set()).add(text));
+    }
   });
 
-  const plan: SheetPlan = { writes: [], same: 0, unknown };
+  const plan: SheetPlan = { writes: [], same: 0, unknown, conflicts: [] };
+  const told = new Set<string>();
+  for (const [id, texts] of said) {
+    if (texts.size < 2) continue;
+    const { source } = byId.get(id)!;
+    const given = [...texts];
+    const used = found.get(id)!.text || given.at(-1)!;
+    // A text said in many places is told once.
+    const line = JSON.stringify([source, given, used]);
+    if (!told.has(line)) plan.conflicts.push({ source, given, used });
+    told.add(line);
+  }
   for (const [id, { text: given, plural: givenPlural, from }] of found) {
     const entry = byId.get(id)!;
     const text = given || tidy(entry.text);

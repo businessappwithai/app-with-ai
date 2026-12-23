@@ -11,7 +11,7 @@ import { api } from "../api.js";
 import { csvFileName, downloadCsv, downloadFile, toCsv } from "../csv.js";
 import { planImport, readSheet, SheetError, sheetRows, writeXlsx } from "../sheet.js";
 import { languagesChanged, setHelp } from "../main.js";
-import { language, languageName, languages, t } from "../translate.js";
+import { language, languageName, languageNameIn, languages, t } from "../translate.js";
 
 const DEFAULT_LANGUAGE = "en";
 const PAGE = 50;
@@ -46,9 +46,8 @@ export async function translationsView(root, { user } = {}, chosen = null) {
   const locale = [chosen, language(), others[0]].find((code) => others.includes(code)) ?? null;
   const again = (code) => translationsView(root, { user }, code);
 
-  const about = t(locale ? "translations.intro" : "translations.none", {
-    language: nameOf(DEFAULT_LANGUAGE),
-  });
+  const aboutKey = locale ? "translations.intro" : "translations.none";
+  const about = t(aboutKey, { language: languageNameIn(aboutKey, DEFAULT_LANGUAGE) });
   if (root.isConnected) setHelp(about);
 
   const addSlot = el("div");
@@ -96,7 +95,9 @@ function addForm(again, close) {
           const added = await api.post("/i18n", { locale: code.value.trim() });
           if (!languages().includes(added.locale)) languages().push(added.locale);
           languagesChanged();
-          toast(t("translations.languageAdded", { language: nameOf(added.locale) }), "success");
+          toast(t("translations.languageAdded", {
+            language: languageNameIn("translations.languageAdded", added.locale),
+          }), "success");
           await again(added.locale);
         } catch (error) {
           toast(error.message, "error");
@@ -167,27 +168,70 @@ async function textsOf(root, locale, again, refusals = []) {
         "p.muted",
         t("translations.progress", { done: entries.length - missing, total: entries.length })
       ),
-      missing === entries.length
+      entries.length > missing
         ? el(
+            "button.btn",
+            { type: "button", onclick: () => confirmClear(entries.length - missing) },
+            t("translations.clearAll")
+          )
+        : el(
             "button.btn",
             {
               type: "button",
-              title: t("translations.removeHint", { language: nameOf(locale) }),
+              title: t("translations.removeHint", {
+                language: languageNameIn("translations.removeHint", locale),
+              }),
               onclick: async () => {
                 try {
                   await api.delete(`/i18n/${encodeURIComponent(locale)}`);
                   if (languages().includes(locale)) languages().splice(languages().indexOf(locale), 1);
                   languagesChanged();
-                  toast(t("translations.languageRemoved", { language: nameOf(locale) }), "success");
+                  toast(t("translations.languageRemoved", {
+                      language: languageNameIn("translations.languageRemoved", locale),
+                    }), "success");
                   await again(null);
                 } catch (error) {
                   toast(error.message, "error");
                 }
               },
             },
-            t("translations.removeLanguage", { language: nameOf(locale) })
+            t("translations.removeLanguage", {
+              language: languageNameIn("translations.removeLanguage", locale),
+            })
           )
-        : null
+    );
+  };
+
+  /** Two presses, the second beside what it will do: there is no taking it back. */
+  const confirmSlot = el("div");
+  const confirmClear = (count) => {
+    const cancel = el("button.btn", { type: "button", onclick: () => mount(confirmSlot) }, t("common.cancel"));
+    const go = el("button.btn.btn--primary", { type: "button" }, t("translations.clearAll"));
+    go.addEventListener("click", async () => {
+      go.disabled = cancel.disabled = true;
+      try {
+        const { cleared } = await api.delete(path);
+        toast(t("translations.cleared", { count: cleared }), "success");
+        await textsOf(root, locale, again);
+      } catch (error) {
+        toast(error.message, "error");
+        mount(confirmSlot);
+      }
+    });
+    mount(
+      confirmSlot,
+      el(
+        "div.translations__found",
+        { role: "alert" },
+        el(
+          "p",
+          t("translations.clearConfirm", {
+            language: languageNameIn("translations.clearConfirm", locale),
+            count,
+          })
+        ),
+        el("div.editor__actions", go, cancel)
+      )
     );
   };
 
@@ -254,7 +298,7 @@ async function textsOf(root, locale, again, refusals = []) {
   heading();
   list();
   const sheet = sheetPanel({ locale, path, entries, chosen, onSaved: (refused) => textsOf(root, locale, again, refused) });
-  mount(root, el("div.translations__search", search), filters, sheet, rows);
+  mount(root, el("div.translations__search", search), filters, confirmSlot, sheet, rows);
   if (refusals.length) sheet.append(refusedList(refusals));
 }
 
@@ -384,6 +428,20 @@ function found(name, plan) {
     ),
     replaced ? el("p", t("translations.sheetReplaces", { count: replaced })) : null,
     plan.same ? el("p.muted", t("translations.sheetSame", { count: plan.same })) : null,
+    plan.conflicts.length
+      ? el(
+          "div.translations__changed",
+          { role: "alert" },
+          el("p", t("translations.sheetConflicts", { count: plan.conflicts.length })),
+          el(
+            "ul",
+            plan.conflicts
+              .slice(0, EXAMPLES)
+              .map(({ source, given, used }) => el("li", `${source}: ${given.join(" / ")} → ${used}`)),
+            plan.conflicts.length > EXAMPLES ? el("li", "…") : null
+          )
+        )
+      : null,
     plan.unknown.length
       ? el(
           "p.translations__changed",

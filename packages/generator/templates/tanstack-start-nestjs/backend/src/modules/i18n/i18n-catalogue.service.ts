@@ -471,6 +471,21 @@ export class I18nCatalogueService implements OnModuleInit {
     });
   }
 
+  /** Take away every translation of one language, those of texts no longer said too. */
+  async clearTranslations(asked: string): Promise<{ cleared: number }> {
+    const locale = await this.another(asked);
+    return this.serialized(async () => {
+      const has = await this.translated(locale);
+      const cleared = FILES.reduce((sum, file) => sum + Object.keys(has[file]).length, 0);
+      await this.replace(this.file(locale, "dictionary.json"), serializeCatalogue({}));
+      for (const file of [...MESSAGE_FILES, "source"]) {
+        await this.replace(this.file(locale, `${file}.json`), serializeMessages({}));
+      }
+      await this.loadWords();
+      return { cleared };
+    });
+  }
+
   /** Take away a language nobody has translated anything into. */
   async removeLanguage(asked: string): Promise<void> {
     const locale = await this.another(asked);

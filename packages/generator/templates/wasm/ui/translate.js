@@ -86,6 +86,17 @@ function find(key, count) {
   return messages[key] ?? key;
 }
 
+/**
+ * A language's name to put inside the sentence of `key`, in the words that
+ * sentence is shown in: English for one nobody has translated, so that a German
+ * reader is not shown "in Englisch".
+ */
+export function languageNameIn(key, code) {
+  // A text that counts has no entry of its own; its `_other` form stands for it.
+  const at = key in english ? key : `${key}_other`;
+  return languageName(code, messages[at] === english[at] ? DEFAULT_LANGUAGE : current);
+}
+
 /** The words for a key, with `{name}` replaced by `values.name`; `count` picks the form. */
 export function t(key, values = {}) {
   return find(key, values.count).replace(/\{(\w+)\}/g, (whole, name) =>

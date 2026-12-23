@@ -759,7 +759,9 @@ fill in the column beside each default text, upload, look at what would change, 
 writes the files with no library and is carried by the browser stack as `ui/sheet.js` (its header says how to make it; held by
 `generators/__tests__/translation-sheet.test.ts`). Columns are found by what they hold, never by heading, so a two-column sheet of
 somebody's own works; an empty cell never removes a translation. It is saved by `POST /i18n/:locale/translations`, which
-answers 200 with `{ saved, refused }`: one bad row does not stop the others.
+answers 200 with `{ saved, refused }`: one bad row does not stop the others. A text a sheet gives two translations is named before saving, and the one furthest down is used. `DELETE
+/i18n/:locale/translations` (**Clear all translations**, two presses) is the bulk undo, after which the language can be removed. A language
+named inside a sentence goes through `languageNameIn`, so an untranslated sentence names it in English.
 
 Things to keep true:
 
