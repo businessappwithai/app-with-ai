@@ -4,8 +4,11 @@ This file provides guidance to Codex (Codex.ai/code) when working with code in t
 
 ## Package Manager Rule
 
-**CRITICAL**: Always use `bun`. NEVER use `npm` or `pnpm`.
-- Exception: `appwithai-wasm` generated apps use `npm` — that's intentional.
+**MANDATORY — Bun 1.5.0 for everything in this repository, always. Never Node**: not `node`, `npm`, `npx`,
+`pnpm` or `yarn`, to run, install, build, test, script or serve anything. A tool from npm is started with
+`bun --bun` (or `bunx --bun`), or its own shebang runs it on Node. Held by
+`packages/core/src/config/__tests__/bun-only.test.ts`; `CLAUDE.md` has the rule in full.
+- The one exception is the application `appwithai-wasm` generates: a browser tab has only Node's API.
 
 ---
 
