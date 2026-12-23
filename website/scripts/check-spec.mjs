@@ -114,6 +114,7 @@ const NUMBER_WORDS = [
   "zero", "one", "two", "three", "four", "five", "six", "seven", "eight",
   "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen",
   "seventeen", "eighteen", "nineteen", "twenty",
+  "twenty-one", "twenty-two", "twenty-three", "twenty-four", "twenty-five", "twenty-six", "twenty-seven", "twenty-eight", "twenty-nine", "thirty",
 ];
 const countWord = NUMBER_WORDS[AUTO_FIXABLE.length] ?? String(AUTO_FIXABLE.length);
 const specBody = spec.join("\n");
@@ -540,8 +541,7 @@ held(cited.length >= 20 && unknown.length === 0,
 held(AUTO_FIXABLE.every((code) => new RegExp(`\\| \`${code}\` \\|`).test(detailed)),
   `llms.txt tabulates every auto-fixable code the checker reports (${AUTO_FIXABLE.join(", ")})`);
 {
-  const WORDS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen", "twenty"];
-  const stated = [...detailedProse.matchAll(/\bThe ([a-z]+) auto-repairs\b/gi)].map((m) => WORDS.indexOf(m[1].toLowerCase()));
+  const stated = [...detailedProse.matchAll(/\bThe ([a-z-]+) auto-repairs\b/gi)].map((m) => NUMBER_WORDS.indexOf(m[1].toLowerCase()));
   held(stated.length > 0 && stated.every((n) => n === AUTO_FIXABLE.length),
     `llms.txt counts the auto-repairs correctly (checker says ${AUTO_FIXABLE.length})`);
 }

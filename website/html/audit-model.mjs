@@ -44,7 +44,7 @@
 
 
 /**
- * The audit as a library: the twenty-three checks over a model's text, with no
+ * The audit as a library: the twenty-four checks over a model's text, with no
  * file system and no network, so a browser can run exactly what this runner
  * runs. `check` and `checkAndFix` are the published modules' functions, passed
  * in rather than imported, because where they come from is the runner's

@@ -475,7 +475,7 @@ Alongside the file — in the reply, never inside it — give:
 
 **Completion status** — say which, in one line at the end:
 
-- **DONE** — checker clean, audit `23 passed, 0 failed`, every gate approved (or,
+- **DONE** — checker clean, audit `24 passed, 0 failed`, every gate approved (or,
   in *just build it*, every decision listed).
 - **DONE WITH CONCERNS** — delivered, with the open questions listed.
 - **NEEDS CONTEXT** — the user left a fork unanswered that changes the model;

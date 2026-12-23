@@ -824,6 +824,10 @@ TypeScript directly under Bun. Two scripts carry a setting, both measured rather
 the same Bun: about 400 MB, 110 MB zipped. `bun compile.ts --zip`, or `appwithai generate --stack executable`,
 adds `release/<name>-<os>-<arch>.zip`. The zip a **browser** makes cannot hold it: a tab has no compiler.
 
+- **`--share` is the zip to give to anyone**, and what the website offers. `--zip` keeps the project's own `.env`; `--share`
+  leaves its secrets out and names them in `bin/first-start`, from which `start.sh` makes them once. A new secret goes in
+  `withoutSecrets` too. `.github/workflows/ready-to-run-zips.yml` (run by hand after a change people should have) makes one
+  per published model, starts each as its README says with no Bun or Node, and replaces the files of the `ready-to-run` release.
 - **`bin/app` is also a Bun**: with `BUN_BE_BUN=1` a compiled file behaves as Bun 1.5.0 itself. A release has
   `bin/bun`, a two-line script that says so, and `start.sh` puts it on `PATH`, so the same launchers
   (`run-reporting.ts`, `run-chat.ts`, `run-mobile.ts`) run there. Each **deletes the variable first**; left set,

@@ -74,6 +74,21 @@ if [ -f bin/release ]; then
   bun --version >/dev/null 2>&1 || fail "bin/app does not run here: it was made for $(cat bin/release), and this is $(uname -sm)."
 fi
 
+# A release made to be shared carries no secrets. Its first start makes them, one of each, the same
+# in both files where both name it, and never again.
+if [ -f bin/first-start ]; then
+  while read -r name; do
+    [ -n "$name" ] || continue
+    value="$(od -An -N32 -tx1 /dev/urandom | tr -d ' \n')"
+    [ "${#value}" -eq 64 ] || fail "could not make a secret from /dev/urandom."
+    for file in .env backend/.env; do
+      (umask 077 && sed "s/^$name=\$/$name=$value/" "$file" > "$file.new") && mv "$file.new" "$file"
+    done
+  done < bin/first-start
+  rm -f bin/first-start
+  log "first start: made this copy's own secrets, in .env and backend/.env"
+fi
+
 # ── In containers ─────────────────────────────────────────────────────────────
 if [ "${1:-}" = "--docker" ]; then
   shift

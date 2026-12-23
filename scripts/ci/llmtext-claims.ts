@@ -220,7 +220,7 @@ for (const name of DOCUMENTS) {
     `${name}: says plainly that a clean checker run does not mean the model is finished`
   );
   held(
-    /23 passed, 0 failed/.test(prose) && /[Tt]wenty-three checks/.test(prose),
+    /24 passed, 0 failed/.test(prose) && /[Tt]wenty-four checks/.test(prose),
     `${name}: quotes the audit's score, and the same count in words`
   );
 

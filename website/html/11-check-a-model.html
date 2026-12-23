@@ -414,21 +414,21 @@ bun check-model.mjs my-business.mmd</code></pre>
   <i>the generator accepts this model</i>, which is true and is not the same as saying it is done.
 </p>
 <p>
-  The <strong>Audit</strong> button above runs the same twenty-three checks in this page, on whatever is
+  The <strong>Audit</strong> button above runs the same twenty-four checks in this page, on whatever is
   in the box — the exported <code>audit()</code> function of the published
   <code>audit-model.mjs</code>, with this page's checker and fixer passed in. Nothing leaves your browser.
-  Its last line is the score; <code>23 passed, 0 failed</code> is a finished model.
+  Its last line is the score; <code>24 passed, 0 failed</code> is a finished model.
 </p>
 <pre><code>curl -sO <span data-url="audit-model.mjs">https://www.appwithai.org/guide/audit-model.mjs</span>
 bun audit-model.mjs my-business.mmd</code></pre>
 <p>
   That is the second runner, published beside the first and resolved the same way. It scores the model
-  against the delivery checklist — twenty-three checks: the file's shape, a primary key per entity, the
+  against the delivery checklist — twenty-four checks: the file's shape, a primary key per entity, the
   <code>FK</code> modifier on every reference column, an enum binding on every status, a state machine
   with a beginning and an end, <code>%%action</code>, <code>%%hook</code>, <code>kind: saga</code> and
   <code>%%rbac</code> all present, help on every entity and every column that says something rather
   than restating its own name, every line item declared out of its category, and the three checker
-  passes over the file's own bytes. Its last line is the score, <code>23 passed, 0 failed</code>, and it
+  passes over the file's own bytes. Its last line is the score, <code>24 passed, 0 failed</code>, and it
   exits <code>0</code> only when nothing failed.
 </p>
 <p>

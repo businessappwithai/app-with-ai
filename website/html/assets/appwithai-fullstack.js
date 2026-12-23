@@ -8119,6 +8119,8 @@ What to know before you hand one over:
 - It runs on the kind of machine that compiled it: compile on Linux x64 for a Linux x64 server.
 - PostgreSQL with \`pgvector\` is still needed. It is not in the zip.
 - It holds this project's \`.env\` and \`backend/.env\`, with their secrets. Keep it as private as they are.
+  To give one to anybody, make it with \`bun compile.ts --share\`: it carries none of them, and makes its own the
+  first time it is started.
 - It always runs in production mode, so set the secrets listed under
   [Before other people use it](#before-other-people-use-it) first.
 

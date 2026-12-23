@@ -3,7 +3,8 @@
  * local processes, and everything they run is Bun 1.5.0.
  */
 import { spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { RUN_MOBILE_SOURCE } from "../../generators/tanstack-start-nestjs/mobile-launcher";
@@ -100,6 +101,41 @@ describe("compile.ts", () => {
     ]) {
       expect(source).toContain("delete process.env.BUN_BE_BUN");
       expect(source).toContain("bin/release");
+    }
+  });
+});
+
+describe("a release made to be shared", () => {
+  it("names the secrets it leaves out, and its first start makes them once, the same in both files", () => {
+    const compile = read("compile.ts");
+    expect(compile).toContain('"bin/first-start"');
+    for (const name of ["BETTER_AUTH_SECRET", "CHAT_BRIDGE_SECRET", "REPORT_ENCRYPTION_KEY"])
+      expect(compile).toContain(`"${name}"`);
+
+    const start = read("start.sh.hbs");
+    const block = /if \[ -f bin\/first-start \]; then[\s\S]*?\nfi\n/.exec(start)![0];
+    const folder = mkdtempSync(join(tmpdir(), "first-start-"));
+    try {
+      mkdirSync(join(folder, "bin"));
+      mkdirSync(join(folder, "backend"));
+      writeFileSync(join(folder, ".env"), "PORT=1\nA_SECRET=\nB_SECRET=\nMINE=\n");
+      writeFileSync(join(folder, "backend/.env"), "A_SECRET=\nWEBHOOK_SECRET=\n");
+      writeFileSync(join(folder, "bin/first-start"), "A_SECRET\nB_SECRET\n");
+      const script = `set -euo pipefail; log() { :; }; fail() { echo "$*" >&2; exit 1; }\n${block}`;
+      const run = () => spawnSync("bash", ["-c", script], { cwd: folder, encoding: "utf8" });
+      expect(run().status).toBe(0);
+      const root = readFileSync(join(folder, ".env"), "utf8");
+      const [, a, b] = /^PORT=1\nA_SECRET=([0-9a-f]{64})\nB_SECRET=([0-9a-f]{64})\nMINE=\n$/.exec(
+        root
+      )!;
+      expect(a).not.toBe(b);
+      expect(readFileSync(join(folder, "backend/.env"), "utf8")).toBe(
+        `A_SECRET=${a}\nWEBHOOK_SECRET=\n`
+      );
+      expect(run().status).toBe(0);
+      expect(readFileSync(join(folder, ".env"), "utf8")).toBe(root);
+    } finally {
+      rmSync(folder, { recursive: true, force: true });
     }
   });
 });

@@ -6,6 +6,8 @@
  *   bun compile.ts app reporting         # only these (app, reporting, chat, phone)
  *   bun compile.ts --zip                 # the same, and a folder and a zip that run without Bun,
  *                                        # without node_modules and without this source: release/
+ *   bun compile.ts --zip --share         # a zip to give to anyone: it carries none of this project's
+ *                                        # secrets, and makes its own the first time it is started
  *
  * `bin/app` holds the API, the web front end, the migrations and sample data, the reporting platform,
  * the chat assistant and the phone app's server, with Bun 1.5.0 and all of their dependencies. Its
@@ -40,10 +42,11 @@ const PARTS = ["app", "reporting", "chat", "phone"] as const;
 type Part = (typeof PARTS)[number];
 
 const words = process.argv.slice(2);
-const zip = words.includes("--zip");
-const named = words.filter((word) => word !== "--zip");
+const share = words.includes("--share");
+const zip = share || words.includes("--zip");
+const named = words.filter((word) => word !== "--zip" && word !== "--share");
 for (const name of named) {
-  if (!PARTS.includes(name as Part)) fail(`unknown application "${name}" — use ${PARTS.join(", ")} or --zip.`);
+  if (!PARTS.includes(name as Part)) fail(`unknown application "${name}" — use ${PARTS.join(", ")}, --zip or --share.`);
 }
 const present: Record<Part, boolean> = {
   app: true,
@@ -208,6 +211,7 @@ if (zip) {
   if (!existsSync(join(out, "backend/.env"))) {
     cpSync(join(PROJECT, "backend/.env.example"), join(out, "backend/.env"));
   }
+  if (share) withoutSecrets(out);
   // start.sh reads this: nothing to install or compile here, and bin/bun is the Bun.
   writeFileSync(join(out, "bin/release"), `${machine}\n`);
   writeFileSync(join(out, "bin/bun"), '#!/bin/sh\n# The Bun inside the executable beside this file.\nBUN_BE_BUN=1 exec "$(dirname "$0")/app" "$@"\n');
@@ -219,8 +223,52 @@ if (zip) {
   console.log(`release/${name}.zip, ${Math.round(statSync(archive).size / 1e6)} MB: unzip it on a ${machine} machine and follow its README.md`);
 }
 
+/**
+ * The release with nothing of this project's that is private. The secrets every installation needs
+ * are left empty and named in bin/first-start, from which start.sh fills them; any other key,
+ * password or token is taken out, and the database is the one the README sets up.
+ */
+function withoutSecrets(out: string): void {
+  const needed = [
+    "BETTER_AUTH_SECRET", "MCP_STATE_SECRET", "CHAT_BRIDGE_SECRET", "MOBILE_BRIDGE_SECRET",
+    ...(parts.includes("reporting") ? ["REPORT_AUTH_SECRET", "REPORT_ENCRYPTION_KEY"] : []),
+  ];
+  const fresh = new Set<string>();
+  for (const file of [".env", "backend/.env"]) {
+    const path = join(out, file);
+    const lines: string[] = [];
+    for (const line of existsSync(path) ? readFileSync(path, "utf8").trimEnd().split("\n") : []) {
+      const name = /^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=/.exec(line)?.[1];
+      if (!name) lines.push(line);
+      else if (name === "DATABASE_URL") lines.push("DATABASE_URL=postgresql://postgres:change-me@localhost:5432/app");
+      else if (name === "AI_API_KEY") lines.push("AI_API_KEY=local");
+      else if (needed.includes(name)) {
+        // One set to nothing is a feature this project does not use, and stays off.
+        if (/=\s*\S/.test(line)) fresh.add(name);
+        lines.push(`${name}=`);
+      } else if (!/SECRET|KEY|PASSWORD|TOKEN|CREDENTIAL|DATABASE_URL/i.test(name)) lines.push(line);
+    }
+    if (file === ".env") {
+      for (const name of needed.filter((name) => name.startsWith("REPORT_"))) {
+        if (!lines.includes(`${name}=`)) lines.push(`${name}=`);
+        fresh.add(name);
+      }
+    }
+    writeFileSync(path, `${lines.join("\n")}\n`);
+  }
+  writeFileSync(join(out, "bin/first-start"), `${[...fresh].join("\n")}\n`);
+}
+
 function releaseReadme(project: string, machine: string): string {
   const has = (part: Part): boolean => parts.includes(part);
+  const databases = has("reporting") ? ". The user must be allowed to create databases: the reporting\n   platform keeps its own beside this one" : "";
+  const secrets = share
+    ? `The first start writes secrets of this copy's own into \`.env\` and \`backend/.env\`: keep those two files
+private, and carry them over if you later move the same database to a newer copy. The sign-in passwords
+are the published sample ones, so change them before other people can reach this machine.`
+    : `\`.env\` and \`backend/.env\` hold the secrets of the project this was made from. Keep this folder as private
+as they are, and change them before other people use it. The project's own README.md explains every
+setting, and how to change the application: that is done there, and compiled again.`;
   return `# ${project}, ready to run
 
 For **${machine}** machines. Bun, Node and this project's source are not needed: \`bin/app\` is one
@@ -233,7 +281,7 @@ later with the \`pgvector\` extension.
    docker run -d --name ${project}-db -p 5432:5432 -e POSTGRES_PASSWORD=change-me -e POSTGRES_DB=app pgvector/pgvector:pg18
    \`\`\`
 
-2. Put its address in \`backend/.env\`${has("reporting") ? ". The user must be allowed to create databases: the reporting\n   platform keeps its own beside this one" : ""}:
+2. ${share ? "\`backend/.env\` already holds the address of that database. For another one, change it there" : "Put its address in \`backend/.env\`"}${databases}:
 
    \`\`\`
    DATABASE_URL=postgresql://postgres:change-me@localhost:5432/app
@@ -253,9 +301,7 @@ later with the \`pgvector\` extension.
 ${has("reporting") ? `| Reports | ${has("chat") ? "http://localhost:4080/report/" : "http://localhost:3100"} |\n` : ""}${has("chat") ? "| Chat assistant | http://localhost:4080/chat/ |\n" : ""}${has("phone") ? "| Phone app | http://localhost:4090 |\n" : ""}
 Sign in as \`admin@admin.com\`; the passwords are in \`password_list.txt\`.${has("chat") ? " The chat assistant needs a language\nmodel: set \`AI_BASE_URL\` and \`AI_MODEL\` in \`.env\`." : ""}
 
-\`.env\` and \`backend/.env\` hold the secrets of the project this was made from. Keep this folder as private
-as they are, and change them before other people use it. The project's own README.md explains every
-setting, and how to change the application: that is done there, and compiled again.
+${secrets}
 `;
 }
 
