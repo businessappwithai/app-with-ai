@@ -431,7 +431,19 @@ export class BusService {
       options: windowOptions,
       filters: windowFilters,
     });
-    const result = await this.db.findAll(tableName, processedOptions.options, processedOptions.filters);
+    let result: PaginatedResult<any>;
+    try {
+      result = await this.db.findAll(tableName, processedOptions.options, processedOptions.filters);
+    } catch (error) {
+      // A filter or an order by a column the table does not have is the caller's
+      // mistake, not a fault here (PostgreSQL's undefined_column).
+      if ((error as { code?: string }).code === '42703') {
+        throw new BadRequestException(
+          `${entity} has no such column to filter or sort by: ${(error as Error).message.replace(/^column | does not exist$/g, '')}`,
+        );
+      }
+      throw error;
+    }
     await executeAfterListHooks(entity, result.data);
     await this.withLabels(tableName, result.data);
     await this.withAuditUserNames(result.data);

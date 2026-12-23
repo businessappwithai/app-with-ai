@@ -189,6 +189,13 @@ describe("list endpoint contract", () => {
         expect(ids.includes(created.id as string)).toBe(true);
       });
 
+      it("answers 400, not a server error, for a column the entity does not have", async () => {
+        for (const query of ["no_such_column=1", "orderBy=no_such_column"]) {
+          const response = await harness.client.get(`/bus/${entity.route}?${query}`, { allowFailure: true });
+          expect({ query, status: response.status }).toEqual({ query, status: 400 });
+        }
+      });
+
       it("refuses a malformed id rather than treating it as a filter", async () => {
         const response = await harness.client.get(`/bus/${entity.route}/not-a-uuid`, {
           allowFailure: true,
