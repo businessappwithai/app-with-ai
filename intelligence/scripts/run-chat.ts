@@ -30,7 +30,7 @@ export function readEnv(text: string): Record<string, string> {
 export const local = (url: string): string => url.replace("://host.docker.internal", "://127.0.0.1");
 
 if (import.meta.main) {
-  const app = join(project, "bin/app");
+  const app = join(project, process.platform === "win32" ? "bin/app.exe" : "bin/app");
   const released = existsSync(join(project, "bin/release"));
   const compiled = released || process.argv.includes("--compiled");
   // Set when the Bun running this is the one inside bin/app; bin/app has to be itself again below.
@@ -43,7 +43,13 @@ if (import.meta.main) {
     process.exit(1);
   }
   const run = (command: string[], env: Record<string, string> = {}) =>
-    Bun.spawn(command, { cwd: here, env: { ...process.env, ...env }, stdout: "inherit", stderr: "inherit" });
+    Bun.spawn(command, {
+      cwd: here,
+      env: { ...process.env, ...env },
+      stdout: "inherit",
+      stderr: "inherit",
+      windowsHide: true,
+    });
 
   const step = async (command: string[], env: Record<string, string> = {}) => {
     const code = await run(command, env).exited;
@@ -79,7 +85,8 @@ if (import.meta.main) {
       COPILOTKIT_TELEMETRY_DISABLED: "true",
       DO_NOT_TRACK: "1",
     }),
-    run(["bun", "scripts/gateway.ts"], { GATEWAY_PORT: port, APP_URL: process.env.APP_URL ?? "http://127.0.0.1:4000", ASSISTANT_URL: "http://127.0.0.1:4200", REPORT_URL: process.env.REPORT_URL ?? "http://127.0.0.1:3100" }),
+    // The Bun running this, which in a release is the one inside bin/app.
+    run([process.execPath, "scripts/gateway.ts"], { BUN_BE_BUN: "1", GATEWAY_PORT: port, APP_URL: process.env.APP_URL ?? "http://127.0.0.1:4000", ASSISTANT_URL: "http://127.0.0.1:4200", REPORT_URL: process.env.REPORT_URL ?? "http://127.0.0.1:3100" }),
   ];
   console.log(`\nChat: ${origin}/chat/   (the application at ${origin}/)`);
   const stop = () => children.forEach((child) => child.kill());

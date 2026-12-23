@@ -33,7 +33,7 @@ import { join, resolve } from "node:path";
 
 const REPORTING = import.meta.dir;
 const PROJECT = resolve(REPORTING, "..");
-const APP = join(PROJECT, "bin/app");
+const APP = join(PROJECT, process.platform === "win32" ? "bin/app.exe" : "bin/app");
 const RELEASED = existsSync(join(PROJECT, "bin/release"));
 const COMPILED = RELEASED || process.argv.includes("--compiled");
 // Set when the Bun running this is the one inside bin/app; bin/app has to be itself again below.
@@ -78,6 +78,7 @@ function run(command: string[], cwd: string, extra: Record<string, string> = {})
   const result = spawnSync(program, args, {
     cwd,
     stdio: "inherit",
+    windowsHide: true,
     env: { ...process.env, ...extra },
   });
   if (result.status !== 0) {
@@ -245,6 +246,7 @@ if (created || !existsSync(seeded) || readFileSync(seeded, "utf8") !== pack) {
 // 4. The platform.
 const server = Bun.spawn(COMPILED ? [APP, "reporting"] : ["bun", "server-static-wrapper.mjs"], {
   cwd: BUILD,
+  windowsHide: true,
   stdout: "inherit",
   stderr: "inherit",
   env: { ...process.env, ...platformEnv },
