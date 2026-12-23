@@ -1,41 +1,37 @@
 #!/usr/bin/env bash
 # The database a ready-to-run zip's README asks for, on a GitHub runner of any system: PostgreSQL with
 # pgvector on localhost:5432, database `app`, user `postgres`, password `change-me`. For CI only: it
-# installs software and sets a published password.
+# sets a published password.
+#
+# On Linux it is the README's own Docker command. The Mac and Windows runners have no Docker, so there
+# it is conda-forge's PostgreSQL 16 with pgvector, unpacked into a temporary folder.
 set -euo pipefail
 
-case "$(uname -s)" in
-  Linux)
-    # The command in the README, word for word.
-    docker run -d --name app-db -p 5432:5432 -e POSTGRES_PASSWORD=change-me -e POSTGRES_DB=app pgvector/pgvector:pg18
-    psql=(docker exec app-db psql -U postgres -h 127.0.0.1)
-    ;;
-  Darwin)
-    export HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1
-    brew install --quiet postgresql@18 pgvector
-    prefix="$(brew --prefix postgresql@18)"
-    data="$(mktemp -d)/data"
-    "$prefix/bin/initdb" -D "$data" -U postgres --auth-host=scram-sha-256 --pwfile=<(echo change-me) >/dev/null
-    "$prefix/bin/pg_ctl" -D "$data" -l "$data.log" -w start
-    psql=("$prefix/bin/psql" -U postgres -h 127.0.0.1)
-    ;;
-  MINGW* | MSYS*)
-    pgroot="$(cygpath -u "${PGROOT:?the runner names its PostgreSQL in PGROOT}")"
-    source="$(mktemp -d)"
-    git clone -q --depth 1 --branch v0.8.1 https://github.com/pgvector/pgvector.git "$source/pgvector"
-    studio="$("/c/Program Files (x86)/Microsoft Visual Studio/Installer/vswhere.exe" -latest -property installationPath)"
-    printf '@call "%s\\VC\\Auxiliary\\Build\\vcvars64.bat"\r\n@nmake /NOLOGO /F Makefile.win\r\n@if errorlevel 1 exit /b 1\r\n@nmake /NOLOGO /F Makefile.win install\r\n' \
-      "$studio" > "$source/pgvector/make.cmd"
-    (cd "$source/pgvector" && PGROOT="$(cygpath -w "$pgroot")" cmd //c make.cmd > make.log 2>&1) || { tail -n 30 "$source/pgvector/make.log"; exit 1; }
-    data="$source/data"
-    echo change-me > "$source/password"
-    "$pgroot/bin/initdb" -D "$(cygpath -w "$data")" -U postgres -E UTF8 --auth-host=scram-sha-256 --pwfile="$(cygpath -w "$source/password")" >/dev/null
-    "$pgroot/bin/pg_ctl" -D "$(cygpath -w "$data")" -l "$(cygpath -w "$source/log")" -w start > /dev/null
-    psql=("$pgroot/bin/psql" -U postgres -h 127.0.0.1)
-    ;;
-esac
-
 export PGPASSWORD=change-me
+system="$(uname -s)-$(uname -m)"
+if [ "${system%%-*}" = Linux ]; then
+  docker run -d --name app-db -p 5432:5432 -e POSTGRES_PASSWORD=change-me -e POSTGRES_DB=app pgvector/pgvector:pg18
+  psql=(docker exec app-db psql -U postgres -h 127.0.0.1)
+else
+  work="$(mktemp -d)"
+  case "$system" in
+    Darwin-arm64) platform=osx-arm64 mamba=bin/micromamba programs=bin ;;
+    Darwin-*) platform=osx-64 mamba=bin/micromamba programs=bin ;;
+    MINGW* | MSYS*) platform=win-64 mamba=Library/bin/micromamba.exe programs=Library/bin work="$(cygpath -m "$work")" ;;
+    *) echo "no database for $system" >&2; exit 1 ;;
+  esac
+  (cd "$work" && curl -fsSL "https://conda.anaconda.org/conda-forge/$platform/micromamba-2.10.0-1.tar.bz2" -o mamba.tar.bz2 &&
+    tar -xjf mamba.tar.bz2 "$mamba")
+  MAMBA_ROOT_PREFIX="$work/root" "$work/$mamba" create -y -q -p "$work/env" -c conda-forge --override-channels \
+    postgresql=16 pgvector=0.8.6
+  echo change-me > "$work/password"
+  # Windows finds a program's libraries on the PATH.
+  [ "$platform" != win-64 ] || export PATH="$(cygpath -u "$work")/env/$programs:$(cygpath -u "$work")/env:$PATH"
+  "$work/env/$programs/initdb" -D "$work/data" -U postgres -E UTF8 --auth-host=scram-sha-256 --pwfile="$work/password" > /dev/null
+  "$work/env/$programs/pg_ctl" -D "$work/data" -l "$work/log" -w start > /dev/null
+  psql=("$work/env/$programs/psql" -U postgres -h 127.0.0.1)
+fi
+
 for _ in $(seq 60); do "${psql[@]}" -d postgres -c 'select 1' >/dev/null 2>&1 && break; sleep 1; done
 "${psql[@]}" -d postgres -tAc "select 1 from pg_database where datname = 'app'" | grep -q 1 ||
   "${psql[@]}" -d postgres -c 'create database app'
