@@ -6,10 +6,10 @@
     "bun": ">=1.5.0"
   },
   "scripts": {
-    "build": "SKIP_HTML_MINIFICATION=true docusaurus build",
-    "serve": "docusaurus serve",
-    "start": "SKIP_HTML_MINIFICATION=true docusaurus build && docusaurus serve",
-    "clear": "docusaurus clear"
+    "build": "SKIP_HTML_MINIFICATION=true bun --bun docusaurus build",
+    "serve": "bun --bun docusaurus serve",
+    "start": "SKIP_HTML_MINIFICATION=true bun --bun docusaurus build && bun --bun docusaurus serve",
+    "clear": "bun --bun docusaurus clear"
   },
   "dependencies": {
     "@docusaurus/core": "3.10.2",

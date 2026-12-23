@@ -44,7 +44,7 @@ export default defineConfig({
   /* Run your local dev server before starting the tests */
   // Temporarily disabled - server already running
   // webServer: {
-  //   command: 'npm run dev',
+  //   command: 'bun run dev',
   //   url: 'http://localhost:4050',
   //   reuseExistingServer: !process.env.CI,
   //   timeout: 120 * 1000,

@@ -351,7 +351,7 @@ If you were using the old single-phase generation:
 
 1. **No breaking changes** - all templates remain compatible
 2. **Install requirements**:
-   - NestJS CLI: `npm install -g @nestjs/cli` (or use `bunx`)
+   - NestJS CLI: `bun install -g @nestjs/cli` (or use `bunx`)
    - TanStack Start: Available via `bun create tanstack-start`
 3. **Re-run generation** - will use new two-phase approach
 4. **Compare outputs** - check if you prefer the new structure
@@ -376,7 +376,7 @@ If you were using the old single-phase generation:
 ### NestJS CLI not found
 ```bash
 # Install globally
-npm install -g @nestjs/cli
+bun install -g @nestjs/cli
 
 # Or use bunx (automatic)
 bunx nest new project-name

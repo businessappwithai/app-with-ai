@@ -28,7 +28,7 @@ If you have a Mastra.ai server running, ensure it's accessible on port 4111:
 ```bash
 # Example: If you have a separate Mastra project
 cd /path/to/mastra/project
-npm run dev  # Should start on http://localhost:4111
+bun run dev  # Should start on http://localhost:4111
 ```
 
 #### 2. Configure Environment Variable
@@ -206,7 +206,7 @@ export const routes = {
 1. Check if Mastra is running: `curl http://localhost:4111/health`
 2. Check if Ollama is running: `curl http://localhost:11434/api/tags`
 3. If both missing, start one of them:
-   - Mastra: `npm run dev` in your Mastra project
+   - Mastra: `bun run dev` in your Mastra project
    - Ollama: `ollama serve`
 
 ### Issue: "Mastra not responding"

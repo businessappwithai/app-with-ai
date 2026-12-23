@@ -13,7 +13,7 @@ export interface HttpRemoteAgentStoreOptions {
    * just must not be shorter than the longest operation (ADR-0014: AppWithAI's 8 s, D5).
    */
   dataTimeoutMs?: number;
-  fetchImpl?: typeof fetch;
+  fetchImpl?: FetchLike;
   logger?: Logger;
   /**
    * Supplies the current short-lived access token (§89). Owned by the host application, never by
@@ -27,7 +27,7 @@ export interface HttpRemoteAgentStoreOptions {
  * typed errors so the caller can choose its fallback (I-9); nothing here throws raw.
  */
 export class HttpRemoteAgentStore implements RemoteAgentStore {
-  private readonly fetchImpl: typeof fetch;
+  private readonly fetchImpl: FetchLike;
   private readonly log: Logger;
 
   constructor(private readonly options: HttpRemoteAgentStoreOptions) {

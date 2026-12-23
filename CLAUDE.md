@@ -15,8 +15,17 @@ git clone --single-branch --depth 1 https://github.com/garrytan/gstack.git ~/.cl
 
 ## Package Manager Rule
 
-**CRITICAL**: Always use `bun`. NEVER use `npm` or `pnpm`.
-- Exception: `appwithai-wasm` generated apps use `npm` — that's intentional.
+**MANDATORY — Bun 1.5.0 for everything in this repository, always. Never Node.** Not `node`, `npm`, `npx`,
+`pnpm` or `yarn`: not to run, install, build, test, check, seed, script, drive a browser or start a server, and
+not in CI, an image, a skill, a generated project or a command you type yourself.
+
+- **A tool from npm is started with `bun --bun`** (`bun --bun vitest run`, `bunx --bun playwright test`). Without it the
+  tool's own `#!/usr/bin/env node` line wins on any machine that has Node, silently: the unit tests ran on Node that way.
+- **A script starts `#!/usr/bin/env bun`** and is documented, and run, as `bun <script>`.
+- **Held by `packages/core/src/config/__tests__/bun-only.test.ts`**, which reads every manifest, workflow, image and
+  shell script and fails on Node. Fix what it names; never add an exception to it.
+- **The WASM browser build is the one exception**, and the user's own: a tab has only Node's API, so the applications
+  `appwithai-wasm` generates, and the jobs that test them, use Node and `npm`. Nothing else does.
 
 ---
 
@@ -116,9 +125,9 @@ other version before a check runs. Confirm with `bun --version` → `1.5.0`.
   `lint` again. Name an aggregate script `check:all`; `--no-script` runs the
   built-in whatever the manifest holds.
 - **Never use npm, pnpm or yarn** as the package manager.
-- **Never run anything with Node.** Scripts, the website's checks, QA scripts, CI and images start with `bun`; no
-  workflow sets Node up. Two things keep it: the WASM job, whose tab has only Node's API, and the published
-  `check-model.mjs` and `audit-model.mjs`, whose instructions say `node` because a chat's sandbox has that and no Bun.
+- **Never run anything with Node.** See "Package Manager Rule" at the top: mandatory, and held by a test. The published
+  `check-model.mjs` and `audit-model.mjs` run on both, because the chats that download them have Node and no Bun; here
+  they too are run with `bun`.
 - **Pin it exactly** wherever a version is stated: `BUN_VERSION: "1.5.0"` in CI,
   `bun-version: 1.5.0` in a `setup-bun` step, `oven/bun:1.5.0` in Dockerfiles,
   `"bun": ">=1.5.0"` in `engines`, `1.5.0` in `.bun-version`. Moving to a
@@ -2263,7 +2272,7 @@ compiler or the checker, because it is the only document that exercises the
 whole behaviour surface at once.
 
 ### The modelling tool's E2E suite
-`bunx playwright test` (or `bun run test:e2e:server` — same thing now). Playwright
+`bunx --bun playwright test` (or `bun run test:e2e:server` — same thing now). Playwright
 starts the server itself and stops it; there is no script to run first and no
 port to line up. One value, `E2E_PORT`, feeds both the base URL and the server.
 

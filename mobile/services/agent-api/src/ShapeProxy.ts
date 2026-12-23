@@ -15,7 +15,7 @@ export interface ShapeProxyOptions {
   timeoutMs?: number;
   /** Bound for a long poll: must exceed Electric's own hold time. */
   liveTimeoutMs?: number;
-  fetchImpl?: typeof fetch;
+  fetchImpl?: FetchLike;
   logger?: Logger;
 }
 
@@ -56,7 +56,7 @@ const MUST_REFETCH_BODY = Buffer.from(JSON.stringify([{ headers: { control: "mus
  */
 export class ShapeProxy {
   private readonly binder: HandleBinder;
-  private readonly fetchImpl: typeof fetch;
+  private readonly fetchImpl: FetchLike;
   private readonly log: Logger;
 
   constructor(private readonly options: ShapeProxyOptions) {

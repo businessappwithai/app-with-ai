@@ -6,13 +6,13 @@ This directory contains comprehensive E2E tests for the Enterprise Reporting Sys
 
 ```bash
 # 1. Setup test data (creates admin user: admin@admin.com / admin)
-npm run test:setup
+bun run test:setup
 
 # 2. Run all tests
-npm run test:e2e
+bun run test:e2e
 
 # Or do both in one command:
-npm run test:e2e:all
+bun run test:e2e:all
 ```
 
 ## Test Structure
@@ -224,56 +224,56 @@ e2e/
 
 Make sure your development environment is set up:
 ```bash
-npm install
+bun install
 ```
 
 Ensure your database is set up and has sample data:
 ```bash
-npm run db:migrate
-npm run db:sample
+bun run db:migrate
+bun run db:sample
 ```
 
 ### Run All Tests
 
 ```bash
-npm run test:e2e
+bun run test:e2e
 ```
 
 ### Run Tests in UI Mode (Interactive)
 
 ```bash
-npm run test:e2e:ui
+bun run test:e2e:ui
 ```
 
 ### Run Tests in Headed Mode (Watch Browser)
 
 ```bash
-npm run test:e2e:headed
+bun run test:e2e:headed
 ```
 
 ### Run Tests in Debug Mode
 
 ```bash
-npm run test:e2e:debug
+bun run test:e2e:debug
 ```
 
 ### Run Specific Test File
 
 ```bash
-npx playwright test sql-editor.spec.ts
+bunx --bun playwright test sql-editor.spec.ts
 ```
 
 ### Run Tests Matching a Pattern
 
 ```bash
 # Run all authentication tests
-npx playwright test --grep "Authentication"
+bunx --bun playwright test --grep "Authentication"
 
 # Run all chart tests
-npx playwright test charts.spec.ts
+bunx --bun playwright test charts.spec.ts
 
 # Run tests with a specific name
-npx playwright test --grep "login"
+bunx --bun playwright test --grep "login"
 ```
 
 ## Test Helpers
@@ -339,7 +339,7 @@ Screenshots are automatically saved to `screenshots/` directory:
 
 ### 1. Run with UI Mode
 ```bash
-npm run test:e2e:ui
+bun run test:e2e:ui
 ```
 Use the UI to:
 - Watch tests run in real-time
@@ -349,13 +349,13 @@ Use the UI to:
 
 ### 2. Run in Headed Mode
 ```bash
-npm run test:e2e:headed
+bun run test:e2e:headed
 ```
 Watch the browser execute tests live.
 
 ### 3. Use Debug Mode
 ```bash
-npm run test:e2e:debug
+bun run test:e2e:debug
 ```
 Step through tests with debugger integration.
 
@@ -390,8 +390,8 @@ Tests are configured to run in CI with:
 ## Troubleshooting
 
 ### Tests Fail with "Data source not found"
-- Ensure database migrations are run: `npm run db:migrate`
-- Load sample data: `npm run db:sample`
+- Ensure database migrations are run: `bun run db:migrate`
+- Load sample data: `bun run db:sample`
 
 ### Tests Fail with "Authentication failed"
 - Verify default credentials: `admin@admin.com` / `admin`

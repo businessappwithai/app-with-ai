@@ -6,11 +6,11 @@ const ITEM = {
   tenantId: "11111111-1111-7111-8111-111111111111",
 };
 
-function fetchReturning(status: number, seen: { headers?: Record<string, string> } = {}): typeof fetch {
+function fetchReturning(status: number, seen: { headers?: Record<string, string> } = {}): FetchLike {
   return (async (_url: string, init?: RequestInit) => {
     seen.headers = init?.headers as Record<string, string>;
     return new Response("{}", { status });
-  }) as unknown as typeof fetch;
+  }) as unknown as FetchLike;
 }
 
 describe("HttpSyncPusher", () => {
@@ -42,7 +42,7 @@ describe("HttpSyncPusher", () => {
 
   it("fails as unauthorized, without sending, when the token provider fails", async () => {
     let sent = false;
-    const fetchImpl = (async () => { sent = true; return new Response("{}"); }) as unknown as typeof fetch;
+    const fetchImpl = (async () => { sent = true; return new Response("{}"); }) as unknown as FetchLike;
     const pusher = new HttpSyncPusher("http://x", 1000, fetchImpl, async () => { throw new Error("x"); });
     await expect(pusher.push(ITEM)).rejects.toMatchObject({ kind: "unauthorized" });
     expect(sent).toBe(false);

@@ -19,7 +19,7 @@
  * | Decision    verdict     | 8     | four refusals, four ways through, with a message   |
  *
  * Run against a started generated CRM:
- *   E2E_NO_SERVER=1 E2E_BASE_URL=http://127.0.0.1:4000 bunx playwright test -c playwright.config.ts specs/11
+ *   E2E_NO_SERVER=1 E2E_BASE_URL=http://127.0.0.1:4000 bunx --bun playwright test -c playwright.config.ts specs/11
  */
 
 import { mkdirSync } from "node:fs";
@@ -104,21 +104,98 @@ const deal = (over: Record<string, unknown>) => ({
 });
 
 const SAMPLES: Sample[] = [
-  { name: "switch 1 — closed lost skips the review", record: deal({ stage: "closed_lost", amount: 900000, probability: 0, next_step: "" }), blocks: false },
-  { name: "switch 2 — closed won skips the review", record: deal({ stage: "closed_won", amount: 900000, probability: 100, next_step: "" }), blocks: false },
-  { name: "switch 3 — no amount skips the review", record: deal({ amount: null, probability: 5, next_step: "" }), blocks: false },
-  { name: "verdict 1 — strategic, score 30", record: deal({ stage: "negotiation", amount: 300000, probability: 20, next_step: "" }), blocks: true, says: "Strategic deal scoring 30 needs a deal-desk review" },
-  { name: "verdict 2 — platinum with no next step", record: deal({ amount: 600000, probability: 70, lead_source: "referral", next_step: "" }), blocks: true, says: "A platinum deal must name its next step" },
-  { name: "verdict 3 — large, EUR, 10%", record: deal({ amount: 120000, probability: 10, currency_code: "EUR", next_step: "Call the CFO" }), blocks: true, says: "A large deal in EUR below 20% needs finance sign-off" },
-  { name: "verdict 4 — large and late", record: deal({ amount: 150000, probability: 25, next_step: "Call" }), blocks: true, says: "A large deal below 30% needs a recovery plan" },
-  { name: "verdict 5 — fast lane", record: deal({ amount: 200000, probability: 90, lead_source: "partner", next_step: "Demo" }), blocks: false, says: "Fast lane: tier silver, score 75" },
-  { name: "verdict 6 — partner deal", record: deal({ amount: 5000, probability: 60, lead_source: "partner" }), blocks: false, says: "Partner deal: tier micro, score 60" },
-  { name: "verdict 7 — large deal", record: deal({ amount: 110000, probability: 60 }), blocks: false, says: "Large deal: tier silver, discount cap 15%" },
-  { name: "verdict 7 — gold band", record: deal({ amount: 260000, probability: 80 }), blocks: false, says: "Large deal: tier gold, discount cap 20%" },
-  { name: "verdict 8 — standard band", record: deal({ amount: 30000, lead_source: "inbound_call" }), blocks: false, says: "Standard deal: tier standard, score 50" },
-  { name: "verdict 8 — bronze band", record: deal({ amount: 60000 }), blocks: false, says: "Standard deal: tier bronze, score 50" },
-  { name: "verdict 8 — small band", record: deal({ amount: 12000 }), blocks: false, says: "Standard deal: tier small, score 50" },
-  { name: "verdict 8 — no band", record: deal({ amount: 0 }), blocks: false, says: "Standard deal: tier none, score 50" },
+  {
+    name: "switch 1 — closed lost skips the review",
+    record: deal({ stage: "closed_lost", amount: 900000, probability: 0, next_step: "" }),
+    blocks: false,
+  },
+  {
+    name: "switch 2 — closed won skips the review",
+    record: deal({ stage: "closed_won", amount: 900000, probability: 100, next_step: "" }),
+    blocks: false,
+  },
+  {
+    name: "switch 3 — no amount skips the review",
+    record: deal({ amount: null, probability: 5, next_step: "" }),
+    blocks: false,
+  },
+  {
+    name: "verdict 1 — strategic, score 30",
+    record: deal({ stage: "negotiation", amount: 300000, probability: 20, next_step: "" }),
+    blocks: true,
+    says: "Strategic deal scoring 30 needs a deal-desk review",
+  },
+  {
+    name: "verdict 2 — platinum with no next step",
+    record: deal({ amount: 600000, probability: 70, lead_source: "referral", next_step: "" }),
+    blocks: true,
+    says: "A platinum deal must name its next step",
+  },
+  {
+    name: "verdict 3 — large, EUR, 10%",
+    record: deal({
+      amount: 120000,
+      probability: 10,
+      currency_code: "EUR",
+      next_step: "Call the CFO",
+    }),
+    blocks: true,
+    says: "A large deal in EUR below 20% needs finance sign-off",
+  },
+  {
+    name: "verdict 4 — large and late",
+    record: deal({ amount: 150000, probability: 25, next_step: "Call" }),
+    blocks: true,
+    says: "A large deal below 30% needs a recovery plan",
+  },
+  {
+    name: "verdict 5 — fast lane",
+    record: deal({ amount: 200000, probability: 90, lead_source: "partner", next_step: "Demo" }),
+    blocks: false,
+    says: "Fast lane: tier silver, score 75",
+  },
+  {
+    name: "verdict 6 — partner deal",
+    record: deal({ amount: 5000, probability: 60, lead_source: "partner" }),
+    blocks: false,
+    says: "Partner deal: tier micro, score 60",
+  },
+  {
+    name: "verdict 7 — large deal",
+    record: deal({ amount: 110000, probability: 60 }),
+    blocks: false,
+    says: "Large deal: tier silver, discount cap 15%",
+  },
+  {
+    name: "verdict 7 — gold band",
+    record: deal({ amount: 260000, probability: 80 }),
+    blocks: false,
+    says: "Large deal: tier gold, discount cap 20%",
+  },
+  {
+    name: "verdict 8 — standard band",
+    record: deal({ amount: 30000, lead_source: "inbound_call" }),
+    blocks: false,
+    says: "Standard deal: tier standard, score 50",
+  },
+  {
+    name: "verdict 8 — bronze band",
+    record: deal({ amount: 60000 }),
+    blocks: false,
+    says: "Standard deal: tier bronze, score 50",
+  },
+  {
+    name: "verdict 8 — small band",
+    record: deal({ amount: 12000 }),
+    blocks: false,
+    says: "Standard deal: tier small, score 50",
+  },
+  {
+    name: "verdict 8 — no band",
+    record: deal({ amount: 0 }),
+    blocks: false,
+    says: "Standard deal: tier none, score 50",
+  },
 ];
 
 test.use({ viewport: { width: 2000, height: 1400 }, video: "on" });
@@ -138,7 +215,11 @@ async function typeCell(page: Page, graph: RuleGraph, row: number, column: numbe
 
 /** Rename the open table's first output column, then add another. */
 async function nameOutputs(page: Page, graph: RuleGraph, first: string, second: string) {
-  await graph.editor.locator(".grl-field-edit >> visible=true").filter({ hasText: "output" }).first().click();
+  await graph.editor
+    .locator(".grl-field-edit >> visible=true")
+    .filter({ hasText: "output" })
+    .first()
+    .click();
   await page.locator("input[value='output']").first().fill(first);
   await page.getByRole("button", { name: "Update" }).click();
   await expect(page.getByText("Output Field")).toHaveCount(0);
@@ -152,7 +233,9 @@ async function nameOutputs(page: Page, graph: RuleGraph, first: string, second: 
   }
   await page.keyboard.type(second);
   await page.getByRole("button", { name: "Create", exact: true }).click();
-  await expect(graph.editor.locator(".grl-field-edit >> visible=true").filter({ hasText: second })).toBeVisible();
+  await expect(
+    graph.editor.locator(".grl-field-edit >> visible=true").filter({ hasText: second })
+  ).toBeVisible();
 }
 
 async function addRows(page: Page, graph: RuleGraph, count: number) {
@@ -189,7 +272,11 @@ test("thirty business rules in one flow, built and tested in the rule editor", a
     await page.waitForSelector("input[type=password]", { timeout: 300_000 });
     // A dev server still optimising dependencies reloads the page under the form, which
     // empties it: fill and submit again until the page leaves the sign-in screen.
-    for (let attempt = 0; attempt < 5 && new URL(page.url()).pathname.startsWith("/auth/login"); attempt++) {
+    for (
+      let attempt = 0;
+      attempt < 5 && new URL(page.url()).pathname.startsWith("/auth/login");
+      attempt++
+    ) {
       await page.waitForSelector("input[type=password]", { timeout: 300_000 });
       await page.fill("input[type=email]", EMAIL);
       await page.fill("input[type=password]", PASSWORD);
@@ -210,7 +297,15 @@ test("thirty business rules in one flow, built and tested in the rule editor", a
 
   await test.step("drag the seven nodes onto an empty graph and join them", async () => {
     await graph.clear();
-    for (const kind of ["Record", "Expression", "Decision table", "Function", "Switch", "Decision table", "Response"] as const) {
+    for (const kind of [
+      "Record",
+      "Expression",
+      "Decision table",
+      "Function",
+      "Switch",
+      "Decision table",
+      "Response",
+    ] as const) {
       await graph.add(kind);
     }
     await expect(graph.nodes).toHaveCount(7);
@@ -229,7 +324,11 @@ test("thirty business rules in one flow, built and tested in the rule editor", a
     const rows = graph.editor.locator(".expression-list-item >> visible=true");
     for (const [key, value] of DERIVE) {
       const before = await rows.count();
-      await graph.editor.getByText("Add row", { exact: true }).locator("visible=true").first().click();
+      await graph.editor
+        .getByText("Add row", { exact: true })
+        .locator("visible=true")
+        .first()
+        .click();
       await expect(rows).toHaveCount(before + 1);
       const row = rows.nth(before);
       await row.locator(".expression-list-item__key").click();
@@ -248,7 +347,10 @@ test("thirty business rules in one flow, built and tested in the rule editor", a
 
   await test.step("Decision table: eight discount bands by amount (rules 7–14)", async () => {
     await graph.node("decisionTable1").getByText("Edit Table").click();
-    await page.getByRole("group", { name: "Inputs of decisionTable1" }).getByLabel("Input field whole record").selectOption("amount");
+    await page
+      .getByRole("group", { name: "Inputs of decisionTable1" })
+      .getByLabel("Input field whole record")
+      .selectOption("amount");
     await nameOutputs(page, graph, "discountCap", "tier");
     await addRows(page, graph, DISCOUNT.length);
     for (const [i, [band, cap, tier]] of DISCOUNT.entries()) {
@@ -256,7 +358,9 @@ test("thirty business rules in one flow, built and tested in the rule editor", a
       await typeCell(page, graph, i, 2, cap);
       await typeCell(page, graph, i, 3, tier);
     }
-    await expect(graph.editor.locator("tbody tr >> visible=true").first()).toContainText(">= 500000");
+    await expect(graph.editor.locator("tbody tr >> visible=true").first()).toContainText(
+      ">= 500000"
+    );
     await expect(graph.editor.locator("tbody tr >> visible=true").nth(7)).toContainText("none");
     await snap("discount-table-eight-bands");
     await graph.openTab("Graph");
@@ -264,9 +368,13 @@ test("thirty business rules in one flow, built and tested in the rule editor", a
 
   await test.step("Function: the deal is scored four ways (rules 15–18)", async () => {
     await graph.node("function1").getByText("Edit Function").click();
-    await expect(graph.editor.locator(".monaco-editor >> visible=true").first()).toBeVisible({ timeout: 60_000 });
+    await expect(graph.editor.locator(".monaco-editor >> visible=true").first()).toBeVisible({
+      timeout: 60_000,
+    });
     await graph.typeIntoCodeBox(SCORE);
-    await expect.poll(() => graph.codeBoxes()).toContainEqual(expect.stringContaining("score -= 25"));
+    await expect
+      .poll(() => graph.codeBoxes())
+      .toContainEqual(expect.stringContaining("score -= 25"));
     await snap("function-scores-the-deal");
     await graph.openTab("Graph");
   });
@@ -278,7 +386,12 @@ test("thirty business rules in one flow, built and tested in the rule editor", a
       await page.waitForTimeout(300);
     }
     const conditions = node.locator("input, textarea, .cm-content");
-    console.log("switch conditions", await conditions.count(), "branches", await node.locator(".react-flow__handle-right").count());
+    console.log(
+      "switch conditions",
+      await conditions.count(),
+      "branches",
+      await node.locator(".react-flow__handle-right").count()
+    );
     for (const [i, text] of ROUTE.entries()) {
       await conditions.nth(i).click();
       await page.keyboard.insertText(text);
@@ -304,8 +417,12 @@ test("thirty business rules in one flow, built and tested in the rule editor", a
       await typeCell(page, graph, i, 2, action);
       await typeCell(page, graph, i, 3, message);
     }
-    await expect(graph.editor.locator("tbody tr >> visible=true").first()).toContainText("isStrategic");
-    await expect(graph.editor.locator("tbody tr >> visible=true").nth(7)).toContainText("Standard deal");
+    await expect(graph.editor.locator("tbody tr >> visible=true").first()).toContainText(
+      "isStrategic"
+    );
+    await expect(graph.editor.locator("tbody tr >> visible=true").nth(7)).toContainText(
+      "Standard deal"
+    );
     // Every name the verdict table reads is either the record's or worked out before it:
     // the editor must not call `score` or `discountCap` "not a field of this entity".
     await expect(page.getByText(/is not a field of this entity/)).toHaveCount(0);
@@ -328,7 +445,13 @@ test("thirty business rules in one flow, built and tested in the rule editor", a
       .poll(async () => (await graph.codeBoxes()).join("\n"), { timeout: 60_000 })
       .toContain("A platinum deal must name its next step");
     const output = (await graph.codeBoxes()).join("\n");
-    for (const expected of ["prevent", "tier: 'platinum'", "discountCap: 25", "score: 65", "isStrategic: true"]) {
+    for (const expected of [
+      "prevent",
+      "tier: 'platinum'",
+      "discountCap: 25",
+      "score: 65",
+      "isStrategic: true",
+    ]) {
       expect(output, expected).toContain(expected);
     }
     await snap("simulator-platinum-no-next-step");
@@ -369,7 +492,9 @@ test("thirty business rules in one flow, built and tested in the rule editor", a
   });
 
   await test.step("save it, and open it again: the same thirty rules", async () => {
-    const saved = page.waitForResponse((r) => r.url().endsWith("/api/rules") && r.request().method() === "POST");
+    const saved = page.waitForResponse(
+      (r) => r.url().endsWith("/api/rules") && r.request().method() === "POST"
+    );
     await page.getByRole("button", { name: /Create Rule/ }).click();
     const response = await saved;
     expect(response.status(), await response.text()).toBe(201);

@@ -2,10 +2,10 @@ import { describe, expect, it } from "vitest";
 import { DefaultNetworkMonitor } from "@lap/sync";
 import { watchRecovery, withReachability } from "./reachability.js";
 
-const reply = (status: number) => (async () => new Response("", { status })) as unknown as typeof fetch;
+const reply = (status: number) => (async () => new Response("", { status })) as unknown as FetchLike;
 const fail = (name = "TypeError") => (async () => {
   throw Object.assign(new Error("Failed to fetch"), { name });
-}) as unknown as typeof fetch;
+}) as unknown as FetchLike;
 
 describe("withReachability", () => {
   it("marks the link degraded when the server cannot be reached, and restores it on the next answer", async () => {

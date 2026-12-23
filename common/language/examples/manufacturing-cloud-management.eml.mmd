@@ -1494,7 +1494,7 @@ Product ||--o{ OrderLine : "product_id"
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on WarrantyProgram.create
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on WarrantyProgram.update
 %%entity WarrantyTerm help: An effective-dated entitlement condition within a warranty programme, such as duration, usage, or covered event.
-%%entity WarrantyTerm icon: CalendarShield
+%%entity WarrantyTerm icon: ShieldCheck
 %%entity WarrantyTerm identifier: warranty_program_id, name
 %%entity WarrantyTerm parent: WarrantyProgram
 %%field WarrantyTerm.id help: System identifier for this warranty term; use the business name or number in searches.
@@ -1785,7 +1785,7 @@ Product ||--o{ OrderLine : "product_id"
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on InventoryBalance.create
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on InventoryBalance.update
 %%entity InventoryReservation help: A quantity held at a location for an order, sample request, work order, or other authorised demand.
-%%entity InventoryReservation icon: PackageLock
+%%entity InventoryReservation icon: PackageCheck
 %%entity InventoryReservation identifier: inventory_balance_id, reservation_reference
 %%field InventoryReservation.id help: System identifier for this inventory reservation; use the business name or number in searches.
 %%field InventoryReservation.inventory_balance_id help: Product and location balance against which quantity is held.

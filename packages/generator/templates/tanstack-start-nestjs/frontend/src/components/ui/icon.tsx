@@ -14,20 +14,18 @@
  * kebab-case ids (`receipt`, `layout-grid`, `stethoscope`). A raw lookup
  * therefore missed most of what the dictionary actually holds — seven of the
  * nine names in one generated application's own seed data — and every miss fell
- * through to the 📊 placeholder. A bigger download that rendered fewer icons.
+ * through to a placeholder. A bigger download that rendered fewer icons.
  *
  * `dynamicIconImports` is one lazy import per icon, keyed by those kebab-case
  * ids. A name is normalised to that form, fetched on demand, and only the icons
  * a screen names are ever downloaded.
  *
- * It is not quite the same set as the barrel, and the difference is worth
- * knowing: lucide 0.312 exports 1475 icon components but `dynamicIconImports`
- * lists 1401 ids, so around 74 names the barrel could render are unreachable
- * this way and fall to the placeholder. None of them is a name the dictionary
- * seeds write — those are lucide's own ids, which are exactly the keys of this
- * map — but a hand-typed `sys_table.icon` can land on one.
+ * The set has to be a recent one. A model is written against lucide's current
+ * list, and the 0.312 this used to pin drew 25 of the names the published models
+ * use as a placeholder.
  */
 
+import { Shapes } from "lucide-react";
 import dynamicIconImports from "lucide-react/dynamicIconImports";
 import {
   type ComponentType,
@@ -88,7 +86,7 @@ const ICON_IMPORTS = dynamicIconImports as unknown as IconModules;
  *   `arrow-down-az`, neither of which is an id. That cost eight names the
  *   barrel had resolved.
  *
- * Verified against lucide 0.312's key list: 0 of the 1401 ids are altered by
+ * Verified against lucide 0.312's key list: none of its ids is altered by
  * this function, and it resolves every PascalCase export whose icon the map
  * actually carries.
  */
@@ -109,7 +107,8 @@ export function normalizeIconName(name: string): string {
 }
 
 /**
- * The placeholder, for a name lucide does not have.
+ * An empty box while an icon is on its way, and a plain drawn shape for a name
+ * lucide does not have. Never an emoji: beside drawn icons it reads as a fault.
  *
  * Kept as its own component so the fallback path and the loading path render
  * the same box: an icon that resolves late must not move the layout when it
@@ -119,8 +118,9 @@ function IconPlaceholder({
   size,
   className,
   style,
+  unknown = false,
   ...props
-}: { size: number; className?: string } & HTMLAttributes<HTMLSpanElement>) {
+}: { size: number; className?: string; unknown?: boolean } & HTMLAttributes<HTMLSpanElement>) {
   return (
     <span
       className={className}
@@ -128,14 +128,13 @@ function IconPlaceholder({
       style={{
         width: `${size}px`,
         height: `${size}px`,
-        fontSize: `${size}px`,
         display: "inline-flex",
         alignItems: "center",
         justifyContent: "center",
         ...style,
       }}
     >
-      📊
+      {unknown && <Shapes size={size} />}
     </span>
   );
 }
@@ -208,7 +207,13 @@ export function Icon({ name, size = 16, className, style, ...props }: IconProps)
   }
 
   const placeholder = (
-    <IconPlaceholder size={size} className={className} style={style} {...props} />
+    <IconPlaceholder
+      size={size}
+      className={className}
+      style={style}
+      unknown={!IconComponent}
+      {...props}
+    />
   );
 
   if (!IconComponent) return placeholder;

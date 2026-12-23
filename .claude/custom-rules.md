@@ -23,7 +23,7 @@
 | Instead of... | Use... |
 |--------------|--------|
 | `node script.js` | `bun script.ts` |
-| `npx tsx script.ts` | `bunx tsx script.ts` OR `bun run tsx script.ts` |
+| `npx tsx script.ts` | `bunx --bun tsx script.ts` OR `bun run tsx script.ts` |
 | `npx package-name` | `bunx package-name` |
 | `#!/usr/bin/env node` | `#!/usr/bin/env bun` |
 
@@ -38,7 +38,7 @@ node script.js
 
 **✅ CORRECT:**
 ```bash
-bunx tsx run-migrations.ts
+bunx --bun tsx run-migrations.ts
 bun script.ts
 #!/usr/bin/env bun
 ```
@@ -49,7 +49,7 @@ bun script.ts
 ```bash
 bun run test
 bun run tsx test-script.ts
-bunx playwright test
+bunx --bun playwright test
 ```
 
 ### Package Scripts:

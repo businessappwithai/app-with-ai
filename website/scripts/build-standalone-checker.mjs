@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 /**
  * Builds `guide/check-model-standalone.mjs` — the whole checker as ONE file.
  *
@@ -49,7 +49,7 @@ const payloads = SOURCES.map(pack);
 const body = `#!/usr/bin/env node
 /**
  * The AppWithAI EML checker, as one file. Generated — do not edit.
- *   rebuild: node scripts/build-standalone-checker.mjs
+ *   rebuild: bun scripts/build-standalone-checker.mjs
  *
  * usage: node check-model-standalone.mjs <model.mmd> [--write] [--quiet]
  *        node check-model-standalone.mjs <model.mmd> --audit [--quiet]
@@ -123,7 +123,7 @@ const checkerPayload = payloads.find((p) => p.name === "checker.js");
 const liteBody = `#!/usr/bin/env node
 /**
  * The AppWithAI EML checker, lite: checker.js alone, in one file. Generated.
- *   rebuild: node scripts/build-standalone-checker.mjs
+ *   rebuild: bun scripts/build-standalone-checker.mjs
  *
  * usage: node check-model-lite.mjs <model.mmd> [--quiet]
  * exit:  0 no errors . 1 the checker found errors . 2 could not run
@@ -186,7 +186,7 @@ if (process.argv.includes("--check")) {
       stale = true;
     }
   }
-  if (stale) console.log("      Rebuild: node scripts/build-standalone-checker.mjs");
+  if (stale) console.log("      Rebuild: bun scripts/build-standalone-checker.mjs");
   process.exit(stale ? 1 : 0);
 }
 

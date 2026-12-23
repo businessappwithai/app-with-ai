@@ -24,7 +24,7 @@ await part('app',async()=>{
  const cut=names.indexOf('Table and Column');const ents=names.slice(names.indexOf('Dashboard')+1,cut),adm=names.slice(cut);
  info('entities in the sidebar',ents.length,'admin screens',adm.length);
  const max=+process.env.QA_ENTITIES||30;const step=Math.max(1,ents.length/max);const pick=[...new Set(Array.from({length:Math.min(max,ents.length)},(_,i)=>ents[Math.floor(i*step)]))];
- const side=n=>p.locator('aside button, nav button').filter({hasText:new RegExp('(^|\\s)'+n.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\s*$')}).first();
+ const side=n=>p.locator('aside button, nav button').filter({hasText:new RegExp('(^|\\W)'+n.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\s*$')}).first();
  let bad=[],empty=[],recBad=[],uu=[];
  for(const n of pick){at='list '+n;await side(n).click();await settle(p);
   await p.locator('tbody tr, [data-testid=empty-state]').first().waitFor({timeout:15000}).catch(()=>{});

@@ -10,7 +10,7 @@
  * refuses a real write.
  *
  * Run against a started generated application:
- *   E2E_BASE_URL=http://localhost:4000 GEN_DIR=/path/to/app bunx playwright test -c playwright.config.ts specs/10
+ *   E2E_BASE_URL=http://localhost:4000 GEN_DIR=/path/to/app bunx --bun playwright test -c playwright.config.ts specs/10
  */
 
 import { readFileSync } from "node:fs";

@@ -2,7 +2,7 @@
  * Test Data Setup Script
  *
  * This script prepares the database with test data for E2E testing.
- * Run with: npm run test:setup
+ * Run with: bun run test:setup
  *
  * Or import and use in your test setup.
  */
@@ -123,7 +123,7 @@ export async function setupAllTestData() {
     await setupTestDataSources();
     console.log("\n✅ Test data setup complete!");
     console.log("\nYou can now run E2E tests with:");
-    console.log("  npm run test:e2e");
+    console.log("  bun run test:e2e");
   } catch (error) {
     console.error("\n❌ Error setting up test data:", error);
     throw error;

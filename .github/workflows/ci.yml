@@ -357,7 +357,7 @@ jobs:
         run: bun install --frozen-lockfile
 
       - name: Install Chromium
-        run: bunx playwright install --with-deps chromium
+        run: bunx --bun playwright install --with-deps chromium
 
       # Seventeen megabytes of PostgreSQL, placed beside the page. Nothing is
       # fetched from a CDN, so without this the page refuses to run an app.
@@ -430,7 +430,7 @@ jobs:
         run: bun install --frozen-lockfile
 
       - name: Install Chromium
-        run: bunx playwright install --with-deps chromium
+        run: bunx --bun playwright install --with-deps chromium
 
       # Creates the schema and the bootstrap administrator the suite signs in
       # as. Its credentials are fixed on purpose — that is what a bootstrap

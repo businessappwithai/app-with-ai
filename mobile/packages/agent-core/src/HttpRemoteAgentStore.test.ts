@@ -4,11 +4,11 @@ import { HttpRemoteAgentStore } from "./HttpRemoteAgentStore.js";
 
 interface Seen { headers?: Record<string, string> }
 
-function fetchReturning(status: number, body: unknown, seen: Seen = {}): typeof fetch {
+function fetchReturning(status: number, body: unknown, seen: Seen = {}): FetchLike {
   return (async (_url: string, init?: RequestInit) => {
     seen.headers = init?.headers as Record<string, string>;
     return new Response(JSON.stringify(body), { status });
-  }) as unknown as typeof fetch;
+  }) as unknown as FetchLike;
 }
 
 const QUERY = { tenantId: TEST_TENANT, agentId: TEST_AGENT };
@@ -91,7 +91,7 @@ describe("HttpRemoteAgentStore saves (ADR-0017)", () => {
       fetchImpl: (async (url: string) => {
         urls.push(url);
         return new Response(JSON.stringify({ source: "appwithai-service", data: { version: 4 } }), { status: 200 });
-      }) as unknown as typeof fetch,
+      }) as unknown as FetchLike,
     });
     const result = await store.updateBusinessData({
       ...QUERY, service: "appwithai", operation: "update_record", arguments: { id: "r1" },

@@ -18,7 +18,7 @@ export interface SettableNetwork extends NetworkMonitor {
  * timeout it set itself), and a 4xx, which proves the server is up. A device the browser reports
  * `offline` stays offline: only the `online` and `degraded` states are ever changed here.
  */
-export function withReachability(fetchImpl: typeof fetch, network: SettableNetwork): typeof fetch {
+export function withReachability(fetchImpl: FetchLike, network: SettableNetwork): FetchLike {
   return async (...args: Parameters<typeof fetch>): Promise<Response> => {
     let response: Response;
     try {

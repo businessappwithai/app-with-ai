@@ -394,7 +394,7 @@ for (let pass = 2; pass &lt;= 3 &amp;&amp; report.ok; pass++) {
   passes run in a single command, against the same two modules:
 </p>
 <pre><code>curl -sO <span data-url="check-model.mjs">https://www.appwithai.org/guide/check-model.mjs</span>
-node check-model.mjs my-business.mmd</code></pre>
+bun check-model.mjs my-business.mmd</code></pre>
 <p>
   It finds <code>checker.js</code> and <code>fixer.js</code> — beside itself if all three were
   downloaded together, otherwise from this site — runs <code>checkAndFix</code> and then two
@@ -420,7 +420,7 @@ node check-model.mjs my-business.mmd</code></pre>
   Its last line is the score; <code>23 passed, 0 failed</code> is a finished model.
 </p>
 <pre><code>curl -sO <span data-url="audit-model.mjs">https://www.appwithai.org/guide/audit-model.mjs</span>
-node audit-model.mjs my-business.mmd</code></pre>
+bun audit-model.mjs my-business.mmd</code></pre>
 <p>
   That is the second runner, published beside the first and resolved the same way. It scores the model
   against the delivery checklist — twenty-three checks: the file's shape, a primary key per entity, the

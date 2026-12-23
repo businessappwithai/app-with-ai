@@ -63,7 +63,7 @@ const yaml = aiModelToYaml(projection);
 node --experimental-strip-types --test test/*.test.ts
 ```
 
-The package is designed for Bun, but the dependency-free core tests also run on Node 22+.
+The package runs on Bun 1.5.0.
 
 ## Local test bundle
 

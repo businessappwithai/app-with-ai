@@ -144,42 +144,42 @@ src/__tests__/
 ### Run All E2E Tests
 ```bash
 # Full test suite (use --workers=1 to avoid overload)
-npm run test:e2e -- --workers=1
+bun run test:e2e -- --workers=1
 
 # Run with UI for better debugging
-npm run test:e2e:ui
+bun run test:e2e:ui
 
 # Run specific test phases
-npm run test:phase1  # Authentication, Navigation
-npm run test:phase2  # Charts
-npm run test:phase3  # SQL Editor
-npm run test:phase4  # Reports
-npm run test:phase5  # Dashboards
-npm run test:phase6  # Data Sources
+bun run test:phase1  # Authentication, Navigation
+bun run test:phase2  # Charts
+bun run test:phase3  # SQL Editor
+bun run test:phase4  # Reports
+bun run test:phase5  # Dashboards
+bun run test:phase6  # Data Sources
 ```
 
 ### Run Specific Tests
 ```bash
 # SQL Editor tests only
-npm run test:sql
+bun run test:sql
 
 # Charts tests only
-npm run test:charts
+bun run test:charts
 
 # Dashboard tests only
-npm run test:dashboard
+bun run test:dashboard
 ```
 
 ### Debug Tests
 ```bash
 # Run with headed mode (see browser)
-npm run test:e2e:headed
+bun run test:e2e:headed
 
 # Run with Playwright Inspector
-npm run test:e2e:debug
+bun run test:e2e:debug
 
 # Run specific test file
-npx playwright test e2e/sql-editor.spec.ts --workers=1
+bunx --bun playwright test e2e/sql-editor.spec.ts --workers=1
 ```
 
 ## 🔧 Configuration Files
@@ -235,8 +235,8 @@ export default defineConfig({
 ### Recommended Next Steps
 
 #### Immediate (High Priority)
-1. ✅ **Run tests with single worker**: `npm run test:e2e -- --workers=1`
-2. ✅ **Use test phases**: `npm run test:batches`
+1. ✅ **Run tests with single worker**: `bun run test:e2e -- --workers=1`
+2. ✅ **Use test phases**: `bun run test:batches`
 3. ⏳ **Fix query status badge tests** (remove or implement feature)
 4. ⏳ **Add test data cleanup**
 

@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 /**
  * Builds `guide/source/` — the published validators as **HTML pages**.
  *
@@ -33,8 +33,8 @@
  * Every page says so and names the direct URL first: a fetch that works needs
  * none of this.
  *
- *   node scripts/build-validator-source-page.mjs           # write the pages
- *   node scripts/build-validator-source-page.mjs --check   # fail when stale
+ *   bun scripts/build-validator-source-page.mjs           # write the pages
+ *   bun scripts/build-validator-source-page.mjs --check   # fail when stale
  */
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from "node:fs";
 import { createHash } from "node:crypto";
@@ -223,7 +223,7 @@ if (process.argv.includes("--check")) {
     else { stale++; console.log(`FAIL  guide/source/${name} is stale against guide/${name.replace(/\.html$/, "")}`); }
   }
   if (stale) {
-    console.log("      Rebuild: node scripts/build-validator-source-page.mjs");
+    console.log("      Rebuild: bun scripts/build-validator-source-page.mjs");
     process.exit(1);
   }
   process.exit(0);

@@ -7,7 +7,7 @@ export class HttpSyncPusher implements SyncPusher {
   constructor(
     private readonly baseUrl: string,
     private readonly timeoutMs = 5000,
-    private readonly fetchImpl: typeof fetch = fetch,
+    private readonly fetchImpl: FetchLike = fetch,
     /** Short-lived access token source (§89). Omitted in AUTH_MODE=dev. */
     private readonly accessToken?: AccessTokenProvider,
   ) {}

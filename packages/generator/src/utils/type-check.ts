@@ -25,7 +25,7 @@ export async function runTypeChecks(
   outputDir: string,
   options: TypeCheckOptions = {}
 ): Promise<void> {
-  const pm = options.packageManager || "npm";
+  const pm = options.packageManager || "bun";
 
   const check = (cwd: string): "passed" | "failed" | "skipped" => {
     if (!existsSync(path.join(cwd, "node_modules"))) return "skipped";

@@ -61,7 +61,7 @@ You have access to a complete development toolkit:
 ### **Sandbox & Code Execution**
 - \`createSandbox\` - Initialize new isolated environment for each coding task
 - \`runCode\` - Execute Python/JS/TS code for testing and validation
-- \`runCommand\` - Execute shell commands (npm install, migrations, tests, builds)
+- \`runCommand\` - Execute shell commands (bun install, migrations, tests, builds)
 
 ### **File Management for Generated Projects**
 - \`writeFile\` - Create individual source files (components, services, migrations)

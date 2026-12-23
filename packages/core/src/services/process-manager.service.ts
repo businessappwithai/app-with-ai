@@ -133,18 +133,13 @@ export class ProcessManagerService {
   /**
    * Ensure dependencies are installed
    */
-  private async ensureDependencies(
-    projectDir: string,
-    type: "frontend" | "backend" = "backend"
-  ): Promise<void> {
+  private async ensureDependencies(projectDir: string): Promise<void> {
     const nodeModulesPath = join(projectDir, "node_modules");
 
     if (!existsSync(nodeModulesPath)) {
       console.log(`[${projectDir}] Installing dependencies...`);
       try {
-        // Use bun for frontend, npm for backend (ts-node-dev compatibility)
-        const installCmd = type === "frontend" ? "bun install" : "npm install";
-        execSync(installCmd, { cwd: projectDir, stdio: "inherit" });
+        execSync("bun install", { cwd: projectDir, stdio: "inherit" });
         console.log(`[${projectDir}] Dependencies installed successfully`);
       } catch (error) {
         console.error(`[${projectDir}] Failed to install dependencies:`, error);
@@ -200,7 +195,7 @@ export class ProcessManagerService {
       console.log(`[${projectId}] ${clearResult.message}`);
 
       // Ensure dependencies are installed
-      await this.ensureDependencies(fullPath, type);
+      await this.ensureDependencies(fullPath);
 
       // Check if already running
       if (this.runningProcesses.has(projectId)) {
@@ -212,17 +207,13 @@ export class ProcessManagerService {
       }
 
       // Determine start command based on type
-      let command: string;
+      const command = "bun";
       let args: string[];
       const isNestJs = type === "backend";
 
       if (isNestJs) {
-        // For NestJS backend or OData backend - use npm for ts-node-dev compatibility
-        command = "npm";
         args = ["run", "start:dev"];
       } else {
-        // For TanStack Start frontend or OpenUI5 frontend - use bun
-        command = "bun";
         args = ["run", "dev"];
       }
 

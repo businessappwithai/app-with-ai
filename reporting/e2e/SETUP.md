@@ -10,10 +10,10 @@ The tests require a database with sample data. Run these commands:
 
 ```bash
 # Run database migrations
-npm run db:migrate
+bun run db:migrate
 
 # Load sample data (creates test user admin@admin.com / admin)
-npm run db:sample
+bun run db:sample
 ```
 
 ### 2. Test user credentials
@@ -69,20 +69,20 @@ console.log(hash);
 
 ```bash
 # Terminal 1: Start the dev server
-npm run dev
+bun run dev
 ```
 
 ### Run Tests in Another Terminal
 
 ```bash
 # Terminal 2: Run tests
-npm run test:e2e
+bun run test:e2e
 ```
 
 Or let Playwright start the server automatically (configured in `playwright.config.ts`):
 
 ```bash
-npm run test:e2e
+bun run test:e2e
 ```
 
 ## Test Data Requirements
@@ -103,8 +103,8 @@ npm run test:e2e
 
 **Solution**:
 ```bash
-npm run db:migrate
-npm run db:sample
+bun run db:migrate
+bun run db:sample
 ```
 
 ### Tests Fail with "No data sources"
@@ -123,7 +123,7 @@ npm run db:sample
 lsof -ti:4050 | xargs kill -9
 
 # Or use a different port
-PORT=4051 npm run dev
+PORT=4051 bun run dev
 ```
 
 ### Console Shows 404 Errors
@@ -188,11 +188,11 @@ For GitHub Actions or other CI:
 ```yaml
 - name: Setup Database
   run: |
-    npm run db:migrate
-    npm run db:sample
+    bun run db:migrate
+    bun run db:sample
 
 - name: Run E2E Tests
-  run: npm run test:e2e
+  run: bun run test:e2e
 ```
 
 ## Tips for Reliable Tests

@@ -761,9 +761,9 @@ RUN apk add --no-cache cargo rust musl-dev gcc g++ make
 WORKDIR /app
 COPY package*.json ./
 COPY packages/core/package*.json ./packages/core/
-RUN npm ci
+RUN bun install --frozen-lockfile
 COPY . .
-RUN npm run build
+RUN bun run build
 
 # Stage 2: Production image
 FROM node:20-alpine
