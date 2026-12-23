@@ -5,6 +5,7 @@ import { WindowHelpButton } from '@/components/admin/window-help-button';
 import { ADBreadcrumb } from '@/components/admin/ad-breadcrumb';
 import { ADToolbar } from '@/components/admin/ad-toolbar';
 import { apiClient } from '@/lib/api-client';
+import { useLabels } from '@/lib/labels';
 import { Shield, ArrowLeft, Loader2, AlertCircle, ChevronRight, X, Plus, Pencil, Trash2 } from 'lucide-react';
 import { RowActions, errorText } from '@/components/admin/row-actions';
 import { toast } from 'sonner';
@@ -50,6 +51,7 @@ interface TableMetadata {
   sys_table_id: string;
   table_name: string;
   name: string;
+  i18n_key?: string | null;
 }
 
 function AccessControlsPage() {
@@ -281,10 +283,17 @@ function AccessControlDetailView({ accessControlId, onBack }: { accessControlId:
     queryKey: ['admin', 'bus-tables'],
     queryFn: () => apiClient.get('/sys/tables'),
   });
+  const labels = useLabels();
   const allTables = useMemo(
-    () => (tablesData?.data ?? []).filter((t) => t.table_name.startsWith('bus_')),
-    [tablesData?.data],
+    () =>
+      (tablesData?.data ?? [])
+        .filter((t) => t.table_name.startsWith('bus_'))
+        .map((t) => ({ ...t, name: labels.name(t.i18n_key, t.table_name) })),
+    [tablesData?.data, labels],
   );
+
+  const nameOf = (tableName: string) =>
+    allTables.find((t) => t.table_name === tableName)?.name ?? tableName;
 
   const [isEditing, setIsEditing] = useState(false);
   const [editName, setEditName] = useState('');
@@ -575,7 +584,7 @@ function AccessControlDetailView({ accessControlId, onBack }: { accessControlId:
                       {displayEntities.map((ent) => (
                         <tr key={ent.sys_access_control_entity_id} className="border-b border-border last:border-0 hover:bg-muted/20">
                           <td className="px-4 py-2.5">
-                            <span className="font-medium">{ent.entity_name ?? ent.table_name}</span>
+                            <span className="font-medium">{nameOf(ent.table_name)}</span>
                             <span className="ml-2 text-xs text-muted-foreground font-mono">{ent.table_name}</span>
                           </td>
                           {(['can_read', 'can_create', 'can_update', 'can_delete'] as const).map((flag) => (
@@ -599,7 +608,7 @@ function AccessControlDetailView({ accessControlId, onBack }: { accessControlId:
                               <button
                                 type="button"
                                 onClick={() => removePendingEntity(ent.sys_access_control_entity_id)}
-                                aria-label={`Remove ${ent.entity_name ?? ent.table_name}`}
+                                aria-label={`Remove ${nameOf(ent.table_name)}`}
                                 className="text-muted-foreground hover:text-destructive"
                               >
                                 <X className="w-3.5 h-3.5" />

@@ -220,9 +220,7 @@ export class TanStackStartFrontendGenerator extends BaseGenerator {
       "src/components/skeletons",
       "src/contexts",
       "src/hooks",
-      "src/i18n",
       "src/lib",
-      "src/messages",
       "src/providers",
       "src/styles",
       "src/types",
@@ -568,13 +566,12 @@ export class TanStackStartFrontendGenerator extends BaseGenerator {
       console.warn("sys-collections template not found, skipping:", (e as Error).message);
     }
 
-    // i18n translation utilities (static files, copy directly)
+    // The labels from the i18n files, and the screens' own fixed words. Every
+    // hook that reads the dictionary imports the first (static, copied as they are).
     const i18nFiles = [
+      "src/lib/labels.tsx",
+      "src/lib/localize-dashboard.ts",
       "src/lib/translations.tsx",
-      "src/lib/i18n-fields.ts",
-      "src/i18n/config.ts",
-      "src/messages/en.json",
-      "src/messages/de.json",
     ];
 
     for (const file of i18nFiles) {
@@ -1460,7 +1457,6 @@ export class TanStackStartFrontendGenerator extends BaseGenerator {
     } catch (_e) {
       console.warn("Custom tsconfig template not found, keeping TanStack Start default");
     }
-
 
     // Generate environment configuration for TanStack Start.
     //

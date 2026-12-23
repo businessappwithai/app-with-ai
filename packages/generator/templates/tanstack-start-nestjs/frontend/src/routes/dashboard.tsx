@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useCallback, useState, useEffect } from 'react';
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '@/lib/api-client';
@@ -18,6 +18,8 @@ import { Icon } from '@/components/ui/icon';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { toast } from 'sonner';
 import { APP_NAME } from "@/lib/app-meta";
+import { useLabels } from "@/lib/labels";
+import { localizeDashboard } from "@/lib/localize-dashboard";
 import { entityPath } from "@/lib/utils";
 import { ADMIN_PAGES } from '@/components/admin/admin-pages';
 
@@ -29,6 +31,7 @@ interface TableMetadata {
   sys_table_id: string;
   table_name: string;
   name: string;
+  i18n_key?: string | null;
   description?: string;
   icon?: string;
   is_active: boolean;
@@ -38,6 +41,7 @@ interface TableMetadata {
 interface CategoryGroup {
   sys_category_id: string | null;
   name: string;
+  i18n_key?: string | null;
   code: string;
   description: string | null;
   icon: string | null;
@@ -58,9 +62,11 @@ interface CategoryGroup {
  * (`/sys/categories/with-entities` and `/me/permissions`) over six queries.
  */
 function useDashboard(enabled: boolean) {
+  const labels = useLabels();
   return useQuery({
     queryKey: ['dashboard'],
     queryFn: () => apiClient.get<DashboardResponse>('/sys/categories/dashboard'),
+    select: useCallback((answer: DashboardResponse) => localizeDashboard(labels, answer), [labels]),
     staleTime: 5 * 60 * 1000,
     // A signed-out visitor is about to be sent to the sign-in page; asking the
     // API first only logs a 401 for a request nobody can answer.

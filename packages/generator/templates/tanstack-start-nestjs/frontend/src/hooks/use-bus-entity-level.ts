@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useCallback, useMemo } from "react";
 import { useQueries } from "@tanstack/react-query";
 import type { ADChildTabConfig, ADLevel } from "@/components/admin/ad-window-configs";
 import type { FieldMetadata } from "@/hooks/use-entities";
@@ -6,51 +6,13 @@ import type { ColumnMetadata, SysTab } from "@/hooks/use-field-metadata";
 import { useElectric } from "@/providers/electric-provider";
 import { getSysCollections, useCollectionRows } from "@/lib/sys-collections";
 import { apiClient } from "@/lib/api-client";
-
-interface BusWindowMeta {
-  sys_window_id: string;
-  name: string;
-  description?: string;
-}
+import { type Labels, localizeField, useLabels } from "@/lib/labels";
 
 interface BusTableMeta {
   sys_table_id: string;
   table_name: string;
-  name: string;
-}
-
-interface WindowMeta {
-  label: string;
-  windowId?: string;
-  windowSlug: string;
-}
-
-/**
- * Resolve which window presents an entity, from the window and table lists.
- *
- * Shared by both paths below so the local and HTTP answers cannot drift: only
- * where the two lists come from differs.
- */
-function resolveWindowMeta(
-  entityName: string,
-  windows: BusWindowMeta[],
-  tables: BusTableMeta[]
-): WindowMeta {
-  // Support both simple (account→bus_account) and kebab-case slugs (sales-order→bus_sales_order)
-  const tableNameCandidates = [`bus_${entityName}`, `bus_${entityName.replace(/-/g, "_")}`];
-  const table = tables.find((t) => tableNameCandidates.includes(t.table_name));
-  const windowName = table?.name ?? entityName;
-  // Match window by display name or by slug derived from window name
-  const win = windows.find(
-    (w) =>
-      w.name.toLowerCase() === windowName.toLowerCase() ||
-      w.name.toLowerCase().replace(/\s+/g, "-") === entityName
-  );
-  return {
-    label: win?.name ?? table?.name ?? entityName,
-    windowId: win?.sys_window_id,
-    windowSlug: entityName.replace(/_/g, "-"),
-  };
+  /** What its records are called: the key of the window or tab that shows them. */
+  i18n_key?: string | null;
 }
 
 /** One line item of the entity being shown: the table it lives in, and the column it links on. */
@@ -58,6 +20,7 @@ export interface ChildTabMeta {
   /** The child entity's slug — `invoice_line` for `bus_invoice_line`. */
   entity: string;
   label: string;
+  plural: string;
   /** The child's own foreign key back to this record. */
   parentField: string;
   seqNo: number;
@@ -106,7 +69,8 @@ function resolveChildTabs(
   entityName: string,
   tables: BusTableMeta[],
   tabs: SysTab[],
-  columns: ColumnMetadata[]
+  columns: ColumnMetadata[],
+  labels: Labels
 ): ChildTabMeta[] {
   const tableById = new Map(tables.map((t) => [t.sys_table_id, t]));
   const columnById = new Map(columns.map((c) => [c.sys_column_id, c]));
@@ -118,7 +82,8 @@ function resolveChildTabs(
       if (!childTable || !linkColumn) return null;
       return {
         entity: childTable.table_name.replace(/^bus_/, ""),
-        label: childTable.name || tab.name || childTable.table_name,
+        label: labels.name(tab.i18n_key, childTable.table_name),
+        plural: labels.plural(tab.i18n_key, childTable.table_name),
         parentField: linkColumn.column_name,
         seqNo: Number(tab.seq_no ?? 0),
       } satisfies ChildTabMeta;
@@ -137,7 +102,8 @@ function resolveParentInfo(
   entityName: string,
   tables: BusTableMeta[],
   tabs: SysTab[],
-  columns: ColumnMetadata[]
+  columns: ColumnMetadata[],
+  labels: Labels
 ): ParentEntityInfo | null {
   const tableNameCandidates = [`bus_${entityName}`, `bus_${entityName.replace(/-/g, "_")}`];
   const table = tables.find((t) => tableNameCandidates.includes(t.table_name));
@@ -160,7 +126,7 @@ function resolveParentInfo(
 
   return {
     entity: parentTable.table_name.replace(/^bus_/, ""),
-    label: parentTable.name || parentTable.table_name,
+    label: labels.name(parentTable.i18n_key, parentTable.table_name),
     linkField: linkColumn?.column_name ?? `${parentTable.table_name.replace(/^bus_/, "")}_id`,
   };
 }
@@ -198,7 +164,7 @@ function identifierColumn(fields: FieldMetadata[]): string {
  * Builds an ADLevel entirely from Application Dictionary metadata. No field
  * lists or display names are hardcoded.
  *
- * The window and table lists come from the local dictionary collections once
+ * The table and tab lists come from the local dictionary collections once
  * they have synced. That matters more than it looks: this hook runs on every
  * business screen, and over HTTP it costs two 500-row fetches each time, before
  * anything can render. Locally it is a live query over rows already in memory,
@@ -213,10 +179,14 @@ function identifierColumn(fields: FieldMetadata[]): string {
  */
 export function useBusEntityLevel(entityName: string) {
   const { isSynced } = useElectric();
+  const labels = useLabels();
+  const localize = useCallback(
+    (fields: FieldMetadata[]) => fields.map((field) => localizeField(labels, field)),
+    [labels]
+  );
   const collections = getSysCollections();
   const local = isSynced && !!collections;
 
-  const localWindows = useCollectionRows<BusWindowMeta>(collections?.windows);
   const localTables = useCollectionRows<BusTableMeta>(collections?.tables);
   const localTabs = useCollectionRows<SysTab>(collections?.tabs);
   const localColumns = useCollectionRows<ColumnMetadata>(collections?.columns);
@@ -232,7 +202,7 @@ export function useBusEntityLevel(entityName: string) {
    * again. Keyed by the list, the second reader is a cache hit and so is every
    * later screen, for the five minutes the rows stay fresh.
    *
-   * All three are skipped entirely while the dictionary is local — the same
+   * Both are skipped entirely while the dictionary is local — the same
    * rows are already in memory.
    */
   const dictionaryLists = useQueries({
@@ -241,13 +211,6 @@ export function useBusEntityLevel(entityName: string) {
         queryKey: ["sys-tables-all"],
         queryFn: async () =>
           (await apiClient.get<{ data: BusTableMeta[] }>("/sys/tables", { limit: 500 })).data,
-        staleTime: 5 * 60 * 1000,
-        enabled: !local,
-      },
-      {
-        queryKey: ["sys-windows-all"],
-        queryFn: async () =>
-          (await apiClient.get<{ data: BusWindowMeta[] }>("/sys/windows", { limit: 500 })).data,
         staleTime: 5 * 60 * 1000,
         enabled: !local,
       },
@@ -261,9 +224,8 @@ export function useBusEntityLevel(entityName: string) {
     ],
   });
 
-  const [tablesQuery, windowsQuery, tabsQuery] = dictionaryLists;
+  const [tablesQuery, tabsQuery] = dictionaryLists;
   const httpTables: BusTableMeta[] = (tablesQuery?.data as BusTableMeta[] | undefined) ?? [];
-  const httpWindows: BusWindowMeta[] = (windowsQuery?.data as BusWindowMeta[] | undefined) ?? [];
   const httpTabs: SysTab[] = (tabsQuery?.data as SysTab[] | undefined) ?? [];
 
   /*
@@ -308,6 +270,7 @@ export function useBusEntityLevel(entityName: string) {
       {
         queryKey: ["bus-form-fields", entityName],
         queryFn: () => apiClient.get<FieldMetadata[]>(`/bus/${entityName}/fields/form`),
+        select: localize,
         staleTime: 5 * 60 * 1000,
         // Not before the window has resolved its entity (see use-entities.ts).
         enabled: !!entityName,
@@ -315,6 +278,7 @@ export function useBusEntityLevel(entityName: string) {
       {
         queryKey: ["bus-grid-fields", entityName],
         queryFn: () => apiClient.get<FieldMetadata[]>(`/bus/${entityName}/fields/grid`),
+        select: localize,
         staleTime: 5 * 60 * 1000,
         // Not before the window has resolved its entity (see use-entities.ts).
         enabled: !!entityName,
@@ -329,8 +293,8 @@ export function useBusEntityLevel(entityName: string) {
   const childMetas: ChildTabMeta[] = useMemo(
     () =>
       local
-        ? resolveChildTabs(entityName, localTables, localTabs, localColumns)
-        : resolveChildTabs(entityName, httpTables, httpTabs, httpChildColumns),
+        ? resolveChildTabs(entityName, localTables, localTabs, localColumns, labels)
+        : resolveChildTabs(entityName, httpTables, httpTabs, httpChildColumns, labels),
     [
       local,
       entityName,
@@ -340,6 +304,7 @@ export function useBusEntityLevel(entityName: string) {
       httpTables,
       httpTabs,
       httpChildColumns,
+      labels,
     ]
   );
 
@@ -354,23 +319,17 @@ export function useBusEntityLevel(entityName: string) {
       {
         queryKey: ["bus-form-fields", child.entity],
         queryFn: () => apiClient.get<FieldMetadata[]>(`/bus/${child.entity}/fields/form`),
+        select: localize,
         staleTime: 5 * 60 * 1000,
       },
       {
         queryKey: ["bus-grid-fields", child.entity],
         queryFn: () => apiClient.get<FieldMetadata[]>(`/bus/${child.entity}/fields/grid`),
+        select: localize,
         staleTime: 5 * 60 * 1000,
       },
     ]),
   });
-
-  const windowMeta: WindowMeta | undefined = useMemo(
-    () =>
-      local
-        ? resolveWindowMeta(entityName, localWindows, localTables)
-        : resolveWindowMeta(entityName, httpWindows, httpTables),
-    [local, entityName, localWindows, localTables, httpWindows, httpTables]
-  );
 
   /*
    * Does the dictionary have this entity at all?
@@ -390,20 +349,20 @@ export function useBusEntityLevel(entityName: string) {
    * not an application with no entities.
    */
   const tablesKnown = local ? localTables : httpTables;
-  const isUnknownEntity = useMemo(() => {
-    if (tablesKnown.length === 0) return false;
+  const ownTable = useMemo(() => {
     const candidates = [`bus_${entityName}`, `bus_${entityName.replace(/-/g, "_")}`];
-    return !tablesKnown.some((table) => candidates.includes(table.table_name));
+    return tablesKnown.find((table) => candidates.includes(table.table_name));
   }, [tablesKnown, entityName]);
+  const isUnknownEntity = tablesKnown.length > 0 && !ownTable;
 
-  const windowLoading = local ? false : windowsQuery.isLoading || tablesQuery.isLoading;
+  const windowLoading = local ? false : tablesQuery.isLoading;
   // An entity not resolved yet is still loading: its field queries wait for it.
   const isLoading = !entityName || formQuery.isLoading || gridQuery.isLoading || windowLoading;
 
   const formFields: FieldMetadata[] = (formQuery.data as FieldMetadata[]) ?? [];
   const gridFields: FieldMetadata[] = (gridQuery.data as FieldMetadata[]) ?? [];
-  const label = windowMeta?.label ?? entityName;
-  const windowSlug = windowMeta?.windowSlug ?? entityName;
+  // Until the dictionary answers there is no row, so no key and no label to look for.
+  const label = ownTable ? labels.name(ownTable.i18n_key, ownTable.table_name) : entityName;
 
   const nameField = identifierColumn(formFields);
 
@@ -415,9 +374,9 @@ export function useBusEntityLevel(entityName: string) {
   const parentInfo: ParentEntityInfo | null = useMemo(
     () =>
       local
-        ? resolveParentInfo(entityName, localTables, localTabs, localColumns)
-        : resolveParentInfo(entityName, httpTables, httpTabs, httpChildColumns),
-    [local, entityName, localTables, localTabs, localColumns, httpTables, httpTabs, httpChildColumns]
+        ? resolveParentInfo(entityName, localTables, localTabs, localColumns, labels)
+        : resolveParentInfo(entityName, httpTables, httpTabs, httpChildColumns, labels),
+    [local, entityName, localTables, localTabs, localColumns, httpTables, httpTabs, httpChildColumns, labels]
   );
 
   const childTabs: ADChildTabConfig[] = childMetas
@@ -434,6 +393,7 @@ export function useBusEntityLevel(entityName: string) {
         level: {
           id: child.entity,
           label: child.label,
+          plural: child.plural,
           endpoint: `/bus/${child.entity}`,
           idField: "id",
           nameField: childName,
@@ -452,6 +412,7 @@ export function useBusEntityLevel(entityName: string) {
     : {
         id: entityName,
         label,
+        plural: ownTable ? labels.plural(ownTable.i18n_key, ownTable.table_name) : entityName,
         endpoint: `/bus/${entityName}`,
         idField: "id",
         nameField,
@@ -459,8 +420,8 @@ export function useBusEntityLevel(entityName: string) {
         formFields,
         gridFields,
         childTabs,
-        // Route path derived from Window name in Application Dictionary (kebab-case slug)
-        baseRoutePath: `/${windowSlug}`,
+        // The address is the entity's own name in kebab case, never its label.
+        baseRoutePath: `/${entityName.replace(/_/g, "-")}`,
       };
 
   return { level, isLoading, isUnknownEntity, parentInfo };

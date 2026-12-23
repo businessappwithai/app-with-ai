@@ -1,5 +1,5 @@
 import { useQueries } from "@tanstack/react-query";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Printer, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -10,6 +10,7 @@ import {
 } from "@/components/ui/dialog";
 import type { FieldMetadata } from "@/hooks/use-entities";
 import { apiClient } from "@/lib/api-client";
+import { useLabels } from "@/lib/labels";
 import { referenceLabel } from "@/lib/utils";
 // AnkaReport ships its stylesheet as a separate file rather than inlining it in
 // the bundle, so importing the module alone gives an unstyled document.
@@ -134,6 +135,7 @@ function referenceEndpoint(field: FieldMetadata): string | null {
 }
 
 interface RefListValue {
+  i18n_key?: string | null;
   value: string;
   name: string;
 }
@@ -214,6 +216,12 @@ export function ReportPrintModal({
     })),
   });
 
+  const labels = useLabels();
+  const listLabels = useCallback(
+    (values: RefListValue[]) =>
+      values.map((row) => ({ ...row, name: labels.name(row.i18n_key, row.value) })),
+    [labels]
+  );
   const listResults = useQueries({
     queries: listSources.map((sysReferenceId) => ({
       queryKey: ["ref-list", sysReferenceId],
@@ -223,6 +231,7 @@ export function ReportPrintModal({
         );
         return response.data;
       },
+      select: listLabels,
       enabled: open,
       staleTime: 60 * 60 * 1000,
     })),

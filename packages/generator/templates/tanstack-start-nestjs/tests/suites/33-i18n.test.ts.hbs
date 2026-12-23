@@ -1,0 +1,167 @@
+/**
+ * The labels: `i18n/en/dictionary.json`, and what the application serves of it.
+ *
+ * Every window, tab, field, section, list value, category and status is called
+ * what that file says. The file is written from the Application Dictionary, so a
+ * name changed there has to be in the file by the time the change is answered.
+ *
+ * Every test puts back what it changed: the suites run on one database, more
+ * than once.
+ *
+ * Generated: {{now}}
+ * Project: {{project.name}}
+ */
+
+import { existsSync, readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { afterAll, beforeAll, describe, expect, it } from "../harness/testing.ts";
+import {
+  entities,
+  harness,
+  HttpClient,
+  login,
+  modelAllows,
+  readRestrictedRoutes,
+  restrictedAccounts,
+} from "../harness/index.ts";
+
+interface Entry {
+  name: string;
+  plural?: string;
+}
+
+interface Catalogue {
+  locale: string;
+  defaultLocale: string;
+  locales: string[];
+  entries: Record<string, Entry>;
+}
+
+interface Meta {
+  table: { table_name: string; i18n_key?: string };
+  columns: Array<{
+    sys_field_id?: string;
+    sys_tab_id?: string;
+    column_name: string;
+    i18n_key?: string;
+    options?: Array<{ value: string; i18n_key?: string }>;
+  }>;
+}
+
+/** Absent in the compose `e2e` image, which has the suites and not the project. */
+const FILE = fileURLToPath(new URL("../../i18n/en/dictionary.json", import.meta.url));
+const onDisk = (): Record<string, Entry> | null =>
+  existsSync(FILE) ? (JSON.parse(readFileSync(FILE, "utf-8")) as Record<string, Entry>) : null;
+
+async function labels(client: HttpClient = harness.client, locale = "en"): Promise<Catalogue> {
+  return (await client.get<Catalogue>(`/i18n/${locale}/dictionary`)).data;
+}
+
+describe("i18n label file", () => {
+  let meta: Meta;
+
+  beforeAll(async () => {
+    await harness.setup();
+    meta = (await harness.client.get<Meta>(`/bus/${entities[0]!.route}/meta`)).data;
+  });
+
+  afterAll(async () => {
+    await harness.teardown();
+  });
+
+  it("names every entity, field and list value a screen can show", async () => {
+    const { entries } = await labels();
+    const missing: string[] = [];
+    for (const entity of entities) {
+      const { data } = await harness.client.get<Meta>(`/bus/${entity.route}/meta`);
+      const wanted = [
+        [data.table.table_name, data.table.i18n_key],
+        ...data.columns
+          .filter((column) => column.sys_field_id)
+          .flatMap((column) => [
+            [`${entity.route}.${column.column_name}`, column.i18n_key],
+            ...(column.options ?? []).map((option) => [
+              `${entity.route}.${column.column_name}=${option.value}`,
+              option.i18n_key,
+            ]),
+          ]),
+      ];
+      for (const [what, key] of wanted) if (!key || !entries[key]?.name) missing.push(String(what));
+    }
+    expect(missing).toEqual([]);
+  });
+
+  it("serves an administrator exactly what the file holds", async () => {
+    const file = onDisk();
+    if (!file) return;
+    expect((await labels()).entries).toEqual(file);
+  });
+
+  it("answers a language there is no file for in the default one", async () => {
+    const answer = await labels(harness.client, "tlh");
+    expect(answer.locale).toBe(answer.defaultLocale);
+  });
+
+  it("renames a field in the file and in what is served, and leaves its key alone", async () => {
+    const field = meta.columns.find((column) => column.sys_field_id && column.i18n_key)!;
+    const key = field.i18n_key!;
+    const before = (await labels()).entries[key]!.name;
+    const renamed = `${before} E2E`;
+    try {
+      await harness.client.patch(`/sys/fields/${field.sys_field_id}`, {
+        name: renamed,
+        i18n_key: "field.somewhere.else",
+      });
+      expect((await labels()).entries[key]?.name).toBe(renamed);
+      const file = onDisk();
+      if (file) expect(file[key]?.name).toBe(renamed);
+    } finally {
+      await harness.client.patch(`/sys/fields/${field.sys_field_id}`, { name: before });
+    }
+    expect((await labels()).entries[key]?.name).toBe(before);
+  });
+
+  it("adds a new section to the file, and drops it with the section", async () => {
+    const tabs = (
+      await harness.client.get<{ data: Array<{ sys_tab_id: string; name: string }> }>(
+        "/sys/tabs?limit=500"
+      )
+    ).data.data;
+    const name = "E2E label section";
+    const find = (entries: Record<string, Entry>) =>
+      Object.keys(entries).filter((key) => entries[key]!.name === name);
+    const created = await harness.client.post<{ sys_field_group_id: string }>("/sys/field-groups", {
+      sys_tab_id: tabs[0]!.sys_tab_id,
+      name,
+      seq_no: 990,
+    });
+    try {
+      const keys = find((await labels()).entries);
+      expect(keys.length).toBe(1);
+      expect(keys[0]).toMatch(/^group\./);
+      const file = onDisk();
+      if (file) expect(find(file)).toEqual(keys);
+    } finally {
+      await harness.client.delete(`/sys/field-groups/${created.data.sys_field_group_id}`);
+    }
+    expect(find((await labels()).entries)).toEqual([]);
+  });
+
+  it("does not name a table's fields to a role that may not read it", async () => {
+    for (const account of restrictedAccounts()) {
+      const refused = readRestrictedRoutes().find(
+        (route) =>
+          !modelAllows(account, route, "read") && entities.some((entity) => entity.route === route)
+      );
+      if (!refused) continue;
+      const { data } = await harness.client.get<Meta>(`/bus/${refused}/meta`);
+      const client = new HttpClient();
+      await login(client, account.email);
+      const { entries } = await labels(client);
+      expect(Object.keys(entries).length).toBeGreaterThan(0);
+      const told = data.columns.filter((column) => column.i18n_key && entries[column.i18n_key]);
+      expect(told.map((column) => column.column_name)).toEqual([]);
+      return;
+    }
+  });
+});

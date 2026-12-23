@@ -232,7 +232,7 @@ function MasterDetailTabContent({
             </div>
             <div>
               <h3 className="text-xl font-semibold text-foreground">
-                New {tab.label.slice(0, -1)}
+                New {tab.label}
               </h3>
               <p className="text-sm text-muted-foreground">
                 Create a new record linked to this{" "}
@@ -275,7 +275,7 @@ function MasterDetailTabContent({
             </div>
             <div>
               <h3 className="text-xl font-semibold text-foreground">
-                Edit {tab.label.slice(0, -1)}
+                Edit {tab.label}
               </h3>
               <p className="text-sm text-muted-foreground">Modify the record details</p>
             </div>
@@ -327,7 +327,7 @@ function MasterDetailTabContent({
         </div>
         <Button onClick={() => setIsCreating(true)} className="shadow-md">
           <Plus className="mr-2 h-4 w-4" />
-          New {tab.label.slice(0, -1)}
+          New {tab.label}
         </Button>
       </div>
 
@@ -352,7 +352,7 @@ function MasterDetailTabContent({
                 No {tab.label.toLowerCase()} found
               </p>
               <p className="text-sm text-muted-foreground mt-1">
-                Click "New {tab.label.slice(0, -1)}" to create the first record
+                Click "New {tab.label}" to create the first record
               </p>
             </div>
           </div>

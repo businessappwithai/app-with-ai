@@ -342,6 +342,9 @@ export class NestJsBackendGenerator extends BaseGenerator {
     // Generate model-sync module (static files)
     await this.generateModelSyncModule(outputDir);
 
+    // The labels on screen: i18n/<language>/dictionary.json (static files)
+    await this.generateI18nModule(outputDir);
+
     // Generate the model-context module — retrieval over the app's own model
     await this.generateModelContextModule(outputDir, context);
 
@@ -427,6 +430,7 @@ export class NestJsBackendGenerator extends BaseGenerator {
       "src/modules/workflow",
       "src/modules/workflow-definitions",
       "src/modules/model-sync",
+      "src/modules/i18n",
       "src/modules/triggers/handlers",
       "src/trigger",
       "src/migrations",
@@ -1903,6 +1907,12 @@ export async function executeCustomValidateHooks(
         template: "src/migrations/029_window_mobile.ts.hbs",
         required: true,
       },
+      // Each label's key in i18n/<language>/dictionary.json, which the screens read.
+      {
+        slug: "i18n_keys",
+        template: "src/migrations/030_i18n_keys.ts.hbs",
+        required: true,
+      },
     ];
 
     // Drop previously generated scaffold migrations under *any* prefix. This
@@ -3182,6 +3192,33 @@ export async function seed(db: Kysely<any>): Promise<void> {
         console.warn(`Model-sync file not found, skipping: ${file} — ${(e as Error).message}`);
       }
     }
+  }
+
+  /**
+   * The module that writes the default labels file from the Application
+   * Dictionary and serves every language's, with the two src/common files it and
+   * the seeds read, and the two seeds that keep a renamed label across a restart.
+   */
+  private async generateI18nModule(outputDir: string): Promise<void> {
+    const backend = resolveTemplateDir("tanstack-start-nestjs/backend");
+    const common = path.join(backend, "../../common");
+    const files: Array<[string, string]> = [
+      ...[
+        "i18n.module.ts",
+        "i18n.controller.ts",
+        "i18n.interceptor.ts",
+        "i18n-catalogue.service.ts",
+      ].map((file): [string, string] => [
+        path.join(backend, "src/modules/i18n", file),
+        `src/modules/i18n/${file}`,
+      ]),
+      [path.join(common, "i18n-catalogue.ts"), "src/common/i18n-catalogue.ts"],
+      [path.join(common, "i18n-store.ts"), "src/common/i18n-store.ts"],
+      // Before the seeds that empty the dictionary, and after every one of them.
+      [path.join(common, "seeds/i18n-remember.ts"), "seeds/00b_i18n_remember.ts"],
+      [path.join(common, "seeds/i18n-labels.ts"), "seeds/99_i18n_labels.ts"],
+    ];
+    for (const [from, to] of files) await fs.copyFile(from, path.join(outputDir, to));
   }
 
   /**

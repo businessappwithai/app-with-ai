@@ -25,6 +25,7 @@ import { ADBreadcrumb } from '@/components/admin/ad-breadcrumb';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { apiClient } from '@/lib/api-client';
+import { useLabels } from '@/lib/labels';
 import { Icon } from '@/components/ui/icon';
 
 export const Route = createFileRoute('/admin/categories')({
@@ -47,6 +48,7 @@ interface TableRow {
   sys_table_id: string;
   table_name: string;
   name: string;
+  i18n_key?: string | null;
   description?: string | null;
   sys_category_id?: string | null;
 }
@@ -107,6 +109,7 @@ function CategoriesPage() {
       apiClient.get<{ data: Category[] }>('/sys/categories', { includeInactive: 'true' }),
   });
 
+  const labels = useLabels();
   const tablesQuery = useQuery({
     queryKey: ['admin', 'categories', 'tables'],
     queryFn: () => apiClient.get<{ data: TableRow[] }>('/sys/tables', { limit: 500 }),
@@ -122,8 +125,9 @@ function CategoriesPage() {
     () =>
       (tablesQuery.data?.data ?? [])
         .filter((t) => t.table_name?.startsWith('bus_'))
+        .map((t) => ({ ...t, name: labels.name(t.i18n_key, t.table_name) }))
         .sort((a, b) => a.name.localeCompare(b.name)),
-    [tablesQuery.data],
+    [tablesQuery.data, labels],
   );
 
   const invalidate = () => {

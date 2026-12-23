@@ -4,6 +4,7 @@
  * Every entry here — which entities appear, what each is called, which icon it
  * carries, which admin screens are offered — comes from
  * `/sys/categories/dashboard`, the same single statement the dashboard reads.
+ * What each is called comes from the i18n files, by the row's key (lib/labels.tsx).
  * Nothing about the navigation is baked in at generation time any more.
  *
  * It used to be. `mainEntities` was computed by the generator and written into
@@ -33,11 +34,13 @@
  * Generated: {{now}}
  */
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useLocation } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import { cn, entityPath } from '@/lib/utils';
 import { apiClient } from '@/lib/api-client';
+import { useLabels } from '@/lib/labels';
+import { localizeDashboard } from '@/lib/localize-dashboard';
 import { Button } from '@/components/ui/button';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
@@ -57,6 +60,7 @@ interface DictionaryTable {
   sys_table_id: string;
   table_name: string;
   name: string;
+  i18n_key?: string | null;
   description?: string;
   /** A lucide icon id, or a `data:` URI for an uploaded image. May be absent. */
   icon?: string;
@@ -65,6 +69,7 @@ interface DictionaryTable {
 interface CategoryGroup {
   sys_category_id: string | null;
   name: string;
+  i18n_key?: string | null;
   code: string;
   icon: string | null;
   color: string | null;
@@ -119,9 +124,11 @@ interface NavEntry {
  * screens.
  */
 function useDashboard() {
+  const labels = useLabels();
   return useQuery({
     queryKey: ['dashboard'],
     queryFn: () => apiClient.get<DashboardResponse>('/sys/categories/dashboard'),
+    select: useCallback((answer: DashboardResponse) => localizeDashboard(labels, answer), [labels]),
     staleTime: 5 * 60 * 1000,
   });
 }

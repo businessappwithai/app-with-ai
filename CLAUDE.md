@@ -730,6 +730,40 @@ removed** — from both stacks' schemas (an existing database drops them), the s
 dictionary generator, the section parser, `model.json` and the admin window. A `%%section`
 row is now `is_same_line` on its right-hand field and `column_span` 2 on a field alone.
 
+### Labels come from `i18n/<language>/dictionary.json`, never from the dictionary's names
+
+Every window, tab, field, section heading, list value, category and status in a generated NestJS + TanStack
+application is called what the label file says. The dictionary's `name` is the **source** the default language's file
+(`i18n/en/`) is written from: at generation, at start, and before the answer to any change of the dictionary. Names
+only: help and descriptions stay in the dictionary, and **an address is never made from a label**. Plan, limits and what
+is left (fixed screen text, a language picker, the browser stack): `docs/plans/i18n-resource-files.md`.
+
+| Piece | Where |
+|---|---|
+| Keys, the file's shape, both merges | `generator/src/i18n/catalogue.ts`, **byte copy** `templates/common/i18n-catalogue.ts` (edit the first, then `cp`) |
+| The first file, from the model | `src/i18n/model-catalogue.ts`, written by `writeI18n` in `generate-application.ts` with its baseline in `model/i18n/` |
+| `i18n_key` on seven dictionary tables, `sys_i18n_label` | migration `030_i18n_keys` |
+| Renames kept over the seed, which truncates the dictionary on every start | seeds `00b_i18n_remember` and `99_i18n_labels`, `common/i18n-store.ts` |
+| Writing and serving | `backend/src/modules/i18n/`: `I18nInterceptor` on every controller that changes the dictionary, `GET /api/i18n/:locale/dictionary` (only what the caller may read) |
+| Reading | `frontend/src/lib/labels.tsx` |
+
+Things to keep true:
+
+- **`model-catalogue.ts` must say exactly what the running application derives.** A difference is a label that
+  changes the first time the application starts. Checked over every example model; change what the
+  dictionary seed names and check it again.
+- **A screen names a row by its `i18n_key`.** The hooks put the label in the row's `name` through react-query's `select`,
+  so a component reads `field.name` as before. A new endpoint that hands a dictionary row to a screen must return
+  `i18n_key`. A missing label shows the key and warns once; never fall back to the dictionary's name.
+- **The administrator's Window, Tab, Field and layout screens show the dictionary's own names**: they edit the source.
+- **A new controller that changes the dictionary needs `@UseInterceptors(I18nInterceptor)`.**
+- **One direction: dictionary → default file → screen.** Nothing reads a name back from the file into the dictionary.
+  Only the default language's file is ever written; a status's words and a corrected plural, which the dictionary has no
+  place for, are kept from it.
+
+Held by `src/i18n/__tests__/catalogue.test.ts`, `templates/__tests__/labels-from-catalogue.test.ts` and generated suite
+`33-i18n`.
+
 ### Optimistic locking — one contract, every target
 
 Every generated table carries the managed `version` column, and every target

@@ -36,6 +36,8 @@ import {
 export interface FieldMetadata {
   sys_field_id: string;
   name: string;
+  /** The label's key in the i18n files, which is what a screen shows. */
+  i18n_key?: string | null;
   column_name: string;
   sys_reference_id: number;
   is_mandatory: boolean;
@@ -63,7 +65,7 @@ export interface FieldMetadata {
   ref_table_name?: string;
   ref_label_fields?: string[];
   /** Populated for enum columns: the allowed values from sys_ref_list. */
-  options?: { value: string; label: string }[];
+  options?: { value: string; label: string; i18n_key?: string }[];
   /**
    * The column the entity's state machine drives. System-managed: shown
    * read-only in the record header and always in the list grid, never as an
@@ -102,7 +104,7 @@ export interface FieldMetadata {
   /** Sort Number — the list's default order: smallest magnitude first, negative = descending. */
   sort_no?: number | null;
   /** Included Tab — another tab drawn inside the form at this field's place. */
-  included_tab?: { sys_tab_id: string; name: string; table_name: string; link_column: string } | null;
+  included_tab?: { sys_tab_id: string; name: string; i18n_key?: string | null; table_name: string; link_column: string } | null;
   /**
    * A computed field — `rollup` or `calculated` (common/field-compute.ts). The
    * column has no storage: this service never computes the value, strips it from
@@ -130,6 +132,7 @@ export interface EntityMetadata {
     sys_table_id: string;
     table_name: string;
     name: string;
+    i18n_key?: string | null;
     description?: string;
     /** The state field, when the entity has a state machine. See FieldMetadata.is_state_field. */
     state_field?: string | null;
@@ -1121,6 +1124,9 @@ export class BusService {
         'sys_field.is_displayed_grid',
         'sys_field.is_read_only as field_is_read_only',
         'sys_field.name as field_name',
+        // The labels' keys in the i18n files; the names beside them are not shown.
+        'sys_field.i18n_key',
+        'sys_field_group.i18n_key as group_i18n_key',
         'sys_field.help as field_help',
         'sys_field.sys_field_group_id',
         // `%%section`: a field alone on its row spans the group's two columns.
@@ -1183,6 +1189,7 @@ export class BusService {
         .select([
           'sys_tab.sys_tab_id',
           'sys_tab.name',
+          'sys_tab.i18n_key',
           'sys_table.table_name',
           'sys_table.sys_table_id',
           'link.column_name as link_column',
@@ -1207,6 +1214,7 @@ export class BusService {
           includedTabs.set(tab.sys_tab_id, {
             sys_tab_id: tab.sys_tab_id,
             name: tab.name,
+            i18n_key: tab.i18n_key,
             table_name: tab.table_name,
             link_column: link,
           });
@@ -1248,11 +1256,11 @@ export class BusService {
         .map((c: any) => c.sys_reference_id as number)
         .filter((id: number) => id && !SCALAR_REF_IDS.has(id))
     )];
-    const enumOptionsMap: Record<number, { value: string; label: string }[]> = {};
+    const enumOptionsMap: Record<number, { value: string; label: string; i18n_key?: string }[]> = {};
     if (enumRefIds.length > 0) {
       const refListRows = await this.kysely
         .selectFrom('sys_ref_list')
-        .select(['sys_reference_id', 'value', 'name'])
+        .select(['sys_reference_id', 'value', 'name', 'i18n_key'])
         .where('sys_reference_id', 'in', enumRefIds)
         .where('is_active', '=', true)
         .orderBy('value')
@@ -1260,7 +1268,11 @@ export class BusService {
       for (const row of refListRows) {
         const id = row.sys_reference_id as number;
         if (!enumOptionsMap[id]) enumOptionsMap[id] = [];
-        enumOptionsMap[id].push({ value: row.value as string, label: row.name as string });
+        enumOptionsMap[id].push({
+          value: row.value as string,
+          label: row.name as string,
+          i18n_key: (row.i18n_key as string | null) ?? undefined,
+        });
       }
     }
 
@@ -1275,6 +1287,7 @@ export class BusService {
         sys_table_id: table.sys_table_id,
         table_name: table.table_name,
         name: table.name,
+        i18n_key: table.i18n_key ?? null,
         description: table.description,
         state_field: stateField,
         lifecycle: lifecycleOf(table.table_name) ?? null,
@@ -1295,6 +1308,7 @@ export class BusService {
         return {
           sys_field_id: col.sys_field_id,
           name: col.field_name || col.name,
+          i18n_key: col.i18n_key || null,
           column_name: col.column_name,
           // 10 = plain string: a reference to a table that does not exist is not a lookup.
           sys_reference_id: isDanglingRef(col) ? 10 : col.sys_reference_id,
@@ -1324,6 +1338,7 @@ export class BusService {
           help: col.field_help || undefined,
           field_group_id: col.sys_field_group_id || null,
           group_name: col.group_name || null,
+          group_i18n_key: col.group_i18n_key || null,
           group_columns: col.group_columns || null,
           group_description: col.group_description || null,
           group_layout_type: col.group_layout_type || null,

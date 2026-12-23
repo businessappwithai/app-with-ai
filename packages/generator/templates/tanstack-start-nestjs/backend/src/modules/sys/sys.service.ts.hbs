@@ -1407,6 +1407,7 @@ export class SysService {
         .select([
           'sys_field.sys_field_id',
           'sys_field.name',
+          'sys_field.i18n_key',
           'sys_field.seq_no',
           'sys_field.is_displayed',
           'sys_field.is_displayed_grid',
@@ -1421,6 +1422,7 @@ export class SysService {
           'key_column.column_name as ref_key_column',
           'display_column.column_name as ref_display_column',
           'sys_field_group.name as group_name',
+          'sys_field_group.i18n_key as group_i18n_key',
           'sys_field_group.columns as group_columns',
           'sys_field_group.description as group_description',
           'sys_field.help',
@@ -1452,6 +1454,7 @@ export class SysService {
         .select([
           'sys_field.sys_field_id',
           'sys_field.name',
+          'sys_field.i18n_key',
           'sys_field.seq_no_grid',
           'sys_field.is_displayed_grid',
           'sys_field.is_read_only',
@@ -1509,12 +1512,12 @@ export class SysService {
     const [window, tabs, fields] = await Promise.all([
       this.db.kysely
         .selectFrom('sys_window')
-        .select(['sys_window_id', 'name', 'description', 'help'])
+        .select(['sys_window_id', 'name', 'i18n_key', 'description', 'help'])
         .where('sys_window_id', '=', windowId)
         .executeTakeFirst(),
       this.db.kysely
         .selectFrom('sys_tab')
-        .select(['sys_tab_id', 'name', 'description', 'help', 'seq_no', 'tab_level'])
+        .select(['sys_tab_id', 'name', 'i18n_key', 'description', 'help', 'seq_no', 'tab_level'])
         .where('sys_window_id', '=', windowId)
         .where('is_active', '=', true)
         .orderBy('seq_no')
@@ -1529,6 +1532,7 @@ export class SysService {
           'sys_field.sys_field_id',
           'sys_field.sys_tab_id',
           'sys_field.name',
+          'sys_field.i18n_key',
           'sys_field.help',
           'sys_field.seq_no',
           'sys_column.column_name',

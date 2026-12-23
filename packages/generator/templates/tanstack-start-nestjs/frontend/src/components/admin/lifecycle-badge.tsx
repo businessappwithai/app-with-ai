@@ -3,6 +3,7 @@ import { Badge } from "@/components/ui/badge";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import type { FieldMetadata } from "@/hooks/use-entities";
 import { isLocked, lifecycleOf, phaseOf, type LifecyclePhase } from "@/lib/lifecycle";
+import { stateKey, useLabels } from "@/lib/labels";
 import { useLifecycles } from "@/lib/use-lifecycles";
 
 interface LifecycleBadgeProps {
@@ -52,6 +53,7 @@ const PHASE: Record<
  */
 export function LifecycleBadge({ tableName, fields, record, className = "" }: LifecycleBadgeProps) {
   useLifecycles();
+  const labels = useLabels();
   const lifecycle = lifecycleOf(tableName);
   if (!lifecycle || !record) return null;
   const value = record[lifecycle.column];
@@ -62,7 +64,7 @@ export function LifecycleBadge({ tableName, fields, record, className = "" }: Li
   const state =
     lifecycle.hasMachine && value !== undefined && value !== null && value !== ""
       ? (field?.options?.find((option) => option.value === String(value))?.label ??
-        String(value).replace(/_/g, " "))
+        labels.name(stateKey(tableName, String(value))))
       : null;
   const showState = state && phase !== "draft" && phase !== "error";
   const message = typeof record.doc_status_message === "string" ? record.doc_status_message : "";

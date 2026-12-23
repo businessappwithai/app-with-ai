@@ -32,7 +32,6 @@ import { computeValues, isComputed, stripComputed } from "@/lib/field-compute";
 import { fieldLogicState } from "@/lib/field-logic";
 import { obscureValue, resolveDefaultValue } from "@/lib/field-values";
 import { getFieldTypeColor, getFieldTypeLabel, validateFormData } from "@/lib/field-schema";
-import { getFieldLabel } from "@/lib/i18n-fields";
 import { useTranslations } from "@/lib/translations";
 import { cn, referenceLabel } from "@/lib/utils";
 import { format } from "date-fns";
@@ -386,7 +385,7 @@ function FieldRenderer({
 }: FieldRendererProps) {
   const isFormReadOnly = (form as any).readOnly || false;
   const formMode = (form as any).mode || "edit";
-  const fieldLabel = getFieldLabel(tableName, (field as any).tab_name, field.name, field.name);
+  const fieldLabel = field.name;
   // What the `?` shows: the help, or the description where a field has only that.
   const fieldHelp = field.help || field.description || "";
   const isDisabled =
@@ -1458,14 +1457,14 @@ export function DynamicForm({
                         data-testid={`field-heading-${field.column_name}`}
                       >
                         <h4 className="text-sm font-semibold text-foreground">
-                          {getFieldLabel(tableName, (field as any).tab_name, field.name, field.name)}
+                          {field.name}
                         </h4>
                         {field.description && (
                           <HelpButton
-                            label={getFieldLabel(tableName, (field as any).tab_name, field.name, field.name)}
+                            label={field.name}
                             topic={{
                               key: `heading:${field.column_name}`,
-                              title: getFieldLabel(tableName, (field as any).tab_name, field.name, field.name),
+                              title: field.name,
                               body: <HelpText>{field.description}</HelpText>,
                             }}
                           />

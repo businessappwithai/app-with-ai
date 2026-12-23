@@ -25,6 +25,8 @@ describe("the address of an entity", () => {
     for (const file of ["components/layout/sidebar.tsx.hbs", "routes/dashboard.tsx"]) {
       expect(read(file), file).not.toMatch(/name\.toLowerCase\(\)\.replace/);
     }
-    expect(read("hooks/use-bus-entity-level.ts")).toMatch(/windowSlug: *entityName/);
+    expect(read("hooks/use-bus-entity-level.ts")).toContain(
+      "baseRoutePath: `/${entityName.replace("
+    );
   });
 });

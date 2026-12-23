@@ -82,6 +82,7 @@ export interface SysTab {
   sys_window_id: string;
   sys_table_id: string;
   name: string;
+  i18n_key?: string | null;
   seq_no: number;
   /**
    * 0 for the window's own entity, 1 for a line item of it.

@@ -33199,7 +33199,7 @@ class DictionaryGenerator {
     for (const entity of entities) {
       const busEntity = entityToBusEntity(entity, declared);
       busEntities.push(busEntity);
-      const busAttrs = entity.attributes.map((attr, index) => attributeToBusAttribute(attr, index));
+      const busAttrs = entity.attributes.map((attr, index) => attributeToBusAttribute(attr, index, entity.primaryKey, declared));
       busAttributesMap.set(busEntity.tableName, busAttrs);
       const tableId = `table_${++tableCounter}`;
       const sysTable = {

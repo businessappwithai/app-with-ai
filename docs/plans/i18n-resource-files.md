@@ -1,6 +1,30 @@
 # Generated applications load their labels from i18n resource files
 
-Status: **plan, nothing implemented.** Findings come from reading the templates; no application was generated.
+Status: **phases 1 to 3 are implemented, in English.** Phases 4 (fixed screen text, a language picker) and 5
+(the browser application) are not. "What is there now" describes the application before the change.
+
+## What was built, where it differs from the plan
+
+- **Names only.** The files hold what things are called: windows, tabs, fields, section headings, list values,
+  categories, statuses and the Reopen button, plus `plural`. Help and description text stays in the dictionary.
+- **Addresses do not change.** A URL is made from the table's name, never from a label.
+- **The save and the file are not one transaction.** Before a change to the dictionary, the application checks that
+  the file can be written, and answers 503 `I18N_FILE_UNWRITABLE` with nothing changed if it cannot. The file is
+  written after the change and before the answer. If that write still fails, it is logged and tried again on the next read.
+- **A rename is remembered in the database** (`sys_i18n_label`), not worked out from the baseline file, so it
+  survives a restart in a container that has lost its files.
+- **One direction only.** The dictionary is the source of the default language's file. A name typed into that file by
+  hand shows until the application next writes it, at a start or a change of the dictionary, and is then replaced.
+- **A status has one key**, `state.<table>.<state>`, for its badge and for the button that leads to it.
+  `action.<table>.reopen` is the only `action` key.
+- **There is no `ui.json` yet**; `lib/translations.tsx` keeps the fixed words until phase 4. The labels are read
+  through `lib/labels.tsx`.
+- **The language** is the `app_language` cookie, else the browser's. Nothing sets the cookie until phase 4. Dates
+  and numbers are formatted as before.
+
+Known limits: a rename does not reach a new, empty database, because EML has no `%%field … label:`; a document
+report design keeps the words it was designed with; the seed still removes a row an administrator created at run time;
+the default file's status words are the one thing the dictionary has no place for, so only the file holds them.
 
 ## The change
 
@@ -49,15 +73,15 @@ model/i18n/en/dictionary.json   as generated, never edited (the baseline, as mod
 
 | Key | Entries |
 |---|---|
-| `window.<window>` | `name`, `plural`, `description`, `help` |
-| `tab.<window>.<tab>` | `name`, `plural`, `help` |
-| `field.<window>.<tab>.<column>` | `name`, `description`, `help` |
-| `group.<window>.<tab>.<group>` | `name`, `description` (the `%%section` headings) |
+| `window.<window>` | `name`, `plural` |
+| `tab.<window>.<tab>` | `name`, `plural` |
+| `field.<window>.<tab>.<column>` | `name` |
+| `group.<window>.<tab>.<group>` | `name` (the `%%section` headings) |
 | `category.<category>`, `enum.<enum>.<value>` | `name` |
-| `action.<table>.<state>`, `state.<table>.<state>` | `name` (buttons and status badges) |
+| `state.<table>.<state>`, `action.<table>.reopen` | `name` (status badges and buttons) |
 
 ```json
-{ "field.order.order_line.quantity": { "name": "Quantity", "help": "How many units were ordered." } }
+{ "field.order.order_line.quantity": { "name": "Quantity" } }
 ```
 
 An entity's window and tab use its table name without `bus_`. Windows, tabs, groups and categories have no
@@ -160,7 +184,7 @@ and checked, the overlay footprint in CI is confirmed, and `CLAUDE.md` and the g
 The reporting platform, the chat assistant, the phone app and the rule and workflow editors (shared with the
 modelling tool) keep their own text.
 
-## Decisions needed
+## Decisions (all three recommendations accepted)
 
 1. **Scope of text.** Recommended: dictionary labels first (phases 1–3), then fixed text (phase 4).
 2. **Languages.** Recommended: ship English only, with German removed until someone translates it; today's

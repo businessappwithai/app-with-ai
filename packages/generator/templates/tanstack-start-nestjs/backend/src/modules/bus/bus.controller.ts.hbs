@@ -24,12 +24,14 @@ import {
   HttpStatus,
   ParseUUIDPipe,
   UseGuards,
+  UseInterceptors,
   Req,
   Res,
   HttpException,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiParam } from '@nestjs/swagger';
 import { BusService } from './bus.service';
+import { I18nInterceptor } from '../i18n/i18n.interceptor';
 import { TransitionService } from './transition.service';
 import { SessionAuthGuard } from '../auth/guards/session-auth.guard';
 import { EntityAccessGuard } from '../auth/guards/entity-access.guard';
@@ -466,6 +468,7 @@ export class BusController {
    * POST /bus/:entity/setup-dictionary
    */
   @Post(':entity/setup-dictionary')
+  @UseInterceptors(I18nInterceptor)
   @ApiOperation({ summary: 'Bootstrap Application Dictionary for an entity (idempotent)' })
   @ApiParam({ name: 'entity', description: 'Entity name (e.g., lead, project)' })
   @ApiResponse({ status: 201, description: 'Dictionary records created or already existed' })

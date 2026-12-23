@@ -1,7 +1,7 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { AlertTriangle, CheckCircle2, ChevronDown, Loader2, RotateCcw } from "lucide-react";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -12,6 +12,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { apiClient } from "@/lib/api-client";
+import { reopenKey, stateKey, useLabels } from "@/lib/labels";
 import { lifecycleOf } from "@/lib/lifecycle";
 import { useLifecycles } from "@/lib/use-lifecycles";
 import { ifMatchHeader } from "@/lib/version-conflict";
@@ -79,14 +80,27 @@ export function RecordActions({
   onSaved,
 }: RecordActionsProps) {
   useLifecycles();
+  const labels = useLabels();
   const [outcome, setOutcome] = useState<Outcome | null>(null);
   const lifecycle = lifecycleOf(tableName);
   const id = record?.id ? String(record.id) : "";
   const at = lifecycle && record ? String(record[lifecycle.column] ?? "") : "";
 
+  // A button says the status it moves the record to, in the i18n files' words.
+  const labelled = useCallback(
+    (offered: AvailableAction[]) =>
+      offered.map((action) => ({
+        ...action,
+        label: labels.name(
+          action.kind === "reopen" ? reopenKey(tableName) : stateKey(tableName, action.to)
+        ),
+      })),
+    [labels, tableName]
+  );
   const { data: actions = [], isLoading } = useQuery({
     queryKey: ["record-actions", endpoint, id, at, record?.version],
     queryFn: () => apiClient.get<AvailableAction[]>(`${endpoint}/${id}/actions`),
+    select: labelled,
     enabled: !!id && !!lifecycle,
     retry: false,
   });
@@ -193,7 +207,7 @@ export function RecordActions({
           data-testid="record-action-reopen"
         >
           <RotateCcw className="mr-1 h-3 w-3" />
-          Reopen
+          {reopen.label}
         </Button>
       )}
     </div>

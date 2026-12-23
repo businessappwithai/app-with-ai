@@ -19,6 +19,7 @@ import { RulesModule } from './modules/rules/rules.module';
 import { WorkflowModule } from './modules/workflow/workflow.module';
 import { WorkflowDefinitionsModule } from './modules/workflow-definitions/workflow-definitions.module';
 import { ModelSyncModule } from './modules/model-sync/model-sync.module';
+import { I18nModule } from './modules/i18n/i18n.module';
 import { ModelContextModule } from './modules/model-context/model-context.module';
 import { ElectricModule } from './modules/electric/electric.module';
 import { AuditModule } from './modules/audit/audit.module';
@@ -86,6 +87,8 @@ import { TransformInterceptor } from './common/interceptors/transform.intercepto
     // Visual BPMN workflow definitions (crud for sys_workflow_definitions)
     WorkflowDefinitionsModule,
     ModelSyncModule,
+    // The labels on screen: i18n/<language>/dictionary.json, written from the dictionary.
+    I18nModule,
     ModelContextModule,
 
     // Background job processing (Trigger.dev v3)

@@ -446,14 +446,14 @@ export function ADListShell({
   for (let i = 0; i < parentContext.length; i++) {
     const { level: pl, id } = parentContext[i];
     const grandParentCtx = parentContext.slice(0, i);
-    crumbs.push({ label: pluralLabel(pl.label), href: buildAdminListUrl(grandParentCtx, pl) });
+    crumbs.push({ label: pl.plural ?? pluralLabel(pl.label), href: buildAdminListUrl(grandParentCtx, pl) });
     crumbs.push({ label: parentNames[i] ?? id, href: buildAdminDetailUrl(grandParentCtx, pl, id) });
   }
-  crumbs.push({ label: pluralLabel(level.label) }); // current level — no link
+  crumbs.push({ label: level.plural ?? pluralLabel(level.label) }); // current level — no link
 
   return (
     <div className="flex flex-col h-full">
-      <h1 className="sr-only">{pluralLabel(level.label)}</h1>
+      <h1 className="sr-only">{level.plural ?? pluralLabel(level.label)}</h1>
       <ADToolbar
         onNew={
           viewOnly

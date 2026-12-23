@@ -30,6 +30,8 @@ export interface ADWindowConfig {
 export interface ADLevel {
   id: string;
   label: string;
+  /** The title of a list of them. An administrative level has none, and its label is made plural. */
+  plural?: string;
   endpoint: string;
   idField: string;
   nameField: string;

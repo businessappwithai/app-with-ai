@@ -152,6 +152,10 @@ services:
       # embeddings endpoint, so it cannot serve the assistant on its own. Set
       # alongside an embeddings provider, it is here for the chat surface.
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+    volumes:
+      # The labels files. The application writes the default language's when the
+      # dictionary changes, and reads the others, so they live in the project.
+      - ./i18n:/app/i18n
     extra_hosts:
       - "host.docker.internal:host-gateway"
     depends_on:
@@ -234,6 +238,10 @@ services:
       # embeddings endpoint, so it cannot serve the assistant on its own. Set
       # alongside an embeddings provider, it is here for the chat surface.
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+    volumes:
+      # The labels files. The application writes the default language's when the
+      # dictionary changes, and reads the others, so they live in the project.
+      - ./i18n:/app/i18n
     extra_hosts:
       # So `host.docker.internal` resolves on Linux too, where it is not
       # provided automatically — that is the address a container uses to reach

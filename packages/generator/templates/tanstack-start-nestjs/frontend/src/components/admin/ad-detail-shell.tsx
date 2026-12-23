@@ -1010,10 +1010,10 @@ export function ADDetailShell({
   for (let i = 0; i < parentContext.length; i++) {
     const { level: pl, id } = parentContext[i];
     const grandParentCtx = parentContext.slice(0, i);
-    crumbs.push({ label: pluralLabel(pl.label), href: buildAdminListUrl(grandParentCtx, pl) });
+    crumbs.push({ label: pl.plural ?? pluralLabel(pl.label), href: buildAdminListUrl(grandParentCtx, pl) });
     crumbs.push({ label: parentNames[i] ?? id, href: buildAdminDetailUrl(grandParentCtx, pl, id) });
   }
-  crumbs.push({ label: pluralLabel(level.label), href: buildAdminListUrl(parentContext, level) });
+  crumbs.push({ label: level.plural ?? pluralLabel(level.label), href: buildAdminListUrl(parentContext, level) });
   // The server resolves a record's label (references followed to the names behind
   // them); the name column alone would show a uuid for a record named by its parents.
   const servedLabel =

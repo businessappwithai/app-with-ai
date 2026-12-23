@@ -57,6 +57,8 @@ COPY --from=builder /app/backend/tsconfig.json ./backend/
 # start logs "No model/model.eml.mmd shipped with this application" and the
 # model-context assistant answers nothing.
 COPY --from=builder /app/model ./model
+# The labels every screen shows; the compose file mounts the project's own over them.
+COPY --from=builder /app/i18n ./i18n
 
 # The seeded accounts file. `GET /api/sys/demo-accounts` reads it at runtime
 # (from `../password_list.txt` relative to the backend directory) so the

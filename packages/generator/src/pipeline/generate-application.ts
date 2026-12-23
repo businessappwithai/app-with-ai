@@ -18,6 +18,14 @@ import {
   FullStackGenerator,
   type FullStackGeneratorOptions,
 } from "../generators/full-stack.generator";
+import {
+  DEFAULT_LOCALE,
+  type LabelCatalogue,
+  mergeRegenerated,
+  parseCatalogue,
+  serializeCatalogue,
+} from "../i18n/catalogue";
+import { modelCatalogue } from "../i18n/model-catalogue";
 import { renderManual } from "../manual";
 import { renderSkills, SKILLS_DIRECTORY } from "../manual/skills";
 import { writeMobile } from "../generators/tanstack-start-nestjs/mobile";
@@ -314,6 +322,7 @@ export async function generateApplication(
       );
       log.event("pipeline.mobile.written", { files });
     }
+    await writeI18n(options.outputDir, model, log);
     await writeRuleModel(options.outputDir, model, log);
     await writeModelLogic(options.outputDir, options.sources, log);
 
@@ -424,6 +433,46 @@ async function writeManual(
     // silent. This ran for a year as a bare `catch {}`, so a manual that failed
     // to render was indistinguishable from one nobody opened.
     log.event("pipeline.artifact.write_failed", { artifact: "manual.html", err });
+  }
+}
+
+/**
+ * `i18n/en/dictionary.json`, the labels every screen of the application shows,
+ * and the copy under `model/` that says what this generation wrote.
+ *
+ * The running application keeps the first in step with its dictionary, and a
+ * person may correct a word in it, so a second generation reads both: a label
+ * nobody changed takes the model's new word, one somebody changed stays.
+ * Other languages' files are never touched.
+ *
+ * Fatal, unlike the manual: without its labels an application shows keys.
+ */
+async function writeI18n(
+  outputDir: string,
+  model: ParsedModel,
+  log: PipelineLogger
+): Promise<void> {
+  const read = async (file: string): Promise<LabelCatalogue> => {
+    const text = await fs.readFile(file, "utf-8").catch(() => null);
+    try {
+      return text ? parseCatalogue(text) : {};
+    } catch (err) {
+      // Not JSON: the application would set it aside, and so does this.
+      log.event("pipeline.artifact.write_failed", { artifact: file, err });
+      await fs.writeFile(`${file}.invalid`, text ?? "", "utf-8");
+      return {};
+    }
+  };
+  const file = path.join(outputDir, "i18n", DEFAULT_LOCALE, "dictionary.json");
+  const baseline = path.join(outputDir, "model", "i18n", DEFAULT_LOCALE, "dictionary.json");
+  const next = modelCatalogue(model);
+  const merged = mergeRegenerated(await read(baseline), await read(file), next);
+  for (const [target, labels] of [
+    [file, merged],
+    [baseline, next],
+  ] as const) {
+    await fs.mkdir(path.dirname(target), { recursive: true });
+    await fs.writeFile(target, serializeCatalogue(labels), "utf-8");
   }
 }
 
