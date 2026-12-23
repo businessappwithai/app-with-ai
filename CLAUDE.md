@@ -52,8 +52,9 @@ the default for every task, and it holds until the user says something else for 
   the chat assistant (:4080) and the phone app (:4090), whichever the project has; `REPORTING=off`,
   `CHAT=off` and `MOBILE=off` leave one out.
 - **`./start.sh --docker`** builds the images one at a time and starts all of them with compose.
-  **`./start.sh --compiled`** runs the application and the reporting platform as single executables
-  (`compile.ts`, `bun build --compile`, into `bin/`).
+  **`./start.sh --compiled`** runs every server from one executable, `bin/app` (`compile.ts`,
+  `bun build --compile`). **`bun compile.ts --zip`** packs it into `release/`: a zip that runs on a
+  machine with no Bun and no source (see "One executable, and a zip that runs without Bun").
 - **Stop:** `cd <generated-dir> && ./stop.sh` — stops what either of them started; `--volumes` also
   deletes the containers' database, after asking.
 - **Ports are fixed:** frontend **4000**, backend **4001**. These are hardcoded in
@@ -115,6 +116,9 @@ other version before a check runs. Confirm with `bun --version` → `1.5.0`.
   `lint` again. Name an aggregate script `check:all`; `--no-script` runs the
   built-in whatever the manifest holds.
 - **Never use npm, pnpm or yarn** as the package manager.
+- **Never run anything with Node.** Scripts, the website's checks, QA scripts, CI and images start with `bun`; no
+  workflow sets Node up. Two things keep it: the WASM job, whose tab has only Node's API, and the published
+  `check-model.mjs` and `audit-model.mjs`, whose instructions say `node` because a chat's sandbox has that and no Bun.
 - **Pin it exactly** wherever a version is stated: `BUN_VERSION: "1.5.0"` in CI,
   `bun-version: 1.5.0` in a `setup-bun` step, `oven/bun:1.5.0` in Dockerfiles,
   `"bun": ">=1.5.0"` in `engines`, `1.5.0` in `.bun-version`. Moving to a
@@ -284,8 +288,8 @@ have both passed, which is a long way to walk to find out.
 **A change to the checker stales three more files**, which CI compares in other
 steps: `website/assets/vendor/stack-templates.json` (`bun run build:stack-templates`,
 checked in *Type-check and unit tests*), and the page-carried validators and one-file
-checkers under `website/html/` (`node website/scripts/build-validator-source-page.mjs`
-and `node website/scripts/build-standalone-checker.mjs`, checked in *Check the
+checkers under `website/html/` (`bun website/scripts/build-validator-source-page.mjs`
+and `bun website/scripts/build-standalone-checker.mjs`, checked in *Check the
 website*). Rebuild them after `build:language-tools`, and run each with `--check`.
 
 `build:fullstack-browser` is the one that catches people out: it inlines the
@@ -796,18 +800,28 @@ TypeScript directly under Bun. Two scripts carry a setting, both measured rather
 | frontend `build` | `BUN_JSC_forceRAMSize=4294967296 bun --bun vinxi build`. Bun ignores `--max-old-space-size`, and told nothing its heap grows with the machine: bundling Monaco and the GoRules editor passed 10 GB. Told the machine has 4 GB, the build peaks near 7 GB (2 GB lowers it no further) and takes about 140 s. The Dockerfiles take the figure as `BUILD_HEAP_MB`. Held by `templates/__tests__/frontend-build-runtime.test.ts` |
 | frontend `dev` | `HOST=127.0.0.1 bun --bun vinxi dev`. vinxi asks get-port-please for a port, which binds `::` first; on a host with no IPv6 (this container) Node falls back to IPv4 and Bun throws "Failed to listen at ::", so the dev server never starts. With `HOST` set it probes that host only |
 
-**The web front end compiles too** (`compile.ts` in a generated project does both). Nitro's `.output/server`
-carries a trimmed `node_modules` the compiler cannot follow, so the script copies the server without it to
-`frontend/.compile`, where the installed packages resolve, and replaces `import.meta.url` — inside an
-executable not a real directory — with the working directory's `.output`, where the static files are.
+#### One executable, and a zip that runs without Bun
 
-**The backend compiles to one executable.** `bun build --compile backend/src/main.ts
---outfile=<bin> --external @nestjs/microservices --external @nestjs/platform-express --external
-@nestjs/websockets/socket-module --external @fastify/view` (the four are optional Nest peers it
-never loads) bundles 2676 modules into a 190 MB binary in under a second. Started from `backend/`
-with its `.env` it signs in, lists and saves records with the `ETag`/409 contract, and reads its
-log spec off disk — so it runs from the directory holding `src/common/logging/log-spec.json`.
-Migrations are still `bun run migrate`, run first. Verified on the hospital model.
+`compile.ts` (a template) puts every server a project has into `bin/app`: `api`, `web`, `migrate`,
+`reporting`, `reporting-seed`, `chat`, `phone`. One file rather than one each, because most of each would be
+the same Bun: about 400 MB, 110 MB zipped. `bun compile.ts --zip`, or `appwithai generate --stack executable`,
+adds `release/<name>-<os>-<arch>.zip`. The zip a **browser** makes cannot hold it: a tab has no compiler.
+
+- **`bin/app` is also a Bun**: with `BUN_BE_BUN=1` a compiled file behaves as Bun 1.5.0 itself. A release has
+  `bin/bun`, a two-line script that says so, and `start.sh` puts it on `PATH`, so the same launchers
+  (`run-reporting.ts`, `run-chat.ts`, `run-mobile.ts`) run there. Each **deletes the variable first**; left set,
+  `bin/app chat` would be Bun looking for a script called "chat".
+- **`bin/release` is what says "release"**: nothing is installed, built or compiled when it is there.
+- **`__dirname` in a compiled file is the build machine's source path**, and `import.meta.dir` is inside the
+  executable. The `located` plugin rewrites both, for `backend/` and `assistant/`, to `APP_ROOT` (the folder
+  above `bin/`). A new file read from disk at run time goes in the `kept` list too.
+- **`migrate.ts` loads its files by path**, which an executable cannot. The plugin swaps those two imports for
+  the bundled modules and fails if it does not find exactly two.
+- Nitro's `.output/server` carries a trimmed `node_modules` the compiler cannot follow, so the front end is
+  compiled from `frontend/.compile`, without it, and its `import.meta.url` replaced.
+- Four optional Nest peers are external: `@nestjs/microservices`, `@nestjs/platform-express`,
+  `@nestjs/websockets/socket-module`, `@fastify/view`. zen-engine is native: an executable runs on the kind of
+  machine that made it.
 
 The WASM overlay strips both prefixes (`bun --bun `, `HOST=127.0.0.1 bun --bun `), so the
 browser application's scripts are the plain Node commands they always were — CI's

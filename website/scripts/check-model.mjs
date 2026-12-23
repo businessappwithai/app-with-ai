@@ -1,8 +1,8 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 /**
  * check-model.mjs — audit a delivered .mmd against the authoring checklist.
  *
- *   node scripts/check-model.mjs path/to/business-name.mmd
+ *   bun scripts/check-model.mjs path/to/business-name.mmd
  *
  * This is the local way in. **The audit itself lives in
  * `guide/audit-model.mjs`**, published beside `checker.js` and `fixer.js` at
@@ -29,7 +29,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const args = process.argv.slice(2);
 
 if (args.length === 0) {
-  console.error("usage: node scripts/check-model.mjs <model.mmd> [--quiet]");
+  console.error("usage: bun scripts/check-model.mjs <model.mmd> [--quiet]");
   process.exit(2);
 }
 

@@ -346,7 +346,7 @@ async function cmdGenerate(f: Flags): Promise<number> {
   } else {
     const written = generateApp(model, { outDir, appName });
     console.log(c.green(`  wrote ${written.length} app file(s) (Node REST)`));
-    runHint = `  cd ${outDir} && npm start   # then open http://localhost:3000`;
+    runHint = `  cd ${outDir} && bun run start   # then open http://localhost:3000`;
   }
 
   // 5. Business rules → GoRules JDM (shipped converter).

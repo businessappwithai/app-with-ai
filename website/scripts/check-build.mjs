@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 // Holds the Docusaurus build to the site it replaced. Run after `bun run build`.
 //
 //   1. Every page is served at its own path with its <body> exactly as

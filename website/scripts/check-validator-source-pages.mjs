@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 /**
  * Reads `guide/source/*.html` the way a reader would, and proves the bytes come
  * back.
@@ -15,7 +15,7 @@
  * somebody with a page-only fetcher ends up with a working checker — not with
  * four files that merely have the right length.
  *
- *   node scripts/check-validator-source-pages.mjs
+ *   bun scripts/check-validator-source-pages.mjs
  */
 import { readFileSync, writeFileSync, mkdtempSync, rmSync, copyFileSync } from "node:fs";
 import { createHash } from "node:crypto";

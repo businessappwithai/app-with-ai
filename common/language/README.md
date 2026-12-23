@@ -89,7 +89,7 @@ self-correction**, and **generates a complete, runnable application**:
 ```bash
 bun language/cli/eml.ts validate -i language/examples/helpdesk.eml.mmd
 bun language/cli/eml.ts generate -i language/examples/helpdesk.eml.mmd -o ./out --docker
-cd out && npm start        # zero-dependency app on http://localhost:3000
+cd out && bun run start        # zero-dependency app on http://localhost:3000
 ```
 
 It supports `--input`, `--output`, `--name`, `--docker`, `--github <owner/repo>`,

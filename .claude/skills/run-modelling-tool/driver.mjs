@@ -1,14 +1,14 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 /**
  * Drive the modelling tool in headless Chromium: sign in, open a page, optionally
  * click things, and save a screenshot.
  *
- *   node .claude/skills/run-modelling-tool/driver.mjs <path> <out.png> [--click "text"]... [--wait ms] [--new-project model.eml.mmd]
+ *   bun .claude/skills/run-modelling-tool/driver.mjs <path> <out.png> [--click "text"]... [--wait ms] [--new-project model.eml.mmd]
  *
- *   node .claude/skills/run-modelling-tool/driver.mjs /projects /var/tmp/projects.png
- *   node .claude/skills/run-modelling-tool/driver.mjs "/projects/{id}/logic" /var/tmp/logic.png \
+ *   bun .claude/skills/run-modelling-tool/driver.mjs /projects /var/tmp/projects.png
+ *   bun .claude/skills/run-modelling-tool/driver.mjs "/projects/{id}/logic" /var/tmp/logic.png \
  *     --new-project common/language/examples/crm.eml.mmd      # creates the project first, fills {id}
- *   node .claude/skills/run-modelling-tool/driver.mjs /projects/<id>/logic /var/tmp/logic.png \
+ *   bun .claude/skills/run-modelling-tool/driver.mjs /projects/<id>/logic /var/tmp/logic.png \
  *     --click "Lead Qualification" --wait 4000
  *
  * Prints the final URL and the page's heading, then exits. Env: BASE_URL (default

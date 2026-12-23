@@ -198,7 +198,7 @@ Sign in as a second reporting account (addresses are in `reporting/README.md`,
 checkout), and run models one after another:
 
 ```bash
-export QA_DIR=/tmp/qa QA_OUT=./qa-out NODE_PATH=$(npm root -g)   # Playwright is a global module
+export QA_DIR=/tmp/qa QA_OUT=./qa-out NODE_PATH=$PWD/node_modules   # where Playwright is; everything here runs on Bun
 cp .claude/skills/qa-app-with-ai/scripts/* $QA_DIR/
 for k in crm drug hospital dance investment education airport shipping service unified sales construction; do
   $QA_DIR/pipeline.sh $k

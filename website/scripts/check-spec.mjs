@@ -12,7 +12,7 @@
  * No dependencies, no build step: it imports guide/checker.js, which is the
  * same engine the command line runs.
  *
- *   node scripts/check-spec.mjs
+ *   bun scripts/check-spec.mjs
  */
 import { readFileSync, writeFileSync, mkdtempSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";

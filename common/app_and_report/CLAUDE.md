@@ -421,7 +421,7 @@ and 33 to `%%report`. Search without the anchor.
 
 | `--stack` | Emits | Standalone |
 |---|---|---|
-| `node-rest` *(default)* | A dependency-free `node:http` app over a JSON-file datastore | Yes — `npm start`, no install |
+| `node-rest` *(default)* | A dependency-free `node:http` app over a JSON-file datastore | Yes — `bun run start`, no install |
 | `tanstack-nestjs` | The full stack: NestJS + Fastify + Kysely backend, TanStack Start front end, migrations, seeds, dictionary, manual (~356 files). Drives the shipped orchestrator | Yes |
 | `enterprise-reporting` | TanStack Start server functions (`.inputValidator()`), list/detail routes (shadcn/ui + TanStack Table), a Kysely PostgreSQL migration, a `Database`-interface snippet | **No** — code to drop into an `enterprise_reporting_tanstack` checkout |
 

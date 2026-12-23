@@ -54,7 +54,7 @@ bun language/cli/eml.ts generate -i language/examples/helpdesk.eml.mmd -o ./out 
 bun language/cli/eml.ts generate -i model.mmd -o ./out --github me/my-app --public
 
 # Run the generated app (zero dependencies)
-cd out && npm start   # → http://localhost:3000
+cd out && bun run start   # → http://localhost:3000
 ```
 
 ## Stacks

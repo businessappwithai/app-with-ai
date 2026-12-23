@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 /**
  * Website end-to-end tests.
  *
@@ -22,8 +22,8 @@
  *
  * None of those had a test. All three do now.
  *
- *   node scripts/website-e2e.mjs          exit 0 clean, 1 on any failure
- *   node scripts/website-e2e.mjs --verbose  print every assertion, not just failures
+ *   bun scripts/website-e2e.mjs          exit 0 clean, 1 on any failure
+ *   bun scripts/website-e2e.mjs --verbose  print every assertion, not just failures
  *
  * Node only, no dependencies, in the style of check-spec.mjs beside it.
  */
@@ -704,7 +704,7 @@ console.log("\n9b. The deployable archive holds all four applications");
       ? ok("docker compose starts the chat assistant and the phone app too")
       : fail("docker compose starts all four", ".env does not merge the chat and mobile overlays");
     const readme = files["README.md"] ?? "";
-    for (const text of ["./start.sh --docker", "./stop.sh", "./start.sh --compiled", "bun build --compile", "AI_BASE_URL", "MOBILE_PUBLIC_ORIGIN", "REPORT_ENCRYPTION_KEY"]) {
+    for (const text of ["./start.sh --docker", "./stop.sh", "./start.sh --compiled", "bun build --compile", "bun compile.ts --zip", "AI_BASE_URL", "MOBILE_PUBLIC_ORIGIN", "REPORT_ENCRYPTION_KEY"]) {
       readme.includes(text) ? ok(`README.md explains ${text}`) : fail(`README.md explains ${text}`, "not mentioned");
     }
     /* Bun 1.5.0 alone: no image and no script of the archive may ask for another runtime. */

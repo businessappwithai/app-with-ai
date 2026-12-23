@@ -8,7 +8,7 @@
  *  - generates project scaffolding: package.json, README, .gitignore, and a
  *    JSON snapshot of the parsed model.
  *
- * The generated app runs with `node src/server.js` (or `bun`) — no install.
+ * The generated app runs with `bun src/server.js` — no install.
  */
 
 import { cpSync, mkdirSync, writeFileSync } from "node:fs";
@@ -168,10 +168,10 @@ function generatePackageJson(appName: string): string {
       type: "module",
       description: "Application generated from an EML (.mmd) model by the APPWITHAI EML CLI.",
       scripts: {
-        start: "node src/server.js",
-        dev: "node --watch src/server.js",
+        start: "bun src/server.js",
+        dev: "bun --watch src/server.js",
       },
-      engines: { node: ">=18" },
+      engines: { bun: ">=1.5.0" },
     },
     null,
     2
@@ -196,12 +196,12 @@ function generateReadme(model: EmlModel, appName: string): string {
   return `# ${appName}
 
 Generated from an **EML** model by the APPWITHAI EML CLI. Zero runtime
-dependencies — it runs on plain Node (or Bun).
+dependencies — it runs on Bun 1.5.0.
 
 ## Run
 
 \`\`\`bash
-npm start          # node src/server.js
+bun run start      # bun src/server.js
 # then open http://localhost:3000
 \`\`\`
 
