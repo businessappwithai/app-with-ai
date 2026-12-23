@@ -18,7 +18,7 @@ export const Route = createFileRoute("/_authed/admin/report-builder/")({
 
 function NlReportBuilderPage() {
   return (
-    <CopilotKit runtimeUrl={copilotRuntimeUrl()} showDevConsole={false}>
+    <CopilotKit runtimeUrl={copilotRuntimeUrl()} useSingleEndpoint showDevConsole={false}>
       <CopilotSidebar
       onError={onCopilotError}
         defaultOpen={true}

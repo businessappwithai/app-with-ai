@@ -486,7 +486,7 @@ function FiltersContent() {
 
 function FiltersPage() {
   return (
-    <CopilotKit runtimeUrl={copilotRuntimeUrl()} showDevConsole={false}>
+    <CopilotKit runtimeUrl={copilotRuntimeUrl()} useSingleEndpoint showDevConsole={false}>
       <FiltersContent />
     </CopilotKit>
   );

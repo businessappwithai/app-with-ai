@@ -13,6 +13,7 @@ function NlQueryPage() {
   return (
     <CopilotKit
       runtimeUrl={copilotRuntimeUrl()}
+      useSingleEndpoint
       textToSpeechUrl="/api/copilotkit/tts"
       showDevConsole={false}
     >

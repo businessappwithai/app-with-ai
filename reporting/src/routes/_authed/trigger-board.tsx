@@ -318,7 +318,7 @@ function QueueManagementContent() {
 
 function TriggerBoardPage() {
   return (
-    <CopilotKit runtimeUrl={copilotRuntimeUrl()} showDevConsole={false}>
+    <CopilotKit runtimeUrl={copilotRuntimeUrl()} useSingleEndpoint showDevConsole={false}>
       <QueueManagementContent />
     </CopilotKit>
   );

@@ -7,6 +7,7 @@ export default function CopilotNlQuery() {
   return (
     <CopilotKit
       runtimeUrl={copilotRuntimeUrl()}
+      useSingleEndpoint
       transcribeAudioUrl="/api/copilotkit/transcribe"
       textToSpeechUrl="/api/copilotkit/tts"
       showDevConsole={false}

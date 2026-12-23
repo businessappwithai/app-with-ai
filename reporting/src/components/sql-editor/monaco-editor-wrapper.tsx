@@ -19,10 +19,11 @@ interface MonacoSQLEditorProps {
   schema?: SchemaInfo | null;
 }
 
-// Configure Monaco to use local package instead of CDN
+// Monaco from this server rather than a CDN, under whatever path the platform is served at:
+// "/vs" alone is another application's page when it lives under /report, and the editor never loads.
 loader.config({
   paths: {
-    vs: "/vs",
+    vs: `${import.meta.env.BASE_URL}vs`,
   },
 });
 

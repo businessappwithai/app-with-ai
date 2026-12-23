@@ -403,7 +403,7 @@ function ReportsContent() {
 
 function ReportsPage() {
   return (
-    <CopilotKit runtimeUrl={copilotRuntimeUrl()} showDevConsole={false}>
+    <CopilotKit runtimeUrl={copilotRuntimeUrl()} useSingleEndpoint showDevConsole={false}>
       <ReportsContent />
     </CopilotKit>
   );

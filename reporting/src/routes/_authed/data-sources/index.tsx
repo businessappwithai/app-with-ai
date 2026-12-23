@@ -839,7 +839,7 @@ function DataSourcesContent() {
 
 function DataSourcesPage() {
   return (
-    <CopilotKit runtimeUrl={copilotRuntimeUrl()} showDevConsole={false}>
+    <CopilotKit runtimeUrl={copilotRuntimeUrl()} useSingleEndpoint showDevConsole={false}>
       <DataSourcesContent />
     </CopilotKit>
   );
