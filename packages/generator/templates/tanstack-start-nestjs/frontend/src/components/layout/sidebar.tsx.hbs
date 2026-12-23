@@ -36,7 +36,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useLocation } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
-import { cn } from '@/lib/utils';
+import { cn, entityPath } from '@/lib/utils';
 import { apiClient } from '@/lib/api-client';
 import { Button } from '@/components/ui/button';
 import { ScrollArea } from '@/components/ui/scroll-area';
@@ -127,13 +127,11 @@ function useDashboard() {
 }
 
 /**
- * Where an entity's screen lives.
- *
- * Derived exactly as `routes/dashboard.tsx` derives it, so a card and a nav
- * entry for one entity cannot point at two different addresses.
+ * Where an entity's screen lives: `entityPath`, which the dashboard's cards call
+ * too, so a card and a nav entry for one entity cannot point at two addresses.
  */
 function entityHref(table: DictionaryTable): string {
-  return `/${table.name.toLowerCase().replace(/\s+/g, '-')}`;
+  return entityPath(table.table_name);
 }
 
 /**

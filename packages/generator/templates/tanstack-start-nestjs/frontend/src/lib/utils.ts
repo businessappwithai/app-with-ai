@@ -38,3 +38,14 @@ export function referenceLabel(
   const fullName = [record.first_name, record.last_name].filter(Boolean).map(String).join(" ");
   return fullName || id;
 }
+
+/**
+ * Where an entity's screen lives: `/sales-order` for `bus_sales_order`.
+ *
+ * From the table's name, never from its label. The label is what the model's `label:` or an
+ * administrator calls it, and the address has to go on naming the table when that changes: a
+ * `Product` labelled "Product Catalogue" was linked to `/product-catalogue`, which is no entity.
+ */
+export function entityPath(tableName: string): string {
+  return `/${tableName.replace(/^bus_/, '').replace(/_/g, '-')}`;
+}
