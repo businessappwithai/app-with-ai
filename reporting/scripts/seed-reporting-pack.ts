@@ -60,7 +60,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
  */
 import bcrypt from "bcryptjs";
 import { sql } from "kysely";
-import { getDb } from "@/lib/db/config";
+import { getDb, waitForDatabaseReady } from "@/lib/db/config";
 import { introspectAndCacheSchema } from "@/lib/mastra/schema-store";
 import { applyPackDictionary, type PackDictionaryTable } from "@/lib/metadata/dictionary-seed";
 import { SyncService } from "@/lib/metadata/sync-service";
@@ -1086,8 +1086,11 @@ async function main(): Promise<number> {
   await waitFor("application database", () => pgReachable(APP_DB_URL));
   await waitFor("application schema (bus_ tables)", () => appSchemaReady(APP_DB_URL), 600);
 
-  // Synchronous, and bootstraps the schema plus the administrator on first call.
+  // `getDb` returns at once and bootstraps behind it: the tables first, the administrator and the
+  // administrator's credential later. Wait for all of it. Waiting for the `users` table alone found
+  // no user in it on a slow first start, and the reports were never loaded.
   const db = getDb();
+  await waitForDatabaseReady();
   await waitFor("reporting schema", async () => {
     await db.selectFrom("users").select("id").limit(1).execute();
     return true;
