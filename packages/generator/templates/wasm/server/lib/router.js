@@ -14,6 +14,7 @@
  */
 
 import { errorResponse, notFound } from "./http.js";
+import { say } from "./say.js";
 
 /**
  * A handler that runs a sub-router's middleware first.
@@ -140,7 +141,7 @@ export class Router {
       }
 
       const matched = this.match(request.method, url.pathname);
-      if (!matched) throw notFound(`No route for ${request.method} ${url.pathname}`);
+      if (!matched) throw notFound(say("http.noRoute", { method: request.method, path: url.pathname }));
 
       ctx.params = matched.params;
       const result = await matched.route.handler(request, ctx);

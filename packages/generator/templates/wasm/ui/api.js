@@ -18,6 +18,8 @@
  * does not inherit the session, and closing the tab ends it.
  */
 
+import { language, t } from "./translate.js";
+
 const TOKEN_KEY = "appwithai.session";
 
 /**
@@ -89,7 +91,7 @@ export function hasReportToken() {
 
 export class ApiError extends Error {
   constructor(status, body) {
-    super(body?.message || `Request failed (${status})`);
+    super(body?.message || t("common.requestFailed", { status }));
     this.status = status;
     this.body = body;
     this.detail = body?.detail;
@@ -108,7 +110,9 @@ export class ApiError extends Error {
  * sessions exist to prevent.
  */
 async function request(method, path, body, audience = "app", extraHeaders = {}) {
-  const headers = { ...extraHeaders };
+  /* The language to be answered in. Said outright, because a Service Worker is
+     not shown the header the browser adds; the reporting application is English. */
+  const headers = { ...extraHeaders, "Accept-Language": audience === "report" ? "en" : language() };
   if (body !== undefined) headers["Content-Type"] = "application/json";
   if (audience === "report") {
     if (reportToken) headers[REPORT_HEADER] = `Bearer ${reportToken}`;

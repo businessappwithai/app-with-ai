@@ -243,6 +243,13 @@ once: \`serve.mjs\` and the Node host then use the installed package.
 | \`ui/\` | the interface, drawn from the Application Dictionary |
 | \`model/model.eml.mmd\` | the model this was generated from |
 
+## Other languages
+
+What a window, tab or field is called is written from the Application Dictionary
+in English, and the screens read it from there. An administrator adds a language
+and translates every label, word and message under *Translations* on the
+dashboard; it is kept in the browser's database with the rest of the data.
+
 ## This model
 
 - **${parsed.entities.length}** entities: ${parsed.entities.map((entity) => entity.name).join(", ") || "—"}

@@ -17,6 +17,7 @@ import {
   verifyPassword,
 } from "../lib/auth.js";
 import { requireUser } from "../lib/guards.js";
+import { say } from "../lib/say.js";
 import { recordAudit } from "./audit.routes.js";
 
 export function authRoutes(model) {
@@ -41,7 +42,7 @@ export function authRoutes(model) {
         success: false,
         error: "Invalid email or password",
       });
-      throw unauthorized("Invalid email or password");
+      throw unauthorized(say("auth.wrongPassword"));
     }
 
     const token = await createSession(db, user.sys_user_id, request.headers.get("user-agent"));
@@ -100,10 +101,10 @@ export function authRoutes(model) {
     const body = await readJson(request);
     const row = await db.one("SELECT password_hash FROM sys_user WHERE sys_user_id = $1", [user.id]);
     if (!(await verifyPassword(String(body.currentPassword ?? ""), row.password_hash))) {
-      throw unauthorized("Current password is incorrect");
+      throw unauthorized(say("auth.currentPasswordWrong"));
     }
     const next = String(body.newPassword ?? "");
-    if (next.length < 4) throw unauthorized("New password is too short");
+    if (next.length < 4) throw unauthorized(say("auth.newPasswordTooShort"));
     await db.update("sys_user", { password_hash: await hashPassword(next) }, { sys_user_id: user.id });
     await recordAudit(db, { action: "AUTH_PASSWORD_CHANGE", entityType: "auth", user });
     return json({ success: true });

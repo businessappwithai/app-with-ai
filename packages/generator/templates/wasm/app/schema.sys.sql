@@ -248,6 +248,39 @@ CREATE TABLE IF NOT EXISTS sys_category (
   updated_at TIMESTAMPTZ DEFAULT NOW()
 );
 
+-- What a row is called on a screen is the label filed under its key, in the
+-- language chosen; `name` is what the default language's label is written from.
+ALTER TABLE sys_window ADD COLUMN IF NOT EXISTS i18n_key VARCHAR(255);
+ALTER TABLE sys_table ADD COLUMN IF NOT EXISTS i18n_key VARCHAR(255);
+ALTER TABLE sys_tab ADD COLUMN IF NOT EXISTS i18n_key VARCHAR(255);
+ALTER TABLE sys_field ADD COLUMN IF NOT EXISTS i18n_key VARCHAR(255);
+ALTER TABLE sys_field_group ADD COLUMN IF NOT EXISTS i18n_key VARCHAR(255);
+ALTER TABLE sys_category ADD COLUMN IF NOT EXISTS i18n_key VARCHAR(255);
+ALTER TABLE sys_ref_list ADD COLUMN IF NOT EXISTS i18n_key VARCHAR(255);
+
+-- The languages the application is in, English always among them.
+CREATE TABLE IF NOT EXISTS sys_language (
+  locale VARCHAR(35) PRIMARY KEY,
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- The i18n files of the deployed application, as a table: a tab has no files.
+-- `file` is `dictionary` (labels, English among them), `ui` (the screens) or
+-- `api` (the messages). English `ui` and `api` texts come with the application
+-- (ui/words.en.js, server/words.en.js), so only their translations are here.
+-- `source` is the English a translation was made from, which is how a changed
+-- one is told.
+CREATE TABLE IF NOT EXISTS sys_i18n (
+  locale VARCHAR(35) NOT NULL REFERENCES sys_language(locale) ON DELETE CASCADE,
+  file VARCHAR(20) NOT NULL,
+  key VARCHAR(255) NOT NULL,
+  text TEXT NOT NULL,
+  plural TEXT,
+  source TEXT,
+  updated_at TIMESTAMPTZ DEFAULT NOW(),
+  PRIMARY KEY (locale, file, key)
+);
+
 CREATE TABLE IF NOT EXISTS sys_rule_definitions (
   sys_rule_definition_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   name VARCHAR(200) NOT NULL,

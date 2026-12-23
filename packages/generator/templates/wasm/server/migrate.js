@@ -16,6 +16,7 @@
  */
 
 import { hashPassword } from "./lib/auth.js";
+import { giveKeys, writeDefaultLabels } from "./lib/catalogue.js";
 
 /**
  * What the seed has already written, and why it is a number rather than a flag.
@@ -26,11 +27,12 @@ import { hashPassword } from "./lib/auth.js";
  * and a reader reopening a tab whose database was written by version 1 would
  * otherwise get a reporting sign-in screen listing no accounts at all, on a
  * database where the tables exist (the schema is `CREATE TABLE IF NOT EXISTS`)
- * and nothing ever filled them.
+ * and nothing ever filled them. Version 3 gave the dictionary its label keys and
+ * wrote the labels.
  *
  * Bump it whenever a seed stage is added or its rows change shape.
  */
-const SCHEMA_VERSION = 2;
+const SCHEMA_VERSION = 3;
 
 /**
  * Seeding, as a fraction of itself.
@@ -135,6 +137,9 @@ export async function migrate(db, model, readAsset, log = () => {}) {
     await seedReferences(tx, model, tick);
     await seedCategories(tx, model, tick);
     await seedDictionary(tx, model, tick);
+    // After every row is there: the labels are written from what the rows say.
+    await giveKeys(tx, model);
+    await writeDefaultLabels(tx, model);
     await seedRoles(tx, model, tick);
     await seedAdmin(tx, model, log);
     await seedRoleUsers(tx, model, log, tick);
@@ -188,7 +193,10 @@ async function seedReferences(db, model, tick = () => {}) {
         sys_reference_id: declared.referenceId,
         value,
         // `%%enum Name: value=Label` names it; otherwise the value, titleized.
-        name: (declared.labels && declared.labels[value]) || titleize(value),
+        name:
+          (declared.labels && declared.labels[value]) ||
+          model.i18n?.labels?.[declared.i18nKeys?.[value]]?.name ||
+          titleize(value),
         seq_no: (sequence += 10),
       });
     }

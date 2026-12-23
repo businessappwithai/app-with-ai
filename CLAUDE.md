@@ -735,8 +735,8 @@ row is now `is_same_line` on its right-hand field and `column_span` 2 on a field
 Every window, tab, field, section heading, list value, category and status in a generated NestJS + TanStack
 application is called what the label file says. The dictionary's `name` is the **source** the default language's file
 (`i18n/en/`) is written from: at generation, at start, and before the answer to any change of the dictionary. Names
-only: help and descriptions stay in the dictionary, and **an address is never made from a label**. Plan, limits and what
-is left (the browser stack): `docs/plans/i18n-resource-files.md`.
+only: help and descriptions stay in the dictionary, and **an address is never made from a label**. Plan and
+limits: `docs/plans/i18n-resource-files.md`.
 
 The words around those names are in two more files: `i18n/en/ui.json`, the screens', and `i18n/en/api.json`, the API's
 messages and MCP titles. An administrator adds a language and translates in **Admin → Translations**, the header's
@@ -770,6 +770,15 @@ Things to keep true:
 - **No text of its own in a screen, and no message of its own in the API.** Add the key to `ui.en.json` or
   `api.en.json` and call `t` or `say` **while drawing or answering**, never while a module loads: that is before the
   language is known. `packages/editors`, the reporting platform, the assistant and the phone app keep their own words.
+
+**The browser (`--standalone`) stack does the same from tables**, a tab having no files: `sys_i18n` holds the default
+labels and every translation, `sys_language` the languages. `model.json` carries `i18n.labels` and an `i18nKey` on each
+dictionary row (`browserCatalogue`); `server/lib/catalogue.js` writes the labels in the seed, and in the same transaction as
+`PATCH /sys/fields/:id`. A screen calls `t` (`ui/translate.js`, words in `ui/words.en.js`) and names things with
+`ui/labels.js`; a route throws `say(key, values)` (`server/lib/say.js`, words in `server/words.en.js`), which is English in every
+log and is put into the language of `Accept-Language` once, in `handleApi`. A refusal is therefore answered with `json()` or
+thrown, never built with `new Response`. The reporting preview keeps its own words. Held by
+`generators/wasm/__tests__/browser-i18n.test.ts` and the browser spec's "read in another language".
 
 Held by `src/i18n/__tests__/catalogue.test.ts`, `templates/__tests__/{labels-from-catalogue,screen-words}.test.ts` and
 generated suite `33-i18n`.

@@ -15,7 +15,8 @@
  */
 
 import { Router } from "../lib/router.js";
-import { badRequest, errorResponse, json, notFound, readJson } from "../lib/http.js";
+import { badRequest, errorResponse, json, notFound, readJson, saidIn } from "../lib/http.js";
+import { label, say } from "../lib/say.js";
 import { ident } from "../lib/db.js";
 import { checkOperationAccess, requireUser } from "../lib/guards.js";
 import { parseRollup, readsRollup } from "../lib/field-compute.js";
@@ -65,7 +66,7 @@ export function resolveEntity(model, segment) {
 
 function entityOr404(model, segment) {
   const entity = resolveEntity(model, segment);
-  if (!entity) throw notFound(`No entity "${segment}" in this model`);
+  if (!entity) throw notFound(say("model.noSuchEntity", { name: segment }));
   return storedView(entity);
 }
 
@@ -96,7 +97,7 @@ function storedView(entity) {
 function refuseComputed(entity, column) {
   if (!entity.computedColumns?.includes(column)) return;
   throw badRequest(
-    `${column} is a computed field: drawn on the screen, never stored, so a list cannot be filtered or sorted by it.`,
+    say("bus.computedField", { column }),
     { code: "COMPUTED_FIELD_NOT_QUERYABLE", columns: [column] }
   );
 }
@@ -136,6 +137,17 @@ function resolveRollup(model, entity, expression) {
   };
 }
 
+/** The label key of every value a column may hold, or null for a column with no list. */
+function valueKeys(model, entity, column, isState) {
+  if (isState) {
+    const values = lifecycleOf(model, entity.tableName)?.values ?? [];
+    return Object.fromEntries(values.map((value) => [value, stateKeyOf(entity, value)]));
+  }
+  if (!(column.sys_reference_id >= 1000)) return null;
+  const declared = (model?.enums ?? []).find((item) => item.referenceId === column.sys_reference_id);
+  return declared?.i18nKeys ?? null;
+}
+
 /** Metadata for one entity, assembled from the dictionary rows. */
 async function entityMetadata(db, entity, model) {
   /* The state field is system-managed (lib/workflows.js stateFieldFor): never
@@ -143,12 +155,12 @@ async function entityMetadata(db, entity, model) {
      say — an administrator's toggle can neither make it editable nor hide it. */
   const state = model ? await stateFieldFor(db, model, entity) : null;
   const table = await db.one("SELECT * FROM sys_table WHERE table_name = $1", [entity.tableName]);
-  if (!table) throw notFound(`${entity.tableName} is not in the dictionary`);
+  if (!table) throw notFound(say("bus.notInDictionary", { table: entity.tableName }));
 
   const columns = await db.query(
     `SELECT c.sys_column_id, c.column_name, c.sys_reference_id, c.field_length, c.default_value,
             c.ref_table_name, c.is_key, c.is_identifier, c.is_selection_column, c.is_parent,
-            f.sys_field_id, f.name, COALESCE(f.description, c.description) AS description,
+            f.sys_field_id, f.name, f.i18n_key, COALESCE(f.description, c.description) AS description,
             f.is_displayed, f.is_displayed_grid,
             f.is_read_only, f.is_mandatory, f.is_updateable, f.is_insertable,
             f.seq_no, f.seq_no_grid, f.field_type, f.sys_field_group_id,
@@ -157,7 +169,7 @@ async function entityMetadata(db, entity, model) {
             COALESCE(f.read_only_logic, c.read_only_logic) AS read_only_logic,
             COALESCE(f.mandatory_logic, c.mandatory_logic) AS mandatory_logic,
             c.computed_kind, c.computed_expression,
-            g.name AS group_name, g.description AS group_description,
+            g.name AS group_name, g.i18n_key AS group_i18n_key, g.description AS group_description,
             g.columns AS group_columns, g.is_collapsed_by_default AS group_collapsed,
             g.seq_no AS group_seq_no
        FROM sys_column c
@@ -171,7 +183,7 @@ async function entityMetadata(db, entity, model) {
   );
 
   const window = table.sys_window_id
-    ? await db.one("SELECT sys_window_id, name FROM sys_window WHERE sys_window_id = $1", [
+    ? await db.one("SELECT sys_window_id, name, i18n_key FROM sys_window WHERE sys_window_id = $1", [
         table.sys_window_id,
       ])
     : null;
@@ -181,6 +193,7 @@ async function entityMetadata(db, entity, model) {
       sys_table_id: table.sys_table_id,
       table_name: table.table_name,
       name: table.name,
+      i18n_key: table.i18n_key,
       description: table.description,
       state_field: state?.field ?? null,
     },
@@ -194,6 +207,9 @@ async function entityMetadata(db, entity, model) {
       return {
       sys_field_id: column.sys_field_id,
       name: column.name || column.column_name,
+      i18n_key: column.i18n_key ?? null,
+      /* What each of the list's values, or each status, is called. */
+      value_keys: valueKeys(model, entity, column, isState),
       column_name: column.column_name,
       /* `%%field <E>.<c> help:` — sys_field carries it per screen and
          sys_column per model, so the field's own text wins and the column's is
@@ -224,6 +240,7 @@ async function entityMetadata(db, entity, model) {
       /* `%%section`: the heading, the sentence under it, the grid it draws
          (2 columns), and whether this field spans a row of its own. */
       group_name: column.group_name,
+      group_i18n_key: column.group_i18n_key ?? null,
       group_description: column.group_description ?? null,
       group_columns: column.group_columns ?? null,
       group_collapsed: column.group_collapsed ?? false,
@@ -243,7 +260,7 @@ async function entityMetadata(db, entity, model) {
         computedKind === "rollup" ? resolveRollup(model, entity, column.computed_expression) : null,
       };
     }),
-    window: window ? { sys_window_id: window.sys_window_id, name: window.name } : undefined,
+    window: window ? { sys_window_id: window.sys_window_id, name: window.name, i18n_key: window.i18n_key } : undefined,
   };
   /* A formula that reads a rollup needs the record's child rows, which a list
      does not load: on the form only, like the rollup itself. */
@@ -351,17 +368,24 @@ function validate(entity, values, mode) {
     const present = Object.prototype.hasOwnProperty.call(values, attribute.columnName);
     const value = values[attribute.columnName];
     if (attribute.required && (mode === "create" ? !present || isBlank(value) : present && isBlank(value))) {
-      errors.push(`${attribute.displayName || attribute.columnName} is required`);
+      errors.push(say("bus.fieldRequired", { field: called(attribute) }));
     }
     if (present && attribute.maxLength && typeof value === "string" && value.length > attribute.maxLength) {
-      errors.push(`${attribute.displayName} must be ${attribute.maxLength} characters or fewer`);
+      errors.push(say("bus.fieldTooLong", { field: called(attribute), limit: attribute.maxLength }));
     }
     if (present && !isBlank(value) && (attribute.type === "integer" || attribute.type === "decimal")) {
-      if (Number.isNaN(Number(value))) errors.push(`${attribute.displayName} must be a number`);
+      if (Number.isNaN(Number(value))) errors.push(say("bus.fieldNotANumber", { field: called(attribute) }));
     }
   }
-  if (errors.length) throw badRequest("Validation failed", errors);
+  if (errors.length) throw badRequest(say("common.validationFailed"), errors);
 }
+
+/** A field, by its label. */
+const called = (attribute) =>
+  label(attribute.i18nKey, attribute.displayName || attribute.columnName);
+
+/** One of an entity's records, by its window's or tab's label. */
+export const nameOf = (entity) => label(entity.i18nKey, entity.displayName || entity.name);
 
 const isBlank = (value) => value == null || String(value).trim() === "";
 
@@ -382,8 +406,21 @@ async function enforceFieldLogic(db, entity, model, record, changes, stored) {
     (column) => column.mandatory_logic || column.read_only_logic
   );
   if (!fields.length) return;
-  const errors = logicViolations(fields, record, changes, stored);
-  if (errors.length) throw badRequest("Validation failed", errors);
+  const errors = logicViolations(fields, record, changes, stored).map((reason) =>
+    fieldLogicPhrase(reason, fields)
+  );
+  if (errors.length) throw badRequest(say("common.validationFailed"), errors);
+}
+
+/** lib/field-logic.js, a twin of the other stack's, answers in English: "X is required when L". */
+function fieldLogicPhrase(reason, fields) {
+  const [, name, kind, logic] = /^(.*?) is (required|read-only) when ([\s\S]*)$/.exec(reason) ?? [];
+  if (!kind) return reason;
+  const field = fields.find((item) => (item.name || item.column_name) === name);
+  return say(kind === "required" ? "bus.requiredWhen" : "bus.readOnlyWhen", {
+    field: label(field?.i18n_key, name),
+    logic,
+  });
 }
 
 /**
@@ -419,7 +456,7 @@ async function rulesFor(db, entity, operation) {
 function parseIfMatch(header) {
   if (header == null || header.trim() === "" || header.trim() === "*") return undefined;
   const match = /^(?:W\/)?"?v?(\d+)"?$/i.exec(header.trim());
-  if (!match) throw badRequest(`If-Match must name a record version, such as "3"; got ${header}`);
+  if (!match) throw badRequest(say("bus.badIfMatch", { header }));
   return Number(match[1]);
 }
 
@@ -441,7 +478,7 @@ function versionConflict(entity, id, expectedVersion, currentVersion) {
     {
       statusCode: 409,
       error: "Conflict",
-      message: "This record was changed by someone else after you opened it.",
+      message: say("bus.changedByAnother"),
       details: { code: "VERSION_CONFLICT", entity: entity.name, id, expectedVersion, currentVersion },
     },
     { status: 409 }
@@ -563,7 +600,7 @@ export function busRoutes(model) {
       `SELECT * FROM ${ident(entity.tableName)} WHERE id = $1 AND deleted_at IS NULL`,
       [params.id]
     );
-    if (!row) throw notFound(`No ${entity.name} with id ${params.id}`);
+    if (!row) throw notFound(say("bus.noSuchRecord", { entity: nameOf(entity), id: params.id }));
     return json(row, { headers: etagHeader(row) });
   });
 
@@ -585,7 +622,7 @@ export function busRoutes(model) {
     }
 
     const before = await runHooks(model.hooks, "beforeCreate", entity.name, values);
-    if (before.failures.length) throw badRequest("A lifecycle hook refused the write", before.failures);
+    if (before.failures.length) throw badRequest(say("bus.hookRefusedWrite"), before.failures);
     values = before.record;
 
     validate(entity, values, "create");
@@ -596,7 +633,7 @@ export function busRoutes(model) {
     });
     if (outcome.violations.length) {
       return json(
-        { statusCode: 422, message: "A business rule refused this record", violations: outcome.violations },
+        { statusCode: 422, message: say("bus.ruleRefusedRecord"), violations: outcome.violations },
         { status: 422 }
       );
     }
@@ -637,7 +674,7 @@ export function busRoutes(model) {
       `SELECT * FROM ${ident(entity.tableName)} WHERE id = $1 AND deleted_at IS NULL`,
       [params.id]
     );
-    if (!current) throw notFound(`No ${entity.name} with id ${params.id}`);
+    if (!current) throw notFound(say("bus.noSuchRecord", { entity: nameOf(entity), id: params.id }));
 
     // Optimistic locking, as the NestJS stack does it: the form sends the
     // version it opened the record at, and a save against a version someone
@@ -665,9 +702,7 @@ export function busRoutes(model) {
         return json(
           {
             statusCode: 403,
-            message:
-              `"${state.field}" is changed only by the record's moves, never through a form. ` +
-              "Use one of the record's action buttons (POST …/transition).",
+            message: say("bus.stateIsNotTyped", { field: state.field }),
             details: {
               code: STATE_FIELD_REFUSAL_CODE,
               entity: entity.tableName,
@@ -681,7 +716,7 @@ export function busRoutes(model) {
     }
 
     const before = await runHooks(model.hooks, "beforeUpdate", entity.name, values, { previous: current });
-    if (before.failures.length) throw badRequest("A lifecycle hook refused the write", before.failures);
+    if (before.failures.length) throw badRequest(say("bus.hookRefusedWrite"), before.failures);
     values = before.record;
 
     validate(entity, values, "update");
@@ -695,7 +730,7 @@ export function busRoutes(model) {
     });
     if (outcome.violations.length) {
       return json(
-        { statusCode: 422, message: "A business rule refused this change", violations: outcome.violations },
+        { statusCode: 422, message: say("bus.ruleRefusedChange"), violations: outcome.violations },
         { status: 422 }
       );
     }
@@ -753,19 +788,19 @@ export function busRoutes(model) {
       `SELECT * FROM ${ident(entity.tableName)} WHERE id = $1 AND deleted_at IS NULL`,
       [params.id]
     );
-    if (!current) throw notFound(`No ${entity.name} with id ${params.id}`);
+    if (!current) throw notFound(say("bus.noSuchRecord", { entity: nameOf(entity), id: params.id }));
     const locked = lockedResponse(model, entity, current);
     if (locked) return locked;
 
     const before = await runHooks(model.hooks, "beforeDelete", entity.name, current);
-    if (before.failures.length) throw badRequest("A lifecycle hook refused the delete", before.failures);
+    if (before.failures.length) throw badRequest(say("bus.hookRefusedDelete"), before.failures);
 
     const outcome = await evaluateRules(await rulesFor(db, entity, "DELETE"), current, {
       columns: entity.attributes.map((attribute) => attribute.columnName),
     });
     if (outcome.violations.length) {
       return json(
-        { statusCode: 422, message: "A business rule refused this delete", violations: outcome.violations },
+        { statusCode: 422, message: say("bus.ruleRefusedDelete"), violations: outcome.violations },
         { status: 422 }
       );
     }
@@ -802,7 +837,7 @@ export function busRoutes(model) {
       `SELECT * FROM ${ident(entity.tableName)} WHERE id = $1 AND deleted_at IS NULL`,
       [params.id]
     );
-    if (!record) throw notFound(`No ${entity.name} with id ${params.id}`);
+    if (!record) throw notFound(say("bus.noSuchRecord", { entity: nameOf(entity), id: params.id }));
     const mayUpdate = () => updateAllowed(db, user, entity.tableName);
     const actions = [];
     for (const move of movesFrom(lifecycle, record[lifecycle.column])) {
@@ -812,6 +847,7 @@ export function busRoutes(model) {
         event: move.event,
         to: move.to,
         label: move.label,
+        i18n_key: moveKey(entity, move),
         kind: move.kind,
         restricted: decision.roles.length > 0,
         roles: decision.roles,
@@ -840,20 +876,20 @@ export function busRoutes(model) {
     requireUser(user);
     await checkOperationAccess(db, user, entity.tableName, "read");
     const lifecycle = lifecycleOf(model, entity.tableName);
-    if (!lifecycle?.hasMachine) throw notFound(`${entity.name} has no status flow to move along`);
+    if (!lifecycle?.hasMachine) throw notFound(say("bus.noFlow", { entity: nameOf(entity) }));
 
     let current = await db.one(
       `SELECT * FROM ${ident(entity.tableName)} WHERE id = $1 AND deleted_at IS NULL`,
       [params.id]
     );
-    if (!current) throw notFound(`No ${entity.name} with id ${params.id}`);
+    if (!current) throw notFound(say("bus.noSuchRecord", { entity: nameOf(entity), id: params.id }));
 
     let expectedVersion = parseIfMatch(request.headers.get("if-match"));
     if (expectedVersion === undefined) {
       return json(
         {
           statusCode: 428,
-          message: "A move needs the version the record was read at, as If-Match.",
+          message: say("bus.moveNeedsVersion"),
           details: { code: "PRECONDITION_REQUIRED" },
         },
         { status: 428 }
@@ -900,9 +936,11 @@ export function busRoutes(model) {
         json(
           {
             statusCode: 409,
-            message:
-              `"${body?.event ?? body?.to ?? ""}" is not a move of this record from "${from ?? "nothing"}". ` +
-              (offered.length ? `Its moves are: ${offered.join(", ")}.` : "It has no moves from here."),
+            message: say(offered.length ? "bus.notAMove" : "bus.noMovesFromHere", {
+              move: body?.event ?? body?.to ?? "",
+              from: from == null ? "—" : stateName(entity, from),
+              offered: offered.join(", "),
+            }),
             details: { code: "INVALID_TRANSITION", entity: entity.tableName, id: params.id, from, offered },
           },
           { status: 409 }
@@ -920,8 +958,8 @@ export function busRoutes(model) {
             statusCode: 403,
             message:
               move.kind === "reopen" && decision.roles.length === 0
-                ? "Only an administrator can reopen this record."
-                : `"${move.label}" can be pressed by: ${decision.roles.join(", ")}.`,
+                ? say("bus.onlyAdministratorReopens")
+                : say("bus.movePressedBy", { move: moveName(entity, move), roles: decision.roles.join(", ") }),
             details: { code: "TRANSITION_FORBIDDEN", entity: entity.tableName, id: params.id, roles: decision.roles },
           },
           { status: 403 }
@@ -959,7 +997,7 @@ export function busRoutes(model) {
         if (outcome.violations.length) {
           return afterSave(
             json(
-              { statusCode: 422, message: "A business rule refused this move", violations: outcome.violations },
+              { statusCode: 422, message: say("bus.ruleRefusedMove"), violations: outcome.violations },
               { status: 422 }
             )
           );
@@ -1019,7 +1057,12 @@ export function busRoutes(model) {
       return json(
         {
           statusCode: 422,
-          message: `"${move.label}" did not go through: ${error.message}. The record is still "${from}".`,
+          message: say("bus.moveFailed", {
+            move: moveName(entity, move),
+            workflow: error.workflow,
+            reason: error.reason,
+            from: from == null ? "—" : stateName(entity, from),
+          }),
           error: "Unprocessable Entity",
           details: {
             code: "WORKFLOW_FAILED",
@@ -1043,14 +1086,19 @@ export function busRoutes(model) {
 /** Whether this person may update the table — the fallback for a move nobody restricted. */
 /** The same refusal, with `details.phase` (and any extra) added; status and body otherwise kept. */
 async function withPhase(response, phase, extra = {}) {
-  let body;
-  try {
-    body = await response.clone().json();
-  } catch {
-    return response;
-  }
+  const body = saidIn(response);
+  if (!body) return response;
   return json({ ...body, details: { ...(body.details ?? {}), ...extra, phase } }, { status: response.status });
 }
+
+/** A status, and a button, by their labels. A button is called what it leads to. */
+const stateKeyOf = (entity, state) => `state.${entity.tableName.replace(/^bus_/, "")}.${state}`;
+const stateName = (entity, state) => label(stateKeyOf(entity, state), String(state));
+const moveKey = (entity, move) =>
+  move.kind === "reopen"
+    ? `action.${entity.tableName.replace(/^bus_/, "")}.reopen`
+    : stateKeyOf(entity, move.to);
+const moveName = (entity, move) => label(moveKey(entity, move), move.label);
 
 async function updateAllowed(db, user, tableName) {
   try {
@@ -1068,7 +1116,7 @@ function lockedResponse(model, entity, current) {
   return json(
     {
       statusCode: 409,
-      message: "This record is Final and cannot be changed. Reopen it to make changes.",
+      message: say("bus.recordFinal"),
       details: {
         code: "RECORD_FINAL",
         entity: entity.tableName,

@@ -66,7 +66,7 @@ describe("the first-boot seed", () => {
     // Anything on the top-level connection after the seed began is a statement
     // PGlite flushes to IndexedDB on its own.
     expect(report.one.topLevelAfterSeedStart).toBe(0);
-    expect(report.one.marker).toBe("2");
+    expect(report.one.marker).toBe("3");
     expect(report.one.orders).toBeGreaterThan(0);
   });
 
@@ -74,7 +74,7 @@ describe("the first-boot seed", () => {
     expect(report.two.skipped).toBe(true);
     expect(report.two.lines).toBe(report.two.goodLines);
     expect(report.two.orders).toBeGreaterThan(0);
-    expect(report.two.marker).toBe("2");
+    expect(report.two.marker).toBe("3");
   });
 
   it("leaves no seeded marker, and no half a dictionary, when the seed itself fails", () => {

@@ -14,6 +14,7 @@
 import { Router } from "../lib/router.js";
 import { badRequest, json, readJson } from "../lib/http.js";
 import { requireAdmin, checkOperationAccess } from "../lib/guards.js";
+import { say } from "../lib/say.js";
 
 export async function recordAudit(db, entry) {
   try {
@@ -155,8 +156,8 @@ export function auditRoutes() {
 
     const body = await readJson(request);
     const note = String(body.note ?? "").trim();
-    if (!note) throw badRequest("A note needs some text.");
-    if (note.length > 4000) throw badRequest("A note is at most 4000 characters.");
+    if (!note) throw badRequest(say("notes.empty"));
+    if (note.length > 4000) throw badRequest(say("notes.tooLong", { limit: 4000 }));
 
     const created = await db.insert("sys_note", {
       table_name: params.table,

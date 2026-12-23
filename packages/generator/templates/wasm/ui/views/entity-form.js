@@ -28,6 +28,8 @@
 import { el, helpToast, mount, spinner, toast, displayValue, formatNumeric } from "../dom.js";
 import { api } from "../api.js";
 import { setActions, childEntitiesOf } from "../main.js";
+import { labelled, labelOf, valueLabel } from "../labels.js";
+import { formatLocale, t } from "../translate.js";
 import { fieldLogicState } from "../../server/lib/field-logic.js";
 import { computeValues, isComputed } from "../../server/lib/field-compute.js";
 
@@ -112,13 +114,10 @@ async function lookupOptions(table) {
   return options;
 }
 
-/** `bus_purchase_order` -> `Purchase Order`, for a message about an empty table. */
-function tableLabel(table) {
-  return String(table)
-    .replace(/^bus_/, "")
-    .split("_")
-    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-    .join(" ");
+/** When something happened, as this reader writes a date. */
+function when(value) {
+  const at = new Date(value);
+  return Number.isNaN(at.getTime()) ? String(value ?? "") : at.toLocaleString(formatLocale());
 }
 
 /**
@@ -132,31 +131,31 @@ const INPUT_BY_REFERENCE = { 24: "url", 29: "password", 30: "email", 31: "tel" }
 
 /** The label shown on a field's type chip, and the class that colours it. */
 function typeChip(attribute, field) {
-  if (field.sys_reference_id >= 1000 || attribute.enumValues?.length) return ["List", "list"];
-  if (attribute.refTable || /_id$/.test(attribute.columnName)) return ["Direct Lookup", "lookup"];
+  if (field.sys_reference_id >= 1000 || attribute.enumValues?.length) return [t("type.list"), "list"];
+  if (attribute.refTable || /_id$/.test(attribute.columnName)) return [t("type.lookup"), "lookup"];
   switch (Number(field.sys_reference_id)) {
-    case 24: return ["URL", "text"];
-    case 27: return ["Colour", "text"];
-    case 29: return ["Password", "text"];
-    case 30: return ["Email", "text"];
-    case 31: return ["Phone", "text"];
+    case 24: return [t("type.url"), "text"];
+    case 27: return [t("type.colour"), "text"];
+    case 29: return [t("type.password"), "text"];
+    case 30: return [t("type.email"), "text"];
+    case 31: return [t("type.phone"), "text"];
     default: break;
   }
   switch (attribute.type) {
-    case "integer": return ["Integer", "number"];
-    case "decimal": return ["Amount", "number"];
-    case "boolean": return ["Yes/No", "bool"];
-    case "date": return ["Date", "date"];
-    case "datetime": return ["Date/Time", "date"];
-    case "json": return ["JSON", "number"];
-    case "text": return ["Long Text", "text"];
-    default: return ["Text", "text"];
+    case "integer": return [t("type.integer"), "number"];
+    case "decimal": return [t("type.amount"), "number"];
+    case "boolean": return [t("type.yesNo"), "bool"];
+    case "date": return [t("type.date"), "date"];
+    case "datetime": return [t("type.dateTime"), "date"];
+    case "json": return [t("type.json"), "number"];
+    case "text": return [t("type.longText"), "text"];
+    default: return [t("type.text"), "text"];
   }
 }
 
 export async function recordPanel(root, { entity, id, onClose, onSaved, navigate }) {
   const isNew = !id || id === "new";
-  mount(root, el("div.record", el("div.record__body", spinner(isNew ? "Preparing the form" : "Loading the record"))));
+  mount(root, el("div.record", el("div.record__body", spinner(isNew ? t("record.preparing") : t("record.loading")))));
 
   let fields;
   let record = {};
@@ -165,16 +164,16 @@ export async function recordPanel(root, { entity, id, onClose, onSaved, navigate
      fields, which always carry it, and shown in the header. */
   let stateField = null;
   try {
-    fields = await api.get(`/bus/${entity.routeName}/fields/form`);
+    fields = labelled(await api.get(`/bus/${entity.routeName}/fields/form`));
     if (!isNew) record = await api.get(`/bus/${entity.routeName}/${id}`);
     try {
-      const grid = await api.get(`/bus/${entity.routeName}/fields/grid`);
+      const grid = labelled(await api.get(`/bus/${entity.routeName}/fields/grid`));
       stateField = grid.find((field) => field.is_state_field) ?? null;
     } catch {
       stateField = null;
     }
   } catch (error) {
-    mount(root, el("div.empty", el("h3", "Could not open this record"), el("p", error.message)));
+    mount(root, el("div.empty", el("h3", t("record.couldNotOpen")), el("p", error.message)));
     return;
   }
 
@@ -249,7 +248,7 @@ export async function recordPanel(root, { entity, id, onClose, onSaved, navigate
       node.classList.toggle("field--logic-locked", state.readOnly && !field.is_read_only);
       if (state.mandatory) required += 1;
     }
-    requiredLabel.textContent = required ? `${required} required` : "";
+    requiredLabel.textContent = required ? t("record.required", { count: required }) : "";
     requiredLabel.hidden = !required;
   };
   applyLogic();
@@ -273,7 +272,7 @@ export async function recordPanel(root, { entity, id, onClose, onSaved, navigate
      no sections has one ungrouped "General" list, as it always did. */
   const grouped = new Map();
   for (const [field, node] of controls) {
-    const name = field.group_name || "General";
+    const name = field.group_name || t("record.general");
     if (!grouped.has(name)) {
       grouped.set(name, {
         description: field.group_name ? field.group_description : null,
@@ -303,7 +302,7 @@ export async function recordPanel(root, { entity, id, onClose, onSaved, navigate
             payload,
             openedVersion == null ? {} : { "If-Match": `"${openedVersion}"` }
           );
-      toast(isNew ? `${entity.singularName} created` : "Saved", "success");
+      toast(isNew ? t("record.created", { entity: entity.displayName }) : t("common.saved"), "success");
       /* This row may be what some other entity's lookup is missing, and its
          label may be what an existing option now reads as. Neither is worth a
          reload to discover. */
@@ -334,16 +333,16 @@ export async function recordPanel(root, { entity, id, onClose, onSaved, navigate
 
   const currentActions = {
     onSave: submit,
-    saveLabel: isNew ? "Create" : "Save",
+    saveLabel: isNew ? t("common.create") : t("common.save"),
     onNew: () => navigate(`/entity/${entity.routeName}/new`),
-    newLabel: entity.singularName,
+    newLabel: entity.displayName,
   };
   setActions(currentActions);
 
   const saveButton = el(
     "button.btn.btn--primary",
     { type: "submit" },
-    isNew ? "Create" : "Save changes"
+    isNew ? t("common.create") : t("record.saveChanges")
   );
 
   const form = el(
@@ -356,9 +355,9 @@ export async function recordPanel(root, { entity, id, onClose, onSaved, navigate
     },
     el(
       "div.record__meta",
-      `${editable.length} field${editable.length === 1 ? "" : "s"}`,
+      t("record.fields", { count: editable.length }),
       requiredLabel,
-      el("button.btn.btn--primary.btn--small", { type: "submit" }, isNew ? "Create" : "Save")
+      el("button.btn.btn--primary.btn--small", { type: "submit" }, isNew ? t("common.create") : t("common.save"))
     ),
     violationBox,
     el(
@@ -368,7 +367,7 @@ export async function recordPanel(root, { entity, id, onClose, onSaved, navigate
           section.columns === 2 ? "div.group__fields.group__fields--2" : "div.group__fields",
           section.nodes
         );
-        const description = section.description || `${group} information fields`;
+        const description = section.description || t("record.groupFields", { group });
         /* A collapsed section is a <details>: closed until opened, and a
            browser's own control rather than one more thing to wire. */
         return section.collapsed
@@ -390,10 +389,10 @@ export async function recordPanel(root, { entity, id, onClose, onSaved, navigate
             {
               type: "button",
               onclick: async () => {
-                if (!confirm(`Delete this ${entity.singularName}?`)) return;
+                if (!confirm(t("record.confirmDelete", { entity: entity.displayName }))) return;
                 try {
                   await api.delete(`/bus/${entity.routeName}/${id}`);
-                  toast("Deleted", "success");
+                  toast(t("record.deleted"), "success");
                   await onSaved(null);
                   onClose();
                 } catch (error) {
@@ -401,9 +400,9 @@ export async function recordPanel(root, { entity, id, onClose, onSaved, navigate
                 }
               },
             },
-            "Delete"
+            t("common.delete")
           ),
-      el("button.btn", { type: "button", onclick: onClose }, "Cancel"),
+      el("button.btn", { type: "button", onclick: onClose }, t("common.cancel")),
       saveButton
     )
   );
@@ -432,7 +431,7 @@ export async function recordPanel(root, { entity, id, onClose, onSaved, navigate
   const notesSlot = el("div");
   if (!isNew) {
     void renderNotes(notesSlot, entity, id);
-    void renderAudit(auditSlot, entity, id);
+    void renderAudit(auditSlot, entity, id, [...fields, ...(stateField ? [stateField] : [])]);
   }
 
   form.touchedValues = () => {
@@ -450,16 +449,16 @@ export async function recordPanel(root, { entity, id, onClose, onSaved, navigate
       "div.record",
       el(
         "header.record__head",
-        el("h2.record__title", isNew ? `New ${entity.singularName}` : recordTitle(record, editable, entity)),
+        el("h2.record__title", isNew ? t("record.new", { entity: entity.displayName }) : recordTitle(record, editable, entity)),
         stateBadge(stateField, record, entity, isNew),
-        el("button.record__close", { title: "Close", "aria-label": "Close", onclick: onClose }, "✕")
+        el("button.record__close", { title: t("common.close"), "aria-label": t("common.close"), onclick: onClose }, "✕")
       ),
       form,
       detailSlot,
       notesSlot,
       auditSlot
     ),
-    isNew ? null : el("div.split", el("div"), el("aside.side", await sidePanels(entity, id, record, onSaved, form, () => recordPanel(root, { entity, id, onClose, onSaved, navigate }))))
+    isNew ? null : el("div.split", el("div"), el("aside.side", await sidePanels(entity, id, record, onSaved, form, () => recordPanel(root, { entity, id, onClose, onSaved, navigate }), stateField)))
   );
 }
 
@@ -482,16 +481,11 @@ async function renderNotes(slot, entity, id) {
   const listSlot = el("div.notes__list");
   const box = el("textarea.notes__input", {
     rows: 2,
-    placeholder: `Add a note about this ${entity.singularName}…`,
-    "aria-label": `Add a note about this ${entity.singularName}`,
+    placeholder: t("notes.add"),
+    "aria-label": t("notes.add"),
     maxlength: 4000,
   });
-  const addButton = el("button.btn.btn--primary.btn--small", { type: "button" }, "Add note");
-
-  const when = (value) => {
-    const at = new Date(value);
-    return Number.isNaN(at.getTime()) ? String(value ?? "") : at.toLocaleString();
-  };
+  const addButton = el("button.btn.btn--primary.btn--small", { type: "button" }, t("notes.addButton"));
 
   const paint = (entries) =>
     mount(
@@ -504,7 +498,7 @@ async function renderNotes(slot, entity, id) {
                 "li.note",
                 el(
                   "div.note__line",
-                  el("span.note__who", entry.userEmail || "unknown"),
+                  el("span.note__who", entry.userEmail || t("common.unknown")),
                   el("span.note__when", when(entry.at))
                 ),
                 /* textContent, not markup: a note is whatever somebody typed. */
@@ -512,7 +506,7 @@ async function renderNotes(slot, entity, id) {
               )
             )
           )
-        : el("p.notes__empty", "No notes yet.")
+        : el("p.notes__empty", t("notes.none"))
     );
 
   let entries;
@@ -532,9 +526,9 @@ async function renderNotes(slot, entity, id) {
       entries = [created, ...entries];
       box.value = "";
       paint(entries);
-      toast("Note added", "success");
+      toast(t("notes.added"), "success");
     } catch (error) {
-      toast(error.message || "Could not add the note", "error");
+      toast(error.message || t("notes.couldNotAdd"), "error");
     } finally {
       addButton.disabled = false;
     }
@@ -544,14 +538,19 @@ async function renderNotes(slot, entity, id) {
     slot,
     el(
       "section.notes",
-      el("div.notes__head", el("h3.notes__title", "Notes")),
+      el("div.notes__head", el("h3.notes__title", t("notes.title"))),
       el("div.notes__compose", box, addButton),
       listSlot
     )
   );
 }
 
-const AUDIT_LABEL = { CREATE: "Created", UPDATE: "Updated", DELETE: "Deleted" };
+const auditLabel = (action) =>
+  ({ CREATE: t("record.wasCreated"), UPDATE: t("record.wasUpdated"), DELETE: t("record.deleted") })[action] ??
+  action;
+
+/** A value in the history: as it was stored, but for one with a label. */
+const changedValue = (value, field) => valueLabel(field, value) ?? String(value ?? "—");
 
 /**
  * This record's history: who changed it, when, and which columns moved.
@@ -564,7 +563,8 @@ const AUDIT_LABEL = { CREATE: "Created", UPDATE: "Updated", DELETE: "Deleted" };
  * A role that may not read the entity is refused the trail with it, and the
  * section simply does not appear: its absence is the access rules working.
  */
-async function renderAudit(slot, entity, id) {
+async function renderAudit(slot, entity, id, fields) {
+  const byColumn = new Map(fields.map((field) => [field.column_name, field]));
   let entries;
   try {
     const answer = await api.get(`/audit/record/${entity.tableName}/${encodeURIComponent(id)}`);
@@ -574,19 +574,14 @@ async function renderAudit(slot, entity, id) {
   }
   if (!entries.length) return;
 
-  const when = (value) => {
-    const at = new Date(value);
-    return Number.isNaN(at.getTime()) ? String(value ?? "") : at.toLocaleString();
-  };
-
   mount(
     slot,
     el(
       "section.audit",
       el(
         "div.audit__head",
-        el("h3.audit__title", "History"),
-        el("span.audit__count", `${entries.length} change${entries.length === 1 ? "" : "s"}`)
+        el("h3.audit__title", t("record.history")),
+        el("span.audit__count", t("record.changes", { count: entries.length }))
       ),
       el(
         "ol.audit__list",
@@ -599,8 +594,8 @@ async function renderAudit(slot, entity, id) {
             { "data-action": entry.action, "data-failed": entry.success ? null : "true" },
             el(
               "div.audit__line",
-              el("span.audit__action", AUDIT_LABEL[entry.action] ?? entry.action),
-              el("span.audit__who", entry.userEmail || "unknown"),
+              el("span.audit__action", auditLabel(entry.action)),
+              el("span.audit__who", entry.userEmail || t("common.unknown")),
               el("span.audit__when", when(entry.at))
             ),
             /* Which columns moved, and to what. The old value is worth the room
@@ -611,20 +606,20 @@ async function renderAudit(slot, entity, id) {
                   changed.slice(0, 8).map((column) =>
                     el(
                       "li.audit__field",
-                      el("span.audit__col", column),
+                      el("span.audit__col", byColumn.get(column)?.name ?? column),
                       entry.before && entry.before[column] !== undefined
-                        ? el("span.audit__from", String(entry.before[column] ?? "—"))
+                        ? el("span.audit__from", changedValue(entry.before[column], byColumn.get(column)))
                         : null,
                       el("span.audit__arrow", "→"),
                       el(
                         "span.audit__to",
-                        String((entry.after && entry.after[column]) ?? "—")
+                        changedValue(entry.after?.[column], byColumn.get(column))
                       )
                     )
                   )
                 )
               : null,
-            entry.success ? null : el("p.audit__error", entry.error || "This attempt failed.")
+            entry.success ? null : el("p.audit__error", entry.error || t("record.attemptFailed"))
           );
         })
       )
@@ -649,7 +644,7 @@ async function renderDetails(slot, entity, id, navigate) {
     if (!child.parentLinkColumn) continue;
     try {
       const [fields, page] = await Promise.all([
-        api.get(`/bus/${child.routeName}/fields/grid`),
+        api.get(`/bus/${child.routeName}/fields/grid`).then(labelled),
         api.get(`/bus/${child.routeName}?${child.parentLinkColumn}=${encodeURIComponent(id)}&limit=100`),
       ]);
       const columns = fields.filter((field) => field.column_name !== child.parentLinkColumn);
@@ -665,7 +660,7 @@ async function renderDetails(slot, entity, id, navigate) {
           el(
             "div.detail__head",
             el("h3.detail__title", child.displayName),
-            el("span.detail__count", `${page.total} row${page.total === 1 ? "" : "s"}`)
+            el("span.detail__count", t("record.rows", { count: page.total }))
           ),
           page.data.length
             ? el(
@@ -693,7 +688,7 @@ async function renderDetails(slot, entity, id, navigate) {
                   )
                 )
               )
-            : el("p.detail__empty", `No ${child.displayName} on this ${entity.singularName} yet.`)
+            : el("p.detail__empty", t("record.noLines", { entities: child.pluralName }))
         )
       );
     } catch {
@@ -713,18 +708,26 @@ function pressNotice(notice) {
   return el(
     "div.side__notice",
     { role: "alert", "data-testid": "press-refused" },
-    el("strong", `${notice.label} did not go through`),
+    el("strong", t("moves.didNotGoThrough", { move: notice.label })),
     el(
       "p",
-      `${notice.saved ? "Your changes were saved. " : ""}` +
-        `${notice.workflow ? `Workflow "${notice.workflow}" failed: ` : ""}${notice.message}. ` +
-        "The status did not change. Fix it and press the button again."
+      [
+        notice.saved ? t("moves.changesSaved") : "",
+        notice.workflow
+          ? t("moves.workflowFailed", { workflow: notice.workflow, reason: notice.message })
+          : `${notice.message}.`.replace(/\.\.$/, "."),
+        t("moves.tryAgain"),
+      ]
+        .filter(Boolean)
+        .join(" ")
     )
   );
 }
 
-async function sidePanels(entity, id, record, onSaved, form, reload) {
+async function sidePanels(entity, id, record, onSaved, form, reload, stateField) {
   const panels = [];
+  const statusName = (status) =>
+    status == null || status === "" ? t("moves.unset") : (valueLabel(stateField, status) ?? String(status));
 
   try {
     const workflow = await api.get(`/workflows/entity/${entity.routeName}/${id}/transitions`);
@@ -734,7 +737,10 @@ async function sidePanels(entity, id, record, onSaved, form, reload) {
          move or several, each a button; Reopen apart, at a locked end. */
       let actions = [];
       try {
-        actions = await api.get(`/bus/${entity.routeName}/${id}/actions`);
+        actions = (await api.get(`/bus/${entity.routeName}/${id}/actions`)).map((action) => ({
+          ...action,
+          label: labelOf(action.i18n_key, action.label),
+        }));
       } catch {
         actions = [];
       }
@@ -752,7 +758,7 @@ async function sidePanels(entity, id, record, onSaved, form, reload) {
             { event: action.event || undefined, to: action.to, ...(data ? { data } : {}) },
             record.version == null ? {} : { "If-Match": `"${record.version}"` }
           );
-          toast(action.kind === "reopen" ? "Reopened — the record is a draft again." : `${action.label} — done.`, "success");
+          toast(action.kind === "reopen" ? t("moves.reopened") : t("moves.done", { move: action.label }), "success");
         } catch (error) {
           /* The refusal stays on the record, beside the buttons: the person has
              to act on it, and a toast is gone before they have read it. */
@@ -761,7 +767,7 @@ async function sidePanels(entity, id, record, onSaved, form, reload) {
             label: action.label,
             saved: details.phase === "workflow" && !!data,
             workflow: details.workflow || null,
-            message: details.workflow ? details.reason || error.message : error.message || "The move was refused.",
+            message: details.workflow ? details.reason || error.message : error.message || t("moves.refused"),
           });
         }
         /* The list beside it, and this panel: the record has moved (or was
@@ -791,29 +797,29 @@ async function sidePanels(entity, id, record, onSaved, form, reload) {
         el(
           "div.side__card",
           { "data-testid": "record-actions" },
-          el("h3.side__title", "Process"),
+          el("h3.side__title", t("moves.process")),
           el(
             "p.side__meta",
             { "data-testid": "record-lifecycle", "data-phase": workflow.phase ?? "" },
             workflow.locked
-              ? `Final — ${title(workflow.current ?? "")}. Locked; reopen it to change it.`
-              : `${workflow.workflow} — currently ${title(workflow.current ?? "unset")}`
+              ? t("moves.final", { status: statusName(workflow.current) })
+              : t("moves.current", { workflow: workflow.workflow, status: statusName(workflow.current) })
           ),
           pressNotices.has(noticeKey) ? pressNotice(pressNotices.get(noticeKey)) : null,
           moves.length || reopen
             ? el(
                 "div.side__actions",
-                moves.length > 1 ? el("p.side__meta", "Choose where this record goes next:") : null,
+                moves.length > 1 ? el("p.side__meta", t("moves.choose")) : null,
                 ...moves.map((move) => button(move, ".btn--primary")),
                 reopen ? button(reopen, "") : null
               )
             : el(
                 "p.side__empty",
                 workflow.locked
-                  ? "Only an administrator, or a role allowed to reopen it, can reopen this record."
+                  ? t("moves.onlyReopeners")
                   : workflow.transitions.length
-                    ? "Its next moves belong to another role."
-                    : "This is a final state."
+                    ? t("moves.anotherRole")
+                    : t("moves.finalState")
               )
         )
       );
@@ -825,13 +831,13 @@ async function sidePanels(entity, id, record, onSaved, form, reload) {
   panels.push(
     el(
       "div.side__card",
-      el("h3.side__title", "Record"),
+      el("h3.side__title", t("record.title")),
       el(
         "dl.side__list",
-        el("dt", "Created"), el("dd", displayValue(record.created_at)),
-        el("dt", "Updated"), el("dd", displayValue(record.updated_at)),
-        el("dt", "Version"), el("dd", displayValue(record.version)),
-        el("dt", "Id"), el("dd", String(record.id ?? "—").slice(0, 8))
+        el("dt", t("record.wasCreated")), el("dd", displayValue(record.created_at)),
+        el("dt", t("record.wasUpdated")), el("dd", displayValue(record.updated_at)),
+        el("dt", t("record.version")), el("dd", displayValue(record.version)),
+        el("dt", t("record.id")), el("dd", String(record.id ?? "—").slice(0, 8))
       )
     )
   );
@@ -859,8 +865,8 @@ async function control(field, record, entity, inputs, outputs) {
           el("label.field__label", { for: output.id }, field.name),
           el(
             `span.chip.chip--computed`,
-            { title: `${rollup ? "Rollup" : "Calculated"}: ${field.computed_expression ?? ""}` },
-            rollup ? "Σ Rollup" : "ƒx Calculated"
+            { title: `${rollup ? t("type.rollup") : t("type.calculated")}: ${field.computed_expression ?? ""}` },
+            rollup ? `Σ ${t("type.rollup")}` : `ƒx ${t("type.calculated")}`
           )
         ),
         output
@@ -873,16 +879,19 @@ async function control(field, record, entity, inputs, outputs) {
   let input;
 
   const values = attribute.enumValues?.length
-    ? attribute.enumValues.map((item) => ({ value: item, name: title(item) }))
+    ? attribute.enumValues.map((item) => ({ value: item, name: valueLabel(field, item) ?? item }))
     : field.sys_reference_id >= 1000
-      ? (await refList(field.sys_reference_id)).map((row) => ({ value: row.value, name: row.name }))
+      ? (await refList(field.sys_reference_id)).map((row) => ({
+          value: row.value,
+          name: labelOf(row.i18n_key, row.value),
+        }))
       : null;
 
   if (values) {
     input = el(
       "select.field__input",
       { id, name: field.column_name },
-      el("option", { value: "" }, field.is_mandatory ? `Select ${field.name}...` : "—"),
+      el("option", { value: "" }, field.is_mandatory ? t("record.select", { field: field.name }) : "—"),
       values.map((option) =>
         el("option", { value: option.value, selected: String(value ?? "") === option.value }, option.name)
       )
@@ -899,18 +908,18 @@ async function control(field, record, entity, inputs, outputs) {
       input = el(
         "select.field__input",
         { id, name: field.column_name, disabled: true },
-        el("option", { value: "" }, `No ${tableLabel(field.ref_table_name)} records yet`)
+        el("option", { value: "" }, t("record.nothingToChoose"))
       );
     } else {
       input = el(
         "select.field__input",
         { id, name: field.column_name },
-        el("option", { value: "" }, field.is_mandatory ? `Select ${field.name}...` : "—"),
+        el("option", { value: "" }, field.is_mandatory ? t("record.select", { field: field.name }) : "—"),
         /* A value the list does not contain — an older row, or one beyond the
            page — is kept as its own option, so opening a record and saving it
            cannot quietly drop the reference. */
         !known && current
-          ? [el("option", { value: current, selected: true }, `${current} (not in the list)`)]
+          ? [el("option", { value: current, selected: true }, t("record.notInList", { value: current }))]
           : [],
         options.map((option) =>
           el(
@@ -976,9 +985,9 @@ async function control(field, record, entity, inputs, outputs) {
           "button.field__help",
           {
             type: "button",
-            title: `Help for ${field.name}`,
-            "aria-label": `Help for ${field.name}`,
-            onclick: () => helpToast(`${field.name} — Help`, fieldHelpBody(field, attribute)),
+            title: t("help.for", { name: field.name }),
+            "aria-label": t("help.for", { name: field.name }),
+            onclick: () => helpToast(t("help.title", { name: field.name }), fieldHelpBody(field, attribute)),
           },
           "?"
         )
@@ -989,7 +998,7 @@ async function control(field, record, entity, inputs, outputs) {
 }
 
 function requiredMarker() {
-  return el("span.field__required", { title: "Required" }, "*");
+  return el("span.field__required", { title: t("common.required") }, "*");
 }
 
 /**
@@ -1006,17 +1015,20 @@ function requiredMarker() {
  * One `?`, one panel, both halves.
  */
 function fieldHelpBody(field, attribute) {
-  const facts = [`Column: ${field.column_name}`, `Type: ${attribute.type ?? "text"}`];
-  if (attribute.maxLength) facts.push(`Up to ${attribute.maxLength} characters`);
-  if (field.is_mandatory) facts.push("Required");
-  if (field.is_read_only) facts.push("Read-only");
+  const facts = [
+    t("facts.column", { column: field.column_name }),
+    t("facts.type", { type: attribute.type ?? "text" }),
+  ];
+  if (attribute.maxLength) facts.push(t("facts.maxLength", { limit: attribute.maxLength }));
+  if (field.is_mandatory) facts.push(t("common.required"));
+  if (field.is_read_only) facts.push(t("facts.readOnly"));
   /* The dictionary's logic, as written — what makes the field appear, lock or
      become required, which is otherwise invisible from the form. */
-  if (field.display_logic) facts.push(`Shown when ${field.display_logic}`);
-  if (field.read_only_logic) facts.push(`Read-only when ${field.read_only_logic}`);
-  if (field.mandatory_logic) facts.push(`Required when ${field.mandatory_logic}`);
-  if (attribute.enumValues?.length) facts.push(`One of: ${attribute.enumValues.join(", ")}`);
-  if (attribute.refTable) facts.push(`References ${attribute.refTable}`);
+  if (field.display_logic) facts.push(t("facts.shownWhen", { logic: field.display_logic }));
+  if (field.read_only_logic) facts.push(t("facts.readOnlyWhen", { logic: field.read_only_logic }));
+  if (field.mandatory_logic) facts.push(t("facts.requiredWhen", { logic: field.mandatory_logic }));
+  if (attribute.enumValues?.length) facts.push(t("facts.oneOf", { values: attribute.enumValues.map((item) => valueLabel(field, item) ?? item).join(", ") }));
+  if (attribute.refTable) facts.push(t("facts.references", { table: attribute.refTable }));
 
   return el(
     "div",
@@ -1071,33 +1083,33 @@ async function showConflict(box, { entity, id, fields, base, mine, onReload, onO
     })
     .filter(Boolean)
     .sort((a, b) => Number(b.clash) - Number(a.clash));
-  const shown = (value) => (value == null || value === "" ? "—" : displayValue(value));
-  const clashes = rows.filter((row) => row.clash).length;
+    const clashes = rows.filter((row) => row.clash).length;
 
   mount(
     box,
-    el("h4.violations__title", `This ${entity.singularName.toLowerCase()} was changed while you were editing`),
+    el("h4.violations__title", t("conflict.title")),
     el(
       "p",
-      `Someone else saved it first (it is now at version ${theirs.version ?? "?"}). ` +
-        (rows.length === 0
-          ? "None of the fields on this form differ."
-          : clashes
-            ? `${clashes} of the fields below were changed by both of you.`
-            : "They changed the fields below; you did not.")
+      t("conflict.savedFirst", { version: theirs.version ?? "?" }),
+      " ",
+      rows.length === 0
+        ? t("conflict.nothingDiffers")
+        : clashes
+          ? t("conflict.bothChangedCount", { count: clashes })
+          : t("conflict.theyChanged")
     ),
     rows.length
       ? el(
           "table.conflict",
-          el("thead", el("tr", el("th", "Field"), el("th", "Their saved value"), el("th", "Your value"))),
+          el("thead", el("tr", el("th", t("common.field")), el("th", t("conflict.theirs")), el("th", t("conflict.mine")))),
           el(
             "tbody",
             rows.map((row) =>
               el(
                 row.clash ? "tr.conflict__clash" : "tr",
-                el("td", row.field.name || row.field.column_name, row.clash ? el("small", " · both changed") : null),
-                el("td", shown(row.theirs)),
-                el("td", shown(row.mine))
+                el("td", row.field.name, row.clash ? el("small", ` · ${t("conflict.bothChanged")}`) : null),
+                el("td", displayValue(row.theirs, row.field)),
+                el("td", displayValue(row.mine, row.field))
               )
             )
           )
@@ -1105,11 +1117,11 @@ async function showConflict(box, { entity, id, fields, base, mine, onReload, onO
       : null,
     el(
       "div.conflict__actions",
-      el("button.btn", { type: "button", "data-action": "conflict-reload", onclick: () => onReload() }, "Reload their version"),
+      el("button.btn", { type: "button", "data-action": "conflict-reload", onclick: () => onReload() }, t("conflict.reload")),
       el(
         "button.btn.btn--primary",
         { type: "button", "data-action": "conflict-overwrite", onclick: () => onOverwrite(theirs) },
-        "Overwrite with mine"
+        t("conflict.overwrite")
       )
     )
   );
@@ -1120,7 +1132,7 @@ async function showConflict(box, { entity, id, fields, base, mine, onReload, onO
 function showProblem(box, error) {
   const items = error.violations?.length
     ? error.violations.map((violation) =>
-        el("li", el("strong", violation.ruleId || "Rule"), ` — ${violation.message}`)
+        el("li", el("strong", violation.ruleId || t("record.rule")), ` — ${violation.message}`)
       )
     : error.detail?.length
       ? error.detail.map((line) => el("li", typeof line === "string" ? line : line.message))
@@ -1128,7 +1140,7 @@ function showProblem(box, error) {
 
   mount(
     box,
-    el("h4.violations__title", error.status === 422 ? "A business rule refused this" : "This could not be saved"),
+    el("h4.violations__title", error.status === 422 ? t("record.ruleRefused") : t("record.couldNotSave")),
     el("ul.violations__list", items)
   );
   box.hidden = false;
@@ -1145,15 +1157,15 @@ function showProblem(box, error) {
 function stateBadge(field, record, entity, isNew) {
   if (!field) return null;
   const value = isNew ? null : record[field.column_name];
-  const label = value == null || value === "" ? null : title(value);
+  const label = value == null || value === "" ? null : displayValue(value, field);
   return el(
     "span.record__state",
     {
       "data-testid": "record-state",
-      title: `${field.name} — changed only by the application's workflows, never by hand`,
-      "aria-label": `${field.name}: ${label ?? "set when saved"}`,
+      title: t("record.stateHint", { field: field.name }),
+      "aria-label": `${field.name}: ${label ?? t("record.setWhenSaved")}`,
     },
-    label ?? "Set when saved"
+    label ?? t("record.setWhenSaved")
   );
 }
 
@@ -1163,10 +1175,5 @@ function recordTitle(record, fields, entity) {
   );
   return identifier && record[identifier.column_name]
     ? String(record[identifier.column_name])
-    : entity.singularName;
+    : entity.displayName;
 }
-
-const title = (value) =>
-  String(value)
-    .replace(/[_-]+/g, " ")
-    .replace(/\b\w/g, (character) => character.toUpperCase());

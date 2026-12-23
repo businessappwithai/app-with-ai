@@ -15,6 +15,8 @@ import { Router } from "../lib/router.js";
 import { ident } from "../lib/db.js";
 import { columnsOf, labelForTable } from "../lib/labels.js";
 import { badRequest, json, notFound, readJson } from "../lib/http.js";
+import { writeDefaultLabel } from "../lib/catalogue.js";
+import { say } from "../lib/say.js";
 import { parseLogic } from "../lib/field-logic.js";
 import { readableTables, requireAdmin, requireUser } from "../lib/guards.js";
 import { recordAudit } from "./audit.routes.js";
@@ -49,7 +51,7 @@ export function sysRoutes(model) {
 
   router.get("/tables/:id", async (_request, { db, params }) => {
     const row = await db.one("SELECT * FROM sys_table WHERE sys_table_id = $1", [params.id]);
-    if (!row) throw notFound("No such table");
+    if (!row) throw notFound(say("sys.noSuchTable"));
     return json(row);
   });
 
@@ -133,7 +135,7 @@ export function sysRoutes(model) {
        the directive exists to prevent. `tab_level` is where the model's answer
        survives, so the dashboard reads it rather than deciding again. */
     const all = await db.query(
-      `SELECT t.table_name, t.name, t.sys_category_id FROM sys_table t
+      `SELECT t.table_name, t.name, t.i18n_key, t.sys_category_id FROM sys_table t
         WHERE t.entity_type = 'bus'
           AND NOT EXISTS (
             SELECT 1 FROM sys_tab tab
@@ -202,9 +204,17 @@ export function sysRoutes(model) {
       const parsed = parseLogic(text);
       if (!parsed.ok) problems.push(`${key}: ${parsed.error}`);
     }
-    if (problems.length) throw badRequest("Validation failed", problems);
-    const updated = await db.update("sys_field", allowed, { sys_field_id: params.id });
-    if (!updated) throw notFound("No such field");
+    if (problems.length) throw badRequest(say("common.validationFailed"), problems);
+    if ("name" in allowed && !String(allowed.name ?? "").trim()) {
+      throw badRequest(say("sys.fieldNeedsName"));
+    }
+    /* A renamed field and its label are one change: the screens read the label. */
+    const updated = await db.transaction(async (tx) => {
+      const row = await tx.update("sys_field", allowed, { sys_field_id: params.id });
+      if (row && "name" in allowed) await writeDefaultLabel(tx, row);
+      return row;
+    });
+    if (!updated) throw notFound(say("sys.noSuchField"));
     return json(updated);
   });
 

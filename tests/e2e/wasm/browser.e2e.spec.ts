@@ -394,6 +394,82 @@ test.describe.serial("@browser generating and running the CRM", () => {
   });
 
   /**
+   * A label is a translation of what the dictionary says, never the dictionary's
+   * own name: written under Translations, shown after the language is chosen, and
+   * English again when English is.
+   */
+  test("the application is read in another language", async () => {
+    const frame = app(page);
+    let saved = 0;
+    const translate = async (key: string, text: string, plural?: string) => {
+      await frame.locator(".translations__search input").fill(key);
+      const row = frame.locator(".translations__table tbody tr", {
+        has: page.locator(`.translations__key:text-is("${key}")`),
+      });
+      await row.locator("textarea").fill(text);
+      if (plural) await row.locator("input").fill(plural);
+      await row.locator("button").click();
+      // Counted when the database has it. The reload below would cut off a save still running.
+      saved += 1;
+      await expect(frame.locator(".translations__filters")).toContainText(
+        new RegExp(`${saved} of \\d+ translated`)
+      );
+    };
+
+    await frame.locator(".masthead__name").click();
+    // One language, so nothing to choose between.
+    await expect(frame.locator(".langpick")).toHaveCount(0);
+    await frame.locator(".card__name", { hasText: "Translations" }).click();
+    await frame.getByRole("button", { name: "Add a language" }).click();
+    await frame.locator("#language-code").fill("fr");
+    await frame.getByRole("button", { name: "Add", exact: true }).click();
+    await translate("window.account", "Compte", "Comptes");
+    await translate("field.account.account.name", "Raison sociale");
+    await translate("enum.account_type.customer", "Client");
+    await translate("common.search", "Rechercher");
+    await translate("bus.fieldRequired", "{field} est obligatoire");
+    await shoot(page, "translations");
+
+    // Choosing one loads the application again, out of the database in the tab.
+    await frame.locator(".masthead__name").click();
+    await frame.locator(".langpick").selectOption("fr");
+    await expect(frame.locator(".actionbar .btn").first()).toContainText("Rechercher", {
+      timeout: 120_000,
+    });
+    // The address is the one it always was; only what it is called changed.
+    await frame.locator(".card__name", { hasText: "Compte" }).first().click();
+    await expect(frame.locator("thead")).toContainText("Raison sociale");
+    await frame.locator(".actionbar button").nth(1).click();
+    await expect(frame.locator('select[name="account_type"] option[value="customer"]')).toHaveText(
+      "Client"
+    );
+    await shoot(page, "in-french");
+
+    const refusal = await frame.locator("body").evaluate(async () => {
+      const response = await fetch("api/bus/account", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Accept-Language": "fr",
+          Authorization: `Bearer ${sessionStorage.getItem("appwithai.session")}`,
+        },
+        body: "{}",
+      });
+      return JSON.stringify(await response.json());
+    });
+    expect(refusal).toContain("Raison sociale est obligatoire");
+    // The browser reports the refusal this test asked for, and that one alone is taken out.
+    const asked = () => problems.findIndex((text) => /status of 400 .*bus\/account$/.test(text));
+    await expect.poll(asked).toBeGreaterThanOrEqual(0);
+    problems.splice(asked(), 1);
+
+    await frame.locator(".langpick").selectOption("en");
+    await expect(frame.locator(".actionbar .btn").first()).toContainText("Search", {
+      timeout: 120_000,
+    });
+  });
+
+  /**
    * The model's own `%%report` questions, answered in the tab.
    *
    * The directive was read by the checker and dropped by the generator, so

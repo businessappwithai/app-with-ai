@@ -15,6 +15,7 @@
  */
 
 import { forbidden, unauthorized } from "./http.js";
+import { say } from "./say.js";
 
 const normalize = (value) => String(value ?? "").trim().toLowerCase().replace(/[\s-]+/g, "_");
 
@@ -62,13 +63,13 @@ export function readableTables(user, model) {
 }
 
 export function requireUser(user) {
-  if (!user) throw unauthorized("Sign in to continue");
+  if (!user) throw unauthorized(say("auth.signIn"));
   return user;
 }
 
 export function requireAdmin(user) {
   requireUser(user);
-  if (!user.isAdmin) throw forbidden("Administrator role required");
+  if (!user.isAdmin) throw forbidden(say("auth.administratorOnly"));
   return user;
 }
 
@@ -89,7 +90,11 @@ export async function checkOperationAccess(db, user, tableName, operation) {
   if (!rows.length) return;
   if (!holdsRole(user, rows.map((row) => row.role_name))) {
     throw forbidden(
-      `Your roles do not permit ${operation} on ${tableName} (requires ${[...new Set(rows.map((r) => r.role_name))].join(" or ")})`
+      say("auth.notPermitted", {
+        operation,
+        table: tableName,
+        roles: [...new Set(rows.map((r) => r.role_name))].join(", "),
+      })
     );
   }
 }

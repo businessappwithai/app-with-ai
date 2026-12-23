@@ -23,6 +23,7 @@
  */
 
 import { el, mount } from "./dom.js";
+import { t } from "./translate.js";
 
 /** Per browser, not per account: the choice belongs to the screen being read. */
 const THEME_STORAGE_KEY = "appwithai.theme";
@@ -50,10 +51,10 @@ function requestedTheme() {
   return "system";
 }
 
-const THEMES = [
-  { value: "light", label: "Light", glyph: "\u2600" },
-  { value: "dark", label: "Dark", glyph: "\u263e" },
-  { value: "system", label: "System", glyph: "\u25d1" },
+const themes = () => [
+  { value: "light", label: t("theme.light"), glyph: "\u2600" },
+  { value: "dark", label: t("theme.dark"), glyph: "\u263e" },
+  { value: "system", label: t("theme.system"), glyph: "\u25d1" },
 ];
 
 export function storedTheme() {
@@ -98,15 +99,15 @@ export function applyTheme(theme) {
 }
 
 function themeChoices(active) {
-  return THEMES.map((option) =>
+  return themes().map((option) =>
     el(
       "button.themepick__option",
       {
         type: "button",
         class: option.value === active ? "is-active" : null,
         "aria-pressed": option.value === active ? "true" : "false",
-        title: `${option.label} theme`,
-        "aria-label": `${option.label} theme`,
+        title: option.label,
+        "aria-label": option.label,
         onclick: () => applyTheme(option.value),
       },
       option.glyph
@@ -123,7 +124,7 @@ function themeChoices(active) {
 export function themeControl() {
   return el(
     "div.themepick",
-    { role: "group", "aria-label": "Theme" },
+    { role: "group", "aria-label": t("theme.choose") },
     themeChoices(storedTheme())
   );
 }

@@ -1,6 +1,6 @@
 # Generated applications load their labels from i18n resource files
 
-Status: **phases 1 to 4 are implemented; only English is shipped.** Phase 5 (the browser application) is not. "What is there now" describes the application before the change.
+Status: **all five phases are implemented; only English is shipped.** "What is there now" describes the application before the change.
 
 ## What was built, where it differs from the plan
 
@@ -23,6 +23,11 @@ Status: **phases 1 to 4 are implemented; only English is shipped.** Phase 5 (the
 - **Admin → Translations** writes `i18n/<language>/`, and `source.json` there remembers the English each text was
   translated from, so one whose default has changed since is marked. A language that has translations cannot be removed.
 - **Only English ships.** Regenerating leaves every other language's files as they are.
+
+- **The browser application** (phase 5) keeps its default labels and every translation in two tables, `sys_language` and
+  `sys_i18n`; `model.json` carries the model's labels and the key of each dictionary row. The English words of its
+  screens and API are modules (`ui/words.en.js`, `server/words.en.js`), because no one edits them there. The language is
+  chosen per browser and sent with each request. Its reporting preview and its loading screen stay in English.
 
 Still English in another language: help and description text, a rule's message written in the model, document
 report designs, the rule and workflow editors, MCP tool descriptions (they are for the model), and what background work writes. The

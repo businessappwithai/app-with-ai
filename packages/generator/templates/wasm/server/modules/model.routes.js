@@ -56,6 +56,7 @@ export function modelRoutes(model, readAsset) {
         tableName: entity.tableName,
         route: entity.routeName,
         displayName: entity.displayName,
+        i18nKey: entity.i18nKey,
         /* A line item: no dashboard card, reached as a tab under its parent.
            The link column is the child's own key back, so the tab can ask for
            exactly the rows belonging to the record on screen. */
@@ -64,6 +65,7 @@ export function modelRoutes(model, readAsset) {
         attributes: entity.attributes.map((attribute) => ({
           name: attribute.columnName,
           label: attribute.displayName,
+          i18nKey: attribute.i18nKey,
           type: attribute.type,
           required: attribute.required,
           enumValues: attribute.enumValues,

@@ -23005,23 +23005,8 @@ var SYSTEM_FIELDS = [
 function valueLabel(value) {
   return value.split("_").map((part) => part.charAt(0).toUpperCase() + part.slice(1)).join(" ");
 }
-function modelCatalogue(model) {
-  const context = new DictionaryGenerator({
-    databaseType: "postgresql",
-    includeRbac: true,
-    randomizeFieldOrder: false
-  }).generateDictionaryContext(model.entities, model.relationships);
-  const windowNames = new Set(context.sysWindows.map((window) => window.name));
-  const columns = new Map(context.sysColumns.map((column) => [column._tempId, column.column_name]));
-  const rows = {
-    windows: [
-      ...context.sysWindows.map((window) => ({ id: window._tempId, name: window.name })),
-      ...ADMIN_WINDOWS.map(([name, route]) => ({
-        id: route,
-        name: windowNames.has(name) ? `${name} Management` : name,
-        route
-      }))
-    ],
+function sharedRows(model, context) {
+  return {
     tables: context.sysTables.map((table) => ({
       id: table._tempId,
       name: table.name,
@@ -23034,15 +23019,42 @@ function modelCatalogue(model) {
       tableId: tab._tableRef,
       level: tab.tab_level ?? 0
     })),
-    fields: [],
-    groups: [],
-    categories: (model.categories.length > 0 ? model.categories : [{ name: "General", code: "general" }]).map((category) => ({ id: category.code, name: category.name, code: category.code })),
     values: model.enums.flatMap((list) => list.values.map((value) => ({
       id: `${list.referenceId}.${value}`,
       name: list.labels?.[value] ?? valueLabel(value),
       list: list.name,
       value
     })))
+  };
+}
+function flowsOf(model, context) {
+  return lifecycleTable(model.entities.map((entity, index) => ({
+    name: entity.name,
+    tableName: context.sysTables[index]?.table_name ?? "",
+    attributes: entity.attributes
+  })), model.workflows);
+}
+function modelCatalogue(model) {
+  const context = new DictionaryGenerator({
+    databaseType: "postgresql",
+    includeRbac: true,
+    randomizeFieldOrder: false
+  }).generateDictionaryContext(model.entities, model.relationships);
+  const windowNames = new Set(context.sysWindows.map((window) => window.name));
+  const columns = new Map(context.sysColumns.map((column) => [column._tempId, column.column_name]));
+  const rows = {
+    ...sharedRows(model, context),
+    windows: [
+      ...context.sysWindows.map((window) => ({ id: window._tempId, name: window.name })),
+      ...ADMIN_WINDOWS.map(([name, route]) => ({
+        id: route,
+        name: windowNames.has(name) ? `${name} Management` : name,
+        route
+      }))
+    ],
+    fields: [],
+    groups: [],
+    categories: (model.categories.length > 0 ? model.categories : [{ name: "General", code: "general" }]).map((category) => ({ id: category.code, name: category.name, code: category.code }))
   };
   for (const tab of context.sysTabs) {
     const fields = context.sysFields.filter((field) => field._tabRef === tab._tempId);
@@ -23073,12 +23085,7 @@ function modelCatalogue(model) {
     }
   }
   assignKeys(rows);
-  const flows = lifecycleTable(model.entities.map((entity, index) => ({
-    name: entity.name,
-    tableName: context.sysTables[index]?.table_name ?? "",
-    attributes: entity.attributes
-  })), model.workflows);
-  return buildCatalogue(rows, flows);
+  return buildCatalogue(rows, flowsOf(model, context));
 }
 
 // packages/generator/src/reporting/pack.ts

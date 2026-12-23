@@ -14,6 +14,7 @@ import { badRequest, json, noContent, notFound, readJson } from "../lib/http.js"
 import { requireAdmin, requireUser } from "../lib/guards.js";
 import { evaluateRules, interpretCondition } from "../lib/rules.js";
 import { resolveEntity } from "./bus.routes.js";
+import { say } from "../lib/say.js";
 
 export function rulesRoutes(model) {
   const router = new Router();
@@ -49,7 +50,7 @@ export function rulesRoutes(model) {
     const row = await db.one("SELECT * FROM sys_rule_definitions WHERE sys_rule_definition_id = $1", [
       params.id,
     ]);
-    if (!row) throw notFound("No such rule");
+    if (!row) throw notFound(say("rules.noSuchRule"));
     return json(withReading(model)(row));
   });
 
@@ -71,7 +72,7 @@ export function rulesRoutes(model) {
     const values = {};
     if (body.name !== undefined) {
       const name = String(body.name).trim();
-      if (!name) throw badRequest("A rule needs a `name`");
+      if (!name) throw badRequest(say("rules.needsName"));
       values.name = name;
     }
     if (body.description !== undefined) values.description = body.description || null;
@@ -81,18 +82,18 @@ export function rulesRoutes(model) {
     }
     if (body.event !== undefined) {
       const event = String(body.event).trim();
-      if (!EVENTS.has(event)) throw badRequest(`\`event\` must be one of ${[...EVENTS].join(", ")}`);
+      if (!EVENTS.has(event)) throw badRequest(say("common.oneOf", { field: "event", values: [...EVENTS].join(", ") }));
       values.event = event;
     }
     if (body.operation !== undefined) {
       const operation = String(body.operation).trim().toUpperCase();
       if (!OPERATIONS.has(operation))
-        throw badRequest(`\`operation\` must be one of ${[...OPERATIONS].join(", ")}`);
+        throw badRequest(say("common.oneOf", { field: "operation", values: [...OPERATIONS].join(", ") }));
       values.operation = operation;
     }
     if (body.priority !== undefined) {
       const priority = Number(body.priority);
-      if (!Number.isInteger(priority)) throw badRequest("`priority` must be a whole number");
+      if (!Number.isInteger(priority)) throw badRequest(say("common.wholeNumber", { field: "priority" }));
       values.priority = priority;
     }
     if (body.is_active !== undefined) values.is_active = !!body.is_active;
@@ -102,15 +103,15 @@ export function rulesRoutes(model) {
       try {
         const graph = JSON.parse(content);
         if (!graph || typeof graph !== "object" || !Array.isArray(graph.nodes)) {
-          throw new Error("a JDM graph needs a `nodes` array");
+          throw badRequest(say("rules.graphNeedsNodes"));
         }
       } catch (error) {
-        throw badRequest(`\`jdm_content\` is not a usable JDM graph: ${error.message}`);
+        throw badRequest(say("rules.badGraph", { reason: error.said ?? error.message }));
       }
       values.jdm_content = content;
     }
     if (!values.jdm_content && !existing.jdm_content) {
-      throw badRequest("A rule needs `jdm_content` — the JDM graph that decides");
+      throw badRequest(say("rules.needsGraph"));
     }
     return values;
   }
@@ -118,9 +119,9 @@ export function rulesRoutes(model) {
   router.post("/", async (request, { db }) => {
     const body = await readJson(request);
     const entityName = body.entity_name || body.entity;
-    if (!entityName) throw badRequest("A rule needs an `entity_name`");
+    if (!entityName) throw badRequest(say("rules.needsEntity"));
     const entity = resolveEntity(model, entityName);
-    if (!entity) throw notFound(`No entity "${entityName}" in this model`);
+    if (!entity) throw notFound(say("model.noSuchEntity", { name: entityName }));
 
     const values = {
       event: "beforeCreate",
@@ -138,18 +139,18 @@ export function rulesRoutes(model) {
       "SELECT * FROM sys_rule_definitions WHERE sys_rule_definition_id = $1",
       [params.id]
     );
-    if (!existing) throw notFound("No such rule");
+    if (!existing) throw notFound(say("rules.noSuchRule"));
 
     const body = await readJson(request);
     const entityName = body.entity_name || body.entity;
     let entity = null;
     if (entityName) {
       entity = resolveEntity(model, entityName);
-      if (!entity) throw notFound(`No entity "${entityName}" in this model`);
+      if (!entity) throw notFound(say("model.noSuchEntity", { name: entityName }));
     }
 
     const values = ruleFields(body, entity, existing);
-    if (Object.keys(values).length === 0) throw badRequest("Nothing to change");
+    if (Object.keys(values).length === 0) throw badRequest(say("common.nothingToChange"));
     values.updated_at = new Date().toISOString();
 
     const row = await db.update("sys_rule_definitions", values, {
@@ -163,7 +164,7 @@ export function rulesRoutes(model) {
       "SELECT sys_rule_definition_id FROM sys_rule_definitions WHERE sys_rule_definition_id = $1",
       [params.id]
     );
-    if (!existing) throw notFound("No such rule");
+    if (!existing) throw notFound(say("rules.noSuchRule"));
     await db.remove("sys_rule_definitions", { sys_rule_definition_id: params.id });
     return noContent();
   });
@@ -171,9 +172,9 @@ export function rulesRoutes(model) {
   router.post("/evaluate", async (request, { db }) => {
     const body = await readJson(request);
     const entityName = body.entity || body.entityName;
-    if (!entityName) throw badRequest("evaluate needs an `entity`");
+    if (!entityName) throw badRequest(say("rules.evaluateNeedsEntity"));
     const entity = resolveEntity(model, entityName);
-    if (!entity) throw notFound(`No entity "${entityName}" in this model`);
+    if (!entity) throw notFound(say("model.noSuchEntity", { name: entityName }));
 
     const operation = String(body.operation || "ALL").toUpperCase();
     const rules = await db.query(

@@ -31,6 +31,7 @@ import {
   ReferenceType,
   referenceFromColumnName,
 } from "@appwithai/core/types";
+import { browserCatalogue } from "../../i18n/model-catalogue";
 import { tableNameFor } from "../../naming/tables";
 import { lifecycleTable } from "../tanstack-start-nestjs/lifecycle-module";
 import type { ParsedModel } from "../../pipeline/generate-application";
@@ -373,6 +374,28 @@ export function buildModelBundle(
      now. Built once for the whole model rather than per attribute. */
   const declared = declaredEntityNames(parsed.entities);
 
+  /* What every window, tab, field, section, category and list value is called,
+     under the key its row carries. The rows are the source and this is written
+     from them; `migrate.js` puts the keys on the rows and the labels in
+     `sys_i18n`, where the screens read them. */
+  const { labels, keys } = browserCatalogue(parsed, dictionary);
+  const tableKeys = new Map(
+    dictionary.sysTables.map((table) => [table.table_name, keys.get(table._tempId)])
+  );
+  const fieldKeys = new Map(
+    dictionary.sysFields.map((field) => [field._columnRef, keys.get(field._tempId)])
+  );
+  const columnIds = new Map(
+    dictionary.sysColumns.map((column) => [
+      `${column._tableRef}.${column.column_name}`,
+      column._tempId,
+    ])
+  );
+  const keyOfColumn = (tableName: string, columnName: string) => {
+    const table = dictionary.sysTables.find((item) => item.table_name === tableName);
+    return fieldKeys.get(columnIds.get(`${table?._tempId}.${columnName}`) ?? "");
+  };
+
   const entities = parsed.entities.map((entity) => {
     const table = tableNameFor(entity);
     return {
@@ -380,6 +403,7 @@ export function buildModelBundle(
       tableName: table,
       routeName: kebab(entity.name),
       displayName: title(entity.name),
+      i18nKey: tableKeys.get(table),
       description: entity.description,
       primaryKey: entity.primaryKey,
       category: categoryOf.get(entity.name) ?? "General",
@@ -395,6 +419,7 @@ export function buildModelBundle(
         name: attribute.name,
         columnName: snake(attribute.name),
         displayName: attributeDisplayName(attribute, entity.primaryKey, declared),
+        i18nKey: keyOfColumn(table, snake(attribute.name)),
         type: attribute.type,
         sqlType: sqlType(attribute),
         required: !!attribute.required,
@@ -458,8 +483,10 @@ export function buildModelBundle(
     },
     entities,
     relationships: parsed.relationships,
+    i18n: { labels },
     categories: parsed.categories.map((category, index) => ({
       name: category.name,
+      i18nKey: keys.get(`category.${category.name}`),
       description: category.description,
       seqNo: (index + 1) * 10,
       entities: category.entities,
@@ -469,6 +496,9 @@ export function buildModelBundle(
       referenceId: declared.referenceId,
       values: declared.values,
       ...(declared.labels ? { labels: declared.labels } : {}),
+      i18nKeys: Object.fromEntries(
+        declared.values.map((value) => [value, keys.get(`${declared.referenceId}.${value}`)])
+      ),
     })),
     rules: parsed.rules,
     hooks: parsed.hooks,
@@ -531,6 +561,7 @@ export function buildModelBundle(
       })),
       windows: dictionary.sysWindows.map((window) => ({
         name: window.name,
+        i18nKey: keys.get(window._tempId),
         description: window.description,
         windowType: "maintain",
       })),
@@ -546,6 +577,7 @@ export function buildModelBundle(
         return {
           tableName: table.table_name,
           name: table.name,
+          i18nKey: keys.get(table._tempId),
           description: table.description,
           entityType: "bus",
           accessLevel: table.access_level, // 'S' | 'C' | 'O' | 'CO' | 'A'
@@ -559,6 +591,7 @@ export function buildModelBundle(
           dictionary.sysWindows.find((window) => window._tempId === tab._windowRef)?.name ??
           tab.name,
         name: tab.name,
+        i18nKey: keys.get(tab._tempId),
         description: tab.description,
         seqNo: tab.seq_no,
         isSingleRow: false,
@@ -616,6 +649,7 @@ export function buildModelBundle(
               dictionary.sysTabs.find((tab) => tab._tempId === group._tabRef)?._tableRef ?? ""
             ) ?? "",
           name: group.name,
+          i18nKey: keys.get(group._tempId),
           description: group.description,
           columns: group.columns ?? 2,
           collapsed: group.is_collapsed_by_default,
@@ -631,6 +665,7 @@ export function buildModelBundle(
           tableName,
           columnName: reference?.column ?? "",
           name: field.name,
+          i18nKey: keys.get(field._tempId),
           description: field.description,
           isDisplayed: field.is_displayed,
           // The audit columns are real and queryable but nobody reads a grid to

@@ -6,7 +6,7 @@
  * generated application compares them.
  */
 
-import { DictionaryGenerator } from "../generators/dictionary.generator";
+import { type DictionaryContext, DictionaryGenerator } from "../generators/dictionary.generator";
 import { lifecycleTable } from "../generators/tanstack-start-nestjs/lifecycle-module";
 import type { ParsedModel } from "../pipeline/parse-model";
 import {
@@ -46,24 +46,9 @@ function valueLabel(value: string): string {
     .join(" ");
 }
 
-export function modelCatalogue(model: ParsedModel): LabelCatalogue {
-  const context = new DictionaryGenerator({
-    databaseType: "postgresql",
-    includeRbac: true,
-    randomizeFieldOrder: false,
-  }).generateDictionaryContext(model.entities, model.relationships);
-
-  const windowNames = new Set(context.sysWindows.map((window) => window.name));
-  const columns = new Map(context.sysColumns.map((column) => [column._tempId, column.column_name]));
-  const rows: DictionaryRows = {
-    windows: [
-      ...context.sysWindows.map((window) => ({ id: window._tempId, name: window.name })),
-      ...ADMIN_WINDOWS.map(([name, route]) => ({
-        id: route,
-        name: windowNames.has(name) ? `${name} Management` : name,
-        route,
-      })),
-    ],
+/** What both stacks seed alike: the tables, the tabs and the values of every list. */
+function sharedRows(model: ParsedModel, context: DictionaryContext) {
+  return {
     tables: context.sysTables.map((table) => ({
       id: table._tempId,
       name: table.name,
@@ -76,12 +61,6 @@ export function modelCatalogue(model: ParsedModel): LabelCatalogue {
       tableId: tab._tableRef,
       level: tab.tab_level ?? 0,
     })),
-    fields: [],
-    groups: [],
-    categories: (model.categories.length > 0
-      ? model.categories
-      : [{ name: "General", code: "general" }]
-    ).map((category) => ({ id: category.code, name: category.name, code: category.code })),
     values: model.enums.flatMap((list) =>
       list.values.map((value) => ({
         id: `${list.referenceId}.${value}`,
@@ -90,6 +69,83 @@ export function modelCatalogue(model: ParsedModel): LabelCatalogue {
         value,
       }))
     ),
+  };
+}
+
+function flowsOf(model: ParsedModel, context: DictionaryContext): Record<string, LifecycleStates> {
+  return lifecycleTable(
+    model.entities.map((entity, index) => ({
+      name: entity.name,
+      tableName: context.sysTables[index]?.table_name ?? "",
+      attributes: entity.attributes,
+    })),
+    model.workflows
+  );
+}
+
+/**
+ * The browser application's labels, and the key of each of its rows by the id
+ * the dictionary context gave it. That application seeds the context as it is:
+ * no administrative windows, no sections the model did not declare, and every
+ * column under the name the model gives it.
+ */
+export function browserCatalogue(
+  model: ParsedModel,
+  context: DictionaryContext
+): { labels: LabelCatalogue; keys: Map<string, string> } {
+  const columns = new Map(context.sysColumns.map((column) => [column._tempId, column.column_name]));
+  const rows: DictionaryRows = {
+    ...sharedRows(model, context),
+    windows: context.sysWindows.map((window) => ({ id: window._tempId, name: window.name })),
+    fields: context.sysFields.map((field) => ({
+      id: field._tempId,
+      name: field.name,
+      tabId: field._tabRef,
+      columnName: columns.get(field._columnRef) ?? "",
+    })),
+    groups: context.sysFieldGroups
+      .filter((group) => group._tabRef)
+      .map((group) => ({ id: group._tempId, name: group.name, tabId: group._tabRef as string })),
+    categories: model.categories.map((category) => ({
+      id: `category.${category.name}`,
+      name: category.name,
+      code: category.code,
+    })),
+  };
+  assignKeys(rows);
+  const keys = new Map(
+    Object.values(rows)
+      .flat()
+      .map((row) => [row.id, row.key ?? ""])
+  );
+  return { labels: buildCatalogue(rows, flowsOf(model, context)), keys };
+}
+
+export function modelCatalogue(model: ParsedModel): LabelCatalogue {
+  const context = new DictionaryGenerator({
+    databaseType: "postgresql",
+    includeRbac: true,
+    randomizeFieldOrder: false,
+  }).generateDictionaryContext(model.entities, model.relationships);
+
+  const windowNames = new Set(context.sysWindows.map((window) => window.name));
+  const columns = new Map(context.sysColumns.map((column) => [column._tempId, column.column_name]));
+  const rows: DictionaryRows = {
+    ...sharedRows(model, context),
+    windows: [
+      ...context.sysWindows.map((window) => ({ id: window._tempId, name: window.name })),
+      ...ADMIN_WINDOWS.map(([name, route]) => ({
+        id: route,
+        name: windowNames.has(name) ? `${name} Management` : name,
+        route,
+      })),
+    ],
+    fields: [],
+    groups: [],
+    categories: (model.categories.length > 0
+      ? model.categories
+      : [{ name: "General", code: "general" }]
+    ).map((category) => ({ id: category.code, name: category.name, code: category.code })),
   };
 
   for (const tab of context.sysTabs) {
@@ -122,13 +178,5 @@ export function modelCatalogue(model: ParsedModel): LabelCatalogue {
   }
 
   assignKeys(rows);
-  const flows = lifecycleTable(
-    model.entities.map((entity, index) => ({
-      name: entity.name,
-      tableName: context.sysTables[index]?.table_name ?? "",
-      attributes: entity.attributes,
-    })),
-    model.workflows
-  );
-  return buildCatalogue(rows, flows as Record<string, LifecycleStates>);
+  return buildCatalogue(rows, flowsOf(model, context));
 }

@@ -20,9 +20,10 @@ import { isLocked, lifecycleOf, phaseOf } from "../lib/lifecycle.js";
 import { Router } from "../lib/router.js";
 import { badRequest, json, noContent, notFound, readJson } from "../lib/http.js";
 import { requireAdmin, requireUser } from "../lib/guards.js";
-import { resolveEntity } from "./bus.routes.js";
+import { nameOf, resolveEntity } from "./bus.routes.js";
 import { ident } from "../lib/db.js";
 import { stateFieldFor } from "../lib/workflows.js";
+import { say } from "../lib/say.js";
 
 export function workflowRoutes(model) {
   const router = new Router();
@@ -44,7 +45,7 @@ export function workflowRoutes(model) {
       "SELECT * FROM sys_workflow_definitions WHERE sys_workflow_definition_id = $1",
       [params.id]
     );
-    if (!row) throw notFound("No such workflow");
+    if (!row) throw notFound(say("workflows.noSuchWorkflow"));
     return json(row);
   });
 
@@ -66,13 +67,13 @@ export function workflowRoutes(model) {
     const values = {};
     if (body.name !== undefined) {
       const name = String(body.name).trim();
-      if (!name) throw badRequest("A workflow needs a `name`");
+      if (!name) throw badRequest(say("workflows.needsName"));
       values.name = name;
     }
     if (entity) values.entity_name = entity.name;
     if (body.kind !== undefined) {
       const kind = String(body.kind).trim();
-      if (!KINDS.has(kind)) throw badRequest(`\`kind\` must be one of ${[...KINDS].join(", ")}`);
+      if (!KINDS.has(kind)) throw badRequest(say("common.oneOf", { field: "kind", values: [...KINDS].join(", ") }));
       values.kind = kind;
     }
     if (body.is_active !== undefined) values.is_active = !!body.is_active;
@@ -81,19 +82,17 @@ export function workflowRoutes(model) {
       const definition =
         typeof body.definition === "string" ? safeParse(body.definition) : body.definition;
       if (!definition || typeof definition !== "object") {
-        throw badRequest("`definition` must be an object describing the workflow");
+        throw badRequest(say("workflows.definitionNotObject"));
       }
       const kind = values.kind ?? existing.kind ?? "state";
       if (kind === "state") {
         const transitions = definition.transitions;
         if (!Array.isArray(transitions) || transitions.length === 0) {
-          throw badRequest("A `state` workflow needs at least one transition");
+          throw badRequest(say("workflows.needsTransition"));
         }
         for (const [index, transition] of transitions.entries()) {
           if (!transition || !String(transition.from ?? "").trim() || !String(transition.to ?? "").trim()) {
-            throw badRequest(
-              `transitions[${index}] needs both a \`from\` and a \`to\` — a half-drawn edge is not a move`
-            );
+            throw badRequest(say("workflows.halfDrawn", { index }));
           }
         }
       }
@@ -101,7 +100,7 @@ export function workflowRoutes(model) {
     }
 
     if (!values.definition && !existing.definition) {
-      throw badRequest("A workflow needs a `definition`");
+      throw badRequest(say("workflows.needsDefinition"));
     }
     return values;
   }
@@ -109,9 +108,9 @@ export function workflowRoutes(model) {
   router.post("/definitions", async (request, { db }) => {
     const body = await readJson(request);
     const entityName = body.entity_name || body.entity;
-    if (!entityName) throw badRequest("A workflow needs an `entity_name`");
+    if (!entityName) throw badRequest(say("workflows.needsEntity"));
     const entity = resolveEntity(model, entityName);
-    if (!entity) throw notFound(`No entity "${entityName}" in this model`);
+    if (!entity) throw notFound(say("model.noSuchEntity", { name: entityName }));
 
     const values = { kind: "state", is_active: true, ...workflowFields(body, entity) };
     const row = await db.insert("sys_workflow_definitions", values);
@@ -123,18 +122,18 @@ export function workflowRoutes(model) {
       "SELECT * FROM sys_workflow_definitions WHERE sys_workflow_definition_id = $1",
       [params.id]
     );
-    if (!existing) throw notFound("No such workflow");
+    if (!existing) throw notFound(say("workflows.noSuchWorkflow"));
 
     const body = await readJson(request);
     const entityName = body.entity_name || body.entity;
     let entity = null;
     if (entityName) {
       entity = resolveEntity(model, entityName);
-      if (!entity) throw notFound(`No entity "${entityName}" in this model`);
+      if (!entity) throw notFound(say("model.noSuchEntity", { name: entityName }));
     }
 
     const values = workflowFields(body, entity, existing);
-    if (Object.keys(values).length === 0) throw badRequest("Nothing to change");
+    if (Object.keys(values).length === 0) throw badRequest(say("common.nothingToChange"));
     values.updated_at = new Date().toISOString();
 
     const row = await db.update("sys_workflow_definitions", values, {
@@ -153,7 +152,7 @@ export function workflowRoutes(model) {
       "SELECT sys_workflow_definition_id FROM sys_workflow_definitions WHERE sys_workflow_definition_id = $1",
       [params.id]
     );
-    if (!existing) throw notFound("No such workflow");
+    if (!existing) throw notFound(say("workflows.noSuchWorkflow"));
     await db.remove("sys_workflow_definitions", { sys_workflow_definition_id: params.id });
     return noContent();
   });
@@ -174,7 +173,7 @@ export function workflowRoutes(model) {
 
   router.get("/entity/:entityName", async (_request, { db, params }) => {
     const entity = resolveEntity(model, params.entityName);
-    if (!entity) throw notFound(`No entity "${params.entityName}"`);
+    if (!entity) throw notFound(say("model.noSuchEntity", { name: params.entityName }));
     const definitions = await db.select("sys_workflow_definitions", {
       where: { entity_name: entity.name },
       orderBy: "name",
@@ -193,7 +192,7 @@ export function workflowRoutes(model) {
    */
   router.get("/entity/:entityName/:id/transitions", async (_request, { db, params }) => {
     const entity = resolveEntity(model, params.entityName);
-    if (!entity) throw notFound(`No entity "${params.entityName}"`);
+    if (!entity) throw notFound(say("model.noSuchEntity", { name: params.entityName }));
 
     const state = await stateFieldFor(db, model, entity);
     if (!state) return json({ workflow: null, column: null, current: null, transitions: [], systemManaged: true });
@@ -202,7 +201,7 @@ export function workflowRoutes(model) {
       `SELECT * FROM ${ident(entity.tableName)} WHERE id = $1 AND deleted_at IS NULL`,
       [params.id]
     );
-    if (!record) throw notFound(`No ${entity.name} with id ${params.id}`);
+    if (!record) throw notFound(say("bus.noSuchRecord", { entity: nameOf(entity), id: params.id }));
 
     const current = record[state.field] ?? null;
     const transitions = (state.machine.transitions || []).filter(
