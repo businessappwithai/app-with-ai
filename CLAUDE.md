@@ -826,8 +826,15 @@ adds `release/<name>-<os>-<arch>.zip`. The zip a **browser** makes cannot hold i
 
 - **`--share` is the zip to give to anyone**, and what the website offers. `--zip` keeps the project's own `.env`; `--share`
   leaves its secrets out and names them in `bin/first-start`, from which `start.sh` makes them once. A new secret goes in
-  `withoutSecrets` too. `.github/workflows/ready-to-run-zips.yml` (run by hand after a change people should have) makes one
-  per published model, starts each as its README says with no Bun or Node, and replaces the files of the `ready-to-run` release.
+  `withoutSecrets` too.
+- **`--for linux-x64,macos-arm64,macos-x64,windows-x64` makes one for each from any machine**: Bun compiles for all of
+  them, and only zen-engine is native, so `bun install --os '*' --cpu '*'` fetches every kind. **Windows has no bash**:
+  `windows.ts`, run by `start.cmd` and `stop.cmd` with the Bun inside `bin/app.exe`, does what `start.sh` and `stop.sh` do
+  in a release. Change one and change the other. Neither Apple nor Microsoft has signed any of them; each README says how
+  to allow it.
+- `.github/workflows/ready-to-run-zips.yml` (run by hand after a change people should have) makes all four per published
+  model, starts each on its own kind of machine as its README says with no Bun or Node (`scripts/release/check-zip.sh`),
+  and replaces the files of the `ready-to-run` release. Given a `models` input it tries those and publishes nothing.
 - **`bin/app` is also a Bun**: with `BUN_BE_BUN=1` a compiled file behaves as Bun 1.5.0 itself. A release has
   `bin/bun`, a two-line script that says so, and `start.sh` puts it on `PATH`, so the same launchers
   (`run-reporting.ts`, `run-chat.ts`, `run-mobile.ts`) run there. Each **deletes the variable first**; left set,
