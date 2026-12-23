@@ -4,7 +4,7 @@
 # sets a published password.
 #
 # On Linux it is the README's own Docker command. The Mac and Windows runners have no Docker, so there
-# it is conda-forge's PostgreSQL 16 with pgvector, unpacked into a temporary folder.
+# it is conda-forge's pgvector and the PostgreSQL it was built for, unpacked into a temporary folder.
 set -euo pipefail
 
 export PGPASSWORD=change-me
@@ -23,7 +23,7 @@ else
   (cd "$work" && curl -fsSL "https://conda.anaconda.org/conda-forge/$platform/micromamba-2.10.0-1.tar.bz2" -o mamba.tar.bz2 &&
     tar -xjf mamba.tar.bz2 "$mamba")
   MAMBA_ROOT_PREFIX="$work/root" "$work/$mamba" create -y -q -p "$work/env" -c conda-forge --override-channels \
-    postgresql=16 pgvector=0.8.6
+    postgresql pgvector=0.8.6
   echo change-me > "$work/password"
   # Windows finds a program's libraries on the PATH.
   [ "$platform" != win-64 ] || export PATH="$(cygpath -u "$work")/env/$programs:$(cygpath -u "$work")/env:$PATH"
