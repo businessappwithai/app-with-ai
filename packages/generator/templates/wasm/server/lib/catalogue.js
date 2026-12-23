@@ -17,6 +17,9 @@ export const DEFAULT_LOCALE = "en";
 /** A field, a file of texts: what a translation may be as long as. */
 const LONGEST = 4000;
 
+/** The screen sends a longer sheet in parts. */
+const MOST_AT_ONCE = 1000;
+
 const SOURCES = { ui: screens, api: english };
 
 /** The dictionary tables whose rows have a label, and what each is found by. */
@@ -285,41 +288,92 @@ export async function translations(db, asked) {
   return { locale, entries };
 }
 
-/** Write one text of one language, or take it away. */
-export async function translate(db, asked, write) {
-  const { file, key, text = null, plural = null } = write ?? {};
+/** What came in, or a refusal of something that is not a translation at all. */
+function writeOf(body) {
+  const { file, key, text = null, plural = null, source = null } = body ?? {};
   const words = (value) => value === null || typeof value === "string";
-  if (!["dictionary", "ui", "api"].includes(file) || typeof key !== "string" || !words(text) || !words(plural)) {
+  if (!["dictionary", "ui", "api"].includes(file) || typeof key !== "string" || ![text, plural, source].every(words)) {
     throw badRequest(say("i18n.badWrite"));
   }
+  return { file, key, text: text?.trim() ?? "", plural: plural?.trim() ?? "", source: source?.trim() ?? "" };
+}
+
+/** Why a translation cannot be used, or null. */
+function refusalOf(entry, { text, plural }) {
+  if (Math.max(text.length, entry.sourcePlural ? plural.length : 0) > LONGEST) {
+    return say("i18n.tooLong", { limit: LONGEST });
+  }
+  if (entry.file === "dictionary") return null;
+  // A name in braces the application does not fill in would be shown as it is typed.
+  const known = placeholders(entry.source);
+  const unknown = placeholders(text).filter((name) => !known.includes(name));
+  if (!unknown.length) return null;
+  return say("i18n.unknownPlaceholder", { names: unknown.map((name) => `{${name}}`).join(", ") });
+}
+
+/** Write one text of one language, or take it away. */
+export async function translate(db, asked, body) {
+  const write = writeOf(body);
+  const { file, key, text } = write;
   const locale = await another(db, asked);
   const entry = (await needed(db, locale)).get(`${file}:${key}`);
   if (!entry) throw notFound(say("i18n.noSuchEntry", { key }));
-
-  const own = text?.trim() ?? "";
-  const ownPlural = own && entry.sourcePlural ? (plural?.trim() ?? "") : "";
-  if (Math.max(own.length, ownPlural.length) > LONGEST) {
-    throw badRequest(say("i18n.tooLong", { limit: LONGEST }));
-  }
-  // A name in braces the application does not fill in would be shown as it is typed.
-  const known = placeholders(entry.source);
-  const unknown = file === "dictionary" ? [] : placeholders(own).filter((name) => !known.includes(name));
-  if (unknown.length) {
-    throw badRequest(say("i18n.unknownPlaceholder", { names: unknown.map((name) => `{${name}}`).join(", ") }));
-  }
-
-  if (!own) {
+  const refusal = refusalOf(entry, write);
+  if (refusal) throw badRequest(refusal);
+  if (!text) {
     await db.remove("sys_i18n", { locale, file, key });
     return entry;
   }
-  await db.query(
-    `INSERT INTO sys_i18n (locale, file, key, text, plural, source) VALUES ($1, $2, $3, $4, $5, $6)
-       ON CONFLICT (locale, file, key) DO UPDATE
-         SET text = EXCLUDED.text, plural = EXCLUDED.plural, source = EXCLUDED.source, updated_at = NOW()`,
-    [locale, file, key, own, ownPlural || null, sourceText(entry)]
-  );
-  return { ...entry, text: own, ...(ownPlural ? { plural: ownPlural } : {}) };
+  const plural = entry.sourcePlural ? write.plural : "";
+  await save(db, locale, [[file, key, text, plural || null, sourceText(entry)]]);
+  return { ...entry, text, ...(plural ? { plural } : {}) };
 }
+
+/**
+ * Write what a sheet holds. One that cannot be used is answered with its reason
+ * and does not stop the others.
+ */
+export async function translateAll(db, asked, body) {
+  const entries = body?.entries;
+  if (!Array.isArray(entries) || entries.length > MOST_AT_ONCE) {
+    throw badRequest(say("i18n.badSheet", { limit: MOST_AT_ONCE }));
+  }
+  const writes = entries.map(writeOf);
+  const locale = await another(db, asked);
+  const known = await needed(db, locale);
+  const refused = [];
+  const good = new Map();
+  const gone = [];
+  for (const write of writes) {
+    const { file, key, text } = write;
+    const entry = known.get(`${file}:${key}`);
+    const message = entry ? refusalOf(entry, write) : say("i18n.noSuchEntry", { key });
+    if (message) refused.push({ file, key, message });
+    else if (!text) gone.push({ locale, file, key });
+    else {
+      const plural = entry.sourcePlural ? write.plural : "";
+      good.set(`${file}:${key}`, [file, key, text, plural || null, write.source || sourceText(entry)]);
+    }
+  }
+  // One transaction: outside one, the browser writes its database out after every statement.
+  await db.transaction(async (tx) => {
+    for (const row of gone) await tx.remove("sys_i18n", row);
+    await save(tx, locale, [...good.values()]);
+  });
+  return { saved: good.size + gone.length, refused };
+}
+
+/** Rows of file, key, text, plural and the default text they were translated from. */
+const save = (db, locale, rows) =>
+  inBatches(
+    db,
+    rows.map((row) => [locale, ...row]),
+    (values) => `
+      INSERT INTO sys_i18n (locale, file, key, text, plural, source)
+      SELECT * FROM (VALUES ${values}) AS v(locale, file, key, text, plural, source)
+      ON CONFLICT (locale, file, key) DO UPDATE
+        SET text = EXCLUDED.text, plural = EXCLUDED.plural, source = EXCLUDED.source, updated_at = NOW()`
+  );
 
 /** A language's code as it is written, or null for one that is not a language. */
 function canonical(asked) {

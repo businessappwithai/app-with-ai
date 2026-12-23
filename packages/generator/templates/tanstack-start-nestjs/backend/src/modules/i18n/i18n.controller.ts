@@ -15,7 +15,10 @@ import { say } from "../../common/say";
 import { EntityAccessPolicy } from "../auth/entity-access.policy";
 import { AdminOnlyGuard } from "../auth/guards/admin-only.guard";
 import { SessionAuthGuard } from "../auth/guards/session-auth.guard";
-import { I18nCatalogueService, type TranslationWrite } from "./i18n-catalogue.service";
+import { I18nCatalogueService, type TranslationWrite, type TranslationsSaved } from "./i18n-catalogue.service";
+
+/** The screen sends a longer sheet in parts. */
+const MOST_AT_ONCE = 1000;
 
 /**
  * `GET /api/i18n/:locale/dictionary` — every label the caller's screens show, in
@@ -56,6 +59,23 @@ export class I18nController {
     return this.catalogue.translate(locale, writeOf(body));
   }
 
+  /** Many at once, as a sheet holds them. */
+  @UseGuards(SessionAuthGuard, AdminOnlyGuard)
+  @Post(":locale/translations")
+  @HttpCode(200)
+  async translateAll(
+    @Param("locale") locale: string,
+    @Body() body: { entries?: unknown } | undefined
+  ): Promise<TranslationsSaved> {
+    const entries = body?.entries;
+    if (!Array.isArray(entries) || entries.length > MOST_AT_ONCE) {
+      throw appError("VALIDATION_FAILED", {
+        message: say("i18n.badSheet", { limit: MOST_AT_ONCE }),
+      });
+    }
+    return this.catalogue.translateAll(locale, entries.map(writeOf));
+  }
+
   @UseGuards(SessionAuthGuard, AdminOnlyGuard)
   @Post()
   async addLanguage(@Body() body: { locale?: unknown } | undefined) {
@@ -71,16 +91,17 @@ export class I18nController {
 }
 
 function writeOf(body: unknown): TranslationWrite {
-  const { file, key, text = null, plural = null } = (body ?? {}) as Record<string, unknown>;
+  const { file, key, text = null, plural = null, source = null } = (body ?? {}) as Record<string, unknown>;
   const words = (value: unknown): value is string | null =>
     value === null || typeof value === "string";
   if (
     (file !== "dictionary" && file !== "ui" && file !== "api") ||
     typeof key !== "string" ||
     !words(text) ||
-    !words(plural)
+    !words(plural) ||
+    !words(source)
   ) {
     throw appError("VALIDATION_FAILED", { message: say("i18n.badWrite") });
   }
-  return { file, key, text, plural };
+  return { file, key, text, plural, source };
 }

@@ -143,6 +143,7 @@ const report = {
   refusals: null as unknown,
   writes: null as unknown,
   changed: null as unknown,
+  sheet: null as unknown,
   removeUsed: 0,
 };
 
@@ -197,6 +198,27 @@ report.renamed = {
 report.changed = (await call("GET", "/i18n/fr/translations", { token: admin })).body.entries.filter(
   (entry: { changed?: boolean }) => entry.changed
 );
+
+// A sheet: what can be used is saved, and the rest is answered in the language asked in.
+const sheet = (entries: unknown, token = admin) =>
+  call("POST", "/i18n/fr/translations", { token, body: { entries }, headers: FRENCH });
+await put("api", "i18n.noSuchEntry", "Aucun texte ne s'appelle {key}.");
+const answered = await sheet([
+  { file: "dictionary", key: "window.memo", text: " Mémo ", plural: "Mémos" },
+  { file: "ui", key: "common.save", text: "Enregistrer", source: "Keep" },
+  { file: "ui", key: "common.cancel", text: "{who} annule" },
+  { file: "ui", key: "no.suchKey", text: "x" },
+]);
+const { entries: after } = (await call("GET", "/i18n/fr/translations", { token: admin })).body;
+report.sheet = {
+  answered,
+  memo: (await labels("fr")).entries["window.memo"],
+  save: after.find((entry: { key: string }) => entry.key === "common.save"),
+  clerk: (await sheet([], clerk)).status,
+  notAList: (await sheet({})).status,
+  tooMany: (await sheet(Array.from({ length: 1001 }, () => ({})))).status,
+  notATranslation: (await sheet([{ file: "../x", key: "a", text: "b" }])).status,
+};
 report.removeUsed = (await call("DELETE", "/i18n/fr", { token: admin })).status;
 
 console.log(JSON.stringify(report));

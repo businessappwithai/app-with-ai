@@ -58,6 +58,7 @@ export default {
   "http.notJson": "Request body is not valid JSON",
   "http.nothingAt": "Nothing at {path}",
   "http.unauthorized": "Unauthorized",
+  "i18n.badSheet": "Send translations as a list, at most {limit} at a time.",
   "i18n.badWrite": "A translation names its file (dictionary, ui or api), its key and its text.",
   "i18n.defaultIsWritten": "The default language is written from the Application Dictionary and is not translated here.",
   "i18n.languageExists": "{code} is there already.",

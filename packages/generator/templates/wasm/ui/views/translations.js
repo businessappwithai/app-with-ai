@@ -8,6 +8,8 @@
 
 import { el, empty, mount, spinner, toast } from "../dom.js";
 import { api } from "../api.js";
+import { csvFileName, downloadCsv, downloadFile, toCsv } from "../csv.js";
+import { planImport, readSheet, SheetError, sheetRows, writeXlsx } from "../sheet.js";
 import { languagesChanged, setHelp } from "../main.js";
 import { language, languageName, languages, t } from "../translate.js";
 
@@ -114,7 +116,8 @@ function addForm(again, close) {
   return form;
 }
 
-async function textsOf(root, locale, again) {
+/** `refusals`: what an uploaded sheet held that could not be saved. */
+async function textsOf(root, locale, again, refusals = []) {
   mount(root, spinner());
   const path = `/i18n/${encodeURIComponent(locale)}/translations`;
   const { entries } = await api.get(path);
@@ -196,14 +199,18 @@ async function textsOf(root, locale, again) {
     return after;
   };
 
-  const list = () => {
-    const found = entries.filter(
+  /** What the search and the two filters leave: what is listed, and what a download holds. */
+  const chosen = () =>
+    entries.filter(
       (entry) =>
         (state.file === "all" || entry.file === state.file) &&
         (state.shown === "all" || (state.shown === "missing" ? !entry.text : entry.changed)) &&
         (!state.search ||
           [entry.source, entry.text, entry.key].some((text) => text?.toLowerCase().includes(state.search)))
     );
+
+  const list = () => {
+    const found = chosen();
     const pages = Math.max(1, Math.ceil(found.length / PAGE));
     state.page = Math.min(state.page, pages - 1);
     const turn = (by) => () => {
@@ -246,7 +253,164 @@ async function textsOf(root, locale, again) {
 
   heading();
   list();
-  mount(root, el("div.translations__search", search), filters, rows);
+  const sheet = sheetPanel({ locale, path, entries, chosen, onSaved: (refused) => textsOf(root, locale, again, refused) });
+  mount(root, el("div.translations__search", search), filters, sheet, rows);
+  if (refusals.length) sheet.append(refusedList(refusals));
+}
+
+const XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+/** The widths of a sheet's columns, in characters. */
+const WIDTHS = [50, 50, 24, 24, 24, 44];
+/** How many translations go to the API in one request. */
+const AT_ONCE = 500;
+/** How many of a long list are named. */
+const EXAMPLES = 5;
+const ROWS_NAMED = 20;
+
+/** The texts as a spreadsheet: downloaded, filled in elsewhere, and uploaded again. */
+function sheetPanel({ locale, path, entries, chosen, onSaved }) {
+  const findings = el("div");
+  const rows = () =>
+    sheetRows(
+      [
+        t("translations.defaultText"),
+        t("translations.translation"),
+        t("translations.defaultPlural"),
+        t("translations.pluralTranslation"),
+        t("translations.where"),
+        t("translations.key"),
+      ],
+      chosen(),
+      (file) => files().find(({ value }) => value === file).label
+    );
+  const csvName = csvFileName(`translations-${locale}`);
+  const excel = () => {
+    const book = writeXlsx(`${t("translations.title")} ${locale}`, rows(), WIDTHS);
+    downloadFile(csvName.replace(/csv$/, "xlsx"), new Blob([book], { type: XLSX }));
+  };
+  const csv = () => {
+    const [headings, ...body] = rows();
+    downloadCsv(csvName, toCsv(headings, body));
+  };
+
+  const save = async (plan, buttons) => {
+    for (const button of buttons) button.disabled = true;
+    const writes = plan.writes.map(({ write }) => write);
+    const refused = [];
+    let saved = 0;
+    try {
+      for (let at = 0; at < writes.length; at += AT_ONCE) {
+        const answer = await api.post(path, { entries: writes.slice(at, at + AT_ONCE) });
+        saved += answer.saved;
+        refused.push(...answer.refused);
+      }
+    } catch (error) {
+      toast(error.message, "error");
+    }
+    // Those before one that failed are saved.
+    if (saved) toast(t("translations.sheetSaved", { count: saved }), "success");
+    await onSaved(refused);
+  };
+
+  const open = async (file) => {
+    mount(findings);
+    try {
+      const plan = planImport(await readSheet(new Uint8Array(await file.arrayBuffer())), entries);
+      const cancel = el("button.btn", { type: "button", onclick: () => mount(findings) }, t("common.cancel"));
+      const keep = el("button.btn.btn--primary", { type: "button" }, t("common.save"));
+      keep.addEventListener("click", () => save(plan, [keep, cancel]));
+      mount(
+        findings,
+        found(file.name, plan),
+        el("div.editor__actions", plan.writes.length ? keep : null, cancel)
+      );
+    } catch (error) {
+      toast(error instanceof SheetError ? problemText(error.problem) : error.message, "error");
+    }
+  };
+
+  const input = el("input", {
+    type: "file",
+    accept: ".xlsx,.xls,.csv,.txt",
+    hidden: true,
+    "aria-label": t("translations.upload"),
+    onchange: () => {
+      const [file] = input.files;
+      // Emptied, so that the same file can be chosen again once it is corrected.
+      input.value = "";
+      if (file) open(file);
+    },
+  });
+  return el(
+    "section.translations__sheet",
+    el(
+      "div",
+      el("h3.translations__sheet-title", t("translations.sheet")),
+      el("p.muted", t("translations.sheetHint"))
+    ),
+    el(
+      "div.editor__actions",
+      el("button.btn", { type: "button", onclick: excel }, `↓ ${t("translations.downloadExcel")}`),
+      el("button.btn", { type: "button", onclick: csv }, `↓ ${t("translations.downloadCsv")}`),
+      el("button.btn.btn--primary", { type: "button", onclick: () => input.click() }, `↑ ${t("translations.upload")}`),
+      input
+    ),
+    findings
+  );
+}
+
+const problemText = (problem) =>
+  ({
+    oldExcel: t("translations.sheet_oldExcel"),
+    unreadable: t("translations.sheet_unreadable"),
+    unrecognised: t("translations.sheet_unrecognised"),
+  })[problem];
+
+/** What saving an uploaded sheet would do. Nothing is saved until that is asked for. */
+function found(name, plan) {
+  const replaced = plan.writes.filter(({ before }) => before).length;
+  const more = plan.unknown.length > ROWS_NAMED ? ", …" : "";
+  // A text said in many places is one line here.
+  const pairs = [...new Set(plan.writes.map(({ write, source }) => `${source} → ${write.text}`))];
+  return el(
+    "div.translations__found",
+    el(
+      "p",
+      el("strong", name),
+      ": ",
+      plan.writes.length
+        ? t("translations.sheetFound", { count: plan.writes.length })
+        : t("translations.sheetNothing")
+    ),
+    replaced ? el("p", t("translations.sheetReplaces", { count: replaced })) : null,
+    plan.same ? el("p.muted", t("translations.sheetSame", { count: plan.same })) : null,
+    plan.unknown.length
+      ? el(
+          "p.translations__changed",
+          t("translations.sheetUnknown", {
+            count: plan.unknown.length,
+            rows: plan.unknown.slice(0, ROWS_NAMED).join(", ") + more,
+          })
+        )
+      : null,
+    el(
+      "ul",
+      pairs.slice(0, EXAMPLES).map((pair) => el("li", pair)),
+      pairs.length > EXAMPLES ? el("li", "…") : null
+    )
+  );
+}
+
+function refusedList(refused) {
+  return el(
+    "div.translations__found",
+    { role: "alert" },
+    el("strong", t("translations.sheetRefused", { count: refused.length })),
+    el(
+      "ul",
+      refused.map(({ key, message }) => el("li", el("code.translations__key", key), ` ${message}`))
+    )
+  );
 }
 
 function textRow(entry, locale, save) {

@@ -20839,6 +20839,8 @@ class TanStackStartFrontendGenerator extends BaseGenerator {
     await writeFile(join(outputDir, "src/lib/api-client.ts"), apiClientContent);
     const csvContent = await this.component("src/lib/csv.ts");
     await writeFile(join(outputDir, "src/lib/csv.ts"), csvContent);
+    const sheetContent = await this.component("src/lib/translation-sheet.ts");
+    await writeFile(join(outputDir, "src/lib/translation-sheet.ts"), sheetContent);
     for (const file of ["logger.ts", "api-error.ts"]) {
       const content = await this.component(`src/lib/${file}`);
       await writeFile(join(outputDir, "src/lib", file), content);

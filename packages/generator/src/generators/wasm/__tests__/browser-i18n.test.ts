@@ -173,6 +173,23 @@ describe.each([
   });
 });
 
+describe("a sheet of translations", () => {
+  it("is saved in one go, and says in the reader's language what could not be", () => {
+    const { answered, memo, save, ...refused } = report.sheet;
+    expect(answered.status).toBe(200);
+    expect(answered.body.saved).toBe(2);
+    expect(answered.body.refused.map(({ key }: { key: string }) => key)).toEqual([
+      "common.cancel",
+      "no.suchKey",
+    ]);
+    expect(answered.body.refused[1].message).toBe("Aucun texte ne s'appelle no.suchKey.");
+    expect(memo).toEqual({ name: "Mémo", plural: "Mémos" });
+    // It was translated from a default text that is no longer the one there is.
+    expect(save).toMatchObject({ text: "Enregistrer", changed: true });
+    expect(refused).toEqual({ clerk: 403, notAList: 400, tooMany: 400, notATranslation: 400 });
+  });
+});
+
 describe("the sources of a browser application", () => {
   it("draw no text of their own", () => {
     const own = screens.flatMap(([file, source]) =>

@@ -466,6 +466,21 @@ test.describe.serial("@browser generating and running the CRM", () => {
     await translate("enum.account_type.customer", "Client");
     await translate("common.search", "Rechercher");
     await translate("bus.fieldRequired", "{field} est obligatoire");
+
+    // The rest as a sheet: downloaded, and one somebody made themselves uploaded.
+    const download = page.waitForEvent("download");
+    await frame.getByRole("button", { name: "Download Excel" }).click();
+    // The list is still the one text that was searched for, and so is the sheet.
+    expect((await download).suggestedFilename()).toMatch(/^translations-fr-.*\.xlsx$/);
+    await frame.locator('.translations__sheet input[type="file"]').setInputFiles({
+      name: "traductions.csv",
+      mimeType: "text/csv",
+      buffer: Buffer.from("Anglais;Français\nIndustry;Secteur\nNo such text;x\n"),
+    });
+    await expect(frame.locator(".translations__found")).toContainText("Industry → Secteur");
+    await expect(frame.locator(".translations__found")).toContainText("left out: 3");
+    await frame.locator(".translations__sheet").getByRole("button", { name: "Save" }).click();
+    await expect(frame.locator(".toasts")).toContainText(/translations? saved/);
     await shoot(page, "translations");
 
     // Choosing one loads the application again, out of the database in the tab.
@@ -481,6 +496,7 @@ test.describe.serial("@browser generating and running the CRM", () => {
     await expect(frame.locator('select[name="account_type"] option[value="customer"]')).toHaveText(
       "Client"
     );
+    await expect(frame.locator(".field__label", { hasText: "Secteur" }).first()).toBeVisible();
     await shoot(page, "in-french");
 
     const refusal = await frame.locator("body").evaluate(async () => {

@@ -8,14 +8,24 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
-import { Loader2, Plus, Trash2 } from "lucide-react";
-import { type FormEvent, useDeferredValue, useMemo, useState } from "react";
+import { Download, Loader2, Plus, Trash2, Upload } from "lucide-react";
+import { type FormEvent, useDeferredValue, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { ADBreadcrumb } from "@/components/admin/ad-breadcrumb";
 import { ADSidebar } from "@/components/admin/ad-sidebar";
 import { Button } from "@/components/ui/button";
 import { apiClient, getErrorMessage } from "@/lib/api-client";
+import { csvFileName, downloadCsv, downloadFile, toCsv } from "@/lib/csv";
 import { DEFAULT_LANGUAGE, languageName, t } from "@/lib/translate";
+import {
+  planImport,
+  readSheet,
+  SheetError,
+  type SheetPlan,
+  type SheetProblem,
+  sheetRows,
+  writeXlsx,
+} from "@/lib/translation-sheet";
 import { useLanguage } from "@/lib/translations";
 
 export const Route = createFileRoute("/admin/translations")({
@@ -276,6 +286,13 @@ function Texts({
         )}
       </div>
 
+      <Sheet
+        locale={locale}
+        entries={entries}
+        listed={found}
+        onSaved={() => queryClient.invalidateQueries({ queryKey })}
+      />
+
       <div className="overflow-x-auto rounded-lg border border-border bg-card">
         <table className="w-full text-sm">
           <thead className="border-b border-border bg-muted/50 text-left text-muted-foreground">
@@ -312,6 +329,221 @@ function Texts({
         </div>
       )}
     </section>
+  );
+}
+
+const problemText = (problem: SheetProblem): string =>
+  ({
+    oldExcel: t("translations.sheet_oldExcel"),
+    unreadable: t("translations.sheet_unreadable"),
+    unrecognised: t("translations.sheet_unrecognised"),
+  })[problem];
+
+interface Refusal {
+  file: TextFile;
+  key: string;
+  message: string;
+}
+
+/** How many translations go to the API in one request. */
+const AT_ONCE = 500;
+
+/** The texts as a spreadsheet: downloaded, filled in elsewhere, and uploaded again. */
+function Sheet({
+  locale,
+  entries,
+  listed,
+  onSaved,
+}: {
+  locale: string;
+  entries: Entry[];
+  /** What the list shows: those are the texts a download holds. */
+  listed: Entry[];
+  onSaved: () => Promise<unknown>;
+}) {
+  const input = useRef<HTMLInputElement>(null);
+  const [read, setRead] = useState<{ name: string; plan: SheetPlan } | null>(null);
+  const [refused, setRefused] = useState<Refusal[]>([]);
+
+  const rows = () =>
+    sheetRows(
+      [
+        t("translations.defaultText"),
+        t("translations.translation"),
+        t("translations.defaultPlural"),
+        t("translations.pluralTranslation"),
+        t("translations.where"),
+        t("translations.key"),
+      ],
+      listed,
+      (file) => fileName(file as TextFile)
+    );
+  const csvName = csvFileName(`translations-${locale}`);
+  const excel = () => {
+    const book = writeXlsx(`${t("adminPages.translations")} ${locale}`, rows(), WIDTHS);
+    downloadFile(csvName.replace(/csv$/, "xlsx"), new Blob([book], { type: XLSX }));
+  };
+  const csv = () => {
+    const [headings = [], ...body] = rows();
+    downloadCsv(csvName, toCsv(headings, body));
+  };
+
+  const open = async (file: File) => {
+    setRead(null);
+    setRefused([]);
+    try {
+      const sheet = await readSheet(new Uint8Array(await file.arrayBuffer()));
+      setRead({ name: file.name, plan: planImport(sheet, entries) });
+    } catch (error) {
+      toast.error(error instanceof SheetError ? problemText(error.problem) : getErrorMessage(error));
+    }
+  };
+
+  const save = useMutation({
+    mutationFn: async (plan: SheetPlan) => {
+      const writes = plan.writes.map(({ write }) => write);
+      const notSaved: Refusal[] = [];
+      let count = 0;
+      try {
+        for (let at = 0; at < writes.length; at += AT_ONCE) {
+          const answer = await apiClient.post<{ saved: number; refused: Refusal[] }>(
+            `/i18n/${encodeURIComponent(locale)}/translations`,
+            { entries: writes.slice(at, at + AT_ONCE) }
+          );
+          count += answer.saved;
+          notSaved.push(...answer.refused);
+        }
+      } finally {
+        // Those before one that failed are saved.
+        await onSaved();
+      }
+      return { count, notSaved };
+    },
+    onSuccess: ({ count, notSaved }) => {
+      setRead(null);
+      setRefused(notSaved);
+      if (count > 0) toast.success(t("translations.sheetSaved", { count }));
+    },
+    onError: (error) => {
+      setRead(null);
+      toast.error(getErrorMessage(error));
+    },
+  });
+
+  return (
+    <section className="space-y-3 rounded-lg border border-border bg-card p-4 text-sm">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="max-w-2xl">
+          <h2 className="font-semibold">{t("translations.sheet")}</h2>
+          <p className="mt-1 text-muted-foreground">{t("translations.sheetHint")}</p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" onClick={excel} disabled={listed.length === 0}>
+            <Download className="mr-2 h-4 w-4" />
+            {t("translations.downloadExcel")}
+          </Button>
+          <Button variant="outline" onClick={csv} disabled={listed.length === 0}>
+            <Download className="mr-2 h-4 w-4" />
+            {t("translations.downloadCsv")}
+          </Button>
+          <Button onClick={() => input.current?.click()} disabled={save.isPending}>
+            <Upload className="mr-2 h-4 w-4" />
+            {t("translations.upload")}
+          </Button>
+          <input
+            ref={input}
+            type="file"
+            accept=".xlsx,.xls,.csv,.txt"
+            aria-label={t("translations.upload")}
+            className="hidden"
+            onChange={(event) => {
+              const file = event.target.files?.[0];
+              // Emptied, so that the same file can be chosen again once it is corrected.
+              event.target.value = "";
+              if (file) void open(file);
+            }}
+          />
+        </div>
+      </div>
+
+      {read && (
+        <div className="space-y-2 border-t border-border pt-3">
+          <SheetFindings name={read.name} plan={read.plan} />
+          <div className="flex gap-2">
+            {read.plan.writes.length > 0 && (
+              <Button onClick={() => save.mutate(read.plan)} disabled={save.isPending}>
+                {save.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                {t("common.save")}
+              </Button>
+            )}
+            <Button variant="outline" onClick={() => setRead(null)} disabled={save.isPending}>
+              {t("common.cancel")}
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {refused.length > 0 && (
+        <div className="space-y-1 border-t border-border pt-3" role="alert">
+          <p className="font-medium text-destructive">
+            {t("translations.sheetRefused", { count: refused.length })}
+          </p>
+          <ul className="max-h-48 list-disc space-y-1 overflow-y-auto pl-5">
+            {refused.map((each) => (
+              <li key={`${each.file}:${each.key}`}>
+                <span className="font-mono text-xs">{each.key}</span> {each.message}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </section>
+  );
+}
+
+const XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+/** The widths of a sheet's columns, in characters. */
+const WIDTHS = [50, 50, 24, 24, 24, 44];
+/** How many of a long list are named. */
+const EXAMPLES = 5;
+const ROWS_NAMED = 20;
+
+/** What saving an uploaded sheet would do. Nothing is saved until that is asked for. */
+function SheetFindings({ name, plan }: { name: string; plan: SheetPlan }) {
+  const replaced = plan.writes.filter(({ before }) => before).length;
+  const more = plan.unknown.length > ROWS_NAMED ? ", …" : "";
+  // A text said in many places is one line here.
+  const pairs = [...new Set(plan.writes.map(({ write, source }) => `${source} → ${write.text}`))];
+  return (
+    <div className="space-y-1">
+      <p className="font-medium">
+        {name}
+        {": "}
+        {plan.writes.length > 0
+          ? t("translations.sheetFound", { count: plan.writes.length })
+          : t("translations.sheetNothing")}
+      </p>
+      {replaced > 0 && <p>{t("translations.sheetReplaces", { count: replaced })}</p>}
+      {plan.same > 0 && (
+        <p className="text-muted-foreground">{t("translations.sheetSame", { count: plan.same })}</p>
+      )}
+      {plan.unknown.length > 0 && (
+        <p className="text-amber-700 dark:text-amber-400">
+          {t("translations.sheetUnknown", {
+            count: plan.unknown.length,
+            rows: plan.unknown.slice(0, ROWS_NAMED).join(", ") + more,
+          })}
+        </p>
+      )}
+      <ul className="text-muted-foreground">
+        {pairs.slice(0, EXAMPLES).map((pair) => (
+          <li key={pair} className="truncate">
+            {pair}
+          </li>
+        ))}
+        {pairs.length > EXAMPLES && <li>…</li>}
+      </ul>
+    </div>
   );
 }
 

@@ -167,6 +167,12 @@ Each phase ends with a generated application, checked in a browser.
 - The same catalogue goes into `model.json`; `ui/views/*.js` read it; the live copy is a table, because a tab has
   no files.
 
+### Added after phase 5: translating in a spreadsheet
+
+Admin → Translations, in both stacks, downloads the listed texts as Excel (.xlsx) or CSV with an empty column beside
+each default text, and takes the filled-in sheet back. A sheet with only two columns, the default text and its
+translation, works too. What it would change is shown before anything is saved, and rows that cannot be used are named.
+
 ## Tests
 
 | Test | Holds |

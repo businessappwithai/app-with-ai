@@ -265,6 +265,32 @@ describe("translations", () => {
     }
   });
 
+  it("takes a whole sheet at once, and says which of it could not be used", async () => {
+    const entries = [
+      { file: "ui", key: "common.cancel", text: "Nuligi" },
+      { file: "api", key: "error.NOT_FOUND", text: "Ne trovita.", source: "What it said before." },
+      { file: "ui", key: "common.save", text: "{nothing}" },
+      { file: "ui", key: "no.such.key", text: "x" },
+    ];
+    const { data, status } = await harness.client.post<{
+      saved: number;
+      refused: Array<{ key: string; message: string }>;
+    }>(path, { entries });
+    expect(status).toBe(200);
+    expect(data.saved).toBe(2);
+    expect(data.refused.map((each) => each.key)).toEqual(["common.save", "no.such.key"]);
+    expect(data.refused.every((each) => each.message.length > 0)).toBe(true);
+    expect((await nobody.get<Words>(`/i18n/${LANGUAGE}/ui`)).data.messages["common.cancel"]).toBe(
+      "Nuligi"
+    );
+    const now = (await harness.client.get<{ entries: Translation[] }>(path)).data.entries;
+    // Translated from a default text that is no longer the one there is.
+    expect(now.find((each) => each.key === "error.NOT_FOUND")!.changed).toBe(true);
+    const refused = { allowFailure: true };
+    expect((await harness.client.post(path, { entries: "all" }, refused)).status).toBe(400);
+    expect((await harness.client.post(path, { entries: [{ key: "x" }] }, refused)).status).toBe(400);
+  });
+
   it("refuses what it cannot use", async () => {
     const refused = { allowFailure: true };
     expect((await write("ui", "common.save", "{nothing}", refused)).status).toBe(400);
@@ -294,6 +320,7 @@ describe("translations", () => {
     expect(
       (await client.put(path, { file: "ui", key: "common.save", text: "x" }, refused)).status
     ).toBe(403);
+    expect((await client.post(path, { entries: [] }, refused)).status).toBe(403);
     expect((await client.post("/i18n", { locale: "ia" }, refused)).status).toBe(403);
     expect((await client.delete(`/i18n/${LANGUAGE}`, refused)).status).toBe(403);
   });

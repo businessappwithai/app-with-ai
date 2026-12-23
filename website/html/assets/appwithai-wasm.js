@@ -16802,6 +16802,9 @@ export const DEFAULT_LOCALE = "en";
 /** A field, a file of texts: what a translation may be as long as. */
 const LONGEST = 4000;
 
+/** The screen sends a longer sheet in parts. */
+const MOST_AT_ONCE = 1000;
+
 const SOURCES = { ui: screens, api: english };
 
 /** The dictionary tables whose rows have a label, and what each is found by. */
@@ -17070,41 +17073,92 @@ export async function translations(db, asked) {
   return { locale, entries };
 }
 
-/** Write one text of one language, or take it away. */
-export async function translate(db, asked, write) {
-  const { file, key, text = null, plural = null } = write ?? {};
+/** What came in, or a refusal of something that is not a translation at all. */
+function writeOf(body) {
+  const { file, key, text = null, plural = null, source = null } = body ?? {};
   const words = (value) => value === null || typeof value === "string";
-  if (!["dictionary", "ui", "api"].includes(file) || typeof key !== "string" || !words(text) || !words(plural)) {
+  if (!["dictionary", "ui", "api"].includes(file) || typeof key !== "string" || ![text, plural, source].every(words)) {
     throw badRequest(say("i18n.badWrite"));
   }
+  return { file, key, text: text?.trim() ?? "", plural: plural?.trim() ?? "", source: source?.trim() ?? "" };
+}
+
+/** Why a translation cannot be used, or null. */
+function refusalOf(entry, { text, plural }) {
+  if (Math.max(text.length, entry.sourcePlural ? plural.length : 0) > LONGEST) {
+    return say("i18n.tooLong", { limit: LONGEST });
+  }
+  if (entry.file === "dictionary") return null;
+  // A name in braces the application does not fill in would be shown as it is typed.
+  const known = placeholders(entry.source);
+  const unknown = placeholders(text).filter((name) => !known.includes(name));
+  if (!unknown.length) return null;
+  return say("i18n.unknownPlaceholder", { names: unknown.map((name) => \`{\${name}}\`).join(", ") });
+}
+
+/** Write one text of one language, or take it away. */
+export async function translate(db, asked, body) {
+  const write = writeOf(body);
+  const { file, key, text } = write;
   const locale = await another(db, asked);
   const entry = (await needed(db, locale)).get(\`\${file}:\${key}\`);
   if (!entry) throw notFound(say("i18n.noSuchEntry", { key }));
-
-  const own = text?.trim() ?? "";
-  const ownPlural = own && entry.sourcePlural ? (plural?.trim() ?? "") : "";
-  if (Math.max(own.length, ownPlural.length) > LONGEST) {
-    throw badRequest(say("i18n.tooLong", { limit: LONGEST }));
-  }
-  // A name in braces the application does not fill in would be shown as it is typed.
-  const known = placeholders(entry.source);
-  const unknown = file === "dictionary" ? [] : placeholders(own).filter((name) => !known.includes(name));
-  if (unknown.length) {
-    throw badRequest(say("i18n.unknownPlaceholder", { names: unknown.map((name) => \`{\${name}}\`).join(", ") }));
-  }
-
-  if (!own) {
+  const refusal = refusalOf(entry, write);
+  if (refusal) throw badRequest(refusal);
+  if (!text) {
     await db.remove("sys_i18n", { locale, file, key });
     return entry;
   }
-  await db.query(
-    \`INSERT INTO sys_i18n (locale, file, key, text, plural, source) VALUES ($1, $2, $3, $4, $5, $6)
-       ON CONFLICT (locale, file, key) DO UPDATE
-         SET text = EXCLUDED.text, plural = EXCLUDED.plural, source = EXCLUDED.source, updated_at = NOW()\`,
-    [locale, file, key, own, ownPlural || null, sourceText(entry)]
-  );
-  return { ...entry, text: own, ...(ownPlural ? { plural: ownPlural } : {}) };
+  const plural = entry.sourcePlural ? write.plural : "";
+  await save(db, locale, [[file, key, text, plural || null, sourceText(entry)]]);
+  return { ...entry, text, ...(plural ? { plural } : {}) };
 }
+
+/**
+ * Write what a sheet holds. One that cannot be used is answered with its reason
+ * and does not stop the others.
+ */
+export async function translateAll(db, asked, body) {
+  const entries = body?.entries;
+  if (!Array.isArray(entries) || entries.length > MOST_AT_ONCE) {
+    throw badRequest(say("i18n.badSheet", { limit: MOST_AT_ONCE }));
+  }
+  const writes = entries.map(writeOf);
+  const locale = await another(db, asked);
+  const known = await needed(db, locale);
+  const refused = [];
+  const good = new Map();
+  const gone = [];
+  for (const write of writes) {
+    const { file, key, text } = write;
+    const entry = known.get(\`\${file}:\${key}\`);
+    const message = entry ? refusalOf(entry, write) : say("i18n.noSuchEntry", { key });
+    if (message) refused.push({ file, key, message });
+    else if (!text) gone.push({ locale, file, key });
+    else {
+      const plural = entry.sourcePlural ? write.plural : "";
+      good.set(\`\${file}:\${key}\`, [file, key, text, plural || null, write.source || sourceText(entry)]);
+    }
+  }
+  // One transaction: outside one, the browser writes its database out after every statement.
+  await db.transaction(async (tx) => {
+    for (const row of gone) await tx.remove("sys_i18n", row);
+    await save(tx, locale, [...good.values()]);
+  });
+  return { saved: good.size + gone.length, refused };
+}
+
+/** Rows of file, key, text, plural and the default text they were translated from. */
+const save = (db, locale, rows) =>
+  inBatches(
+    db,
+    rows.map((row) => [locale, ...row]),
+    (values) => \`
+      INSERT INTO sys_i18n (locale, file, key, text, plural, source)
+      SELECT * FROM (VALUES \${values}) AS v(locale, file, key, text, plural, source)
+      ON CONFLICT (locale, file, key) DO UPDATE
+        SET text = EXCLUDED.text, plural = EXCLUDED.plural, source = EXCLUDED.source, updated_at = NOW()\`
+  );
 
 /** A language's code as it is written, or null for one that is not a language. */
 function canonical(asked) {
@@ -22729,12 +22783,15 @@ async function recordWorkflowRun(db, model, entity, before, after, user) {
 import { Router } from "../lib/router.js";
 import { json, noContent, readJson } from "../lib/http.js";
 import { readableTables, requireAdmin, requireUser } from "../lib/guards.js";
+import { inLanguage } from "../lib/say.js";
 import {
   addLanguage,
   labelsFor,
   removeLanguage,
   screenWords,
+  speakerFor,
   translate,
+  translateAll,
   translations,
 } from "../lib/catalogue.js";
 
@@ -22756,6 +22813,14 @@ export function i18nRoutes(model) {
   router.put("/:locale/translations", async (request, { db, params, user }) => {
     requireAdmin(user);
     return json(await translate(db, params.locale, await readJson(request)));
+  });
+
+  // Many at once, as a sheet holds them. What it refuses is inside a good answer, so it is said here.
+  router.post("/:locale/translations", async (request, { db, params, user }) => {
+    requireAdmin(user);
+    const answer = await translateAll(db, params.locale, await readJson(request));
+    const speaker = await speakerFor(db, request.headers.get("accept-language"));
+    return json(speaker ? inLanguage(answer, speaker) : answer);
   });
 
   router.post("/", async (request, { db, user }) => {
@@ -24845,6 +24910,7 @@ export default {
   "http.notJson": "Request body is not valid JSON",
   "http.nothingAt": "Nothing at {path}",
   "http.unauthorized": "Unauthorized",
+  "i18n.badSheet": "Send translations as a list, at most {limit} at a time.",
   "i18n.badWrite": "A translation names its file (dictionary, ui or api), its key and its text.",
   "i18n.defaultIsWritten": "The default language is written from the Application Dictionary and is not translated here.",
   "i18n.languageExists": "{code} is there already.",
@@ -26183,6 +26249,11 @@ a.er-card:hover { box-shadow: 0 0 0 1px var(--t-ring), var(--t-shadow-dropdown);
 .translations__choice { display: grid; gap: 4px; font-size: 12px; color: var(--text-soft); }
 .translations__choice .field__input { min-width: 180px; }
 .translations__add { display: grid; gap: 8px; max-width: 360px; margin-bottom: 18px; }
+.translations__sheet { display: grid; gap: 10px; margin-bottom: 14px; padding: 14px 16px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); }
+.translations__sheet p { margin: 0; max-width: 90ch; }
+.translations__sheet-title { margin: 0 0 4px; font-size: 14px; }
+.translations__found { display: grid; gap: 6px; font-size: 13px; }
+.translations__found ul { margin: 0; padding-left: 18px; max-height: 200px; overflow-y: auto; overflow-wrap: anywhere; }
 .translations__search { margin-bottom: 12px; max-width: 360px; }
 .translations__search input {
   width: 100%; padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--radius-sm);
@@ -26770,11 +26841,18 @@ export function toCsv(headers, rows) {
  * every non-ASCII name arrives mojibaked.
  */
 export function downloadCsv(fileName, csv) {
-  const blob = new Blob([\`\uFEFF\${csv}\`], { type: "text/csv;charset=utf-8;" });
+  downloadFile(
+    fileName.endsWith(".csv") ? fileName : \`\${fileName}.csv\`,
+    new Blob([\`\uFEFF\${csv}\`], { type: "text/csv;charset=utf-8;" })
+  );
+}
+
+/** Hand any file to the browser as a download. */
+export function downloadFile(fileName, blob) {
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
-  link.download = fileName.endsWith(".csv") ? fileName : \`\${fileName}.csv\`;
+  link.download = fileName;
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);
@@ -27704,6 +27782,332 @@ const initials = (value) =>
     .slice(0, 2)
     .map((word) => (word[0] || "").toUpperCase())
     .join("") || "U";
+`,
+  "ui/sheet.js": `/**
+ * Translating in a spreadsheet: \`frontend/src/lib/translation-sheet.ts\` of the
+ * NestJS stack with its types taken off, which is where to read and change it.
+ * This application has no build step, so it carries the JavaScript:
+ *   bun build <that file> --format esm --no-bundle
+ * Held to it by generators/__tests__/translation-sheet.test.ts.
+ */
+
+export class SheetError extends Error {
+  problem;
+  constructor(problem) {
+    super(problem);
+    this.problem = problem;
+  }
+}
+const idOf = (entry) => \`\${entry.file}:\${entry.key}\`;
+const tidy = (text) => (text ?? "").replace(/\\r\\n?/g, \`
+\`).trim();
+export function sheetRows(headings, entries, where) {
+  return [
+    headings,
+    ...entries.map((entry) => [
+      entry.source,
+      entry.text ?? "",
+      entry.sourcePlural ?? "",
+      entry.plural ?? "",
+      where(entry.file),
+      idOf(entry)
+    ])
+  ];
+}
+function columnOf(rows, known, taken = []) {
+  const counts = [];
+  for (const row of rows) {
+    row.forEach((cell, at) => {
+      if (cell && !taken.includes(at) && known(cell))
+        counts[at] = (counts[at] ?? 0) + 1;
+    });
+  }
+  let best = -1;
+  counts.forEach((count, at) => {
+    if (best < 0 || count > counts[best])
+      best = at;
+  });
+  return best;
+}
+export function planImport(sheet, entries) {
+  const rows = sheet.map((row) => Array.from(row, tidy));
+  const byId = new Map(entries.map((entry) => [idOf(entry), entry]));
+  const bySource = new Map;
+  const byPlural = new Map;
+  const file = (into, text, entry) => {
+    if (text)
+      into.set(text, [...into.get(text) ?? [], entry]);
+  };
+  for (const entry of entries) {
+    file(bySource, tidy(entry.source), entry);
+    file(byPlural, tidy(entry.sourcePlural), entry);
+  }
+  const keyAt = columnOf(rows, (cell) => byId.has(cell));
+  const sourceAt = columnOf(rows, (cell) => bySource.has(cell), [keyAt]);
+  if (sourceAt < 0 && keyAt < 0)
+    throw new SheetError("unrecognised");
+  const textAt = (sourceAt < 0 ? keyAt : sourceAt) + 1;
+  const pluralAt = keyAt < 0 ? -1 : columnOf(rows, (cell) => byPlural.has(cell), [keyAt, sourceAt, textAt]);
+  const heading = tidy(byId.get("ui:translations.defaultText")?.source);
+  const found = new Map;
+  const unknown = [];
+  rows.forEach((row, at) => {
+    const text = textAt === keyAt ? "" : row[textAt] ?? "";
+    const plural = pluralAt < 0 ? "" : row[pluralAt + 1] ?? "";
+    if (!text && !plural)
+      return;
+    const source = row[sourceAt] ?? "";
+    const named = byId.get(row[keyAt] ?? "");
+    if (at === 0 && !named && (source === heading || !bySource.has(source)))
+      return;
+    const meant = named ? [named] : bySource.get(source) ?? [];
+    if (meant.length === 0)
+      unknown.push(at + 1);
+    for (const entry of meant)
+      found.set(idOf(entry), { text, plural, from: named ? source : "" });
+  });
+  const plan = { writes: [], same: 0, unknown };
+  for (const [id, { text: given, plural: givenPlural, from }] of found) {
+    const entry = byId.get(id);
+    const text = given || tidy(entry.text);
+    const plural = entry.sourcePlural ? givenPlural || tidy(entry.plural) : "";
+    if (!text)
+      continue;
+    if (text === tidy(entry.text) && plural === tidy(entry.plural)) {
+      plan.same += 1;
+      continue;
+    }
+    plan.writes.push({
+      write: {
+        file: entry.file,
+        key: entry.key,
+        text,
+        plural: plural || null,
+        ...from && from !== tidy(entry.source) ? { source: from } : {}
+      },
+      source: entry.source,
+      ...entry.text ? { before: entry.text } : {}
+    });
+  }
+  return plan;
+}
+export async function readSheet(bytes) {
+  if (bytes[0] === 208 && bytes[1] === 207)
+    throw new SheetError("oldExcel");
+  if (bytes[0] === 80 && bytes[1] === 75) {
+    try {
+      return await readXlsx(bytes);
+    } catch (error) {
+      if (error instanceof SheetError)
+        throw error;
+      throw new SheetError("unreadable");
+    }
+  }
+  return parseCsv(decode(bytes));
+}
+function decode(bytes) {
+  if (bytes[0] === 255 && bytes[1] === 254)
+    return new TextDecoder("utf-16le").decode(bytes);
+  if (bytes[0] === 254 && bytes[1] === 255)
+    return new TextDecoder("utf-16be").decode(bytes);
+  let text;
+  try {
+    text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  } catch {
+    text = new TextDecoder("windows-1252").decode(bytes);
+  }
+  if (text.includes("\\x00"))
+    throw new SheetError("unreadable");
+  return text;
+}
+export function parseCsv(text) {
+  const told = /^sep=(.)\\r?\\n/.exec(text);
+  if (told)
+    return splitCsv(text.slice(told[0].length), told[1]);
+  const paired = (rows) => rows.filter((row) => row.length > 1).length;
+  return [",", ";", "\\t"].map((separator) => splitCsv(text, separator)).reduce((best, rows) => paired(rows) > paired(best) ? rows : best);
+}
+function splitCsv(text, separator) {
+  const rows = [];
+  let row = [];
+  let cell = "";
+  let quoted = false;
+  const endCell = () => {
+    row.push(cell.replace(/^'(?=[=+\\-@])/, ""));
+    cell = "";
+  };
+  const endRow = () => {
+    endCell();
+    rows.push(row);
+    row = [];
+  };
+  for (let at = 0;at < text.length; at += 1) {
+    const char = text[at];
+    if (quoted) {
+      if (char !== '"')
+        cell += char;
+      else if (text[at + 1] === '"') {
+        cell += '"';
+        at += 1;
+      } else
+        quoted = false;
+    } else if (char === '"' && cell === "")
+      quoted = true;
+    else if (char === separator)
+      endCell();
+    else if (char === \`
+\` || char === "\\r") {
+      if (char === "\\r" && text[at + 1] === \`
+\`)
+        at += 1;
+      endRow();
+    } else
+      cell += char;
+  }
+  if (cell || row.length > 0)
+    endRow();
+  return rows;
+}
+async function inflate(bytes) {
+  const stream = new Response(bytes).body.pipeThrough(new DecompressionStream("deflate-raw"));
+  return new Uint8Array(await new Response(stream).arrayBuffer());
+}
+function unzip(bytes) {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  let end = bytes.length - 22;
+  while (end >= 0 && view.getUint32(end, true) !== 101010256)
+    end -= 1;
+  if (end < 0)
+    throw new SheetError("unreadable");
+  const files = new Map;
+  let at = view.getUint32(end + 16, true);
+  for (let left = view.getUint16(end + 10, true);left > 0; left -= 1) {
+    const [name, extra, comment] = [28, 30, 32].map((offset) => view.getUint16(at + offset, true));
+    files.set(new TextDecoder().decode(bytes.subarray(at + 46, at + 46 + name)), {
+      method: view.getUint16(at + 10, true),
+      size: view.getUint32(at + 20, true),
+      at: view.getUint32(at + 42, true)
+    });
+    at += 46 + name + extra + comment;
+  }
+  return async (name) => {
+    const file = files.get(name);
+    if (!file)
+      return null;
+    const start = file.at + 30 + view.getUint16(file.at + 26, true) + view.getUint16(file.at + 28, true);
+    const packed = bytes.slice(start, start + file.size);
+    return new TextDecoder().decode(file.method === 0 ? packed : await inflate(packed));
+  };
+}
+const parseXml = (text) => new DOMParser().parseFromString(text, "application/xml");
+const all = (node, name) => [...node.getElementsByTagNameNS("*", name)];
+const wordsOf = (node) => all(node, "t").filter((part) => part.parentNode.localName !== "rPh").map((part) => part.textContent ?? "").join("").replace(/_x([0-9A-Fa-f]{4})_/g, (_, code) => String.fromCharCode(Number.parseInt(code, 16)));
+const columnIndex = (reference) => [...reference.replace(/[^A-Z]/g, "")].reduce((sum, char) => sum * 26 + char.charCodeAt(0) - 64, 0) - 1;
+async function readXlsx(bytes) {
+  const open = unzip(bytes);
+  const read = async (name) => {
+    const text = await open(name);
+    return text === null ? null : parseXml(text);
+  };
+  const [workbook, links, strings] = await Promise.all([
+    read("xl/workbook.xml"),
+    read("xl/_rels/workbook.xml.rels"),
+    read("xl/sharedStrings.xml")
+  ]);
+  const first = workbook && all(workbook, "sheet")[0];
+  const id = first && [...first.attributes].find((each) => each.localName === "id" && each.prefix)?.value;
+  const target = links && all(links, "Relationship").find((link) => link.getAttribute("Id") === id);
+  const path = target?.getAttribute("Target") ?? "worksheets/sheet1.xml";
+  const sheet = await read(path.startsWith("/") ? path.slice(1) : \`xl/\${path}\`);
+  if (!sheet)
+    throw new SheetError("unreadable");
+  const shared = strings ? all(strings, "si").map(wordsOf) : [];
+  const rows = [];
+  for (const row of all(sheet, "row")) {
+    const cells = [];
+    for (const cell of all(row, "c")) {
+      const reference = cell.getAttribute("r");
+      const at = reference ? columnIndex(reference) : cells.length;
+      const type = cell.getAttribute("t");
+      const value = all(cell, "v")[0]?.textContent ?? "";
+      while (cells.length < at)
+        cells.push("");
+      cells[at] = type === "inlineStr" ? wordsOf(cell) : type === "s" ? shared[Number(value)] ?? "" : value;
+    }
+    const number = Number(row.getAttribute("r") ?? rows.length + 1);
+    while (rows.length < number - 1 && rows.length < 1e5)
+      rows.push([]);
+    rows.push(cells);
+  }
+  return rows;
+}
+const escapeXml = (text) => text.replace(/[^\\t\\n\\r\\u0020-\\uD7FF\\uE000-\\uFFFD\\u{10000}-\\u{10FFFF}]/gu, "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+const XML = \`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+\`;
+const OFFICE = "http://schemas.openxmlformats.org";
+const RELATIONS = \`\${OFFICE}/officeDocument/2006/relationships\`;
+const MAIN = \`\${OFFICE}/spreadsheetml/2006/main\`;
+const PART = "application/vnd.openxmlformats-officedocument.spreadsheetml";
+export function writeXlsx(name, rows, widths) {
+  const cell = (text, column, row) => \`<c r="\${String.fromCharCode(65 + column)}\${row + 1}" s="\${row === 0 ? 1 : 2}" t="inlineStr"><is><t xml:space="preserve">\${escapeXml(text)}</t></is></c>\`;
+  const sheet = \`\${XML}<worksheet xmlns="\${MAIN}"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>\${widths.map((width, at) => \`<col min="\${at + 1}" max="\${at + 1}" width="\${width}" customWidth="1"/>\`).join("")}</cols><sheetData>\${rows.map((row, at) => \`<row r="\${at + 1}">\${row.map((text, column) => cell(text, column, at)).join("")}</row>\`).join("")}</sheetData></worksheet>\`;
+  const styles = \`\${XML}<styleSheet xmlns="\${MAIN}"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="3"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="49" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1" applyNumberFormat="1"/><xf numFmtId="49" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>\`;
+  const title = escapeXml(name.replace(/[[\\]:*?/\\\\']/g, " ").slice(0, 31).trim() || "Sheet1");
+  return zip({
+    "[Content_Types].xml": \`\${XML}<Types xmlns="\${OFFICE}/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="\${PART}.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="\${PART}.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="\${PART}.styles+xml"/></Types>\`,
+    "_rels/.rels": \`\${XML}<Relationships xmlns="\${OFFICE}/package/2006/relationships"><Relationship Id="rId1" Type="\${RELATIONS}/officeDocument" Target="xl/workbook.xml"/></Relationships>\`,
+    "xl/workbook.xml": \`\${XML}<workbook xmlns="\${MAIN}" xmlns:r="\${RELATIONS}"><sheets><sheet name="\${title}" sheetId="1" r:id="rId1"/></sheets></workbook>\`,
+    "xl/_rels/workbook.xml.rels": \`\${XML}<Relationships xmlns="\${OFFICE}/package/2006/relationships"><Relationship Id="rId1" Type="\${RELATIONS}/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="\${RELATIONS}/styles" Target="styles.xml"/></Relationships>\`,
+    "xl/worksheets/sheet1.xml": sheet,
+    "xl/styles.xml": styles
+  });
+}
+function crc32(bytes) {
+  let crc = -1;
+  for (const byte of bytes) {
+    crc ^= byte;
+    for (let bit = 0;bit < 8; bit += 1)
+      crc = crc >>> 1 ^ (crc & 1 ? 3988292384 : 0);
+  }
+  return ~crc >>> 0;
+}
+function zip(files) {
+  const encoder = new TextEncoder;
+  const local = [];
+  const central = [];
+  let at = 0;
+  for (const [path, text] of Object.entries(files)) {
+    const [name, data] = [encoder.encode(path), encoder.encode(text)];
+    const about = new Uint8Array(26);
+    const view = new DataView(about.buffer);
+    view.setUint16(0, 20, true);
+    view.setUint16(8, 33, true);
+    view.setUint32(10, crc32(data), true);
+    view.setUint32(14, data.length, true);
+    view.setUint32(18, data.length, true);
+    view.setUint16(22, name.length, true);
+    local.push(Uint8Array.of(80, 75, 3, 4), about, name, data);
+    const tail = new Uint8Array(14);
+    new DataView(tail.buffer).setUint32(10, at, true);
+    central.push(Uint8Array.of(80, 75, 1, 2, 20, 0), about, tail, name);
+    at += 30 + name.length + data.length;
+  }
+  const size = central.reduce((sum, part) => sum + part.length, 0);
+  const end = new Uint8Array(22);
+  const view = new DataView(end.buffer);
+  view.setUint32(0, 101010256, true);
+  view.setUint16(8, Object.keys(files).length, true);
+  view.setUint16(10, Object.keys(files).length, true);
+  view.setUint32(12, size, true);
+  view.setUint32(16, at, true);
+  const out = new Uint8Array(at + size + 22);
+  let offset = 0;
+  for (const part of [...local, ...central, end]) {
+    out.set(part, offset);
+    offset += part.length;
+  }
+  return out;
+}
 `,
   "ui/theme.js": `/**
  * The theme: light, dark, or whatever the machine says.
@@ -33752,6 +34156,8 @@ function reportActions(panel, report, { user, entities, reload }) {
 
 import { el, empty, mount, spinner, toast } from "../dom.js";
 import { api } from "../api.js";
+import { csvFileName, downloadCsv, downloadFile, toCsv } from "../csv.js";
+import { planImport, readSheet, SheetError, sheetRows, writeXlsx } from "../sheet.js";
 import { languagesChanged, setHelp } from "../main.js";
 import { language, languageName, languages, t } from "../translate.js";
 
@@ -33858,7 +34264,8 @@ function addForm(again, close) {
   return form;
 }
 
-async function textsOf(root, locale, again) {
+/** \`refusals\`: what an uploaded sheet held that could not be saved. */
+async function textsOf(root, locale, again, refusals = []) {
   mount(root, spinner());
   const path = \`/i18n/\${encodeURIComponent(locale)}/translations\`;
   const { entries } = await api.get(path);
@@ -33940,14 +34347,18 @@ async function textsOf(root, locale, again) {
     return after;
   };
 
-  const list = () => {
-    const found = entries.filter(
+  /** What the search and the two filters leave: what is listed, and what a download holds. */
+  const chosen = () =>
+    entries.filter(
       (entry) =>
         (state.file === "all" || entry.file === state.file) &&
         (state.shown === "all" || (state.shown === "missing" ? !entry.text : entry.changed)) &&
         (!state.search ||
           [entry.source, entry.text, entry.key].some((text) => text?.toLowerCase().includes(state.search)))
     );
+
+  const list = () => {
+    const found = chosen();
     const pages = Math.max(1, Math.ceil(found.length / PAGE));
     state.page = Math.min(state.page, pages - 1);
     const turn = (by) => () => {
@@ -33990,7 +34401,164 @@ async function textsOf(root, locale, again) {
 
   heading();
   list();
-  mount(root, el("div.translations__search", search), filters, rows);
+  const sheet = sheetPanel({ locale, path, entries, chosen, onSaved: (refused) => textsOf(root, locale, again, refused) });
+  mount(root, el("div.translations__search", search), filters, sheet, rows);
+  if (refusals.length) sheet.append(refusedList(refusals));
+}
+
+const XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+/** The widths of a sheet's columns, in characters. */
+const WIDTHS = [50, 50, 24, 24, 24, 44];
+/** How many translations go to the API in one request. */
+const AT_ONCE = 500;
+/** How many of a long list are named. */
+const EXAMPLES = 5;
+const ROWS_NAMED = 20;
+
+/** The texts as a spreadsheet: downloaded, filled in elsewhere, and uploaded again. */
+function sheetPanel({ locale, path, entries, chosen, onSaved }) {
+  const findings = el("div");
+  const rows = () =>
+    sheetRows(
+      [
+        t("translations.defaultText"),
+        t("translations.translation"),
+        t("translations.defaultPlural"),
+        t("translations.pluralTranslation"),
+        t("translations.where"),
+        t("translations.key"),
+      ],
+      chosen(),
+      (file) => files().find(({ value }) => value === file).label
+    );
+  const csvName = csvFileName(\`translations-\${locale}\`);
+  const excel = () => {
+    const book = writeXlsx(\`\${t("translations.title")} \${locale}\`, rows(), WIDTHS);
+    downloadFile(csvName.replace(/csv$/, "xlsx"), new Blob([book], { type: XLSX }));
+  };
+  const csv = () => {
+    const [headings, ...body] = rows();
+    downloadCsv(csvName, toCsv(headings, body));
+  };
+
+  const save = async (plan, buttons) => {
+    for (const button of buttons) button.disabled = true;
+    const writes = plan.writes.map(({ write }) => write);
+    const refused = [];
+    let saved = 0;
+    try {
+      for (let at = 0; at < writes.length; at += AT_ONCE) {
+        const answer = await api.post(path, { entries: writes.slice(at, at + AT_ONCE) });
+        saved += answer.saved;
+        refused.push(...answer.refused);
+      }
+    } catch (error) {
+      toast(error.message, "error");
+    }
+    // Those before one that failed are saved.
+    if (saved) toast(t("translations.sheetSaved", { count: saved }), "success");
+    await onSaved(refused);
+  };
+
+  const open = async (file) => {
+    mount(findings);
+    try {
+      const plan = planImport(await readSheet(new Uint8Array(await file.arrayBuffer())), entries);
+      const cancel = el("button.btn", { type: "button", onclick: () => mount(findings) }, t("common.cancel"));
+      const keep = el("button.btn.btn--primary", { type: "button" }, t("common.save"));
+      keep.addEventListener("click", () => save(plan, [keep, cancel]));
+      mount(
+        findings,
+        found(file.name, plan),
+        el("div.editor__actions", plan.writes.length ? keep : null, cancel)
+      );
+    } catch (error) {
+      toast(error instanceof SheetError ? problemText(error.problem) : error.message, "error");
+    }
+  };
+
+  const input = el("input", {
+    type: "file",
+    accept: ".xlsx,.xls,.csv,.txt",
+    hidden: true,
+    "aria-label": t("translations.upload"),
+    onchange: () => {
+      const [file] = input.files;
+      // Emptied, so that the same file can be chosen again once it is corrected.
+      input.value = "";
+      if (file) open(file);
+    },
+  });
+  return el(
+    "section.translations__sheet",
+    el(
+      "div",
+      el("h3.translations__sheet-title", t("translations.sheet")),
+      el("p.muted", t("translations.sheetHint"))
+    ),
+    el(
+      "div.editor__actions",
+      el("button.btn", { type: "button", onclick: excel }, \`↓ \${t("translations.downloadExcel")}\`),
+      el("button.btn", { type: "button", onclick: csv }, \`↓ \${t("translations.downloadCsv")}\`),
+      el("button.btn.btn--primary", { type: "button", onclick: () => input.click() }, \`↑ \${t("translations.upload")}\`),
+      input
+    ),
+    findings
+  );
+}
+
+const problemText = (problem) =>
+  ({
+    oldExcel: t("translations.sheet_oldExcel"),
+    unreadable: t("translations.sheet_unreadable"),
+    unrecognised: t("translations.sheet_unrecognised"),
+  })[problem];
+
+/** What saving an uploaded sheet would do. Nothing is saved until that is asked for. */
+function found(name, plan) {
+  const replaced = plan.writes.filter(({ before }) => before).length;
+  const more = plan.unknown.length > ROWS_NAMED ? ", …" : "";
+  // A text said in many places is one line here.
+  const pairs = [...new Set(plan.writes.map(({ write, source }) => \`\${source} → \${write.text}\`))];
+  return el(
+    "div.translations__found",
+    el(
+      "p",
+      el("strong", name),
+      ": ",
+      plan.writes.length
+        ? t("translations.sheetFound", { count: plan.writes.length })
+        : t("translations.sheetNothing")
+    ),
+    replaced ? el("p", t("translations.sheetReplaces", { count: replaced })) : null,
+    plan.same ? el("p.muted", t("translations.sheetSame", { count: plan.same })) : null,
+    plan.unknown.length
+      ? el(
+          "p.translations__changed",
+          t("translations.sheetUnknown", {
+            count: plan.unknown.length,
+            rows: plan.unknown.slice(0, ROWS_NAMED).join(", ") + more,
+          })
+        )
+      : null,
+    el(
+      "ul",
+      pairs.slice(0, EXAMPLES).map((pair) => el("li", pair)),
+      pairs.length > EXAMPLES ? el("li", "…") : null
+    )
+  );
+}
+
+function refusedList(refused) {
+  return el(
+    "div.translations__found",
+    { role: "alert" },
+    el("strong", t("translations.sheetRefused", { count: refused.length })),
+    el(
+      "ul",
+      refused.map(({ key, message }) => el("li", el("code.translations__key", key), \` \${message}\`))
+    )
+  );
 }
 
 function textRow(entry, locale, save) {
@@ -34482,25 +35050,49 @@ export default {
   "translations.changedHint": "The default text has changed since this was translated. Save to say it still fits.",
   "translations.code": "Language code",
   "translations.codeHint": "Such as fr, de, es or pt-BR.",
+  "translations.defaultPlural": "Default plural",
   "translations.defaultText": "Default text",
+  "translations.downloadCsv": "Download CSV",
+  "translations.downloadExcel": "Download Excel",
   "translations.file_api": "Messages",
   "translations.file_dictionary": "Windows, tabs and fields",
   "translations.file_ui": "Screens",
   "translations.intro": "Every text of the application, in {language}, beside its translation. A text with no translation is shown in {language}.",
+  "translations.key": "Key",
   "translations.languageAdded": "{language} was added",
   "translations.languageRemoved": "{language} was removed",
   "translations.missing": "Missing",
   "translations.none": "The application is in {language} only. Add a language to translate it.",
   "translations.nothing": "No text matches.",
   "translations.plural": "Plural",
+  "translations.pluralTranslation": "Plural translation",
   "translations.progress": "{done} of {total} translated",
   "translations.removeHint": "Nothing has been translated into {language}.",
   "translations.removeLanguage": "Remove {language}",
   "translations.saved": "Saved",
   "translations.search": "Search the texts…",
+  "translations.sheet": "Translate in a spreadsheet",
+  "translations.sheetFound_one": "{count} translation to save",
+  "translations.sheetFound_other": "{count} translations to save",
+  "translations.sheetHint": "Download the texts listed below, write each translation in the column beside its default text, and upload the file as Excel (.xlsx) or CSV. An empty cell changes nothing. A sheet of your own works too: one column with the default texts and, to its right, one with the translations.",
+  "translations.sheetNothing": "There is nothing new to save in this sheet.",
+  "translations.sheetRefused_one": "{count} translation was not saved",
+  "translations.sheetRefused_other": "{count} translations were not saved",
+  "translations.sheetReplaces_one": "{count} of them replaces a translation there is.",
+  "translations.sheetReplaces_other": "{count} of them replace a translation there is.",
+  "translations.sheetSame_one": "{count} translation is there already.",
+  "translations.sheetSame_other": "{count} translations are there already.",
+  "translations.sheetSaved_one": "{count} translation saved",
+  "translations.sheetSaved_other": "{count} translations saved",
+  "translations.sheetUnknown_one": "{count} row is not a text of this application and is left out: {rows}",
+  "translations.sheetUnknown_other": "{count} rows are not texts of this application and are left out: {rows}",
+  "translations.sheet_oldExcel": "This is the older Excel format (.xls). Save it as .xlsx or CSV and upload that.",
+  "translations.sheet_unreadable": "This file could not be read as a sheet. Save it as .xlsx or CSV and upload that.",
+  "translations.sheet_unrecognised": "No column of this sheet holds the application's default texts. The translation goes in the column to the right of them.",
   "translations.show": "Show",
   "translations.title": "Translations",
   "translations.translation": "Translation",
+  "translations.upload": "Upload a sheet",
   "translations.where": "Where",
   "type.amount": "Amount",
   "type.calculated": "Calculated",
@@ -34522,7 +35114,7 @@ export default {
 };
 `
 });
-var RUNTIME_BYTES = 788207;
+var RUNTIME_BYTES = 813631;
 
 // packages/core/src/types/bus-entity.types.ts
 function attributeTypeToReferenceId(type) {

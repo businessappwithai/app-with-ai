@@ -67,6 +67,14 @@ export interface TranslationWrite {
   /** Empty or null takes the translation away. */
   text: string | null;
   plural?: string | null;
+  /** From a sheet: the default text it was translated from, when that has changed since. */
+  source?: string | null;
+}
+
+/** What became of a sheet's translations. */
+export interface TranslationsSaved {
+  saved: number;
+  refused: Array<{ file: TranslationFile; key: string; message: string }>;
 }
 
 export interface ServedCatalogue {
@@ -385,43 +393,69 @@ export class I18nCatalogueService implements OnModuleInit {
   async translate(asked: string, write: TranslationWrite): Promise<TranslationEntry> {
     const locale = await this.another(asked);
     return this.serialized(async () => {
-      const id = `${write.file}:${write.key}`;
-      const entry = (await this.needed(locale)).get(id);
+      const entry = (await this.needed(locale)).get(idOf(write));
       if (!entry) throw appError("NOT_FOUND", { message: say("i18n.noSuchEntry", { key: write.key }) });
-      const text = write.text?.trim() ?? "";
-      const plural = entry.sourcePlural ? (write.plural?.trim() ?? "") : "";
-      if (Math.max(text.length, plural.length) > LONGEST) {
-        throw appError("VALIDATION_FAILED", { message: say("i18n.tooLong", { limit: LONGEST }) });
-      }
-      // A name in braces the application does not fill in would be shown as it is typed.
-      const known = placeholders(entry.source);
-      const unknown =
-        write.file === "dictionary" ? [] : placeholders(text).filter((name) => !known.includes(name));
-      if (unknown.length > 0) {
-        throw appError("VALIDATION_FAILED", {
-          message: say("i18n.unknownPlaceholder", {
-            names: unknown.map((name) => `{${name}}`).join(", "),
-          }),
-        });
-      }
-
-      const own: LabelEntry | null = text ? { name: text, ...(plural && { plural }) } : null;
-      const target = this.file(locale, `${write.file}.json`);
-      if (write.file === "dictionary") {
-        const next = changed(await this.read(locale), write.key, own);
-        await this.replace(target, serializeCatalogue(next));
-      } else {
-        const next = changed(await this.messages(locale, write.file), write.key, own?.name ?? null);
-        await this.replace(target, serializeMessages(next));
-      }
-      const noted = await this.messages(locale, "source");
-      await this.replace(
-        this.file(locale, SOURCE_FILE),
-        serializeMessages(changed(noted, id, own ? sourceText(entry) : null))
-      );
-      await this.loadWords();
+      const refusal = refusalOf(entry, write);
+      if (refusal) throw appError("VALIDATION_FAILED", { message: refusal });
+      const own = labelOf(entry, write);
+      await this.save(locale, [{ entry, own, source: sourceText(entry) }]);
       return { ...entry, ...(own && { text: own.name, ...(own.plural && { plural: own.plural }) }) };
     });
+  }
+
+  /**
+   * Write what a sheet holds. One that cannot be used is answered with its reason
+   * and does not stop the others.
+   */
+  async translateAll(asked: string, writes: TranslationWrite[]): Promise<TranslationsSaved> {
+    const locale = await this.another(asked);
+    return this.serialized(async () => {
+      const needed = await this.needed(locale);
+      const refused: TranslationsSaved["refused"] = [];
+      const good = new Map<string, Saving>();
+      for (const write of writes) {
+        const entry = needed.get(idOf(write));
+        const message = entry
+          ? refusalOf(entry, write)
+          : say("i18n.noSuchEntry", { key: write.key });
+        if (message) refused.push({ file: write.file, key: write.key, message });
+        else {
+          const source = write.source?.trim() || sourceText(entry!);
+          good.set(idOf(write), { entry: entry!, own: labelOf(entry!, write), source });
+        }
+      }
+      if (good.size > 0) await this.save(locale, [...good.values()]);
+      return { saved: good.size, refused };
+    });
+  }
+
+  /** Each file once, however many entries it is for. */
+  private async save(locale: string, savings: Saving[]): Promise<void> {
+    for (const file of FILES) {
+      const mine = savings.filter(({ entry }) => entry.file === file);
+      if (mine.length === 0) continue;
+      const text =
+        file === "dictionary"
+          ? serializeCatalogue(
+              changed(
+                await this.read(locale),
+                mine.map(({ entry, own }) => [entry.key, own])
+              )
+            )
+          : serializeMessages(
+              changed(
+                await this.messages(locale, file),
+                mine.map(({ entry, own }) => [entry.key, own?.name ?? null])
+              )
+            );
+      await this.replace(this.file(locale, `${file}.json`), text);
+    }
+    const noted = changed(
+      await this.messages(locale, "source"),
+      savings.map(({ entry, own, source }) => [idOf(entry), own ? source : null])
+    );
+    await this.replace(this.file(locale, SOURCE_FILE), serializeMessages(noted));
+    await this.loadWords();
   }
 
   /** Start a language: it is offered at once, in English until it is translated. */
@@ -499,10 +533,47 @@ function sourceText(entry: TranslationEntry): string {
   return entry.sourcePlural ? `${entry.source}\n${entry.sourcePlural}` : entry.source;
 }
 
-function changed<T>(entries: Record<string, T>, key: string, value: T | null): Record<string, T> {
+/** An entry about to be written; `own` null takes its translation away. */
+interface Saving {
+  entry: TranslationEntry;
+  own: LabelEntry | null;
+  /** The default text it was translated from. */
+  source: string;
+}
+
+const idOf = ({ file, key }: { file: TranslationFile; key: string }): string => `${file}:${key}`;
+
+/** What an entry would be called; its plural only where the default text has one. */
+function labelOf(entry: TranslationEntry, write: TranslationWrite): LabelEntry | null {
+  const name = write.text?.trim() ?? "";
+  const plural = entry.sourcePlural ? (write.plural?.trim() ?? "") : "";
+  return name ? { name, ...(plural && { plural }) } : null;
+}
+
+/** Why a translation cannot be used, or null. */
+function refusalOf(entry: TranslationEntry, write: TranslationWrite): string | null {
+  const own = labelOf(entry, write);
+  if (!own) return null;
+  if (Math.max(own.name.length, own.plural?.length ?? 0) > LONGEST) {
+    return say("i18n.tooLong", { limit: LONGEST });
+  }
+  if (entry.file === "dictionary") return null;
+  // A name in braces the application does not fill in would be shown as it is typed.
+  const known = placeholders(entry.source);
+  const unknown = placeholders(own.name).filter((name) => !known.includes(name));
+  if (unknown.length === 0) return null;
+  return say("i18n.unknownPlaceholder", { names: unknown.map((name) => `{${name}}`).join(", ") });
+}
+
+function changed<T>(
+  entries: Record<string, T>,
+  changes: Array<[key: string, value: T | null]>
+): Record<string, T> {
   const next = { ...entries };
-  if (value === null) delete next[key];
-  else next[key] = value;
+  for (const [key, value] of changes) {
+    if (value === null) delete next[key];
+    else next[key] = value;
+  }
   return next;
 }
 

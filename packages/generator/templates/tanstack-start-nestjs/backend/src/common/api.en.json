@@ -67,6 +67,7 @@
   "database.tooLong": "A value was too long for its column.",
   "database.unique": "A record with the same value{where} already exists.",
   "database.wrongType": "A value was not valid for its column type.",
+  "i18n.badSheet": "Send translations as a list, at most {limit} at a time.",
   "i18n.badWrite": "A translation names its file (dictionary, ui or api), its key and its text.",
   "i18n.defaultIsWritten": "The default language is written from the Application Dictionary and is not translated here.",
   "i18n.languageExists": "There are files for {code} already.",

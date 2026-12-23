@@ -493,6 +493,10 @@ export class TanStackStartFrontendGenerator extends BaseGenerator {
     const csvContent = await this.component("src/lib/csv.ts");
     await fs.writeFile(path.join(outputDir, "src/lib/csv.ts"), csvContent);
 
+    // Admin → Translations as a spreadsheet: written, and read back.
+    const sheetContent = await this.component("src/lib/translation-sheet.ts");
+    await fs.writeFile(path.join(outputDir, "src/lib/translation-sheet.ts"), sheetContent);
+
     // How the browser logs, and how it reads what the API says went wrong. The API
     // client, the query provider and the root error component all import them, so
     // leaving them out fails the generated build.

@@ -754,6 +754,13 @@ picker chooses one, and a text with no translation is shown in English. Only Eng
 | The API's words | `backend/src/common/api.en.json`, read with `say` (`common/say.ts`) in the caller's language (`common/languages.ts`: the `app_language` cookie, else `Accept-Language`); written into an application as `common/api-en.ts` together with the error catalogue's messages |
 | Translating | `routes/admin/translations.tsx` and `GET`/`PUT /api/i18n/:locale/translations`, administrator only. `i18n/<language>/source.json` holds the English each text was translated from, which is how a changed one is marked |
 
+**A language can be translated in a spreadsheet**, in both stacks' Translations window: download the listed texts as Excel or CSV,
+fill in the column beside each default text, upload, look at what would change, save. `frontend/src/lib/translation-sheet.ts` reads and
+writes the files with no library and is carried by the browser stack as `ui/sheet.js` (its header says how to make it; held by
+`generators/__tests__/translation-sheet.test.ts`). Columns are found by what they hold, never by heading, so a two-column sheet of
+somebody's own works; an empty cell never removes a translation. It is saved by `POST /i18n/:locale/translations`, which
+answers 200 with `{ saved, refused }`: one bad row does not stop the others.
+
 Things to keep true:
 
 - **`model-catalogue.ts` must say exactly what the running application derives.** A difference is a label that

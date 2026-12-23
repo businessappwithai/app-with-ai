@@ -66,11 +66,18 @@ export function toCsv(headers: string[], rows: string[][]): string {
  * application generated from a model in any language is most of them.
  */
 export function downloadCsv(fileName: string, csv: string): void {
-  const blob = new Blob([`﻿${csv}`], { type: "text/csv;charset=utf-8;" });
+  downloadFile(
+    fileName.endsWith(".csv") ? fileName : `${fileName}.csv`,
+    new Blob([`﻿${csv}`], { type: "text/csv;charset=utf-8;" })
+  );
+}
+
+/** Hand any file to the browser as a download. */
+export function downloadFile(fileName: string, blob: Blob): void {
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
-  link.download = fileName.endsWith(".csv") ? fileName : `${fileName}.csv`;
+  link.download = fileName;
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);

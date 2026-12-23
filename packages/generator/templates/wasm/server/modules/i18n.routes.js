@@ -9,12 +9,15 @@
 import { Router } from "../lib/router.js";
 import { json, noContent, readJson } from "../lib/http.js";
 import { readableTables, requireAdmin, requireUser } from "../lib/guards.js";
+import { inLanguage } from "../lib/say.js";
 import {
   addLanguage,
   labelsFor,
   removeLanguage,
   screenWords,
+  speakerFor,
   translate,
+  translateAll,
   translations,
 } from "../lib/catalogue.js";
 
@@ -36,6 +39,14 @@ export function i18nRoutes(model) {
   router.put("/:locale/translations", async (request, { db, params, user }) => {
     requireAdmin(user);
     return json(await translate(db, params.locale, await readJson(request)));
+  });
+
+  // Many at once, as a sheet holds them. What it refuses is inside a good answer, so it is said here.
+  router.post("/:locale/translations", async (request, { db, params, user }) => {
+    requireAdmin(user);
+    const answer = await translateAll(db, params.locale, await readJson(request));
+    const speaker = await speakerFor(db, request.headers.get("accept-language"));
+    return json(speaker ? inLanguage(answer, speaker) : answer);
   });
 
   router.post("/", async (request, { db, user }) => {
