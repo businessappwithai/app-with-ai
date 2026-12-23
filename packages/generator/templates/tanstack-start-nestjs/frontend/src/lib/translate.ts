@@ -53,6 +53,18 @@ export function languageName(code: string, inLanguage = code): string {
 let messages: UiMessages = english;
 let language = DEFAULT_LANGUAGE;
 
+/**
+ * A language's name to put inside the sentence of `key`, in the words that
+ * sentence is shown in: English for one nobody has translated, so that a German
+ * reader is not shown "in Englisch".
+ */
+export function languageNameIn(key: UiKey, code: string): string {
+  // A text that counts has no entry of its own; its `_other` form stands for it.
+  const at = key in english ? key : `${key}_other`;
+  const untranslated = messages[at] === (english as UiMessages)[at];
+  return languageName(code, untranslated ? DEFAULT_LANGUAGE : language);
+}
+
 /** Use another language's words from now on. In the browser only: the server's copy is every request's. */
 export function setMessages(next: string, words: UiMessages): void {
   language = next;

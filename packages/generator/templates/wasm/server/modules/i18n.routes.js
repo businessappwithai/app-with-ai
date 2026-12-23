@@ -12,6 +12,7 @@ import { readableTables, requireAdmin, requireUser } from "../lib/guards.js";
 import { inLanguage } from "../lib/say.js";
 import {
   addLanguage,
+  clearTranslations,
   labelsFor,
   removeLanguage,
   screenWords,
@@ -52,6 +53,11 @@ export function i18nRoutes(model) {
   router.post("/", async (request, { db, user }) => {
     requireAdmin(user);
     return json(await addLanguage(db, (await readJson(request)).locale), { status: 201 });
+  });
+
+  router.delete("/:locale/translations", async (_request, { db, params, user }) => {
+    requireAdmin(user);
+    return json(await clearTranslations(db, params.locale));
   });
 
   router.delete("/:locale", async (_request, { db, params, user }) => {

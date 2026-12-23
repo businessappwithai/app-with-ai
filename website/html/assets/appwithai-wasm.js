@@ -17184,6 +17184,14 @@ export async function addLanguage(db, asked) {
   return { locale };
 }
 
+/** Take away every translation of one language, those of texts no longer said too. */
+export async function clearTranslations(db, asked) {
+  const locale = await another(db, asked);
+  const cleared = await db.count("sys_i18n", { locale });
+  await db.remove("sys_i18n", { locale });
+  return { cleared };
+}
+
 /** Take away a language nobody has translated anything into. */
 export async function removeLanguage(db, asked) {
   const locale = await another(db, asked);
@@ -22786,6 +22794,7 @@ import { readableTables, requireAdmin, requireUser } from "../lib/guards.js";
 import { inLanguage } from "../lib/say.js";
 import {
   addLanguage,
+  clearTranslations,
   labelsFor,
   removeLanguage,
   screenWords,
@@ -22826,6 +22835,11 @@ export function i18nRoutes(model) {
   router.post("/", async (request, { db, user }) => {
     requireAdmin(user);
     return json(await addLanguage(db, (await readJson(request)).locale), { status: 201 });
+  });
+
+  router.delete("/:locale/translations", async (_request, { db, params, user }) => {
+    requireAdmin(user);
+    return json(await clearTranslations(db, params.locale));
   });
 
   router.delete("/:locale", async (_request, { db, params, user }) => {
@@ -27851,6 +27865,7 @@ export function planImport(sheet, entries) {
   const heading = tidy(byId.get("ui:translations.defaultText")?.source);
   const found = new Map;
   const unknown = [];
+  const said = new Map;
   rows.forEach((row, at) => {
     const text = textAt === keyAt ? "" : row[textAt] ?? "";
     const plural = pluralAt < 0 ? "" : row[pluralAt + 1] ?? "";
@@ -27863,10 +27878,26 @@ export function planImport(sheet, entries) {
     const meant = named ? [named] : bySource.get(source) ?? [];
     if (meant.length === 0)
       unknown.push(at + 1);
-    for (const entry of meant)
-      found.set(idOf(entry), { text, plural, from: named ? source : "" });
+    for (const entry of meant) {
+      const id = idOf(entry);
+      found.set(id, { text, plural, from: named ? source : "" });
+      if (text)
+        said.set(id, (said.get(id) ?? new Set).add(text));
+    }
   });
-  const plan = { writes: [], same: 0, unknown };
+  const plan = { writes: [], same: 0, unknown, conflicts: [] };
+  const told = new Set;
+  for (const [id, texts] of said) {
+    if (texts.size < 2)
+      continue;
+    const { source } = byId.get(id);
+    const given = [...texts];
+    const used = found.get(id).text || given.at(-1);
+    const line = JSON.stringify([source, given, used]);
+    if (!told.has(line))
+      plan.conflicts.push({ source, given, used });
+    told.add(line);
+  }
   for (const [id, { text: given, plural: givenPlural, from }] of found) {
     const entry = byId.get(id);
     const text = given || tidy(entry.text);
@@ -28336,6 +28367,17 @@ function find(key, count) {
     if (text !== undefined) return text;
   }
   return messages[key] ?? key;
+}
+
+/**
+ * A language's name to put inside the sentence of \`key\`, in the words that
+ * sentence is shown in: English for one nobody has translated, so that a German
+ * reader is not shown "in Englisch".
+ */
+export function languageNameIn(key, code) {
+  // A text that counts has no entry of its own; its \`_other\` form stands for it.
+  const at = key in english ? key : \`\${key}_other\`;
+  return languageName(code, messages[at] === english[at] ? DEFAULT_LANGUAGE : current);
 }
 
 /** The words for a key, with \`{name}\` replaced by \`values.name\`; \`count\` picks the form. */
@@ -34159,7 +34201,7 @@ import { api } from "../api.js";
 import { csvFileName, downloadCsv, downloadFile, toCsv } from "../csv.js";
 import { planImport, readSheet, SheetError, sheetRows, writeXlsx } from "../sheet.js";
 import { languagesChanged, setHelp } from "../main.js";
-import { language, languageName, languages, t } from "../translate.js";
+import { language, languageName, languageNameIn, languages, t } from "../translate.js";
 
 const DEFAULT_LANGUAGE = "en";
 const PAGE = 50;
@@ -34194,9 +34236,8 @@ export async function translationsView(root, { user } = {}, chosen = null) {
   const locale = [chosen, language(), others[0]].find((code) => others.includes(code)) ?? null;
   const again = (code) => translationsView(root, { user }, code);
 
-  const about = t(locale ? "translations.intro" : "translations.none", {
-    language: nameOf(DEFAULT_LANGUAGE),
-  });
+  const aboutKey = locale ? "translations.intro" : "translations.none";
+  const about = t(aboutKey, { language: languageNameIn(aboutKey, DEFAULT_LANGUAGE) });
   if (root.isConnected) setHelp(about);
 
   const addSlot = el("div");
@@ -34244,7 +34285,9 @@ function addForm(again, close) {
           const added = await api.post("/i18n", { locale: code.value.trim() });
           if (!languages().includes(added.locale)) languages().push(added.locale);
           languagesChanged();
-          toast(t("translations.languageAdded", { language: nameOf(added.locale) }), "success");
+          toast(t("translations.languageAdded", {
+            language: languageNameIn("translations.languageAdded", added.locale),
+          }), "success");
           await again(added.locale);
         } catch (error) {
           toast(error.message, "error");
@@ -34315,27 +34358,70 @@ async function textsOf(root, locale, again, refusals = []) {
         "p.muted",
         t("translations.progress", { done: entries.length - missing, total: entries.length })
       ),
-      missing === entries.length
+      entries.length > missing
         ? el(
+            "button.btn",
+            { type: "button", onclick: () => confirmClear(entries.length - missing) },
+            t("translations.clearAll")
+          )
+        : el(
             "button.btn",
             {
               type: "button",
-              title: t("translations.removeHint", { language: nameOf(locale) }),
+              title: t("translations.removeHint", {
+                language: languageNameIn("translations.removeHint", locale),
+              }),
               onclick: async () => {
                 try {
                   await api.delete(\`/i18n/\${encodeURIComponent(locale)}\`);
                   if (languages().includes(locale)) languages().splice(languages().indexOf(locale), 1);
                   languagesChanged();
-                  toast(t("translations.languageRemoved", { language: nameOf(locale) }), "success");
+                  toast(t("translations.languageRemoved", {
+                      language: languageNameIn("translations.languageRemoved", locale),
+                    }), "success");
                   await again(null);
                 } catch (error) {
                   toast(error.message, "error");
                 }
               },
             },
-            t("translations.removeLanguage", { language: nameOf(locale) })
+            t("translations.removeLanguage", {
+              language: languageNameIn("translations.removeLanguage", locale),
+            })
           )
-        : null
+    );
+  };
+
+  /** Two presses, the second beside what it will do: there is no taking it back. */
+  const confirmSlot = el("div");
+  const confirmClear = (count) => {
+    const cancel = el("button.btn", { type: "button", onclick: () => mount(confirmSlot) }, t("common.cancel"));
+    const go = el("button.btn.btn--primary", { type: "button" }, t("translations.clearAll"));
+    go.addEventListener("click", async () => {
+      go.disabled = cancel.disabled = true;
+      try {
+        const { cleared } = await api.delete(path);
+        toast(t("translations.cleared", { count: cleared }), "success");
+        await textsOf(root, locale, again);
+      } catch (error) {
+        toast(error.message, "error");
+        mount(confirmSlot);
+      }
+    });
+    mount(
+      confirmSlot,
+      el(
+        "div.translations__found",
+        { role: "alert" },
+        el(
+          "p",
+          t("translations.clearConfirm", {
+            language: languageNameIn("translations.clearConfirm", locale),
+            count,
+          })
+        ),
+        el("div.editor__actions", go, cancel)
+      )
     );
   };
 
@@ -34402,7 +34488,7 @@ async function textsOf(root, locale, again, refusals = []) {
   heading();
   list();
   const sheet = sheetPanel({ locale, path, entries, chosen, onSaved: (refused) => textsOf(root, locale, again, refused) });
-  mount(root, el("div.translations__search", search), filters, sheet, rows);
+  mount(root, el("div.translations__search", search), filters, confirmSlot, sheet, rows);
   if (refusals.length) sheet.append(refusedList(refusals));
 }
 
@@ -34532,6 +34618,20 @@ function found(name, plan) {
     ),
     replaced ? el("p", t("translations.sheetReplaces", { count: replaced })) : null,
     plan.same ? el("p.muted", t("translations.sheetSame", { count: plan.same })) : null,
+    plan.conflicts.length
+      ? el(
+          "div.translations__changed",
+          { role: "alert" },
+          el("p", t("translations.sheetConflicts", { count: plan.conflicts.length })),
+          el(
+            "ul",
+            plan.conflicts
+              .slice(0, EXAMPLES)
+              .map(({ source, given, used }) => el("li", \`\${source}: \${given.join(" / ")} → \${used}\`)),
+            plan.conflicts.length > EXAMPLES ? el("li", "…") : null
+          )
+        )
+      : null,
     plan.unknown.length
       ? el(
           "p.translations__changed",
@@ -35048,6 +35148,11 @@ export default {
   "translations.all": "All",
   "translations.changed": "Default text changed",
   "translations.changedHint": "The default text has changed since this was translated. Save to say it still fits.",
+  "translations.clearAll": "Clear all translations",
+  "translations.clearConfirm_one": "This removes {count} translation into {language}, and it cannot be undone. Download the texts first to keep a copy.",
+  "translations.clearConfirm_other": "This removes all {count} translations into {language}, and it cannot be undone. Download the texts first to keep a copy.",
+  "translations.cleared_one": "{count} translation removed",
+  "translations.cleared_other": "{count} translations removed",
   "translations.code": "Language code",
   "translations.codeHint": "Such as fr, de, es or pt-BR.",
   "translations.defaultPlural": "Default plural",
@@ -35072,6 +35177,8 @@ export default {
   "translations.saved": "Saved",
   "translations.search": "Search the texts…",
   "translations.sheet": "Translate in a spreadsheet",
+  "translations.sheetConflicts_one": "{count} text is given two different translations. The one furthest down the sheet is used:",
+  "translations.sheetConflicts_other": "{count} texts are given two different translations. The one furthest down the sheet is used:",
   "translations.sheetFound_one": "{count} translation to save",
   "translations.sheetFound_other": "{count} translations to save",
   "translations.sheetHint": "Download the texts listed below, write each translation in the column beside its default text, and upload the file as Excel (.xlsx) or CSV. An empty cell changes nothing. A sheet of your own works too: one column with the default texts and, to its right, one with the translations.",
@@ -35114,7 +35221,7 @@ export default {
 };
 `
 });
-var RUNTIME_BYTES = 813631;
+var RUNTIME_BYTES = 817989;
 
 // packages/core/src/types/bus-entity.types.ts
 function attributeTypeToReferenceId(type) {

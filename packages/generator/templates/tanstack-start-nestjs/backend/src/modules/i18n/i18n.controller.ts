@@ -77,6 +77,12 @@ export class I18nController {
   }
 
   @UseGuards(SessionAuthGuard, AdminOnlyGuard)
+  @Delete(":locale/translations")
+  async clearTranslations(@Param("locale") locale: string) {
+    return this.catalogue.clearTranslations(locale);
+  }
+
+  @UseGuards(SessionAuthGuard, AdminOnlyGuard)
   @Post()
   async addLanguage(@Body() body: { locale?: unknown } | undefined) {
     return this.catalogue.addLanguage(String(body?.locale ?? ""));

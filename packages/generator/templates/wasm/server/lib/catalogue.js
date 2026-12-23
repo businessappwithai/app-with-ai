@@ -399,6 +399,14 @@ export async function addLanguage(db, asked) {
   return { locale };
 }
 
+/** Take away every translation of one language, those of texts no longer said too. */
+export async function clearTranslations(db, asked) {
+  const locale = await another(db, asked);
+  const cleared = await db.count("sys_i18n", { locale });
+  await db.remove("sys_i18n", { locale });
+  return { cleared };
+}
+
 /** Take away a language nobody has translated anything into. */
 export async function removeLanguage(db, asked) {
   const locale = await another(db, asked);

@@ -16,7 +16,7 @@ import { ADSidebar } from "@/components/admin/ad-sidebar";
 import { Button } from "@/components/ui/button";
 import { apiClient, getErrorMessage } from "@/lib/api-client";
 import { csvFileName, downloadCsv, downloadFile, toCsv } from "@/lib/csv";
-import { DEFAULT_LANGUAGE, languageName, t } from "@/lib/translate";
+import { DEFAULT_LANGUAGE, languageName, languageNameIn, t } from "@/lib/translate";
 import {
   planImport,
   readSheet,
@@ -78,7 +78,9 @@ function TranslationsPage() {
       await queryClient.invalidateQueries({ queryKey: ["admin", "translations", "languages"] });
       setChosen(added.locale);
       setAdding(false);
-      toast.success(t("translations.languageAdded", { language: nameOf(added.locale) }));
+      toast.success(t("translations.languageAdded", {
+          language: languageNameIn("translations.languageAdded", added.locale),
+        }));
     },
     onError: (error) => toast.error(getErrorMessage(error)),
   });
@@ -87,7 +89,9 @@ function TranslationsPage() {
     mutationFn: (code: string) => apiClient.delete(`/i18n/${encodeURIComponent(code)}`),
     onSuccess: async (_, code) => {
       await queryClient.invalidateQueries({ queryKey: ["admin", "translations", "languages"] });
-      toast.success(t("translations.languageRemoved", { language: nameOf(code) }));
+      toast.success(t("translations.languageRemoved", {
+          language: languageNameIn("translations.languageRemoved", code),
+        }));
     },
     onError: (error) => toast.error(getErrorMessage(error)),
   });
@@ -107,7 +111,10 @@ function TranslationsPage() {
             <h1 className="text-2xl font-bold tracking-tight">{t("adminPages.translations")}</h1>
             <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
               {t(locale ? "translations.intro" : "translations.none", {
-                language: nameOf(DEFAULT_LANGUAGE),
+                language: languageNameIn(
+                  locale ? "translations.intro" : "translations.none",
+                  DEFAULT_LANGUAGE
+                ),
               })}
             </p>
           </div>
@@ -160,7 +167,6 @@ function TranslationsPage() {
           <Texts
             key={locale}
             locale={locale}
-            language={nameOf(locale)}
             onRemove={() => remove.mutate(locale)}
           />
         )}
@@ -169,15 +175,7 @@ function TranslationsPage() {
   );
 }
 
-function Texts({
-  locale,
-  language,
-  onRemove,
-}: {
-  locale: string;
-  language: string;
-  onRemove: () => void;
-}) {
+function Texts({ locale, onRemove }: { locale: string; onRemove: () => void }) {
   const queryClient = useQueryClient();
   const queryKey = ["admin", "translations", locale];
   const { data, error, isLoading } = useQuery({
@@ -190,6 +188,17 @@ function Texts({
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(0);
   const looked = useDeferredValue(search.trim().toLowerCase());
+  const [clearing, setClearing] = useState(false);
+  const clear = useMutation({
+    mutationFn: () =>
+      apiClient.delete<{ cleared: number }>(`/i18n/${encodeURIComponent(locale)}/translations`),
+    onSuccess: async ({ cleared }) => {
+      await queryClient.invalidateQueries({ queryKey });
+      setClearing(false);
+      toast.success(t("translations.cleared", { count: cleared }));
+    },
+    onError: (error) => toast.error(getErrorMessage(error)),
+  });
 
   const entries = useMemo(() => data?.entries ?? [], [data]);
   const counts = useMemo(
@@ -278,13 +287,48 @@ function Texts({
         <p className="pb-2 text-sm text-muted-foreground">
           {t("translations.progress", { done: counts.all - counts.missing, total: counts.all })}
         </p>
-        {counts.all === counts.missing && (
-          <Button variant="outline" title={t("translations.removeHint", { language })} onClick={onRemove}>
+        {counts.all > 0 && counts.all === counts.missing && (
+          <Button
+            variant="outline"
+            title={t("translations.removeHint", {
+              language: languageNameIn("translations.removeHint", locale),
+            })}
+            onClick={onRemove}
+          >
             <Trash2 className="mr-2 h-4 w-4" />
-            {t("translations.removeLanguage", { language })}
+            {t("translations.removeLanguage", {
+              language: languageNameIn("translations.removeLanguage", locale),
+            })}
+          </Button>
+        )}
+        {counts.all > counts.missing && (
+          <Button variant="outline" onClick={() => setClearing(true)} aria-expanded={clearing}>
+            <Trash2 className="mr-2 h-4 w-4" />
+            {t("translations.clearAll")}
           </Button>
         )}
       </div>
+
+      {/* Two presses, the second beside what it will do: there is no taking it back. */}
+      {clearing && counts.all > counts.missing && (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center gap-3 rounded-lg border border-destructive bg-card p-4 text-sm"
+        >
+          <p className="max-w-2xl">
+            {t("translations.clearConfirm", {
+              language: languageNameIn("translations.clearConfirm", locale),
+              count: counts.all - counts.missing,
+            })}
+          </p>
+          <Button variant="destructive" onClick={() => clear.mutate()} disabled={clear.isPending}>
+            {t("translations.clearAll")}
+          </Button>
+          <Button variant="outline" onClick={() => setClearing(false)} disabled={clear.isPending}>
+            {t("common.cancel")}
+          </Button>
+        </div>
+      )}
 
       <Sheet
         locale={locale}
@@ -534,6 +578,18 @@ function SheetFindings({ name, plan }: { name: string; plan: SheetPlan }) {
             rows: plan.unknown.slice(0, ROWS_NAMED).join(", ") + more,
           })}
         </p>
+      )}
+      {plan.conflicts.length > 0 && (
+        <div role="alert" className="text-amber-700 dark:text-amber-400">
+          <p>{t("translations.sheetConflicts", { count: plan.conflicts.length })}</p>
+          <ul>
+            {plan.conflicts.slice(0, EXAMPLES).map(({ source, given, used }) => {
+              const line = `${source}: ${given.join(" / ")} → ${used}`;
+              return <li key={line}>{line}</li>;
+            })}
+            {plan.conflicts.length > EXAMPLES && <li>…</li>}
+          </ul>
+        </div>
       )}
       <ul className="text-muted-foreground">
         {pairs.slice(0, EXAMPLES).map((pair) => (

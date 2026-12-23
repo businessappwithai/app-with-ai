@@ -66,6 +66,7 @@ export function planImport(sheet, entries) {
   const heading = tidy(byId.get("ui:translations.defaultText")?.source);
   const found = new Map;
   const unknown = [];
+  const said = new Map;
   rows.forEach((row, at) => {
     const text = textAt === keyAt ? "" : row[textAt] ?? "";
     const plural = pluralAt < 0 ? "" : row[pluralAt + 1] ?? "";
@@ -78,10 +79,26 @@ export function planImport(sheet, entries) {
     const meant = named ? [named] : bySource.get(source) ?? [];
     if (meant.length === 0)
       unknown.push(at + 1);
-    for (const entry of meant)
-      found.set(idOf(entry), { text, plural, from: named ? source : "" });
+    for (const entry of meant) {
+      const id = idOf(entry);
+      found.set(id, { text, plural, from: named ? source : "" });
+      if (text)
+        said.set(id, (said.get(id) ?? new Set).add(text));
+    }
   });
-  const plan = { writes: [], same: 0, unknown };
+  const plan = { writes: [], same: 0, unknown, conflicts: [] };
+  const told = new Set;
+  for (const [id, texts] of said) {
+    if (texts.size < 2)
+      continue;
+    const { source } = byId.get(id);
+    const given = [...texts];
+    const used = found.get(id).text || given.at(-1);
+    const line = JSON.stringify([source, given, used]);
+    if (!told.has(line))
+      plan.conflicts.push({ source, given, used });
+    told.add(line);
+  }
   for (const [id, { text: given, plural: givenPlural, from }] of found) {
     const entry = byId.get(id);
     const text = given || tidy(entry.text);
