@@ -115,6 +115,11 @@ describe("a release for another kind of machine", () => {
     expect(compile).toContain('["bun", "install", "--os", "*", "--cpu", "*"]');
   });
 
+  // Bun's own signature is left on it, wrong once the applications are in the file.
+  it("an Intel Mac's executable has no signature rather than a wrong one", () => {
+    expect(compile).toContain('if (machine === "macos-x64") withoutSignature(made[machine]);');
+  });
+
   it("the servers find bin/app.exe on Windows", () => {
     for (const source of [
       read("reporting/run-reporting.ts"),

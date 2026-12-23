@@ -24,10 +24,12 @@ import {
   closeSync,
   cpSync,
   existsSync,
+  ftruncateSync,
   mkdirSync,
   openSync,
   readdirSync,
   readFileSync,
+  readSync,
   rmSync,
   statSync,
   writeFileSync,
@@ -201,11 +203,47 @@ for (const machine of machines) {
     throw: false,
   });
   if (!result.success) fail(result.logs.join("\n"));
+  if (machine === "macos-x64") withoutSignature(made[machine]);
   console.log(`compiled into ${made[machine]}`);
 }
 rmSync(STAGE, { recursive: true, force: true });
 rmSync(join(PROJECT, "frontend/.compile"), { recursive: true, force: true });
 if (made[HERE]) writeFileSync(join(BIN, "holds"), `${parts.join("\n")}\n`);
+
+/**
+ * Takes the signature off an executable for an Intel Mac. It is the one Bun itself was released with,
+ * and no longer true of a file with these applications in it; Bun signs again only for Apple silicon.
+ * An Intel Mac runs a program with no signature, and may stop one whose signature is wrong.
+ */
+function withoutSignature(path: string): void {
+  const SEGMENT = 0x19;
+  const SIGNATURE = 0x1d;
+  const file = openSync(path, "r+");
+  const header = Buffer.alloc(32);
+  readSync(file, header, 0, 32, 0);
+  const count = header.readUInt32LE(16);
+  const commands = Buffer.alloc(header.readUInt32LE(20));
+  readSync(file, commands, 0, commands.length, 32);
+  let at = 0;
+  let linkedit = -1;
+  for (let i = 0; i < count - 1; i++) {
+    if (commands.readUInt32LE(at) === SEGMENT && commands.toString("latin1", at + 8, at + 18) === "__LINKEDIT") linkedit = at;
+    at += commands.readUInt32LE(at + 4);
+  }
+  const start = commands.readUInt32LE(at + 8);
+  const last = commands.readUInt32LE(at) === SIGNATURE && start + commands.readUInt32LE(at + 12) === statSync(path).size;
+  if (linkedit < 0 || !last) fail(`${path} is not laid out in a way this script knows how to take the signature from.`);
+  const size = start - Number(commands.readBigUInt64LE(linkedit + 40));
+  commands.writeBigUInt64LE(BigInt(Math.ceil(size / 4096) * 4096), linkedit + 32);
+  commands.writeBigUInt64LE(BigInt(size), linkedit + 48);
+  header.writeUInt32LE(count - 1, 16);
+  header.writeUInt32LE(at, 20);
+  commands.fill(0, at);
+  writeSync(file, header, 0, 32, 0);
+  writeSync(file, commands, 0, commands.length, 32);
+  ftruncateSync(file, start);
+  closeSync(file);
+}
 
 // ── --zip: what runs elsewhere, and nothing else ──────────────────────────────
 

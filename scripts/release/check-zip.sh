@@ -33,7 +33,10 @@ case "$(uname -s)" in
     if [ "$(uname -s)" = Darwin ]; then
       # As Safari leaves it, and then the README's own step.
       find "$folder" -type f -exec xattr -w com.apple.quarantine "0083;00000000;Safari;" {} +
-      codesign --verify --verbose "$folder"/*/bin/app
+      # Signed rightly, or not at all: macOS may stop a program whose signature is wrong.
+      signed="$(codesign --verify --verbose "$folder"/*/bin/app 2>&1 || true)"
+      echo "$signed"
+      case "$(uname -m) $signed" in "arm64 "*"valid on disk"* | "x86_64 "*"not signed at all"*) ;; *) exit 1 ;; esac
       (cd "$folder"/* && grep -qx '   xattr -dr com.apple.quarantine .' README.md && xattr -dr com.apple.quarantine .)
     fi
     # What a plain machine has. Bun and Node are left out by not being named.
