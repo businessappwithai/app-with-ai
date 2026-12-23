@@ -295,6 +295,7 @@ export async function dictionaryView(root, { user } = {}) {
   mount(
     root,
     panel(
+      root,
       t("dictionary.title"),
       t("dictionary.about"),
       el(
@@ -468,6 +469,7 @@ export async function rulesView(root, { user } = {}) {
     mount(
       root,
       panel(
+        root,
         t("rules.title"),
         "",
         el(
@@ -484,6 +486,7 @@ export async function rulesView(root, { user } = {}) {
   mount(
     root,
     panel(
+      root,
       t("rules.title"),
       t("rules.about"),
       el(
@@ -686,6 +689,7 @@ export async function processesView(root, { user } = {}) {
   mount(
     root,
     panel(
+      root,
       t("processes.title"),
       t("processes.about"),
       el(
@@ -823,6 +827,7 @@ export async function auditView(root) {
     mount(
       root,
       panel(
+        root,
         t("audit.title"),
         t("audit.about"),
         page.data.length
@@ -851,7 +856,7 @@ export async function auditView(root) {
       )
     );
   } catch (error) {
-    mount(root, panel(t("audit.title"), "", empty(t("audit.notAvailable"), error.message)));
+    mount(root, panel(root, t("audit.title"), "", empty(t("audit.notAvailable"), error.message)));
   }
 }
 
@@ -868,6 +873,7 @@ export async function modelView(root) {
   mount(
     root,
     panel(
+      root,
       t("model.title"),
       t("model.about"),
       el(
@@ -910,9 +916,11 @@ export async function modelView(root) {
  * *and* the screen's registered help text, which is the same sentence shown
  * twice. It is the help now, and only the help, so there is one place in this
  * application that shows help and one control that opens it.
+ *
+ * A screen the reader has already left explains nothing: its root is off the page.
  */
-function panel(title, subtitle, body) {
-  if (subtitle) setHelp(subtitle);
+function panel(root, title, subtitle, body) {
+  if (subtitle && root.isConnected) setHelp(subtitle);
   return el("section", el("h2.section-title", title), body);
 }
 

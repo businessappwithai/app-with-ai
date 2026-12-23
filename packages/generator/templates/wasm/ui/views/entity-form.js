@@ -27,7 +27,7 @@
 
 import { el, helpToast, mount, spinner, toast, displayValue, formatNumeric } from "../dom.js";
 import { api } from "../api.js";
-import { setActions, childEntitiesOf } from "../main.js";
+import { currentRender, setActions, childEntitiesOf } from "../main.js";
 import { labelled, labelOf, valueLabel } from "../labels.js";
 import { formatLocale, t } from "../translate.js";
 import { fieldLogicState } from "../../server/lib/field-logic.js";
@@ -155,6 +155,9 @@ function typeChip(attribute, field) {
 
 export async function recordPanel(root, { entity, id, onClose, onSaved, navigate }) {
   const isNew = !id || id === "new";
+  /* Which screen this form belongs to. The action bar ignores a form that arrives
+     after the reader has moved on, or Save there would write this record. */
+  const screen = currentRender();
   mount(root, el("div.record", el("div.record__body", spinner(isNew ? t("record.preparing") : t("record.loading")))));
 
   let fields;
@@ -287,7 +290,7 @@ export async function recordPanel(root, { entity, id, onClose, onSaved, navigate
 
   const submit = async () => {
     violationBox.hidden = true;
-    setActions({ ...currentActions, busy: true });
+    setActions({ ...currentActions, busy: true }, screen);
 
     const payload = {};
     for (const [column, input] of inputs) {
@@ -327,7 +330,7 @@ export async function recordPanel(root, { entity, id, onClose, onSaved, navigate
         showProblem(violationBox, error);
       }
     } finally {
-      setActions({ ...currentActions, busy: false });
+      setActions({ ...currentActions, busy: false }, screen);
     }
   };
 
@@ -337,7 +340,7 @@ export async function recordPanel(root, { entity, id, onClose, onSaved, navigate
     onNew: () => navigate(`/entity/${entity.routeName}/new`),
     newLabel: entity.displayName,
   };
-  setActions(currentActions);
+  setActions(currentActions, screen);
 
   const saveButton = el(
     "button.btn.btn--primary",

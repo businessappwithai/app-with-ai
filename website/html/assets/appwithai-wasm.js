@@ -27456,7 +27456,10 @@ async function render() {
   }
 
   const shell = ensureShell(root);
-  const outlet = shell.querySelector(".outlet");
+  /* An outlet of its own for every screen. A screen left before its data came
+     goes on to draw into the one it was given, which is no longer on the page. */
+  const outlet = el("main.outlet");
+  shell.querySelector(".outlet").replaceWith(outlet);
   const route = (window.location.hash || "#/").slice(1);
   state.actions = {};
   state.renderId += 1;
@@ -28243,6 +28246,7 @@ export async function dictionaryView(root, { user } = {}) {
   mount(
     root,
     panel(
+      root,
       t("dictionary.title"),
       t("dictionary.about"),
       el(
@@ -28416,6 +28420,7 @@ export async function rulesView(root, { user } = {}) {
     mount(
       root,
       panel(
+        root,
         t("rules.title"),
         "",
         el(
@@ -28432,6 +28437,7 @@ export async function rulesView(root, { user } = {}) {
   mount(
     root,
     panel(
+      root,
       t("rules.title"),
       t("rules.about"),
       el(
@@ -28634,6 +28640,7 @@ export async function processesView(root, { user } = {}) {
   mount(
     root,
     panel(
+      root,
       t("processes.title"),
       t("processes.about"),
       el(
@@ -28771,6 +28778,7 @@ export async function auditView(root) {
     mount(
       root,
       panel(
+        root,
         t("audit.title"),
         t("audit.about"),
         page.data.length
@@ -28799,7 +28807,7 @@ export async function auditView(root) {
       )
     );
   } catch (error) {
-    mount(root, panel(t("audit.title"), "", empty(t("audit.notAvailable"), error.message)));
+    mount(root, panel(root, t("audit.title"), "", empty(t("audit.notAvailable"), error.message)));
   }
 }
 
@@ -28816,6 +28824,7 @@ export async function modelView(root) {
   mount(
     root,
     panel(
+      root,
       t("model.title"),
       t("model.about"),
       el(
@@ -28858,9 +28867,11 @@ export async function modelView(root) {
  * *and* the screen's registered help text, which is the same sentence shown
  * twice. It is the help now, and only the help, so there is one place in this
  * application that shows help and one control that opens it.
+ *
+ * A screen the reader has already left explains nothing: its root is off the page.
  */
-function panel(title, subtitle, body) {
-  if (subtitle) setHelp(subtitle);
+function panel(root, title, subtitle, body) {
+  if (subtitle && root.isConnected) setHelp(subtitle);
   return el("section", el("h2.section-title", title), body);
 }
 
@@ -29271,7 +29282,7 @@ function purgeSection(project, navigate) {
 
 import { el, helpToast, mount, spinner, toast, displayValue, formatNumeric } from "../dom.js";
 import { api } from "../api.js";
-import { setActions, childEntitiesOf } from "../main.js";
+import { currentRender, setActions, childEntitiesOf } from "../main.js";
 import { labelled, labelOf, valueLabel } from "../labels.js";
 import { formatLocale, t } from "../translate.js";
 import { fieldLogicState } from "../../server/lib/field-logic.js";
@@ -29399,6 +29410,9 @@ function typeChip(attribute, field) {
 
 export async function recordPanel(root, { entity, id, onClose, onSaved, navigate }) {
   const isNew = !id || id === "new";
+  /* Which screen this form belongs to. The action bar ignores a form that arrives
+     after the reader has moved on, or Save there would write this record. */
+  const screen = currentRender();
   mount(root, el("div.record", el("div.record__body", spinner(isNew ? t("record.preparing") : t("record.loading")))));
 
   let fields;
@@ -29531,7 +29545,7 @@ export async function recordPanel(root, { entity, id, onClose, onSaved, navigate
 
   const submit = async () => {
     violationBox.hidden = true;
-    setActions({ ...currentActions, busy: true });
+    setActions({ ...currentActions, busy: true }, screen);
 
     const payload = {};
     for (const [column, input] of inputs) {
@@ -29571,7 +29585,7 @@ export async function recordPanel(root, { entity, id, onClose, onSaved, navigate
         showProblem(violationBox, error);
       }
     } finally {
-      setActions({ ...currentActions, busy: false });
+      setActions({ ...currentActions, busy: false }, screen);
     }
   };
 
@@ -29581,7 +29595,7 @@ export async function recordPanel(root, { entity, id, onClose, onSaved, navigate
     onNew: () => navigate(\`/entity/\${entity.routeName}/new\`),
     newLabel: entity.displayName,
   };
-  setActions(currentActions);
+  setActions(currentActions, screen);
 
   const saveButton = el(
     "button.btn.btn--primary",
@@ -33777,7 +33791,7 @@ export async function translationsView(root, { user } = {}, chosen = null) {
   const about = t(locale ? "translations.intro" : "translations.none", {
     language: nameOf(DEFAULT_LANGUAGE),
   });
-  setHelp(about);
+  if (root.isConnected) setHelp(about);
 
   const addSlot = el("div");
   const texts = el("div");
@@ -34508,7 +34522,7 @@ export default {
 };
 `
 });
-var RUNTIME_BYTES = 787553;
+var RUNTIME_BYTES = 788207;
 
 // packages/core/src/types/bus-entity.types.ts
 function attributeTypeToReferenceId(type) {

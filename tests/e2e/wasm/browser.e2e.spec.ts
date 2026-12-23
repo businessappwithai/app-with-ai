@@ -253,6 +253,44 @@ test.describe.serial("@browser generating and running the CRM", () => {
     await shoot(page, "dashboard");
   });
 
+  test("a screen left before its data came draws nothing over the next one", async () => {
+    const frame = app(page);
+    const main = frame.locator(".outlet");
+    // Every answer the first screen waits for comes after the second is drawn.
+    const leave = (path: string, slow: string) =>
+      frame.locator("body").evaluate(
+        async (_body, [from, late]) => {
+          const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
+          const real = window.fetch;
+          window.fetch = async (input, init) => {
+            if (String(input).includes(late!)) await pause(1500);
+            return real(input, init);
+          };
+          window.location.hash = from!;
+          await pause(200);
+          window.location.hash = "/processes";
+          await pause(3000);
+          window.fetch = real;
+        },
+        [path, slow]
+      );
+    const save = frame.locator(".actionbar .btn--primary");
+
+    await frame.locator(".card__name", { hasText: "Audit Log" }).first().click();
+    await leave("/", "/sys/model-summary");
+    await expect(main.locator(".rule__name").first()).toBeVisible();
+    await expect(main.locator(".category")).toHaveCount(0);
+
+    // A form that arrives late must not make the action bar's Save its own.
+    await leave("/entity/account/new", "/fields/form");
+    await expect(main.locator(".rule__name").first()).toBeVisible();
+    await expect(main.locator(".record")).toHaveCount(0);
+    await expect(save).toBeDisabled();
+
+    await frame.locator(".masthead__name").click();
+    await expect(main.locator(".category").first()).toBeVisible();
+  });
+
   test("an entity grid and its form are built from the dictionary", async () => {
     await app(page).locator(".card__name", { hasText: "Account" }).first().click();
     await expect(app(page).locator(".listbar")).toBeVisible();

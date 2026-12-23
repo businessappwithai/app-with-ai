@@ -197,7 +197,10 @@ async function render() {
   }
 
   const shell = ensureShell(root);
-  const outlet = shell.querySelector(".outlet");
+  /* An outlet of its own for every screen. A screen left before its data came
+     goes on to draw into the one it was given, which is no longer on the page. */
+  const outlet = el("main.outlet");
+  shell.querySelector(".outlet").replaceWith(outlet);
   const route = (window.location.hash || "#/").slice(1);
   state.actions = {};
   state.renderId += 1;

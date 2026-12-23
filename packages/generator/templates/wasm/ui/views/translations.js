@@ -47,7 +47,7 @@ export async function translationsView(root, { user } = {}, chosen = null) {
   const about = t(locale ? "translations.intro" : "translations.none", {
     language: nameOf(DEFAULT_LANGUAGE),
   });
-  setHelp(about);
+  if (root.isConnected) setHelp(about);
 
   const addSlot = el("div");
   const texts = el("div");
