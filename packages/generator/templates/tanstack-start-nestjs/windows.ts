@@ -126,6 +126,8 @@ function firstStart(): void {
   if (!existsSync(marker)) return;
   for (const name of readFileSync(marker, "utf8").split("\n").map((line) => line.trim()).filter(Boolean)) {
     const value = randomBytes(32).toString("hex");
+    // Bun reads .env before this runs; the empty value it found must not reach the servers.
+    if (!process.env[name]) delete process.env[name];
     for (const file of [".env", "backend/.env"]) {
       writeFileSync(at(file), readFileSync(at(file), "utf8").replace(new RegExp(`^${name}=\\r?$`, "m"), `${name}=${value}`));
     }

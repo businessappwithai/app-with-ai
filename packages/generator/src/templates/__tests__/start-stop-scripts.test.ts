@@ -142,6 +142,8 @@ describe("a release for another kind of machine", () => {
     for (const text of order) expect(windows).toContain(text);
     const launched = [1, 2, 4, 5, 6].map((i) => windows.lastIndexOf(order[i]!));
     expect([...launched].sort((a, b) => a - b)).toEqual(launched);
+    // Bun has read .env, secrets still empty, by the time a first start fills them in.
+    expect(windows).toContain("if (!process.env[name]) delete process.env[name];");
     for (const name of ["REPORT_PORT", "GATEWAY_PORT", "MOBILE_PORT", "MOBILE_LOCAL_REPORT_URL"]) {
       expect(windows).toContain(name);
       expect(read("start.sh.hbs")).toContain(name);

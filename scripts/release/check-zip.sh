@@ -69,18 +69,17 @@ for address in 4000/ 4001/api/me/health 3100/report 4080/ 4080/chat/ 4080/report
   echo "$code http://localhost:$address"
   [ "$code" = 200 ] || fail "http://localhost:$address answered $code"
 done
-# A page is only useful with its scripts, which are read from disk by a path of the system's own.
+# A page is only useful with its scripts and styles, which are read from disk by a path of the system's own.
 for page in 4000/ 4080/chat/ 4080/report/ 4090/; do
-  script="$(curl -s -L "http://localhost:$page" | grep -oE '(src|href)="[^"]+\.js"' | head -n 1 | cut -d '"' -f 2 || true)"
+  script="$(curl -s -L "http://localhost:$page" | grep -aoE '[A-Za-z0-9_./-]*(assets/[A-Za-z0-9_.-]+\.(js|css)|/app\.js)' | head -n 1 || true)"
   case "$script" in
-    "") fail "http://localhost:$page names no script" ;;
-    http*) url="$script" ;;
+    "") fail "http://localhost:$page names no script or style" ;;
     /*) url="http://localhost:${page%%/*}$script" ;;
     *) url="http://localhost:$page${script#./}" ;;
   esac
   type="$(curl -s -o /dev/null -w '%{http_code} %{content_type}' --max-time 30 "$url" || true)"
   echo "$type $url"
-  case "$type" in "200 "*javascript*) ;; *) fail "$url answered $type" ;; esac
+  case "$type" in "200 "*javascript* | "200 "*css*) ;; *) fail "$url answered $type" ;; esac
 done
 jar="$work/cookies"
 sign_in() {
