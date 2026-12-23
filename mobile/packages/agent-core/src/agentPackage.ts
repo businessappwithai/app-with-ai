@@ -15,7 +15,7 @@ const ManifestSchema = z.object({
     suggestions: z.array(z.string().min(1)).max(6).default([]),
     suggested_records: z.array(z.object({
       name: z.string().min(1), plural: z.string().min(1), moves: z.boolean(),
-    })).max(12).default([]),
+    })).default([]),
   }),
   model: z.object({
     name: z.string(),

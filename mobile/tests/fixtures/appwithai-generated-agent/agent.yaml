@@ -27,6 +27,8 @@ agent:
     - { name: "Team", plural: "teams", moves: false }
     - { name: "Territory", plural: "territories", moves: false }
     - { name: "Campaign", plural: "campaigns", moves: false }
+    - { name: "Product", plural: "products", moves: false }
+    - { name: "Sla Policy", plural: "sla policies", moves: false }
 
 model:
   name: "qwen3-0.6b"

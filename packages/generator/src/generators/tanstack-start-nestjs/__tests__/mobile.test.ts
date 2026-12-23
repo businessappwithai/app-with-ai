@@ -82,7 +82,8 @@ describe("renderMobileAgent", () => {
     const ranked = [
       ...yaml.matchAll(/^ {4}- \{ name: "([^"]+)", plural: "([^"]+)", moves: (true|false) \}$/gm),
     ];
-    expect(ranked.length).toBeGreaterThan(5);
+    // Every one that has a list of its own: an administrator may put any of them on the phone.
+    expect(ranked).toHaveLength(crm().entities.filter((e) => !e.parentEntity).length);
     // Records with a lifecycle first: those are what a person works through.
     const moves = ranked.map((m) => m[3] === "true");
     expect(moves).toEqual([...moves].sort((a, b) => Number(b) - Number(a)));

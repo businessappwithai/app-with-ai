@@ -102,9 +102,6 @@ function phrase(name: string): string {
 /** "FeeInvoice" → "Fee Invoice", as the application's own list names it. */
 const title = (name: string): string => phrase(name).replace(/\b[a-z]/g, (c) => c.toUpperCase());
 
-/** How many record types the agent ranks for suggestions: enough that most roles can read a few. */
-const SUGGESTED_RECORDS = 12;
-
 function plural(words: string): string {
   if (/(s|x|z|ch|sh)$/.test(words)) return `${words}es`;
   if (/[^aeiou]y$/.test(words)) return `${words.slice(0, -1)}ies`;
@@ -150,8 +147,9 @@ export function renderMobileAgent(model: ParsedModel, projectName: string): Reco
     .sort((a, b) => Number(b.machine) - Number(a.machine) || b.refs - a.refs || a.order - b.order)
     .map((r) => r.e);
   // The phone offers the first few of these the signed-in person can read: which record types those
-  // are is the application's answer at sign-in, never this file's.
-  const suggestedRecords = ranked.slice(0, SUGGESTED_RECORDS).map((e) => ({
+  // are is the application's answer at sign-in, never this file's. All of them are ranked: with the
+  // first twelve only, an administrator who put six others on the phone was offered none.
+  const suggestedRecords = ranked.map((e) => ({
     name: title(e.name),
     plural: plural(phrase(e.name)),
     moves: withMachine.has(e.name),

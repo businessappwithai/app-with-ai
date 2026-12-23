@@ -24560,7 +24560,6 @@ function phrase(name) {
   return name.replace(/_/g, " ").replace(/([a-z0-9])([A-Z])/g, "$1 $2").toLowerCase().trim();
 }
 var title2 = (name) => phrase(name).replace(/\b[a-z]/g, (c) => c.toUpperCase());
-var SUGGESTED_RECORDS = 12;
 function plural2(words) {
   if (/(s|x|z|ch|sh)$/.test(words))
     return `${words}es`;
@@ -24585,7 +24584,7 @@ function renderMobileAgent(model, projectName) {
   const withMachine = new Set(model.workflows.filter((w) => w.states.length > 0).map((w) => w.entity));
   const references = (e) => e.attributes.filter((a) => a.isForeignKey || /_id$/.test(a.name)).length;
   const ranked = model.entities.filter((e) => !e.parentEntity && e.attributes.length > 0).map((e, order) => ({ e, order, machine: withMachine.has(e.name), refs: references(e) })).sort((a, b) => Number(b.machine) - Number(a.machine) || b.refs - a.refs || a.order - b.order).map((r) => r.e);
-  const suggestedRecords = ranked.slice(0, SUGGESTED_RECORDS).map((e) => ({
+  const suggestedRecords = ranked.map((e) => ({
     name: title2(e.name),
     plural: plural2(phrase(e.name)),
     moves: withMachine.has(e.name)
