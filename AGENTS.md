@@ -671,7 +671,7 @@ too — there is no second copy to keep in step.
 cites exists, every auto-fixable code is tabulated and counted right, every
 `§N.N` resolves, every directive's status matches `appwithai-language.json`, every
 fenced `mermaid` example parses to its entities and checks with no help or layout
-gaps, the nine dictionary-completeness codes match `DICTIONARY_COMPLETENESS`, the
+gaps, the eleven dictionary-completeness codes match `DICTIONARY_COMPLETENESS`, the
 mode and enhancement rules are present by their wording, the host is written in
 full, and `website/llmtext/` holds the controller and its named chunks and nothing else. Every fenced `mermaid`
 example in it must check 0 errors, 0 warnings — **including `%%section` layout on

@@ -469,7 +469,7 @@ Alongside the file — in the reply, never inside it — give:
 | **What the research and the review found** | The findings that shaped the model, the adversarial objections you accepted and the ones you rejected (§1.1.2.1) | The same, plus the gaps you found in the original and what you did about each |
 | **What was preserved** | — | The inventory table, before and after, side by side (§1.3.3) |
 | **The checker result** | Errors, warnings and infos, with counts | The same, for the model as received *and* as delivered |
-| **The dictionary and reporting** | Zero of the nine dictionary codes and neither of `EML298`, `EML299`, and the audit's last line | The same, plus every dictionary gap of the original you filled — sections included |
+| **The dictionary and reporting** | Zero of the eleven dictionary codes and neither of `EML298`, `EML299`, and the audit's last line | The same, plus every dictionary gap of the original you filled — sections included |
 | **What is open** | Assumptions and unresolved forks | Assumptions, forks, and any pre-existing diagnostic you left alone |
 | **What to do next** | Upload the file at `https://www.appwithai.org/guide/run-in-browser.html#upload`, where it becomes a running application in the browser tab, or open it in `https://www.appwithai.org/viewers/` to see every rule, workflow and form. The downloadable archive tests itself on demand: `docker compose run --rm e2e` runs a suite derived from the model against the application and its reporting platform together | Same |
 

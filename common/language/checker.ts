@@ -30,6 +30,7 @@ import { parseEml } from "./cli/src/parser";
 import { caps } from "./cli/src/util";
 import { loadLanguageDefinition, stepNodeTypes } from "./index";
 import { parseCron } from "./cron";
+import { iconId, iconLabel, isKnownIcon, nearestIcon, suggestIcon } from "./icons";
 import { parseLogic } from "./field-logic";
 import {
   FIELD_PROPERTY_KEYS,
@@ -509,6 +510,7 @@ class CheckEngine {
     this.checkCategoryDirectives();
     this.checkLineItems();
     this.checkHelpText();
+    this.checkIcons();
     this.checkSectionDirectives();
     this.checkHooks();
     this.checkAutomationTriggers();
@@ -2310,6 +2312,50 @@ class CheckEngine {
         }
       );
     }
+  }
+
+  // -------------------------------------------------------------------------
+  // EML169, EML179: the icon that depicts an entity
+  // -------------------------------------------------------------------------
+
+  private checkIcons(): void {
+    const own = new Map<string, string>();
+    for (const { text, lineNo } of this.src.findAll(/^\s*%%entity\s+\w+\s/)) {
+      const match = /^\s*%%entity\s+(\w+)\s+(?:.*;\s*)?icon:\s*([^;]+)/.exec(text);
+      if (!match) continue;
+      const [, entity = "", name = ""] = match;
+      own.set(entity, name.trim());
+      if (!isKnownIcon(name)) this.unknownIcon(`%%entity ${entity}`, name, lineNo, entity);
+    }
+    for (const { text, lineNo } of this.src.findAll(/^\s*%%category\b/)) {
+      const name = /\bicon:\s*([^;]+)/.exec(text)?.[1];
+      const category = /\bname:\s*([^;]+)/.exec(text)?.[1]?.trim() ?? "";
+      if (name && !isKnownIcon(name))
+        this.unknownIcon(`%%category ${category}`, name, lineNo, category);
+    }
+
+    const taken = new Set([...own.values()].map(iconId));
+    for (const entity of this.model.entities) {
+      if (own.has(entity.name)) continue;
+      const icon = suggestIcon(entity.name, taken);
+      taken.add(icon);
+      this.warn("EML169", `Entity "${entity.name}" has no %%entity icon:.`, {
+        line:
+          this.src.findLine(new RegExp(`^\\s*%%entity\\s+${entity.name}\\s`)) ??
+          this.src.findLine(new RegExp(`^\\s*${entity.name}\\s*\\{`)),
+        context: `${entity.name}=${iconLabel(icon)}`,
+        hint: `Add \`%%entity ${entity.name} icon: ${iconLabel(icon)}\`, or another name from https://lucide.dev/icons that depicts it better. It is what the dashboard card, the window heading and the navigation draw: the first thing that tells a person what this is.`,
+      });
+    }
+  }
+
+  private unknownIcon(where: string, name: string, line: number, subject: string): void {
+    const icon = iconLabel(nearestIcon(name) ?? suggestIcon(subject));
+    this.warn("EML179", `${where} icon: "${name.trim()}" is not an icon lucide has.`, {
+      line,
+      context: `${name.trim()}=${icon}`,
+      hint: `Nothing would be drawn for it. Write \`${icon}\`, or look one up at https://lucide.dev/icons.`,
+    });
   }
 
   // -------------------------------------------------------------------------
@@ -5307,6 +5353,8 @@ export const AUTO_FIXABLE_CODES = new Set([
   "EML103", // a column the generator adds → delete the line
   "EML288", // a %%jdm-graph check saved as quoted text → remove the quotes
   "EML287", // camelCase identifier in a rule condition → rewrite it snake_case
+  "EML169", // an entity with no icon → add the one its name suggests (language/icons.ts)
+  "EML179", // an icon lucide does not have → the nearest one it has
   "EML172", // columns no %%section row places → append them to the entity's last section
   "EML174", // a %%section row of three or more → split it into rows of two
   "EML175", // a column placed twice → remove the later placement

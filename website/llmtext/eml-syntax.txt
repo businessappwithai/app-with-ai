@@ -546,17 +546,15 @@ errors — §10's checklist asks for all three codes.
   skips the line without it — the grouping is lost and every entity in it falls
   into the default `General` category. Reported as `EML154`.
 
-**An `icon:` names a lucide icon, and a wrong name is silent.** `%%category
+**An `icon:` names a lucide icon, and every entity has one** (`EML169`)**.** `%%category
 icon:` reaches `sys_category.icon` and is drawn beside the category's heading on
 the dashboard; `%%entity icon:` reaches `sys_table.icon` and is drawn on the
 entity's own card. Three spellings all resolve — `LayoutGrid`, `layout_grid` and
 `layout-grid` are the same icon — so write whichever reads best. What does *not*
-resolve is a name lucide does not have: it is **not** a diagnostic, because the
-checker does not carry lucide's catalogue, and the application draws a
-placeholder in its place. `icon: flask` is the trap — lucide has no `flask`, it
-has `flask-conical` — and it sat uncaught in this project's own hospital example
-for months, drawing a placeholder where the Diagnostics heading's icon should
-have been. Check a name at https://lucide.dev/icons before writing it.
+resolve is a name lucide does not have: the application draws a placeholder in
+its place, and the checker reports `EML179` and the fixer writes the nearest name
+lucide has. `icon: flask` is the trap — lucide has no `flask`, it has
+`flask-conical`. Which icon to choose for what is in §3.7.7.
 
 ## 4. Business rules
 

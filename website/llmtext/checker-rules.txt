@@ -59,7 +59,7 @@ every multi-step flow as a saga. Nothing you agreed in §1.1 is allowed to survi
 only as prose.
 
 **Every Application Dictionary value is mandatory, and all of them are filled in
-the `.mmd`.** Nine checker codes mean a dictionary value is missing, and the
+the `.mmd`.** Eleven checker codes mean a dictionary value is missing, and the
 audit fails a model that carries any of them. None is advisory, whatever the
 severity of the warning says:
 
@@ -71,11 +71,13 @@ severity of the warning says:
 | `EML152` | `%%entity <Name> help:` on an entity |
 | `EML153` | `%%field <Entity>.<column> help:` on every column but the primary key |
 | `EML154` | `name:` on a `%%category` — without it the grouping is dropped |
+| `EML169` | `%%entity <Name> icon:` on an entity — the lucide icon that depicts it |
 | `EML170` | `%%section` on an entity — without it the form is one flat, unheaded column of fields |
 | `EML172` | a `%%section` row for every column but the key — an unplaced column falls into a trailing `Other` section |
 | `EML177` | `help:` on a `%%section`, saying what that part of the form is for |
+| `EML179` | a real icon: an `icon:` that lucide does not have draws a placeholder |
 
-The delivered file carries none of these nine. Not "a few", not "only on the
+The delivered file carries none of these eleven. Not "a few", not "only on the
 obvious columns": none.
 
 **The file contract.** Every line of it is checkable in seconds, so check it:
@@ -280,7 +282,7 @@ A clean run starts the review; it does not end it. After every clean run:
 
 1. Re-read the file against the dossiers, entity by entity and column by column:
    every value decided in §1.1 is in the file, as decided.
-2. Confirm none of the nine dictionary codes (§1.2), neither reporting coverage code (`EML298`, `EML299`: §7.2), and the audit's
+2. Confirm none of the eleven dictionary codes (§1.2), neither reporting coverage code (`EML298`, `EML299`: §7.2), and the audit's
    `23 passed, 0 failed`.
 3. Read every help line and every section heading as the person using the
    generated screen would. Rewrite any line that would not tell a new employee
@@ -353,7 +355,7 @@ a document the generator will accept.
 | Module | URL | What it gives you |
 |---|---|---|
 | `checker.js` | `https://www.appwithai.org/guide/checker.js` | Every diagnostic `common/language/checker.ts` prints, as `check(source)` |
-| `fixer.js` | `https://www.appwithai.org/guide/fixer.js` | The nineteen auto-repairs, plus `checkAndFix(source)` — repair and re-check in one call |
+| `fixer.js` | `https://www.appwithai.org/guide/fixer.js` | The twenty-one auto-repairs, plus `checkAndFix(source)` — repair and re-check in one call |
 
 ### 8.1 The API
 
@@ -431,7 +433,93 @@ entirely wrong answer produces. A long document of headings and bullet lists tha
 describes twelve entities perfectly contains zero entities as far as the parser is
 concerned. The fix is never to edit the prose — it is to write the `.mmd`.
 
-### 8.3 The nineteen auto-repairs
+#### 8.2.1 Every other code, in a line each
+
+The codes that carry a rule of their own are explained where the rule is. These
+are the rest, so that no code in a report is one you have to guess at. The fix is
+in the report itself, under the line it names.
+
+| Code | Severity | What it found |
+|---|---|---|
+| `EML002` | warning | `%%meta` kind: other than erd, rules or workflow |
+| `EML100` | error | an entity name that is not letters, digits and _ |
+| `EML101` | error | one entity declared twice |
+| `EML102` | warning | an entity with no attributes |
+| `EML110` | error | an attribute name that is not letters, digits and _ |
+| `EML111` | info | an attribute name that is not snake_case |
+| `EML113` | error | two primary keys on one entity |
+| `EML116` | error | a primary key marked OPTIONAL |
+| `EML120` | error | a relationship whose left entity is not declared |
+| `EML121` | error | a relationship whose right entity is not declared |
+| `EML122` | error | a cardinality operator Mermaid does not have |
+| `EML124` | warning | the same relationship drawn twice |
+| `EML125` | info | a relationship with no FK column on its many side |
+| `EML130` | error | an enum name that is not letters, digits and _ |
+| `EML131` | warning | one enum declared twice |
+| `EML132` | error | an enum with no values |
+| `EML133` | warning | a value listed twice in one enum |
+| `EML134` | warning | an enum value with special characters |
+| `EML140` | error | a `%%field` line that does not parse |
+| `EML141` | error | `%%field` on an entity the model does not declare |
+| `EML142` | error | `%%field` on a column the entity does not have |
+| `EML143` | warning | a `%%field` key nothing reads |
+| `EML145` | warning | a `%%field` number that is not a number |
+| `EML160` | error | a `%%entity` line that does not parse |
+| `EML161` | warning | `%%entity` on an entity the model does not declare |
+| `EML162` | warning | a `%%entity` key nothing reads |
+| `EML200` | error | a `%%hook` event that is not a hook type |
+| `EML201` | error | a hook handler name that is not an identifier |
+| `EML203` | warning | `%%hook` on a column the entity does not have |
+| `EML204` | warning | the same hook declared twice |
+| `EML205` | error | an automation trigger on an unknown event |
+| `EML206` | warning | an automation trigger on an undeclared entity |
+| `EML212` | warning | a `%%rbac` role list that is not `role:<a>\|<b>` |
+| `EML220` | warning | a role list on `%%guard` that does not parse |
+| `EML221` | warning | `%%guard` on an entity the model does not declare |
+| `EML222` | warning | `%%guard` with no roles |
+| `EML230` | error | a `%%trigger` source that is not cron:, webhook: or message: |
+| `EML232` | warning | `%%trigger` on an entity the model does not declare |
+| `EML233` | error | a `%%trigger` handler that is not an identifier |
+| `EML240` | error | a `%%workflow` line that does not parse |
+| `EML241` | error | a workflow kind other than hook, state or saga |
+| `EML250` | error | a `%%rule` line that does not parse |
+| `EML252` | error | a rule event that is not a hook type |
+| `EML260` | error | a `%%step` line that does not parse |
+| `EML261` | error | a step type that does not exist |
+| `EML263` | warning | a step bound to a node the flowchart does not draw |
+| `EML264` | warning | a step reading a value no earlier step publishes |
+| `EML267` | error | a CreateEntity step with no fields, or with fields that are not JSON |
+| `EML269` | warning | `%%step` outside a saga or an automation |
+| `EML270` | error | two steps bound to one node |
+| `EML271` | error | a decision table with no rows, or that is not JSON |
+| `EML272` | error | a decision table row that leaves an output empty |
+| `EML273` | warning | a Decision step naming a rule the model does not declare |
+| `EML274` | error | a step with properties and no type: |
+| `EML280` | error | a `%%action` line that does not parse |
+| `EML281` | error | an action type that does not exist |
+| `EML282` | warning | an action with no when:, so it fires on every write |
+| `EML283` | error | an action missing a property its type requires |
+| `EML284` | warning | an action starting a workflow the model does not declare |
+| `EML285` | warning | an action property its type does not read |
+| `EML300` | error | a drawn rule with no start node |
+| `EML301` | warning | a drawn rule with several start nodes |
+| `EML302` | error | a drawn rule with no end node |
+| `EML303` | warning | a decision node with fewer than two ways out |
+| `EML304` | warning | an unlabelled way out of a decision node |
+| `EML305` | warning | a rule node the start never reaches |
+| `EML306` | warning | a drawn rule with no nodes |
+| `EML307` | warning | a drawn rule on an entity the model does not declare |
+| `EML400` | warning | a workflow section on an entity the model does not declare |
+| `EML410` | warning | a hook workflow with no `%%hook` |
+| `EML420` | warning | a state machine with no transitions |
+| `EML423` | warning | a state nothing leads to |
+| `EML424` | warning | a state with no way to an end |
+| `EML425` | warning | a transition event that is not an identifier |
+| `EML430` | warning | a saga with no `%%step` |
+| `EML504` | warning | two rules with one name |
+| `EML505` | warning | two workflows with one name |
+
+### 8.3 The twenty-one auto-repairs
 
 These, and only these, `checkAndFix` will repair without being told what was
 meant. Everything else needs a decision, which is why it is handed back untouched.
@@ -443,6 +531,8 @@ meant. Everything else needs a decision, which is why it is handed back untouche
 | `EML112` | The same column declared twice | Deletes the later line, keeping the stronger constraints |
 | `EML114` | Foreign key not ending `_id` | Appends the suffix |
 | `EML117` | Entity with no primary key | Prepends `string id PK` |
+| `EML169` | An entity with no `icon:` | Writes the one its name suggests — replace it if another depicts the thing better |
+| `EML179` | An `icon:` lucide does not have | Writes the nearest one it has |
 | `EML172` | Columns no `%%section` row places | Appends them to the entity's last section, two per row — move them to where they belong |
 | `EML174` | A `%%section` row of three or more columns | Splits it into rows of two |
 | `EML175` | A column placed in two `%%section` rows | Removes the later placement |
@@ -740,10 +830,9 @@ a primary key and a name is a valid EML document: no state machine, no saga, no
 hook, no `%%action`, no `%%rbac` line, not one word of help text — zero errors,
 zero warnings, and the generator will build it. What comes out is a grid of text
 boxes that every user can see all of, with no lifecycle, no rules and no
-security, and the report said it was fine. The three warnings that do fire
-(`EML146`, `EML152`, `EML153`) are advisory: `formatReport` ends such a run with
-*"the generator accepts this model"*, which is true and is not the same as
-*"this model is done"*.
+security, and the report said it was fine. The warnings that do fire
+(`EML146`, `EML152`, `EML153`) and the missing icon (`EML169`) do not stop the
+generator: that it accepts a model is not the same as the model being done.
 
 So there is a second published runner, beside the first and resolved the same
 way:
@@ -848,8 +937,8 @@ the model matches the business — and for the reasoning behind the ones it can.
    for, named for what the person is doing rather than the kind of column it
    holds (§3.7.6). Clear every `EML170`, `EML172` and `EML177`.
    **And every entity carries `%%entity <E> icon:`** — a lucide name that depicts
-   it, distinct within its category (§3.7). The audit does not score this one and
-   the checker does not know lucide's catalogue, so check each name yourself.
+   it, distinct within its category (§3.7). Clear every `EML169` and `EML179`,
+   and read what the fixer chose: it knows the entity's name, not the business.
 12. **Every line item is declared as one.** Go through the entities and ask of
    each: is this a thing in its own right, or part of another thing? Every
    invoice line, order line, prescription item and delivery line gets

@@ -1254,8 +1254,8 @@ erDiagram
     Account ||--o{ RevenueMovement : "provides account"
     Lead ||--o{ LeadRoutingEvent : "provides lead"
     User ||--o{ LeadRoutingEvent : "provides owner"
-    %%entity Tenant icon: briefcase-business
     %%entity Tenant help: Maintain a governed tenant record for the customer lifecycle; retain its history and verify ownership before changing business-critical values.
+    %%entity Tenant icon: Building2
     %%field Tenant.name help: Record name accurately for this tenant; downstream users rely on it for decisions, reporting, and traceability.
     %%field Tenant.code help: Record code accurately for this tenant; downstream users rely on it for decisions, reporting, and traceability.
     %%field Tenant.region help: Record region accurately for this tenant; downstream users rely on it for decisions, reporting, and traceability.
@@ -1263,16 +1263,16 @@ erDiagram
     %%field Tenant.timezone help: Record timezone accurately for this tenant; downstream users rely on it for decisions, reporting, and traceability.
     %%field Tenant.active help: Record active accurately for this tenant; downstream users rely on it for decisions, reporting, and traceability.
     %%section entity: Tenant; name: Tenant details; help: Identify and maintain this tenant using verified business information and the appropriate ownership.; rows: name, code | region, currency | timezone, active
-    %%entity BusinessUnit icon: briefcase-business
     %%entity BusinessUnit help: Maintain a governed business unit record for the customer lifecycle; retain its history and verify ownership before changing business-critical values.
+    %%entity BusinessUnit icon: Building
     %%field BusinessUnit.tenant_id help: Choose the linked tenant record to keep this business unit connected to the correct business context.
     %%field BusinessUnit.name help: Record name accurately for this business unit; downstream users rely on it for decisions, reporting, and traceability.
     %%field BusinessUnit.code help: Record code accurately for this business unit; downstream users rely on it for decisions, reporting, and traceability.
     %%field BusinessUnit.active help: Record active accurately for this business unit; downstream users rely on it for decisions, reporting, and traceability.
     %%section entity: BusinessUnit; name: BusinessUnit details; help: Identify and maintain this business unit using verified business information and the appropriate ownership.; rows: tenant_id, name | code, active
     %%index BusinessUnit(tenant_id)
-    %%entity User icon: contact
     %%entity User help: Maintain a governed user record for the customer lifecycle; retain its history and verify ownership before changing business-critical values.
+    %%entity User icon: UserRound
     %%field User.tenant_id help: Choose the linked tenant record to keep this user connected to the correct business context.
     %%field User.business_unit_id help: Choose the linked business unit record to keep this user connected to the correct business context.
     %%field User.full_name help: Record full name accurately for this user; downstream users rely on it for decisions, reporting, and traceability.
@@ -1283,8 +1283,8 @@ erDiagram
     %%section entity: User; name: User details; help: Identify and maintain this user using verified business information and the appropriate ownership.; rows: tenant_id, business_unit_id | full_name, email | role, active
     %%index User(tenant_id)
     %%index User(business_unit_id)
-    %%entity Team icon: briefcase-business
     %%entity Team help: Maintain a governed team record for the customer lifecycle; retain its history and verify ownership before changing business-critical values.
+    %%entity Team icon: Users
     %%field Team.business_unit_id help: Choose the linked business unit record to keep this team connected to the correct business context.
     %%field Team.name help: Record name accurately for this team; downstream users rely on it for decisions, reporting, and traceability.
     %%field Team.manager_id help: Choose the linked manager record to keep this team connected to the correct business context.
@@ -1292,8 +1292,8 @@ erDiagram
     %%section entity: Team; name: Team details; help: Identify and maintain this team using verified business information and the appropriate ownership.; rows: business_unit_id, name | manager_id, description
     %%index Team(business_unit_id)
     %%index Team(manager_id)
-    %%entity TeamMembership icon: layers
     %%entity TeamMembership help: Maintain a governed team membership record for the customer lifecycle; retain its history and verify ownership before changing business-critical values.
+    %%entity TeamMembership icon: UserRoundPlus
     %%entity TeamMembership parent: Team
     %%entity TeamMembership identifier: team_id, user_id
     %%field TeamMembership.team_id help: Choose the linked team record to keep this team membership connected to the correct business context.
@@ -1303,8 +1303,8 @@ erDiagram
     %%section entity: TeamMembership; name: TeamMembership details; help: Identify and maintain this team membership using verified business information and the appropriate ownership.; rows: team_id, user_id | joined_on, active
     %%index TeamMembership(team_id)
     %%index TeamMembership(user_id)
-    %%entity Territory icon: briefcase-business
     %%entity Territory help: Maintain a governed territory record for the customer lifecycle; retain its history and verify ownership before changing business-critical values.
+    %%entity Territory icon: Globe
     %%field Territory.business_unit_id help: Choose the linked business unit record to keep this territory connected to the correct business context.
     %%field Territory.name help: Record name accurately for this territory; downstream users rely on it for decisions, reporting, and traceability.
     %%field Territory.region help: Record region accurately for this territory; downstream users rely on it for decisions, reporting, and traceability.
@@ -1313,8 +1313,8 @@ erDiagram
     %%section entity: Territory; name: Territory details; help: Identify and maintain this territory using verified business information and the appropriate ownership.; rows: business_unit_id, name | region, owner_id | active
     %%index Territory(business_unit_id)
     %%index Territory(owner_id)
-    %%entity TerritoryAssignment icon: layers
     %%entity TerritoryAssignment help: Maintain a governed territory assignment record for the customer lifecycle; retain its history and verify ownership before changing business-critical values.
+    %%entity TerritoryAssignment icon: Map
     %%entity TerritoryAssignment parent: Territory
     %%entity TerritoryAssignment identifier: territory_id, account_id
     %%field TerritoryAssignment.territory_id help: Choose the linked territory record to keep this territory assignment connected to the correct business context.
@@ -1326,8 +1326,8 @@ erDiagram
     %%index TerritoryAssignment(territory_id)
     %%index TerritoryAssignment(account_id)
     %%index TerritoryAssignment(owner_id)
-    %%entity SalesQuota icon: briefcase-business
     %%entity SalesQuota help: Maintain a governed sales quota record for the customer lifecycle; retain its history and verify ownership before changing business-critical values.
+    %%entity SalesQuota icon: ChartLine
     %%entity SalesQuota identifier: user_id, period_start
     %%field SalesQuota.user_id help: Choose the linked user record to keep this sales quota connected to the correct business context.
     %%field SalesQuota.period_start help: Record period start accurately for this sales quota; downstream users rely on it for decisions, reporting, and traceability.
@@ -1336,8 +1336,8 @@ erDiagram
     %%field SalesQuota.currency help: Record currency accurately for this sales quota; downstream users rely on it for decisions, reporting, and traceability.
     %%section entity: SalesQuota; name: SalesQuota details; help: Identify and maintain this sales quota using verified business information and the appropriate ownership.; rows: user_id, period_start | period_end, target_amount | currency
     %%index SalesQuota(user_id)
-    %%entity Account icon: briefcase-business
     %%entity Account help: Maintain a governed account record for the customer lifecycle; retain its history and verify ownership before changing business-critical values.
+    %%entity Account icon: WalletCards
     %%field Account.tenant_id help: Choose the linked tenant record to keep this account connected to the correct business context.
     %%field Account.business_unit_id help: Choose the linked business unit record to keep this account connected to the correct business context.
     %%field Account.name help: Record name accurately for this account; downstream users rely on it for decisions, reporting, and traceability.
@@ -1362,8 +1362,8 @@ erDiagram
     %%index Account(owner_id)
     %%index Account(territory_id)
     %%index Account(parent_id)
-    %%entity AccountTeam icon: layers
     %%entity AccountTeam help: Maintain a governed account team record for the customer lifecycle; retain its history and verify ownership before changing business-critical values.
+    %%entity AccountTeam icon: CircleUser
     %%entity AccountTeam parent: Account
     %%entity AccountTeam identifier: account_id, user_id
     %%field AccountTeam.account_id help: Choose the linked account record to keep this account team connected to the correct business context.
@@ -1373,8 +1373,8 @@ erDiagram
     %%section entity: AccountTeam; name: AccountTeam details; help: Identify and maintain this account team using verified business information and the appropriate ownership.; rows: account_id, user_id | access_level
     %%index AccountTeam(account_id)
     %%index AccountTeam(user_id)
-    %%entity Contact icon: contact
     %%entity Contact help: Maintain a governed contact record for the customer lifecycle; retain its history and verify ownership before changing business-critical values.
+    %%entity Contact icon: Contact
     %%field Contact.account_id help: Choose the linked account record to keep this contact connected to the correct business context.
     %%field Contact.first_name help: Record first name accurately for this contact; downstream users rely on it for decisions, reporting, and traceability.
     %%field Contact.last_name help: Record last name accurately for this contact; downstream users rely on it for decisions, reporting, and traceability.
@@ -1388,8 +1388,8 @@ erDiagram
     %%section entity: Contact; name: Contact details; help: Identify and maintain this contact using verified business information and the appropriate ownership.; rows: account_id, first_name | last_name, email | phone, job_title | owner_id, do_not_call | email_opt_out, preferred_language
     %%index Contact(account_id)
     %%index Contact(owner_id)
-    %%entity AccountContactRelation icon: layers
     %%entity AccountContactRelation help: Maintain a governed account contact relation record for the customer lifecycle; retain its history and verify ownership before changing business-critical values.
+    %%entity AccountContactRelation icon: Link
     %%entity AccountContactRelation parent: Account
     %%entity AccountContactRelation identifier: account_id, contact_id
     %%field AccountContactRelation.account_id help: Choose the linked account record to keep this account contact relation connected to the correct business context.
@@ -1400,8 +1400,8 @@ erDiagram
     %%section entity: AccountContactRelation; name: AccountContactRelation details; help: Identify and maintain this account contact relation using verified business information and the appropriate ownership.; rows: account_id, contact_id | relationship, active
     %%index AccountContactRelation(account_id)
     %%index AccountContactRelation(contact_id)
-    %%entity Lead icon: contact
     %%entity Lead help: Maintain a governed lead record for the customer lifecycle; retain its history and verify ownership before changing business-critical values.
+    %%entity Lead icon: UserPlus
     %%field Lead.tenant_id help: Choose the linked tenant record to keep this lead connected to the correct business context.
     %%field Lead.first_name help: Record first name accurately for this lead; downstream users rely on it for decisions, reporting, and traceability.
     %%field Lead.last_name help: Record last name accurately for this lead; downstream users rely on it for decisions, reporting, and traceability.
@@ -1422,8 +1422,8 @@ erDiagram
     %%index Lead(tenant_id)
     %%index Lead(owner_id)
     %%index Lead(campaign_id)
-    %%entity LeadScore icon: layers
     %%entity LeadScore help: Maintain a governed lead score record for the customer lifecycle; retain its history and verify ownership before changing business-critical values.
+    %%entity LeadScore icon: Gauge
     %%entity LeadScore parent: Lead
     %%entity LeadScore identifier: lead_id, scored_at
     %%field LeadScore.lead_id help: Choose the linked lead record to keep this lead score connected to the correct business context.
@@ -1433,8 +1433,8 @@ erDiagram
     %%field LeadScore.scored_at help: Record scored at accurately for this lead score; downstream users rely on it for decisions, reporting, and traceability.
     %%section entity: LeadScore; name: LeadScore details; help: Identify and maintain this lead score using verified business information and the appropriate ownership.; rows: lead_id, scoring_model | score, factors | scored_at
     %%index LeadScore(lead_id)
-    %%entity LeadActivity icon: layers
     %%entity LeadActivity help: Maintain a governed lead activity record for the customer lifecycle; retain its history and verify ownership before changing business-critical values.
+    %%entity LeadActivity icon: Activity
     %%entity LeadActivity parent: Lead
     %%field LeadActivity.lead_id help: Choose the linked lead record to keep this lead activity connected to the correct business context.
     %%field LeadActivity.user_id help: Choose the linked user record to keep this lead activity connected to the correct business context.
@@ -1446,8 +1446,8 @@ erDiagram
     %%section entity: LeadActivity; name: LeadActivity details; help: Identify and maintain this lead activity using verified business information and the appropriate ownership.; rows: lead_id, user_id | activity_type, subject | occurred_at, notes
     %%index LeadActivity(lead_id)
     %%index LeadActivity(user_id)
-    %%entity DuplicateReview icon: briefcase-business
     %%entity DuplicateReview help: Maintain a governed duplicate review record for the customer lifecycle; retain its history and verify ownership before changing business-critical values.
+    %%entity DuplicateReview icon: Copy
     %%entity DuplicateReview identifier: entity_type, record_reference
     %%field DuplicateReview.entity_type help: Record entity type accurately for this duplicate review; downstream users rely on it for decisions, reporting, and traceability.
     %%field DuplicateReview.record_reference help: Record record reference accurately for this duplicate review; downstream users rely on it for decisions, reporting, and traceability.
@@ -1458,8 +1458,8 @@ erDiagram
     %%field DuplicateReview.reviewed_by_id help: Choose the linked reviewed by record to keep this duplicate review connected to the correct business context.
     %%section entity: DuplicateReview; name: DuplicateReview details; help: Identify and maintain this duplicate review using verified business information and the appropriate ownership.; rows: entity_type, record_reference | candidate_reference, match_score | disposition, reviewed_by_id
     %%index DuplicateReview(reviewed_by_id)
-    %%entity Campaign icon: briefcase-business
     %%entity Campaign help: Maintain a governed campaign record for the customer lifecycle; retain its history and verify ownership before changing business-critical values.
+    %%entity Campaign icon: Megaphone
     %%field Campaign.business_unit_id help: Choose the linked business unit record to keep this campaign connected to the correct business context.
     %%field Campaign.name help: Record name accurately for this campaign; downstream users rely on it for decisions, reporting, and traceability.
     %%field Campaign.campaign_type enum: CampaignType
@@ -1475,8 +1475,8 @@ erDiagram
     %%section entity: Campaign; name: Campaign details; help: Identify and maintain this campaign using verified business information and the appropriate ownership.; rows: business_unit_id, name | campaign_type | start_date, end_date | budget, actual_cost | owner_id, description
     %%index Campaign(business_unit_id)
     %%index Campaign(owner_id)
-    %%entity CampaignMember icon: layers
     %%entity CampaignMember help: Maintain a governed campaign member record for the customer lifecycle; retain its history and verify ownership before changing business-critical values.
+    %%entity CampaignMember icon: UserCheck
     %%entity CampaignMember parent: Campaign
     %%entity CampaignMember identifier: campaign_id, contact_id
     %%field CampaignMember.campaign_id help: Choose the linked campaign record to keep this campaign member connected to the correct business context.
@@ -1489,16 +1489,16 @@ erDiagram
     %%index CampaignMember(campaign_id)
     %%index CampaignMember(contact_id)
     %%index CampaignMember(lead_id)
-    %%entity MarketingList icon: briefcase-business
     %%entity MarketingList help: Maintain a governed marketing list record for the customer lifecycle; retain its history and verify ownership before changing business-critical values.
+    %%entity MarketingList icon: ListFilter
     %%field MarketingList.name help: Record name accurately for this marketing list; downstream users rely on it for decisions, reporting, and traceability.
     %%field MarketingList.purpose help: Record purpose accurately for this marketing list; downstream users rely on it for decisions, reporting, and traceability.
     %%field MarketingList.owner_id help: Choose the linked owner record to keep this marketing list connected to the correct business context.
     %%field MarketingList.active help: Record active accurately for this marketing list; downstream users rely on it for decisions, reporting, and traceability.
     %%section entity: MarketingList; name: MarketingList details; help: Identify and maintain this marketing list using verified business information and the appropriate ownership.; rows: name, purpose | owner_id, active
     %%index MarketingList(owner_id)
-    %%entity MarketingListMember icon: layers
     %%entity MarketingListMember help: Maintain a governed marketing list member record for the customer lifecycle; retain its history and verify ownership before changing business-critical values.
+    %%entity MarketingListMember icon: UserRoundCheck
     %%entity MarketingListMember parent: MarketingList
     %%entity MarketingListMember identifier: marketing_list_id, contact_id
     %%field MarketingListMember.marketing_list_id help: Choose the linked marketing list record to keep this marketing list member connected to the correct business context.
@@ -1507,15 +1507,15 @@ erDiagram
     %%section entity: MarketingListMember; name: MarketingListMember details; help: Identify and maintain this marketing list member using verified business information and the appropriate ownership.; rows: marketing_list_id, contact_id | joined_at
     %%index MarketingListMember(marketing_list_id)
     %%index MarketingListMember(contact_id)
-    %%entity ConsentPurpose icon: briefcase-business
     %%entity ConsentPurpose help: Maintain a governed consent purpose record for the customer lifecycle; retain its history and verify ownership before changing business-critical values.
+    %%entity ConsentPurpose icon: FileCheck2
     %%field ConsentPurpose.name help: Record name accurately for this consent purpose; downstream users rely on it for decisions, reporting, and traceability.
     %%field ConsentPurpose.purpose_code help: Record purpose code accurately for this consent purpose; downstream users rely on it for decisions, reporting, and traceability.
     %%field ConsentPurpose.legal_basis help: Record legal basis accurately for this consent purpose; downstream users rely on it for decisions, reporting, and traceability.
     %%field ConsentPurpose.retention_days help: Record retention days accurately for this consent purpose; downstream users rely on it for decisions, reporting, and traceability.
     %%section entity: ConsentPurpose; name: ConsentPurpose details; help: Identify and maintain this consent purpose using verified business information and the appropriate ownership.; rows: name, purpose_code | legal_basis, retention_days
-    %%entity ContactConsent icon: layers
     %%entity ContactConsent help: Maintain a governed contact consent record for the customer lifecycle; retain its history and verify ownership before changing business-critical values.
+    %%entity ContactConsent icon: ShieldUser
     %%entity ContactConsent parent: Contact
     %%entity ContactConsent identifier: contact_id, consent_purpose_id
     %%field ContactConsent.contact_id help: Choose the linked contact record to keep this contact consent connected to the correct business context.
@@ -1530,8 +1530,8 @@ erDiagram
     %%section entity: ContactConsent; name: ContactConsent details; help: Identify and maintain this contact consent using verified business information and the appropriate ownership.; rows: contact_id, consent_purpose_id | channel | captured_at, evidence_reference | expires_at
     %%index ContactConsent(contact_id)
     %%index ContactConsent(consent_purpose_id)
-    %%entity PreferenceCenter icon: briefcase-business
     %%entity PreferenceCenter help: Maintain a governed preference center record for the customer lifecycle; retain its history and verify ownership before changing business-critical values.
+    %%entity PreferenceCenter icon: SlidersHorizontal
     %%entity PreferenceCenter identifier: contact_id
     %%field PreferenceCenter.contact_id help: Choose the linked contact record to keep this preference center connected to the correct business context.
     %%field PreferenceCenter.preferred_channel enum: Channel
@@ -1541,16 +1541,16 @@ erDiagram
     %%field PreferenceCenter.last_confirmed_at help: Record last confirmed at accurately for this preference center; downstream users rely on it for decisions, reporting, and traceability.
     %%section entity: PreferenceCenter; name: PreferenceCenter details; help: Identify and maintain this preference center using verified business information and the appropriate ownership.; rows: contact_id, preferred_channel | timezone, language | last_confirmed_at
     %%index PreferenceCenter(contact_id)
-    %%entity WebForm icon: briefcase-business
     %%entity WebForm help: Maintain a governed web form record for the customer lifecycle; retain its history and verify ownership before changing business-critical values.
+    %%entity WebForm icon: PanelsTopLeft
     %%field WebForm.name help: Record name accurately for this web form; downstream users rely on it for decisions, reporting, and traceability.
     %%field WebForm.campaign_id help: Choose the linked campaign record to keep this web form connected to the correct business context.
     %%field WebForm.form_url help: Record form url accurately for this web form; downstream users rely on it for decisions, reporting, and traceability.
     %%field WebForm.active help: Record active accurately for this web form; downstream users rely on it for decisions, reporting, and traceability.
     %%section entity: WebForm; name: WebForm details; help: Identify and maintain this web form using verified business information and the appropriate ownership.; rows: name, campaign_id | form_url, active
     %%index WebForm(campaign_id)
-    %%entity FormSubmission icon: layers
     %%entity FormSubmission help: Maintain a governed form submission record for the customer lifecycle; retain its history and verify ownership before changing business-critical values.
+    %%entity FormSubmission icon: MailCheck
     %%entity FormSubmission parent: WebForm
     %%entity FormSubmission identifier: web_form_id, lead_id
     %%field FormSubmission.web_form_id help: Choose the linked web form record to keep this form submission connected to the correct business context.
@@ -1560,8 +1560,8 @@ erDiagram
     %%section entity: FormSubmission; name: FormSubmission details; help: Identify and maintain this form submission using verified business information and the appropriate ownership.; rows: web_form_id, lead_id | submitted_at, payload
     %%index FormSubmission(web_form_id)
     %%index FormSubmission(lead_id)
-    %%entity Opportunity icon: briefcase-business
     %%entity Opportunity help: Maintain a governed opportunity record for the customer lifecycle; retain its history and verify ownership before changing business-critical values.
+    %%entity Opportunity icon: TrendingUp
     %%field Opportunity.account_id help: Choose the linked account record to keep this opportunity connected to the correct business context.
     %%field Opportunity.name help: Record name accurately for this opportunity; downstream users rely on it for decisions, reporting, and traceability.
     %%field Opportunity.opportunity_number help: Record opportunity number accurately for this opportunity; downstream users rely on it for decisions, reporting, and traceability.
@@ -1582,8 +1582,8 @@ erDiagram
     %%index Opportunity(owner_id)
     %%index Opportunity(campaign_id)
     %%index Opportunity(territory_id)
-    %%entity OpportunityContactRole icon: layers
     %%entity OpportunityContactRole help: Maintain a governed opportunity contact role record for the customer lifecycle; retain its history and verify ownership before changing business-critical values.
+    %%entity OpportunityContactRole icon: UserRoundCog
     %%entity OpportunityContactRole parent: Opportunity
     %%entity OpportunityContactRole identifier: opportunity_id, contact_id
     %%field OpportunityContactRole.opportunity_id help: Choose the linked opportunity record to keep this opportunity contact role connected to the correct business context.
@@ -1594,8 +1594,8 @@ erDiagram
     %%section entity: OpportunityContactRole; name: OpportunityContactRole details; help: Identify and maintain this opportunity contact role using verified business information and the appropriate ownership.; rows: opportunity_id, contact_id | role, primary_contact
     %%index OpportunityContactRole(opportunity_id)
     %%index OpportunityContactRole(contact_id)
-    %%entity OpportunityTeam icon: layers
     %%entity OpportunityTeam help: Maintain a governed opportunity team record for the customer lifecycle; retain its history and verify ownership before changing business-critical values.
+    %%entity OpportunityTeam icon: UsersRound
     %%entity OpportunityTeam parent: Opportunity
     %%entity OpportunityTeam identifier: opportunity_id, user_id
     %%field OpportunityTeam.opportunity_id help: Choose the linked opportunity record to keep this opportunity team connected to the correct business context.
@@ -1604,8 +1604,8 @@ erDiagram
     %%section entity: OpportunityTeam; name: OpportunityTeam details; help: Identify and maintain this opportunity team using verified business information and the appropriate ownership.; rows: opportunity_id, user_id | responsibility
     %%index OpportunityTeam(opportunity_id)
     %%index OpportunityTeam(user_id)
-    %%entity OpportunityStageHistory icon: layers
     %%entity OpportunityStageHistory help: Maintain a governed opportunity stage history record for the customer lifecycle; retain its history and verify ownership before changing business-critical values.
+    %%entity OpportunityStageHistory icon: ChartNoAxesGantt
     %%entity OpportunityStageHistory parent: Opportunity
     %%entity OpportunityStageHistory identifier: opportunity_id, changed_by_id
     %%field OpportunityStageHistory.opportunity_id help: Choose the linked opportunity record to keep this opportunity stage history connected to the correct business context.
@@ -1617,14 +1617,14 @@ erDiagram
     %%section entity: OpportunityStageHistory; name: OpportunityStageHistory details; help: Identify and maintain this opportunity stage history using verified business information and the appropriate ownership.; rows: opportunity_id, stage | changed_at, changed_by_id | note
     %%index OpportunityStageHistory(opportunity_id)
     %%index OpportunityStageHistory(changed_by_id)
-    %%entity Competitor icon: briefcase-business
     %%entity Competitor help: Maintain a governed competitor record for the customer lifecycle; retain its history and verify ownership before changing business-critical values.
+    %%entity Competitor icon: Swords
     %%field Competitor.name help: Record name accurately for this competitor; downstream users rely on it for decisions, reporting, and traceability.
     %%field Competitor.website help: Record website accurately for this competitor; downstream users rely on it for decisions, reporting, and traceability.
     %%field Competitor.strengths help: Record strengths accurately for this competitor; downstream users rely on it for decisions, reporting, and traceability.
     %%section entity: Competitor; name: Competitor details; help: Identify and maintain this competitor using verified business information and the appropriate ownership.; rows: name, website | strengths
-    %%entity OpportunityCompetitor icon: layers
     %%entity OpportunityCompetitor help: Maintain a governed opportunity competitor record for the customer lifecycle; retain its history and verify ownership before changing business-critical values.
+    %%entity OpportunityCompetitor icon: ShieldHalf
     %%entity OpportunityCompetitor parent: Opportunity
     %%entity OpportunityCompetitor identifier: opportunity_id, competitor_id
     %%field OpportunityCompetitor.opportunity_id help: Choose the linked opportunity record to keep this opportunity competitor connected to the correct business context.
@@ -1635,8 +1635,8 @@ erDiagram
     %%section entity: OpportunityCompetitor; name: OpportunityCompetitor details; help: Identify and maintain this opportunity competitor using verified business information and the appropriate ownership.; rows: opportunity_id, competitor_id | threat_level, notes
     %%index OpportunityCompetitor(opportunity_id)
     %%index OpportunityCompetitor(competitor_id)
-    %%entity NextBestAction icon: briefcase-business
     %%entity NextBestAction help: Maintain a governed next best action record for the customer lifecycle; retain its history and verify ownership before changing business-critical values.
+    %%entity NextBestAction icon: Lightbulb
     %%entity NextBestAction identifier: opportunity_id, priority
     %%field NextBestAction.opportunity_id help: Choose the linked opportunity record to keep this next best action connected to the correct business context.
     %%field NextBestAction.recommendation help: Record recommendation accurately for this next best action; downstream users rely on it for decisions, reporting, and traceability.
@@ -1646,8 +1646,8 @@ erDiagram
     %%field NextBestAction.accepted help: Record accepted accurately for this next best action; downstream users rely on it for decisions, reporting, and traceability.
     %%section entity: NextBestAction; name: NextBestAction details; help: Identify and maintain this next best action using verified business information and the appropriate ownership.; rows: opportunity_id, recommendation | priority, due_at | accepted
     %%index NextBestAction(opportunity_id)
-    %%entity Forecast icon: briefcase-business
     %%entity Forecast help: Maintain a governed forecast record for the customer lifecycle; retain its history and verify ownership before changing business-critical values.
+    %%entity Forecast icon: ChartSpline
     %%entity Forecast identifier: user_id, period_start
     %%field Forecast.user_id help: Choose the linked user record to keep this forecast connected to the correct business context.
     %%field Forecast.period_start help: Record period start accurately for this forecast; downstream users rely on it for decisions, reporting, and traceability.
@@ -1658,8 +1658,8 @@ erDiagram
     %%field Forecast.committed_revenue help: Record committed revenue accurately for this forecast; downstream users rely on it for decisions, reporting, and traceability.
     %%section entity: Forecast; name: Forecast details; help: Identify and maintain this forecast using verified business information and the appropriate ownership.; rows: user_id, period_start | period_end, category | predicted_revenue, committed_revenue
     %%index Forecast(user_id)
-    %%entity ForecastAdjustment icon: layers
     %%entity ForecastAdjustment help: Maintain a governed forecast adjustment record for the customer lifecycle; retain its history and verify ownership before changing business-critical values.
+    %%entity ForecastAdjustment icon: SlidersHorizontal
     %%entity ForecastAdjustment parent: Forecast
     %%entity ForecastAdjustment identifier: forecast_id, adjusted_by_id
     %%field ForecastAdjustment.forecast_id help: Choose the linked forecast record to keep this forecast adjustment connected to the correct business context.
@@ -1669,14 +1669,14 @@ erDiagram
     %%section entity: ForecastAdjustment; name: ForecastAdjustment details; help: Identify and maintain this forecast adjustment using verified business information and the appropriate ownership.; rows: forecast_id, amount | reason, adjusted_by_id
     %%index ForecastAdjustment(forecast_id)
     %%index ForecastAdjustment(adjusted_by_id)
-    %%entity ProductFamily icon: briefcase-business
     %%entity ProductFamily help: Maintain a governed product family record for the customer lifecycle; retain its history and verify ownership before changing business-critical values.
+    %%entity ProductFamily icon: Package
     %%field ProductFamily.name help: Record name accurately for this product family; downstream users rely on it for decisions, reporting, and traceability.
     %%field ProductFamily.code help: Record code accurately for this product family; downstream users rely on it for decisions, reporting, and traceability.
     %%field ProductFamily.description help: Record description accurately for this product family; downstream users rely on it for decisions, reporting, and traceability.
     %%section entity: ProductFamily; name: ProductFamily details; help: Identify and maintain this product family using verified business information and the appropriate ownership.; rows: name, code | description
-    %%entity Product icon: briefcase-business
     %%entity Product help: Maintain a governed product record for the customer lifecycle; retain its history and verify ownership before changing business-critical values.
+    %%entity Product icon: Box
     %%field Product.product_family_id help: Choose the linked product family record to keep this product connected to the correct business context.
     %%field Product.name help: Record name accurately for this product; downstream users rely on it for decisions, reporting, and traceability.
     %%field Product.sku help: Record sku accurately for this product; downstream users rely on it for decisions, reporting, and traceability.
@@ -1688,15 +1688,15 @@ erDiagram
     %%field Product.description help: Record description accurately for this product; downstream users rely on it for decisions, reporting, and traceability.
     %%section entity: Product; name: Product details; help: Identify and maintain this product using verified business information and the appropriate ownership.; rows: product_family_id, name | sku, product_type | active, list_price | cost, description
     %%index Product(product_family_id)
-    %%entity ProductBundle icon: briefcase-business
     %%entity ProductBundle help: Maintain a governed product bundle record for the customer lifecycle; retain its history and verify ownership before changing business-critical values.
+    %%entity ProductBundle icon: PackagePlus
     %%field ProductBundle.name help: Record name accurately for this product bundle; downstream users rely on it for decisions, reporting, and traceability.
     %%field ProductBundle.sku help: Record sku accurately for this product bundle; downstream users rely on it for decisions, reporting, and traceability.
     %%field ProductBundle.active help: Record active accurately for this product bundle; downstream users rely on it for decisions, reporting, and traceability.
     %%field ProductBundle.description help: Record description accurately for this product bundle; downstream users rely on it for decisions, reporting, and traceability.
     %%section entity: ProductBundle; name: ProductBundle details; help: Identify and maintain this product bundle using verified business information and the appropriate ownership.; rows: name, sku | active, description
-    %%entity ProductBundleItem icon: layers
     %%entity ProductBundleItem help: Maintain a governed product bundle item record for the customer lifecycle; retain its history and verify ownership before changing business-critical values.
+    %%entity ProductBundleItem icon: ShoppingBag
     %%entity ProductBundleItem parent: ProductBundle
     %%entity ProductBundleItem identifier: product_bundle_id, product_id
     %%field ProductBundleItem.product_bundle_id help: Choose the linked product bundle record to keep this product bundle item connected to the correct business context.
@@ -1705,16 +1705,16 @@ erDiagram
     %%section entity: ProductBundleItem; name: ProductBundleItem details; help: Identify and maintain this product bundle item using verified business information and the appropriate ownership.; rows: product_bundle_id, product_id | quantity
     %%index ProductBundleItem(product_bundle_id)
     %%index ProductBundleItem(product_id)
-    %%entity PriceBook icon: briefcase-business
     %%entity PriceBook help: Maintain a governed price book record for the customer lifecycle; retain its history and verify ownership before changing business-critical values.
+    %%entity PriceBook icon: Tag
     %%field PriceBook.name help: Record name accurately for this price book; downstream users rely on it for decisions, reporting, and traceability.
     %%field PriceBook.currency help: Record currency accurately for this price book; downstream users rely on it for decisions, reporting, and traceability.
     %%field PriceBook.active help: Record active accurately for this price book; downstream users rely on it for decisions, reporting, and traceability.
     %%field PriceBook.effective_from help: Record effective from accurately for this price book; downstream users rely on it for decisions, reporting, and traceability.
     %%field PriceBook.effective_to help: Record effective to accurately for this price book; downstream users rely on it for decisions, reporting, and traceability.
     %%section entity: PriceBook; name: PriceBook details; help: Identify and maintain this price book using verified business information and the appropriate ownership.; rows: name, currency | active, effective_from | effective_to
-    %%entity PriceBookEntry icon: layers
     %%entity PriceBookEntry help: Maintain a governed price book entry record for the customer lifecycle; retain its history and verify ownership before changing business-critical values.
+    %%entity PriceBookEntry icon: BadgeDollarSign
     %%entity PriceBookEntry parent: PriceBook
     %%entity PriceBookEntry identifier: price_book_id, product_id
     %%field PriceBookEntry.price_book_id help: Choose the linked price book record to keep this price book entry connected to the correct business context.
@@ -1725,15 +1725,15 @@ erDiagram
     %%section entity: PriceBookEntry; name: PriceBookEntry details; help: Identify and maintain this price book entry using verified business information and the appropriate ownership.; rows: price_book_id, product_id | unit_price, min_quantity | active
     %%index PriceBookEntry(price_book_id)
     %%index PriceBookEntry(product_id)
-    %%entity DiscountPolicy icon: briefcase-business
     %%entity DiscountPolicy help: Maintain a governed discount policy record for the customer lifecycle; retain its history and verify ownership before changing business-critical values.
+    %%entity DiscountPolicy icon: ShieldCheck
     %%field DiscountPolicy.name help: Record name accurately for this discount policy; downstream users rely on it for decisions, reporting, and traceability.
     %%field DiscountPolicy.max_discount_percent help: Record max discount percent accurately for this discount policy; downstream users rely on it for decisions, reporting, and traceability.
     %%field DiscountPolicy.approval_required help: Record approval required accurately for this discount policy; downstream users rely on it for decisions, reporting, and traceability.
     %%field DiscountPolicy.active help: Record active accurately for this discount policy; downstream users rely on it for decisions, reporting, and traceability.
     %%section entity: DiscountPolicy; name: DiscountPolicy details; help: Identify and maintain this discount policy using verified business information and the appropriate ownership.; rows: name, max_discount_percent | approval_required, active
-    %%entity Quote icon: briefcase-business
     %%entity Quote help: Maintain a governed quote record for the customer lifecycle; retain its history and verify ownership before changing business-critical values.
+    %%entity Quote icon: FilePenLine
     %%field Quote.opportunity_id help: Choose the linked opportunity record to keep this quote connected to the correct business context.
     %%field Quote.account_id help: Choose the linked account record to keep this quote connected to the correct business context.
     %%field Quote.quote_number help: Record quote number accurately for this quote; downstream users rely on it for decisions, reporting, and traceability.
@@ -1751,8 +1751,8 @@ erDiagram
     %%index Quote(account_id)
     %%index Quote(price_book_id)
     %%index Quote(owner_id)
-    %%entity QuoteLine icon: layers
     %%entity QuoteLine help: Maintain a governed quote line record for the customer lifecycle; retain its history and verify ownership before changing business-critical values.
+    %%entity QuoteLine icon: Rows3
     %%entity QuoteLine parent: Quote
     %%entity QuoteLine identifier: quote_id, product_id
     %%field QuoteLine.quote_id help: Choose the linked quote record to keep this quote line connected to the correct business context.
@@ -1765,8 +1765,8 @@ erDiagram
     %%section entity: QuoteLine; name: QuoteLine details; help: Identify and maintain this quote line using verified business information and the appropriate ownership.; rows: quote_id, product_id | quantity, unit_price | discount_percent, tax_percent | line_total
     %%index QuoteLine(quote_id)
     %%index QuoteLine(product_id)
-    %%entity QuoteApproval icon: layers
     %%entity QuoteApproval help: Maintain a governed quote approval record for the customer lifecycle; retain its history and verify ownership before changing business-critical values.
+    %%entity QuoteApproval icon: Stamp
     %%entity QuoteApproval parent: Quote
     %%entity QuoteApproval identifier: quote_id, requested_by_id
     %%field QuoteApproval.quote_id help: Choose the linked quote record to keep this quote approval connected to the correct business context.
@@ -1780,8 +1780,8 @@ erDiagram
     %%index QuoteApproval(quote_id)
     %%index QuoteApproval(requested_by_id)
     %%index QuoteApproval(approved_by_id)
-    %%entity Contract icon: briefcase-business
     %%entity Contract help: Maintain a governed contract record for the customer lifecycle; retain its history and verify ownership before changing business-critical values.
+    %%entity Contract icon: FileSignature
     %%field Contract.account_id help: Choose the linked account record to keep this contract connected to the correct business context.
     %%field Contract.opportunity_id help: Choose the linked opportunity record to keep this contract connected to the correct business context.
     %%field Contract.contract_number help: Record contract number accurately for this contract; downstream users rely on it for decisions, reporting, and traceability.
@@ -1797,8 +1797,8 @@ erDiagram
     %%index Contract(account_id)
     %%index Contract(opportunity_id)
     %%index Contract(owner_id)
-    %%entity ContractLine icon: layers
     %%entity ContractLine help: Maintain a governed contract line record for the customer lifecycle; retain its history and verify ownership before changing business-critical values.
+    %%entity ContractLine icon: ScrollText
     %%entity ContractLine parent: Contract
     %%entity ContractLine identifier: contract_id, product_id
     %%field ContractLine.contract_id help: Choose the linked contract record to keep this contract line connected to the correct business context.
@@ -1810,8 +1810,8 @@ erDiagram
     %%section entity: ContractLine; name: ContractLine details; help: Identify and maintain this contract line using verified business information and the appropriate ownership.; rows: contract_id, product_id | quantity, unit_price | effective_from, effective_to
     %%index ContractLine(contract_id)
     %%index ContractLine(product_id)
-    %%entity ContractAmendment icon: layers
     %%entity ContractAmendment help: Maintain a governed contract amendment record for the customer lifecycle; retain its history and verify ownership before changing business-critical values.
+    %%entity ContractAmendment icon: FileDiff
     %%entity ContractAmendment parent: Contract
     %%entity ContractAmendment identifier: amendment_number
     %%field ContractAmendment.contract_id help: Choose the linked contract record to keep this contract amendment connected to the correct business context.
@@ -1823,8 +1823,8 @@ erDiagram
     %%field ContractAmendment.status help: Choose the controlled status value for consistent process routing and analysis; only the declared options are permitted.
     %%section entity: ContractAmendment; name: ContractAmendment details; help: Identify and maintain this contract amendment using verified business information and the appropriate ownership.; rows: contract_id, amendment_number | effective_date, reason | value_delta, status
     %%index ContractAmendment(contract_id)
-    %%entity Subscription icon: briefcase-business
     %%entity Subscription help: Maintain a governed subscription record for the customer lifecycle; retain its history and verify ownership before changing business-critical values.
+    %%entity Subscription icon: Repeat
     %%entity Subscription identifier: account_id, contract_id
     %%field Subscription.account_id help: Choose the linked account record to keep this subscription connected to the correct business context.
     %%field Subscription.contract_id help: Choose the linked contract record to keep this subscription connected to the correct business context.
@@ -1840,8 +1840,8 @@ erDiagram
     %%index Subscription(account_id)
     %%index Subscription(contract_id)
     %%index Subscription(product_id)
-    %%entity Renewal icon: briefcase-business
     %%entity Renewal help: Maintain a governed renewal record for the customer lifecycle; retain its history and verify ownership before changing business-critical values.
+    %%entity Renewal icon: RefreshCw
     %%entity Renewal identifier: subscription_id, due_date
     %%field Renewal.subscription_id help: Choose the linked subscription record to keep this renewal connected to the correct business context.
     %%field Renewal.due_date help: Record due date accurately for this renewal; downstream users rely on it for decisions, reporting, and traceability.
@@ -1852,8 +1852,8 @@ erDiagram
     %%section entity: Renewal; name: Renewal details; help: Identify and maintain this renewal using verified business information and the appropriate ownership.; rows: subscription_id, due_date | quoted_amount, renewal_status | owner_id
     %%index Renewal(subscription_id)
     %%index Renewal(owner_id)
-    %%entity SalesOrder icon: briefcase-business
     %%entity SalesOrder help: Maintain a governed sales order record for the customer lifecycle; retain its history and verify ownership before changing business-critical values.
+    %%entity SalesOrder icon: ShoppingCart
     %%entity SalesOrder identifier: account_id, quote_id
     %%field SalesOrder.account_id help: Choose the linked account record to keep this sales order connected to the correct business context.
     %%field SalesOrder.quote_id help: Choose the linked quote record to keep this sales order connected to the correct business context.
@@ -1870,8 +1870,8 @@ erDiagram
     %%index SalesOrder(quote_id)
     %%index SalesOrder(contract_id)
     %%index SalesOrder(owner_id)
-    %%entity SalesOrderLine icon: layers
     %%entity SalesOrderLine help: Maintain a governed sales order line record for the customer lifecycle; retain its history and verify ownership before changing business-critical values.
+    %%entity SalesOrderLine icon: ClipboardList
     %%entity SalesOrderLine parent: SalesOrder
     %%entity SalesOrderLine identifier: sales_order_id, product_id
     %%field SalesOrderLine.sales_order_id help: Choose the linked sales order record to keep this sales order line connected to the correct business context.
@@ -1883,8 +1883,8 @@ erDiagram
     %%section entity: SalesOrderLine; name: SalesOrderLine details; help: Identify and maintain this sales order line using verified business information and the appropriate ownership.; rows: sales_order_id, product_id | quantity, unit_price | discount_amount, line_total
     %%index SalesOrderLine(sales_order_id)
     %%index SalesOrderLine(product_id)
-    %%entity Invoice icon: briefcase-business
     %%entity Invoice help: Maintain a governed invoice record for the customer lifecycle; retain its history and verify ownership before changing business-critical values.
+    %%entity Invoice icon: ReceiptText
     %%field Invoice.sales_order_id help: Choose the linked sales order record to keep this invoice connected to the correct business context.
     %%field Invoice.account_id help: Choose the linked account record to keep this invoice connected to the correct business context.
     %%field Invoice.invoice_number help: Record invoice number accurately for this invoice; downstream users rely on it for decisions, reporting, and traceability.
@@ -1897,8 +1897,8 @@ erDiagram
     %%section entity: Invoice; name: Invoice details; help: Identify and maintain this invoice using verified business information and the appropriate ownership.; rows: sales_order_id, account_id | invoice_number, issue_date | due_date, total_amount | balance_due
     %%index Invoice(sales_order_id)
     %%index Invoice(account_id)
-    %%entity InvoiceLine icon: layers
     %%entity InvoiceLine help: Maintain a governed invoice line record for the customer lifecycle; retain its history and verify ownership before changing business-critical values.
+    %%entity InvoiceLine icon: List
     %%entity InvoiceLine parent: Invoice
     %%entity InvoiceLine identifier: invoice_id, product_id
     %%field InvoiceLine.invoice_id help: Choose the linked invoice record to keep this invoice line connected to the correct business context.
@@ -1910,8 +1910,8 @@ erDiagram
     %%section entity: InvoiceLine; name: InvoiceLine details; help: Identify and maintain this invoice line using verified business information and the appropriate ownership.; rows: invoice_id, product_id | description, quantity | unit_price, line_total
     %%index InvoiceLine(invoice_id)
     %%index InvoiceLine(product_id)
-    %%entity Payment icon: briefcase-business
     %%entity Payment help: Maintain a governed payment record for the customer lifecycle; retain its history and verify ownership before changing business-critical values.
+    %%entity Payment icon: Wallet
     %%field Payment.invoice_id help: Choose the linked invoice record to keep this payment connected to the correct business context.
     %%field Payment.amount help: Record amount accurately for this payment; downstream users rely on it for decisions, reporting, and traceability.
     %%field Payment.payment_date help: Record payment date accurately for this payment; downstream users rely on it for decisions, reporting, and traceability.
@@ -1922,8 +1922,8 @@ erDiagram
     %%field Payment.status help: Choose the controlled status value for consistent process routing and analysis; only the declared options are permitted.
     %%section entity: Payment; name: Payment details; help: Identify and maintain this payment using verified business information and the appropriate ownership.; rows: invoice_id, amount | payment_date, method | reference
     %%index Payment(invoice_id)
-    %%entity CreditNote icon: briefcase-business
     %%entity CreditNote help: Maintain a governed credit note record for the customer lifecycle; retain its history and verify ownership before changing business-critical values.
+    %%entity CreditNote icon: BadgeMinus
     %%entity CreditNote identifier: credit_number
     %%field CreditNote.invoice_id help: Choose the linked invoice record to keep this credit note connected to the correct business context.
     %%field CreditNote.credit_number help: Record credit number accurately for this credit note; downstream users rely on it for decisions, reporting, and traceability.
@@ -1934,8 +1934,8 @@ erDiagram
     %%field CreditNote.status help: Choose the controlled status value for consistent process routing and analysis; only the declared options are permitted.
     %%section entity: CreditNote; name: CreditNote details; help: Identify and maintain this credit note using verified business information and the appropriate ownership.; rows: invoice_id, credit_number | amount, reason | issued_on
     %%index CreditNote(invoice_id)
-    %%entity Partner icon: briefcase-business
     %%entity Partner help: Maintain a governed partner record for the customer lifecycle; retain its history and verify ownership before changing business-critical values.
+    %%entity Partner icon: HeartHandshake
     %%entity Partner identifier: account_id, partner_type
     %%field Partner.account_id help: Choose the linked account record to keep this partner connected to the correct business context.
     %%field Partner.partner_type enum: PartnerType
@@ -1945,8 +1945,8 @@ erDiagram
     %%field Partner.active help: Record active accurately for this partner; downstream users rely on it for decisions, reporting, and traceability.
     %%section entity: Partner; name: Partner details; help: Identify and maintain this partner using verified business information and the appropriate ownership.; rows: account_id, partner_type | tier, active
     %%index Partner(account_id)
-    %%entity PartnerDealRegistration icon: briefcase-business
     %%entity PartnerDealRegistration help: Maintain a governed partner deal registration record for the customer lifecycle; retain its history and verify ownership before changing business-critical values.
+    %%entity PartnerDealRegistration icon: ClipboardPen
     %%entity PartnerDealRegistration parent: Partner
     %%entity PartnerDealRegistration identifier: partner_id, opportunity_id
     %%field PartnerDealRegistration.partner_id help: Choose the linked partner record to keep this partner deal registration connected to the correct business context.
@@ -1958,8 +1958,8 @@ erDiagram
     %%section entity: PartnerDealRegistration; name: PartnerDealRegistration details; help: Identify and maintain this partner deal registration using verified business information and the appropriate ownership.; rows: partner_id, opportunity_id | registration_date | exclusive_until
     %%index PartnerDealRegistration(partner_id)
     %%index PartnerDealRegistration(opportunity_id)
-    %%entity PartnerCommission icon: briefcase-business
     %%entity PartnerCommission help: Maintain a governed partner commission record for the customer lifecycle; retain its history and verify ownership before changing business-critical values.
+    %%entity PartnerCommission icon: BadgePercent
     %%entity PartnerCommission parent: Partner
     %%entity PartnerCommission identifier: partner_id, sales_order_id
     %%field PartnerCommission.partner_id help: Choose the linked partner record to keep this partner commission connected to the correct business context.
@@ -1971,8 +1971,8 @@ erDiagram
     %%section entity: PartnerCommission; name: PartnerCommission details; help: Identify and maintain this partner commission using verified business information and the appropriate ownership.; rows: partner_id, sales_order_id | rate_percent, commission_amount
     %%index PartnerCommission(partner_id)
     %%index PartnerCommission(sales_order_id)
-    %%entity Case icon: briefcase-business
     %%entity Case help: Maintain a governed case record for the customer lifecycle; retain its history and verify ownership before changing business-critical values.
+    %%entity Case icon: FolderOpen
     %%field Case.account_id help: Choose the linked account record to keep this case connected to the correct business context.
     %%field Case.contact_id help: Choose the linked contact record to keep this case connected to the correct business context.
     %%field Case.case_number help: Record case number accurately for this case; downstream users rely on it for decisions, reporting, and traceability.
@@ -1998,8 +1998,8 @@ erDiagram
     %%index Case(owner_id)
     %%index Case(service_queue_id)
     %%index Case(entitlement_id)
-    %%entity CaseComment icon: layers
     %%entity CaseComment help: Maintain a governed case comment record for the customer lifecycle; retain its history and verify ownership before changing business-critical values.
+    %%entity CaseComment icon: MessageSquareText
     %%entity CaseComment parent: Case
     %%entity CaseComment identifier: case_id, user_id
     %%field CaseComment.case_id help: Choose the linked case record to keep this case comment connected to the correct business context.
@@ -2009,8 +2009,8 @@ erDiagram
     %%section entity: CaseComment; name: CaseComment details; help: Identify and maintain this case comment using verified business information and the appropriate ownership.; rows: case_id, user_id | comment, public
     %%index CaseComment(case_id)
     %%index CaseComment(user_id)
-    %%entity CaseAttachment icon: layers
     %%entity CaseAttachment help: Maintain a governed case attachment record for the customer lifecycle; retain its history and verify ownership before changing business-critical values.
+    %%entity CaseAttachment icon: Paperclip
     %%entity CaseAttachment parent: Case
     %%entity CaseAttachment identifier: filename
     %%field CaseAttachment.case_id help: Choose the linked case record to keep this case attachment connected to the correct business context.
@@ -2020,8 +2020,8 @@ erDiagram
     %%field CaseAttachment.uploaded_at help: Record uploaded at accurately for this case attachment; downstream users rely on it for decisions, reporting, and traceability.
     %%section entity: CaseAttachment; name: CaseAttachment details; help: Identify and maintain this case attachment using verified business information and the appropriate ownership.; rows: case_id, filename | storage_reference, mime_type | uploaded_at
     %%index CaseAttachment(case_id)
-    %%entity CaseHistory icon: layers
     %%entity CaseHistory help: Maintain a governed case history record for the customer lifecycle; retain its history and verify ownership before changing business-critical values.
+    %%entity CaseHistory icon: History
     %%entity CaseHistory parent: Case
     %%entity CaseHistory identifier: case_id, changed_by_id
     %%field CaseHistory.case_id help: Choose the linked case record to keep this case history connected to the correct business context.
@@ -2035,15 +2035,15 @@ erDiagram
     %%section entity: CaseHistory; name: CaseHistory details; help: Identify and maintain this case history using verified business information and the appropriate ownership.; rows: case_id, previous_status | new_status, changed_by_id | changed_at, note
     %%index CaseHistory(case_id)
     %%index CaseHistory(changed_by_id)
-    %%entity ServiceQueue icon: briefcase-business
     %%entity ServiceQueue help: Maintain a governed service queue record for the customer lifecycle; retain its history and verify ownership before changing business-critical values.
+    %%entity ServiceQueue icon: ListOrdered
     %%field ServiceQueue.name help: Record name accurately for this service queue; downstream users rely on it for decisions, reporting, and traceability.
     %%field ServiceQueue.description help: Record description accurately for this service queue; downstream users rely on it for decisions, reporting, and traceability.
     %%field ServiceQueue.business_unit_id help: Choose the linked business unit record to keep this service queue connected to the correct business context.
     %%section entity: ServiceQueue; name: ServiceQueue details; help: Identify and maintain this service queue using verified business information and the appropriate ownership.; rows: name, description | business_unit_id
     %%index ServiceQueue(business_unit_id)
-    %%entity QueueMembership icon: layers
     %%entity QueueMembership help: Maintain a governed queue membership record for the customer lifecycle; retain its history and verify ownership before changing business-critical values.
+    %%entity QueueMembership icon: CreditCard
     %%entity QueueMembership parent: ServiceQueue
     %%entity QueueMembership identifier: service_queue_id, user_id
     %%field QueueMembership.service_queue_id help: Choose the linked service queue record to keep this queue membership connected to the correct business context.
@@ -2052,8 +2052,8 @@ erDiagram
     %%section entity: QueueMembership; name: QueueMembership details; help: Identify and maintain this queue membership using verified business information and the appropriate ownership.; rows: service_queue_id, user_id | assigned_on
     %%index QueueMembership(service_queue_id)
     %%index QueueMembership(user_id)
-    %%entity Entitlement icon: briefcase-business
     %%entity Entitlement help: Maintain a governed entitlement record for the customer lifecycle; retain its history and verify ownership before changing business-critical values.
+    %%entity Entitlement icon: TicketCheck
     %%field Entitlement.account_id help: Choose the linked account record to keep this entitlement connected to the correct business context.
     %%field Entitlement.service_contract_id help: Choose the linked service contract record to keep this entitlement connected to the correct business context.
     %%field Entitlement.name help: Record name accurately for this entitlement; downstream users rely on it for decisions, reporting, and traceability.
@@ -2065,8 +2065,8 @@ erDiagram
     %%section entity: Entitlement; name: Entitlement details; help: Identify and maintain this entitlement using verified business information and the appropriate ownership.; rows: account_id, service_contract_id | name, support_level | start_date, end_date | active
     %%index Entitlement(account_id)
     %%index Entitlement(service_contract_id)
-    %%entity ServiceContract icon: briefcase-business
     %%entity ServiceContract help: Maintain a governed service contract record for the customer lifecycle; retain its history and verify ownership before changing business-critical values.
+    %%entity ServiceContract icon: FileCheck
     %%field ServiceContract.account_id help: Choose the linked account record to keep this service contract connected to the correct business context.
     %%field ServiceContract.name help: Record name accurately for this service contract; downstream users rely on it for decisions, reporting, and traceability.
     %%field ServiceContract.contract_number help: Record contract number accurately for this service contract; downstream users rely on it for decisions, reporting, and traceability.
@@ -2076,16 +2076,16 @@ erDiagram
     %%field ServiceContract.status help: Choose the controlled status value for consistent process routing and analysis; only the declared options are permitted.
     %%section entity: ServiceContract; name: ServiceContract details; help: Identify and maintain this service contract using verified business information and the appropriate ownership.; rows: account_id, name | contract_number, start_date | end_date
     %%index ServiceContract(account_id)
-    %%entity SlaPolicy icon: briefcase-business
     %%entity SlaPolicy help: Maintain a governed sla policy record for the customer lifecycle; retain its history and verify ownership before changing business-critical values.
+    %%entity SlaPolicy icon: Timer
     %%field SlaPolicy.name help: Record name accurately for this sla policy; downstream users rely on it for decisions, reporting, and traceability.
     %%field SlaPolicy.response_minutes help: Record response minutes accurately for this sla policy; downstream users rely on it for decisions, reporting, and traceability.
     %%field SlaPolicy.resolution_minutes help: Record resolution minutes accurately for this sla policy; downstream users rely on it for decisions, reporting, and traceability.
     %%field SlaPolicy.calendar_name help: Record calendar name accurately for this sla policy; downstream users rely on it for decisions, reporting, and traceability.
     %%field SlaPolicy.active help: Record active accurately for this sla policy; downstream users rely on it for decisions, reporting, and traceability.
     %%section entity: SlaPolicy; name: SlaPolicy details; help: Identify and maintain this sla policy using verified business information and the appropriate ownership.; rows: name, response_minutes | resolution_minutes, calendar_name | active
-    %%entity SlaMilestone icon: layers
     %%entity SlaMilestone help: Maintain a governed sla milestone record for the customer lifecycle; retain its history and verify ownership before changing business-critical values.
+    %%entity SlaMilestone icon: Target
     %%entity SlaMilestone parent: Case
     %%entity SlaMilestone identifier: case_id, sla_policy_id
     %%field SlaMilestone.case_id help: Choose the linked case record to keep this sla milestone connected to the correct business context.
@@ -2098,8 +2098,8 @@ erDiagram
     %%section entity: SlaMilestone; name: SlaMilestone details; help: Identify and maintain this sla milestone using verified business information and the appropriate ownership.; rows: case_id, sla_policy_id | milestone_type, due_at | completed_at, breached
     %%index SlaMilestone(case_id)
     %%index SlaMilestone(sla_policy_id)
-    %%entity Escalation icon: briefcase-business
     %%entity Escalation help: Maintain a governed escalation record for the customer lifecycle; retain its history and verify ownership before changing business-critical values.
+    %%entity Escalation icon: CircleArrowUp
     %%entity Escalation identifier: case_id, escalated_by_id
     %%field Escalation.case_id help: Choose the linked case record to keep this escalation connected to the correct business context.
     %%field Escalation.escalated_by_id help: Choose the linked escalated by record to keep this escalation connected to the correct business context.
@@ -2111,8 +2111,8 @@ erDiagram
     %%section entity: Escalation; name: Escalation details; help: Identify and maintain this escalation using verified business information and the appropriate ownership.; rows: case_id, escalated_by_id | escalation_level, reason | escalated_at
     %%index Escalation(case_id)
     %%index Escalation(escalated_by_id)
-    %%entity KnowledgeArticle icon: briefcase-business
     %%entity KnowledgeArticle help: Maintain a governed knowledge article record for the customer lifecycle; retain its history and verify ownership before changing business-critical values.
+    %%entity KnowledgeArticle icon: BookOpen
     %%field KnowledgeArticle.title help: Record title accurately for this knowledge article; downstream users rely on it for decisions, reporting, and traceability.
     %%field KnowledgeArticle.summary help: Record summary accurately for this knowledge article; downstream users rely on it for decisions, reporting, and traceability.
     %%field KnowledgeArticle.content help: Record content accurately for this knowledge article; downstream users rely on it for decisions, reporting, and traceability.
@@ -2124,13 +2124,13 @@ erDiagram
     %%field KnowledgeArticle.published_at help: Record published at accurately for this knowledge article; downstream users rely on it for decisions, reporting, and traceability.
     %%section entity: KnowledgeArticle; name: KnowledgeArticle details; help: Identify and maintain this knowledge article using verified business information and the appropriate ownership.; rows: title, summary | content | language, version_number | owner_id, published_at
     %%index KnowledgeArticle(owner_id)
-    %%entity KnowledgeCategory icon: briefcase-business
     %%entity KnowledgeCategory help: Maintain a governed knowledge category record for the customer lifecycle; retain its history and verify ownership before changing business-critical values.
+    %%entity KnowledgeCategory icon: FolderTree
     %%field KnowledgeCategory.name help: Record name accurately for this knowledge category; downstream users rely on it for decisions, reporting, and traceability.
     %%field KnowledgeCategory.description help: Record description accurately for this knowledge category; downstream users rely on it for decisions, reporting, and traceability.
     %%section entity: KnowledgeCategory; name: KnowledgeCategory details; help: Identify and maintain this knowledge category using verified business information and the appropriate ownership.; rows: name, description
-    %%entity KnowledgeArticleCategory icon: layers
     %%entity KnowledgeArticleCategory help: Maintain a governed knowledge article category record for the customer lifecycle; retain its history and verify ownership before changing business-critical values.
+    %%entity KnowledgeArticleCategory icon: Tags
     %%entity KnowledgeArticleCategory parent: KnowledgeArticle
     %%entity KnowledgeArticleCategory identifier: knowledge_article_id, knowledge_category_id
     %%field KnowledgeArticleCategory.knowledge_article_id help: Choose the linked knowledge article record to keep this knowledge article category connected to the correct business context.
@@ -2138,8 +2138,8 @@ erDiagram
     %%section entity: KnowledgeArticleCategory; name: KnowledgeArticleCategory details; help: Identify and maintain this knowledge article category using verified business information and the appropriate ownership.; rows: knowledge_article_id, knowledge_category_id
     %%index KnowledgeArticleCategory(knowledge_article_id)
     %%index KnowledgeArticleCategory(knowledge_category_id)
-    %%entity KnowledgeFeedback icon: layers
     %%entity KnowledgeFeedback help: Maintain a governed knowledge feedback record for the customer lifecycle; retain its history and verify ownership before changing business-critical values.
+    %%entity KnowledgeFeedback icon: MessageSquareHeart
     %%entity KnowledgeFeedback parent: KnowledgeArticle
     %%entity KnowledgeFeedback identifier: knowledge_article_id, contact_id
     %%field KnowledgeFeedback.knowledge_article_id help: Choose the linked knowledge article record to keep this knowledge feedback connected to the correct business context.
@@ -2149,8 +2149,8 @@ erDiagram
     %%section entity: KnowledgeFeedback; name: KnowledgeFeedback details; help: Identify and maintain this knowledge feedback using verified business information and the appropriate ownership.; rows: knowledge_article_id, contact_id | helpful, comments
     %%index KnowledgeFeedback(knowledge_article_id)
     %%index KnowledgeFeedback(contact_id)
-    %%entity ServiceAppointment icon: briefcase-business
     %%entity ServiceAppointment help: Maintain a governed service appointment record for the customer lifecycle; retain its history and verify ownership before changing business-critical values.
+    %%entity ServiceAppointment icon: CalendarCheck
     %%entity ServiceAppointment identifier: case_id, account_id
     %%field ServiceAppointment.case_id help: Choose the linked case record to keep this service appointment connected to the correct business context.
     %%field ServiceAppointment.account_id help: Choose the linked account record to keep this service appointment connected to the correct business context.
@@ -2164,8 +2164,8 @@ erDiagram
     %%index ServiceAppointment(case_id)
     %%index ServiceAppointment(account_id)
     %%index ServiceAppointment(user_id)
-    %%entity FieldServiceWorkOrder icon: briefcase-business
     %%entity FieldServiceWorkOrder help: Maintain a governed field service work order record for the customer lifecycle; retain its history and verify ownership before changing business-critical values.
+    %%entity FieldServiceWorkOrder icon: Wrench
     %%entity FieldServiceWorkOrder identifier: case_id, account_id
     %%field FieldServiceWorkOrder.case_id help: Choose the linked case record to keep this field service work order connected to the correct business context.
     %%field FieldServiceWorkOrder.account_id help: Choose the linked account record to keep this field service work order connected to the correct business context.
@@ -2179,8 +2179,8 @@ erDiagram
     %%section entity: FieldServiceWorkOrder; name: FieldServiceWorkOrder details; help: Identify and maintain this field service work order using verified business information and the appropriate ownership.; rows: case_id, account_id | description, priority | planned_start | planned_end
     %%index FieldServiceWorkOrder(case_id)
     %%index FieldServiceWorkOrder(account_id)
-    %%entity WorkOrderTask icon: layers
     %%entity WorkOrderTask help: Maintain a governed work order task record for the customer lifecycle; retain its history and verify ownership before changing business-critical values.
+    %%entity WorkOrderTask icon: Hammer
     %%entity WorkOrderTask parent: FieldServiceWorkOrder
     %%entity WorkOrderTask identifier: field_service_work_order_id, user_id
     %%field WorkOrderTask.field_service_work_order_id help: Choose the linked field service work order record to keep this work order task connected to the correct business context.
@@ -2192,8 +2192,8 @@ erDiagram
     %%section entity: WorkOrderTask; name: WorkOrderTask details; help: Identify and maintain this work order task using verified business information and the appropriate ownership.; rows: field_service_work_order_id, description | status, user_id | due_at
     %%index WorkOrderTask(field_service_work_order_id)
     %%index WorkOrderTask(user_id)
-    %%entity Asset icon: briefcase-business
     %%entity Asset help: Maintain a governed asset record for the customer lifecycle; retain its history and verify ownership before changing business-critical values.
+    %%entity Asset icon: HardDrive
     %%entity Asset identifier: account_id, product_id
     %%field Asset.account_id help: Choose the linked account record to keep this asset connected to the correct business context.
     %%field Asset.product_id help: Choose the linked product record to keep this asset connected to the correct business context.
@@ -2205,8 +2205,8 @@ erDiagram
     %%section entity: Asset; name: Asset details; help: Identify and maintain this asset using verified business information and the appropriate ownership.; rows: account_id, product_id | serial_number, purchased_on | warranty_expires_on, status
     %%index Asset(account_id)
     %%index Asset(product_id)
-    %%entity AssetServiceHistory icon: layers
     %%entity AssetServiceHistory help: Maintain a governed asset service history record for the customer lifecycle; retain its history and verify ownership before changing business-critical values.
+    %%entity AssetServiceHistory icon: Clock
     %%entity AssetServiceHistory parent: Asset
     %%entity AssetServiceHistory identifier: asset_id, case_id
     %%field AssetServiceHistory.asset_id help: Choose the linked asset record to keep this asset service history connected to the correct business context.
@@ -2217,8 +2217,8 @@ erDiagram
     %%section entity: AssetServiceHistory; name: AssetServiceHistory details; help: Identify and maintain this asset service history using verified business information and the appropriate ownership.; rows: asset_id, case_id | service_date, work_performed | cost
     %%index AssetServiceHistory(asset_id)
     %%index AssetServiceHistory(case_id)
-    %%entity Warranty icon: briefcase-business
     %%entity Warranty help: Maintain a governed warranty record for the customer lifecycle; retain its history and verify ownership before changing business-critical values.
+    %%entity Warranty icon: ShieldPlus
     %%entity Warranty identifier: asset_id, start_date
     %%field Warranty.asset_id help: Choose the linked asset record to keep this warranty connected to the correct business context.
     %%field Warranty.start_date help: Record start date accurately for this warranty; downstream users rely on it for decisions, reporting, and traceability.
@@ -2228,15 +2228,15 @@ erDiagram
     %%field Warranty.status help: Choose the controlled status value for consistent process routing and analysis; only the declared options are permitted.
     %%section entity: Warranty; name: Warranty details; help: Identify and maintain this warranty using verified business information and the appropriate ownership.; rows: asset_id, start_date | end_date, coverage | status
     %%index Warranty(asset_id)
-    %%entity CustomerSurvey icon: briefcase-business
     %%entity CustomerSurvey help: Maintain a governed customer survey record for the customer lifecycle; retain its history and verify ownership before changing business-critical values.
+    %%entity CustomerSurvey icon: SmilePlus
     %%field CustomerSurvey.name help: Record name accurately for this customer survey; downstream users rely on it for decisions, reporting, and traceability.
     %%field CustomerSurvey.survey_type enum: SurveyType
     %%field CustomerSurvey.survey_type help: Choose the controlled survey type value for consistent process routing and analysis; only the declared options are permitted.
     %%field CustomerSurvey.active help: Record active accurately for this customer survey; downstream users rely on it for decisions, reporting, and traceability.
     %%section entity: CustomerSurvey; name: CustomerSurvey details; help: Identify and maintain this customer survey using verified business information and the appropriate ownership.; rows: name, survey_type | active
-    %%entity SurveyResponse icon: layers
     %%entity SurveyResponse help: Maintain a governed survey response record for the customer lifecycle; retain its history and verify ownership before changing business-critical values.
+    %%entity SurveyResponse icon: Reply
     %%entity SurveyResponse parent: CustomerSurvey
     %%entity SurveyResponse identifier: customer_survey_id, contact_id
     %%field SurveyResponse.customer_survey_id help: Choose the linked customer survey record to keep this survey response connected to the correct business context.
@@ -2249,8 +2249,8 @@ erDiagram
     %%index SurveyResponse(customer_survey_id)
     %%index SurveyResponse(contact_id)
     %%index SurveyResponse(case_id)
-    %%entity Interaction icon: briefcase-business
     %%entity Interaction help: Maintain a governed interaction record for the customer lifecycle; retain its history and verify ownership before changing business-critical values.
+    %%entity Interaction icon: MessagesSquare
     %%field Interaction.account_id help: Choose the linked account record to keep this interaction connected to the correct business context.
     %%field Interaction.contact_id help: Choose the linked contact record to keep this interaction connected to the correct business context.
     %%field Interaction.user_id help: Choose the linked user record to keep this interaction connected to the correct business context.
@@ -2265,8 +2265,8 @@ erDiagram
     %%index Interaction(account_id)
     %%index Interaction(contact_id)
     %%index Interaction(user_id)
-    %%entity Task icon: briefcase-business
     %%entity Task help: Maintain a governed task record for the customer lifecycle; retain its history and verify ownership before changing business-critical values.
+    %%entity Task icon: ListTodo
     %%field Task.owner_id help: Choose the linked owner record to keep this task connected to the correct business context.
     %%field Task.account_id help: Choose the linked account record to keep this task connected to the correct business context.
     %%field Task.opportunity_id help: Choose the linked opportunity record to keep this task connected to the correct business context.
@@ -2283,8 +2283,8 @@ erDiagram
     %%index Task(account_id)
     %%index Task(opportunity_id)
     %%index Task(case_id)
-    %%entity Meeting icon: briefcase-business
     %%entity Meeting help: Maintain a governed meeting record for the customer lifecycle; retain its history and verify ownership before changing business-critical values.
+    %%entity Meeting icon: Presentation
     %%field Meeting.account_id help: Choose the linked account record to keep this meeting connected to the correct business context.
     %%field Meeting.opportunity_id help: Choose the linked opportunity record to keep this meeting connected to the correct business context.
     %%field Meeting.user_id help: Choose the linked user record to keep this meeting connected to the correct business context.
@@ -2297,8 +2297,8 @@ erDiagram
     %%index Meeting(account_id)
     %%index Meeting(opportunity_id)
     %%index Meeting(user_id)
-    %%entity MeetingAttendee icon: layers
     %%entity MeetingAttendee help: Maintain a governed meeting attendee record for the customer lifecycle; retain its history and verify ownership before changing business-critical values.
+    %%entity MeetingAttendee icon: UserRoundCheck
     %%entity MeetingAttendee parent: Meeting
     %%entity MeetingAttendee identifier: meeting_id, contact_id
     %%field MeetingAttendee.meeting_id help: Choose the linked meeting record to keep this meeting attendee connected to the correct business context.
@@ -2310,16 +2310,16 @@ erDiagram
     %%index MeetingAttendee(meeting_id)
     %%index MeetingAttendee(contact_id)
     %%index MeetingAttendee(user_id)
-    %%entity EmailTemplate icon: briefcase-business
     %%entity EmailTemplate help: Maintain a governed email template record for the customer lifecycle; retain its history and verify ownership before changing business-critical values.
+    %%entity EmailTemplate icon: LayoutTemplate
     %%field EmailTemplate.name help: Record name accurately for this email template; downstream users rely on it for decisions, reporting, and traceability.
     %%field EmailTemplate.subject help: Record subject accurately for this email template; downstream users rely on it for decisions, reporting, and traceability.
     %%field EmailTemplate.body help: Record body accurately for this email template; downstream users rely on it for decisions, reporting, and traceability.
     %%field EmailTemplate.category help: Record category accurately for this email template; downstream users rely on it for decisions, reporting, and traceability.
     %%field EmailTemplate.active help: Record active accurately for this email template; downstream users rely on it for decisions, reporting, and traceability.
     %%section entity: EmailTemplate; name: EmailTemplate details; help: Identify and maintain this email template using verified business information and the appropriate ownership.; rows: name, subject | body, category | active
-    %%entity OutboundMessage icon: briefcase-business
     %%entity OutboundMessage help: Maintain a governed outbound message record for the customer lifecycle; retain its history and verify ownership before changing business-critical values.
+    %%entity OutboundMessage icon: Send
     %%field OutboundMessage.contact_id help: Choose the linked contact record to keep this outbound message connected to the correct business context.
     %%field OutboundMessage.account_id help: Choose the linked account record to keep this outbound message connected to the correct business context.
     %%field OutboundMessage.email_template_id help: Choose the linked email template record to keep this outbound message connected to the correct business context.
@@ -2335,8 +2335,8 @@ erDiagram
     %%index OutboundMessage(contact_id)
     %%index OutboundMessage(account_id)
     %%index OutboundMessage(email_template_id)
-    %%entity Notification icon: briefcase-business
     %%entity Notification help: Maintain a governed notification record for the customer lifecycle; retain its history and verify ownership before changing business-critical values.
+    %%entity Notification icon: Bell
     %%field Notification.user_id help: Choose the linked user record to keep this notification connected to the correct business context.
     %%field Notification.subject help: Record subject accurately for this notification; downstream users rely on it for decisions, reporting, and traceability.
     %%field Notification.message help: Record message accurately for this notification; downstream users rely on it for decisions, reporting, and traceability.
@@ -2345,8 +2345,8 @@ erDiagram
     %%field Notification.read_at help: Record read at accurately for this notification; downstream users rely on it for decisions, reporting, and traceability.
     %%section entity: Notification; name: Notification details; help: Identify and maintain this notification using verified business information and the appropriate ownership.; rows: user_id, subject | message, severity | read_at
     %%index Notification(user_id)
-    %%entity Document icon: briefcase-business
     %%entity Document help: Maintain a governed document record for the customer lifecycle; retain its history and verify ownership before changing business-critical values.
+    %%entity Document icon: FileText
     %%field Document.account_id help: Choose the linked account record to keep this document connected to the correct business context.
     %%field Document.opportunity_id help: Choose the linked opportunity record to keep this document connected to the correct business context.
     %%field Document.contract_id help: Choose the linked contract record to keep this document connected to the correct business context.
@@ -2360,8 +2360,8 @@ erDiagram
     %%index Document(account_id)
     %%index Document(opportunity_id)
     %%index Document(contract_id)
-    %%entity ApprovalRequest icon: briefcase-business
     %%entity ApprovalRequest help: Maintain a governed approval request record for the customer lifecycle; retain its history and verify ownership before changing business-critical values.
+    %%entity ApprovalRequest icon: Ticket
     %%entity ApprovalRequest identifier: entity_name, record_reference
     %%field ApprovalRequest.requested_by_id help: Choose the linked requested by record to keep this approval request connected to the correct business context.
     %%field ApprovalRequest.entity_name help: Record entity name accurately for this approval request; downstream users rely on it for decisions, reporting, and traceability.
@@ -2373,8 +2373,8 @@ erDiagram
     %%field ApprovalRequest.decision_at help: Record decision at accurately for this approval request; downstream users rely on it for decisions, reporting, and traceability.
     %%section entity: ApprovalRequest; name: ApprovalRequest details; help: Identify and maintain this approval request using verified business information and the appropriate ownership.; rows: requested_by_id, entity_name | record_reference, reason | requested_at | decision_at
     %%index ApprovalRequest(requested_by_id)
-    %%entity ApprovalStep icon: layers
     %%entity ApprovalStep help: Maintain a governed approval step record for the customer lifecycle; retain its history and verify ownership before changing business-critical values.
+    %%entity ApprovalStep icon: BadgeCheck
     %%entity ApprovalStep parent: ApprovalRequest
     %%entity ApprovalStep identifier: approval_request_id, approver_id
     %%field ApprovalStep.approval_request_id help: Choose the linked approval request record to keep this approval step connected to the correct business context.
@@ -2387,8 +2387,8 @@ erDiagram
     %%section entity: ApprovalStep; name: ApprovalStep details; help: Identify and maintain this approval step using verified business information and the appropriate ownership.; rows: approval_request_id, approver_id | sequence, decision | comments, decided_at
     %%index ApprovalStep(approval_request_id)
     %%index ApprovalStep(approver_id)
-    %%entity AuditEvent icon: briefcase-business
     %%entity AuditEvent help: Maintain a governed audit event record for the customer lifecycle; retain its history and verify ownership before changing business-critical values.
+    %%entity AuditEvent icon: FileSearch
     %%entity AuditEvent identifier: entity_name, record_reference, operation
     %%field AuditEvent.user_id help: Choose the linked user record to keep this audit event connected to the correct business context.
     %%field AuditEvent.entity_name help: Record entity name accurately for this audit event; downstream users rely on it for decisions, reporting, and traceability.
@@ -2399,8 +2399,8 @@ erDiagram
     %%field AuditEvent.details help: Record details accurately for this audit event; downstream users rely on it for decisions, reporting, and traceability.
     %%section entity: AuditEvent; name: AuditEvent details; help: Identify and maintain this audit event using verified business information and the appropriate ownership.; rows: user_id, entity_name | record_reference, operation | occurred_at, details
     %%index AuditEvent(user_id)
-    %%entity IntegrationEndpoint icon: briefcase-business
     %%entity IntegrationEndpoint help: Maintain a governed integration endpoint record for the customer lifecycle; retain its history and verify ownership before changing business-critical values.
+    %%entity IntegrationEndpoint icon: PlugZap
     %%field IntegrationEndpoint.name help: Record name accurately for this integration endpoint; downstream users rely on it for decisions, reporting, and traceability.
     %%field IntegrationEndpoint.system_name help: Record system name accurately for this integration endpoint; downstream users rely on it for decisions, reporting, and traceability.
     %%field IntegrationEndpoint.endpoint_url help: Record endpoint url accurately for this integration endpoint; downstream users rely on it for decisions, reporting, and traceability.
@@ -2408,8 +2408,8 @@ erDiagram
     %%field IntegrationEndpoint.authentication_type help: Choose the controlled authentication type value for consistent process routing and analysis; only the declared options are permitted.
     %%field IntegrationEndpoint.enabled help: Record enabled accurately for this integration endpoint; downstream users rely on it for decisions, reporting, and traceability.
     %%section entity: IntegrationEndpoint; name: IntegrationEndpoint details; help: Identify and maintain this integration endpoint using verified business information and the appropriate ownership.; rows: name, system_name | endpoint_url, authentication_type | enabled
-    %%entity IntegrationEvent icon: briefcase-business
     %%entity IntegrationEvent help: Maintain a governed integration event record for the customer lifecycle; retain its history and verify ownership before changing business-critical values.
+    %%entity IntegrationEvent icon: Webhook
     %%entity IntegrationEvent identifier: event_type, correlation_key
     %%field IntegrationEvent.integration_endpoint_id help: Choose the linked integration endpoint record to keep this integration event connected to the correct business context.
     %%field IntegrationEvent.event_type help: Record event type accurately for this integration event; downstream users rely on it for decisions, reporting, and traceability.
@@ -2420,8 +2420,8 @@ erDiagram
     %%field IntegrationEvent.occurred_at help: Record occurred at accurately for this integration event; downstream users rely on it for decisions, reporting, and traceability.
     %%section entity: IntegrationEvent; name: IntegrationEvent details; help: Identify and maintain this integration event using verified business information and the appropriate ownership.; rows: integration_endpoint_id, event_type | correlation_key, payload | occurred_at
     %%index IntegrationEvent(integration_endpoint_id)
-    %%entity DataImportJob icon: briefcase-business
     %%entity DataImportJob help: Maintain a governed data import job record for the customer lifecycle; retain its history and verify ownership before changing business-critical values.
+    %%entity DataImportJob icon: Database
     %%field DataImportJob.name help: Record name accurately for this data import job; downstream users rely on it for decisions, reporting, and traceability.
     %%field DataImportJob.source_system help: Record source system accurately for this data import job; downstream users rely on it for decisions, reporting, and traceability.
     %%field DataImportJob.started_at help: Record started at accurately for this data import job; downstream users rely on it for decisions, reporting, and traceability.
@@ -2430,8 +2430,8 @@ erDiagram
     %%field DataImportJob.record_count help: Record record count accurately for this data import job; downstream users rely on it for decisions, reporting, and traceability.
     %%field DataImportJob.error_count help: Record error count accurately for this data import job; downstream users rely on it for decisions, reporting, and traceability.
     %%section entity: DataImportJob; name: DataImportJob details; help: Identify and maintain this data import job using verified business information and the appropriate ownership.; rows: name, source_system | started_at | record_count, error_count
-    %%entity ImportError icon: layers
     %%entity ImportError help: Maintain a governed import error record for the customer lifecycle; retain its history and verify ownership before changing business-critical values.
+    %%entity ImportError icon: CircleX
     %%entity ImportError parent: DataImportJob
     %%entity ImportError identifier: data_import_job_id, row_number
     %%field ImportError.data_import_job_id help: Choose the linked data import job record to keep this import error connected to the correct business context.
@@ -2441,8 +2441,8 @@ erDiagram
     %%field ImportError.source_payload help: Record source payload accurately for this import error; downstream users rely on it for decisions, reporting, and traceability.
     %%section entity: ImportError; name: ImportError details; help: Identify and maintain this import error using verified business information and the appropriate ownership.; rows: data_import_job_id, row_number | entity_name, reason | source_payload
     %%index ImportError(data_import_job_id)
-    %%entity DataRetentionPolicy icon: briefcase-business
     %%entity DataRetentionPolicy help: Maintain a governed data retention policy record for the customer lifecycle; retain its history and verify ownership before changing business-critical values.
+    %%entity DataRetentionPolicy icon: Archive
     %%entity DataRetentionPolicy identifier: entity_name, purpose
     %%field DataRetentionPolicy.entity_name help: Record entity name accurately for this data retention policy; downstream users rely on it for decisions, reporting, and traceability.
     %%field DataRetentionPolicy.purpose help: Record purpose accurately for this data retention policy; downstream users rely on it for decisions, reporting, and traceability.
@@ -2450,8 +2450,8 @@ erDiagram
     %%field DataRetentionPolicy.legal_hold help: Record legal hold accurately for this data retention policy; downstream users rely on it for decisions, reporting, and traceability.
     %%field DataRetentionPolicy.active help: Record active accurately for this data retention policy; downstream users rely on it for decisions, reporting, and traceability.
     %%section entity: DataRetentionPolicy; name: DataRetentionPolicy details; help: Identify and maintain this data retention policy using verified business information and the appropriate ownership.; rows: entity_name, purpose | retention_days, legal_hold | active
-    %%entity DataSubjectRequest icon: briefcase-business
     %%entity DataSubjectRequest help: Maintain a governed data subject request record for the customer lifecycle; retain its history and verify ownership before changing business-critical values.
+    %%entity DataSubjectRequest icon: Inbox
     %%entity DataSubjectRequest identifier: contact_id, received_at
     %%field DataSubjectRequest.contact_id help: Choose the linked contact record to keep this data subject request connected to the correct business context.
     %%field DataSubjectRequest.request_type enum: RequestType
@@ -2463,8 +2463,8 @@ erDiagram
     %%field DataSubjectRequest.completed_at help: Record completed at accurately for this data subject request; downstream users rely on it for decisions, reporting, and traceability.
     %%section entity: DataSubjectRequest; name: DataSubjectRequest details; help: Identify and maintain this data subject request using verified business information and the appropriate ownership.; rows: contact_id, request_type | received_at | due_at, completed_at
     %%index DataSubjectRequest(contact_id)
-    %%entity LegalHold icon: briefcase-business
     %%entity LegalHold help: Maintain a governed legal hold record for the customer lifecycle; retain its history and verify ownership before changing business-critical values.
+    %%entity LegalHold icon: Hand
     %%entity LegalHold identifier: entity_name, record_reference
     %%field LegalHold.entity_name help: Record entity name accurately for this legal hold; downstream users rely on it for decisions, reporting, and traceability.
     %%field LegalHold.record_reference help: Record record reference accurately for this legal hold; downstream users rely on it for decisions, reporting, and traceability.
@@ -2472,8 +2472,8 @@ erDiagram
     %%field LegalHold.initiated_at help: Record initiated at accurately for this legal hold; downstream users rely on it for decisions, reporting, and traceability.
     %%field LegalHold.released_at help: Record released at accurately for this legal hold; downstream users rely on it for decisions, reporting, and traceability.
     %%section entity: LegalHold; name: LegalHold details; help: Identify and maintain this legal hold using verified business information and the appropriate ownership.; rows: entity_name, record_reference | reason, initiated_at | released_at
-    %%entity CustomFieldDefinition icon: briefcase-business
     %%entity CustomFieldDefinition help: Maintain a governed custom field definition record for the customer lifecycle; retain its history and verify ownership before changing business-critical values.
+    %%entity CustomFieldDefinition icon: TextCursorInput
     %%entity CustomFieldDefinition identifier: entity_name, field_name
     %%field CustomFieldDefinition.entity_name help: Record entity name accurately for this custom field definition; downstream users rely on it for decisions, reporting, and traceability.
     %%field CustomFieldDefinition.field_name help: Record field name accurately for this custom field definition; downstream users rely on it for decisions, reporting, and traceability.
@@ -2482,8 +2482,8 @@ erDiagram
     %%field CustomFieldDefinition.required help: Record required accurately for this custom field definition; downstream users rely on it for decisions, reporting, and traceability.
     %%field CustomFieldDefinition.description help: Record description accurately for this custom field definition; downstream users rely on it for decisions, reporting, and traceability.
     %%section entity: CustomFieldDefinition; name: CustomFieldDefinition details; help: Identify and maintain this custom field definition using verified business information and the appropriate ownership.; rows: entity_name, field_name | field_type, required | description
-    %%entity BusinessRuleDefinition icon: briefcase-business
     %%entity BusinessRuleDefinition help: Maintain a governed business rule definition record for the customer lifecycle; retain its history and verify ownership before changing business-critical values.
+    %%entity BusinessRuleDefinition icon: Workflow
     %%field BusinessRuleDefinition.name help: Record name accurately for this business rule definition; downstream users rely on it for decisions, reporting, and traceability.
     %%field BusinessRuleDefinition.entity_name help: Record entity name accurately for this business rule definition; downstream users rely on it for decisions, reporting, and traceability.
     %%field BusinessRuleDefinition.trigger_event enum: TriggerEvent
@@ -2492,8 +2492,8 @@ erDiagram
     %%field BusinessRuleDefinition.actions_json help: Record actions json accurately for this business rule definition; downstream users rely on it for decisions, reporting, and traceability.
     %%field BusinessRuleDefinition.active help: Record active accurately for this business rule definition; downstream users rely on it for decisions, reporting, and traceability.
     %%section entity: BusinessRuleDefinition; name: BusinessRuleDefinition details; help: Identify and maintain this business rule definition using verified business information and the appropriate ownership.; rows: name, entity_name | trigger_event, condition_json | actions_json, active
-    %%entity KpiTarget icon: briefcase-business
     %%entity KpiTarget help: Maintain a governed kpi target record for the customer lifecycle; retain its history and verify ownership before changing business-critical values.
+    %%entity KpiTarget icon: Flag
     %%field KpiTarget.name help: Record name accurately for this kpi target; downstream users rely on it for decisions, reporting, and traceability.
     %%field KpiTarget.metric_key help: Record metric key accurately for this kpi target; downstream users rely on it for decisions, reporting, and traceability.
     %%field KpiTarget.target_value help: Record target value accurately for this kpi target; downstream users rely on it for decisions, reporting, and traceability.
@@ -3071,6 +3071,7 @@ erDiagram
     %%category name: Governance; entities: ApprovalRequest, AuditEvent, IntegrationEndpoint, DataImportJob, DataRetentionPolicy, DataSubjectRequest, LegalHold, BusinessRuleDefinition
     %%category name: Analytics; entities: KpiTarget, CustomerSurvey
     %%entity PipelineSnapshot help: An immutable daily view of a live deal used for historical stage movement, slippage, weighted pipeline and conversion trends.
+    %%entity PipelineSnapshot icon: ChartColumn
     %%entity PipelineSnapshot identifier: opportunity_id, snapshot_date
     %%field PipelineSnapshot.opportunity_id help: The deal whose history and attribution this record concerns.
     %%field PipelineSnapshot.snapshot_date help: The snapshot date captured at the event date, retained to explain the calculation and reconcile historical reporting.
@@ -3088,6 +3089,7 @@ erDiagram
     %%rbac role:admin on PipelineSnapshot.create
     %%rbac role:admin on PipelineSnapshot.update
     %%entity ForecastSnapshot help: The signed-off forecast estimate at a point in time, retaining revisions so predicted outcomes can be compared with actual sales.
+    %%entity ForecastSnapshot icon: Camera
     %%entity ForecastSnapshot parent: Forecast
     %%entity ForecastSnapshot identifier: forecast_id, snapshot_date
     %%field ForecastSnapshot.forecast_id help: The forecast id captured at the event date, retained to explain the calculation and reconcile historical reporting.
@@ -3104,6 +3106,7 @@ erDiagram
     %%rbac role:admin on ForecastSnapshot.create
     %%rbac role:admin on ForecastSnapshot.update
     %%entity CustomerHealthSnapshot help: A dated account-health observation capturing operational risk, service pressure and revenue exposure without overwriting history.
+    %%entity CustomerHealthSnapshot icon: HeartPulse
     %%entity CustomerHealthSnapshot identifier: account_id, snapshot_date
     %%field CustomerHealthSnapshot.account_id help: The customer account to which this analytical observation belongs.
     %%field CustomerHealthSnapshot.snapshot_date help: The snapshot date captured at the event date, retained to explain the calculation and reconcile historical reporting.
@@ -3121,6 +3124,7 @@ erDiagram
     %%rbac role:admin on CustomerHealthSnapshot.create
     %%rbac role:admin on CustomerHealthSnapshot.update
     %%entity AttributionTouchpoint help: A traceable campaign interaction whose weighted commercial contribution can be reconciled to an opportunity without double counting.
+    %%entity AttributionTouchpoint icon: MousePointerClick
     %%entity AttributionTouchpoint identifier: lead_id, campaign_id
     %%field AttributionTouchpoint.lead_id help: The lead associated with this interaction or routing decision.
     %%field AttributionTouchpoint.campaign_id help: The campaign id captured at the event date, retained to explain the calculation and reconcile historical reporting.
@@ -3140,6 +3144,7 @@ erDiagram
     %%rbac role:admin on AttributionTouchpoint.create
     %%rbac role:admin on AttributionTouchpoint.update
     %%entity CaseSlaBreach help: An independently tracked service-level miss with its own remediation and waiver trail rather than relying on current case status.
+    %%entity CaseSlaBreach icon: ShieldAlert
     %%entity CaseSlaBreach parent: Case
     %%entity CaseSlaBreach identifier: case_id, sla_milestone_id
     %%field CaseSlaBreach.case_id help: The case id captured at the event date, retained to explain the calculation and reconcile historical reporting.
@@ -3162,6 +3167,7 @@ erDiagram
     %%rbac role:admin on CaseSlaBreach.remediate
     %%rbac role:admin on CaseSlaBreach.waive
     %%entity DataQualityFinding help: A governed defect against an operational record, assigned for correction and retained for recurring data-quality dashboards.
+    %%entity DataQualityFinding icon: SearchCheck
     %%entity DataQualityFinding identifier: tenant_id, owner_id
     %%field DataQualityFinding.tenant_id help: The tenant id captured at the event date, retained to explain the calculation and reconcile historical reporting.
     %%field DataQualityFinding.entity_name help: The entity name captured at the event date, retained to explain the calculation and reconcile historical reporting.
@@ -3187,6 +3193,7 @@ erDiagram
     %%rbac role:admin on DataQualityFinding.verify
     %%rbac role:admin on DataQualityFinding.accept_risk
     %%entity RevenueMovement help: A dated movement in recurring revenue, recording both prior and new recurring amounts for expansion and churn analysis.
+    %%entity RevenueMovement icon: ArrowLeftRight
     %%entity RevenueMovement identifier: subscription_id, account_id
     %%field RevenueMovement.subscription_id help: The subscription id captured at the event date, retained to explain the calculation and reconcile historical reporting.
     %%field RevenueMovement.account_id help: The customer account to which this analytical observation belongs.
@@ -3205,6 +3212,7 @@ erDiagram
     %%rbac role:admin on RevenueMovement.create
     %%rbac role:admin on RevenueMovement.update
     %%entity LeadRoutingEvent help: A history of lead assignment decisions, response speed and acceptance to support routing effectiveness and fairness audits.
+    %%entity LeadRoutingEvent icon: Route
     %%entity LeadRoutingEvent parent: Lead
     %%entity LeadRoutingEvent identifier: lead_id, owner_id
     %%field LeadRoutingEvent.lead_id help: The lead associated with this interaction or routing decision.

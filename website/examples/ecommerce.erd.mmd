@@ -11,6 +11,7 @@
 erDiagram
 
     %% Customer and Authentication
+    %%entity Customer icon: CircleUserRound
     Customer {
         string id PK
         string email UK
@@ -23,6 +24,7 @@ erDiagram
         boolean is_verified
     }
 
+    %%entity Address icon: MapPinHouse
     Address {
         string id PK
         string customer_id FK
@@ -37,6 +39,7 @@ erDiagram
     }
 
     %% Product Catalog
+    %%entity Category icon: FolderTree
     Category {
         string id PK
         string parent_id FK OPTIONAL
@@ -48,6 +51,7 @@ erDiagram
         boolean is_active
     }
 
+    %%entity Product icon: Package
     Product {
         string id PK
         string category_id FK
@@ -65,6 +69,7 @@ erDiagram
         decimal weight OPTIONAL
     }
 
+    %%entity ProductImage icon: Image
     ProductImage {
         string id PK
         string product_id FK
@@ -74,6 +79,7 @@ erDiagram
         boolean is_primary
     }
 
+    %%entity ProductVariant icon: SwatchBook
     ProductVariant {
         string id PK
         string product_id FK
@@ -85,6 +91,7 @@ erDiagram
     }
 
     %% Inventory
+    %%entity Inventory icon: Warehouse
     Inventory {
         string id PK
         string product_id FK
@@ -96,6 +103,7 @@ erDiagram
         datetime last_counted_at OPTIONAL
     }
 
+    %%entity Warehouse icon: Archive
     Warehouse {
         string id PK
         string name
@@ -107,6 +115,7 @@ erDiagram
     }
 
     %% Orders
+    %%entity Order icon: ShoppingCart
     Order {
         string id PK
         string customer_id FK
@@ -126,6 +135,7 @@ erDiagram
         datetime delivered_at OPTIONAL
     }
 
+    %%entity OrderItem icon: ListOrdered
     OrderItem {
         string id PK
         string order_id FK
@@ -140,6 +150,7 @@ erDiagram
         decimal total_price
     }
 
+    %%entity ShippingAddress icon: MapPin
     ShippingAddress {
         string id PK
         string order_id FK
@@ -154,6 +165,7 @@ erDiagram
     }
 
     %% Payments
+    %%entity Payment icon: Wallet
     Payment {
         string id PK
         string order_id FK
@@ -167,6 +179,7 @@ erDiagram
     }
 
     %% Reviews
+    %%entity Review icon: Star
     Review {
         string id PK
         string product_id FK
@@ -179,6 +192,7 @@ erDiagram
     }
 
     %% Coupons
+    %%entity Coupon icon: TicketPercent
     Coupon {
         string id PK
         string code UK

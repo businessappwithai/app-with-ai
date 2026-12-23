@@ -6,6 +6,7 @@
 
 erDiagram
 
+    %%entity User icon: UserRound
     User {
         string id PK
         string email UK
@@ -14,6 +15,7 @@ erDiagram
         boolean is_active
     }
 
+    %%entity Post icon: Newspaper
     Post {
         string id PK
         string author_id FK
@@ -24,6 +26,7 @@ erDiagram
         datetime published_at OPTIONAL
     }
 
+    %%entity Comment icon: MessageSquareText
     Comment {
         string id PK
         string post_id FK
@@ -32,12 +35,14 @@ erDiagram
         boolean is_approved
     }
 
+    %%entity Tag icon: Tag
     Tag {
         string id PK
         string name UK
         string slug UK
     }
 
+    %%entity PostTag icon: Tags
     PostTag {
         string id PK
         string post_id FK

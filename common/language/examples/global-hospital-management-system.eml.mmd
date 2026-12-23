@@ -1034,6 +1034,7 @@ Employee ||--o{ ContingencyPlan : "links"
 Tenant ||--o{ ResearchDatasetRequest : "links"
 Employee ||--o{ ResearchDatasetRequest : "links"
 %%entity Tenant help: A legally and operationally isolated health-system customer whose residency, retention, and subscription policies scope every facility and user.
+%%entity Tenant icon: Building2
 %%field Tenant.tenant_code help: Stable customer code used in provisioning and cross-system correlation.
 %%field Tenant.name help: Legal or trading name shown throughout administration and reports.
 %%field Tenant.status enum: TenantStatus
@@ -1043,6 +1044,7 @@ Employee ||--o{ ResearchDatasetRequest : "links"
 %%section entity: Tenant; name: Tenant; help: Complete this record with verified information and use its status and references to coordinate the next accountable step.; rows: tenant_code, name | home_region, default_time_zone
 %%rbac role:platform_admin|tenant_admin on Tenant.read
 %%entity Facility help: A licensed care location or virtual service operated by one tenant, with its own identifiers, locale, and accountable administration.
+%%entity Facility icon: Building
 %%field Facility.tenant_id help: Tenant that owns and isolates this facility.
 %%field Facility.facility_code help: Code used by local staff and outbound interface headers.
 %%field Facility.name help: Recognizable facility name used in lookups and patient communications.
@@ -1054,6 +1056,7 @@ Employee ||--o{ ResearchDatasetRequest : "links"
 %%index Facility(tenant_id)
 %%rbac role:tenant_admin|facility_admin|clinical_admin|finance_manager on Facility.read
 %%entity Department help: Clinical or administrative service unit used for accountability, scheduling, cost allocation, and access scoping.
+%%entity Department icon: Layers2
 %%field Department.facility_id help: Facility in which this department operates.
 %%field Department.department_code help: Local code used on orders, reports, and integrations.
 %%field Department.name help: Operational name staff recognize in lookups.
@@ -1063,6 +1066,7 @@ Employee ||--o{ ResearchDatasetRequest : "links"
 %%index Department(facility_id)
 %%rbac role:facility_admin|clinical_admin|department_manager on Department.read
 %%entity Employee help: A worker, contractor, or credentialed professional who may be scheduled, assigned work, or granted a system account.
+%%entity Employee icon: IdCardLanyard
 %%field Employee.facility_id help: Primary facility responsible for this worker.
 %%field Employee.department_id help: Home department used for supervision and default work routing.
 %%field Employee.employee_number help: Human-resources identifier retained across account changes.
@@ -1074,6 +1078,7 @@ Employee ||--o{ ResearchDatasetRequest : "links"
 %%index Employee(facility_id, department_id)
 %%rbac role:tenant_admin|facility_admin|hr_manager|clinical_admin on Employee.read
 %%entity Doctor help: Licensed practitioner profile extending an employee with specialty, registration, and credential validity needed for clinical privileges.
+%%entity Doctor icon: Stethoscope
 %%field Doctor.employee_id help: Workforce identity associated with this practitioner.
 %%field Doctor.department_id help: Clinical department in which the practitioner normally works.
 %%field Doctor.license_number help: Professional registration checked before orders or signatures are accepted.
@@ -1084,6 +1089,7 @@ Employee ||--o{ ResearchDatasetRequest : "links"
 %%index Doctor(employee_id, department_id)
 %%rbac role:clinical_admin|doctor|credentialing_officer on Doctor.read
 %%entity UserAccount help: Sign-in identity linked to a worker and governed by multifactor, lockout, privilege review, and tenant scoping controls.
+%%entity UserAccount icon: CircleUser
 %%field UserAccount.employee_id help: Worker who is accountable for activity performed through this account.
 %%field UserAccount.username help: Unique sign-in name supplied to the identity provider.
 %%field UserAccount.status enum: AccountStatus
@@ -1094,6 +1100,7 @@ Employee ||--o{ ResearchDatasetRequest : "links"
 %%index UserAccount(employee_id)
 %%rbac role:tenant_admin|security_admin on UserAccount.read
 %%entity UserRoleAssignment help: Time-bounded assignment of an operational role to one account within an optional facility scope.
+%%entity UserRoleAssignment icon: ShieldUser
 %%entity UserRoleAssignment parent: UserAccount
 %%field UserRoleAssignment.user_account_id help: Account receiving the role.
 %%field UserRoleAssignment.facility_id help: Facility boundary for the role; empty only for tenant-wide duties.
@@ -1104,6 +1111,7 @@ Employee ||--o{ ResearchDatasetRequest : "links"
 %%index UserRoleAssignment(user_account_id, facility_id)
 %%rbac role:tenant_admin|security_admin on UserRoleAssignment.read
 %%entity SessionLog help: Authentication session evidence recording device, network, assurance, and termination without copying clinical content.
+%%entity SessionLog icon: History
 %%field SessionLog.user_account_id help: Account that authenticated for this session.
 %%field SessionLog.session_reference help: Opaque identifier used to correlate audit events without exposing tokens.
 %%field SessionLog.authentication_method help: Method and assurance level used to prove identity.
@@ -1114,6 +1122,7 @@ Employee ||--o{ ResearchDatasetRequest : "links"
 %%index SessionLog(user_account_id)
 %%rbac role:security_admin|privacy_officer on SessionLog.read
 %%entity AuditEvent help: Immutable evidence of access or change, including purpose of use and break-glass context, without storing full clinical payloads.
+%%entity AuditEvent icon: FileSearch
 %%field AuditEvent.facility_id help: Facility context in which the audited activity occurred.
 %%field AuditEvent.session_log_id help: Authentication session correlated with the event.
 %%field AuditEvent.employee_id help: Person accountable for the action.
@@ -1125,6 +1134,7 @@ Employee ||--o{ ResearchDatasetRequest : "links"
 %%index AuditEvent(facility_id, session_log_id)
 %%rbac role:security_admin|privacy_officer|auditor on AuditEvent.read
 %%entity Patient help: Enterprise patient identity used to connect care safely while retaining source identifiers and duplicate-resolution status.
+%%entity Patient icon: UserRound
 %%field Patient.tenant_id help: Tenant whose master patient index owns this identity.
 %%field Patient.medical_record_number help: Tenant-issued identifier printed on labels and used for reconciliation.
 %%field Patient.full_name help: Current legal or preferred display name verified during registration.
@@ -1136,6 +1146,7 @@ Employee ||--o{ ResearchDatasetRequest : "links"
 %%index Patient(tenant_id)
 %%rbac role:registration_clerk|doctor|nurse|privacy_officer on Patient.read
 %%entity PatientIdentifier help: Source-specific identifier attached to a patient, allowing national, payer, and legacy numbers without placing them all on the master record.
+%%entity PatientIdentifier icon: Fingerprint
 %%entity PatientIdentifier parent: Patient
 %%field PatientIdentifier.patient_id help: Patient to whom this identifier has been verified.
 %%field PatientIdentifier.identifier_system help: Issuing authority or namespace needed to interpret the value.
@@ -1146,6 +1157,7 @@ Employee ||--o{ ResearchDatasetRequest : "links"
 %%index PatientIdentifier(patient_id)
 %%rbac role:registration_clerk|privacy_officer on PatientIdentifier.read
 %%entity Consent help: Recorded permission, refusal, or withdrawal for treatment, disclosure, research, photography, or another defined purpose.
+%%entity Consent icon: FileCheck2
 %%field Consent.patient_id help: Person whose choice is being recorded.
 %%field Consent.facility_id help: Facility responsible for obtaining and honoring the choice.
 %%field Consent.consent_reference help: Document or electronic signature reference proving the choice.
@@ -1158,6 +1170,7 @@ Employee ||--o{ ResearchDatasetRequest : "links"
 %%index Consent(patient_id, facility_id)
 %%rbac role:registration_clerk|doctor|privacy_officer|research_officer on Consent.read
 %%entity Appointment help: Reserved outpatient, diagnostic, procedural, or virtual slot connecting a patient, service, practitioner, and facility.
+%%entity Appointment icon: CalendarCheck
 %%field Appointment.patient_id help: Patient expected for the scheduled service.
 %%field Appointment.facility_id help: Location responsible for the appointment.
 %%field Appointment.doctor_id help: Practitioner requested or assigned to the visit.
@@ -1170,6 +1183,7 @@ Employee ||--o{ ResearchDatasetRequest : "links"
 %%index Appointment(patient_id, facility_id)
 %%rbac role:scheduler|registration_clerk|doctor|nurse on Appointment.read
 %%entity Encounter help: Actual episode of care linking observations, diagnoses, notes, orders, and charges to the correct patient context.
+%%entity Encounter icon: ClipboardList
 %%field Encounter.patient_id help: Patient receiving care in this episode.
 %%field Encounter.appointment_id help: Scheduled visit that originated the episode, if any.
 %%field Encounter.doctor_id help: Practitioner clinically responsible for the episode.
@@ -1182,6 +1196,7 @@ Employee ||--o{ ResearchDatasetRequest : "links"
 %%index Encounter(patient_id, appointment_id)
 %%rbac role:registration_clerk|doctor|nurse|clinical_coder on Encounter.read
 %%entity Admission help: Inpatient stay linked to an encounter, carrying admission source, responsible clinician, and formal discharge outcome.
+%%entity Admission icon: DoorOpen
 %%field Admission.patient_id help: Patient occupying the inpatient stay.
 %%field Admission.encounter_id help: Clinical episode under which inpatient care is documented.
 %%field Admission.doctor_id help: Attending practitioner accountable for the stay.
@@ -1194,6 +1209,7 @@ Employee ||--o{ ResearchDatasetRequest : "links"
 %%index Admission(patient_id, encounter_id)
 %%rbac role:bed_manager|doctor|nurse|discharge_coordinator on Admission.read
 %%entity Ward help: Managed inpatient unit whose capacity, specialty, and isolation resources constrain safe bed placement.
+%%entity Ward icon: Hospital
 %%field Ward.facility_id help: Facility containing this ward.
 %%field Ward.ward_code help: Short code used on location labels and integrations.
 %%field Ward.name help: Name staff and patients recognize.
@@ -1203,6 +1219,7 @@ Employee ||--o{ ResearchDatasetRequest : "links"
 %%index Ward(facility_id)
 %%rbac role:bed_manager|nurse|facility_admin on Ward.read
 %%entity Bed help: Physical or virtual bed location with equipment and sanitation state used by placement and transfer workflows.
+%%entity Bed icon: Bed
 %%field Bed.ward_id help: Ward in which the bed is managed.
 %%field Bed.bed_code help: Label displayed at the bedside and in bed boards.
 %%field Bed.bed_type help: Capability class used to match clinical placement needs.
@@ -1214,6 +1231,7 @@ Employee ||--o{ ResearchDatasetRequest : "links"
 %%index Bed(ward_id)
 %%rbac role:bed_manager|nurse|housekeeping on Bed.read
 %%entity BedAssignment help: Time-bounded occupancy or reservation connecting one admission to one bed and preserving every transfer.
+%%entity BedAssignment icon: BedDouble
 %%field BedAssignment.admission_id help: Inpatient stay receiving this placement.
 %%field BedAssignment.bed_id help: Bed reserved or occupied.
 %%field BedAssignment.assignment_reference help: Transfer-board reference used to reconcile concurrent requests.
@@ -1225,6 +1243,7 @@ Employee ||--o{ ResearchDatasetRequest : "links"
 %%index BedAssignment(admission_id, bed_id)
 %%rbac role:bed_manager|nurse on BedAssignment.read
 %%entity MedicalRecord help: Versioned clinical document or note that becomes immutable when signed and is corrected only through a traceable addendum.
+%%entity MedicalRecord icon: ClipboardPlus
 %%field MedicalRecord.patient_id help: Patient whose longitudinal record receives the document.
 %%field MedicalRecord.encounter_id help: Care episode providing the clinical context.
 %%field MedicalRecord.doctor_id help: Practitioner author or responsible signer.
@@ -1238,6 +1257,7 @@ Employee ||--o{ ResearchDatasetRequest : "links"
 %%index MedicalRecord(patient_id, encounter_id)
 %%rbac role:doctor|nurse|clinical_coder|privacy_officer on MedicalRecord.read
 %%entity Diagnosis help: Coded health condition asserted for a patient in an encounter, with provenance, certainty, and clinical status.
+%%entity Diagnosis icon: ScanSearch
 %%field Diagnosis.patient_id help: Patient to whom the condition applies.
 %%field Diagnosis.encounter_id help: Episode in which the condition was assessed.
 %%field Diagnosis.medical_record_id help: Signed note supporting the assertion.
@@ -1250,6 +1270,7 @@ Employee ||--o{ ResearchDatasetRequest : "links"
 %%index Diagnosis(patient_id, encounter_id)
 %%rbac role:doctor|nurse|clinical_coder on Diagnosis.read
 %%entity ClinicalOrder help: Authorized request for laboratory, imaging, procedure, therapy, or other service, distinct from the result it later produces.
+%%entity ClinicalOrder icon: ClipboardCheck
 %%field ClinicalOrder.patient_id help: Patient for whom the service is requested.
 %%field ClinicalOrder.encounter_id help: Episode providing clinical and billing context.
 %%field ClinicalOrder.doctor_id help: Practitioner accountable for placing or signing the request.
@@ -1263,6 +1284,7 @@ Employee ||--o{ ResearchDatasetRequest : "links"
 %%index ClinicalOrder(patient_id, encounter_id)
 %%rbac role:doctor|nurse|pharmacist|laboratory_scientist|radiology_technologist on ClinicalOrder.read
 %%entity Specimen help: Barcode-tracked patient sample whose custody, collection suitability, reception, and rejection are independently auditable.
+%%entity Specimen icon: TestTube
 %%field Specimen.clinical_order_id help: Laboratory request that requires the sample.
 %%field Specimen.patient_id help: Patient identity verified at collection.
 %%field Specimen.specimen_number help: Barcode and accession reference used through processing.
@@ -1275,6 +1297,7 @@ Employee ||--o{ ResearchDatasetRequest : "links"
 %%index Specimen(clinical_order_id, patient_id)
 %%rbac role:nurse|phlebotomist|laboratory_scientist on Specimen.read
 %%entity LabObservation help: Atomic laboratory result with code, value, units, ranges, interpretation, verification, and critical-result communication evidence.
+%%entity LabObservation icon: Eye
 %%field LabObservation.specimen_id help: Sample from which the result was produced.
 %%field LabObservation.clinical_order_id help: Request this result fulfills.
 %%field LabObservation.observation_code help: LOINC or approved local analyte code with versioned meaning.
@@ -1288,6 +1311,7 @@ Employee ||--o{ ResearchDatasetRequest : "links"
 %%index LabObservation(specimen_id, clinical_order_id)
 %%rbac role:doctor|nurse|laboratory_scientist on LabObservation.read
 %%entity ImagingStudy help: Clinical imaging study indexed by DICOM UID and accession while pixel data remains under PACS custody.
+%%entity ImagingStudy icon: Microscope
 %%field ImagingStudy.patient_id help: Patient whose identity was used for the study.
 %%field ImagingStudy.encounter_id help: Care episode providing clinical context.
 %%field ImagingStudy.clinical_order_id help: Imaging request this acquisition fulfills.
@@ -1302,6 +1326,7 @@ Employee ||--o{ ResearchDatasetRequest : "links"
 %%index ImagingStudy(patient_id, encounter_id)
 %%rbac role:doctor|radiologist|radiology_technologist on ImagingStudy.read
 %%entity Medication help: Governed medication concept and product identity used for ordering, interaction checking, dispensing, and administration.
+%%entity Medication icon: Pill
 %%field Medication.medication_code help: RxNorm, national product, or formulary code used for unambiguous matching.
 %%field Medication.generic_name help: Ingredient name clinicians recognize independent of manufacturer.
 %%field Medication.dosage_form help: Tablet, solution, injection, or other form constraining routes and doses.
@@ -1311,6 +1336,7 @@ Employee ||--o{ ResearchDatasetRequest : "links"
 %%section entity: Medication; name: Medication; help: Complete this record with verified information and use its status and references to coordinate the next accountable step.; rows: medication_code, generic_name | dosage_form, strength | schedule_class, is_active
 %%rbac role:pharmacist|doctor|inventory_manager on Medication.read
 %%entity Prescription help: Signed medication request for one patient and encounter, subject to allergy, interaction, dose, formulary, and verification controls.
+%%entity Prescription icon: ClipboardPen
 %%field Prescription.patient_id help: Patient for whom medication therapy is ordered.
 %%field Prescription.encounter_id help: Clinical episode in which the therapy is authorized.
 %%field Prescription.doctor_id help: Prescriber accountable for indication and signature.
@@ -1323,6 +1349,7 @@ Employee ||--o{ ResearchDatasetRequest : "links"
 %%index Prescription(patient_id, encounter_id)
 %%rbac role:doctor|pharmacist|nurse on Prescription.read
 %%entity PrescriptionItem help: One medication regimen within a prescription, carrying dose, route, frequency, duration, and patient instructions.
+%%entity PrescriptionItem icon: ListOrdered
 %%entity PrescriptionItem parent: Prescription
 %%field PrescriptionItem.prescription_id help: Prescription that owns this regimen.
 %%field PrescriptionItem.medication_id help: Medication concept or product being ordered.
@@ -1335,6 +1362,7 @@ Employee ||--o{ ResearchDatasetRequest : "links"
 %%index PrescriptionItem(prescription_id, medication_id)
 %%rbac role:doctor|pharmacist|nurse on PrescriptionItem.read
 %%entity Dispense help: Pharmacy fulfillment event recording clinical review, preparation, issue, partial supply, rejection, and accountable staff.
+%%entity Dispense icon: PillBottle
 %%field Dispense.prescription_id help: Medication request being fulfilled.
 %%field Dispense.store_id help: Pharmacy inventory location supplying stock.
 %%field Dispense.dispense_number help: Reference printed on labels and used for reconciliation.
@@ -1346,6 +1374,7 @@ Employee ||--o{ ResearchDatasetRequest : "links"
 %%index Dispense(prescription_id, store_id)
 %%rbac role:pharmacist|pharmacy_technician on Dispense.read
 %%entity MedicationAdministration help: Bedside medication event that verifies the patient, drug, dose, route, and time and records omissions or corrections.
+%%entity MedicationAdministration icon: Syringe
 %%field MedicationAdministration.admission_id help: Inpatient stay during which administration is due.
 %%field MedicationAdministration.prescription_item_id help: Authorized regimen being administered.
 %%field MedicationAdministration.employee_id help: Clinician accountable for verification and administration.
@@ -1359,6 +1388,7 @@ Employee ||--o{ ResearchDatasetRequest : "links"
 %%index MedicationAdministration(admission_id, prescription_item_id)
 %%rbac role:nurse|doctor|pharmacist on MedicationAdministration.read
 %%entity OperatingTheatre help: Surgical suite with capabilities, availability, and turnaround constraints used for safe theatre scheduling.
+%%entity OperatingTheatre icon: Scissors
 %%field OperatingTheatre.facility_id help: Facility operating this theatre.
 %%field OperatingTheatre.department_id help: Department responsible for staffing and governance.
 %%field OperatingTheatre.theatre_code help: Short location code used on schedules and integrations.
@@ -1369,6 +1399,7 @@ Employee ||--o{ ResearchDatasetRequest : "links"
 %%index OperatingTheatre(facility_id, department_id)
 %%rbac role:theatre_manager|surgeon|nurse on OperatingTheatre.read
 %%entity SurgicalCase help: Planned or emergency operation linking patient, encounter, theatre, responsible clinicians, consent, and actual milestones.
+%%entity SurgicalCase icon: Slice
 %%field SurgicalCase.patient_id help: Patient undergoing the procedure.
 %%field SurgicalCase.encounter_id help: Episode under which perioperative care is documented.
 %%field SurgicalCase.operating_theatre_id help: Suite reserved for the case.
@@ -1382,6 +1413,7 @@ Employee ||--o{ ResearchDatasetRequest : "links"
 %%index SurgicalCase(patient_id, encounter_id)
 %%rbac role:surgeon|anesthesiologist|theatre_manager|nurse on SurgicalCase.read
 %%entity SurgicalSafetyCheck help: Recorded sign-in, time-out, or sign-out checkpoint proving the team verified the required surgical safety conditions.
+%%entity SurgicalSafetyCheck icon: ListChecks
 %%entity SurgicalSafetyCheck parent: SurgicalCase
 %%field SurgicalSafetyCheck.surgical_case_id help: Case to which this checklist phase belongs.
 %%field SurgicalSafetyCheck.employee_id help: Team member accountable for completing the checkpoint.
@@ -1393,6 +1425,7 @@ Employee ||--o{ ResearchDatasetRequest : "links"
 %%index SurgicalSafetyCheck(surgical_case_id, employee_id)
 %%rbac role:surgeon|anesthesiologist|nurse on SurgicalSafetyCheck.read
 %%entity BloodUnit help: Individually traceable blood component with donation, screening, group, expiry, custody, and disposition controls.
+%%entity BloodUnit icon: Droplets
 %%field BloodUnit.facility_id help: Facility blood bank currently responsible for the unit.
 %%field BloodUnit.store_id help: Controlled inventory location holding the component.
 %%field BloodUnit.unit_number help: ISBT or approved donation identifier scanned throughout custody.
@@ -1405,6 +1438,7 @@ Employee ||--o{ ResearchDatasetRequest : "links"
 %%index BloodUnit(facility_id, store_id)
 %%rbac role:blood_bank_scientist|nurse|doctor on BloodUnit.read
 %%entity Transfusion help: Patient-specific request and administration of a blood unit with compatibility, observation, stop, and reaction evidence.
+%%entity Transfusion icon: Droplet
 %%field Transfusion.blood_unit_id help: Component reserved and administered.
 %%field Transfusion.patient_id help: Recipient whose identity must be independently verified.
 %%field Transfusion.encounter_id help: Care episode during which transfusion occurs.
@@ -1418,6 +1452,7 @@ Employee ||--o{ ResearchDatasetRequest : "links"
 %%index Transfusion(blood_unit_id, patient_id)
 %%rbac role:doctor|nurse|blood_bank_scientist on Transfusion.read
 %%entity AllergyIntolerance help: Verified or reported allergy or intolerance used by ordering and medication safety checks, with reaction and criticality context.
+%%entity AllergyIntolerance icon: Flower2
 %%field AllergyIntolerance.patient_id help: Patient for whom the safety alert applies.
 %%field AllergyIntolerance.encounter_id help: Episode in which the information was recorded or verified.
 %%field AllergyIntolerance.substance help: Coded or clearly named agent that must be matched during ordering.
@@ -1430,6 +1465,7 @@ Employee ||--o{ ResearchDatasetRequest : "links"
 %%index AllergyIntolerance(patient_id, encounter_id)
 %%rbac role:doctor|nurse|pharmacist on AllergyIntolerance.read
 %%entity InfectionCase help: Infection-surveillance case applying defined criteria, exposure and isolation timing, organism evidence, and reporting duties.
+%%entity InfectionCase icon: Bug
 %%field InfectionCase.patient_id help: Patient under surveillance or confirmed infection management.
 %%field InfectionCase.facility_id help: Facility accountable for infection control and reporting.
 %%field InfectionCase.owner_id help: Officer responsible for investigation and closure.
@@ -1443,6 +1479,7 @@ Employee ||--o{ ResearchDatasetRequest : "links"
 %%index InfectionCase(patient_id, facility_id)
 %%rbac role:infection_control_officer|doctor|nurse on InfectionCase.read
 %%entity SafetyIncident help: Confidential report of harm, near miss, medication error, fall, equipment failure, or other safety event requiring triage.
+%%entity SafetyIncident icon: TriangleAlert
 %%field SafetyIncident.patient_id help: Affected patient when the incident concerns an identifiable person.
 %%field SafetyIncident.facility_id help: Facility accountable for review and prevention.
 %%field SafetyIncident.employee_id help: Reporter identity protected according to non-punitive policy.
@@ -1456,6 +1493,7 @@ Employee ||--o{ ResearchDatasetRequest : "links"
 %%index SafetyIncident(patient_id, facility_id)
 %%rbac role:quality_officer|risk_manager|department_manager on SafetyIncident.read
 %%entity CorrectiveAction help: Assigned remediation from an incident or audit, including due date, evidence, effectiveness review, and reopening when ineffective.
+%%entity CorrectiveAction icon: Hammer
 %%field CorrectiveAction.safety_incident_id help: Incident or root-cause review that requires this action.
 %%field CorrectiveAction.owner_id help: Person accountable for delivery and evidence.
 %%field CorrectiveAction.action_type help: Containment, correction, prevention, training, or policy classification.
@@ -1468,6 +1506,7 @@ Employee ||--o{ ResearchDatasetRequest : "links"
 %%index CorrectiveAction(safety_incident_id, owner_id)
 %%rbac role:quality_officer|risk_manager|department_manager on CorrectiveAction.read
 %%entity Item help: Enterprise catalog item for medicines, consumables, devices, services, or assets with unit, traceability, and replenishment controls.
+%%entity Item icon: Package
 %%field Item.item_code help: Stable catalog code shared by procurement and inventory.
 %%field Item.name help: Recognizable item or product description used in lookups.
 %%field Item.item_type help: Medication, supply, device, asset, or service classification.
@@ -1477,6 +1516,7 @@ Employee ||--o{ ResearchDatasetRequest : "links"
 %%section entity: Item; name: Item; help: Complete this record with verified information and use its status and references to coordinate the next accountable step.; rows: item_code, name | item_type, unit_of_measure | reorder_level, is_lot_tracked
 %%rbac role:inventory_manager|pharmacist|procurement_officer on Item.read
 %%entity Store help: Controlled inventory location such as a central warehouse, pharmacy, theatre store, or ward cupboard.
+%%entity Store icon: Store
 %%field Store.facility_id help: Facility responsible for this inventory location.
 %%field Store.store_code help: Short code used in stock movements and integrations.
 %%field Store.name help: Operational name staff recognize when requesting or issuing stock.
@@ -1486,6 +1526,7 @@ Employee ||--o{ ResearchDatasetRequest : "links"
 %%index Store(facility_id)
 %%rbac role:inventory_manager|pharmacist|procurement_officer on Store.read
 %%entity StockLot help: Lot-level balance for one item at one store, preserving batch, expiry, quarantine, reservation, and recall status.
+%%entity StockLot icon: Boxes
 %%field StockLot.item_id help: Catalog item represented by this lot.
 %%field StockLot.store_id help: Location currently holding the balance.
 %%field StockLot.lot_number help: Manufacturer or internal batch reference needed for traceability.
@@ -1498,6 +1539,7 @@ Employee ||--o{ ResearchDatasetRequest : "links"
 %%index StockLot(item_id, store_id)
 %%rbac role:inventory_manager|pharmacist|nurse on StockLot.read
 %%entity StockMovement help: Immutable quantity ledger recording receipt, issue, transfer, adjustment, return, or disposal against a lot.
+%%entity StockMovement icon: ArrowLeftRight
 %%field StockMovement.stock_lot_id help: Lot whose balance changes.
 %%field StockMovement.employee_id help: Person authorizing or recording the movement.
 %%field StockMovement.movement_type help: Receipt, issue, transfer, return, adjustment, or disposal reason.
@@ -1508,6 +1550,7 @@ Employee ||--o{ ResearchDatasetRequest : "links"
 %%index StockMovement(stock_lot_id, employee_id)
 %%rbac role:inventory_manager|pharmacist|auditor on StockMovement.read
 %%entity Supplier help: Approved vendor with legal, tax, contact, qualification, and suspension details used before purchasing.
+%%entity Supplier icon: Truck
 %%field Supplier.supplier_code help: Internal vendor identifier referenced on procurement documents.
 %%field Supplier.name help: Legal or trading name shown on orders and invoices.
 %%field Supplier.tax_identifier help: Jurisdictional registration used for tax validation.
@@ -1516,6 +1559,7 @@ Employee ||--o{ ResearchDatasetRequest : "links"
 %%section entity: Supplier; name: Supplier; help: Complete this record with verified information and use its status and references to coordinate the next accountable step.; rows: supplier_code, name | tax_identifier, email | qualification_status
 %%rbac role:procurement_officer|accounts_payable|inventory_manager on Supplier.read
 %%entity PurchaseOrder help: Authorized commitment to a supplier, created from approved demand and matched against receipts and invoices.
+%%entity PurchaseOrder icon: ShoppingCart
 %%field PurchaseOrder.supplier_id help: Approved vendor receiving the order.
 %%field PurchaseOrder.facility_id help: Legal or operating facility making the commitment.
 %%field PurchaseOrder.employee_id help: Approver accountable for the commitment.
@@ -1528,6 +1572,7 @@ Employee ||--o{ ResearchDatasetRequest : "links"
 %%index PurchaseOrder(supplier_id, facility_id)
 %%rbac role:procurement_officer|procurement_manager|accounts_payable on PurchaseOrder.read
 %%entity GoodsReceipt help: Documented delivery against a purchase order, separating accepted, rejected, quarantined, and pending quantities.
+%%entity GoodsReceipt icon: PackageCheck
 %%field GoodsReceipt.purchase_order_id help: Order against which delivery is received.
 %%field GoodsReceipt.store_id help: Inventory location taking custody of accepted goods.
 %%field GoodsReceipt.employee_id help: Receiver accountable for count and condition.
@@ -1540,6 +1585,7 @@ Employee ||--o{ ResearchDatasetRequest : "links"
 %%index GoodsReceipt(purchase_order_id, store_id)
 %%rbac role:inventory_manager|procurement_officer|accounts_payable on GoodsReceipt.read
 %%entity SupplierInvoice help: Vendor liability document matched to order and receipt before approval, posting, payment, dispute, or credit.
+%%entity SupplierInvoice icon: FileInput
 %%field SupplierInvoice.supplier_id help: Vendor claiming payment.
 %%field SupplierInvoice.purchase_order_id help: Order supporting the liability when applicable.
 %%field SupplierInvoice.invoice_number help: Vendor reference checked for duplicates.
@@ -1552,6 +1598,7 @@ Employee ||--o{ ResearchDatasetRequest : "links"
 %%index SupplierInvoice(supplier_id, purchase_order_id)
 %%rbac role:accounts_payable|procurement_officer|finance_manager on SupplierInvoice.read
 %%entity Coverage help: Patient insurance or payer coverage with member identifiers, validity, priority, and verification evidence.
+%%entity Coverage icon: Umbrella
 %%field Coverage.patient_id help: Beneficiary whose care may be billed.
 %%field Coverage.payer_name help: Payer or health plan used for eligibility and claims routing.
 %%field Coverage.policy_number help: Policy identifier supplied to the payer.
@@ -1564,6 +1611,7 @@ Employee ||--o{ ResearchDatasetRequest : "links"
 %%index Coverage(patient_id)
 %%rbac role:insurance_clerk|billing_clerk|claims_officer on Coverage.read
 %%entity Preauthorization help: Payer request for advance approval of a planned service, retaining clinical submission, decision, limits, and expiry.
+%%entity Preauthorization icon: Stamp
 %%field Preauthorization.coverage_id help: Coverage under which authorization is requested.
 %%field Preauthorization.clinical_order_id help: Planned service requiring payer approval.
 %%field Preauthorization.authorization_number help: Payer reference returned when approved.
@@ -1576,6 +1624,7 @@ Employee ||--o{ ResearchDatasetRequest : "links"
 %%index Preauthorization(coverage_id, clinical_order_id)
 %%rbac role:insurance_clerk|doctor|claims_officer on Preauthorization.read
 %%entity Invoice help: Patient account statement aggregating validated charges, discounts, taxes, payer allocations, payments, disputes, and refunds.
+%%entity Invoice icon: ReceiptText
 %%field Invoice.patient_id help: Patient financially responsible or represented on the bill.
 %%field Invoice.encounter_id help: Care episode generating the charges.
 %%field Invoice.admission_id help: Inpatient stay when charges span an admission.
@@ -1589,6 +1638,7 @@ Employee ||--o{ ResearchDatasetRequest : "links"
 %%index Invoice(patient_id, encounter_id)
 %%rbac role:billing_clerk|cashier|finance_manager on Invoice.read
 %%entity InvoiceLine help: One charge, adjustment, discount, tax, or credit contributing to an invoice and traceable to its clinical source.
+%%entity InvoiceLine icon: List
 %%entity InvoiceLine parent: Invoice
 %%field InvoiceLine.invoice_id help: Invoice that owns this financial line.
 %%field InvoiceLine.clinical_order_id help: Clinical request or delivered service supporting the charge.
@@ -1600,6 +1650,7 @@ Employee ||--o{ ResearchDatasetRequest : "links"
 %%index InvoiceLine(invoice_id, clinical_order_id)
 %%rbac role:billing_clerk|claims_officer|finance_manager on InvoiceLine.read
 %%entity Payment help: Receipt of money or remittance applied to an invoice with method, reference, reconciliation, reversal, and accountable cashier.
+%%entity Payment icon: Wallet
 %%field Payment.invoice_id help: Invoice balance reduced by the receipt.
 %%field Payment.patient_id help: Patient account credited by the payment.
 %%field Payment.employee_id help: Cashier or poster accountable for the transaction.
@@ -1613,6 +1664,7 @@ Employee ||--o{ ResearchDatasetRequest : "links"
 %%index Payment(invoice_id, patient_id)
 %%rbac role:cashier|billing_clerk|finance_manager on Payment.read
 %%entity Claim help: Electronic or manual payer claim assembled from coverage, authorization, diagnoses, procedures, and invoice lines.
+%%entity Claim icon: FileWarning
 %%field Claim.coverage_id help: Policy under which reimbursement is sought.
 %%field Claim.invoice_id help: Patient account whose eligible charges are claimed.
 %%field Claim.claim_number help: Internal and external correlation reference.
@@ -1625,6 +1677,7 @@ Employee ||--o{ ResearchDatasetRequest : "links"
 %%index Claim(coverage_id, invoice_id)
 %%rbac role:claims_officer|billing_clerk|finance_manager on Claim.read
 %%entity ClaimDecision help: Payer adjudication event recording decision, reason codes, allowed amount, patient responsibility, and appeal implications.
+%%entity ClaimDecision icon: Gavel
 %%entity ClaimDecision parent: Claim
 %%field ClaimDecision.claim_id help: Claim to which the adjudication applies.
 %%field ClaimDecision.decision_type help: Approved, partially approved, denied, pended, or reversed outcome.
@@ -1636,6 +1689,7 @@ Employee ||--o{ ResearchDatasetRequest : "links"
 %%index ClaimDecision(claim_id)
 %%rbac role:claims_officer|billing_clerk|finance_manager on ClaimDecision.read
 %%entity Account help: Chart-of-accounts node used for controlled double-entry posting, reporting, and period close.
+%%entity Account icon: WalletCards
 %%field Account.account_code help: Ledger code used in journal lines and statutory reports.
 %%field Account.name help: Recognizable account title for posting and review.
 %%field Account.account_type help: Asset, liability, equity, income, or expense classification.
@@ -1644,6 +1698,7 @@ Employee ||--o{ ResearchDatasetRequest : "links"
 %%section entity: Account; name: Account; help: Complete this record with verified information and use its status and references to coordinate the next accountable step.; rows: account_code, name | account_type, is_control_account | is_active
 %%rbac role:finance_manager|accountant|auditor on Account.read
 %%entity FiscalPeriod help: Accounting period with explicit open, close, and adjustment controls preventing unauthorized back-posting.
+%%entity FiscalPeriod icon: CalendarRange
 %%field FiscalPeriod.facility_id help: Facility or legal ledger to which the period applies.
 %%field FiscalPeriod.period_name help: Month or period label used in financial statements.
 %%field FiscalPeriod.starts_on help: Inclusive first accounting date.
@@ -1654,6 +1709,7 @@ Employee ||--o{ ResearchDatasetRequest : "links"
 %%index FiscalPeriod(facility_id)
 %%rbac role:finance_manager|accountant|auditor on FiscalPeriod.read
 %%entity JournalEntry help: Balanced accounting document generated or entered from a traceable source and posted or reversed without destructive editing.
+%%entity JournalEntry icon: BookText
 %%field JournalEntry.fiscal_period_id help: Accounting period receiving the entry.
 %%field JournalEntry.facility_id help: Ledger and currency context for posting.
 %%field JournalEntry.journal_number help: Permanent reference assigned before posting.
@@ -1666,6 +1722,7 @@ Employee ||--o{ ResearchDatasetRequest : "links"
 %%index JournalEntry(fiscal_period_id, facility_id)
 %%rbac role:finance_manager|accountant|auditor on JournalEntry.read
 %%entity JournalLine help: Debit or credit line within a journal entry, carrying account, amount, and analytical dimensions needed for balancing.
+%%entity JournalLine icon: ListTree
 %%entity JournalLine parent: JournalEntry
 %%field JournalLine.journal_entry_id help: Journal document that owns this line.
 %%field JournalLine.account_id help: Chart account receiving the debit or credit.
@@ -1676,6 +1733,7 @@ Employee ||--o{ ResearchDatasetRequest : "links"
 %%index JournalLine(journal_entry_id, account_id)
 %%rbac role:finance_manager|accountant|auditor on JournalLine.read
 %%entity ServiceRequest help: Operational request for transport, porter, maintenance, housekeeping, or another support service with assignment and completion evidence.
+%%entity ServiceRequest icon: HandPlatter
 %%field ServiceRequest.facility_id help: Facility responsible for fulfilling the request.
 %%field ServiceRequest.patient_id help: Patient benefiting from the request when clinically relevant.
 %%field ServiceRequest.owner_id help: Worker assigned to fulfill the request.
@@ -1688,6 +1746,7 @@ Employee ||--o{ ResearchDatasetRequest : "links"
 %%index ServiceRequest(facility_id, patient_id)
 %%rbac role:service_desk|nurse|facility_admin on ServiceRequest.read
 %%entity HousekeepingTask help: Cleaning or terminal-disinfection task generated by bed release, isolation, spill, or scheduled environmental work.
+%%entity HousekeepingTask icon: ListTodo
 %%field HousekeepingTask.facility_id help: Facility accountable for environmental services.
 %%field HousekeepingTask.ward_id help: Ward where work is performed.
 %%field HousekeepingTask.bed_id help: Specific bed whose readiness depends on completion.
@@ -1700,6 +1759,7 @@ Employee ||--o{ ResearchDatasetRequest : "links"
 %%index HousekeepingTask(facility_id, ward_id)
 %%rbac role:housekeeping|bed_manager|nurse on HousekeepingTask.read
 %%entity Complaint help: Patient or representative grievance tracked through acknowledgement, investigation, resolution, appeal, and protected communication.
+%%entity Complaint icon: MessageSquareWarning
 %%field Complaint.patient_id help: Person affected, when identification is appropriate.
 %%field Complaint.facility_id help: Facility accountable for the response.
 %%field Complaint.owner_id help: Officer responsible for timely investigation.
@@ -1713,6 +1773,7 @@ Employee ||--o{ ResearchDatasetRequest : "links"
 %%index Complaint(patient_id, facility_id)
 %%rbac role:patient_relations|quality_officer|privacy_officer on Complaint.read
 %%entity DataSubjectRequest help: Tracked exercise of access, rectification, restriction, portability, objection, withdrawal, or erasure rights subject to lawful retention.
+%%entity DataSubjectRequest icon: Ticket
 %%field DataSubjectRequest.patient_id help: Person whose information rights are being exercised.
 %%field DataSubjectRequest.facility_id help: Controller location responsible for response.
 %%field DataSubjectRequest.owner_id help: Privacy worker accountable for identity verification and fulfillment.
@@ -1726,6 +1787,7 @@ Employee ||--o{ ResearchDatasetRequest : "links"
 %%index DataSubjectRequest(patient_id, facility_id)
 %%rbac role:privacy_officer|legal_officer|health_information_manager on DataSubjectRequest.read
 %%entity DataBreach help: Suspected or confirmed confidentiality, integrity, or availability incident with containment, risk assessment, notification, and remediation evidence.
+%%entity DataBreach icon: ShieldAlert
 %%field DataBreach.facility_id help: Controller or covered entity location responsible for response.
 %%field DataBreach.owner_id help: Incident lead accountable for assessment and notification.
 %%field DataBreach.breach_number help: Restricted reference used in executive and regulatory communication.
@@ -1739,6 +1801,7 @@ Employee ||--o{ ResearchDatasetRequest : "links"
 %%index DataBreach(facility_id, owner_id)
 %%rbac role:security_admin|privacy_officer|legal_officer on DataBreach.read
 %%entity DowntimeEvent help: Planned or unplanned loss of service with affected scope, continuity activation, restoration, and reconciliation evidence.
+%%entity DowntimeEvent icon: PowerOff
 %%field DowntimeEvent.facility_id help: Facility experiencing or coordinating the disruption.
 %%field DowntimeEvent.owner_id help: Incident commander accountable for recovery and closure.
 %%field DowntimeEvent.event_number help: Reference printed on downtime materials and reconciliation logs.
@@ -1752,6 +1815,7 @@ Employee ||--o{ ResearchDatasetRequest : "links"
 %%index DowntimeEvent(facility_id, owner_id)
 %%rbac role:facility_admin|security_admin|clinical_admin on DowntimeEvent.read
 %%entity OfflineReconciliation help: Imported downtime transaction tracked through identity matching, duplicate detection, conflict review, and final acceptance.
+%%entity OfflineReconciliation icon: WifiOff
 %%field OfflineReconciliation.downtime_event_id help: Disruption during which the offline record was created.
 %%field OfflineReconciliation.patient_id help: Matched patient after identity resolution.
 %%field OfflineReconciliation.source_reference help: Paper form, device queue, or local application identifier.
@@ -1764,6 +1828,7 @@ Employee ||--o{ ResearchDatasetRequest : "links"
 %%index OfflineReconciliation(downtime_event_id, patient_id)
 %%rbac role:clinical_admin|registration_clerk|nurse|doctor on OfflineReconciliation.read
 %%entity IntegrationMessage help: Privacy-minimized tracking envelope for HL7, FHIR, DICOMweb, claims, or national exchange traffic and retry outcomes.
+%%entity IntegrationMessage icon: PlugZap
 %%field IntegrationMessage.facility_id help: Facility context for routing and support ownership.
 %%field IntegrationMessage.correlation_reference help: End-to-end identifier shared across transformations and acknowledgements.
 %%field IntegrationMessage.source_system help: Sending application or organization.
@@ -1779,6 +1844,7 @@ Employee ||--o{ ResearchDatasetRequest : "links"
 %%index IntegrationMessage(facility_id)
 %%rbac role:integration_admin|security_admin|clinical_admin on IntegrationMessage.read
 %%entity AiClinicalDraft help: AI-generated draft note or suggestion with model provenance, evidence references, review decision, and prohibition on autonomous signing.
+%%entity AiClinicalDraft icon: BrainCircuit
 %%field AiClinicalDraft.patient_id help: Patient context used for generation.
 %%field AiClinicalDraft.encounter_id help: Care episode within which the draft may be reviewed.
 %%field AiClinicalDraft.medical_record_id help: Clinical document created after human acceptance.
@@ -1792,6 +1858,7 @@ Employee ||--o{ ResearchDatasetRequest : "links"
 %%index AiClinicalDraft(patient_id, encounter_id)
 %%rbac role:doctor|nurse|clinical_ai_governor on AiClinicalDraft.read
 %%entity ProcedureRecord help: Performed clinical or surgical procedure with coded identity, responsible practitioner, outcome, and provenance separate from the order that requested it.
+%%entity ProcedureRecord icon: Activity
 %%field ProcedureRecord.patient_id help: Patient who received the procedure.
 %%field ProcedureRecord.encounter_id help: Care episode providing context and accountability.
 %%field ProcedureRecord.doctor_id help: Practitioner responsible for performance or attestation.
@@ -1804,6 +1871,7 @@ Employee ||--o{ ResearchDatasetRequest : "links"
 %%index ProcedureRecord(patient_id, encounter_id)
 %%rbac role:doctor|nurse|clinical_coder on ProcedureRecord.read
 %%entity DischargeSummary help: Signed transition-of-care document consolidating the stay, final diagnoses, procedures, medications, pending results, and follow-up instructions.
+%%entity DischargeSummary icon: LogOut
 %%field DischargeSummary.admission_id help: Inpatient stay summarized for transition of care.
 %%field DischargeSummary.patient_id help: Patient receiving the discharge document.
 %%field DischargeSummary.doctor_id help: Practitioner accountable for clinical accuracy and signature.
@@ -1817,6 +1885,7 @@ Employee ||--o{ ResearchDatasetRequest : "links"
 %%index DischargeSummary(admission_id, patient_id)
 %%rbac role:doctor|nurse|discharge_coordinator|clinical_coder on DischargeSummary.read
 %%entity CarePlan help: Shared plan connecting goals, interventions, responsible team members, review dates, and patient preferences across encounters.
+%%entity CarePlan icon: HeartPulse
 %%field CarePlan.patient_id help: Patient whose coordinated plan this is.
 %%field CarePlan.encounter_id help: Episode that initiated or materially revised the plan.
 %%field CarePlan.owner_id help: Care coordinator accountable for review and updates.
@@ -1829,6 +1898,7 @@ Employee ||--o{ ResearchDatasetRequest : "links"
 %%index CarePlan(patient_id, encounter_id)
 %%rbac role:doctor|nurse|care_coordinator|patient_relations on CarePlan.read
 %%entity ImmunizationRecord help: Administered, refused, deferred, or historical vaccine event with product, lot, route, site, and patient decision evidence.
+%%entity ImmunizationRecord icon: ShieldPlus
 %%field ImmunizationRecord.patient_id help: Patient whose immunization history is updated.
 %%field ImmunizationRecord.medication_id help: Formulary vaccine product when stocked locally.
 %%field ImmunizationRecord.employee_id help: Clinician accountable for administration or verification.
@@ -1842,6 +1912,7 @@ Employee ||--o{ ResearchDatasetRequest : "links"
 %%index ImmunizationRecord(patient_id, medication_id)
 %%rbac role:doctor|nurse|pharmacist on ImmunizationRecord.read
 %%entity MealOrder help: Therapeutic meal request for an inpatient, combining diet prescription, allergies, texture, service time, delivery, and omission reasons.
+%%entity MealOrder icon: Utensils
 %%field MealOrder.admission_id help: Inpatient stay receiving the meal.
 %%field MealOrder.owner_id help: Dietitian or kitchen worker accountable for review.
 %%field MealOrder.meal_reference help: Tray and service reference used for bedside verification.
@@ -1854,6 +1925,7 @@ Employee ||--o{ ResearchDatasetRequest : "links"
 %%index MealOrder(admission_id, owner_id)
 %%rbac role:dietitian|nurse|kitchen_staff on MealOrder.read
 %%entity AmbulanceTrip help: Emergency or scheduled transport assignment connecting patient, crew, vehicle, origin, destination, timestamps, and clinical handover.
+%%entity AmbulanceTrip icon: Ambulance
 %%field AmbulanceTrip.patient_id help: Patient transported when identity is known.
 %%field AmbulanceTrip.facility_id help: Facility dispatching or receiving the trip.
 %%field AmbulanceTrip.owner_id help: Dispatcher or lead crew member accountable for the trip.
@@ -1867,6 +1939,7 @@ Employee ||--o{ ResearchDatasetRequest : "links"
 %%index AmbulanceTrip(patient_id, facility_id)
 %%rbac role:dispatcher|paramedic|nurse on AmbulanceTrip.read
 %%entity BiomedicalWasteBatch help: Sealed batch of regulated healthcare waste classified, weighed, labelled, stored, and tracked until authorized handover.
+%%entity BiomedicalWasteBatch icon: Biohazard
 %%field BiomedicalWasteBatch.facility_id help: Facility legally responsible for the waste.
 %%field BiomedicalWasteBatch.department_id help: Generating department used for accountability and reduction reporting.
 %%field BiomedicalWasteBatch.employee_id help: Worker accountable for classification and sealing.
@@ -1880,6 +1953,7 @@ Employee ||--o{ ResearchDatasetRequest : "links"
 %%index BiomedicalWasteBatch(facility_id, department_id)
 %%rbac role:waste_officer|housekeeping|facility_admin on BiomedicalWasteBatch.read
 %%entity WasteHandover help: Custody transfer of one waste batch to a licensed carrier or treatment facility with manifest and discrepancy evidence.
+%%entity WasteHandover icon: Recycle
 %%entity WasteHandover parent: BiomedicalWasteBatch
 %%field WasteHandover.biomedical_waste_batch_id help: Sealed batch leaving facility custody.
 %%field WasteHandover.employee_id help: Facility representative witnessing the transfer.
@@ -1891,6 +1965,7 @@ Employee ||--o{ ResearchDatasetRequest : "links"
 %%index WasteHandover(biomedical_waste_batch_id, employee_id)
 %%rbac role:waste_officer|facility_admin|auditor on WasteHandover.read
 %%entity BreakGlassAccess help: Emergency access episode that records justification, patient scope, elevated privileges, notifications, expiry, and retrospective review.
+%%entity BreakGlassAccess icon: Siren
 %%field BreakGlassAccess.patient_id help: Patient record accessed under emergency override.
 %%field BreakGlassAccess.employee_id help: Clinician accountable for invoking the override.
 %%field BreakGlassAccess.session_log_id help: Authenticated session in which emergency access occurred.
@@ -1902,6 +1977,7 @@ Employee ||--o{ ResearchDatasetRequest : "links"
 %%index BreakGlassAccess(patient_id, employee_id)
 %%rbac role:privacy_officer|security_admin|clinical_admin on BreakGlassAccess.read
 %%entity AiSystemRegistry help: Governance inventory for each deployed AI capability, its intended use, risk class, owner, approval, version, and monitoring obligations.
+%%entity AiSystemRegistry icon: Bot
 %%field AiSystemRegistry.tenant_id help: Health system responsible for deployment governance.
 %%field AiSystemRegistry.owner_id help: Accountable clinical or technical owner.
 %%field AiSystemRegistry.system_name help: Product and capability name recognizable to users and auditors.
@@ -1915,6 +1991,7 @@ Employee ||--o{ ResearchDatasetRequest : "links"
 %%index AiSystemRegistry(tenant_id, owner_id)
 %%rbac role:clinical_ai_governor|security_admin|privacy_officer on AiSystemRegistry.read
 %%entity DataResidencyPolicy help: Versioned policy describing permitted storage and processing regions, transfer mechanisms, data classes, exceptions, and enforcement owner.
+%%entity DataResidencyPolicy icon: ShieldCheck
 %%field DataResidencyPolicy.tenant_id help: Tenant whose data placement this policy governs.
 %%field DataResidencyPolicy.owner_id help: Privacy or security owner accountable for review.
 %%field DataResidencyPolicy.policy_name help: Recognizable name and version for deployment decisions.
@@ -1928,6 +2005,7 @@ Employee ||--o{ ResearchDatasetRequest : "links"
 %%index DataResidencyPolicy(tenant_id, owner_id)
 %%rbac role:tenant_admin|privacy_officer|security_admin on DataResidencyPolicy.read
 %%entity Device help: Medical device or implant identity with UDI, model, ownership, maintenance, status, and patient-use traceability.
+%%entity Device icon: Smartphone
 %%field Device.facility_id help: Facility responsible for the device while in service.
 %%field Device.item_id help: Catalog item from which this serialized device derives.
 %%field Device.device_identifier help: UDI or approved serial identifier scanned in clinical use.
@@ -1940,6 +2018,7 @@ Employee ||--o{ ResearchDatasetRequest : "links"
 %%index Device(facility_id, item_id)
 %%rbac role:biomedical_engineer|inventory_manager|doctor|nurse on Device.read
 %%entity RecallAlert help: Manufacturer or regulator safety notice matched to items, lots, or devices and tracked through quarantine, patient tracing, and closure.
+%%entity RecallAlert icon: Undo2
 %%field RecallAlert.item_id help: Catalog item affected when recall is product-wide.
 %%field RecallAlert.device_id help: Specific serialized device affected when individually identified.
 %%field RecallAlert.alert_number help: Regulator or manufacturer reference used in evidence and communication.
@@ -1952,6 +2031,7 @@ Employee ||--o{ ResearchDatasetRequest : "links"
 %%index RecallAlert(item_id, device_id)
 %%rbac role:biomedical_engineer|inventory_manager|pharmacist|quality_officer on RecallAlert.read
 %%entity ContingencyPlan help: Approved continuity and recovery plan defining affected services, offline procedures, recovery objectives, testing, dependencies, and accountable owners.
+%%entity ContingencyPlan icon: Map
 %%field ContingencyPlan.facility_id help: Facility whose essential services the plan protects.
 %%field ContingencyPlan.owner_id help: Incident-management owner accountable for maintenance and exercises.
 %%field ContingencyPlan.plan_name help: Recognizable scenario and version used during activation.
@@ -1965,6 +2045,7 @@ Employee ||--o{ ResearchDatasetRequest : "links"
 %%index ContingencyPlan(facility_id, owner_id)
 %%rbac role:facility_admin|security_admin|clinical_admin on ContingencyPlan.read
 %%entity ResearchDatasetRequest help: Governed request for secondary-use data with purpose, legal basis, ethics decision, minimization, secure environment, and expiry.
+%%entity ResearchDatasetRequest icon: Inbox
 %%field ResearchDatasetRequest.tenant_id help: Data holder or controller responsible for governance.
 %%field ResearchDatasetRequest.owner_id help: Research office worker coordinating review and access.
 %%field ResearchDatasetRequest.request_number help: Reference used across ethics, access-body, and secure-environment records.

@@ -151,6 +151,16 @@ export function audit(src, { check, checkAndFix, file = "model.mmd" }) {
       + (codes.length ? `; ${count("EML170")} entities with none, ${count("EML172")} with unplaced columns, ${count("EML177")} sections without help` : "") + ")");
   }
 
+  /* §10.11 — the icon that explains each entity. None (EML169) draws a generic
+     shape on its card, and a name lucide lacks (EML179) a placeholder. */
+  {
+    const codes = check(src).issues.filter((i) => ["EML169", "EML179"].includes(i.code));
+    const icons = (src.match(/^\s*%%entity \S+ icon:/gm) || []).length;
+    say(codes.length === 0,
+      `an icon that depicts it on every entity (${icons}`
+      + (codes.length ? `; ${codes.length} missing or not lucide's: ${codes.slice(0, 4).map((i) => i.context).join(", ")}` : "") + ")");
+  }
+
   /* §10.12 — line items, and where the dictionary puts them.
      EML150 is mechanical and fails here. EML149 is a judgement the checker cannot
      make, so it is reported rather than scored: a candidate the author has walked

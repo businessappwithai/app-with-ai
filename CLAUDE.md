@@ -573,6 +573,15 @@ the real one over every example model by `generators/__tests__/display-value-che
 `llms.txt` (M7), §3.7.3 of `eml-dictionary.txt`, Gate C and checklist item 13 tell a model to
 answer every `EML165`.
 
+### Every entity has an icon that explains it
+
+`%%entity <E> icon:` is drawn on the dashboard card, the window heading and the navigation, so it says
+what an entity is before its name is read. `common/language/icons.ts` holds every lucide id of the
+release a generated application installs, and `suggestIcon`, which picks one from the entity's name.
+`EML169` reports an entity with none and `EML179` a name lucide lacks (it drew a placeholder,
+silently); the fixer writes both, and both are dictionary gaps. Moving `lucide-react` means
+regenerating the list: `templates/__tests__/icon-names.test.ts` fails until it matches.
+
 ### A required reference with no parent takes a uuid, not null
 
 `Document.document_type_id` marked `FK` and required, with no `DocumentType` in the model, is
@@ -1859,7 +1868,7 @@ too — there is no second copy to keep in step.
 cites exists, every auto-fixable code is tabulated and counted right, every
 `§N.N` resolves, every directive's status matches `appwithai-language.json`, every
 fenced `mermaid` example parses to its entities and checks with no help or layout
-gaps, the nine dictionary-completeness codes match `DICTIONARY_COMPLETENESS`, the
+gaps, the eleven dictionary-completeness codes match `DICTIONARY_COMPLETENESS`, the
 mode and enhancement rules are present by their wording, the host is written in
 full, and `website/llmtext/` holds the controller and its named chunks and nothing else. Every fenced `mermaid`
 example in it must check 0 errors, 0 warnings — **including `%%section` layout on
@@ -1955,9 +1964,9 @@ log line still get one.
 
 ### The dictionary warnings are not advisory, and the report used to say they were
 
-`DICTIONARY_COMPLETENESS` in `checker.entry.ts` names nine codes — `EML119`,
-`EML146`, `EML151`, `EML152`, `EML153`, `EML154`, and the form-layout trio
-`EML170`, `EML172`, `EML177` — and both `formatNextSteps`
+`DICTIONARY_COMPLETENESS` in `checker.entry.ts` names eleven codes — `EML119`,
+`EML146`, `EML151`, `EML152`, `EML153`, `EML154`, the form-layout trio
+`EML170`, `EML172`, `EML177`, and the icon pair `EML169`, `EML179` — and both `formatNextSteps`
 and `formatReport`'s verdict single them out.
 
 They had to, because the report contradicted the protocol it serves. The closing
@@ -1973,7 +1982,7 @@ optional, and fail the audit the same protocol required it to pass.
 The reader is usually a language model and the report is the last thing it
 reads, so a blanket "optional" is the sentence it acts on. Both lines now say
 which warnings are gaps and which are genuinely advisory; a model with none of
-the nine gets the old wording unchanged.
+the eleven gets the old wording unchanged.
 
 **Keep the two in step.** They read the same set, and the verdict is the line
 §8.2 tells a reader to read — softening one while tightening the other puts the

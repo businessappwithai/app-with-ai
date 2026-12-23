@@ -56,6 +56,9 @@ erDiagram
     %%entity Invoice help: A demand for payment issued to a customer, and the record the money is chased against. Created when work is signed off, and never edited once issued: a correction is a credit note.
     %%field Invoice.reference help: The number the customer quotes when paying. It is what a remittance is matched on, so it is issued once and never reused.
     %%field Invoice.customer_id help: The organisation being billed. It decides which payment terms apply and where the invoice is sent, and it is fixed once the invoice is issued.
+    %%entity Customer icon: ContactRound
+    %%entity Invoice icon: ReceiptText
+    %%entity InvoiceLine icon: Rows3
     %%entity InvoiceLine parent: Invoice
     %%entity InvoiceLine help: One charge on an invoice. A line has no meaning away from its invoice — line 2 of invoice 4417, not line 2 — which is why it is a line item rather than a screen of its own.
     %%field InvoiceLine.invoice_id help: The invoice this charge belongs to. It is what the invoice's own screen lists the lines by.

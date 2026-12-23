@@ -7,6 +7,7 @@
 
 erDiagram
 
+    %%entity Patient icon: UserRound
     Patient {
         string patient_id PK
         string first_name
@@ -21,6 +22,7 @@ erDiagram
         datetime created_at
     }
 
+    %%entity Practitioner icon: Stethoscope
     Practitioner {
         string practitioner_id PK
         string npi_number UK
@@ -31,6 +33,7 @@ erDiagram
         string specialty
     }
 
+    %%entity Appointment icon: CalendarCheck
     Appointment {
         string appointment_id PK
         string patient_id FK
@@ -40,6 +43,7 @@ erDiagram
         string current_state
     }
 
+    %%entity Encounter icon: ClipboardList
     Encounter {
         string encounter_id PK
         string appointment_id FK
@@ -52,6 +56,7 @@ erDiagram
         string cryptographic_sig
     }
 
+    %%entity Claim icon: FileWarning
     Claim {
         string claim_id PK
         string encounter_id FK

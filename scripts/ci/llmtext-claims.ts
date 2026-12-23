@@ -126,9 +126,16 @@ for (const name of DOCUMENTS) {
     "eighteen",
     "nineteen",
     "twenty",
+    "twenty-one",
+    "twenty-two",
+    "twenty-three",
+    "twenty-four",
+    "twenty-five",
   ];
   const counted = [
-    ...prose.matchAll(/\b([a-z]+)(?: auto-repairs\b| codes are auto-fixable\b| codes: `EML)/gi),
+    ...prose.matchAll(
+      /\b([a-z]+(?:-[a-z]+)?)(?: auto-repairs\b| codes are auto-fixable\b| codes: `EML)/gi
+    ),
   ]
     .map((match) => NUMBER_WORDS.indexOf((match[1] ?? "").toLowerCase()))
     .filter((index) => index >= 0);
@@ -357,7 +364,9 @@ for (const name of CHUNKS) {
   let undocumented = 0;
   for (const example of examples) {
     const codes = check(example.body).issues.filter((issue: { code: string }) =>
-      ["EML151", "EML152", "EML153", "EML170", "EML172", "EML177"].includes(issue.code)
+      ["EML151", "EML152", "EML153", "EML169", "EML170", "EML172", "EML177", "EML179"].includes(
+        issue.code
+      )
     );
     if (codes.length > 0) {
       undocumented++;
@@ -394,24 +403,48 @@ const unified = ALL;
 const unifiedProse = unified.replace(/\s+/g, " ");
 
 for (const [pattern, label] of [
-  [/decided by one fact: did the user give you an existing `\.mmd`\?/, "decides new or enhance by whether a .mmd was given"],
+  [
+    /decided by one fact: did the user give you an existing `\.mmd`\?/,
+    "decides new or enhance by whether a .mmd was given",
+  ],
   [/Never reconstruct a model from memory/, "refuses to reconstruct a model from memory"],
-  [/never start an enhancement from a blank document/i, "refuses to start an enhancement from a blank document"],
+  [
+    /never start an enhancement from a blank document/i,
+    "refuses to start an enhancement from a blank document",
+  ],
   [/Inventory it\./, "inventories the model before editing it"],
-  [/You were given the whole file\. Give the whole file back\./, "asks for the whole file back, not a patch"],
+  [
+    /You were given the whole file\. Give the whole file back\./,
+    "asks for the whole file back, not a patch",
+  ],
   [/If this fell and nobody asked/, "carries the before-and-after regression table"],
   [/\*\*Walk me through it\*\*/, "offers the walkthrough pace"],
   [/\*\*Just build it\*\*/, "offers the one-pass pace"],
-  [/One question at a time \*when the answer changes the next question\*/, "asks one question at a time"],
+  [
+    /One question at a time \*when the answer changes the next question\*/,
+    "asks one question at a time",
+  ],
   [/PREMISES/, "states premises before the roster"],
-  [/the \*\*minimal\*\* one .* and the \*\*complete\*\* one/, "puts two rosters in front of the user"],
+  [
+    /the \*\*minimal\*\* one .* and the \*\*complete\*\* one/,
+    "puts two rosters in front of the user",
+  ],
   [/Hard gate\./, "keeps the hard gate: no code, only the model"],
   [/Put on your thinking cap/, "asks for deep thinking before anything is drafted"],
-  [/This phase runs every time, and a `\.mmd` in hand does not skip it/, "runs the research phase even when a .mmd was given"],
+  [
+    /This phase runs every time, and a `\.mmd` in hand does not skip it/,
+    "runs the research phase even when a .mmd was given",
+  ],
   [/research as widely as you can/, "asks for the widest research on the domain"],
   [/Review the plan adversarially/i, "reviews the research plan adversarially"],
-  [/Step 4 — only then build, and review with the user/, "builds and reviews with the user only after the adversarial review"],
-  [/A review that raised nothing has not been done/, "refuses an adversarial review that found nothing"],
+  [
+    /Step 4 — only then build, and review with the user/,
+    "builds and reviews with the user only after the adversarial review",
+  ],
+  [
+    /A review that raised nothing has not been done/,
+    "refuses an adversarial review that found nothing",
+  ],
 ] as const) {
   held(pattern.test(unifiedProse), `llms.txt: ${label}`);
 }
@@ -421,11 +454,19 @@ for (const [pattern, label] of [
    entry. Read from its source, because it is not exported and a copy of it here
    would be the second answer this file exists to prevent. */
 const entrySource = readFileSync(join(ROOT, "common/language/browser/checker.entry.ts"), "utf-8");
-const completenessBlock = /const DICTIONARY_COMPLETENESS = new Set\(\[([\s\S]*?)\]\)/.exec(entrySource);
+const completenessBlock = /const DICTIONARY_COMPLETENESS = new Set\(\[([\s\S]*?)\]\)/.exec(
+  entrySource
+);
 const completeness = [...(completenessBlock?.[1] ?? "").matchAll(/"(EML\d{3})"/g)].map((m) => m[1]);
-held(completeness.length > 0, `checker.entry.ts: DICTIONARY_COMPLETENESS read (${completeness.length})`);
+held(
+  completeness.length > 0,
+  `checker.entry.ts: DICTIONARY_COMPLETENESS read (${completeness.length})`
+);
 const tableStart = unified.indexOf("Every Application Dictionary value is mandatory");
-const dictionaryTable = unified.slice(tableStart, unified.indexOf("The delivered file carries none", tableStart));
+const dictionaryTable = unified.slice(
+  tableStart,
+  unified.indexOf("The delivered file carries none", tableStart)
+);
 const missingFromTable = completeness.filter((code) => !dictionaryTable.includes(`\`${code}\``));
 held(
   missingFromTable.length === 0,
@@ -433,23 +474,72 @@ held(
     missingFromTable.length ? ` (missing ${missingFromTable.join(", ")})` : ""
   }`
 );
-const COUNT_WORDS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"];
-const statedCount = /\b([A-Z][a-z]+) checker codes mean a dictionary value is missing/.exec(unified)?.[1];
+const COUNT_WORDS = [
+  "zero",
+  "one",
+  "two",
+  "three",
+  "four",
+  "five",
+  "six",
+  "seven",
+  "eight",
+  "nine",
+  "ten",
+  "eleven",
+  "twelve",
+];
+const statedCount = /\b([A-Z][a-z]+) checker codes mean a dictionary value is missing/.exec(
+  unified
+)?.[1];
 held(
   COUNT_WORDS.indexOf((statedCount ?? "").toLowerCase()) === completeness.length,
   `llms.txt §1.2: counts the dictionary codes correctly (checker says ${completeness.length}, document says ${statedCount})`
 );
 
+/* Every code the checker can report is described, here and in the definition: 71 were in neither. */
+const describedIn = (text: string) => {
+  const found = new Set(text.match(/EML\d{3}/g));
+  for (const [, from, to] of text.matchAll(/EML(\d{3})`?\s*[-–—]\s*`?EML(\d{3})/g)) {
+    if (Number(to) - Number(from) > 20) continue;
+    for (let code = Number(from); code <= Number(to); code++) found.add(`EML${code}`);
+  }
+  return found;
+};
+const emitted = [...new Set(checkerSource.match(/"EML\d{3}"/g))].map((code) => code.slice(1, -1));
+for (const [where, text] of [
+  ["llms.txt", unified],
+  ["appwithai-language.json", JSON.stringify(definition)],
+] as const) {
+  const described = describedIn(text);
+  const missing = emitted.filter((code) => !described.has(code));
+  held(
+    missing.length === 0,
+    `${where}: describes every checker code (missing ${missing.join(", ") || "none"})`
+  );
+}
+
 /* The form layout is part of the dictionary, and mandatory. */
 held(
-  /\*\*It is mandatory\.\*\* Every entity — line items included — declares its sections/.test(unifiedProse),
+  /\*\*It is mandatory\.\*\* Every entity — line items included — declares its sections/.test(
+    unifiedProse
+  ),
   "llms.txt §3.7.6: says the form layout is mandatory"
 );
 held(
   /\*\*A row holds one or two columns\.\*\*/.test(unifiedProse),
   "llms.txt §3.7.6: says a row holds one or two columns"
 );
-for (const code of ["EML170", "EML171", "EML172", "EML173", "EML174", "EML175", "EML176", "EML177"]) {
+for (const code of [
+  "EML170",
+  "EML171",
+  "EML172",
+  "EML173",
+  "EML174",
+  "EML175",
+  "EML176",
+  "EML177",
+]) {
   held(unified.includes(`\`${code}\``), `llms.txt: documents ${code}`);
 }
 
@@ -458,14 +548,19 @@ held(
   unified.includes("https://www.appwithai.org/viewers/"),
   "llms.txt: names the viewers by their published URL"
 );
-held(existsSync(join(ROOT, "website", "viewers", "index.html")), "website/viewers/index.html exists");
+held(
+  existsSync(join(ROOT, "website", "viewers", "index.html")),
+  "website/viewers/index.html exists"
+);
 
 /* `llms.txt` is the only protocol document: the four older files and `llms.md`
    are gone, so a model is never pointed at a second, staler account of the
    language, and no URL ends in .md (Pages types it text/markdown, which some
    readers refuse). The directory must hold nothing else. */
 held(
-  readdirSync(join(ROOT, "website", "llmtext")).sort().join(",") === [...CHUNKS].sort().join(","),
+  readdirSync(join(ROOT, "website", "llmtext"))
+    .sort()
+    .join(",") === [...CHUNKS].sort().join(","),
   "website/llmtext holds llms.txt and its named chunks and nothing else"
 );
 
@@ -476,15 +571,24 @@ held(
 {
   const prose = ALL.replace(/\s+/g, " ");
   for (const [pattern, label] of [
-    [/\*\*Every record has a lifecycle: Draft, its status flow, Final\.\*\*/, "§5.2 opens on the lifecycle"],
-    [/never changed by a person through a form or a direct API write/, "§5.2 says no form writes a state"],
+    [
+      /\*\*Every record has a lifecycle: Draft, its status flow, Final\.\*\*/,
+      "§5.2 opens on the lifecycle",
+    ],
+    [
+      /never changed by a person through a form or a direct API write/,
+      "§5.2 says no form writes a state",
+    ],
     [/STATE_FIELD_SYSTEM_MANAGED/, "§5.2 names the refusal code"],
     [/INVALID_TRANSITION/, "§5.2 names the undrawn-move refusal"],
     [/TRANSITION_FORBIDDEN/, "§5.2 names the role refusal"],
     [/RECORD_FINAL/, "§5.2 names the Final lock"],
     [/a role only adds/, "§5.2 makes a user's access the union of their roles"],
     [/read-only in its top header/, "§3.7.6 puts the state in the form's top header"],
-    [/the list grid \*\*always\*\* shows it as a column/, "§3.7.6 always shows the state in the list grid"],
+    [
+      /the list grid \*\*always\*\* shows it as a column/,
+      "§3.7.6 always shows the state in the list grid",
+    ],
     [/or a\s+\*\*move\*\* of the entity's flow/, "§6 grants moves"],
   ] as const)
     held(pattern.test(prose), `llms.txt (all chunks): ${label}`);
@@ -510,16 +614,34 @@ for (const chunk of CHUNKS.filter((name) => name !== "llms.txt"))
   );
 for (const [pattern, label] of [
   [/Fetch a chunk only when its step arrives/, "tells the reader to load chunks lazily"],
-  [/A required chunk cannot be fetched: ask the user to attach it/, "stops rather than proceeding when a chunk cannot be fetched"],
+  [
+    /A required chunk cannot be fetched: ask the user to attach it/,
+    "stops rather than proceeding when a chunk cannot be fetched",
+  ],
   [/^M1\. Mode by one fact/m, "decides the mode by one fact"],
-  [/Validation is mandatory: checker, fixer if needed, checker again, then audit/, "makes validation mandatory"],
-  [/research the domain widely, then attack your own plan/, "requires research and an adversarial review first"],
+  [
+    /Validation is mandatory: checker, fixer if needed, checker again, then audit/,
+    "makes validation mandatory",
+  ],
+  [
+    /research the domain widely, then attack your own plan/,
+    "requires research and an adversarial review first",
+  ],
   [/Write the URL in full, never a bare host/, "carries the rule that the URL is written in full"],
   [/state field .* is never typed: a save puts a record in Draft/, "puts a saved record in Draft"],
-  [/it moves only by its action buttons, along drawn edges; every end state is Final and locked/, "moves a record only by its buttons, and locks the end of its flow"],
-  [/the form shows it read-only in its header and the list grid always shows it/, "shows the state read-only in the form header and always in the grid"],
+  [
+    /it moves only by its action buttons, along drawn edges; every end state is Final and locked/,
+    "moves a record only by its buttons, and locks the end of its flow",
+  ],
+  [
+    /the form shows it read-only in its header and the list grid always shows it/,
+    "shows the state read-only in the form header and always in the grid",
+  ],
   [/PREREQUISITE \(ChatGPT only\)/, "gates ChatGPT runs on a prerequisite"],
-  [/If you are ChatGPT, the TinyFish plugin is mandatory/, "makes the TinyFish plugin mandatory for ChatGPT"],
+  [
+    /If you are ChatGPT, the TinyFish plugin is mandatory/,
+    "makes the TinyFish plugin mandatory for ChatGPT",
+  ],
   [/Not installed or not signed in: STOP/, "stops a ChatGPT run when the plugin is missing"],
   [/Plugins > search TinyFish > Install plugin/, "gives the ChatGPT install steps"],
   [/https:\/\/docs\.tinyfish\.ai\/plugins/, "links the plugin's own instructions"],
@@ -539,12 +661,24 @@ held(
    last-resort section, and in the ladder's final row. A model reading only the
    top must not meet "deliver unvalidated" as an option before it has met the rule. */
 for (const [pattern, label] of [
-  [/\*\*Validation is mandatory, and it is two runs, not one\.\*\*/, "opens with the rule that validation is mandatory: checker and audit"],
+  [
+    /\*\*Validation is mandatory, and it is two runs, not one\.\*\*/,
+    "opens with the rule that validation is mandatory: checker and audit",
+  ],
   [/is not delivered, it is a draft/, "says a model not run through both is a draft"],
-  [/never state a count, a verdict or a\s+score that a run did not print/, "forbids counts a run did not print"],
+  [
+    /never state a count, a verdict or a\s+score that a run did not print/,
+    "forbids counts a run did not print",
+  ],
   [/labelled \*\*not validated\*\*/, "labels an unvalidated delivery as not validated"],
-  [/TinyFish.*fetch.*check-model-standalone\.mjs\.html|guide\/source\/check-model-standalone\.mjs\.html.*TinyFish/, "tells a no-network sandbox to read the standalone checker via source page, not to ask the user to attach it"],
-  [/\*\*Check\*\* for the checker and \*\*Audit\*\* for the audit/, "names the browser page's Check and Audit buttons"],
+  [
+    /TinyFish.*fetch.*check-model-standalone\.mjs\.html|guide\/source\/check-model-standalone\.mjs\.html.*TinyFish/,
+    "tells a no-network sandbox to read the standalone checker via source page, not to ask the user to attach it",
+  ],
+  [
+    /\*\*Check\*\* for the checker and \*\*Audit\*\* for the audit/,
+    "names the browser page's Check and Audit buttons",
+  ],
 ]) {
   held(pattern.test(unified), `llms.txt: ${label}`);
 }

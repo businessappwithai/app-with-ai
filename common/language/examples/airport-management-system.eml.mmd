@@ -362,6 +362,7 @@ erDiagram
     Terminal ||--o{ Resource : "supports"
 
 %%entity Airport help: An airport operated by this organisation. Its timezone governs local displays while movement timestamps are recorded in UTC.
+%%entity Airport icon: TowerControl
 %%field Airport.name help: Airport name used in duty logs and operational reports.
 %%field Airport.code help: Four-letter ICAO designator used to distinguish this airport from route destinations.
 %%field Airport.iata_code help: Three-letter commercial designator, left empty for airports without one.
@@ -377,6 +378,7 @@ erDiagram
 %%rbac role:airport_manager on Airport.delete
 
 %%entity Staff help: An operational employee who owns tasks or approves work. Login permissions are assigned through the generated role system.
+%%entity Staff icon: IdCardLanyard
 %%field Staff.full_name help: Name colleagues recognise in task assignments and approval records.
 %%field Staff.airport_id help: Home duty station, used to organise the airport roster.
 %%field Staff.email help: Work address used to contact the employee about assigned airport work.
@@ -393,6 +395,7 @@ erDiagram
 %%index Staff(airport_id)
 
 %%entity Airline help: An aircraft operator billed for airport services. Retain it after its last flight so historical movements and invoices remain attributable.
+%%entity Airline icon: TicketsPlane
 %%field Airline.name help: Trading name displayed on movement lists and invoices.
 %%field Airline.code help: ICAO operator designator used with flight numbers.
 %%field Airline.iata_code help: Commercial two-character operator code when one is allocated.
@@ -407,6 +410,7 @@ erDiagram
 %%rbac role:airport_manager on Airline.delete
 
 %%entity AircraftType help: A certified airframe variant used to check stand suitability and describe the operating fleet.
+%%entity AircraftType icon: Plane
 %%field AircraftType.name help: Manufacturer and variant as recognised by airport planners.
 %%field AircraftType.code help: ICAO aircraft type designator used on movement messages.
 %%field AircraftType.wake_category help: Light, medium, heavy or super planning classification, not an ATC separation decision.
@@ -422,6 +426,7 @@ erDiagram
 %%rbac role:airport_manager on AircraftType.delete
 
 %%entity Aircraft help: A registered airframe visiting the airport. Flight movements reference the airframe so its type and operator can be checked.
+%%entity Aircraft icon: PlaneLanding
 %%field Aircraft.name help: Registration painted on the airframe, including the national prefix.
 %%field Aircraft.aircraft_type_id help: Certified variant that supplies dimensions and maximum mass.
 %%field Aircraft.airline_id help: Operator currently responsible for this airframe.
@@ -435,6 +440,7 @@ erDiagram
 %%index Aircraft(airline_id)
 
 %%entity Terminal help: A passenger building whose gates, counters and reclaim belts are allocated to movements.
+%%entity Terminal icon: DoorOpen
 %%field Terminal.name help: Wayfinding name displayed to passengers and duty teams.
 %%field Terminal.airport_id help: Airport containing this passenger building.
 %%field Terminal.code help: Local terminal designation, unique within its airport.
@@ -447,6 +453,7 @@ erDiagram
 %%index Terminal(airport_id)
 
 %%entity Resource help: A schedulable airport facility such as a runway, stand, gate, check-in counter or reclaim belt. Reservations carry time intervals rather than an occupied flag.
+%%entity Resource icon: SquareParking
 %%field Resource.name help: Operational designation on signs and allocation screens, such as Stand A12.
 %%field Resource.airport_id help: Airport controlling this facility.
 %%field Resource.terminal_id help: Passenger building served, empty for runways or remote apron facilities.
@@ -467,6 +474,7 @@ erDiagram
 %%index Resource(terminal_id)
 
 %%entity Flight help: One arrival or departure at one operated airport on a service date. An aircraft turnaround may connect an inbound movement to an outbound movement through resource planning.
+%%entity Flight icon: PlaneTakeoff
 %%field Flight.reference help: Locally unique movement reference combining flight number, date and direction.
 %%field Flight.airport_id help: Operated airport at which this movement is handled.
 %%field Flight.airline_id help: Operating airline responsible for coordination and airport charges.
@@ -502,6 +510,7 @@ erDiagram
 %%index Flight(owner_id)
 
 %%entity Allocation help: A timed reservation of one airport resource for one movement. Overlapping live reservations require conflict validation before confirmation.
+%%entity Allocation icon: Split
 %%field Allocation.reference help: Allocation reference used in the duty log when a facility is reassigned.
 %%field Allocation.flight_id help: Movement receiving the facility for this time interval.
 %%field Allocation.resource_id help: Physical facility being reserved.
@@ -525,6 +534,7 @@ erDiagram
 %%index Allocation(owner_id)
 
 %%entity ServiceProvider help: A contracted ground service organisation assigned turnaround work or maintaining airport assets.
+%%entity ServiceProvider icon: HandHelping
 %%field ServiceProvider.name help: Contractor trading name used in task assignment and duty calls.
 %%field ServiceProvider.code help: Airport vendor reference that distinguishes similarly named contractors.
 %%field ServiceProvider.duty_phone help: Staffed dispatch number for immediate turnaround coordination.
@@ -538,6 +548,7 @@ erDiagram
 %%rbac role:airport_manager on ServiceProvider.delete
 
 %%entity TurnaroundTask help: An independently assignable piece of ground work for a movement, tracked until completion or exception.
+%%entity TurnaroundTask icon: ListTodo
 %%field TurnaroundTask.reference help: Task reference quoted by ramp teams in handovers.
 %%field TurnaroundTask.flight_id help: Movement whose readiness depends on the work.
 %%field TurnaroundTask.service_provider_id help: Contracted organisation carrying out the ground work.
@@ -563,6 +574,7 @@ erDiagram
 %%index TurnaroundTask(owner_id)
 
 %%entity BaggageBatch help: An aggregate hold-baggage batch on a movement. Counts support reconciliation without keeping individual passenger identities.
+%%entity BaggageBatch icon: Luggage
 %%field BaggageBatch.reference help: Batch label used by the baggage handling team to reconcile a load or unload.
 %%field BaggageBatch.flight_id help: Movement carrying this batch.
 %%field BaggageBatch.status help: collecting accepts bags, reconciled has matching counts, loaded is on the aircraft, delivered is handed over, exception needs investigation.
@@ -585,6 +597,7 @@ erDiagram
 %%index BaggageBatch(flight_id)
 
 %%entity CargoConsignment help: An air waybill consignment handled by the airport cargo operation, with release recorded separately from physical receipt.
+%%entity CargoConsignment icon: Container
 %%field CargoConsignment.reference help: Air waybill reference used to locate the consignment and its supporting documents.
 %%field CargoConsignment.flight_id help: Movement carrying the consignment into or out of the airport.
 %%field CargoConsignment.status help: booked is expected, received is physically accepted, held cannot move, cleared is authorised, dispatched has left custody.
@@ -607,6 +620,7 @@ erDiagram
 %%index CargoConsignment(flight_id)
 
 %%entity Asset help: An airport-owned maintainable installation or equipment item. Its service condition is separate from facility reservation availability.
+%%entity Asset icon: HardDrive
 %%field Asset.name help: Equipment label or installation name used by technicians on site.
 %%field Asset.code help: Asset register tag physically attached to the equipment where practical.
 %%field Asset.airport_id help: Airport responsible for this equipment's upkeep.
@@ -625,6 +639,7 @@ erDiagram
 %%index Asset(resource_id)
 
 %%entity WorkOrder help: A maintenance intervention against one airport asset, from reported defect through supervisor verification.
+%%entity WorkOrder icon: Wrench
 %%field WorkOrder.reference help: Maintenance reference quoted in defect and handback logs.
 %%field WorkOrder.asset_id help: Equipment whose defect or planned service is being addressed.
 %%field WorkOrder.owner_id help: Maintenance engineer responsible for safe execution and handback.
@@ -651,6 +666,7 @@ erDiagram
 %%index WorkOrder(owner_id)
 
 %%entity SafetyCase help: An airport safety occurrence or hazard investigation. Closure requires evidence and accountable review rather than deleting the original report.
+%%entity SafetyCase icon: ShieldCheck
 %%field SafetyCase.reference help: Safety case reference used in investigations and corrective action tracking.
 %%field SafetyCase.airport_id help: Airport at which the hazard or occurrence was observed.
 %%field SafetyCase.flight_id help: Affected movement when the event relates to one flight.
@@ -682,6 +698,7 @@ erDiagram
 %%index SafetyCase(owner_id)
 
 %%entity CorrectiveAction help: A remedial commitment belonging to one safety case, with an individual owner and verification evidence.
+%%entity CorrectiveAction icon: Hammer
 %%entity CorrectiveAction parent: SafetyCase
 %%field CorrectiveAction.reference help: Action reference used when following up an investigation finding.
 %%field CorrectiveAction.safety_case_id help: Investigation whose risk this action reduces.
@@ -705,6 +722,7 @@ erDiagram
 %%index CorrectiveAction(owner_id)
 
 %%entity SecurityPass help: A time-limited airside access authorisation for a named holder. Passes are records of authority, separate from software login roles.
+%%entity SecurityPass icon: IdCard
 %%field SecurityPass.reference help: Printed pass reference checked at controlled airport access points.
 %%field SecurityPass.airport_id help: Airport that issues and recognises this authorisation.
 %%field SecurityPass.holder_name help: Name on the holder's verified identity document.
@@ -731,6 +749,7 @@ erDiagram
 %%index SecurityPass(approved_by_id)
 
 %%entity Tariff help: An approved unit price for an airport service, with a currency and effective interval. Charges snapshot the applied price so later tariff changes do not rewrite history.
+%%entity Tariff icon: Stamp
 %%field Tariff.name help: Commercial description appearing on airport charge lines.
 %%field Tariff.airport_id help: Airport at which this rate applies.
 %%field Tariff.charge_type help: Landing, parking, passenger, handling or cargo charging basis agreed with finance.
@@ -751,6 +770,7 @@ erDiagram
 %%index Tariff(airport_id)
 
 %%entity Charge help: An assessed service charge against one movement. The amount snapshots quantity times net price plus tax and becomes an invoice line after finance review.
+%%entity Charge icon: Receipt
 %%field Charge.reference help: Charge reference used to prevent duplicate assessment of the same service.
 %%field Charge.flight_id help: Movement that consumed the airport service.
 %%field Charge.tariff_id help: Published rate used as the assessment basis.
@@ -780,6 +800,7 @@ erDiagram
 %%index Charge(invoice_id)
 
 %%entity Invoice help: An airport operator invoice to one airline in one currency. Finance groups reviewed movement charges and records receipts against the issued document.
+%%entity Invoice icon: ReceiptText
 %%field Invoice.reference help: Legal invoice number quoted by the airline when paying or disputing a bill.
 %%field Invoice.airport_id help: Airport issuing the invoice and recognising the service revenue.
 %%field Invoice.airline_id help: Airline legally responsible for paying the included charges.
@@ -805,6 +826,7 @@ erDiagram
 %%index Invoice(airline_id)
 
 %%entity InvoiceLine help: A charge snapshot owned by one invoice. It preserves the commercial description and gross amount agreed at billing time.
+%%entity InvoiceLine icon: List
 %%entity InvoiceLine parent: Invoice
 %%entity InvoiceLine identifier: invoice_id, charge_id
 %%field InvoiceLine.invoice_id help: Billing document containing this service charge snapshot.
@@ -820,6 +842,7 @@ erDiagram
 %%index InvoiceLine(charge_id)
 
 %%entity Receipt help: A payment received against an airline invoice and reconciled by finance. Reversed receipts remain in the history.
+%%entity Receipt icon: HandCoins
 %%field Receipt.reference help: Bank or cash receipt reference used to detect a duplicate payment entry.
 %%field Receipt.invoice_id help: Invoice against which this payment is allocated.
 %%field Receipt.status help: recorded awaits reconciliation, reconciled counts toward settlement, reversed no longer counts.

@@ -341,13 +341,29 @@ The rest of the dictionary follows the same way: `%%index` becomes real indexes,
 and `%%category` (§3.6) becomes the dashboard grouping — a model that declares
 none gets a single "General" group holding everything. `%%entity … icon:` reaches
 `sys_table.icon`, which the entity's card, window heading and navigation draw —
-and it is **required on every entity**. Without it every card and every navigation
-entry draws the same generic table glyph, and a person scanning forty screens has
-nothing but the label to go on. Pick a lucide name that depicts the thing
-(`Ship` for a vessel, `FileText` for a document, `Receipt` for an invoice), give
-no two entities in one category the same one, and check each name at
-https://lucide.dev/icons — a name lucide does not have draws a placeholder and
-the checker does not catch it (eml-syntax.txt, *An `icon:` names a lucide icon*). `%%entity <E> label: <words>` names the entity's window and tab when its name is
+and it is **required on every entity** (`EML169`): it explains what the entity is
+before the label is read. Without it every card and every navigation entry draws
+the same generic shape. Pick a lucide name that depicts the thing itself, and
+give no two entities in one category the same one:
+
+| The entity is | An icon that says so |
+|---|---|
+| a person, a customer, a member of staff | `UserRound`, `ContactRound`, `IdCardLanyard` |
+| a team, a company, a department | `UsersRound`, `Building2`, `Layers2` |
+| a place, a room, a store | `MapPin`, `DoorOpen`, `Warehouse` |
+| a product, a batch, a delivery | `Package`, `Boxes`, `Truck` |
+| an order, an invoice, a payment, a refund | `ShoppingCart`, `ReceiptText`, `Wallet`, `Undo2` |
+| a contract, a document, an approval | `FileSignature`, `FileText`, `Stamp` |
+| an appointment, a period, a shift | `CalendarCheck`, `CalendarRange`, `CalendarClock` |
+| a request, a task, an incident, a complaint | `Ticket`, `ListTodo`, `Siren`, `MessageSquareWarning` |
+| a machine, its repair, its reading | `HardDrive`, `Wrench`, `Gauge` |
+| something of the trade itself | what the trade uses: `Pill`, `Ship`, `Plane`, `HardHat`, `Microscope`, `GraduationCap` |
+| a line of another entity | `ListOrdered`, `Rows3`, `List` |
+
+Names are at https://lucide.dev/icons. One lucide does not have is `EML179`
+(eml-syntax.txt, *An `icon:` names a lucide icon*). The fixer writes an icon for
+both codes from the entity's name; read each and replace one that says less than
+you know. `%%entity <E> label: <words>` names the entity's window and tab when its name is
 not what people call it (`label: Product Catalogue`). The remaining `%%entity`
 keys — `prefix`, `softDelete`, `audited` — are validated but not yet compiled (§7).
 
@@ -365,12 +381,13 @@ two people saving at once.
 blocks hold what `%%rbac … .read` lets this role see, with line items excluded
 because a child is reached through its parent.
 
-#### 3.7.8 Completeness — nine codes, none advisory
+#### 3.7.8 Completeness — eleven codes, none advisory
 
-A dictionary that comes out right is nine habits in the model: **mark every
+A dictionary that comes out right is ten habits in the model: **mark every
 reference `FK`**, **bind every closed vocabulary with `%%field … enum:`**, **give
 every referenced entity a name column**, **write `help:` on every entity, every
-column and every section**, **lay every entity out in `%%section` rows of two**,
+column and every section**, **give every entity an `icon:` that
+depicts it**, **lay every entity out in `%%section` rows of two**,
 group the entities with `%%category` — each carrying `name:` — and prefer the
 specific type alias over the canonical name. All but the last are checked:
 
@@ -382,9 +399,11 @@ specific type alias over the canonical name. All but the last are checked:
 | `EML152` | `sys_table.description` empty — the entity's manual section opens with nothing |
 | `EML153` | `sys_column.description` empty — the field prints a dash in the form *and* in the manual |
 | `EML154` | a `%%category` the parser drops, so its entities fall into "General" |
+| `EML169` | `sys_table.icon` empty — the card, the window and the navigation draw a generic shape |
 | `EML170` | no `sys_field_group` — the form is one flat, unheaded list |
 | `EML172` | a field in no section — it lands in a trailing "Other" section |
 | `EML177` | `sys_field_group.description` empty — a heading with nothing under it |
+| `EML179` | an `icon:` lucide does not have — a placeholder where the icon should be |
 
 They are warnings rather than errors because the generator does not refuse them;
 they are still required. `node audit-model.mjs <file>.mmd` fails while any of

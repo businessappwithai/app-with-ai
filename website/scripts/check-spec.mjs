@@ -78,7 +78,7 @@ let pass = 0, fail = 0;
  * are excluded here and nowhere else: the *authored* examples above are still
  * held to zero warnings, help included, because those are what a reader copies.
  */
-const HELP_CODES = new Set(["EML151", "EML152", "EML153", "EML170", "EML172", "EML177", "EML298", "EML299"]);
+const HELP_CODES = new Set(["EML151", "EML152", "EML153", "EML169", "EML170", "EML172", "EML177", "EML298", "EML299"]);
 /* `check` reports under `issues`, `checkAndFix` under `remaining`. */
 const substantive = (r) => (r.issues ?? r.remaining ?? []).filter((i) => !HELP_CODES.has(i.code));
 
@@ -97,8 +97,8 @@ const erd = (body, extra = "") => `%%meta name: Audit\n%%meta kind: erd\n${extra
 
 // --- 1. version and auto-fixable list (header + §8.3) -----------------------
 const expectedFixable = [
-  "EML001", "EML103", "EML112", "EML114", "EML117", "EML172", "EML174", "EML175",
-  "EML178", "EML287", "EML288", "EML421", "EML422", "EML512", "EML603", "EML604", "EML606",
+  "EML001", "EML103", "EML112", "EML114", "EML117", "EML169", "EML172", "EML174", "EML175",
+  "EML178", "EML179", "EML287", "EML288", "EML421", "EML422", "EML512", "EML603", "EML604", "EML606",
   "EML661", "EML662",
 ];
 say(LANGUAGE_VERSION === "1.2.0", `header states EML version 1.2.0 (checker says ${LANGUAGE_VERSION})`);

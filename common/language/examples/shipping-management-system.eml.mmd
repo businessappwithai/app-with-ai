@@ -941,6 +941,7 @@ erDiagram
     Party ||--o{ PackingCertificate : "participates_in"
 
 %%entity Branch help: An operating office of the forwarding company. Jobs and invoice numbering belong to an office, while legal entity and tax registration remain explicit.
+%%entity Branch icon: Store
 %%field Branch.name help: Trading office name used on shipment handovers and invoice correspondence.
 %%field Branch.code help: Stable office prefix used when assigning job and document references.
 %%field Branch.address help: Office postal address printed on forwarding correspondence.
@@ -956,6 +957,7 @@ erDiagram
 %%rbac role:management on Branch.delete
 
 %%entity User help: A staff member assignable to a forwarding job or approval. This business roster identifies responsibility and does not store sign-in secrets.
+%%entity User icon: UserRound
 %%field User.full_name help: Name colleagues use when assigning a shipment, exception or approval.
 %%field User.email help: Work address used for shipment handovers and task reminders.
 %%field User.branch_id help: Office normally responsible for this employee; reassignment does not rewrite old job ownership.
@@ -968,6 +970,7 @@ erDiagram
 %%index User(branch_id)
 
 %%entity Party help: An organisation participating in freight movements or their settlement. The same organisation can act in several shipment roles without duplicate company records.
+%%entity Party icon: ContactRound
 %%field Party.name help: Trading name shown in operational lookups; legal document snapshots are kept separately on each job.
 %%field Party.code help: Internal customer or supplier account code used to prevent duplicate trading accounts.
 %%field Party.legal_name help: Registered name used for contracts, tax invoices and documentary checks.
@@ -989,6 +992,7 @@ erDiagram
 %%index Party(currency_id)
 
 %%entity Contact help: An operational or accounts contact at a trading party. Several people can handle bookings, customs and payments for the same organisation.
+%%entity Contact icon: Contact
 %%field Contact.full_name help: Name to address in booking confirmations and exception correspondence.
 %%field Contact.party_id help: Organisation this person currently represents in forwarding transactions.
 %%field Contact.email help: Business mailbox used for notices; shared mailboxes need not be globally unique.
@@ -1003,6 +1007,7 @@ erDiagram
 %%index Contact(party_id)
 
 %%entity Currency help: A monetary unit permitted in freight quotations and settlements. Amounts are never added across currencies without an explicit conversion basis.
+%%entity Currency icon: BadgeDollarSign
 %%field Currency.name help: Currency name used by staff when choosing how a carrier or customer will be billed.
 %%field Currency.code help: ISO currency code such as INR, USD or EUR, retained in financial document snapshots.
 %%field Currency.decimal_places help: Number of minor-unit digits used when rounding this currency’s issued charges.
@@ -1014,6 +1019,7 @@ erDiagram
 %%rbac role:management on Currency.delete
 
 %%entity Location help: A port, terminal, depot or inland handover point used in a route. Separate terminals at one port may have different cut-offs and free-time terms.
+%%entity Location icon: MapPin
 %%field Location.name help: Operational place name including terminal or depot detail where staff must distinguish facilities.
 %%field Location.code help: Internal location code; use a terminal suffix when UN/LOCODE alone would identify several facilities.
 %%field Location.location_kind enum: LocationKind
@@ -1029,6 +1035,7 @@ erDiagram
 %%rbac role:management on Location.delete
 
 %%entity ChargeCode help: A named freight or accessorial service that can be quoted, accrued and invoiced. The code identifies the service while each transaction retains its agreed price and tax treatment.
+%%entity ChargeCode icon: Receipt
 %%field ChargeCode.name help: Customer-facing description such as ocean freight, documentation or destination handling.
 %%field ChargeCode.code help: Stable service code used to reconcile quote lines with carrier costs and customer billing.
 %%field ChargeCode.unit_basis enum: UnitBasis
@@ -1043,6 +1050,7 @@ erDiagram
 %%rbac role:management on ChargeCode.delete
 
 %%entity EquipmentType help: A reusable container size and construction specification. Physical container assignments and each packing cycle are recorded in ContainerUse.
+%%entity EquipmentType icon: Forklift
 %%field EquipmentType.name help: Familiar equipment label such as 20-foot dry or 40-foot high cube.
 %%field EquipmentType.code help: Carrier or ISO size-type code used on equipment requests and loading instructions.
 %%field EquipmentType.equipment_kind enum: EquipmentKind
@@ -1056,6 +1064,7 @@ erDiagram
 %%rbac role:management on EquipmentType.delete
 
 %%entity Vessel help: A named ship used to identify a carrier sailing. This roster supports transport planning and does not manage machinery, crew or seaworthiness certificates.
+%%entity Vessel icon: Ship
 %%field Vessel.name help: Ship name printed on the carrier booking and bill of lading.
 %%field Vessel.imo_number help: Seven-digit IMO ship number used to distinguish renamed vessels.
 %%field Vessel.flag_country help: Current flag state code from carrier advice; it is context rather than a compliance approval.
@@ -1066,6 +1075,7 @@ erDiagram
 %%rbac role:management on Vessel.delete
 
 %%entity Voyage help: A carrier’s scheduled sailing on a vessel. Several customer shipments and carrier bookings can share it.
+%%entity Voyage icon: ShipWheel
 %%field Voyage.reference help: Internal unique sailing reference combining carrier, voyage and service as needed.
 %%field Voyage.vessel_id help: Ship planned for this sailing; record a substitution as a reviewed operational change.
 %%field Voyage.party_id help: Operating carrier responsible for the sailing, selected from the shared party roster.
@@ -1081,6 +1091,7 @@ erDiagram
 %%index Voyage(party_id)
 
 %%entity VoyageCall help: One ordered port or terminal call in a sailing. Planned and actual timings are separate so schedule changes do not erase performance evidence.
+%%entity VoyageCall icon: Anchor
 %%entity VoyageCall parent: Voyage
 %%entity VoyageCall identifier: voyage_id, location_id
 %%field VoyageCall.voyage_id help: Sailing whose rotation contains this call.
@@ -1100,6 +1111,7 @@ erDiagram
 %%index VoyageCall(location_id)
 
 %%entity Quote help: A versioned commercial offer to a customer before a forwarding job is committed. Acceptance fixes a commercial baseline and does not itself guarantee carrier space.
+%%entity Quote icon: FilePenLine
 %%field Quote.reference help: Offer reference including revision suffix so a revised price does not overwrite the accepted version.
 %%field Quote.party_id help: Customer receiving the offer and expected to approve its scope and exclusions.
 %%field Quote.branch_id help: Office issuing the offer and owning the prospective forwarding business.
@@ -1137,6 +1149,7 @@ erDiagram
 %%index Quote(status)
 
 %%entity QuoteLine help: One priced service within a quotation. Quantities and prices are kept separately so staff can explain how the offered total was obtained.
+%%entity QuoteLine icon: FileText
 %%entity QuoteLine parent: Quote
 %%entity QuoteLine identifier: quote_id, charge_code_id
 %%field QuoteLine.quote_id help: Offer version containing this charge; a revised offer has its own lines.
@@ -1162,6 +1175,7 @@ erDiagram
 %%index QuoteLine(charge_code_id)
 
 %%entity Shipment help: A customer forwarding job from instruction through delivery and commercial closure. A job can span several carrier bookings, legs and containers.
+%%entity Shipment icon: PackageSearch
 %%field Shipment.reference help: Internal job number used on handovers, costs and customer progress enquiries.
 %%field Shipment.party_id help: Customer commissioning this forwarding service; shipper and consignee are separately recorded as shipment parties.
 %%field Shipment.branch_id help: Office accountable for the operational job and its commercial follow-up.
@@ -1206,6 +1220,7 @@ erDiagram
 %%index Shipment(status)
 
 %%entity ShipmentParty help: A party acting in one role on a customer job, with the name and address supplied for that job. One organisation may be both customer and shipper.
+%%entity ShipmentParty icon: Users
 %%entity ShipmentParty parent: Shipment
 %%entity ShipmentParty identifier: shipment_id, party_id
 %%field ShipmentParty.shipment_id help: Customer job for which this documentary party is recorded.
@@ -1227,6 +1242,7 @@ erDiagram
 %%index ShipmentParty(contact_id)
 
 %%entity ShipmentPoint help: An ordered location in the customer’s agreed route, distinct from the physical legs arranged with individual transport suppliers.
+%%entity ShipmentPoint icon: MapPinned
 %%entity ShipmentPoint parent: Shipment
 %%entity ShipmentPoint identifier: shipment_id, location_id
 %%field ShipmentPoint.shipment_id help: Customer job whose receipt, ports and delivery route this point describes.
@@ -1245,6 +1261,7 @@ erDiagram
 %%index ShipmentPoint(location_id)
 
 %%entity CargoItem help: A described cargo lot within a shipment. Package counts and cargo mass describe goods and must not be confused with the packed container’s VGM.
+%%entity CargoItem icon: Package
 %%entity CargoItem parent: Shipment
 %%field CargoItem.shipment_id help: Customer job whose goods are described by this lot.
 %%field CargoItem.name help: Recognisable goods description used when selecting the lot for packing and partial delivery.
@@ -1269,6 +1286,7 @@ erDiagram
 %%index CargoItem(shipment_id)
 
 %%entity DangerousGoods help: A dangerous-goods declaration component for a cargo lot. Classification, packing and carrier acceptance need competent review rather than inference from the commodity name.
+%%entity DangerousGoods icon: TriangleAlert
 %%entity DangerousGoods parent: CargoItem
 %%entity DangerousGoods identifier: un_number
 %%field DangerousGoods.cargo_item_id help: Cargo lot containing this declared substance; a lot may contain several classified substances.
@@ -1296,6 +1314,7 @@ erDiagram
 %%index DangerousGoods(cargo_item_id)
 
 %%entity Booking help: A capacity request to one transport carrier. Confirmation is evidence of carrier acceptance; it is distinct from a customer quotation or a shipment’s delivery promise.
+%%entity Booking icon: CalendarCheck
 %%field Booking.reference help: Internal booking reference retained even before the carrier issues its own number.
 %%field Booking.party_id help: Carrier accepting the requested capacity or equipment.
 %%field Booking.voyage_id help: Planned ocean sailing; leave empty until nominated or for an inland-only capacity arrangement.
@@ -1333,6 +1352,7 @@ erDiagram
 %%index Booking(status)
 
 %%entity BookingShipment help: A shipment’s share of a carrier booking. This join supports LCL consolidation and a customer job split over more than one booking.
+%%entity BookingShipment icon: CalendarClock
 %%entity BookingShipment parent: Booking
 %%entity BookingShipment identifier: booking_id, shipment_id
 %%field BookingShipment.booking_id help: Capacity arrangement receiving this shipment share.
@@ -1349,6 +1369,7 @@ erDiagram
 %%index BookingShipment(shipment_id)
 
 %%entity BookingChange help: A requested amendment or cancellation of a carrier booking. Both the previously confirmed arrangement and the carrier’s decision remain traceable.
+%%entity BookingChange icon: GitCompareArrows
 %%entity BookingChange parent: Booking
 %%field BookingChange.reference help: Amendment reference quoted when following up with the carrier.
 %%field BookingChange.booking_id help: Confirmed or requested carrier arrangement being changed.
@@ -1375,6 +1396,7 @@ erDiagram
 %%index BookingChange(status)
 
 %%entity TransportLeg help: One arranged movement by one mode and supplier, with ordered handover points. Several shipments may share the leg and one job may require many legs.
+%%entity TransportLeg icon: Route
 %%field TransportLeg.reference help: Dispatch reference used in instructions to a carrier, railway or haulier.
 %%field TransportLeg.party_id help: Supplier physically performing or contracting this movement segment.
 %%field TransportLeg.booking_id help: Carrier capacity arrangement supporting this leg where one was booked.
@@ -1406,6 +1428,7 @@ erDiagram
 %%index TransportLeg(status)
 
 %%entity LegPoint help: An ordered stop on a physical transport leg. It supports a multimodal route without ambiguous origin and destination foreign-key aliases.
+%%entity LegPoint icon: Waypoints
 %%entity LegPoint parent: TransportLeg
 %%entity LegPoint identifier: transport_leg_id, location_id
 %%field LegPoint.transport_leg_id help: Movement segment containing this physical stop.
@@ -1422,6 +1445,7 @@ erDiagram
 %%index LegPoint(location_id)
 
 %%entity LegShipment help: The portion of a customer job carried on one physical leg. Quantities allow partial movements without prematurely marking the entire job delivered.
+%%entity LegShipment icon: PackageCheck
 %%entity LegShipment parent: TransportLeg
 %%entity LegShipment identifier: transport_leg_id, shipment_id
 %%field LegShipment.transport_leg_id help: Physical movement carrying this customer cargo share.
@@ -1437,6 +1461,7 @@ erDiagram
 %%index LegShipment(shipment_id)
 
 %%entity ContainerUse help: One container’s use for one booking and packing cycle. A returned container reused later receives another cycle record, preserving the earlier seal, VGM and free-time history.
+%%entity ContainerUse icon: Container
 %%field ContainerUse.reference help: Internal packing-cycle reference used to distinguish repeat uses of the same container number.
 %%field ContainerUse.container_number help: ISO 6346 container number as painted on the unit; validate its check digit before external submission.
 %%field ContainerUse.booking_id help: Carrier arrangement under which this packing cycle travels.
@@ -1482,6 +1507,7 @@ erDiagram
 %%index ContainerUse(status)
 
 %%entity ContainerCargo help: The packages from a cargo lot packed into one container cycle. This allocation supports consolidation and splitting one lot across several boxes.
+%%entity ContainerCargo icon: PackageOpen
 %%entity ContainerCargo parent: ContainerUse
 %%entity ContainerCargo identifier: container_use_id, cargo_item_id
 %%field ContainerCargo.container_use_id help: Packed-unit cycle receiving the goods; a container’s later cycle is a different record.
@@ -1499,6 +1525,7 @@ erDiagram
 %%index ContainerCargo(cargo_item_id)
 
 %%entity Milestone help: A sourced progress observation for a shipment, optionally tied to a leg and container. Estimated and actual events coexist, and corrections preserve the original evidence.
+%%entity Milestone icon: Target
 %%field Milestone.reference help: Internal observation reference used to correlate imports and investigate duplicates.
 %%field Milestone.shipment_id help: Customer job to which this progress evidence is attributed.
 %%field Milestone.transport_leg_id help: Movement segment observed; verify it actually carries the selected shipment.
@@ -1525,6 +1552,7 @@ erDiagram
 %%index Milestone(location_id)
 
 %%entity ShippingInstruction help: A versioned set of shipper instructions submitted for carrier documentation. It can cover several carrier bookings through explicit links and must preserve the submitted wording.
+%%entity ShippingInstruction icon: ListChecks
 %%field ShippingInstruction.reference help: Instruction reference including revision suffix, used in carrier submission and follow-up.
 %%field ShippingInstruction.owner_id help: Documentation coordinator responsible for obtaining complete shipper instructions.
 %%field ShippingInstruction.revision_number help: Sequential submitted version; retain earlier payloads instead of overwriting them after acceptance.
@@ -1550,6 +1578,7 @@ erDiagram
 %%index ShippingInstruction(status)
 
 %%entity InstructionBooking help: A link from a shipping-instruction version to each carrier booking it covers. This avoids assuming one instruction always equals one booking.
+%%entity InstructionBooking icon: CalendarHeart
 %%entity InstructionBooking parent: ShippingInstruction
 %%entity InstructionBooking identifier: shipping_instruction_id, booking_id
 %%field InstructionBooking.shipping_instruction_id help: Documentary instruction version whose submitted scope includes this booking.
@@ -1563,6 +1592,7 @@ erDiagram
 %%index InstructionBooking(booking_id)
 
 %%entity TransportDocument help: A bill of lading or sea waybill version with its own issuance and surrender lifecycle. A house document may reference a master document without merging their rights or parties.
+%%entity TransportDocument icon: Files
 %%field TransportDocument.reference help: Internal document reference including version where necessary; external numbering remains separately recorded.
 %%field TransportDocument.document_number help: Number assigned by the issuer and quoted in customs and cargo-release correspondence.
 %%field TransportDocument.party_id help: Carrier or authorised forwarder issuing this document, not automatically the shipment’s paying customer.
@@ -1608,6 +1638,7 @@ erDiagram
 %%index TransportDocument(status)
 
 %%entity DocumentShipment help: A transport document’s coverage of a customer job. A master can cover several house jobs and a job may have several controlled documents.
+%%entity DocumentShipment icon: FileStack
 %%entity DocumentShipment parent: TransportDocument
 %%entity DocumentShipment identifier: transport_document_id, shipment_id
 %%field DocumentShipment.transport_document_id help: Bill or waybill whose goods coverage includes the selected customer job.
@@ -1621,6 +1652,7 @@ erDiagram
 %%index DocumentShipment(shipment_id)
 
 %%entity DocumentRevision help: An evidence record of a documentary amendment, including the earlier wording and the reason it changed. Issued text is not silently overwritten.
+%%entity DocumentRevision icon: FileDiff
 %%entity DocumentRevision parent: TransportDocument
 %%entity DocumentRevision identifier: transport_document_id, approved_by_id
 %%field DocumentRevision.transport_document_id help: Controlled bill or waybill for which this amendment evidence is retained.
@@ -1639,6 +1671,7 @@ erDiagram
 %%index DocumentRevision(approved_by_id)
 
 %%entity CustomsFiling help: A declaration or manifest submission tracked by version and authority response. It records actual filing responsibility and does not pretend the forwarder is the customs authority.
+%%entity CustomsFiling icon: Stamp
 %%field CustomsFiling.reference help: Internal submission reference including its revision, retained even if the authority rejects it.
 %%field CustomsFiling.shipment_id help: Customer job whose cargo this declaration covers.
 %%field CustomsFiling.transport_document_id help: Bill or waybill quoted by this declaration where applicable.
@@ -1677,6 +1710,7 @@ erDiagram
 %%index CustomsFiling(status)
 
 %%entity FilingLine help: A goods line within one customs submission version. Commodity classification and declared value belong to the declarant’s reviewed entry.
+%%entity FilingLine icon: ListPlus
 %%entity FilingLine parent: CustomsFiling
 %%entity FilingLine identifier: customs_filing_id, cargo_item_id
 %%field FilingLine.customs_filing_id help: Exact customs submission version containing this goods line.
@@ -1699,6 +1733,7 @@ erDiagram
 %%index FilingLine(currency_id)
 
 %%entity ReleaseOrder help: A destination cargo-release authorisation for a job and controlled carriage document. Document entitlement, customs, financial and terminal checks are separate prerequisites.
+%%entity ReleaseOrder icon: KeyRound
 %%field ReleaseOrder.reference help: Delivery order or release reference quoted to the carrier, terminal and collecting haulier.
 %%field ReleaseOrder.shipment_id help: Customer job whose cargo this order authorises for collection.
 %%field ReleaseOrder.transport_document_id help: Controlled carriage document against which right to delivery was verified.
@@ -1735,6 +1770,7 @@ erDiagram
 %%index ReleaseOrder(status)
 
 %%entity Delivery help: A planned collection and delivery attempt against a release order. Several deliveries may complete one job, with shortage and damage recorded at the receiving point.
+%%entity Delivery icon: Truck
 %%field Delivery.reference help: Dispatch or delivery note reference used when collecting proof of receipt.
 %%field Delivery.shipment_id help: Customer job being partially or wholly delivered by this attempt.
 %%field Delivery.release_order_id help: Valid release authority against which the specified cargo may be collected.
@@ -1768,6 +1804,7 @@ erDiagram
 %%index Delivery(status)
 
 %%entity DeliveryLine help: The outcome for one cargo lot in a delivery attempt. Accepted, damaged and short packages distinguish completion from an unresolved quantity exception.
+%%entity DeliveryLine icon: Rows3
 %%entity DeliveryLine parent: Delivery
 %%entity DeliveryLine identifier: delivery_id, cargo_item_id
 %%field DeliveryLine.delivery_id help: Delivery attempt whose signed receipt supports these quantities.
@@ -1786,6 +1823,7 @@ erDiagram
 %%index DeliveryLine(cargo_item_id)
 
 %%entity StorageCharge help: A reviewed time-based equipment or terminal charge segment for one packing cycle. Split segments represent tariff tiers and explicit disputed or excluded periods.
+%%entity StorageCharge icon: CircleDollarSign
 %%field StorageCharge.reference help: Internal assessment reference used when reconciling the carrier or terminal’s bill.
 %%field StorageCharge.container_use_id help: Packing cycle whose custody events start and stop the applicable clock.
 %%field StorageCharge.party_id help: Carrier, terminal or depot assessing the charge.
@@ -1820,6 +1858,7 @@ erDiagram
 %%index StorageCharge(status)
 
 %%entity Invoice help: A customer or supplier invoice or credit note in one transaction currency. Credit notes reference the original document and never erase the originally issued charges.
+%%entity Invoice icon: ReceiptText
 %%field Invoice.reference help: Internal document reference, distinct from a supplier’s potentially repeated document number.
 %%field Invoice.document_number help: Issued invoice or credit-note number as printed by the responsible party.
 %%field Invoice.invoice_kind enum: InvoiceKind
@@ -1865,6 +1904,7 @@ erDiagram
 %%index Invoice(status)
 
 %%entity InvoiceLine help: A billed freight service attributed to a customer job. A single invoice may cover several jobs while each line retains the service, evidence and tax basis.
+%%entity InvoiceLine icon: List
 %%entity InvoiceLine parent: Invoice
 %%entity InvoiceLine identifier: invoice_id, shipment_id
 %%field InvoiceLine.invoice_id help: Financial document containing this charge or credit adjustment.
@@ -1893,6 +1933,7 @@ erDiagram
 %%index InvoiceLine(storage_charge_id)
 
 %%entity Settlement help: A cash receipt, supplier payment or refund in one currency. Bank evidence, authorisation and allocation are kept separate from invoice issue.
+%%entity Settlement icon: Handshake
 %%field Settlement.reference help: Internal cash reference used when reconciling receipts and payments with bank evidence.
 %%field Settlement.party_id help: Customer or supplier whose money is received, paid or refunded.
 %%field Settlement.currency_id help: Currency in which the cash amount was actually received or paid.
@@ -1924,6 +1965,7 @@ erDiagram
 %%index Settlement(status)
 
 %%entity Allocation help: A portion of a cleared settlement applied to an invoice. Both currency amounts are explicit so foreign-exchange differences never disappear inside a balance update.
+%%entity Allocation icon: Split
 %%entity Allocation parent: Settlement
 %%entity Allocation identifier: settlement_id, invoice_id
 %%field Allocation.settlement_id help: Cleared money movement from which this portion is taken.
@@ -1948,6 +1990,7 @@ erDiagram
 %%index Allocation(status)
 
 %%entity CostAccrual help: An expected supplier cost for one job and service before the final vendor invoice arrives. Matching replaces accrued exposure with actual cost without counting both.
+%%entity CostAccrual icon: Hourglass
 %%field CostAccrual.reference help: Internal cost-estimate reference quoted when matching a later vendor bill.
 %%field CostAccrual.shipment_id help: Customer job bearing this expected supplier cost.
 %%field CostAccrual.party_id help: Carrier, haulier or other supplier expected to invoice this service.
@@ -1977,6 +2020,7 @@ erDiagram
 %%index CostAccrual(status)
 
 %%entity AccrualMatch help: An approved replacement of part of an expected cost by an actual supplier invoice line. Partial matches retain the remaining expected exposure.
+%%entity AccrualMatch icon: EqualApproximately
 %%entity AccrualMatch parent: CostAccrual
 %%entity AccrualMatch identifier: cost_accrual_id, invoice_line_id
 %%field AccrualMatch.cost_accrual_id help: Reviewed expected cost whose remaining exposure is reduced.
@@ -1997,6 +2041,7 @@ erDiagram
 %%index AccrualMatch(approved_by_id)
 
 %%entity SupplierStatement help: A supplier or overseas agent’s period statement reconciled against posted documents and payments in one currency. A disputed statement is not authority to change individual invoices.
+%%entity SupplierStatement icon: Factory
 %%field SupplierStatement.reference help: Internal reconciliation reference used in correspondence with the supplier or agent.
 %%field SupplierStatement.party_id help: Supplier or network agent whose statement is being reconciled.
 %%field SupplierStatement.currency_id help: Single statement currency; another currency requires another reconciliation.
@@ -2022,6 +2067,7 @@ erDiagram
 %%index SupplierStatement(status)
 
 %%entity StatementLine help: A counterparty statement item matched to an invoice or cash movement, or explicitly retained as unmatched.
+%%entity StatementLine icon: FileSpreadsheet
 %%entity StatementLine parent: SupplierStatement
 %%entity StatementLine identifier: supplier_statement_id, invoice_id
 %%field StatementLine.supplier_statement_id help: Period statement containing this item.
@@ -2041,6 +2087,7 @@ erDiagram
 %%index StatementLine(settlement_id)
 
 %%entity Claim help: A cargo or commercial dispute with its own evidence, notice deadline and recovery history. Notice and limitation dates are reviewed for the actual contract and jurisdiction.
+%%entity Claim icon: FileWarning
 %%field Claim.reference help: Claim reference quoted on notices, insurer correspondence and recovery follow-up.
 %%field Claim.shipment_id help: Customer job affected by the alleged loss, damage, shortage, delay or billing dispute.
 %%field Claim.party_id help: Carrier, supplier or other counterparty against whom this claim is pursued.
@@ -2078,6 +2125,7 @@ erDiagram
 %%index Claim(status)
 
 %%entity ClaimEvent help: An append-only claim correspondence or evidence event. A later assessment adds a new entry instead of replacing what was known when notice was sent.
+%%entity ClaimEvent icon: CalendarDays
 %%entity ClaimEvent parent: Claim
 %%field ClaimEvent.claim_id help: Claim whose evidence or correspondence this entry preserves.
 %%field ClaimEvent.occurred_at help: UTC time of the actual notice, survey, response or recovery event.
@@ -2094,6 +2142,7 @@ erDiagram
 %%index ClaimEvent(recorded_by_id)
 
 %%entity Task help: A dated operational or compliance action for a shipment. It gives ownership to missing documents, cut-off risks, exceptions and manual approvals.
+%%entity Task icon: ListTodo
 %%field Task.title help: Specific action such as obtain corrected packing list, rather than a vague shipment note.
 %%field Task.shipment_id help: Customer job whose progress or compliance depends on completing this action.
 %%field Task.owner_id help: Staff member responsible for completing the action or obtaining its reassignment.
@@ -2121,6 +2170,7 @@ erDiagram
 %%index Task(status)
 
 %%entity Attachment help: A versioned evidence pointer retained within the authorised session or document store. Sensitive evidence is never sent to the public checker or to an unrelated third party.
+%%entity Attachment icon: Paperclip
 %%field Attachment.title help: Recognisable document title including issuer and version where useful.
 %%field Attachment.shipment_id help: Customer job whose authorised evidence collection contains this file.
 %%field Attachment.transport_document_id help: Controlled bill or waybill for which this file supplies wording or surrender evidence.
@@ -2147,6 +2197,7 @@ erDiagram
 %%index Attachment(claim_id)
 
 %%entity InterchangeReceipt help: Evidence of one equipment custody transfer, including condition and seal observations. It supports detention disputes and damage attribution without deciding liability by itself.
+%%entity InterchangeReceipt icon: ArrowLeftRight
 %%field InterchangeReceipt.reference help: Equipment interchange receipt reference used to obtain the source gate evidence.
 %%field InterchangeReceipt.container_use_id help: Packing cycle whose equipment changed custody at this handover.
 %%field InterchangeReceipt.location_id help: Actual depot or terminal where this transfer occurred.
@@ -2169,6 +2220,7 @@ erDiagram
 %%index InterchangeReceipt(party_id)
 
 %%entity VgmDeclaration help: One version of the responsible shipper’s verified gross mass declaration for a packed unit. Earlier declarations remain traceable after a correction.
+%%entity VgmDeclaration icon: Weight
 %%field VgmDeclaration.reference help: Declaration reference including revision suffix used when reconciling carrier acknowledgements.
 %%field VgmDeclaration.container_use_id help: Exact packing cycle for which this mass was verified, not another use of the same box.
 %%field VgmDeclaration.party_id help: Shipper or authorised representative responsible for the VGM submission.
@@ -2199,6 +2251,7 @@ erDiagram
 %%index VgmDeclaration(status)
 
 %%entity PackingCertificate help: A signed packing-compliance certificate for one packed unit, particularly where dangerous goods are consolidated. It records the responsible packer and certification evidence.
+%%entity PackingCertificate icon: FileBadge
 %%field PackingCertificate.reference help: Packing-certificate number or internal controlled reference quoted with dangerous-goods documentation.
 %%field PackingCertificate.container_use_id help: Exact packed-container cycle certified by this evidence.
 %%field PackingCertificate.party_id help: Packer or consolidator accepting the packing responsibility stated in the certificate.
