@@ -8,7 +8,7 @@
  * each other.
  *
  *   bun run test:wasm
- *   bunx playwright test --config tests/e2e/wasm/playwright.config.ts --grep @cli
+ *   bunx --bun playwright test --config tests/e2e/wasm/playwright.config.ts --grep @cli
  *
  * The suite covers both halves of the stack, because the stack is both halves:
  * `cli.e2e.spec.ts` runs `appwithai-wasm` and inspects what it wrote, and

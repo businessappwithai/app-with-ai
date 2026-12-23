@@ -55,14 +55,25 @@ const option = (name: string) => {
   return index >= 0 ? args[index + 1] : undefined;
 };
 
-const model = resolve(option("--model") ?? join(ROOT, "tests/test-data/hospital-computed-fields.eml.mmd"));
+const model = resolve(
+  option("--model") ?? join(ROOT, "tests/test-data/hospital-computed-fields.eml.mmd")
+);
 const project = option("--project") ? resolve(option("--project")!) : undefined;
 const projectId = option("--project-id") ?? "my-app";
 const appUrl = process.env.E2E_APP_URL ?? "http://127.0.0.1:4000";
 const apiUrl = process.env.E2E_API_URL ?? "http://127.0.0.1:4001";
 
-function run(command: string, argv: string[], cwd: string, env: Record<string, string> = {}): number {
-  const result = spawnSync(command, argv, { cwd, stdio: "inherit", env: { ...process.env, ...env } });
+function run(
+  command: string,
+  argv: string[],
+  cwd: string,
+  env: Record<string, string> = {}
+): number {
+  const result = spawnSync(command, argv, {
+    cwd,
+    stdio: "inherit",
+    env: { ...process.env, ...env },
+  });
   return result.status ?? 1;
 }
 
@@ -83,9 +94,20 @@ async function waitFor(url: string, label: string, seconds: number): Promise<voi
   throw new Error(`${label} did not answer at ${url} within ${seconds}s`);
 }
 
-function start(command: string, argv: string[], cwd: string, log: string, env: Record<string, string>): void {
+function start(
+  command: string,
+  argv: string[],
+  cwd: string,
+  log: string,
+  env: Record<string, string>
+): void {
   const out = openSync(log, "a");
-  spawn(command, argv, { cwd, detached: true, stdio: ["ignore", out, out], env: { ...process.env, ...env } }).unref();
+  spawn(command, argv, {
+    cwd,
+    detached: true,
+    stdio: ["ignore", out, out],
+    env: { ...process.env, ...env },
+  }).unref();
 }
 
 async function main(): Promise<void> {
@@ -93,25 +115,46 @@ async function main(): Promise<void> {
     if (!project) throw new Error("--generate needs --project <dir>");
     const database = option("--database-url");
     if (!database) throw new Error("--generate needs --database-url <url>");
-    const code = run("bun", ["packages/generator/src/cli/generate.ts", "generate", "-i", model, "-o", project, "--force", "--database-url", database], ROOT);
+    const code = run(
+      "bun",
+      [
+        "packages/generator/src/cli/generate.ts",
+        "generate",
+        "-i",
+        model,
+        "-o",
+        project,
+        "--force",
+        "--database-url",
+        database,
+      ],
+      ROOT
+    );
     if (code !== 0) process.exit(code);
   }
 
-  if (run("bun", [join(HERE, "facts.ts"), model, "--project-id", projectId], ROOT) !== 0) process.exit(1);
+  if (run("bun", [join(HERE, "facts.ts"), model, "--project-id", projectId], ROOT) !== 0)
+    process.exit(1);
 
   if (project) {
     if (!(await answers(`${apiUrl}/api/auth/get-session`))) {
       console.log("starting the backend");
       // One address makes every request of the run: lift the per-client limits
       // on signing in and on the session reads every page makes (/api/auth).
-      start("bun", ["run", "src/main.ts"], join(project, "backend"), join(project, "e2e-backend.log"), {
-        AUTH_SIGNIN_MAX: "1000",
-        AUTH_RATE_MAX: "100000",
-        // The API's own limiter: one bucket per route handler, shared by every
-        // entity, so a run over a large model exceeds the development default
-        // and each refusal costs a 60-second window. As CI and compose set it.
-        THROTTLE_LIMIT: "1000000",
-      });
+      start(
+        "bun",
+        ["run", "src/main.ts"],
+        join(project, "backend"),
+        join(project, "e2e-backend.log"),
+        {
+          AUTH_SIGNIN_MAX: "1000",
+          AUTH_RATE_MAX: "100000",
+          // The API's own limiter: one bucket per route handler, shared by every
+          // entity, so a run over a large model exceeds the development default
+          // and each refusal costs a 60-second window. As CI and compose set it.
+          THROTTLE_LIMIT: "1000000",
+        }
+      );
     }
     if (!(await answers(appUrl))) {
       const frontend = join(project, "frontend");
@@ -130,7 +173,10 @@ async function main(): Promise<void> {
   if (flag("--api-suites")) {
     if (!project) throw new Error("--api-suites needs --project <dir>");
     console.log("\n== the application's API suites");
-    failed ||= run("node", ["run.ts", "--no-server", "--small"], join(project, "tests"), { E2E_API_URL: apiUrl }) !== 0;
+    failed ||=
+      run("bun", ["run.ts", "--no-server", "--small"], join(project, "tests"), {
+        E2E_API_URL: apiUrl,
+      }) !== 0;
   }
 
   console.log("\n== the browser suite");
@@ -139,11 +185,12 @@ async function main(): Promise<void> {
   const preinstalled = "/opt/pw-browsers/chromium";
   const browser =
     process.env.PLAYWRIGHT_CHROMIUM_PATH ?? (existsSync(preinstalled) ? preinstalled : undefined);
-  failed ||= run("bunx", ["--bun", "playwright", "test", "-c", "playwright.config.ts", ...pass], HERE, {
-    E2E_APP_URL: appUrl,
-    E2E_API_URL: apiUrl,
-    ...(browser ? { PLAYWRIGHT_CHROMIUM_PATH: browser } : {}),
-  }) !== 0;
+  failed ||=
+    run("bunx", ["--bun", "playwright", "test", "-c", "playwright.config.ts", ...pass], HERE, {
+      E2E_APP_URL: appUrl,
+      E2E_API_URL: apiUrl,
+      ...(browser ? { PLAYWRIGHT_CHROMIUM_PATH: browser } : {}),
+    }) !== 0;
   process.exit(failed ? 1 : 0);
 }
 

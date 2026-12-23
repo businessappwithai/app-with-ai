@@ -67,10 +67,11 @@ function loadFk() {
     let n = 0;
     return () => `00000000-0000-4000-8000-${String(++n).padStart(12, "0")}`;
   })();
-  const run = new Function("require", `const exports = {}; ${js}; return { fk, ids };`);
+  const run = new Function("require", `const exports = {}; ${js}; return { fk, ids, idOrCode };`);
   return run((id: string) => (id === "uuid" ? { v4: uuid } : {})) as {
     fk: (column: string, index: number, required?: boolean) => string | null;
     ids: Record<string, string[]>;
+    idOrCode: (table: string, column: string, index: number, code: string) => string;
   };
 }
 
@@ -103,5 +104,45 @@ describe("the seed template", () => {
     const calls = source.match(/fk\('\{\{name\}\}', \{\{@\.\.\/index\}\}[^)]*\)/g) ?? [];
     expect(calls.length).toBeGreaterThan(0);
     for (const call of calls) expect(call).toContain("{{#if required}}");
+  });
+});
+
+/** ISSUE-016: the clinic model's lists opened on a column of uuids. */
+describe("a text column ending in _id that is no reference", () => {
+  const { idOrCode, ids } = loadFk();
+
+  it("reads as a code when it is the record's own key or names no entity", () => {
+    expect(idOrCode("bus_party", "party_id", 0, "PAR-PI-0001")).toBe("PAR-PI-0001");
+    expect(idOrCode("bus_party", "national_id", 1, "PAR-NI-0002")).toBe("PAR-NI-0002");
+  });
+
+  it("still points at another entity it is named after", () => {
+    expect(idOrCode("bus_document", "party_id", 0, "DOC-PI-0001")).toBe(ids.bus_party![0]);
+  });
+
+  it("is what the seed writes for one, and only for one", () => {
+    const output = Handlebars.compile(
+      readFileSync(join(templates, "common/seeds/business-data.ts.hbs"), "utf8"),
+      { noEscape: true }
+    )({
+      now: "test",
+      fkOverrides: [],
+      entities: [
+        {
+          name: "Patient",
+          displayName: "Patient",
+          tableName: "bus_patient",
+          primaryKey: "id",
+          attributes: [
+            attribute("patient_id", { isForeignKey: false }),
+            attribute("clinic_id", { required: true }),
+          ],
+        },
+      ],
+    });
+    expect(output).toContain(
+      "patient_id: idOrCode('bus_patient', 'patient_id', 0, 'PAT-PI-0001'),"
+    );
+    expect(output).toContain("clinic_id: fk('clinic_id', 0, true),");
   });
 });

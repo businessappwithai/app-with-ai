@@ -11,11 +11,11 @@ const REQUEST: ShapeRequest = {
 
 interface Sent { url: URL; headers: Record<string, string> }
 
-function fakeFetch(respond: () => Response, sent: Sent[] = []): typeof fetch {
+function fakeFetch(respond: () => Response, sent: Sent[] = []): FetchLike {
   return (async (url: string, init?: RequestInit) => {
     sent.push({ url: new URL(url), headers: (init?.headers ?? {}) as Record<string, string> });
     return respond();
-  }) as unknown as typeof fetch;
+  }) as unknown as FetchLike;
 }
 
 const upToDate = () => new Response(JSON.stringify([{ headers: { control: "up-to-date" } }]), {
@@ -91,8 +91,8 @@ describe("ProxiedShapeTransport (ADR-0011)", () => {
 
 describe("shape response parsing (shared by both transports)", () => {
   for (const [label, make] of [
-    ["proxied", (f: typeof fetch) => new ProxiedShapeTransport("http://x", 1000, f)],
-    ["direct", (f: typeof fetch) => new HttpShapeTransport("http://x", 1000, f)],
+    ["proxied", (f: FetchLike) => new ProxiedShapeTransport("http://x", 1000, f)],
+    ["direct", (f: FetchLike) => new HttpShapeTransport("http://x", 1000, f)],
   ] as const) {
     it(`${label}: an empty 204 from a long poll is an up-to-date no-op`, async () => {
       const t = make(fakeFetch(() => new Response(null, {

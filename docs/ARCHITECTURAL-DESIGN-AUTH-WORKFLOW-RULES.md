@@ -2067,7 +2067,7 @@ services:
 
   trigger-worker:
     build: .
-    command: npx trigger.dev dev
+    command: bunx --bun trigger.dev dev
     volumes:
       - ./trigger:/trigger
     environment:
@@ -2132,8 +2132,8 @@ cp .env.example .env
 docker-compose up -d trigger-server trigger-worker postgres redis
 
 # 3. Initialize Trigger.dev
-npx trigger.dev@latest login
-npx trigger.dev@latest init
+bunx --bun trigger.dev@latest login
+bunx --bun trigger.dev@latest init
 ```
 
 **Step 2: Run Migrations**:

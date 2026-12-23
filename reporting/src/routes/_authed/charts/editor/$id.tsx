@@ -479,7 +479,7 @@ function ChartEditorContent() {
 
 function ChartEditorPage() {
   return (
-    <CopilotKit runtimeUrl={copilotRuntimeUrl()} showDevConsole={false}>
+    <CopilotKit runtimeUrl={copilotRuntimeUrl()} useSingleEndpoint showDevConsole={false}>
       <ChartEditorContent />
     </CopilotKit>
   );

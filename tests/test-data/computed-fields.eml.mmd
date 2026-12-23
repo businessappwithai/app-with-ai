@@ -96,7 +96,9 @@ erDiagram
     %%index Order(customer_id, status)
     %%index Product(sku) unique
     %%entity Order audited: true
+    %%entity Order icon: ShoppingCart
     %%entity OrderItem parent: Order
+    %%entity OrderItem icon: ListOrdered
 
     %%field OrderItem.line_total calculated: round(@quantity@ * @unit_price@, 2)
     %%field Order.subtotal rollup: sum(OrderItem.line_total)
@@ -109,6 +111,7 @@ erDiagram
     %%field Order.balance_due calculated: max(@total_amount@ - coalesce(@paid_amount@, 0), 0)
 
     %%entity Customer help: A shopper with an account on the store. The account is what carries an order history, a saved address book and a verified contact address, so a customer exists before an order does and outlives every order they place.
+    %%entity Customer icon: CircleUserRound
     %%field Customer.email help: The address the customer signs in with and where order confirmations, dispatch notices and refunds are sent. Unique across the store — a second account on the same address splits one shopper's history in two.
     %%field Customer.password_hash help: The stored hash of the customer's password, never the password. Written only by the sign-up and password-reset flows; nothing else reads or displays it.
     %%field Customer.first_name help: How the customer is greeted in email and on the account page. Kept apart from the surname because most correspondence uses only this half.
@@ -117,6 +120,7 @@ erDiagram
     %%field Customer.is_verified help: Whether the customer has confirmed their email address by following the link sent at sign-up. An unverified account can browse but should not be trusted with order notifications, because the address may belong to somebody else.
 
     %%entity Product help: Something the store sells, priced and counted. A product carries the list price an order line copies at the moment of sale and the stock figure fulfilment works from, which is why it is never deleted once it has been ordered — deactivating it takes it off the storefront and leaves the order history intact.
+    %%entity Product icon: Package
     %%field Product.name help: The product as it appears on the storefront, in search results and on the invoice line. Write it the way a shopper would recognise it, not the way the warehouse labels it.
     %%field Product.sku help: The stock-keeping unit — the warehouse's own code for this item, and the identifier the store shares with suppliers and couriers. Unique, and it does not change: a reused SKU makes two products indistinguishable in every stock report ever run.
     %%field Product.description help: What the shopper needs to know before buying — what it is, what is in the box, what it does not include. Optional, though a product without one converts noticeably worse.
@@ -125,6 +129,7 @@ erDiagram
     %%field Product.is_active help: Whether the product is offered for sale. Cleared instead of deleting a discontinued line, which would break every historical order that contains it.
 
     %%entity Category help: A branch of the storefront's navigation. Categories nest — a category may name another as its parent — so the tree is what a shopper walks down and what the merchandising team reorganises without touching a single product.
+    %%entity Category icon: FolderTree
     %%field Category.name help: The heading shoppers see in navigation and breadcrumbs. Keep it short: it is read in a menu, not in a sentence.
     %%field Category.parent_id help: The category this one sits under, empty for a top-level branch. This is what makes the navigation a tree rather than a flat list; a category pointing at its own descendant would make it a loop, so it is checked before it is saved.
 
@@ -152,6 +157,7 @@ erDiagram
     %%field OrderItem.line_total help: Quantity multiplied by unit price, stored rather than recomputed so the order's arithmetic can be audited line by line without re-deriving prices that have since changed.
 
     %%entity Payment help: One attempt to collect money against an order. An order can carry several — a failed card followed by a successful one, a gift card topped up by a card, a refund — so payments are a list rather than a field, and the order is settled only when the captured amounts cover its total.
+    %%entity Payment icon: Wallet
     %%field Payment.order_id help: The order this money is for. Everything about reconciliation starts here: a payment whose order is missing or already refunded is the exception a finance team chases.
     %%field Payment.method help: card, paypal, bank_transfer or gift_card. It decides how a refund has to be returned — money goes back the way it came — and how long settlement takes.
     %%field Payment.status help: pending — submitted, no answer yet; authorized — funds reserved, not taken; captured — money actually collected; failed — declined, and the order stays unpaid; refunded — returned to the customer. Only a captured payment counts towards the order's total.

@@ -187,58 +187,45 @@ ${
 
 Do not run both ways at once: they use the same ports.
 
-### Compiled into single executables
+### Compiled into one executable
 
-\`bun build --compile\` turns a server into one executable file that carries Bun and all of its code and
-dependencies. ${pack ? "The application and the reporting platform" : "The application"} can run that way. To compile what is not compiled yet and
+\`bun build --compile\` turns servers into one executable file that carries Bun and all of their code and
+dependencies. ${count > 1 ? "All of the applications" : "The application"} can run that way. To compile what is not compiled yet and
 start it, with everything else as above:
 
 \`\`\`bash
 ./start.sh --compiled
 \`\`\`
 
-To only compile:
+To only compile, which makes \`bin/app\` (about 400 MB with every application in it):
 
 \`\`\`bash
 bun compile.ts
 \`\`\`
 
-\`bun compile.ts app\`${pack ? " and `bun compile.ts reporting` do one of them" : " does the same"}. Each executable is about 200 MB, and is started
-from the folder that holds its settings and static files:
+\`bin/app\` is every server at once, and its first word says which one to be: \`bin/app api\`, \`bin/app web\`,
+\`bin/app migrate\`${pack ? ", `bin/app reporting`" : ""}${chat ? ", `bin/app chat`" : ""}${mobile ? ", `bin/app phone`" : ""}. \`start.sh\` gives each its settings.
 
-${table(
-  ["Executable", "What it is", "How to start it by hand"],
-  [
-    ["`bin/app-api`", "The application's API", "`cd backend && ../bin/app-api`"],
-    [
-      "`bin/app-web`",
-      "The application's web front end",
-      `\`cd frontend && PORT=${frontendPort} BACKEND_URL=http://127.0.0.1:${backendPort} ../bin/app-web\``,
-    ],
-    !!pack && [
-      "`bin/reporting`",
-      "The reporting platform",
-      "`bun reporting/run-reporting.ts --compiled`, which gives it its settings",
-    ],
-  ]
-)}
-
-What to know before you ship one:
-
-- It runs on the kind of machine that compiled it: compile on Linux x64 for a Linux x64 server.
-- It is not the whole project. Copy \`backend/.env\`, \`backend/src/common/logging/log-spec.json\`,
-  \`model/\`, \`definition/\` and \`frontend/.output/public/\` beside it, in the same folders${pack ? ", and\n  `reporting/.build/dist/client/` and `reporting/.build/public/` for the reporting platform" : ""}.
-- It does not create the tables. Run \`cd backend && bun run migrate\` first, and after each new version.
-- It always runs in production mode, so set the secrets listed under
-  [Before other people use it](#before-other-people-use-it).
-
-The API alone, as the plain Bun command that \`compile.ts\` runs:
+### A zip that runs without Bun
 
 \`\`\`bash
-cd backend && bun build --compile src/main.ts --outfile=../bin/app-api \\
-  --external @nestjs/microservices --external @nestjs/platform-express \\
-  --external @nestjs/websockets/socket-module --external @fastify/view
+bun compile.ts --zip
 \`\`\`
+
+This writes \`release/\`, with a folder and a zip of it that hold the executable, the static files, the
+settings and \`start.sh\` and \`stop.sh\`. Unzip it on another machine, put that machine's database in
+\`backend/.env\` and run \`./start.sh\`: nothing is installed or built there, and neither Bun nor Node nor
+this source is needed. Its own \`README.md\` says the same.
+
+What to know before you hand one over:
+
+- It runs on the kind of machine that compiled it: compile on Linux x64 for a Linux x64 server.
+- PostgreSQL with \`pgvector\` is still needed. It is not in the zip.
+- It holds this project's \`.env\` and \`backend/.env\`, with their secrets. Keep it as private as they are.
+  To give one to anybody, make it with \`bun compile.ts --share\`: it carries none of them, and makes its own the
+  first time it is started.
+- It always runs in production mode, so set the secrets listed under
+  [Before other people use it](#before-other-people-use-it) first.
 
 ## Sign in
 

@@ -406,14 +406,14 @@ cp .env.example .env
 docker-compose up trigger-server trigger-worker -d
 
 # 3. Initialize Trigger.dev project
-npx trigger.dev@latest login
-npx trigger.dev@latest init
+bunx --bun trigger.dev@latest login
+bunx --bun trigger.dev@latest init
 
 # 4. Run new migrations
 bun run migrate
 
 # 5. Start Trigger.dev dev server
-npx trigger.dev@latest dev
+bunx --bun trigger.dev@latest dev
 
 # 6. Start web app and Mastra as usual
 bun run dev

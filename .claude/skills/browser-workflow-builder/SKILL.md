@@ -19,8 +19,8 @@ Two scripts beside this file are the worked example and run as they are:
 | `examples/drive-a-deal-to-closed-won.cjs` | Takes one opportunity through every stage by pressing its action buttons, ending Final and locked |
 
 ```bash
-BASE_URL=http://127.0.0.1:4000 SHOTS_DIR=/tmp/build node examples/build-close-out-playbook.cjs
-BASE_URL=http://127.0.0.1:4000 SHOTS_DIR=/tmp/test OPPORTUNITY_ID=<uuid> node examples/drive-a-deal-to-closed-won.cjs
+BASE_URL=http://127.0.0.1:4000 SHOTS_DIR=/tmp/build bun examples/build-close-out-playbook.cjs
+BASE_URL=http://127.0.0.1:4000 SHOTS_DIR=/tmp/test OPPORTUNITY_ID=<uuid> bun examples/drive-a-deal-to-closed-won.cjs
 ```
 
 Playwright and Chromium are preinstalled (`require('playwright')`). A generated app must

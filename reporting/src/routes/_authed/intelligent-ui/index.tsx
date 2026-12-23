@@ -13,6 +13,7 @@ function IntelligentUiPage() {
   return (
     <CopilotKit
       runtimeUrl={copilotRuntimeUrl()}
+      useSingleEndpoint
       textToSpeechUrl="/api/copilotkit/tts"
       showDevConsole={false}
     >

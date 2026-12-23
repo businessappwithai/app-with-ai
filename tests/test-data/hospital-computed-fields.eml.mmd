@@ -1769,6 +1769,7 @@ erDiagram
 %%field HOUSEKEEPING_TASK.task_type enum: HousekeepingTaskTaskType
 %%field HOUSEKEEPING_TASK.status enum: HousekeepingTaskStatus
 %%entity FACILITY help: Operational Facility record used by hospital staff from initial capture through accountable completion, preserving the evidence needed for care, administration and audit.
+%%entity FACILITY icon: Building
 %%field FACILITY.facility_code help: Operational value required to identify, classify or process this Facility consistently across hospital workflows and reports.
 %%field FACILITY.name help: Operational value required to identify, classify or process this Facility consistently across hospital workflows and reports.
 %%field FACILITY.facility_type help: Controlled business classification used consistently by forms, validations, workflows and reporting rather than free text.
@@ -1788,6 +1789,7 @@ erDiagram
 %%section entity: FACILITY; name: Processing and outcome; help: The details staff complete as work progresses, including timing, amounts, explanations and final outcome evidence.; rows: address_line_2, city | state, postal_code | country_code, time_zone | currency_code
 %%rbac role:admin|facility_manager|medical_director|hr_officer|finance_officer|auditor on FACILITY.read
 %%entity DEPARTMENT help: Operational Department record used by hospital staff from initial capture through accountable completion, preserving the evidence needed for care, administration and audit.
+%%entity DEPARTMENT icon: Layers2
 %%field DEPARTMENT.facility_id help: Selects the related Facility record needed to process this Department accurately and navigate its source context.
 %%field DEPARTMENT.parent_id help: Selects the related Department record needed to process this Department accurately and navigate its source context.
 %%field DEPARTMENT.department_code help: Operational value required to identify, classify or process this Department consistently across hospital workflows and reports.
@@ -1805,6 +1807,7 @@ erDiagram
 %%index DEPARTMENT(facility_id)
 %%rbac role:admin|facility_manager|medical_director|hr_officer|finance_officer|auditor on DEPARTMENT.read
 %%entity EMPLOYEE help: Operational Employee record used by hospital staff from initial capture through accountable completion, preserving the evidence needed for care, administration and audit.
+%%entity EMPLOYEE icon: IdCardLanyard
 %%field EMPLOYEE.employee_number help: Operational value required to identify, classify or process this Employee consistently across hospital workflows and reports.
 %%field EMPLOYEE.full_name help: Operational value required to identify, classify or process this Employee consistently across hospital workflows and reports.
 %%field EMPLOYEE.facility_id help: Selects the related Facility record needed to process this Employee accurately and navigate its source context.
@@ -1830,6 +1833,7 @@ erDiagram
 %%index EMPLOYEE(facility_id)
 %%rbac role:admin|hr_officer|roster_coordinator|department_head|auditor on EMPLOYEE.read
 %%entity EMPLOYEE_PAYROLL_PROFILE help: Operational Employee Payroll Profile record used by hospital staff from initial capture through accountable completion, preserving the evidence needed for care, administration and audit.
+%%entity EMPLOYEE_PAYROLL_PROFILE icon: HandCoins
 %%entity EMPLOYEE_PAYROLL_PROFILE parent: EMPLOYEE
 %%field EMPLOYEE_PAYROLL_PROFILE.employee_id help: Selects the related Employee record needed to process this Employee Payroll Profile accurately and navigate its source context.
 %%field EMPLOYEE_PAYROLL_PROFILE.tax_identifier help: Operational value required to identify, classify or process this Employee Payroll Profile consistently across hospital workflows and reports.
@@ -1844,6 +1848,7 @@ erDiagram
 %%index EMPLOYEE_PAYROLL_PROFILE(employee_id)
 %%rbac role:admin|hr_officer|payroll_officer|finance_officer|auditor on EMPLOYEE_PAYROLL_PROFILE.read
 %%entity DOCTOR help: Operational Doctor record used by hospital staff from initial capture through accountable completion, preserving the evidence needed for care, administration and audit.
+%%entity DOCTOR icon: Stethoscope
 %%field DOCTOR.employee_id help: Selects the related Employee record needed to process this Doctor accurately and navigate its source context.
 %%field DOCTOR.department_id help: Selects the related Department record needed to process this Doctor accurately and navigate its source context.
 %%field DOCTOR.full_name help: Operational value required to identify, classify or process this Doctor consistently across hospital workflows and reports.
@@ -1860,6 +1865,7 @@ erDiagram
 %%index DOCTOR(employee_id)
 %%rbac role:admin|medical_director|doctor|nurse|receptionist on DOCTOR.read
 %%entity USER_ACCOUNT help: Operational User Account record used by hospital staff from initial capture through accountable completion, preserving the evidence needed for care, administration and audit.
+%%entity USER_ACCOUNT icon: CircleUser
 %%field USER_ACCOUNT.employee_id help: Selects the related Employee record needed to process this User Account accurately and navigate its source context.
 %%field USER_ACCOUNT.username help: Operational value required to identify, classify or process this User Account consistently across hospital workflows and reports.
 %%field USER_ACCOUNT.primary_role help: Controlled business classification used consistently by forms, validations, workflows and reporting rather than free text.
@@ -1874,6 +1880,7 @@ erDiagram
 %%index USER_ACCOUNT(employee_id)
 %%rbac role:admin|quality_manager|auditor on USER_ACCOUNT.read
 %%entity USER_ROLE_ASSIGNMENT help: Operational User Role Assignment record used by hospital staff from initial capture through accountable completion, preserving the evidence needed for care, administration and audit.
+%%entity USER_ROLE_ASSIGNMENT icon: ShieldUser
 %%entity USER_ROLE_ASSIGNMENT parent: USER_ACCOUNT
 %%field USER_ROLE_ASSIGNMENT.user_account_id help: Selects the related User Account record needed to process this User Role Assignment accurately and navigate its source context.
 %%field USER_ROLE_ASSIGNMENT.role help: Controlled business classification used consistently by forms, validations, workflows and reporting rather than free text.
@@ -1886,6 +1893,7 @@ erDiagram
 %%index USER_ROLE_ASSIGNMENT(user_account_id)
 %%rbac role:admin|quality_manager|auditor on USER_ROLE_ASSIGNMENT.read
 %%entity SESSION_LOG help: Operational Session Log record used by hospital staff from initial capture through accountable completion, preserving the evidence needed for care, administration and audit.
+%%entity SESSION_LOG icon: History
 %%field SESSION_LOG.user_id help: Selects the related Employee record needed to process this Session Log accurately and navigate its source context.
 %%field SESSION_LOG.user_account_id help: Selects the related User Account record needed to process this Session Log accurately and navigate its source context.
 %%field SESSION_LOG.username help: Operational value required to identify, classify or process this Session Log consistently across hospital workflows and reports.
@@ -1902,6 +1910,7 @@ erDiagram
 %%index SESSION_LOG(user_id)
 %%rbac role:admin|quality_manager|auditor on SESSION_LOG.read
 %%entity AUDIT_EVENT help: Operational Audit Event record used by hospital staff from initial capture through accountable completion, preserving the evidence needed for care, administration and audit.
+%%entity AUDIT_EVENT icon: FileSearch
 %%field AUDIT_EVENT.occurred_at help: Business-effective date or time used for sequencing, deadlines, audit evidence and period reporting.
 %%field AUDIT_EVENT.facility_id help: Selects the related Facility record needed to process this Audit Event accurately and navigate its source context.
 %%field AUDIT_EVENT.employee_id help: Selects the related Employee record needed to process this Audit Event accurately and navigate its source context.
@@ -1922,6 +1931,7 @@ erDiagram
 %%index AUDIT_EVENT(facility_id)
 %%rbac role:admin|quality_manager|auditor on AUDIT_EVENT.read
 %%entity PATIENT help: Operational Patient record used by hospital staff from initial capture through accountable completion, preserving the evidence needed for care, administration and audit.
+%%entity PATIENT icon: UserRound
 %%field PATIENT.medical_record_number help: Operational value required to identify, classify or process this Patient consistently across hospital workflows and reports.
 %%field PATIENT.abha_number help: Operational value required to identify, classify or process this Patient consistently across hospital workflows and reports.
 %%field PATIENT.full_name help: Operational value required to identify, classify or process this Patient consistently across hospital workflows and reports.
@@ -1942,6 +1952,7 @@ erDiagram
 %%section entity: PATIENT; name: Processing and outcome; help: The details staff complete as work progresses, including timing, amounts, explanations and final outcome evidence.; rows: emergency_contact, emergency_contact_number | address, insurance_provider | policy_number, is_deceased | death_date, duplicate_review_status
 %%rbac role:admin|receptionist|doctor|nurse|billing_clerk|insurance_officer|medical_director on PATIENT.read
 %%entity CONSENT help: Operational Consent record used by hospital staff from initial capture through accountable completion, preserving the evidence needed for care, administration and audit.
+%%entity CONSENT icon: FileCheck2
 %%field CONSENT.consent_reference help: Operational value required to identify, classify or process this Consent consistently across hospital workflows and reports.
 %%field CONSENT.patient_id help: Selects the related Patient record needed to process this Consent accurately and navigate its source context.
 %%field CONSENT.facility_id help: Selects the related Facility record needed to process this Consent accurately and navigate its source context.
@@ -1963,6 +1974,7 @@ erDiagram
 %%index CONSENT(patient_id)
 %%rbac role:admin|receptionist|doctor|nurse|billing_clerk|insurance_officer on CONSENT.read
 %%entity APPOINTMENT help: Operational Appointment record used by hospital staff from initial capture through accountable completion, preserving the evidence needed for care, administration and audit.
+%%entity APPOINTMENT icon: CalendarCheck
 %%field APPOINTMENT.appointment_number help: Operational value required to identify, classify or process this Appointment consistently across hospital workflows and reports.
 %%field APPOINTMENT.patient_id help: Selects the related Patient record needed to process this Appointment accurately and navigate its source context.
 %%field APPOINTMENT.doctor_id help: Selects the related Doctor record needed to process this Appointment accurately and navigate its source context.
@@ -1986,6 +1998,7 @@ erDiagram
 %%index APPOINTMENT(patient_id)
 %%rbac role:admin|receptionist|doctor|nurse|billing_clerk|insurance_officer|medical_director on APPOINTMENT.read
 %%entity ENCOUNTER help: Operational Encounter record used by hospital staff from initial capture through accountable completion, preserving the evidence needed for care, administration and audit.
+%%entity ENCOUNTER icon: ClipboardList
 %%field ENCOUNTER.encounter_number help: Operational value required to identify, classify or process this Encounter consistently across hospital workflows and reports.
 %%field ENCOUNTER.patient_id help: Selects the related Patient record needed to process this Encounter accurately and navigate its source context.
 %%field ENCOUNTER.appointment_id help: Selects the related Appointment record needed to process this Encounter accurately and navigate its source context.
@@ -2006,6 +2019,7 @@ erDiagram
 %%index ENCOUNTER(patient_id)
 %%rbac role:admin|doctor|nurse|lab_technician|radiology_technician|pharmacist|quality_manager|medical_director on ENCOUNTER.read
 %%entity ADMISSION help: Operational Admission record used by hospital staff from initial capture through accountable completion, preserving the evidence needed for care, administration and audit.
+%%entity ADMISSION icon: DoorOpen
 %%field ADMISSION.admission_number help: Operational value required to identify, classify or process this Admission consistently across hospital workflows and reports.
 %%field ADMISSION.patient_id help: Selects the related Patient record needed to process this Admission accurately and navigate its source context.
 %%field ADMISSION.encounter_id help: Selects the related Encounter record needed to process this Admission accurately and navigate its source context.
@@ -2026,6 +2040,7 @@ erDiagram
 %%index ADMISSION(patient_id)
 %%rbac role:admin|doctor|nurse|ward_clerk|bed_manager|billing_clerk|medical_director on ADMISSION.read
 %%entity WARD help: Operational Ward record used by hospital staff from initial capture through accountable completion, preserving the evidence needed for care, administration and audit.
+%%entity WARD icon: Hospital
 %%field WARD.ward_code help: Operational value required to identify, classify or process this Ward consistently across hospital workflows and reports.
 %%field WARD.name help: Operational value required to identify, classify or process this Ward consistently across hospital workflows and reports.
 %%field WARD.facility_id help: Selects the related Facility record needed to process this Ward accurately and navigate its source context.
@@ -2042,6 +2057,7 @@ erDiagram
 %%index WARD(facility_id)
 %%rbac role:admin|doctor|nurse|ward_clerk|bed_manager|billing_clerk|medical_director on WARD.read
 %%entity BED help: Operational Bed record used by hospital staff from initial capture through accountable completion, preserving the evidence needed for care, administration and audit.
+%%entity BED icon: Bed
 %%field BED.bed_code help: Operational value required to identify, classify or process this Bed consistently across hospital workflows and reports.
 %%field BED.ward_id help: Selects the related Ward record needed to process this Bed accurately and navigate its source context.
 %%field BED.room_number help: Operational value required to identify, classify or process this Bed consistently across hospital workflows and reports.
@@ -2058,6 +2074,7 @@ erDiagram
 %%index BED(ward_id)
 %%rbac role:admin|doctor|nurse|ward_clerk|bed_manager|billing_clerk|medical_director on BED.read
 %%entity BED_ASSIGNMENT help: Operational Bed Assignment record used by hospital staff from initial capture through accountable completion, preserving the evidence needed for care, administration and audit.
+%%entity BED_ASSIGNMENT icon: BedDouble
 %%entity BED_ASSIGNMENT parent: BED
 %%field BED_ASSIGNMENT.assignment_reference help: Operational value required to identify, classify or process this Bed Assignment consistently across hospital workflows and reports.
 %%field BED_ASSIGNMENT.admission_id help: Selects the related Admission record needed to process this Bed Assignment accurately and navigate its source context.
@@ -2078,6 +2095,7 @@ erDiagram
 %%index BED_ASSIGNMENT(admission_id)
 %%rbac role:admin|doctor|nurse|ward_clerk|bed_manager|billing_clerk on BED_ASSIGNMENT.read
 %%entity MEDICAL_RECORD help: Operational Medical Record record used by hospital staff from initial capture through accountable completion, preserving the evidence needed for care, administration and audit.
+%%entity MEDICAL_RECORD icon: ClipboardPlus
 %%field MEDICAL_RECORD.record_number help: Operational value required to identify, classify or process this Medical Record consistently across hospital workflows and reports.
 %%field MEDICAL_RECORD.patient_id help: Selects the related Patient record needed to process this Medical Record accurately and navigate its source context.
 %%field MEDICAL_RECORD.encounter_id help: Selects the related Encounter record needed to process this Medical Record accurately and navigate its source context.
@@ -2100,6 +2118,7 @@ erDiagram
 %%index MEDICAL_RECORD(patient_id)
 %%rbac role:admin|doctor|nurse|lab_technician|radiology_technician|pharmacist|quality_manager|medical_director on MEDICAL_RECORD.read
 %%entity CLINICAL_ORDER help: Operational Clinical Order record used by hospital staff from initial capture through accountable completion, preserving the evidence needed for care, administration and audit.
+%%entity CLINICAL_ORDER icon: ClipboardCheck
 %%field CLINICAL_ORDER.order_number help: Operational value required to identify, classify or process this Clinical Order consistently across hospital workflows and reports.
 %%field CLINICAL_ORDER.patient_id help: Selects the related Patient record needed to process this Clinical Order accurately and navigate its source context.
 %%field CLINICAL_ORDER.encounter_id help: Selects the related Encounter record needed to process this Clinical Order accurately and navigate its source context.
@@ -2123,6 +2142,7 @@ erDiagram
 %%index CLINICAL_ORDER(patient_id)
 %%rbac role:admin|doctor|nurse|lab_technician|radiology_technician|pharmacist|quality_manager|medical_director on CLINICAL_ORDER.read
 %%entity DIAGNOSIS help: Operational Diagnosis record used by hospital staff from initial capture through accountable completion, preserving the evidence needed for care, administration and audit.
+%%entity DIAGNOSIS icon: ScanSearch
 %%field DIAGNOSIS.patient_id help: Selects the related Patient record needed to process this Diagnosis accurately and navigate its source context.
 %%field DIAGNOSIS.encounter_id help: Selects the related Encounter record needed to process this Diagnosis accurately and navigate its source context.
 %%field DIAGNOSIS.record_id help: Selects the related Medical Record record needed to process this Diagnosis accurately and navigate its source context.
@@ -2138,6 +2158,7 @@ erDiagram
 %%index DIAGNOSIS(patient_id)
 %%rbac role:admin|doctor|nurse|lab_technician|radiology_technician|pharmacist|quality_manager|medical_director on DIAGNOSIS.read
 %%entity PROCEDURE_RECORD help: Operational Procedure Record record used by hospital staff from initial capture through accountable completion, preserving the evidence needed for care, administration and audit.
+%%entity PROCEDURE_RECORD icon: ListChecks
 %%field PROCEDURE_RECORD.procedure_number help: Operational value required to identify, classify or process this Procedure Record consistently across hospital workflows and reports.
 %%field PROCEDURE_RECORD.patient_id help: Selects the related Patient record needed to process this Procedure Record accurately and navigate its source context.
 %%field PROCEDURE_RECORD.encounter_id help: Selects the related Encounter record needed to process this Procedure Record accurately and navigate its source context.
@@ -2155,6 +2176,7 @@ erDiagram
 %%index PROCEDURE_RECORD(patient_id)
 %%rbac role:admin|doctor|nurse|lab_technician|radiology_technician|pharmacist|quality_manager|medical_director on PROCEDURE_RECORD.read
 %%entity DIAGNOSTIC_RESULT help: Operational Diagnostic Result record used by hospital staff from initial capture through accountable completion, preserving the evidence needed for care, administration and audit.
+%%entity DIAGNOSTIC_RESULT icon: ChartColumnIncreasing
 %%field DIAGNOSTIC_RESULT.result_number help: Operational value required to identify, classify or process this Diagnostic Result consistently across hospital workflows and reports.
 %%field DIAGNOSTIC_RESULT.clinical_order_id help: Selects the related Clinical Order record needed to process this Diagnostic Result accurately and navigate its source context.
 %%field DIAGNOSTIC_RESULT.patient_id help: Selects the related Patient record needed to process this Diagnostic Result accurately and navigate its source context.
@@ -2171,6 +2193,7 @@ erDiagram
 %%index DIAGNOSTIC_RESULT(clinical_order_id)
 %%rbac role:admin|doctor|nurse|lab_technician|radiology_technician|pharmacist|quality_manager|medical_director on DIAGNOSTIC_RESULT.read
 %%entity NURSING_OBSERVATION help: Operational Nursing Observation record used by hospital staff from initial capture through accountable completion, preserving the evidence needed for care, administration and audit.
+%%entity NURSING_OBSERVATION icon: Eye
 %%field NURSING_OBSERVATION.patient_id help: Selects the related Patient record needed to process this Nursing Observation accurately and navigate its source context.
 %%field NURSING_OBSERVATION.encounter_id help: Selects the related Encounter record needed to process this Nursing Observation accurately and navigate its source context.
 %%field NURSING_OBSERVATION.admission_id help: Selects the related Admission record needed to process this Nursing Observation accurately and navigate its source context.
@@ -2185,6 +2208,7 @@ erDiagram
 %%index NURSING_OBSERVATION(patient_id)
 %%rbac role:admin|doctor|nurse|lab_technician|radiology_technician|pharmacist|quality_manager on NURSING_OBSERVATION.read
 %%entity DISCHARGE_SUMMARY help: Operational Discharge Summary record used by hospital staff from initial capture through accountable completion, preserving the evidence needed for care, administration and audit.
+%%entity DISCHARGE_SUMMARY icon: LogOut
 %%field DISCHARGE_SUMMARY.summary_number help: Operational value required to identify, classify or process this Discharge Summary consistently across hospital workflows and reports.
 %%field DISCHARGE_SUMMARY.admission_id help: Selects the related Admission record needed to process this Discharge Summary accurately and navigate its source context.
 %%field DISCHARGE_SUMMARY.patient_id help: Selects the related Patient record needed to process this Discharge Summary accurately and navigate its source context.
@@ -2200,6 +2224,7 @@ erDiagram
 %%index DISCHARGE_SUMMARY(admission_id)
 %%rbac role:admin|doctor|nurse|lab_technician|radiology_technician|pharmacist|quality_manager|medical_director on DISCHARGE_SUMMARY.read
 %%entity MEDICATION help: Operational Medication record used by hospital staff from initial capture through accountable completion, preserving the evidence needed for care, administration and audit.
+%%entity MEDICATION icon: Pill
 %%field MEDICATION.medication_code help: Operational value required to identify, classify or process this Medication consistently across hospital workflows and reports.
 %%field MEDICATION.name help: Operational value required to identify, classify or process this Medication consistently across hospital workflows and reports.
 %%field MEDICATION.generic_name help: Operational value required to identify, classify or process this Medication consistently across hospital workflows and reports.
@@ -2210,6 +2235,7 @@ erDiagram
 %%section entity: MEDICATION; name: Processing and outcome; help: The details staff complete as work progresses, including timing, amounts, explanations and final outcome evidence.; rows: strength, schedule_class
 %%rbac role:admin|doctor|nurse|pharmacist|billing_clerk|medical_director on MEDICATION.read
 %%entity PRESCRIPTION help: Operational Prescription record used by hospital staff from initial capture through accountable completion, preserving the evidence needed for care, administration and audit.
+%%entity PRESCRIPTION icon: ClipboardPen
 %%field PRESCRIPTION.prescription_number help: Operational value required to identify, classify or process this Prescription consistently across hospital workflows and reports.
 %%field PRESCRIPTION.record_id help: Selects the related Medical Record record needed to process this Prescription accurately and navigate its source context.
 %%field PRESCRIPTION.patient_id help: Selects the related Patient record needed to process this Prescription accurately and navigate its source context.
@@ -2228,6 +2254,7 @@ erDiagram
 %%index PRESCRIPTION(record_id)
 %%rbac role:admin|doctor|nurse|pharmacist|billing_clerk|medical_director on PRESCRIPTION.read
 %%entity PRESCRIPTION_ITEM help: Operational Prescription Item record used by hospital staff from initial capture through accountable completion, preserving the evidence needed for care, administration and audit.
+%%entity PRESCRIPTION_ITEM icon: ListOrdered
 %%entity PRESCRIPTION_ITEM parent: PRESCRIPTION
 %%field PRESCRIPTION_ITEM.prescription_id help: Selects the related Prescription record needed to process this Prescription Item accurately and navigate its source context.
 %%field PRESCRIPTION_ITEM.medication_id help: Selects the related Medication record needed to process this Prescription Item accurately and navigate its source context.
@@ -2242,6 +2269,7 @@ erDiagram
 %%index PRESCRIPTION_ITEM(prescription_id)
 %%rbac role:admin|doctor|nurse|pharmacist|billing_clerk on PRESCRIPTION_ITEM.read
 %%entity DISPENSE help: Operational Dispense record used by hospital staff from initial capture through accountable completion, preserving the evidence needed for care, administration and audit.
+%%entity DISPENSE icon: PillBottle
 %%field DISPENSE.dispense_number help: Operational value required to identify, classify or process this Dispense consistently across hospital workflows and reports.
 %%field DISPENSE.prescription_id help: Selects the related Prescription record needed to process this Dispense accurately and navigate its source context.
 %%field DISPENSE.patient_id help: Selects the related Patient record needed to process this Dispense accurately and navigate its source context.
@@ -2255,6 +2283,7 @@ erDiagram
 %%index DISPENSE(prescription_id)
 %%rbac role:admin|doctor|nurse|pharmacist|billing_clerk on DISPENSE.read
 %%entity DISPENSE_ITEM help: Operational Dispense Item record used by hospital staff from initial capture through accountable completion, preserving the evidence needed for care, administration and audit.
+%%entity DISPENSE_ITEM icon: Rows3
 %%entity DISPENSE_ITEM parent: DISPENSE
 %%field DISPENSE_ITEM.dispense_id help: Selects the related Dispense record needed to process this Dispense Item accurately and navigate its source context.
 %%field DISPENSE_ITEM.prescription_item_id help: Selects the related Prescription Item record needed to process this Dispense Item accurately and navigate its source context.
@@ -2267,6 +2296,7 @@ erDiagram
 %%index DISPENSE_ITEM(dispense_id)
 %%rbac role:admin|doctor|nurse|pharmacist|billing_clerk on DISPENSE_ITEM.read
 %%entity MEDICATION_ADMINISTRATION help: Operational Medication Administration record used by hospital staff from initial capture through accountable completion, preserving the evidence needed for care, administration and audit.
+%%entity MEDICATION_ADMINISTRATION icon: Syringe
 %%field MEDICATION_ADMINISTRATION.patient_id help: Selects the related Patient record needed to process this Medication Administration accurately and navigate its source context.
 %%field MEDICATION_ADMINISTRATION.admission_id help: Selects the related Admission record needed to process this Medication Administration accurately and navigate its source context.
 %%field MEDICATION_ADMINISTRATION.prescription_item_id help: Selects the related Prescription Item record needed to process this Medication Administration accurately and navigate its source context.
@@ -2281,6 +2311,7 @@ erDiagram
 %%index MEDICATION_ADMINISTRATION(patient_id)
 %%rbac role:admin|doctor|nurse|pharmacist|billing_clerk on MEDICATION_ADMINISTRATION.read
 %%entity ITEM help: Operational Item record used by hospital staff from initial capture through accountable completion, preserving the evidence needed for care, administration and audit.
+%%entity ITEM icon: Package
 %%field ITEM.item_code help: Operational value required to identify, classify or process this Item consistently across hospital workflows and reports.
 %%field ITEM.name help: Operational value required to identify, classify or process this Item consistently across hospital workflows and reports.
 %%field ITEM.item_type help: Controlled business classification used consistently by forms, validations, workflows and reporting rather than free text.
@@ -2292,6 +2323,7 @@ erDiagram
 %%section entity: ITEM; name: Processing and outcome; help: The details staff complete as work progresses, including timing, amounts, explanations and final outcome evidence.; rows: reorder_level, lot_controlled | expiry_controlled
 %%rbac role:admin|pharmacist|stores_officer|procurement_officer|auditor on ITEM.read
 %%entity STORE help: Operational Store record used by hospital staff from initial capture through accountable completion, preserving the evidence needed for care, administration and audit.
+%%entity STORE icon: Store
 %%field STORE.store_code help: Operational value required to identify, classify or process this Store consistently across hospital workflows and reports.
 %%field STORE.name help: Operational value required to identify, classify or process this Store consistently across hospital workflows and reports.
 %%field STORE.facility_id help: Selects the related Facility record needed to process this Store accurately and navigate its source context.
@@ -2302,6 +2334,7 @@ erDiagram
 %%index STORE(facility_id)
 %%rbac role:admin|pharmacist|stores_officer|procurement_officer|auditor on STORE.read
 %%entity STOCK_LOT help: Operational Stock Lot record used by hospital staff from initial capture through accountable completion, preserving the evidence needed for care, administration and audit.
+%%entity STOCK_LOT icon: Boxes
 %%field STOCK_LOT.item_id help: Selects the related Item record needed to process this Stock Lot accurately and navigate its source context.
 %%field STOCK_LOT.store_id help: Selects the related Store record needed to process this Stock Lot accurately and navigate its source context.
 %%field STOCK_LOT.lot_number help: Operational value required to identify, classify or process this Stock Lot consistently across hospital workflows and reports.
@@ -2314,6 +2347,7 @@ erDiagram
 %%index STOCK_LOT(item_id)
 %%rbac role:admin|pharmacist|stores_officer|procurement_officer|auditor on STOCK_LOT.read
 %%entity STOCK_MOVEMENT help: Operational Stock Movement record used by hospital staff from initial capture through accountable completion, preserving the evidence needed for care, administration and audit.
+%%entity STOCK_MOVEMENT icon: ArrowLeftRight
 %%field STOCK_MOVEMENT.movement_number help: Operational value required to identify, classify or process this Stock Movement consistently across hospital workflows and reports.
 %%field STOCK_MOVEMENT.stock_lot_id help: Selects the related Stock Lot record needed to process this Stock Movement accurately and navigate its source context.
 %%field STOCK_MOVEMENT.store_id help: Selects the related Store record needed to process this Stock Movement accurately and navigate its source context.
@@ -2327,6 +2361,7 @@ erDiagram
 %%index STOCK_MOVEMENT(stock_lot_id)
 %%rbac role:admin|pharmacist|stores_officer|procurement_officer|auditor on STOCK_MOVEMENT.read
 %%entity SUPPLIER help: Operational Supplier record used by hospital staff from initial capture through accountable completion, preserving the evidence needed for care, administration and audit.
+%%entity SUPPLIER icon: Truck
 %%field SUPPLIER.supplier_code help: Operational value required to identify, classify or process this Supplier consistently across hospital workflows and reports.
 %%field SUPPLIER.name help: Operational value required to identify, classify or process this Supplier consistently across hospital workflows and reports.
 %%field SUPPLIER.tax_identifier help: Operational value required to identify, classify or process this Supplier consistently across hospital workflows and reports.
@@ -2339,6 +2374,7 @@ erDiagram
 %%index SUPPLIER(status)
 %%rbac role:admin|procurement_officer|stores_officer|finance_officer|auditor on SUPPLIER.read
 %%entity PURCHASE_REQUISITION help: Operational Purchase Requisition record used by hospital staff from initial capture through accountable completion, preserving the evidence needed for care, administration and audit.
+%%entity PURCHASE_REQUISITION icon: Ticket
 %%field PURCHASE_REQUISITION.requisition_number help: Operational value required to identify, classify or process this Purchase Requisition consistently across hospital workflows and reports.
 %%field PURCHASE_REQUISITION.facility_id help: Selects the related Facility record needed to process this Purchase Requisition accurately and navigate its source context.
 %%field PURCHASE_REQUISITION.department_id help: Selects the related Department record needed to process this Purchase Requisition accurately and navigate its source context.
@@ -2351,6 +2387,7 @@ erDiagram
 %%index PURCHASE_REQUISITION(facility_id)
 %%rbac role:admin|procurement_officer|stores_officer|finance_officer|auditor on PURCHASE_REQUISITION.read
 %%entity PURCHASE_REQUISITION_LINE help: Operational Purchase Requisition Line record used by hospital staff from initial capture through accountable completion, preserving the evidence needed for care, administration and audit.
+%%entity PURCHASE_REQUISITION_LINE icon: Inbox
 %%entity PURCHASE_REQUISITION_LINE parent: PURCHASE_REQUISITION
 %%field PURCHASE_REQUISITION_LINE.purchase_requisition_id help: Selects the related Purchase Requisition record needed to process this Purchase Requisition Line accurately and navigate its source context.
 %%field PURCHASE_REQUISITION_LINE.item_id help: Selects the related Item record needed to process this Purchase Requisition Line accurately and navigate its source context.
@@ -2362,6 +2399,7 @@ erDiagram
 %%index PURCHASE_REQUISITION_LINE(purchase_requisition_id)
 %%rbac role:admin|procurement_officer|stores_officer|finance_officer|auditor on PURCHASE_REQUISITION_LINE.read
 %%entity PURCHASE_ORDER help: Operational Purchase Order record used by hospital staff from initial capture through accountable completion, preserving the evidence needed for care, administration and audit.
+%%entity PURCHASE_ORDER icon: ShoppingCart
 %%field PURCHASE_ORDER.purchase_order_number help: Operational value required to identify, classify or process this Purchase Order consistently across hospital workflows and reports.
 %%field PURCHASE_ORDER.supplier_id help: Selects the related Supplier record needed to process this Purchase Order accurately and navigate its source context.
 %%field PURCHASE_ORDER.facility_id help: Selects the related Facility record needed to process this Purchase Order accurately and navigate its source context.
@@ -2375,6 +2413,7 @@ erDiagram
 %%index PURCHASE_ORDER(supplier_id)
 %%rbac role:admin|procurement_officer|stores_officer|finance_officer|auditor on PURCHASE_ORDER.read
 %%entity PURCHASE_ORDER_LINE help: Operational Purchase Order Line record used by hospital staff from initial capture through accountable completion, preserving the evidence needed for care, administration and audit.
+%%entity PURCHASE_ORDER_LINE icon: ListPlus
 %%entity PURCHASE_ORDER_LINE parent: PURCHASE_ORDER
 %%field PURCHASE_ORDER_LINE.purchase_order_id help: Selects the related Purchase Order record needed to process this Purchase Order Line accurately and navigate its source context.
 %%field PURCHASE_ORDER_LINE.item_id help: Selects the related Item record needed to process this Purchase Order Line accurately and navigate its source context.
@@ -2387,6 +2426,7 @@ erDiagram
 %%index PURCHASE_ORDER_LINE(purchase_order_id)
 %%rbac role:admin|procurement_officer|stores_officer|finance_officer|auditor on PURCHASE_ORDER_LINE.read
 %%entity GOODS_RECEIPT help: Operational Goods Receipt record used by hospital staff from initial capture through accountable completion, preserving the evidence needed for care, administration and audit.
+%%entity GOODS_RECEIPT icon: PackageCheck
 %%field GOODS_RECEIPT.receipt_number help: Operational value required to identify, classify or process this Goods Receipt consistently across hospital workflows and reports.
 %%field GOODS_RECEIPT.purchase_order_id help: Selects the related Purchase Order record needed to process this Goods Receipt accurately and navigate its source context.
 %%field GOODS_RECEIPT.store_id help: Selects the related Store record needed to process this Goods Receipt accurately and navigate its source context.
@@ -2399,6 +2439,7 @@ erDiagram
 %%index GOODS_RECEIPT(purchase_order_id)
 %%rbac role:admin|procurement_officer|stores_officer|finance_officer|auditor on GOODS_RECEIPT.read
 %%entity GOODS_RECEIPT_LINE help: Operational Goods Receipt Line record used by hospital staff from initial capture through accountable completion, preserving the evidence needed for care, administration and audit.
+%%entity GOODS_RECEIPT_LINE icon: PackageOpen
 %%entity GOODS_RECEIPT_LINE parent: GOODS_RECEIPT
 %%field GOODS_RECEIPT_LINE.goods_receipt_id help: Selects the related Goods Receipt record needed to process this Goods Receipt Line accurately and navigate its source context.
 %%field GOODS_RECEIPT_LINE.purchase_order_line_id help: Selects the related Purchase Order Line record needed to process this Goods Receipt Line accurately and navigate its source context.
@@ -2413,6 +2454,7 @@ erDiagram
 %%index GOODS_RECEIPT_LINE(goods_receipt_id)
 %%rbac role:admin|procurement_officer|stores_officer|finance_officer|auditor on GOODS_RECEIPT_LINE.read
 %%entity SUPPLIER_INVOICE help: Operational Supplier Invoice record used by hospital staff from initial capture through accountable completion, preserving the evidence needed for care, administration and audit.
+%%entity SUPPLIER_INVOICE icon: FileInput
 %%entity SUPPLIER_INVOICE parent: SUPPLIER
 %%field SUPPLIER_INVOICE.invoice_number help: Operational value required to identify, classify or process this Supplier Invoice consistently across hospital workflows and reports.
 %%field SUPPLIER_INVOICE.supplier_id help: Selects the related Supplier record needed to process this Supplier Invoice accurately and navigate its source context.
@@ -2426,6 +2468,7 @@ erDiagram
 %%index SUPPLIER_INVOICE(supplier_id)
 %%rbac role:admin|procurement_officer|stores_officer|finance_officer|auditor on SUPPLIER_INVOICE.read
 %%entity SUPPLIER_INVOICE_LINE help: Operational Supplier Invoice Line record used by hospital staff from initial capture through accountable completion, preserving the evidence needed for care, administration and audit.
+%%entity SUPPLIER_INVOICE_LINE icon: ReceiptText
 %%entity SUPPLIER_INVOICE_LINE parent: SUPPLIER_INVOICE
 %%field SUPPLIER_INVOICE_LINE.supplier_invoice_id help: Selects the related Supplier Invoice record needed to process this Supplier Invoice Line accurately and navigate its source context.
 %%field SUPPLIER_INVOICE_LINE.purchase_order_line_id help: Selects the related Purchase Order Line record needed to process this Supplier Invoice Line accurately and navigate its source context.
@@ -2440,6 +2483,7 @@ erDiagram
 %%index SUPPLIER_INVOICE_LINE(supplier_invoice_id)
 %%rbac role:admin|procurement_officer|stores_officer|finance_officer|auditor on SUPPLIER_INVOICE_LINE.read
 %%entity STOCK_ADJUSTMENT help: Operational Stock Adjustment record used by hospital staff from initial capture through accountable completion, preserving the evidence needed for care, administration and audit.
+%%entity STOCK_ADJUSTMENT icon: SlidersHorizontal
 %%field STOCK_ADJUSTMENT.adjustment_number help: Operational value required to identify, classify or process this Stock Adjustment consistently across hospital workflows and reports.
 %%field STOCK_ADJUSTMENT.stock_lot_id help: Selects the related Stock Lot record needed to process this Stock Adjustment accurately and navigate its source context.
 %%field STOCK_ADJUSTMENT.store_id help: Selects the related Store record needed to process this Stock Adjustment accurately and navigate its source context.
@@ -2453,6 +2497,7 @@ erDiagram
 %%index STOCK_ADJUSTMENT(stock_lot_id)
 %%rbac role:admin|pharmacist|stores_officer|procurement_officer|auditor on STOCK_ADJUSTMENT.read
 %%entity SERVICE_CATALOG help: Operational Service Catalog record used by hospital staff from initial capture through accountable completion, preserving the evidence needed for care, administration and audit.
+%%entity SERVICE_CATALOG icon: BookOpen
 %%field SERVICE_CATALOG.service_code help: Operational value required to identify, classify or process this Service Catalog consistently across hospital workflows and reports.
 %%field SERVICE_CATALOG.name help: Operational value required to identify, classify or process this Service Catalog consistently across hospital workflows and reports.
 %%field SERVICE_CATALOG.department_id help: Selects the related Department record needed to process this Service Catalog accurately and navigate its source context.
@@ -2464,6 +2509,7 @@ erDiagram
 %%index SERVICE_CATALOG(department_id)
 %%rbac role:admin|billing_clerk|cashier|finance_officer|insurance_officer|auditor on SERVICE_CATALOG.read
 %%entity INVOICE help: Operational Invoice record used by hospital staff from initial capture through accountable completion, preserving the evidence needed for care, administration and audit.
+%%entity INVOICE icon: FileText
 %%field INVOICE.invoice_number help: Operational value required to identify, classify or process this Invoice consistently across hospital workflows and reports.
 %%field INVOICE.patient_id help: Selects the related Patient record needed to process this Invoice accurately and navigate its source context.
 %%field INVOICE.record_id help: Selects the related Medical Record record needed to process this Invoice accurately and navigate its source context.
@@ -2482,6 +2528,7 @@ erDiagram
 %%index INVOICE(patient_id)
 %%rbac role:admin|billing_clerk|cashier|finance_officer|insurance_officer|auditor on INVOICE.read
 %%entity INVOICE_LINE help: Operational Invoice Line record used by hospital staff from initial capture through accountable completion, preserving the evidence needed for care, administration and audit.
+%%entity INVOICE_LINE icon: List
 %%entity INVOICE_LINE parent: INVOICE
 
 %% ---- QA: computed fields (rollup and calculated) -----------------------------
@@ -2531,6 +2578,7 @@ erDiagram
 %%index INVOICE_LINE(invoice_id)
 %%rbac role:admin|billing_clerk|cashier|finance_officer|insurance_officer|auditor on INVOICE_LINE.read
 %%entity PAYMENT help: Operational Payment record used by hospital staff from initial capture through accountable completion, preserving the evidence needed for care, administration and audit.
+%%entity PAYMENT icon: Wallet
 %%field PAYMENT.payment_number help: Operational value required to identify, classify or process this Payment consistently across hospital workflows and reports.
 %%field PAYMENT.invoice_id help: Selects the related Invoice record needed to process this Payment accurately and navigate its source context.
 %%field PAYMENT.patient_id help: Selects the related Patient record needed to process this Payment accurately and navigate its source context.
@@ -2545,6 +2593,7 @@ erDiagram
 %%index PAYMENT(invoice_id)
 %%rbac role:admin|billing_clerk|cashier|finance_officer|insurance_officer|auditor on PAYMENT.read
 %%entity REFUND help: Operational Refund record used by hospital staff from initial capture through accountable completion, preserving the evidence needed for care, administration and audit.
+%%entity REFUND icon: Undo2
 %%field REFUND.refund_number help: Operational value required to identify, classify or process this Refund consistently across hospital workflows and reports.
 %%field REFUND.payment_id help: Selects the related Payment record needed to process this Refund accurately and navigate its source context.
 %%field REFUND.invoice_id help: Selects the related Invoice record needed to process this Refund accurately and navigate its source context.
@@ -2558,6 +2607,7 @@ erDiagram
 %%index REFUND(payment_id)
 %%rbac role:admin|billing_clerk|cashier|finance_officer|insurance_officer|auditor on REFUND.read
 %%entity PAYER help: Operational Payer record used by hospital staff from initial capture through accountable completion, preserving the evidence needed for care, administration and audit.
+%%entity PAYER icon: Building2
 %%field PAYER.payer_code help: Operational value required to identify, classify or process this Payer consistently across hospital workflows and reports.
 %%field PAYER.name help: Operational value required to identify, classify or process this Payer consistently across hospital workflows and reports.
 %%field PAYER.payer_type help: Controlled business classification used consistently by forms, validations, workflows and reporting rather than free text.
@@ -2568,6 +2618,7 @@ erDiagram
 %%section entity: PAYER; name: Processing and outcome; help: The details staff complete as work progresses, including timing, amounts, explanations and final outcome evidence.; rows: email, address
 %%rbac role:admin|insurance_officer|billing_clerk|finance_officer|auditor on PAYER.read
 %%entity COVERAGE help: Operational Coverage record used by hospital staff from initial capture through accountable completion, preserving the evidence needed for care, administration and audit.
+%%entity COVERAGE icon: Umbrella
 %%field COVERAGE.patient_id help: Selects the related Patient record needed to process this Coverage accurately and navigate its source context.
 %%field COVERAGE.payer_id help: Selects the related Payer record needed to process this Coverage accurately and navigate its source context.
 %%field COVERAGE.policy_number help: Operational value required to identify, classify or process this Coverage consistently across hospital workflows and reports.
@@ -2581,6 +2632,7 @@ erDiagram
 %%index COVERAGE(patient_id)
 %%rbac role:admin|insurance_officer|billing_clerk|finance_officer|auditor on COVERAGE.read
 %%entity PREAUTHORIZATION help: Operational Preauthorization record used by hospital staff from initial capture through accountable completion, preserving the evidence needed for care, administration and audit.
+%%entity PREAUTHORIZATION icon: Stamp
 %%field PREAUTHORIZATION.authorization_number help: Operational value required to identify, classify or process this Preauthorization consistently across hospital workflows and reports.
 %%field PREAUTHORIZATION.coverage_id help: Selects the related Coverage record needed to process this Preauthorization accurately and navigate its source context.
 %%field PREAUTHORIZATION.patient_id help: Selects the related Patient record needed to process this Preauthorization accurately and navigate its source context.
@@ -2595,6 +2647,7 @@ erDiagram
 %%index PREAUTHORIZATION(coverage_id)
 %%rbac role:admin|insurance_officer|billing_clerk|finance_officer|auditor on PREAUTHORIZATION.read
 %%entity CLAIM help: Operational Claim record used by hospital staff from initial capture through accountable completion, preserving the evidence needed for care, administration and audit.
+%%entity CLAIM icon: FileWarning
 %%field CLAIM.claim_number help: Operational value required to identify, classify or process this Claim consistently across hospital workflows and reports.
 %%field CLAIM.payer_id help: Selects the related Payer record needed to process this Claim accurately and navigate its source context.
 %%field CLAIM.coverage_id help: Selects the related Coverage record needed to process this Claim accurately and navigate its source context.
@@ -2609,6 +2662,7 @@ erDiagram
 %%index CLAIM(payer_id)
 %%rbac role:admin|insurance_officer|billing_clerk|finance_officer|auditor on CLAIM.read
 %%entity CLAIM_LINE help: Operational Claim Line record used by hospital staff from initial capture through accountable completion, preserving the evidence needed for care, administration and audit.
+%%entity CLAIM_LINE icon: ShieldQuestionMark
 %%entity CLAIM_LINE parent: CLAIM
 %%field CLAIM_LINE.claim_id help: Selects the related Claim record needed to process this Claim Line accurately and navigate its source context.
 %%field CLAIM_LINE.invoice_line_id help: Selects the related Invoice Line record needed to process this Claim Line accurately and navigate its source context.
@@ -2621,6 +2675,7 @@ erDiagram
 %%index CLAIM_LINE(claim_id)
 %%rbac role:admin|insurance_officer|billing_clerk|finance_officer|auditor on CLAIM_LINE.read
 %%entity CLAIM_DECISION help: Operational Claim Decision record used by hospital staff from initial capture through accountable completion, preserving the evidence needed for care, administration and audit.
+%%entity CLAIM_DECISION icon: Gavel
 %%entity CLAIM_DECISION parent: CLAIM
 %%field CLAIM_DECISION.claim_id help: Selects the related Claim record needed to process this Claim Decision accurately and navigate its source context.
 %%field CLAIM_DECISION.decision_type help: Controlled business classification used consistently by forms, validations, workflows and reporting rather than free text.
@@ -2633,6 +2688,7 @@ erDiagram
 %%index CLAIM_DECISION(claim_id)
 %%rbac role:admin|insurance_officer|billing_clerk|finance_officer|auditor on CLAIM_DECISION.read
 %%entity EMPLOYEE_CREDENTIAL help: Operational Employee Credential record used by hospital staff from initial capture through accountable completion, preserving the evidence needed for care, administration and audit.
+%%entity EMPLOYEE_CREDENTIAL icon: BadgeCheck
 %%entity EMPLOYEE_CREDENTIAL parent: EMPLOYEE
 %%field EMPLOYEE_CREDENTIAL.employee_id help: Selects the related Employee record needed to process this Employee Credential accurately and navigate its source context.
 %%field EMPLOYEE_CREDENTIAL.credential_type help: Controlled business classification used consistently by forms, validations, workflows and reporting rather than free text.
@@ -2647,6 +2703,7 @@ erDiagram
 %%index EMPLOYEE_CREDENTIAL(employee_id)
 %%rbac role:admin|hr_officer|roster_coordinator|department_head|auditor on EMPLOYEE_CREDENTIAL.read
 %%entity SHIFT_TEMPLATE help: Operational Shift Template record used by hospital staff from initial capture through accountable completion, preserving the evidence needed for care, administration and audit.
+%%entity SHIFT_TEMPLATE icon: CalendarClock
 %%field SHIFT_TEMPLATE.shift_code help: Operational value required to identify, classify or process this Shift Template consistently across hospital workflows and reports.
 %%field SHIFT_TEMPLATE.name help: Operational value required to identify, classify or process this Shift Template consistently across hospital workflows and reports.
 %%field SHIFT_TEMPLATE.facility_id help: Selects the related Facility record needed to process this Shift Template accurately and navigate its source context.
@@ -2659,6 +2716,7 @@ erDiagram
 %%index SHIFT_TEMPLATE(facility_id)
 %%rbac role:admin|hr_officer|roster_coordinator|department_head|auditor on SHIFT_TEMPLATE.read
 %%entity ROSTER_ASSIGNMENT help: Operational Roster Assignment record used by hospital staff from initial capture through accountable completion, preserving the evidence needed for care, administration and audit.
+%%entity ROSTER_ASSIGNMENT icon: CalendarDays
 %%field ROSTER_ASSIGNMENT.employee_id help: Selects the related Employee record needed to process this Roster Assignment accurately and navigate its source context.
 %%field ROSTER_ASSIGNMENT.shift_template_id help: Selects the related Shift Template record needed to process this Roster Assignment accurately and navigate its source context.
 %%field ROSTER_ASSIGNMENT.facility_id help: Selects the related Facility record needed to process this Roster Assignment accurately and navigate its source context.
@@ -2672,6 +2730,7 @@ erDiagram
 %%index ROSTER_ASSIGNMENT(employee_id)
 %%rbac role:admin|hr_officer|roster_coordinator|department_head|auditor on ROSTER_ASSIGNMENT.read
 %%entity ATTENDANCE help: Operational Attendance record used by hospital staff from initial capture through accountable completion, preserving the evidence needed for care, administration and audit.
+%%entity ATTENDANCE icon: UserCheck
 %%field ATTENDANCE.employee_id help: Selects the related Employee record needed to process this Attendance accurately and navigate its source context.
 %%field ATTENDANCE.roster_assignment_id help: Selects the related Roster Assignment record needed to process this Attendance accurately and navigate its source context.
 %%field ATTENDANCE.attendance_date help: Business-effective date or time used for sequencing, deadlines, audit evidence and period reporting.
@@ -2685,6 +2744,7 @@ erDiagram
 %%index ATTENDANCE(employee_id)
 %%rbac role:admin|hr_officer|roster_coordinator|department_head|auditor on ATTENDANCE.read
 %%entity LEAVE_REQUEST help: Operational Leave Request record used by hospital staff from initial capture through accountable completion, preserving the evidence needed for care, administration and audit.
+%%entity LEAVE_REQUEST icon: TreePalm
 %%field LEAVE_REQUEST.employee_id help: Selects the related Employee record needed to process this Leave Request accurately and navigate its source context.
 %%field LEAVE_REQUEST.leave_type help: Controlled business classification used consistently by forms, validations, workflows and reporting rather than free text.
 %%field LEAVE_REQUEST.status help: Current lifecycle position; only transitions drawn for Leave Request are permitted, and terminal values preserve completed history.
@@ -2697,6 +2757,7 @@ erDiagram
 %%index LEAVE_REQUEST(employee_id)
 %%rbac role:admin|hr_officer|roster_coordinator|department_head|auditor on LEAVE_REQUEST.read
 %%entity PAYROLL_PERIOD help: Operational Payroll Period record used by hospital staff from initial capture through accountable completion, preserving the evidence needed for care, administration and audit.
+%%entity PAYROLL_PERIOD icon: CalendarHeart
 %%field PAYROLL_PERIOD.period_code help: Operational value required to identify, classify or process this Payroll Period consistently across hospital workflows and reports.
 %%field PAYROLL_PERIOD.starts_on help: Business-effective date or time used for sequencing, deadlines, audit evidence and period reporting.
 %%field PAYROLL_PERIOD.ends_on help: Business-effective date or time used for sequencing, deadlines, audit evidence and period reporting.
@@ -2707,6 +2768,7 @@ erDiagram
 %%index PAYROLL_PERIOD(status)
 %%rbac role:admin|hr_officer|payroll_officer|finance_officer|auditor on PAYROLL_PERIOD.read
 %%entity PAYSLIP help: Operational Payslip record used by hospital staff from initial capture through accountable completion, preserving the evidence needed for care, administration and audit.
+%%entity PAYSLIP icon: Banknote
 %%field PAYSLIP.payslip_number help: Operational value required to identify, classify or process this Payslip consistently across hospital workflows and reports.
 %%field PAYSLIP.employee_id help: Selects the related Employee record needed to process this Payslip accurately and navigate its source context.
 %%field PAYSLIP.payroll_period_id help: Selects the related Payroll Period record needed to process this Payslip accurately and navigate its source context.
@@ -2720,6 +2782,7 @@ erDiagram
 %%index PAYSLIP(employee_id)
 %%rbac role:admin|hr_officer|payroll_officer|finance_officer|auditor on PAYSLIP.read
 %%entity PAYSLIP_LINE help: Operational Payslip Line record used by hospital staff from initial capture through accountable completion, preserving the evidence needed for care, administration and audit.
+%%entity PAYSLIP_LINE icon: Receipt
 %%entity PAYSLIP_LINE parent: PAYSLIP
 %%field PAYSLIP_LINE.payslip_id help: Selects the related Payslip record needed to process this Payslip Line accurately and navigate its source context.
 %%field PAYSLIP_LINE.salary_component_id help: Selects the related Salary Component record needed to process this Payslip Line accurately and navigate its source context.
@@ -2731,6 +2794,7 @@ erDiagram
 %%index PAYSLIP_LINE(payslip_id)
 %%rbac role:admin|hr_officer|payroll_officer|finance_officer|auditor on PAYSLIP_LINE.read
 %%entity SALARY_STRUCTURE help: Operational Salary Structure record used by hospital staff from initial capture through accountable completion, preserving the evidence needed for care, administration and audit.
+%%entity SALARY_STRUCTURE icon: Blocks
 %%field SALARY_STRUCTURE.structure_code help: Operational value required to identify, classify or process this Salary Structure consistently across hospital workflows and reports.
 %%field SALARY_STRUCTURE.name help: Operational value required to identify, classify or process this Salary Structure consistently across hospital workflows and reports.
 %%field SALARY_STRUCTURE.facility_id help: Selects the related Facility record needed to process this Salary Structure accurately and navigate its source context.
@@ -2742,6 +2806,7 @@ erDiagram
 %%index SALARY_STRUCTURE(facility_id)
 %%rbac role:admin|hr_officer|payroll_officer|finance_officer|auditor on SALARY_STRUCTURE.read
 %%entity SALARY_COMPONENT help: Operational Salary Component record used by hospital staff from initial capture through accountable completion, preserving the evidence needed for care, administration and audit.
+%%entity SALARY_COMPONENT icon: Component
 %%field SALARY_COMPONENT.component_code help: Operational value required to identify, classify or process this Salary Component consistently across hospital workflows and reports.
 %%field SALARY_COMPONENT.name help: Operational value required to identify, classify or process this Salary Component consistently across hospital workflows and reports.
 %%field SALARY_COMPONENT.component_type help: Controlled business classification used consistently by forms, validations, workflows and reporting rather than free text.
@@ -2751,6 +2816,7 @@ erDiagram
 %%section entity: SALARY_COMPONENT; name: Processing and outcome; help: The details staff complete as work progresses, including timing, amounts, explanations and final outcome evidence.; rows: calculation_type, taxable
 %%rbac role:admin|hr_officer|payroll_officer|finance_officer|auditor on SALARY_COMPONENT.read
 %%entity EMPLOYEE_SALARY_COMPONENT help: Operational Employee Salary Component record used by hospital staff from initial capture through accountable completion, preserving the evidence needed for care, administration and audit.
+%%entity EMPLOYEE_SALARY_COMPONENT icon: Coins
 %%entity EMPLOYEE_SALARY_COMPONENT parent: EMPLOYEE
 %%field EMPLOYEE_SALARY_COMPONENT.employee_id help: Selects the related Employee record needed to process this Employee Salary Component accurately and navigate its source context.
 %%field EMPLOYEE_SALARY_COMPONENT.salary_structure_id help: Selects the related Salary Structure record needed to process this Employee Salary Component accurately and navigate its source context.
@@ -2763,6 +2829,7 @@ erDiagram
 %%index EMPLOYEE_SALARY_COMPONENT(employee_id)
 %%rbac role:admin|hr_officer|payroll_officer|finance_officer|auditor on EMPLOYEE_SALARY_COMPONENT.read
 %%entity ACCOUNT help: Operational Account record used by hospital staff from initial capture through accountable completion, preserving the evidence needed for care, administration and audit.
+%%entity ACCOUNT icon: WalletCards
 %%field ACCOUNT.account_code help: Operational value required to identify, classify or process this Account consistently across hospital workflows and reports.
 %%field ACCOUNT.name help: Operational value required to identify, classify or process this Account consistently across hospital workflows and reports.
 %%field ACCOUNT.account_type help: Controlled business classification used consistently by forms, validations, workflows and reporting rather than free text.
@@ -2773,6 +2840,7 @@ erDiagram
 %%index ACCOUNT(parent_id)
 %%rbac role:admin|finance_officer|accountant|auditor on ACCOUNT.read
 %%entity FISCAL_PERIOD help: Operational Fiscal Period record used by hospital staff from initial capture through accountable completion, preserving the evidence needed for care, administration and audit.
+%%entity FISCAL_PERIOD icon: CalendarRange
 %%field FISCAL_PERIOD.period_code help: Operational value required to identify, classify or process this Fiscal Period consistently across hospital workflows and reports.
 %%field FISCAL_PERIOD.starts_on help: Business-effective date or time used for sequencing, deadlines, audit evidence and period reporting.
 %%field FISCAL_PERIOD.ends_on help: Business-effective date or time used for sequencing, deadlines, audit evidence and period reporting.
@@ -2783,6 +2851,7 @@ erDiagram
 %%index FISCAL_PERIOD(closed_by_id)
 %%rbac role:admin|finance_officer|accountant|auditor on FISCAL_PERIOD.read
 %%entity JOURNAL_ENTRY help: Operational Journal Entry record used by hospital staff from initial capture through accountable completion, preserving the evidence needed for care, administration and audit.
+%%entity JOURNAL_ENTRY icon: BookText
 %%field JOURNAL_ENTRY.journal_number help: Operational value required to identify, classify or process this Journal Entry consistently across hospital workflows and reports.
 %%field JOURNAL_ENTRY.fiscal_period_id help: Selects the related Fiscal Period record needed to process this Journal Entry accurately and navigate its source context.
 %%field JOURNAL_ENTRY.facility_id help: Selects the related Facility record needed to process this Journal Entry accurately and navigate its source context.
@@ -2796,6 +2865,7 @@ erDiagram
 %%index JOURNAL_ENTRY(fiscal_period_id)
 %%rbac role:admin|finance_officer|accountant|auditor on JOURNAL_ENTRY.read
 %%entity JOURNAL_LINE help: Operational Journal Line record used by hospital staff from initial capture through accountable completion, preserving the evidence needed for care, administration and audit.
+%%entity JOURNAL_LINE icon: ListTree
 %%entity JOURNAL_LINE parent: JOURNAL_ENTRY
 %%field JOURNAL_LINE.journal_entry_id help: Selects the related Journal Entry record needed to process this Journal Line accurately and navigate its source context.
 %%field JOURNAL_LINE.account_id help: Selects the related Account record needed to process this Journal Line accurately and navigate its source context.
@@ -2808,6 +2878,7 @@ erDiagram
 %%index JOURNAL_LINE(journal_entry_id)
 %%rbac role:admin|finance_officer|accountant|auditor on JOURNAL_LINE.read
 %%entity COST_CENTER help: Operational Cost Center record used by hospital staff from initial capture through accountable completion, preserving the evidence needed for care, administration and audit.
+%%entity COST_CENTER icon: Crosshair
 %%field COST_CENTER.cost_center_code help: Financial value used in calculation, reconciliation and audit; enter the amount in the facility currency.
 %%field COST_CENTER.name help: Operational value required to identify, classify or process this Cost Center consistently across hospital workflows and reports.
 %%field COST_CENTER.facility_id help: Selects the related Facility record needed to process this Cost Center accurately and navigate its source context.
@@ -2818,6 +2889,7 @@ erDiagram
 %%index COST_CENTER(facility_id)
 %%rbac role:admin|finance_officer|accountant|auditor on COST_CENTER.read
 %%entity BANK_ACCOUNT help: Operational Bank Account record used by hospital staff from initial capture through accountable completion, preserving the evidence needed for care, administration and audit.
+%%entity BANK_ACCOUNT icon: Landmark
 %%field BANK_ACCOUNT.account_name help: Operational value required to identify, classify or process this Bank Account consistently across hospital workflows and reports.
 %%field BANK_ACCOUNT.account_number help: Operational value required to identify, classify or process this Bank Account consistently across hospital workflows and reports.
 %%field BANK_ACCOUNT.bank_name help: Operational value required to identify, classify or process this Bank Account consistently across hospital workflows and reports.
@@ -2829,6 +2901,7 @@ erDiagram
 %%index BANK_ACCOUNT(ledger_account_id)
 %%rbac role:admin|finance_officer|accountant|auditor on BANK_ACCOUNT.read
 %%entity BANK_TRANSACTION help: Operational Bank Transaction record used by hospital staff from initial capture through accountable completion, preserving the evidence needed for care, administration and audit.
+%%entity BANK_TRANSACTION icon: MoveRight
 %%field BANK_TRANSACTION.bank_account_id help: Selects the related Bank Account record needed to process this Bank Transaction accurately and navigate its source context.
 %%field BANK_TRANSACTION.transaction_reference help: Operational value required to identify, classify or process this Bank Transaction consistently across hospital workflows and reports.
 %%field BANK_TRANSACTION.transaction_date help: Business-effective date or time used for sequencing, deadlines, audit evidence and period reporting.
@@ -2841,6 +2914,7 @@ erDiagram
 %%index BANK_TRANSACTION(bank_account_id)
 %%rbac role:admin|finance_officer|accountant|auditor on BANK_TRANSACTION.read
 %%entity BANK_RECONCILIATION help: Operational Bank Reconciliation record used by hospital staff from initial capture through accountable completion, preserving the evidence needed for care, administration and audit.
+%%entity BANK_RECONCILIATION icon: GitCompareArrows
 %%field BANK_RECONCILIATION.bank_account_id help: Selects the related Bank Account record needed to process this Bank Reconciliation accurately and navigate its source context.
 %%field BANK_RECONCILIATION.statement_date help: Business-effective date or time used for sequencing, deadlines, audit evidence and period reporting.
 %%field BANK_RECONCILIATION.statement_balance help: Financial value used in calculation, reconciliation and audit; enter the amount in the facility currency.
@@ -2853,6 +2927,7 @@ erDiagram
 %%index BANK_RECONCILIATION(bank_account_id)
 %%rbac role:admin|finance_officer|accountant|auditor on BANK_RECONCILIATION.read
 %%entity BUDGET help: Operational Budget record used by hospital staff from initial capture through accountable completion, preserving the evidence needed for care, administration and audit.
+%%entity BUDGET icon: PiggyBank
 %%field BUDGET.budget_code help: Operational value required to identify, classify or process this Budget consistently across hospital workflows and reports.
 %%field BUDGET.fiscal_period_id help: Selects the related Fiscal Period record needed to process this Budget accurately and navigate its source context.
 %%field BUDGET.cost_center_id help: Selects the related Cost Center record needed to process this Budget accurately and navigate its source context.
@@ -2865,6 +2940,7 @@ erDiagram
 %%index BUDGET(fiscal_period_id)
 %%rbac role:admin|finance_officer|accountant|auditor on BUDGET.read
 %%entity ASSET_CATEGORY help: Operational Asset Category record used by hospital staff from initial capture through accountable completion, preserving the evidence needed for care, administration and audit.
+%%entity ASSET_CATEGORY icon: FolderTree
 %%field ASSET_CATEGORY.category_code help: Operational value required to identify, classify or process this Asset Category consistently across hospital workflows and reports.
 %%field ASSET_CATEGORY.name help: Operational value required to identify, classify or process this Asset Category consistently across hospital workflows and reports.
 %%field ASSET_CATEGORY.depreciation_method help: Controlled business classification used consistently by forms, validations, workflows and reporting rather than free text.
@@ -2874,6 +2950,7 @@ erDiagram
 %%section entity: ASSET_CATEGORY; name: Processing and outcome; help: The details staff complete as work progresses, including timing, amounts, explanations and final outcome evidence.; rows: useful_life_years, requires_calibration
 %%rbac role:admin|biomedical_engineer|facility_manager|finance_officer|auditor on ASSET_CATEGORY.read
 %%entity FIXED_ASSET help: Operational Fixed Asset record used by hospital staff from initial capture through accountable completion, preserving the evidence needed for care, administration and audit.
+%%entity FIXED_ASSET icon: HardDrive
 %%field FIXED_ASSET.asset_number help: Operational value required to identify, classify or process this Fixed Asset consistently across hospital workflows and reports.
 %%field FIXED_ASSET.name help: Operational value required to identify, classify or process this Fixed Asset consistently across hospital workflows and reports.
 %%field FIXED_ASSET.asset_category_id help: Selects the related Asset Category record needed to process this Fixed Asset accurately and navigate its source context.
@@ -2889,6 +2966,7 @@ erDiagram
 %%index FIXED_ASSET(asset_category_id)
 %%rbac role:admin|biomedical_engineer|facility_manager|finance_officer|auditor on FIXED_ASSET.read
 %%entity ASSET_ASSIGNMENT help: Operational Asset Assignment record used by hospital staff from initial capture through accountable completion, preserving the evidence needed for care, administration and audit.
+%%entity ASSET_ASSIGNMENT icon: MonitorCog
 %%field ASSET_ASSIGNMENT.fixed_asset_id help: Selects the related Fixed Asset record needed to process this Asset Assignment accurately and navigate its source context.
 %%field ASSET_ASSIGNMENT.facility_id help: Selects the related Facility record needed to process this Asset Assignment accurately and navigate its source context.
 %%field ASSET_ASSIGNMENT.department_id help: Selects the related Department record needed to process this Asset Assignment accurately and navigate its source context.
@@ -2901,6 +2979,7 @@ erDiagram
 %%index ASSET_ASSIGNMENT(fixed_asset_id)
 %%rbac role:admin|biomedical_engineer|facility_manager|finance_officer|auditor on ASSET_ASSIGNMENT.read
 %%entity MAINTENANCE_WORK_ORDER help: Operational Maintenance Work Order record used by hospital staff from initial capture through accountable completion, preserving the evidence needed for care, administration and audit.
+%%entity MAINTENANCE_WORK_ORDER icon: Wrench
 %%field MAINTENANCE_WORK_ORDER.work_order_number help: Operational value required to identify, classify or process this Maintenance Work Order consistently across hospital workflows and reports.
 %%field MAINTENANCE_WORK_ORDER.fixed_asset_id help: Selects the related Fixed Asset record needed to process this Maintenance Work Order accurately and navigate its source context.
 %%field MAINTENANCE_WORK_ORDER.assigned_to_id help: Selects the related Employee record needed to process this Maintenance Work Order accurately and navigate its source context.
@@ -2914,6 +2993,7 @@ erDiagram
 %%index MAINTENANCE_WORK_ORDER(fixed_asset_id)
 %%rbac role:admin|biomedical_engineer|facility_manager|finance_officer|auditor on MAINTENANCE_WORK_ORDER.read
 %%entity ASSET_MAINTENANCE_EVENT help: Operational Asset Maintenance Event record used by hospital staff from initial capture through accountable completion, preserving the evidence needed for care, administration and audit.
+%%entity ASSET_MAINTENANCE_EVENT icon: Hammer
 %%field ASSET_MAINTENANCE_EVENT.fixed_asset_id help: Selects the related Fixed Asset record needed to process this Asset Maintenance Event accurately and navigate its source context.
 %%field ASSET_MAINTENANCE_EVENT.maintenance_work_order_id help: Selects the related Maintenance Work Order record needed to process this Asset Maintenance Event accurately and navigate its source context.
 %%field ASSET_MAINTENANCE_EVENT.event_type help: Controlled business classification used consistently by forms, validations, workflows and reporting rather than free text.
@@ -2926,6 +3006,7 @@ erDiagram
 %%index ASSET_MAINTENANCE_EVENT(fixed_asset_id)
 %%rbac role:admin|biomedical_engineer|facility_manager|finance_officer|auditor on ASSET_MAINTENANCE_EVENT.read
 %%entity DEPRECIATION_ENTRY help: Operational Depreciation Entry record used by hospital staff from initial capture through accountable completion, preserving the evidence needed for care, administration and audit.
+%%entity DEPRECIATION_ENTRY icon: TrendingDown
 %%field DEPRECIATION_ENTRY.fixed_asset_id help: Selects the related Fixed Asset record needed to process this Depreciation Entry accurately and navigate its source context.
 %%field DEPRECIATION_ENTRY.fiscal_period_id help: Selects the related Fiscal Period record needed to process this Depreciation Entry accurately and navigate its source context.
 %%field DEPRECIATION_ENTRY.journal_entry_id help: Selects the related Journal Entry record needed to process this Depreciation Entry accurately and navigate its source context.
@@ -2938,6 +3019,7 @@ erDiagram
 %%index DEPRECIATION_ENTRY(fixed_asset_id)
 %%rbac role:admin|biomedical_engineer|facility_manager|finance_officer|auditor on DEPRECIATION_ENTRY.read
 %%entity SERVICE_REQUEST help: Operational Service Request record used by hospital staff from initial capture through accountable completion, preserving the evidence needed for care, administration and audit.
+%%entity SERVICE_REQUEST icon: HandPlatter
 %%field SERVICE_REQUEST.request_number help: Operational value required to identify, classify or process this Service Request consistently across hospital workflows and reports.
 %%field SERVICE_REQUEST.facility_id help: Selects the related Facility record needed to process this Service Request accurately and navigate its source context.
 %%field SERVICE_REQUEST.department_id help: Selects the related Department record needed to process this Service Request accurately and navigate its source context.
@@ -2952,6 +3034,7 @@ erDiagram
 %%index SERVICE_REQUEST(facility_id)
 %%rbac role:admin|facility_manager|quality_manager|support_agent|housekeeping_supervisor|waste_officer|ambulance_coordinator|dietitian on SERVICE_REQUEST.read
 %%entity BIOMEDICAL_WASTE_BATCH help: Operational Biomedical Waste Batch record used by hospital staff from initial capture through accountable completion, preserving the evidence needed for care, administration and audit.
+%%entity BIOMEDICAL_WASTE_BATCH icon: Biohazard
 %%field BIOMEDICAL_WASTE_BATCH.batch_number help: Operational value required to identify, classify or process this Biomedical Waste Batch consistently across hospital workflows and reports.
 %%field BIOMEDICAL_WASTE_BATCH.facility_id help: Selects the related Facility record needed to process this Biomedical Waste Batch accurately and navigate its source context.
 %%field BIOMEDICAL_WASTE_BATCH.department_id help: Selects the related Department record needed to process this Biomedical Waste Batch accurately and navigate its source context.
@@ -2965,6 +3048,7 @@ erDiagram
 %%index BIOMEDICAL_WASTE_BATCH(facility_id)
 %%rbac role:admin|facility_manager|quality_manager|support_agent|housekeeping_supervisor|waste_officer|ambulance_coordinator|dietitian on BIOMEDICAL_WASTE_BATCH.read
 %%entity WASTE_HANDOVER help: Operational Waste Handover record used by hospital staff from initial capture through accountable completion, preserving the evidence needed for care, administration and audit.
+%%entity WASTE_HANDOVER icon: Recycle
 %%field WASTE_HANDOVER.handover_number help: Operational value required to identify, classify or process this Waste Handover consistently across hospital workflows and reports.
 %%field WASTE_HANDOVER.biomedical_waste_batch_id help: Selects the related Biomedical Waste Batch record needed to process this Waste Handover accurately and navigate its source context.
 %%field WASTE_HANDOVER.handed_over_at help: Business-effective date or time used for sequencing, deadlines, audit evidence and period reporting.
@@ -2977,6 +3061,7 @@ erDiagram
 %%index WASTE_HANDOVER(biomedical_waste_batch_id)
 %%rbac role:admin|facility_manager|quality_manager|support_agent|housekeeping_supervisor|waste_officer|ambulance_coordinator|dietitian on WASTE_HANDOVER.read
 %%entity AMBULANCE_TRIP help: Operational Ambulance Trip record used by hospital staff from initial capture through accountable completion, preserving the evidence needed for care, administration and audit.
+%%entity AMBULANCE_TRIP icon: Ambulance
 %%field AMBULANCE_TRIP.trip_number help: Operational value required to identify, classify or process this Ambulance Trip consistently across hospital workflows and reports.
 %%field AMBULANCE_TRIP.patient_id help: Selects the related Patient record needed to process this Ambulance Trip accurately and navigate its source context.
 %%field AMBULANCE_TRIP.facility_id help: Selects the related Facility record needed to process this Ambulance Trip accurately and navigate its source context.
@@ -2992,6 +3077,7 @@ erDiagram
 %%index AMBULANCE_TRIP(patient_id)
 %%rbac role:admin|facility_manager|quality_manager|support_agent|housekeeping_supervisor|waste_officer|ambulance_coordinator|dietitian on AMBULANCE_TRIP.read
 %%entity MEAL_ORDER help: Operational Meal Order record used by hospital staff from initial capture through accountable completion, preserving the evidence needed for care, administration and audit.
+%%entity MEAL_ORDER icon: Utensils
 %%field MEAL_ORDER.admission_id help: Selects the related Admission record needed to process this Meal Order accurately and navigate its source context.
 %%field MEAL_ORDER.patient_id help: Selects the related Patient record needed to process this Meal Order accurately and navigate its source context.
 %%field MEAL_ORDER.meal_type help: Controlled business classification used consistently by forms, validations, workflows and reporting rather than free text.
@@ -3004,6 +3090,7 @@ erDiagram
 %%index MEAL_ORDER(admission_id)
 %%rbac role:admin|facility_manager|quality_manager|support_agent|housekeeping_supervisor|waste_officer|ambulance_coordinator|dietitian on MEAL_ORDER.read
 %%entity COMPLAINT help: Operational Complaint record used by hospital staff from initial capture through accountable completion, preserving the evidence needed for care, administration and audit.
+%%entity COMPLAINT icon: MessageSquareWarning
 %%field COMPLAINT.complaint_number help: Operational value required to identify, classify or process this Complaint consistently across hospital workflows and reports.
 %%field COMPLAINT.patient_id help: Selects the related Patient record needed to process this Complaint accurately and navigate its source context.
 %%field COMPLAINT.facility_id help: Selects the related Facility record needed to process this Complaint accurately and navigate its source context.
@@ -3018,6 +3105,7 @@ erDiagram
 %%index COMPLAINT(patient_id)
 %%rbac role:admin|facility_manager|quality_manager|support_agent|housekeeping_supervisor|waste_officer|ambulance_coordinator|dietitian|medical_director on COMPLAINT.read
 %%entity HOUSEKEEPING_TASK help: Operational Housekeeping Task record used by hospital staff from initial capture through accountable completion, preserving the evidence needed for care, administration and audit.
+%%entity HOUSEKEEPING_TASK icon: ListTodo
 %%field HOUSEKEEPING_TASK.service_request_id help: Selects the related Service Request record needed to process this Housekeeping Task accurately and navigate its source context.
 %%field HOUSEKEEPING_TASK.facility_id help: Selects the related Facility record needed to process this Housekeeping Task accurately and navigate its source context.
 %%field HOUSEKEEPING_TASK.ward_id help: Selects the related Ward record needed to process this Housekeeping Task accurately and navigate its source context.

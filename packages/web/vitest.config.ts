@@ -5,6 +5,8 @@ import { defineConfig } from "vitest/config";
 export default defineConfig({
   plugins: [react()],
   test: {
+    // On Bun, `import { z } from "zod"` of the unbundled package reads undefined inside Vitest.
+    server: { deps: { inline: ["zod"] } },
     globals: true,
     environment: "jsdom",
     setupFiles: ["./src/test/setup.ts"],

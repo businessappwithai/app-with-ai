@@ -632,7 +632,7 @@ stage('Integration Tests') {
             sleep 10
             
             # Run tests
-            npm run test:integration
+            bun run test:integration
             
             # Cleanup
             docker-compose -f docker-compose.test.yml down

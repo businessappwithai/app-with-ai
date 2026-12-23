@@ -1,0 +1,114 @@
+# Makes the ready-to-run zips the website offers, one per published model, and publishes them
+# as the files of one GitHub release. They are about 170 MB each, more than the website's
+# own hosting takes.
+#
+# Run it from the Actions tab after a change to the generator, a template or a model that people
+# downloading a zip should have. The addresses never change: a run replaces the files.
+name: Publish the ready-to-run zips
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ready-to-run-zips
+  cancel-in-progress: false
+
+env:
+  BUN_VERSION: "1.5.0"
+  RELEASE: ready-to-run
+
+jobs:
+  models:
+    runs-on: ubuntu-latest
+    outputs:
+      list: ${{ steps.list.outputs.list }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: list
+        run: |
+          cd common/language/examples
+          echo "list=$(ls *.eml.mmd | sed 's/\.eml\.mmd$//' | jq -Rnc '[inputs]')" >> "$GITHUB_OUTPUT"
+
+  # Builds and starts code from the repository, so it holds no write access.
+  zip:
+    name: ${{ matrix.model }}
+    needs: models
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      max-parallel: 7
+      matrix:
+        model: ${{ fromJSON(needs.models.outputs.list) }}
+    services:
+      # The database the zip's README tells people to start, word for word.
+      postgres:
+        image: pgvector/pgvector:pg18
+        env:
+          POSTGRES_PASSWORD: change-me
+          POSTGRES_DB: app
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+
+      - name: Install
+        run: bun install --frozen-lockfile
+
+      - name: Make the zip
+        run: scripts/release/make-zip.sh "common/language/examples/${{ matrix.model }}.eml.mmd" out
+
+      - name: Start it as its README says, with no Bun and no Node
+        run: scripts/release/check-zip.sh "out/${{ matrix.model }}-linux-x64.zip"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.model }}
+          path: out/*.zip
+          compression-level: 0
+          retention-days: 1
+          if-no-files-found: error
+
+  # Runs nothing from the repository. Only when every model was made and started.
+  publish:
+    needs: zip
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: zips
+          merge-multiple: true
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          cd zips
+          sha256sum *.zip > SHA256SUMS.txt
+          cat > ../notes.md <<NOTES
+          Each zip is one published model as a complete system: the application, its reports, the chat
+          assistant and the phone app, in one executable. For Linux x64. Neither Bun nor Node is needed;
+          PostgreSQL with pgvector is. Unzip one and follow its README.md.
+
+          Made from ${GITHUB_SHA}. The sample sign-in passwords are in each zip's password_list.txt: change
+          them before other people can reach the machine.
+          NOTES
+          gh release view "$RELEASE" >/dev/null 2>&1 ||
+            gh release create "$RELEASE" --target "$GITHUB_SHA" --title "Ready-to-run zips" --notes-file ../notes.md
+          gh release upload "$RELEASE" --clobber *.zip SHA256SUMS.txt
+          gh release edit "$RELEASE" --notes-file ../notes.md

@@ -431,7 +431,19 @@ export class BusService {
       options: windowOptions,
       filters: windowFilters,
     });
-    const result = await this.db.findAll(tableName, processedOptions.options, processedOptions.filters);
+    let result: PaginatedResult<any>;
+    try {
+      result = await this.db.findAll(tableName, processedOptions.options, processedOptions.filters);
+    } catch (error) {
+      // A filter or an order by a column the table does not have is the caller's
+      // mistake, not a fault here (PostgreSQL's undefined_column).
+      if ((error as { code?: string }).code === '42703') {
+        throw new BadRequestException(
+          `${entity} has no such column to filter or sort by: ${(error as Error).message.replace(/^column | does not exist$/g, '')}`,
+        );
+      }
+      throw error;
+    }
     await executeAfterListHooks(entity, result.data);
     await this.withLabels(tableName, result.data);
     await this.withAuditUserNames(result.data);
@@ -1736,7 +1748,7 @@ export class BusService {
    * pack is its member and the day it was bought — and a reference holds a uuid. Drawn
    * as it is stored, a booking's Class Session read "1ad4ba31-… · ef22358c-…". So the
    * server resolves each reference part through the parent's own identifier columns
-   * (one level deep, one query per reference column for the whole page) and sends the
+   * (one query per reference column for the whole page) and sends the
    * finished text. Every lookup, grid cell and record header reads this one answer.
    */
   private async withLabels(tableName: string, rows: any[]): Promise<void> {
@@ -1780,9 +1792,15 @@ export class BusService {
   /**
    * The label of each row, in order. `hops` is how many references may be followed:
    * a booking is its session and its member, and the session is its offering and its
-   * room — two hops reach the names, and a model that chains further reads as far as
-   * that and no more.
+   * room — two hops reach the names.
+   *
+   * Past those, a record named only by references (an attendance exception is its entry, the
+   * entry its session, the session its offering, the offering its course) would have no name at
+   * all, and a screen showed its uuid. So its references are followed in turn, only until every
+   * row has a name, and never past `LABEL_HOPS_LIMIT`: two records may name each other.
    */
+  private static readonly LABEL_HOPS_LIMIT = -4;
+
   private async buildLabels(
     tableName: string,
     rows: Array<Record<string, any>>,
@@ -1797,10 +1815,13 @@ export class BusService {
     const parents = fields
       .map((field) => this.resolveRefTableName(field, 18))
       .filter((parent): parent is string => !!parent && registered.has(parent));
-    const parentFieldsByTable = hops < 1 ? new Map<string, string[]>() : await this.refLabelFieldsFor(parents);
+    const nameless = hops < 1 && fields.every((field) => this.resolveRefTableName(field, 18));
+    const follow = hops > BusService.LABEL_HOPS_LIMIT && (hops >= 1 || nameless);
+    const parentFieldsByTable = follow ? await this.refLabelFieldsFor(parents) : new Map<string, string[]>();
     for (const field of fields) {
       const parent = this.resolveRefTableName(field, 18);
-      if (!parent || !registered.has(parent) || hops < 1) continue;
+      if (!parent || !registered.has(parent) || !follow) continue;
+      if (nameless && rows.every((row) => fields.some((f) => resolved.get(f)?.has(String(row[f]))))) break;
       const ids = [...new Set(rows.map((row) => row[field]).filter((v) => v != null && v !== ''))];
       if (!ids.length) continue;
       const parentFields = parentFieldsByTable.get(parent) ?? [];
@@ -1821,12 +1842,21 @@ export class BusService {
 
     const names = fields.every((f) => /(^|_)name$/.test(f));
     return rows.map((row) => {
+      const said = new Set<string>();
       const parts = fields
         .map((field) => {
           const value = row[field];
           if (value == null || value === '') return undefined;
           // A reference that could not be followed is left out, never shown as its uuid.
-          if (this.resolveRefTableName(field, 18)) return resolved.get(field)?.get(String(value));
+          if (this.resolveRefTableName(field, 18)) {
+            // Inside another record's name, two references can lead to one name (a session's
+            // offering, and its schedule's): said once. The record's own parts are all kept —
+            // a patient and a practitioner may both be James Smith.
+            const text = resolved.get(field)?.get(String(value));
+            if (!text || (hops < 2 && said.has(text))) return undefined;
+            said.add(text);
+            return text;
+          }
           return BusService.formatLabelPart(value);
         })
         .filter((part): part is string => !!part);

@@ -60,14 +60,17 @@ erDiagram
     %%index Ticket(customer_id, status)
     %%index Customer(email) unique
     %%entity Ticket audited: true
+    %%entity Ticket icon: Ticket
 
     %%entity Customer help: An organisation or individual entitled to support, and the reason a ticket is answered at all. The tier on this record is what decides how quickly a ticket is picked up, so a customer is set up before their first ticket rather than created alongside it.
+    %%entity Customer icon: CircleUserRound
     %%field Customer.email help: The address support correspondence is sent to and the customer's identity in the system. Unique across the helpdesk — two records with the same address mean two histories for one customer, and the agent sees whichever they happen to open.
     %%field Customer.name help: The organisation as the agent should address it in a reply. Shown wherever a ticket names its customer, so use the trading name rather than the legal entity.
     %%field Customer.tier help: free — best effort, no target; pro — business-hours response; enterprise — round-the-clock, with an account manager. The tier is the support contract in one column and is set from the contract, never from the ticket.
     %%field Customer.is_active help: Whether the customer's support entitlement still stands. Cleared when a contract lapses; their ticket history stays readable, and new tickets should not be opened against them.
 
     %%entity Agent help: A member of the support team who answers tickets. Agents are the assignable side of a ticket: an unassigned ticket has no agent, and the lifecycle cannot leave `open` until one takes it.
+    %%entity Agent icon: Headset
     %%field Agent.email help: The agent's work address — how they sign in, and where assignment notifications go. Unique, because it identifies the person rather than describing them.
     %%field Agent.name help: The name that appears to the customer on a reply. Keep it the name the team actually uses in correspondence, not an internal handle.
     %%field Agent.is_active help: Whether the agent is still taking work. Cleared when someone leaves the team or goes on extended absence; their closed tickets stay attributed to them, but they should not appear in the assignment list.
@@ -82,6 +85,7 @@ erDiagram
     %%field Ticket.status help: open — waiting for an agent; in_progress — being worked; resolved — an answer has been given and the customer has not disagreed yet; closed — finished. Only the transitions the lifecycle diagram draws are allowed, which is why a ticket cannot jump from open to resolved without being assigned.
 
     %%entity Comment help: One entry in the conversation on a ticket, from either side. Comments are the ticket's history in the participants' own words — the record of what was asked, tried and concluded — and an internal comment is how the team reasons about a problem without saying it to the customer.
+    %%entity Comment icon: MessageSquareText
     %%field Comment.ticket_id help: The ticket this entry belongs to. A comment has no meaning away from its ticket, which is why the whole conversation is read inside the ticket rather than from a list of comments.
     %%field Comment.author help: Who wrote it — an agent's name, or the customer's. Recorded as text rather than a reference because a comment can arrive from an address that belongs to neither an agent nor the account's registered contact.
     %%field Comment.body help: What was said. This is the substance of the ticket's history, so it is written to be read months later by somebody who was not there.

@@ -6,7 +6,7 @@ export interface UpstreamOptions {
   timeoutMs?: number;
   /** I-12: credentials are the gateway's, injected by the host environment. */
   apiKey?: string | undefined;
-  fetchImpl?: typeof fetch;
+  fetchImpl?: FetchLike;
 }
 
 /** Builds the bounded HTTP surface handed to connectors. Connectors never see the credential. */

@@ -179,15 +179,11 @@ jobs:
         with:
           bun-version: ${{ env.BUN_VERSION }}
 
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "22"
-
       - name: Install
         run: bun install --frozen-lockfile
 
       # The site serves files that live in common/ and website/html/; they are written,
-      # not committed. The site's own checks are Node-only and read them from disk.
+      # not committed. The site's own checks run on Bun and read them from disk.
       - name: Write the shared files beside the site
         run: bun run sync:common
 
@@ -200,26 +196,26 @@ jobs:
         run: bun run build
 
       - name: The build serves the site unchanged
-        run: node website/scripts/check-build.mjs
+        run: bun website/scripts/check-build.mjs
 
       - name: The protocol document against the published checker
-        run: node website/scripts/check-spec.mjs
+        run: bun website/scripts/check-spec.mjs
 
       - name: The validators carried inside pages still match
         run: |
-          node website/scripts/build-validator-source-page.mjs --check
-          node website/scripts/check-validator-source-pages.mjs
-          node website/scripts/build-standalone-checker.mjs --check
+          bun website/scripts/build-validator-source-page.mjs --check
+          bun website/scripts/check-validator-source-pages.mjs
+          bun website/scripts/build-standalone-checker.mjs --check
 
       - name: Every published model through the runners
         run: |
           for f in website/html/models/*.eml.mmd; do
-            node website/html/check-model.mjs "$f" --quiet
-            node website/html/audit-model.mjs "$f" --base website/html/ --quiet
+            bun website/html/check-model.mjs "$f" --quiet
+            bun website/html/audit-model.mjs "$f" --base website/html/ --quiet
           done
 
       - name: Website end-to-end tests
-        run: node website/scripts/website-e2e.mjs
+        run: bun website/scripts/website-e2e.mjs
 
   generated-wasm-app:
     name: Generate a browser application and run its backend
@@ -361,7 +357,7 @@ jobs:
         run: bun install --frozen-lockfile
 
       - name: Install Chromium
-        run: bunx playwright install --with-deps chromium
+        run: bunx --bun playwright install --with-deps chromium
 
       # Seventeen megabytes of PostgreSQL, placed beside the page. Nothing is
       # fetched from a CDN, so without this the page refuses to run an app.
@@ -434,7 +430,7 @@ jobs:
         run: bun install --frozen-lockfile
 
       - name: Install Chromium
-        run: bunx playwright install --with-deps chromium
+        run: bunx --bun playwright install --with-deps chromium
 
       # Creates the schema and the bootstrap administrator the suite signs in
       # as. Its credentials are fixed on purpose — that is what a bootstrap

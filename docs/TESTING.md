@@ -368,13 +368,13 @@ Tests the **DictionaryGenerator** logic and output correctness:
 bun run test:e2e
 
 # Only dictionary tests for Next.js + NestJS
-npx playwright test --project=dictionary-nextjs
+bunx --bun playwright test --project=dictionary-nextjs
 
 # Only dictionary tests for OpenUI5 + OData
-npx playwright test --project=dictionary-odata
+bunx --bun playwright test --project=dictionary-odata
 
 # Only dictionary generator tests
-npx playwright test --project=dictionary-generator
+bunx --bun playwright test --project=dictionary-generator
 
 # Run a specific test file
 bun test tests/e2e/complete-tests/nextjs-nestjs-dictionary.e2e-test.ts

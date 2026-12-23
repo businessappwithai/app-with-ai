@@ -30,7 +30,7 @@ One model produces **two** applications, from the same pipeline:
 |---|---|---|
 | What it is | the real stack — NestJS + TanStack Start, ~413 files | a self-contained app that boots in a browser tab |
 | Database | PostgreSQL (or PostgreSQL compiled to WebAssembly) | PGlite, in the visitor's IndexedDB |
-| Cost | `npm install` and a build | none — no install, no bundler |
+| Cost | `bun install` and a build | none — no install, no bundler |
 | Trade | the editable source | no per-entity source to open |
 
 Both carry the same things: the Application Dictionary that drives every screen,

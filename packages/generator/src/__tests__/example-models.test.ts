@@ -20,18 +20,12 @@ import { describe, expect, it } from "vitest";
 const ROOT = join(import.meta.dirname, "../../../..");
 const PUBLISHED = join(ROOT, "website/html/models");
 
-/* Authored models live in two directories — `common/language/examples` for the ones the
-   language suite reads, `website/examples` for the ones CI generates applications from —
-   and which of the two a model is in is history rather than meaning. Look in
-   both rather than making the page's copy the thing that decides. */
-const AUTHORED = [join(ROOT, "common/language/examples"), join(ROOT, "website/examples")];
+const AUTHORED = join(ROOT, "common/language/examples");
 
 function authoredCopy(name: string): string {
-  for (const directory of AUTHORED) {
-    const candidate = join(directory, name);
-    if (existsSync(candidate)) return candidate;
-  }
-  throw new Error(`website/html/models/${name} has no authored copy in ${AUTHORED.join(" or ")}`);
+  const candidate = join(AUTHORED, name);
+  if (existsSync(candidate)) return candidate;
+  throw new Error(`website/html/models/${name} has no authored copy in ${AUTHORED}`);
 }
 
 describe("the example models the hosted pages offer", () => {

@@ -643,13 +643,15 @@ var appwithai_language_default = {
         EML152: "%%entity <Name> help: on an entity",
         EML153: "%%field <Entity>.<column> help: on every column but the primary key",
         EML154: "name: on a %%category — without it the grouping is dropped",
+        EML169: "%%entity <Name> icon: on an entity — the lucide icon that depicts it; without it the card, the window and the navigation draw a generic shape",
         EML170: "%%section on every entity — without it the form is one flat, unheaded column of fields",
         EML172: "every column but the primary key placed in a %%section row — an unplaced column falls into a trailing Other section",
-        EML177: "help: on every %%section that says what the section is for — it is the sentence under the heading"
+        EML177: "help: on every %%section that says what the section is for — it is the sentence under the heading",
+        EML179: "an icon: lucide has — a name it does not have draws a placeholder"
       },
-      required: "A delivered model carries none of these nine. They are warnings by severity and gaps by consequence: audit-model.mjs fails a model carrying any of them, and formatReport's verdict names them apart from the advisory warnings (DICTIONARY_COMPLETENESS in language/browser/checker.entry.ts).",
+      required: "A delivered model carries none of these eleven. They are warnings by severity and gaps by consequence: audit-model.mjs fails a model carrying any of them, and formatReport's verdict names them apart from the advisory warnings (DICTIONARY_COMPLETENESS in language/browser/checker.entry.ts).",
       planFirst: "Decide every value before writing the document — per entity its help, category and parent; per column its type, modifiers, FK target, enum binding and help; per cross-entity step the row it aims at (targetSource or targetField, else EML265). A value improvised while typing the ERD is the one that comes out as a restatement.",
-      reviewUntilClean: "A clean checker run starts the review rather than ending it: re-read the file against the plan, confirm none of the nine codes and a clean audit, read every help line as the person on the generated screen would, and after any fix re-run the checker and the audit from zero. The review ends when a full pass finds nothing to change, not when a cycle count runs out."
+      reviewUntilClean: "A clean checker run starts the review rather than ending it: re-read the file against the plan, confirm none of the eleven codes and a clean audit, read every help line as the person on the generated screen would, and after any fix re-run the checker and the audit from zero. The review ends when a full pass finds nothing to change, not when a cycle count runs out."
     },
     formLayout: {
       description: "How a record's form is laid out: headed sections, each of rows of one or two fields. It is the third layer of the dictionary - a column says what is stored, a field says that it is on the screen, and a section says where and beside what. Declared by `%%section`, compiled to one sys_field_group per section (sys_field_group.columns = 2, description = the section's help) and to each field's sys_field_group_id, seq_no, is_same_line (the right-hand field of a pair) and column_span (2 for a row of one); the dictionary has no X or Y position. Both stacks draw it: the NestJS form as a two-column grid per group, the browser form the same way.",
@@ -727,6 +729,8 @@ var appwithai_language_default = {
       EML150: "warning — an entity declared parent: is also named in a %%category. The category asks for a dashboard card the directive has taken away.",
       EML151: "warning — entity or column help that restates its own name instead of describing it. See helpText.mustBeDomainKnowledge.",
       EML152: "warning — an entity with no help text at all.",
+      EML169: "warning — an entity with no %%entity icon:. Auto-fixable.",
+      EML179: "warning — an icon: that is not a lucide name. Auto-fixable.",
       EML153: "warning — columns with no help text, reported once per entity.",
       EML154: "warning — a %%category with no `name:` key. category.parser.ts requires one and skips the line without it, so the whole grouping is silently lost and its entities fall into the default General category.",
       EML500: "A `kind: state` workflow bound to an entity with no status/state/stage column at all - the machine has nothing to track.",
@@ -1444,7 +1448,7 @@ var appwithai_language_default = {
           "%%entity Account prefix: bus",
           "%%entity Session softDelete: false"
         ],
-        iconNaming: "`icon:` is a lucide icon name (https://lucide.dev/icons). PascalCase, kebab-case and snake_case all resolve to the same icon - LayoutGrid, layout-grid and layout_grid are one. A name lucide does not have is NOT a diagnostic (the checker does not carry lucide's catalogue) and renders a placeholder instead: `icon: flask` is the common trap, because lucide has `flask-conical` and no `flask`. Compiled to sys_table.icon, which is what the entity's dashboard card, its window heading and the navigation all draw. An administrator can override it afterwards in Table and Column, including by uploading an image - the same column holds both. In the browser (--standalone) stack the value is carried into model.json and served by /model, but that interface draws a text glyph and does not render it.",
+        iconNaming: "`icon:` is a lucide icon name (https://lucide.dev/icons). PascalCase, kebab-case and snake_case all resolve to the same icon - LayoutGrid, layout-grid and layout_grid are one. The icon explains the entity before its name is read, so every entity has one that depicts the thing itself (a pill for a medication, a bed for a bed), and no two in one category look alike: one with none is EML169, and the fixer writes the one its name suggests. A name lucide does not have is EML179 (auto-fixed to the nearest it has) because the application would draw a placeholder: `icon: flask` is the common trap, because lucide has `flask-conical` and no `flask`. The names are in common/language/icons.ts. Compiled to sys_table.icon, which is what the entity's dashboard card, its window heading and the navigation all draw. An administrator can override it afterwards in Table and Column, including by uploading an image - the same column holds both. In the browser (--standalone) stack the value is carried into model.json and served by /model, but that interface draws a text glyph and does not render it.",
         mobile: "`mobile: true` puts an entity's window in the phone app that comes with every generated application, line items included; anything else, or no line, leaves it out. It is the starting position of the switch 'Show in mobile app' on the Window (sys_window.is_mobile), which an administrator changes in the running application and which survives a regeneration. The switch only takes away: a role must still admit the record, and with it off nobody reaches the records from a phone, an administrator included. The generated API enforces it on the session the phone's server opens. On a line item it does nothing (EML167): a line item follows its parent's window. %%report and %%dashboard take the same key for the reporting platform's own switches. The browser (--standalone) stack has no phone app and ignores it."
       },
       {
@@ -1488,7 +1492,7 @@ var appwithai_language_default = {
         keyword: "%%category",
         form: "%%category name: <Name>; code: <id>; description: <text>; icon: <LucideIcon>; color: <#hex>; seq: <n>; default: true; entities: <A>, <B>",
         dashboardScope: "A category block appears on the dashboard only when the reader may read at least one entity in it: the entity list is filtered by `%%rbac ... .read` and line items are excluded, because a child is reached through its parent. The Application Dictionary block beside the categories is the admin windows the reader is granted through sys_access, so it differs by role too.",
-        iconNaming: "A lucide icon name (https://lucide.dev/icons). PascalCase, kebab-case and snake_case all resolve to the same icon - LayoutGrid, layout-grid and layout_grid are one. A name lucide does not have is NOT a diagnostic (the checker does not carry lucide's catalogue) and renders a placeholder instead: `icon: flask` is the common trap, because lucide has `flask-conical` and no `flask`. Compiled to sys_category.icon and drawn beside the category heading on the dashboard.",
+        iconNaming: "A lucide icon name (https://lucide.dev/icons). PascalCase, kebab-case and snake_case all resolve to the same icon - LayoutGrid, layout-grid and layout_grid are one. A name lucide does not have is EML179 (auto-fixed to the nearest it has) because the application would draw a placeholder: `icon: flask` is the common trap, because lucide has `flask-conical` and no `flask`. The names are in common/language/icons.ts. Compiled to sys_category.icon and drawn beside the category heading on the dashboard.",
         status: "compiled",
         consumedBy: ["packages/generator/src/parsers/category.parser.ts"],
         purpose: 'Group business entities into a named Application Dictionary category. The dashboard renders one block per category, ordered by name; the admin dictionary maintains them. Only `name` is required; the rest are `;`-separated and may appear in any order. `code` is a stable short identifier, slugified from `name` when omitted — it is the dictionary row\'s key, so setting it explicitly keeps that key stable across a rename. A directive may span several lines by ending each continued line with `\\`. A model that declares none gets a single "General" default holding every entity.',
@@ -1992,12 +1996,111 @@ var appwithai_language_default = {
       "EML001-EML099": "Document level: metadata, emptiness, section structure.",
       "EML100-EML119": "Entities and attributes.",
       "EML120-EML129": "Relationships.",
-      "EML130-EML199": "Directives attached to the ERD: %%enum, %%field, %%entity, %%index, %%category, %%section — including the line-item pair EML149 and EML150, the form-layout codes EML170-EML177, and the computed-field codes EML180-EML197 (rollup:, calculated:).",
+      "EML130-EML199": "Directives attached to the ERD: %%enum, %%field, %%entity, %%index, %%category, %%section — including the line-item pair EML149 and EML150, an entity's icon (EML169, EML179), the form-layout codes EML170-EML177, and the computed-field codes EML180-EML197 (rollup:, calculated:).",
       "EML200-EML299": "Hooks, guards, triggers, workflows and rules as declared by directives.",
       "EML300-EML399": "Business-rule flowcharts.",
       "EML400-EML449": "Workflow sections: hook, state and saga.",
       "EML500-EML599": "Cross-section consistency.",
-      "EML600-EML699": "The rest of the Application Dictionary and the application's own settings: field properties (EML600-EML607), %%tab and %%window (EML620-EML639), enum labels, %%role and %%access-control (EML640-EML659), %%config (EML660-EML679), and the compiled %%trigger (EML680-EML699)."
+      "EML600-EML699": "The rest of the Application Dictionary and the application's own settings: field properties (EML600-EML607), %%tab (EML620-EML639), enum labels and %%role (EML640-EML659), %%config (EML660-EML679), and the compiled %%trigger (EML680-EML699)."
+    },
+    codes: {
+      EML002: "warning - %%meta kind: other than erd, rules or workflow.",
+      EML003: "warning - %%meta stack: the generator does not know.",
+      EML004: "error - no entity, rule or workflow in the document.",
+      EML005: "error - a %%meta line that does not parse; a warning for a key nothing reads.",
+      EML100: "error - an entity name that is not letters, digits and _.",
+      EML101: "error - one entity declared twice.",
+      EML102: "warning - an entity with no attributes.",
+      EML110: "error - an attribute name that is not letters, digits and _.",
+      EML111: "info - an attribute name that is not snake_case.",
+      EML113: "error - two primary keys on one entity.",
+      EML116: "error - a primary key marked OPTIONAL.",
+      EML120: "error - a relationship whose left entity is not declared.",
+      EML121: "error - a relationship whose right entity is not declared.",
+      EML122: "error - a cardinality operator Mermaid does not have.",
+      EML124: "warning - the same relationship drawn twice.",
+      EML125: "info - a relationship with no FK column on its many side.",
+      EML130: "error - an enum name that is not letters, digits and _.",
+      EML131: "warning - one enum declared twice.",
+      EML132: "error - an enum with no values.",
+      EML133: "warning - a value listed twice in one enum.",
+      EML134: "warning - an enum value with special characters.",
+      EML140: "error - a %%field line that does not parse.",
+      EML141: "error - %%field on an entity the model does not declare.",
+      EML142: "error - %%field on a column the entity does not have.",
+      EML143: "warning - a %%field key nothing reads.",
+      EML145: "warning - a %%field number that is not a number.",
+      EML160: "error - a %%entity line that does not parse.",
+      EML161: "warning - %%entity on an entity the model does not declare.",
+      EML162: "warning - a %%entity key nothing reads.",
+      EML200: "error - a %%hook event that is not a hook type.",
+      EML201: "error - a hook handler name that is not an identifier.",
+      EML202: "warning - %%hook on an entity the model does not declare.",
+      EML203: "warning - %%hook on a column the entity does not have.",
+      EML204: "warning - the same hook declared twice.",
+      EML205: "error - an automation trigger on an unknown event.",
+      EML206: "warning - an automation trigger on an undeclared entity.",
+      EML210: "error - a %%rbac line that does not parse.",
+      EML211: "error - %%rbac with no role, which locks the operation for everyone.",
+      EML212: "warning - a %%rbac role list that is not role:<a>|<b>.",
+      EML213: "error - %%rbac on an entity the model does not declare.",
+      EML220: "warning - a role list on %%guard that does not parse.",
+      EML221: "warning - %%guard on an entity the model does not declare.",
+      EML222: "warning - %%guard with no roles.",
+      EML223: "warning - an access rule written as %%guard; it is %%rbac now.",
+      EML230: "error - a %%trigger source that is not cron:, webhook: or message:.",
+      EML232: "warning - %%trigger on an entity the model does not declare.",
+      EML233: "error - a %%trigger handler that is not an identifier.",
+      EML240: "error - a %%workflow line that does not parse.",
+      EML241: "error - a workflow kind other than hook, state or saga.",
+      EML242: "warning - %%workflow on an entity the model does not declare.",
+      EML250: "error - a %%rule line that does not parse.",
+      EML251: "warning - %%rule on an entity the model does not declare.",
+      EML252: "error - a rule event that is not a hook type.",
+      EML260: "error - a %%step line that does not parse.",
+      EML261: "error - a step type that does not exist.",
+      EML262: "error - a step missing a property its type requires.",
+      EML263: "warning - a step bound to a node the flowchart does not draw.",
+      EML264: "warning - a step reading a value no earlier step publishes.",
+      EML266: "warning - a step on an entity the model does not declare.",
+      EML267: "error - a CreateEntity step with no fields, or with fields that are not JSON.",
+      EML268: "warning - a step property its type does not read.",
+      EML269: "warning - %%step outside a saga or an automation.",
+      EML270: "error - two steps bound to one node.",
+      EML271: "error - a decision table with no rows, or that is not JSON.",
+      EML272: "error - a decision table row that leaves an output empty.",
+      EML273: "warning - a Decision step naming a rule the model does not declare.",
+      EML274: "error - a step with properties and no type:.",
+      EML280: "error - a %%action line that does not parse.",
+      EML281: "error - an action type that does not exist.",
+      EML282: "warning - an action with no when:, so it fires on every write.",
+      EML283: "error - an action missing a property its type requires.",
+      EML284: "warning - an action starting a workflow the model does not declare.",
+      EML285: "warning - an action property its type does not read.",
+      EML300: "error - a drawn rule with no start node.",
+      EML301: "warning - a drawn rule with several start nodes.",
+      EML302: "error - a drawn rule with no end node.",
+      EML303: "warning - a decision node with fewer than two ways out.",
+      EML304: "warning - an unlabelled way out of a decision node.",
+      EML305: "warning - a rule node the start never reaches.",
+      EML306: "warning - a drawn rule with no nodes.",
+      EML307: "warning - a drawn rule on an entity the model does not declare.",
+      EML400: "warning - a workflow section on an entity the model does not declare.",
+      EML410: "warning - a hook workflow with no %%hook.",
+      EML420: "warning - a state machine with no transitions.",
+      EML423: "warning - a state nothing leads to.",
+      EML424: "warning - a state with no way to an end.",
+      EML425: "warning - a transition event that is not an identifier.",
+      EML426: "warning - a state its enum does not list.",
+      EML427: "info - an enum value the state machine never uses.",
+      EML428: "warning - a state machine whose states no enum declares.",
+      EML430: "warning - a saga with no %%step.",
+      EML501: "warning - an attribute naming an enum that is not declared.",
+      EML502: "info - an FK column with no relationship line.",
+      EML503: "info - an entity with no relationships.",
+      EML504: "warning - two rules with one name.",
+      EML505: "warning - two workflows with one name.",
+      EML506: "info - a rule bound to no entity."
     },
     autoFixable: {
       EML001: "Missing %%meta name - inserts one derived from the first entity.",
@@ -2005,6 +2108,8 @@ var appwithai_language_default = {
       EML112: "Duplicate attribute - deletes the later line, keeping the stronger constraints.",
       EML114: "Foreign key not ending in _id - appends the suffix.",
       EML117: "Entity has no primary key - prepends `string id PK`.",
+      EML169: "An entity with no icon - writes the one its name suggests.",
+      EML179: "An icon: lucide does not have - writes the nearest one it has.",
       EML172: "Columns placed in no %%section row - appends them to the entity's last section, two per row.",
       EML174: "A %%section row with more than two columns - splits it into rows of two.",
       EML175: "A column placed in two %%section rows - removes the later placement.",
@@ -2977,6 +3082,672 @@ function parseCron(expression) {
       dowRestricted: parts[4] !== "*"
     }
   };
+}
+
+// common/language/icons.ts
+var LUCIDE_ICONS = new Set(`
+a-arrow-down a-arrow-up a-large-small accessibility activity activity-square ad air-vent
+airplay alarm-check alarm-clock alarm-clock-check alarm-clock-minus alarm-clock-off
+alarm-clock-plus alarm-minus alarm-plus alarm-smoke album alert-circle alert-octagon
+alert-triangle align-center align-center-horizontal align-center-vertical align-end-horizontal
+align-end-vertical align-horizontal-distribute-center align-horizontal-distribute-end
+align-horizontal-distribute-start align-horizontal-justify-center align-horizontal-justify-end
+align-horizontal-justify-start align-horizontal-space-around align-horizontal-space-between
+align-justify align-left align-right align-start-horizontal align-start-vertical
+align-vertical-distribute-center align-vertical-distribute-end align-vertical-distribute-start
+align-vertical-justify-center align-vertical-justify-end align-vertical-justify-start
+align-vertical-space-around align-vertical-space-between ambulance ampersand ampersands
+amphora anchor angry annoyed antenna anvil aperture app-window app-window-mac apple archive
+archive-restore archive-x area-chart armchair arrow-big-down arrow-big-down-dash
+arrow-big-left arrow-big-left-dash arrow-big-right arrow-big-right-dash arrow-big-up
+arrow-big-up-dash arrow-down arrow-down-0-1 arrow-down-01 arrow-down-1-0 arrow-down-10
+arrow-down-a-z arrow-down-az arrow-down-circle arrow-down-from-line arrow-down-left
+arrow-down-left-from-circle arrow-down-left-from-square arrow-down-left-square
+arrow-down-narrow-wide arrow-down-right arrow-down-right-from-circle
+arrow-down-right-from-square arrow-down-right-square arrow-down-square arrow-down-to-dot
+arrow-down-to-line arrow-down-up arrow-down-wide-narrow arrow-down-z-a arrow-down-za
+arrow-left arrow-left-circle arrow-left-from-line arrow-left-right arrow-left-square
+arrow-left-to-line arrow-right arrow-right-circle arrow-right-from-line arrow-right-left
+arrow-right-square arrow-right-to-line arrow-up arrow-up-0-1 arrow-up-01 arrow-up-1-0
+arrow-up-10 arrow-up-a-z arrow-up-az arrow-up-circle arrow-up-down arrow-up-from-dot
+arrow-up-from-line arrow-up-left arrow-up-left-from-circle arrow-up-left-from-square
+arrow-up-left-square arrow-up-narrow-wide arrow-up-right arrow-up-right-from-circle
+arrow-up-right-from-square arrow-up-right-square arrow-up-square arrow-up-to-line
+arrow-up-wide-narrow arrow-up-z-a arrow-up-za arrows-up-from-line asterisk asterisk-square
+astroid at-sign atom audio-lines audio-waveform award axe axis-3-d axis-3d baby backpack badge
+badge-alert badge-cent badge-check badge-dollar-sign badge-euro badge-help badge-indian-rupee
+badge-info badge-japanese-yen badge-minus badge-percent badge-plus badge-pound-sterling
+badge-question-mark badge-russian-ruble badge-swiss-franc badge-turkish-lira badge-x
+baggage-claim balloon ban banana bandage banknote banknote-arrow-down banknote-arrow-up
+banknote-check banknote-x bar-chart bar-chart-2 bar-chart-3 bar-chart-4 bar-chart-big
+bar-chart-horizontal bar-chart-horizontal-big barcode barrel baseline bath battery
+battery-charging battery-full battery-low battery-medium battery-plus battery-warning beaker
+bean bean-off bed bed-double bed-single beef beef-off beer beer-off bell bell-check bell-dot
+bell-electric bell-minus bell-off bell-plus bell-ring between-horizonal-end
+between-horizonal-start between-horizontal-end between-horizontal-start between-vertical-end
+between-vertical-start biceps-flexed bike binary binoculars biohazard bird birdhouse bitcoin
+blend blender blinds blocks bluetooth bluetooth-connected bluetooth-off bluetooth-searching
+bold bolt bomb bone bone-fracture book book-a book-alert book-audio book-check book-copy
+book-dashed book-down book-headphones book-heart book-image book-key book-lock book-marked
+book-minus book-open book-open-check book-open-text book-plus book-search book-template
+book-text book-type book-up book-up-2 book-user book-x bookmark bookmark-check bookmark-minus
+bookmark-off bookmark-plus bookmark-x boom-box bot bot-message-square bot-off bottle-wine
+bow-arrow box box-select boxes braces brackets brain brain-circuit brain-cog brick-wall
+brick-wall-fire brick-wall-shield briefcase briefcase-business briefcase-conveyor-belt
+briefcase-medical bring-to-front broccoli brush brush-cleaning bubbles bug bug-off bug-play
+building building-2 bus bus-front cable cable-car cake cake-slice calculator calendar
+calendar-1 calendar-arrow-down calendar-arrow-up calendar-check calendar-check-2
+calendar-clock calendar-cog calendar-days calendar-fold calendar-heart calendar-minus
+calendar-minus-2 calendar-off calendar-plus calendar-plus-2 calendar-range calendar-search
+calendar-sync calendar-x calendar-x-2 calendars camera camera-off candlestick-chart candy
+candy-cane candy-off cannabis cannabis-off captions captions-off car car-front car-taxi-front
+caravan card-sim carrot case-lower case-sensitive case-upper cassette-tape cast castle cat
+cctv cctv-off chart-area chart-bar chart-bar-big chart-bar-decreasing chart-bar-increasing
+chart-bar-stacked chart-candlestick chart-column chart-column-big chart-column-decreasing
+chart-column-increasing chart-column-stacked chart-gantt chart-line chart-network
+chart-no-axes-column chart-no-axes-column-decreasing chart-no-axes-column-increasing
+chart-no-axes-combined chart-no-axes-gantt chart-pie chart-scatter chart-spline check
+check-check check-circle check-circle-2 check-line check-square check-square-2 chef-hat cherry
+chess-bishop chess-king chess-knight chess-pawn chess-queen chess-rook chevron-down
+chevron-down-circle chevron-down-square chevron-first chevron-last chevron-left
+chevron-left-circle chevron-left-square chevron-right chevron-right-circle
+chevron-right-square chevron-up chevron-up-circle chevron-up-square chevrons-down
+chevrons-down-up chevrons-left chevrons-left-right chevrons-left-right-ellipsis chevrons-right
+chevrons-right-left chevrons-up chevrons-up-down church cigarette cigarette-off circle
+circle-alert circle-arrow-down circle-arrow-left circle-arrow-out-down-left
+circle-arrow-out-down-right circle-arrow-out-up-left circle-arrow-out-up-right
+circle-arrow-right circle-arrow-up circle-check circle-check-big circle-chevron-down
+circle-chevron-left circle-chevron-right circle-chevron-up circle-dashed circle-divide
+circle-dollar-sign circle-dot circle-dot-dashed circle-ellipsis circle-equal circle-euro
+circle-fading-arrow-up circle-fading-plus circle-gauge circle-help circle-minus circle-off
+circle-parking circle-parking-off circle-pause circle-percent circle-pile circle-play
+circle-plus circle-pound-sterling circle-power circle-question-mark circle-slash
+circle-slash-2 circle-slashed circle-small circle-star circle-stop circle-user
+circle-user-round circle-x circuit-board citrus clapperboard clipboard clipboard-check
+clipboard-clock clipboard-copy clipboard-edit clipboard-list clipboard-minus clipboard-paste
+clipboard-pen clipboard-pen-line clipboard-plus clipboard-signature clipboard-type clipboard-x
+clock clock-1 clock-10 clock-11 clock-12 clock-2 clock-3 clock-4 clock-5 clock-6 clock-7
+clock-8 clock-9 clock-alert clock-arrow-down clock-arrow-left clock-arrow-right clock-arrow-up
+clock-check clock-fading clock-plus closed-caption cloud cloud-alert cloud-backup cloud-check
+cloud-cog cloud-download cloud-drizzle cloud-fog cloud-hail cloud-lightning cloud-moon
+cloud-moon-rain cloud-off cloud-rain cloud-rain-wind cloud-snow cloud-sun cloud-sun-rain
+cloud-sync cloud-upload cloudy clover club code code-2 code-square code-xml coffee cog coins
+columns columns-2 columns-3 columns-3-cog columns-4 columns-settings combine command compass
+component computer concierge-bell cone construction contact contact-2 contact-round container
+contrast cookie cooking-pot copy copy-check copy-minus copy-plus copy-slash copy-x copyleft
+copyright corner-down-left corner-down-right corner-left-down corner-left-up corner-right-down
+corner-right-up corner-up-left corner-up-right cpu creative-commons credit-card croissant crop
+cross crosshair crown cuboid cup-soda curly-braces currency cylinder dam database
+database-arrow-down database-arrow-up database-backup database-check database-minus
+database-plus database-search database-x database-zap decimals-arrow-left decimals-arrow-right
+delete dessert diameter diamond diamond-minus diamond-percent diamond-plus dice-1 dice-2
+dice-3 dice-4 dice-5 dice-6 dices diff disc disc-2 disc-3 disc-album divide divide-circle
+divide-square dna dna-off dock dog dollar-sign donut door-closed door-closed-locked door-open
+dot dot-square download download-cloud drafting-compass drama drill drone droplet droplet-off
+droplets drum drumstick dumbbell ear ear-off earth earth-lock eclipse edit edit-2 edit-3 egg
+egg-fried egg-off ellipse ellipsis ellipsis-vertical equal equal-approximately equal-not
+equal-square eraser ethernet-port euro ev-charger expand external-link eye eye-closed
+eye-dashed eye-off factory fan fast-forward feather fence ferris-wheel file file-archive
+file-audio file-audio-2 file-axis-3-d file-axis-3d file-badge file-badge-2 file-bar-chart
+file-bar-chart-2 file-box file-braces file-braces-corner file-chart-column
+file-chart-column-increasing file-chart-line file-chart-pie file-check file-check-2
+file-check-corner file-clock file-code file-code-2 file-code-corner file-cog file-cog-2
+file-diff file-digit file-down file-edit file-exclamation-point file-headphone file-heart
+file-image file-input file-json file-json-2 file-key file-key-2 file-line-chart file-lock
+file-lock-2 file-minus file-minus-2 file-minus-corner file-music file-output file-pen
+file-pen-line file-pie-chart file-play file-plus file-plus-2 file-plus-corner file-question
+file-question-mark file-scan file-search file-search-2 file-search-corner file-signal
+file-signature file-sliders file-spreadsheet file-stack file-symlink file-terminal file-text
+file-type file-type-2 file-type-corner file-up file-user file-video file-video-2
+file-video-camera file-volume file-volume-2 file-warning file-x file-x-2 file-x-corner files
+film filter filter-x fingerprint fingerprint-pattern fire-extinguisher fish fish-off
+fish-symbol fishing-hook fishing-rod flag flag-off flag-triangle-left flag-triangle-right
+flame flame-kindling flashlight flashlight-off flask-conical flask-conical-off flask-round
+flip-horizontal flip-horizontal-2 flip-vertical flip-vertical-2 flower flower-2 focus
+fold-horizontal fold-vertical folder folder-archive folder-bookmark folder-check folder-clock
+folder-closed folder-code folder-cog folder-cog-2 folder-dot folder-down folder-edit
+folder-git folder-git-2 folder-heart folder-input folder-kanban folder-key folder-lock
+folder-minus folder-open folder-open-dot folder-output folder-pen folder-plus folder-root
+folder-search folder-search-2 folder-symlink folder-sync folder-tree folder-up folder-x
+folders footprints fork-knife fork-knife-crossed forklift form form-input forward frame frown
+fuel fullscreen function-square funnel funnel-plus funnel-x gallery-horizontal
+gallery-horizontal-end gallery-thumbnails gallery-vertical gallery-vertical-end gamepad
+gamepad-2 gamepad-directional gantt-chart gantt-chart-square gauge gauge-circle gavel gem
+georgian-lari ghost gift git-branch git-branch-minus git-branch-plus git-commit
+git-commit-horizontal git-commit-vertical git-compare git-compare-arrows git-fork git-graph
+git-merge git-merge-conflict git-pull-request git-pull-request-arrow git-pull-request-closed
+git-pull-request-create git-pull-request-create-arrow git-pull-request-draft glass-water
+glasses globe globe-2 globe-check globe-lock globe-off globe-x goal gpu grab graduation-cap
+grape grid grid-2-x-2 grid-2-x-2-check grid-2-x-2-plus grid-2-x-2-x grid-2x2 grid-2x2-check
+grid-2x2-plus grid-2x2-x grid-3-x-3 grid-3x2 grid-3x3 grip grip-horizontal grip-vertical group
+guitar ham hamburger hammer hand hand-coins hand-fist hand-grab hand-heart hand-helping
+hand-metal hand-platter handbag handshake hard-drive hard-drive-download hard-drive-upload
+hard-hat hash hat-glasses haze hd hdmi-port heading heading-1 heading-2 heading-3 heading-4
+heading-5 heading-6 headphone-off headphones headset heart heart-crack heart-handshake
+heart-minus heart-off heart-plus heart-pulse heart-x heater helicopter help-circle
+helping-hand hexagon highlighter history home hop hop-off hospital hotel hourglass house
+house-heart house-plug house-plus house-wifi ice-cream ice-cream-2 ice-cream-bowl
+ice-cream-cone id-card id-card-lanyard image image-down image-minus image-off image-play
+image-plus image-up image-upscale images import inbox indent indent-decrease indent-increase
+indian-rupee infinity info inspect inspection-panel italic iteration-ccw iteration-cw
+japanese-yen joystick kanban kanban-square kanban-square-dashed kayak key key-round key-square
+keyboard keyboard-music keyboard-off lamp lamp-ceiling lamp-desk lamp-floor lamp-wall-down
+lamp-wall-up land-plot landmark languages laptop laptop-2 laptop-minimal laptop-minimal-check
+lasso lasso-select laugh layers layers-2 layers-3 layers-minus layers-plus layout
+layout-dashboard layout-freeform layout-grid layout-list layout-panel-left layout-panel-top
+layout-template leaf leafy-green lectern lens-concave lens-convex letter-text library
+library-big library-square life-buoy ligature lightbulb lightbulb-off line-chart
+line-dot-right-horizontal line-squiggle line-style link link-2 link-2-off list list-check
+list-checks list-chevrons-down-up list-chevrons-up-down list-collapse list-end list-filter
+list-filter-plus list-indent-decrease list-indent-increase list-minus list-music list-ordered
+list-plus list-restart list-sort-ascending list-sort-descending list-start list-todo list-tree
+list-video list-x loader loader-2 loader-circle loader-pinwheel locate locate-fixed locate-off
+location-edit lock lock-keyhole lock-keyhole-open lock-open log-in log-out logs lollipop
+luggage m-square magnet mail mail-check mail-minus mail-open mail-plus mail-question
+mail-question-mark mail-search mail-warning mail-x mailbox mails map map-minus map-pin
+map-pin-check map-pin-check-inside map-pin-house map-pin-minus map-pin-minus-inside
+map-pin-off map-pin-pen map-pin-plus map-pin-plus-inside map-pin-search map-pin-x
+map-pin-x-inside map-pinned map-plus mars mars-stroke martini maximize maximize-2 medal
+megaphone megaphone-off meh memory-stick menu menu-square merge message-circle
+message-circle-check message-circle-code message-circle-dashed message-circle-heart
+message-circle-more message-circle-off message-circle-plus message-circle-question
+message-circle-question-mark message-circle-reply message-circle-warning message-circle-x
+message-square message-square-check message-square-code message-square-dashed
+message-square-diff message-square-dot message-square-heart message-square-lock
+message-square-more message-square-off message-square-plus message-square-quote
+message-square-reply message-square-share message-square-text message-square-warning
+message-square-x messages-square metronome mic mic-2 mic-audio-lines mic-off mic-signal
+mic-vocal microchip microscope microwave milestone milk milk-off minimize minimize-2 minus
+minus-circle minus-square mirror-rectangular mirror-round monitor monitor-check monitor-cloud
+monitor-cog monitor-dot monitor-down monitor-off monitor-pause monitor-play monitor-smartphone
+monitor-speaker monitor-stop monitor-up monitor-x moon moon-star more-horizontal more-vertical
+mosque motorbike mountain mountain-snow mouse mouse-left mouse-off mouse-pointer
+mouse-pointer-2 mouse-pointer-2-off mouse-pointer-ban mouse-pointer-click
+mouse-pointer-square-dashed mouse-right move move-3-d move-3d move-diagonal move-diagonal-2
+move-down move-down-left move-down-right move-horizontal move-left move-right move-up
+move-up-left move-up-right move-vertical music music-2 music-3 music-4 navigation navigation-2
+navigation-2-off navigation-off network newspaper nfc non-binary notebook notebook-pen
+notebook-tabs notebook-text notepad-text notepad-text-dashed nut nut-off octagon octagon-alert
+octagon-minus octagon-pause octagon-x omega option orbit origami outdent package package-2
+package-check package-minus package-open package-plus package-search package-x paint-bucket
+paint-roller paintbrush paintbrush-2 paintbrush-vertical palette palmtree panda panel-bottom
+panel-bottom-close panel-bottom-dashed panel-bottom-inactive panel-bottom-open panel-left
+panel-left-close panel-left-dashed panel-left-inactive panel-left-open panel-left-right-dashed
+panel-right panel-right-close panel-right-dashed panel-right-inactive panel-right-open
+panel-top panel-top-bottom-dashed panel-top-close panel-top-dashed panel-top-inactive
+panel-top-open panels-left-bottom panels-left-right panels-right-bottom panels-top-bottom
+panels-top-left paper-bag paperclip parasol parentheses parking-circle parking-circle-off
+parking-meter parking-square parking-square-off party-popper pause pause-circle pause-octagon
+paw-print pc-case pen pen-box pen-line pen-off pen-square pen-tool pencil pencil-line
+pencil-off pencil-ruler pencil-sparkles pentagon percent percent-circle percent-diamond
+percent-square person-standing phi philippine-peso phone phone-call phone-forwarded
+phone-incoming phone-missed phone-off phone-outgoing pi pi-square piano pickaxe
+picture-in-picture picture-in-picture-2 pie-chart piggy-bank pilcrow pilcrow-left
+pilcrow-right pilcrow-square pill pill-bottle pin pin-off pipette pizza plane plane-landing
+plane-takeoff play play-circle play-off play-square plug plug-2 plug-zap plug-zap-2 plus
+plus-circle plus-square pocket-knife podcast podium pointer pointer-off popcorn popsicle
+pound-sterling power power-circle power-off power-square presentation printer printer-check
+printer-x projector proportions puzzle pyramid qr-code quote rabbit radar radiation radical
+radio radio-off radio-receiver radio-tower radius rainbow rat ratio receipt receipt-cent
+receipt-euro receipt-indian-rupee receipt-japanese-yen receipt-pound-sterling
+receipt-russian-ruble receipt-swiss-franc receipt-text receipt-turkish-lira rectangle-circle
+rectangle-ellipsis rectangle-goggles rectangle-horizontal rectangle-vertical recycle redo
+redo-2 redo-dot refresh-ccw refresh-ccw-dot refresh-cw refresh-cw-off refrigerator regex
+remove-formatting repeat repeat-1 repeat-2 repeat-off replace replace-all reply reply-all
+rewind ribbon road rocket rocking-chair roller-coaster rose rotate-3-d rotate-3d rotate-ccw
+rotate-ccw-clock rotate-ccw-key rotate-ccw-square rotate-cw rotate-cw-fading-clock
+rotate-cw-square route route-off router rows rows-2 rows-3 rows-4 rss ruler
+ruler-dimension-line russian-ruble sailboat salad sandwich satellite satellite-dish
+saudi-riyal save save-all save-check save-off save-pen save-plus scale scale-3-d scale-3d
+scaling scan scan-barcode scan-box scan-eye scan-face scan-heart scan-line scan-qr-code
+scan-search scan-square scan-text scatter-chart school school-2 scissors scissors-line-dashed
+scissors-square scissors-square-dashed-bottom scooter screen-share screen-share-off scroll
+scroll-text search search-alert search-check search-code search-slash search-x section send
+send-horizonal send-horizontal send-to-back separator-horizontal separator-vertical server
+server-cog server-crash server-off server-plus settings settings-2 shapes share share-2 sheet
+shell shelving-unit shield shield-alert shield-ban shield-check shield-close shield-cog
+shield-cog-corner shield-ellipsis shield-half shield-keyhole shield-minus shield-off
+shield-plus shield-question shield-question-mark shield-user shield-x ship ship-wheel shirt
+shopping-bag shopping-basket shopping-cart shovel shower-head shredder shrimp shrink shrub
+shuffle sidebar sidebar-close sidebar-open sigma sigma-square signal signal-high signal-low
+signal-medium signal-zero signature signpost signpost-big siren skip-back skip-forward skull
+slash slash-square slice sliders sliders-horizontal sliders-vertical smartphone
+smartphone-charging smartphone-nfc smile smile-plus snail snowflake soap-dispenser-droplet
+sofa solar-panel sort-asc sort-desc soup space spade sparkle sparkles speaker speech
+spell-check spell-check-2 spline spline-pointer split split-square-horizontal
+split-square-vertical spool sport-shoe spotlight spray-can sprout square square-activity
+square-arrow-down square-arrow-down-left square-arrow-down-right square-arrow-left
+square-arrow-out-down-left square-arrow-out-down-right square-arrow-out-up-left
+square-arrow-out-up-right square-arrow-right square-arrow-right-enter square-arrow-right-exit
+square-arrow-up square-arrow-up-left square-arrow-up-right square-asterisk
+square-bottom-dashed-scissors square-centerline-dashed-horizontal
+square-centerline-dashed-vertical square-chart-gantt square-check square-check-big
+square-chevron-down square-chevron-left square-chevron-right square-chevron-up square-code
+square-dashed square-dashed-bottom square-dashed-bottom-code square-dashed-kanban
+square-dashed-mouse-pointer square-dashed-text square-dashed-top-solid square-divide
+square-dot square-equal square-function square-gantt-chart square-kanban square-library
+square-m square-menu square-minus square-mouse-pointer square-off square-parking
+square-parking-off square-pause square-pen square-percent square-pi square-pilcrow square-play
+square-plus square-power square-radical square-round-corner square-scissors square-sigma
+square-slash square-split-horizontal square-split-vertical square-square square-stack
+square-star square-stop square-terminal square-user square-user-round square-x squares-exclude
+squares-intersect squares-subtract squares-unite squircle squircle-dashed squirrel stamp star
+star-check star-half star-minus star-off star-plus star-x stars step-back step-forward
+stethoscope sticker sticky-note sticky-note-check sticky-note-minus sticky-note-off
+sticky-note-plus sticky-note-x sticky-notes stone stop-circle store stretch-horizontal
+stretch-vertical strikethrough subscript subtitles summary sun sun-dim sun-medium sun-moon
+sun-snow sunrise sunset superscript swatch-book swiss-franc switch-camera sword swords syringe
+table table-2 table-cells-merge table-cells-split table-columns-split table-config
+table-of-contents table-properties table-rows-split tablet tablet-smartphone tablets tag
+tag-plus tag-x tags tally-1 tally-2 tally-3 tally-4 tally-5 tangent target telescope tent
+tent-tree terminal terminal-square test-tube test-tube-2 test-tube-diagonal test-tubes text
+text-align-center text-align-end text-align-justify text-align-start text-cursor
+text-cursor-input text-initial text-quote text-search text-select text-selection text-wrap
+theater thermometer thermometer-snowflake thermometer-sun thumbs-down thumbs-up ticket
+ticket-check ticket-minus ticket-percent ticket-plus ticket-slash ticket-x tickets
+tickets-plane timeline timer timer-off timer-reset toggle-left toggle-right toilet tool-case
+toolbox tornado torus touchpad touchpad-off towel-rack tower-control toy-brick tractor
+traffic-cone train train-front train-front-tunnel train-track tram-front transgender trash
+trash-2 tree-deciduous tree-palm tree-pine trees trending-down trending-up trending-up-down
+triangle triangle-alert triangle-dashed triangle-right trophy truck truck-electric
+turkish-lira turntable turtle tv tv-2 tv-minimal tv-minimal-play type type-outline umbrella
+umbrella-off underline undo undo-2 undo-dot unfold-horizontal unfold-vertical ungroup
+university unlink unlink-2 unlock unlock-keyhole unplug upload upload-cloud usb user user-2
+user-check user-check-2 user-circle user-circle-2 user-cog user-cog-2 user-key user-lock
+user-minus user-minus-2 user-pen user-plus user-plus-2 user-round user-round-arrow-left
+user-round-check user-round-cog user-round-key user-round-minus user-round-pen user-round-plus
+user-round-search user-round-x user-search user-shield user-square user-square-2 user-star
+user-x user-x-2 users users-2 users-round utensils utensils-crossed utility-pole van variable
+vault vector-square vegan venetian-mask venus venus-and-mars verified vibrate vibrate-off
+video video-off videotape view voicemail volleyball volume volume-1 volume-2 volume-off
+volume-x vote wallet wallet-2 wallet-cards wallet-minimal wallpaper wand wand-2 wand-sparkles
+warehouse washing-machine watch waves waves-arrow-down waves-arrow-up waves-horizontal
+waves-ladder waves-vertical waypoints webcam webcam-off webhook webhook-off weight
+weight-tilde wheat wheat-off whole-word wifi wifi-cog wifi-high wifi-low wifi-off wifi-pen
+wifi-sync wifi-zero wind wind-arrow-down wine wine-off workflow worm wrap-text wrench
+wrench-off x x-circle x-line-top x-octagon x-square zap zap-off zodiac-aquarius zodiac-aries
+zodiac-cancer zodiac-capricorn zodiac-gemini zodiac-leo zodiac-libra zodiac-ophiuchus
+zodiac-pisces zodiac-sagittarius zodiac-scorpio zodiac-taurus zodiac-virgo zoom-in zoom-out
+`.trim().split(/\s+/));
+function iconId(name) {
+  const trimmed = name.trim();
+  if (LUCIDE_ICONS.has(trimmed))
+    return trimmed;
+  return trimmed.replace(/[\s_]+/g, "-").replace(/([A-Z]+)([A-Z][a-z])/g, "$1-$2").replace(/([a-z\d])([A-Z])/g, "$1-$2").replace(/([A-Za-z])(\d)/g, "$1-$2").replace(/([A-Z])(?=[A-Z])/g, "$1-").toLowerCase().replace(/-+/g, "-");
+}
+function isKnownIcon(name) {
+  return /^data:image\//i.test(name.trim()) || LUCIDE_ICONS.has(iconId(name));
+}
+var DEPICTS = Object.fromEntries(`
+assetclass: gem
+bankaccount: landmark wallet-cards
+clinicalorder: clipboard-pen stethoscope
+fixedasset: hard-drive
+goodsreceipt: package-check package-open
+identitydocument patientidentifier: fingerprint id-card
+mealorder: utensils
+orderitem orderline: list-ordered rows-3 list
+purchaseorder salesorder: shopping-cart shopping-bag
+releaseorder: package-open
+safetycase: shield-check
+salarystructure salarycomponent: hand-coins blocks component
+servicerequest: hand-platter inbox
+serviceprovider: hand-helping
+servicecatalog: book-open
+supportcase: life-buoy headset
+taxlot: percent
+useraccount: circle-user
+workorder: wrench hammer clipboard-list
+access: key-round
+account: circle-user wallet-cards landmark
+accountteam: users-round
+accrual: hourglass timer
+acceptance: signature
+activity: activity
+address: map-pin-house map-pin
+adjustment: sliders-horizontal
+admission: door-open log-in
+adviser advisor consultant: user-star briefcase-business
+agent: headset bot
+agreement contract: file-signature handshake scroll-text
+ai model: brain-circuit bot sparkles
+aircraft flight airline voyageair: plane plane-takeoff tickets-plane
+airport: tower-control
+alert alarm: bell-ring siren
+allergy intolerance: flower-2
+allocation: chart-pie split
+alumni donor donation fundraising: hand-heart heart-handshake
+ambulance: ambulance
+announcement notification: megaphone bell
+applicant application: file-user file-pen
+appointment booking reservation: calendar-check calendar-clock calendar-heart
+approval authorization preauthorization: stamp badge-check
+article knowledge: book-open book-marked
+assay experiment: flask-conical flask-round test-tube-diagonal
+assessment evaluation exam: clipboard-check notebook-pen
+asset equipment: hard-drive package monitor-cog
+attachment: paperclip
+attendance: user-check calendar-check-2
+attribute: list-filter
+attribution: git-branch
+audit: file-search scroll-text
+author: pen-tool
+baggage luggage: luggage
+balance: scale
+bank: landmark
+batch lot: boxes layers
+bay: square-parking
+bed: bed bed-double
+benchmark: ruler
+beneficiary nominee beneficial: hand-heart user-round-check
+bid tender: gavel
+billing charge fee: receipt circle-dollar-sign hand-coins
+blood transfusion: droplets droplet
+bond: scroll
+branch: git-branch store
+breach breakglass: shield-alert siren
+budget: piggy-bank calculator
+bundle: package-plus
+building facility: building building-2
+bug problem: bug
+calculation: calculator
+call: phone-call phone
+campaign: megaphone target
+campus university school institution: school university
+capa corrective: wrench shield-check
+care nursing: heart-pulse hand-heart
+cargo container: container package-open
+case: briefcase folder-open
+cash: banknote coins
+catalog catalogue: book-open library
+category: folder-tree tags
+certificate certification: file-badge award
+change: git-compare-arrows replace
+channel: radio-tower message-square-share
+checklist check: list-checks clipboard-check
+chemical: flask-conical
+claim: file-warning shield-question-mark
+class classroom lesson: presentation shapes
+classification: network
+client customer: contact-round contact handshake
+clinical clinician: stethoscope
+clinic hospital: hospital
+comment: message-square-text message-circle-more
+commission commissioning: badge-percent
+communication message conversation: messages-square message-circle mail
+company organization organisation tenant: building-2 building
+competitor: swords
+complaint concern grievance: message-square-warning frown
+compliance: shield-check scale
+component: component
+compound: atom hexagon
+conflict: git-merge-conflict
+consent: file-check-2 shield-user
+consignment shipment: truck package-check ship
+contact: contact contact-round
+contingency: umbrella
+corporate: building-2
+correlation: chart-scatter
+cost expense: wallet hand-coins circle-dollar-sign
+counter count: hash list-checks
+country region territory: globe map
+coupon discount promotion offer: ticket-percent badge-percent tags
+course program programme curriculum: graduation-cap book-open-check
+coverage insurance: umbrella shield-plus
+credential qualification: badge-check id-card-lanyard
+credit card membership: credit-card id-card
+currency: badge-dollar-sign coins
+customs tariff: stamp percent
+damage: triangle-alert
+dance: music
+data dataset: database
+declaration: file-text
+defect: circle-alert
+delivery: truck package-check
+department ward division: building layers-2 network
+depreciation: trending-down
+design drawing: pencil-ruler drafting-compass
+deviation: triangle-alert
+device: smartphone monitor-smartphone cpu
+diagnosis diagnostic: scan-search stethoscope
+discharge: log-out door-open
+discipline: gavel
+dispense pharmacy: pill-bottle pill
+distribution: split
+document file: file-text files
+downtime outage: power-off
+driver: circle-user
+effluent waste: recycle trash-2 biohazard
+email: mail
+emergency: siren
+employee staff worker: id-card-lanyard id-card user-cog
+encounter visit: stethoscope map-pinned
+enrollment enrolment registration: user-plus clipboard-pen
+entitlement: ticket-check
+environmental: leaf
+equity: chart-candlestick trending-up
+estimate quote quotation proposal: file-pen-line file-text clipboard-pen
+event: calendar-days
+factory manufacturing plant: factory
+feedback survey: message-square-heart smile-plus
+field: text-cursor-input
+filing: folder-archive archive
+finding observation: eye search-check
+fiscal period: calendar-range calendar-days
+fleet car: car-front car
+folio: notebook-text
+forecast projection: chart-spline chart-line trending-up
+fund funding: piggy-bank hand-coins
+gain: trending-up
+gate: door-closed
+goal target milestone: target flag milestone
+goods: package-check package
+guardian parent: shield-user users-round
+handover: hand-platter
+health: heart-pulse
+hierarchy: network folder-tree
+history snapshot: history camera
+hold: hand lock
+holding: chart-pie gem
+hazard dangerous hazardous: triangle-alert biohazard
+household home residence: house house-heart
+housekeeping cleaning wash: spray-can brush-cleaning
+identifier identity: fingerprint id-card
+image photo: image images
+imaging: scan radiation
+immunization vaccination vaccine: syringe
+incident: siren shield-alert triangle-alert
+income revenue: circle-dollar-sign trending-up
+infection: bug biohazard
+information request: circle-question-mark
+inspection: scan-line search-check
+instruction: list-checks file-text
+instructor teacher faculty trainer: user-pen graduation-cap
+instrument: microscope gauge
+integration: plug-zap webhook
+interaction: messages-square
+interchange: arrow-left-right
+inventory stock: warehouse boxes package-search
+investment investor: trending-up chart-candlestick
+invoice bill: receipt-text receipt file-text
+issue: circle-alert
+item: package box
+journal ledger: book-text notebook-text
+kyc aml fatca crs: scan-face user-search shield-check file-search
+lab laboratory: microscope test-tubes
+lead prospect: user-plus user-search
+leave holiday vacation: tree-palm calendar-off
+leg route: route waypoints
+legal law attorney: scale gavel
+liability debt: weight trending-down
+library: library
+license licence permit: file-badge file-check
+loan: hand-coins
+location site place: map-pin map-pinned
+maintenance repair service: wrench hammer settings
+manufacturer: factory
+match reconciliation: git-compare-arrows equal-approximately scale
+material: layers
+meal food menu: utensils soup
+meeting: users
+medical: clipboard-plus heart-pulse
+medication medicine drug: pill syringe tablets
+member person user people: user-round users-round circle-user
+mutual scheme sip stp swp: repeat chart-no-axes-combined repeat-2 undo-2
+movement transfer transaction: arrow-left-right move-right arrow-right-left
+note: notebook-pen sticky-note
+offline: wifi-off
+onboarding: rocket user-round-plus
+operating surgery surgical theatre: scissors syringe slice
+opportunity deal: handshake trending-up
+order: shopping-cart clipboard-list
+packing pack: package-open package
+partner: handshake
+party: users-round
+pass visa: id-card ticket-check
+passenger: luggage
+patient: user-round heart-pulse bed
+payer: wallet-cards landmark
+payment payout: wallet banknote credit-card
+payroll payslip salary: banknote hand-coins receipt-text
+performance: gauge chart-no-axes-column-increasing
+permission: key-round
+plan planning: map clipboard-list route
+pms aif amc: chart-pie landmark building-2
+point stop port: map-pin anchor
+policy: shield-check scroll-text
+portfolio: briefcase-business chart-pie
+post blog: newspaper
+practitioner doctor physician: stethoscope briefcase-medical
+prescription: clipboard-pen pill
+price pricing: tag badge-dollar-sign
+procedure: list-checks activity
+procurement purchase purchasing: shopping-cart shopping-bag shopping-basket
+product: package box shopping-bag
+profile: circle-user user-cog
+project: folder-kanban hard-hat
+property estate: house-plus building
+protocol study trial: microscope notebook-pen
+provider: hand-helping
+quality: badge-check
+queue waitlist: list-ordered hourglass
+rating review: star star-half
+rebalance: scale
+rebate: badge-percent
+recall: undo-2
+receipt receiving: receipt package-check
+recommendation: lightbulb thumbs-up
+refund return: undo-2 rotate-ccw
+regulatory regulation: landmark scale
+relationship relation: link
+release: rocket
+report: chart-column file-chart-column
+request requisition ticket: ticket inbox clipboard-pen
+requirement: list-todo
+research: microscope telescope
+residency: map-pin-check
+resource: blocks users-round
+response: reply
+result: chart-column-increasing file-check
+retention: archive archive-restore
+revision version: file-diff history
+risk: shield-alert triangle-alert
+role: shield-user user-cog
+room: door-open door-closed
+routing: route
+safeguarding safety: shield-check hard-hat shield-plus
+sale sales: chart-line trending-up
+sample specimen: test-tube test-tubes pipette
+scenario assumption: git-fork lightbulb
+schedule roster shift session timetable: calendar-days calendar-range calendar-clock clock
+screening: scan-search
+section: panels-top-left
+security: shield lock
+series: layers
+settlement: handshake
+ship vessel shipping: ship ship-wheel anchor
+skill training: award graduation-cap
+sla deadline: timer alarm-clock
+source: git-branch
+stage pipeline: chart-no-axes-gantt filter
+statement: file-spreadsheet
+storage warehouse: warehouse archive
+store shop: store shopping-bag
+structure: network
+student learner: graduation-cap backpack
+subbroker broker: handshake user-star
+subscription: repeat
+suitability: clipboard-check badge-check
+supplier vendor: truck factory
+support: life-buoy headset
+tag label: tag tags
+task: list-todo square-check-big
+tax: percent calculator
+team crew group: users-round users
+template: layout-template
+terminal: tower-control
+term semester academic year: calendar-range calendar-days
+threshold: gauge
+touchpoint: mouse-pointer-click
+trade: arrow-left-right
+transport transportation trip: truck bus route
+turnaround: refresh-cw
+type kind: shapes
+usage use: gauge
+utility: plug
+valuation value: gem chart-line
+variant option: swatch-book
+vehicle: car-front car
+vgm weight: weight
+voyage: ship-wheel ship
+work job: hammer wrench clipboard-list
+`.trim().split(`
+`).flatMap((line) => {
+  const [words = "", icons = ""] = line.split(": ");
+  return words.split(" ").map((word) => [word, icons]);
+}));
+var WEAK = {
+  assignment: "user-round-check pin",
+  call: "phone-call",
+  code: "hash",
+  detail: "list",
+  entry: "square-pen list-plus",
+  event: "calendar-days zap",
+  history: "history",
+  item: "list-ordered rows-3 package",
+  line: "rows-3 list-ordered list",
+  log: "scroll-text history",
+  profile: "circle-user",
+  record: "file-text clipboard-list",
+  status: "circle-dot",
+  type: "shapes tags",
+  unit: "building layers-2"
+};
+function wordsOf(entity) {
+  return entity.replace(/([a-z\d])([A-Z])/g, "$1 $2").replace(/([A-Z]+)([A-Z][a-z])/g, "$1 $2").toLowerCase().split(/[^a-z\d]+/).filter(Boolean).map((word) => DEPICTS[word] || WEAK[word] ? word : word.replace(/ies$/, "y").replace(/s$/, ""));
+}
+function suggestIcon(entity, taken = new Set) {
+  const words = wordsOf(entity).reverse();
+  const pairs = words.slice(1).map((word, index) => DEPICTS[`${word}${words[index]}`]);
+  const strong = words.filter((word) => DEPICTS[word] && !WEAK[word]).map((word) => DEPICTS[word]);
+  const weak = words.map((word) => WEAK[word]).filter((icons) => icons !== undefined);
+  const candidates = [...pairs.filter((icons) => icons !== undefined), ...strong, ...weak].flatMap((icons) => icons.split(" "));
+  if (candidates.length === 0)
+    candidates.push("box", "shapes", "square-stack", "component");
+  return candidates.find((icon) => !taken.has(icon)) ?? candidates[0];
+}
+var SUGGESTED_ICONS = [
+  ...new Set([...Object.values(DEPICTS), ...Object.values(WEAK)].flatMap((icons) => icons.split(" ")))
+];
+function nearestIcon(name) {
+  const id = iconId(name);
+  if (id.length < 3)
+    return;
+  const near = (icon) => icon.startsWith(`${id}-`);
+  return SUGGESTED_ICONS.find(near) ?? [...LUCIDE_ICONS].find(near);
+}
+function iconLabel(id) {
+  return id.split("-").map((part) => part.charAt(0).toUpperCase() + part.slice(1)).join("");
 }
 
 // common/language/field-logic.ts
@@ -4191,6 +4962,7 @@ class CheckEngine {
     this.checkCategoryDirectives();
     this.checkLineItems();
     this.checkHelpText();
+    this.checkIcons();
     this.checkSectionDirectives();
     this.checkHooks();
     this.checkAutomationTriggers();
@@ -5286,6 +6058,44 @@ class CheckEngine {
         hint: `If a list of every ${entity.name} away from its ${candidate} is not a screen anyone opens, ` + `declare \`%%entity ${entity.name} parent: ${candidate}\` — the dictionary then drops its dashboard ` + `card and gives it a tab inside the ${candidate} window, linked on ${link?.name}. ` + `If it is a thing in its own right, leave it: a reference is the opposite on all three questions (§3.5.1).`
       });
     }
+  }
+  checkIcons() {
+    const own = new Map;
+    for (const { text, lineNo } of this.src.findAll(/^\s*%%entity\s+\w+\s/)) {
+      const match = /^\s*%%entity\s+(\w+)\s+(?:.*;\s*)?icon:\s*([^;]+)/.exec(text);
+      if (!match)
+        continue;
+      const [, entity = "", name = ""] = match;
+      own.set(entity, name.trim());
+      if (!isKnownIcon(name))
+        this.unknownIcon(`%%entity ${entity}`, name, lineNo, entity);
+    }
+    for (const { text, lineNo } of this.src.findAll(/^\s*%%category\b/)) {
+      const name = /\bicon:\s*([^;]+)/.exec(text)?.[1];
+      const category = /\bname:\s*([^;]+)/.exec(text)?.[1]?.trim() ?? "";
+      if (name && !isKnownIcon(name))
+        this.unknownIcon(`%%category ${category}`, name, lineNo, category);
+    }
+    const taken = new Set([...own.values()].map(iconId));
+    for (const entity of this.model.entities) {
+      if (own.has(entity.name))
+        continue;
+      const icon = suggestIcon(entity.name, taken);
+      taken.add(icon);
+      this.warn("EML169", `Entity "${entity.name}" has no %%entity icon:.`, {
+        line: this.src.findLine(new RegExp(`^\\s*%%entity\\s+${entity.name}\\s`)) ?? this.src.findLine(new RegExp(`^\\s*${entity.name}\\s*\\{`)),
+        context: `${entity.name}=${iconLabel(icon)}`,
+        hint: `Add \`%%entity ${entity.name} icon: ${iconLabel(icon)}\`, or another name from https://lucide.dev/icons that depicts it better. It is what the dashboard card, the window heading and the navigation draw: the first thing that tells a person what this is.`
+      });
+    }
+  }
+  unknownIcon(where, name, line, subject) {
+    const icon = iconLabel(nearestIcon(name) ?? suggestIcon(subject));
+    this.warn("EML179", `${where} icon: "${name.trim()}" is not an icon lucide has.`, {
+      line,
+      context: `${name.trim()}=${icon}`,
+      hint: `Nothing would be drawn for it. Write \`${icon}\`, or look one up at https://lucide.dev/icons.`
+    });
   }
   nameAsWords(name) {
     return name.replace(/[_.]+/g, " ").trim().toLowerCase();
@@ -7087,6 +7897,8 @@ var AUTO_FIXABLE_CODES = new Set([
   "EML103",
   "EML288",
   "EML287",
+  "EML169",
+  "EML179",
   "EML172",
   "EML174",
   "EML175",
@@ -7139,6 +7951,10 @@ function applyFix(lines, issue) {
       return fixCamelCaseRuleCondition(lines, issue, base);
     case "EML288":
       return fixQuotedCheck(lines, issue, base);
+    case "EML169":
+      return fixMissingIcon(lines, issue, base);
+    case "EML179":
+      return fixUnknownIcon(lines, issue, base);
     case "EML172":
       return fixUnplacedColumns(lines, issue, base);
     case "EML174":
@@ -7237,6 +8053,37 @@ function fixUniqueField(lines, issue, base) {
     base.description = wanted ? "The unique index is already declared; deleted the line." : "unique: false says nothing; deleted the line.";
   }
   base.applied = true;
+  return base;
+}
+function fixMissingIcon(lines, issue, base) {
+  const [entity, icon] = (issue.context ?? "").split("=");
+  const index = (issue.line ?? 0) - 1;
+  const anchor = lines[index];
+  if (!entity || !icon || anchor === undefined) {
+    base.description = "Could not read the entity and its icon from the issue.";
+    return base;
+  }
+  const after = `${/^\s*/.exec(anchor)?.[0] ?? ""}%%entity ${entity} icon: ${icon}`;
+  const at = /^\s*%%entity\b/.test(anchor) ? index + 1 : index;
+  lines.splice(at, 0, after);
+  base.applied = true;
+  base.description = `Gave "${entity}" the icon ${icon}.`;
+  base.changes = [{ lineNo: at + 1, before: "", after, action: "insert" }];
+  return base;
+}
+function fixUnknownIcon(lines, issue, base) {
+  const [name, icon] = (issue.context ?? "").split("=");
+  const index = (issue.line ?? 0) - 1;
+  const before = lines[index];
+  if (!name || !icon || !before?.includes(name)) {
+    base.description = `Line ${issue.line ?? "?"} does not name that icon; left alone.`;
+    return base;
+  }
+  const after = before.replace(/(\bicon:\s*)([^;]+?)(?=\s*(;|$))/, (_, key) => key + icon);
+  lines[index] = after;
+  base.applied = true;
+  base.description = `Wrote ${icon} for "${name}".`;
+  base.changes = [{ lineNo: index + 1, before, after, action: "replace" }];
   return base;
 }
 function rowsSpan(text) {

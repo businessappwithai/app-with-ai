@@ -78,14 +78,14 @@ export interface RemoteEmbedderOptions {
   baseUrl: string;
   model: string;
   timeoutMs?: number;
-  fetchImpl?: typeof fetch;
+  fetchImpl?: FetchLike;
 }
 
 /** Server-side embedding (e.g. bge-small-en) for parity with a server-embedded corpus. */
 export class RemoteEmbedder implements Embedder {
   readonly dim = EMBEDDING_DIM;
   readonly model: string;
-  private readonly fetchImpl: typeof fetch;
+  private readonly fetchImpl: FetchLike;
 
   constructor(private readonly options: RemoteEmbedderOptions) {
     this.model = options.model;

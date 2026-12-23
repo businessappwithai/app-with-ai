@@ -83,6 +83,7 @@ RUN mkdir -p /app/data /app/logs && \
 EXPOSE 3000
 
 ENV NODE_ENV=production \
+    COPILOTKIT_TELEMETRY_DISABLED=true DO_NOT_TRACK=1 \
     PORT=3000 \
     PUBLIC_DIR=/app/dist/client
 

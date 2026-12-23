@@ -28,6 +28,8 @@
  *   EML117  No primary key → prepend  string id PK  to entity block
  *   EML421  State workflow: no [*] → FirstState → insert initial transition
  *   EML422  State workflow: no terminal state → append LastState --> [*]
+ *   EML169  An entity with no icon → write the one its name suggests
+ *   EML179  An icon lucide does not have → the nearest one it has
  *   EML172  Columns no %%section row places → append them to the entity's last
  *           section, two per row
  *   EML174  A %%section row of three or more columns → split it into rows of two
@@ -169,6 +171,10 @@ function applyFix(lines: string[], issue: Issue): FixResult {
       return fixCamelCaseRuleCondition(lines, issue, base);
     case "EML288":
       return fixQuotedCheck(lines, issue, base);
+    case "EML169":
+      return fixMissingIcon(lines, issue, base);
+    case "EML179":
+      return fixUnknownIcon(lines, issue, base);
     case "EML172":
       return fixUnplacedColumns(lines, issue, base);
     case "EML174":
@@ -301,6 +307,44 @@ function fixUniqueField(lines: string[], issue: Issue, base: FixResult): FixResu
       : "unique: false says nothing; deleted the line.";
   }
   base.applied = true;
+  return base;
+}
+
+// ---------------------------------------------------------------------------
+// Fix: EML169, EML179 — the icon that depicts an entity (language/icons.ts)
+// ---------------------------------------------------------------------------
+
+/** After the entity's own directive, else straight before its block. */
+function fixMissingIcon(lines: string[], issue: Issue, base: FixResult): FixResult {
+  const [entity, icon] = (issue.context ?? "").split("=");
+  const index = (issue.line ?? 0) - 1;
+  const anchor = lines[index];
+  if (!entity || !icon || anchor === undefined) {
+    base.description = "Could not read the entity and its icon from the issue.";
+    return base;
+  }
+  const after = `${/^\s*/.exec(anchor)?.[0] ?? ""}%%entity ${entity} icon: ${icon}`;
+  const at = /^\s*%%entity\b/.test(anchor) ? index + 1 : index;
+  lines.splice(at, 0, after);
+  base.applied = true;
+  base.description = `Gave "${entity}" the icon ${icon}.`;
+  base.changes = [{ lineNo: at + 1, before: "", after, action: "insert" }];
+  return base;
+}
+
+function fixUnknownIcon(lines: string[], issue: Issue, base: FixResult): FixResult {
+  const [name, icon] = (issue.context ?? "").split("=");
+  const index = (issue.line ?? 0) - 1;
+  const before = lines[index];
+  if (!name || !icon || !before?.includes(name)) {
+    base.description = `Line ${issue.line ?? "?"} does not name that icon; left alone.`;
+    return base;
+  }
+  const after = before.replace(/(\bicon:\s*)([^;]+?)(?=\s*(;|$))/, (_, key: string) => key + icon);
+  lines[index] = after;
+  base.applied = true;
+  base.description = `Wrote ${icon} for "${name}".`;
+  base.changes = [{ lineNo: index + 1, before, after, action: "replace" }];
   return base;
 }
 
@@ -1141,6 +1185,8 @@ ${c.bold("AUTO-FIXABLE CODES")}
   EML103   A column the generator adds anyway → delete the line
   EML288   quoted check in a %%jdm-graph → remove the quotes
   EML287   camelCase in a %%action when: → rewrite it as the snake_case column
+  EML169   an entity with no icon → write the one its name suggests
+  EML179   an icon lucide does not have → the nearest one it has
   EML172   columns no %%section row places → append them to the last section
   EML174   a %%section row of three or more → split it into rows of two
   EML175   a column placed in two %%section rows → remove the later one

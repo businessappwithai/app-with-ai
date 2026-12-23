@@ -158,7 +158,7 @@ its `%%workflow` directive gave it.
 | `audited` | `true` \| `false` — emit audit trail *(validated)* |
 | `softDelete` | `true` \| `false` — use `deleted_at` *(validated)* |
 | `label` | UI display label *(validated)* |
-| `icon` | UI icon name *(validated)* |
+| `icon` | The lucide icon that depicts the entity: its card, window heading and navigation entry. Required (`EML169`), and one lucide has (`EML179`) |
 | `help` | Human-readable description — stored in `sys_table.description` and used as the opening paragraph of that entity's section in `manual.html`. Required on every entity, and it has to be domain knowledge rather than the name again — see below *(compiled)* |
 | `parent` | This entity is a **line item** of the one named — see below *(compiled)* |
 

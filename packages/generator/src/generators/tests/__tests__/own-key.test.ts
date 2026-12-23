@@ -1,7 +1,7 @@
 /**
  * `string patient_id PK` in Patient is the record's own key, not a reference to a patient. The
  * harness read every `*_id` column as a reference, so seeding gave each patient the id of another
- * one, and the unique column refused every row after the first (website/examples/clinic.erd.mmd).
+ * one, and the unique column refused every row after the first (a clinic model).
  */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";

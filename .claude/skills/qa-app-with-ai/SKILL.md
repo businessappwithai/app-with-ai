@@ -198,7 +198,7 @@ Sign in as a second reporting account (addresses are in `reporting/README.md`,
 checkout), and run models one after another:
 
 ```bash
-export QA_DIR=/tmp/qa QA_OUT=./qa-out NODE_PATH=$(npm root -g)   # Playwright is a global module
+export QA_DIR=/tmp/qa QA_OUT=./qa-out NODE_PATH=$PWD/node_modules   # where Playwright is; everything here runs on Bun
 cp .claude/skills/qa-app-with-ai/scripts/* $QA_DIR/
 for k in crm drug hospital dance investment education airport shipping service unified sales construction; do
   $QA_DIR/pipeline.sh $k
@@ -210,6 +210,7 @@ done
 | `dl.js <key>` | Opens `run-in-browser.html#<key>`, presses Generate, then *Download the deployable app (.zip)* |
 | `pipeline.sh <key>` | The whole run for one model, logged to `$QA_DIR/log/<key>.log` |
 | `shot.js <key>` | Reporting home, a dashboard, a report, a chart, a pie and a line chart, the app's dashboard and a list |
+| `qa.cjs <key> [app,report,phone,chat]` | All four applications by clicks: every list and admin screen, the reporting platform on the shared address, windows turned on for the phone and then used there, the chat opening records and reports. Fails on error text, raw ids, console errors and any request that leaves the machine |
 | `crud.js <key> AUTO:6` | Create, edit, read and delete on the first six entities, by clicks. Reports `create` / `update` / `read` / `delete` per entity |
 | `rolecheck.js <key>` | Signs in as a narrow reporting role and opens up to twelve reports: how many it may read, how many are refused, and the refusal text |
 | `sandbox-ca.py` | **Sandbox only** — see *In a sandbox* |

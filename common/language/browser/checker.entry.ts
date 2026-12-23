@@ -269,8 +269,10 @@ export function formatNextSteps(report: CheckReport): string {
  * | `EML152` | `sys_table.description` empty — the entity's manual section opens with nothing |
  * | `EML153` | `sys_column.description` empty — the field prints a dash in the form and the manual |
  * | `EML154` | a `%%category` the parser drops, so its entities fall into "General" |
+ * | `EML169` | `sys_table.icon` empty — the card, the window and the navigation draw a generic shape |
  * | `EML170` | no `sys_field_group` at all — the form is one flat, unheaded list |
  * | `EML172` | a column no `%%section` row places — it lands in a trailing "Other" section |
+ * | `EML179` | an icon name lucide does not have — a placeholder is drawn where the icon should be |
  * | `EML177` | `sys_field_group.description` empty — a section heading with nothing under it |
  */
 const DICTIONARY_COMPLETENESS = new Set([
@@ -280,9 +282,11 @@ const DICTIONARY_COMPLETENESS = new Set([
   "EML152",
   "EML153",
   "EML154",
+  "EML169",
   "EML170",
   "EML172",
   "EML177",
+  "EML179",
 ]);
 
 /**
@@ -290,7 +294,7 @@ const DICTIONARY_COMPLETENESS = new Set([
  * `%%report` directives it can run and 10 `%%dashboard`s of its own. Warnings by
  * severity, because the generator accepts a model without them, and gaps by
  * consequence — a role that can see its records and ask nothing about them — so
- * `audit-model.mjs` fails while any stands, exactly as it does for the nine
+ * `audit-model.mjs` fails while any stands, exactly as it does for the
  * dictionary codes above. Kept apart from that set because they are not about the
  * Application Dictionary, and the closing words must not say they are.
  */
@@ -353,9 +357,7 @@ export function formatReport(report: CheckReport): string {
   const dictionaryGaps = report.issues.filter((issue) =>
     DICTIONARY_COMPLETENESS.has(issue.code)
   ).length;
-  const reportingGaps = report.issues.filter((issue) =>
-    REPORTING_COVERAGE.has(issue.code)
-  ).length;
+  const reportingGaps = report.issues.filter((issue) => REPORTING_COVERAGE.has(issue.code)).length;
   const gaps = [
     dictionaryGaps > 0
       ? `${dictionaryGaps} Application Dictionary gap${dictionaryGaps === 1 ? "" : "s"}`

@@ -44,7 +44,7 @@
 
 
 /**
- * The audit as a library: the twenty-three checks over a model's text, with no
+ * The audit as a library: the twenty-four checks over a model's text, with no
  * file system and no network, so a browser can run exactly what this runner
  * runs. `check` and `checkAndFix` are the published modules' functions, passed
  * in rather than imported, because where they come from is the runner's
@@ -149,6 +149,16 @@ export function audit(src, { check, checkAndFix, file = "model.mmd" }) {
       `every entity's form laid out in %%section rows, every column placed, every section explained `
       + `(${sections} section lines`
       + (codes.length ? `; ${count("EML170")} entities with none, ${count("EML172")} with unplaced columns, ${count("EML177")} sections without help` : "") + ")");
+  }
+
+  /* §10.11 — the icon that explains each entity. None (EML169) draws a generic
+     shape on its card, and a name lucide lacks (EML179) a placeholder. */
+  {
+    const codes = check(src).issues.filter((i) => ["EML169", "EML179"].includes(i.code));
+    const icons = (src.match(/^\s*%%entity \S+ icon:/gm) || []).length;
+    say(codes.length === 0,
+      `an icon that depicts it on every entity (${icons}`
+      + (codes.length ? `; ${codes.length} missing or not lucide's: ${codes.slice(0, 4).map((i) => i.context).join(", ")}` : "") + ")");
   }
 
   /* §10.12 — line items, and where the dictionary puts them.

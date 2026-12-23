@@ -96,7 +96,7 @@ Check if a command exists in the system PATH.
 **Example:**
 ```typescript
 if (!CliExecutor.isCommandAvailable('nest')) {
-  console.warn('Install NestJS CLI with: npm install -g @nestjs/cli');
+  console.warn('Install NestJS CLI with: bun install -g @nestjs/cli');
 }
 ```
 

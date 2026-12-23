@@ -90,6 +90,7 @@ FROM oven/bun:1.5.0-alpine
 WORKDIR /app
 
 ENV NODE_ENV=production \
+    COPILOTKIT_TELEMETRY_DISABLED=true DO_NOT_TRACK=1 \
     PORT={{project.frontendPort}} \
     BACKEND_PORT={{project.backendPort}}
 

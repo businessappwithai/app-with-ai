@@ -1954,7 +1954,7 @@ async function buildSchemaDefinition(
 #!/bin/bash
 
 # Build ANTLR4 TypeScript parser from grammar
-# Requires: npm install -g antlr4ts-cli
+# Requires: bun install -g antlr4ts-cli
 
 GRAMMAR_DIR="$(dirname "$0")/grammars"
 OUTPUT_DIR="$(dirname "$0")/generated"

@@ -153,14 +153,23 @@ erDiagram
     ClassPack     ||--o{ Payment       : "settled by"
 
     %%entity Member help: A person who buys class packs and books places in sessions. Created at first sign-up and kept after their last booking so attendance history survives.
+    %%entity Member icon: UserRound
     %%entity Instructor help: A teacher the studio schedules against sessions. Kept separate from Member because an instructor may also attend classes as a member.
+    %%entity Instructor icon: UserPen
     %%entity Room help: A physical studio space with a capacity. The capacity is the ceiling a session's bookable places are set from.
+    %%entity Room icon: DoorOpen
     %%entity ClassOffering help: A class the studio sells — a name, a level and a duration. Distinct from the individual sessions it is scheduled as.
+    %%entity ClassOffering icon: Presentation
     %%entity ClassSession help: One dated, timed occurrence of an offering, in a room, taught by an instructor. This is the thing a member actually books.
+    %%entity ClassSession icon: CalendarDays
     %%entity Booking help: One member's place in one session. Created when the place is taken; terminal once attended, cancelled, forfeited or marked a no-show.
+    %%entity Booking icon: CalendarCheck
     %%entity WaitlistEntry help: A member's position in the queue for a full session. Promoted to a Booking in join order when a place is released.
+    %%entity WaitlistEntry icon: ListOrdered
     %%entity ClassPack help: A block of prepaid class credits bought by a member. Credits are drawn down by bookings and expire on a fixed date.
+    %%entity ClassPack icon: PackageOpen
     %%entity Payment help: Money received against a class pack. Recorded once and never edited; a correction is a second, offsetting record.
+    %%entity Payment icon: Wallet
     %%entity WaitlistEntry parent: ClassSession
 
     %%field Member.email help: The address all booking confirmations and cancellation notices go to. Unique — a second sign-up with the same address updates the existing member rather than creating a rival record.

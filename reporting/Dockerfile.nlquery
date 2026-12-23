@@ -2,7 +2,7 @@
 # Llama.cpp Server - Text-to-SQL Engine
 # Optional service for NL Query support
 # ==========================================
-FROM node:20-alpine
+FROM oven/bun:1.5.0-alpine
 
 WORKDIR /app
 

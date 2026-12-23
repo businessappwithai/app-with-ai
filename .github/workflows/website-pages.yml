@@ -51,11 +51,6 @@ jobs:
         with:
           bun-version: ${{ env.BUN_VERSION }}
 
-      - name: Setup Node
-        uses: actions/setup-node@v4
-        with:
-          node-version: "22"
-
       # Writes the guide's models and the site's generator bundles. Plain Bun, no install.
       - name: Write the shared files beside the site
         run: bun scripts/sync-common.ts
@@ -71,7 +66,7 @@ jobs:
       # Every page at its own path with its body unchanged, and every other published file
       # byte for byte — including /guide/ and the llms.txt chunks at the root.
       - name: The build serves the site unchanged
-        run: node website/scripts/check-build.mjs
+        run: bun website/scripts/check-build.mjs
 
       - name: Setup Pages
         uses: actions/configure-pages@v5

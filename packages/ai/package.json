@@ -24,9 +24,9 @@
   },
   "scripts": {
     "build": "bun build src/index.ts src/cli/convert.ts src/mastra.ts --outdir dist --target node --format esm --external @appwithai/core --external @mastra/core --external @anthropic-ai/sdk --external @ag-ui/mastra --external @mastra/loggers --external @mastra/libsql --external @mastra/memory --external @mastra/fastembed --external @e2b/code-interpreter --external @ai-sdk/openai --external openai --external zod --external commander --external @mastra/rag --external @mastra/pg --external pg --external @appwithai/generator",
-    "dev": "bunx mastra dev --dir src/mastra --env ../../.env",
-    "start": "node dist/mastra.js",
-    "start:mastra": "node dist/mastra.js"
+    "dev": "bunx --bun mastra dev --dir src/mastra --env ../../.env",
+    "start": "bun dist/mastra.js",
+    "start:mastra": "bun dist/mastra.js"
   },
   "type": "module",
   "types": "./dist/index.d.ts",

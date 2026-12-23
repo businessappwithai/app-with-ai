@@ -589,28 +589,45 @@ erDiagram
     %% produces an application whose every field is a label somebody guesses at.
 
     %%entity User help: Someone who signs in and does the work — a rep, a manager, an agent. Every business record names one as its owner.
+    %%entity User icon: UserRound
     %%entity Team help: A group of users under one manager, carrying a shared quota. Teams are how sales targets roll up.
+    %%entity Team icon: UsersRound
     %%entity Territory help: A slice of the market — a region, a country, a company-size band — that accounts are assigned to.
+    %%entity Territory icon: Globe
     %%entity Account help: A company you sell to or support. Almost everything else in this application hangs off an account.
+    %%entity Account icon: WalletCards
     %%entity Contact help: A person at an account. Contacts are who you talk to; accounts are who you invoice.
+    %%entity Contact icon: Contact
     %%entity Lead help: An unqualified enquiry that has not been connected to an account yet. A lead is either converted into an account, a contact and an opportunity, or disqualified.
+    %%entity Lead icon: UserPlus
     %%entity Campaign help: A marketing programme with a budget and a window, run to generate leads.
+    %%entity Campaign icon: Megaphone
     %%entity CampaignMember help: One person on one campaign's target list, and whether they responded.
+    %%entity CampaignMember icon: UserCheck
     %%entity CampaignMember identifier: campaign_id, lead_id
     %%entity CampaignMember parent: Campaign
     %%entity Opportunity help: A deal in progress against an account, with an amount, a stage and a close date. The pipeline is the sum of these.
+    %%entity Opportunity icon: TrendingUp
     %%entity OpportunityLineItem help: One product on one opportunity, priced. The opportunity's amount is what these add up to.
+    %%entity OpportunityLineItem icon: List
     %%entity OpportunityLineItem identifier: opportunity_id, product_id
     %%entity OpportunityLineItem parent: Opportunity
     %%entity Product help: Something you sell, with a list price. Products are what line items point at.
+    %%entity Product icon: Package
     %%entity Quote help: A priced, versioned offer to an account for one opportunity. A quote is what gets approved and sent.
+    %%entity Quote icon: FilePenLine
     %%entity QuoteLineItem help: One product on one quote, priced, in the order it appears on the document.
+    %%entity QuoteLineItem icon: ListOrdered
     %%entity QuoteLineItem identifier: quote_id, product_id
     %%entity QuoteLineItem parent: Quote
     %%entity Contract help: The signed commitment that follows an accepted quote — a term, an annual value and a renewal date.
+    %%entity Contract icon: FileSignature
     %%entity SupportCase help: A customer problem, from the moment it arrives to the moment it is resolved, measured against an SLA.
+    %%entity SupportCase icon: LifeBuoy
     %%entity SlaPolicy help: How quickly cases must be answered and resolved for a given tier of customer.
+    %%entity SlaPolicy icon: Timer
     %%entity Activity help: A call, a meeting, an email or a task, attached to whatever it was about. The history of a relationship is its activities.
+    %%entity Activity icon: Activity
 
     %%field User.email help: The address this user signs in with. It must be unique across the application.
     %%field User.first_name help: Given name, as it should appear on screen and in email.

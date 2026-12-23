@@ -68,14 +68,14 @@ the `.mmd` itself. Look for an unfinished session there first and offer to resum
 ```bash
 bun common/language/fixer.ts docs/eml-sessions/<slug>/<slug>.mmd     # auto-fixes, then re-checks
 bun common/language/checker.ts docs/eml-sessions/<slug>/<slug>.mmd   # the report; exit 0 = accepted
-node ../businessappwithai.github.io/guide/audit-model.mjs docs/eml-sessions/<slug>/<slug>.mmd
-#   or: curl -sO https://www.appwithai.org/guide/audit-model.mjs && node audit-model.mjs <file>
+bun ../businessappwithai.github.io/guide/audit-model.mjs docs/eml-sessions/<slug>/<slug>.mmd
+#   or: curl -sO https://www.appwithai.org/guide/audit-model.mjs && bun audit-model.mjs <file>
 ```
 
 No gate closes over a document with errors. The model is finished when the
 checker reports 0 errors and 0 warnings, none of the nine dictionary codes stand
 (EML119, EML146, EML151–EML154, EML170, EML172, EML177), and the audit ends
-`23 passed, 0 failed`. The checker writes a `.error` file beside the model —
+`24 passed, 0 failed`. The checker writes a `.error` file beside the model —
 delete it unless it is tracked.
 
 `EML172` is auto-fixed by appending unplaced columns to the entity's last

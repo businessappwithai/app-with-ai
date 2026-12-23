@@ -497,35 +497,60 @@ erDiagram
     FeeInvoice   ||--o{ Refund               : "credited back by"
 
     %%entity Department help: A teaching department that owns a group of courses and employs the staff who teach them. Reference data, created once when the school's structure is set up.
+    %%entity Department icon: Layers2
     %%entity Room help: A teaching space with a legal capacity. A section's own capacity may be lower but is never allowed above the room's.
+    %%entity Room icon: DoorOpen
     %%entity AcademicTerm help: A named teaching period inside an academic year. Every enrolment, invoice and result in the school is bounded by exactly one term.
+    %%entity AcademicTerm icon: CalendarRange
     %%entity Staff help: An employee of the school, teaching or administrative. This is the model's person entity, so every _by_id column in the model resolves to a member of staff.
+    %%entity Staff icon: IdCardLanyard
     %%entity Course help: A subject as it is offered and examined. Distinct from the taught groups it is scheduled as, which are sections.
+    %%entity Course icon: GraduationCap
     %%entity Guardian help: The adult legally responsible for one or more students. Not a parent field on the student, because step-parents, carers and local authorities all appear here and only one of them is the primary contact.
+    %%entity Guardian icon: ShieldUser
     %%entity Student help: The child. Created when an offer is accepted, never at enquiry, and never deleted — a leaver is a status, because safeguarding and alumni obligations both need the record to survive.
+    %%entity Student icon: Backpack
     %%entity StudentGuardian help: One guardian's relationship to one student — the kind of relationship, the contact order and whether they may collect. This is where the duty of care is recorded.
+    %%entity StudentGuardian icon: Link
     %%entity AdmissionApplication help: A request for a place, with an outcome. Terminal once accepted, declined, rejected or withdrawn; the student record is created at acceptance.
+    %%entity AdmissionApplication icon: FileUser
     %%entity ClassSection help: One taught group of a course in one term, with a teacher, a room and a capacity. The thing a student is actually enrolled in.
+    %%entity ClassSection icon: PanelsTopLeft
     %%entity ClassSession help: One dated, timed meeting of a section. The register is taken against this and nothing else.
+    %%entity ClassSession icon: CalendarDays
     %%entity ClassSession identifier: class_section_id, room_id
     %%entity Enrollment help: One student's place in one section for one term. Created when the registrar places the student; terminal once completed, withdrawn or failed.
+    %%entity Enrollment icon: UserPlus
     %%entity Enrollment identifier: student_id, class_section_id
     %%entity AttendanceRecord help: One student's mark for one session. The statutory attendance return is built from these, which is why an absence must say whether it was authorised.
+    %%entity AttendanceRecord icon: UserCheck
     %%entity Assessment help: A marked piece of work set on a section — a quiz, an essay, a mock exam — with a maximum score, a weight and a due date.
+    %%entity Assessment icon: ClipboardCheck
     %%entity AssessmentResult help: One student's mark for one assessment. Created when the assessment is published to the group and scored when it is marked.
+    %%entity AssessmentResult icon: ChartColumnIncreasing
     %%entity FeeInvoice help: What a student's guardians owe for one term. Raised at the census date, so a student enrolled that day is billed whether or not they attend.
+    %%entity FeeInvoice icon: ReceiptText
     %%entity FeeInvoice identifier: student_id, academic_term_id
     %%entity FeeInvoiceLine help: One charge on an invoice — tuition, transport, examination entry or materials. Priced when the line is written and never repriced afterwards.
+    %%entity FeeInvoiceLine icon: Receipt
     %%entity Payment help: Money received against an invoice. Recorded once and never edited; a correction is a second, offsetting record.
+    %%entity Payment icon: Wallet
     %%entity DisciplineIncident help: A recorded conduct event, its investigation and its outcome. Readable by pastoral staff and the principal only.
+    %%entity DisciplineIncident icon: Siren
     %%entity ConsentRecord help: One guardian's time-bounded decision about a student's participation, information use or emergency treatment. Withdrawal preserves the earlier authority and when it ended.
+    %%entity ConsentRecord icon: FileCheck2
     %%entity ConsentRecord identifier: student_id, guardian_id
     %%entity SupportPlan help: The controlled summary of a student's learning, accessibility, medical or behaviour support, its accountable owner and scheduled review. Teachers receive the adjustments they need without broad access to sensitive evidence.
+    %%entity SupportPlan icon: HeartHandshake
     %%entity SupportPlan identifier: student_id, starts_on
     %%entity SafeguardingConcern help: A confidential welfare or child-protection concern recorded in factual language, triaged to an accountable owner and retained through referral or closure. It is separate from discipline because the student may be at risk rather than at fault. Whoever reported it does not read it back; they hear the outcome through ConcernFeedback.
+    %%entity SafeguardingConcern icon: MessageSquareWarning
     %%entity CommunicationLog help: An auditable record of an operational message to a guardian about a student, including delivery failure. It records the subject and outcome rather than storing unnecessary message content.
+    %%entity CommunicationLog icon: MessagesSquare
     %%entity ConcernFeedback help: What a member of staff who reported a safeguarding concern is told about it afterwards: that it was received, triaged, acted on, referred or closed. It carries the case reference and an outcome in neutral words and never the student, the account or the risk, so a teacher who raised a concern can read it back without being able to read the concern.
+    %%entity ConcernFeedback icon: MessageSquareHeart
     %%entity Refund help: A controlled reversal of money previously received, requested and approved by different people, which the system enforces. It never edits or deletes the original payment; when it is paid, the invoice it was paid against is moved back to reflect the money returned.
+    %%entity Refund icon: Undo2
 
     %%entity StudentGuardian parent: Student
     %%entity StudentGuardian identifier: student_id, guardian_id

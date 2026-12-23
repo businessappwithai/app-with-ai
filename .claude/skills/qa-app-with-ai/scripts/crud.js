@@ -36,7 +36,11 @@ async function fill1(p,second){
    else if(info.ty==='checkbox'||info.ty==='file'||info.ty==='hidden') { /* left as the form drew it */ }
    else if(info.ty==='date') await e.fill('2026-06-15');
    else if(info.ty==='datetime-local') await e.fill('2026-06-15T10:00');
-   else if(info.ty==='number') await e.fill(String(1000+(parseInt(TS,36)%90000)));
+   else if(info.ty==='number') {
+     // A bounded field (%%field … max:) takes its ceiling, or its floor when that is all it has.
+     const [lo,hi]=await e.evaluate(n=>[n.min,n.max]);const n=1000+(parseInt(TS,36)%90000);
+     await e.fill(String(hi!==''&&n>+hi?hi:lo!==''&&n<+lo?lo:n));
+   }
    else if(info.ty==='url') await e.fill('https://example.com/qa/'+TS);
    else if(info.ty==='time') await e.fill('10:30');
    else if(info.ty==='password') await e.fill('QaPassw0rd!'+TS);
@@ -99,7 +103,7 @@ async function fill1(p,second){
     // Update: Edit -> change first text field -> Save
     await p.getByRole('button',{name:'Edit',exact:true}).first().click(); await p.waitForTimeout(2000);
     let tf=p.locator('main input[type=text][name]:not([readonly]):not([disabled]),main textarea[name]:not([readonly]):not([disabled])').first(); let edited='QA edited '+TS;
-    if(!(await tf.count())){ tf=p.locator('main input[type=number][name]:not([readonly]):not([disabled])').first(); edited='4242'; }
+    if(!(await tf.count())){ tf=p.locator('main input[type=number][name]:not([readonly]):not([disabled])').first(); edited=(await tf.count()&&await tf.getAttribute('max'))||'4242'; }
     if(!(await tf.count())){ tf=p.locator('main input[type=date][name]:not([readonly]):not([disabled])').first(); edited='2027-01-15'; }
     if(!(await tf.count())){ tf=p.locator('main input[type=datetime-local][name]:not([readonly]):not([disabled])').first(); edited='2027-01-15T10:00'; }
     let viaSelect=false;
@@ -113,7 +117,7 @@ async function fill1(p,second){
     r.update=/updated|saved/i.test(m2)?'pass':(/conflict|final|locked|required|must|cannot|not allowed|before/i.test(m2)?'refused by a model rule':'fail');
     await p.screenshot({path:S+`crud-${ent.replace(/\W/g,'')}-3-updated.png`});
     // Read: the edited value is on screen
-    r.read=r.update!=='pass'?'n/a (update refused)':(edited===null?'n/a (dropdown edited)':(/^\d{4}-\d{2}-\d{2}/.test(edited)?'n/a (date is shown formatted)':((await p.locator('body').innerText()).includes(edited)?'pass':'fail')));
+    r.read=r.update!=='pass'?'n/a (update refused)':(edited===null?'n/a (dropdown edited)':(/^\d{4}-\d{2}-\d{2}/.test(edited)?'n/a (date is shown formatted)':((await p.locator('body').innerText()).replace(/(\d),(?=\d{3})/g,'$1').includes(edited)?'pass':'fail')));
     }
     // Delete: the toolbar shows it only in edit mode, behind a confirm dialog
     const edit2=p.getByRole('button',{name:'Edit',exact:true}).first();

@@ -377,7 +377,7 @@ function JobsContent() {
 
 function JobsPage() {
   return (
-    <CopilotKit runtimeUrl={copilotRuntimeUrl()} showDevConsole={false}>
+    <CopilotKit runtimeUrl={copilotRuntimeUrl()} useSingleEndpoint showDevConsole={false}>
       <JobsContent />
     </CopilotKit>
   );

@@ -3,9 +3,11 @@
  * local processes, and everything they run is Bun 1.5.0.
  */
 import { spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { RUN_MOBILE_SOURCE } from "../../generators/tanstack-start-nestjs/mobile-launcher";
 
 const ROOT = join(import.meta.dirname, "../../../templates/tanstack-start-nestjs");
 const read = (file: string) => readFileSync(join(ROOT, file), "utf8");
@@ -48,12 +50,106 @@ describe("start.sh and stop.sh", () => {
 });
 
 describe("compile.ts", () => {
-  it("compiles the application and the reporting platform with bun build --compile", () => {
-    const compile = read("compile.ts");
-    for (const text of ['"--compile"', '"app-api"', '"app-web"', '"reporting"', "--build-only"]) {
-      expect(compile).toContain(text);
+  const compile = read("compile.ts");
+
+  it("puts every server of the project into one executable", () => {
+    for (const word of [
+      "servers.api",
+      "servers.web",
+      "servers.migrate",
+      "servers.reporting",
+      "servers.chat",
+      "servers.phone",
+    ]) {
+      expect(compile).toContain(`${word} = `);
     }
-    expect(read("start.sh.hbs")).toContain("bun compile.ts app");
-    expect(read("reporting/run-reporting.ts")).toContain('includes("--compiled")');
+    const start = read("start.sh.hbs");
+    for (const text of ['"$ROOT/bin/app" api', '"$ROOT/bin/app" web', '"$ROOT/bin/app" migrate']) {
+      expect(start).toContain(text);
+    }
+    for (const launcher of [
+      "reporting/run-reporting.ts",
+      "assistant/scripts/run-chat.ts",
+      "mobile/run-mobile.ts",
+    ]) {
+      expect(start).toMatch(
+        new RegExp(`bun ${launcher.replace(/[.]/g, "\\.")} \\$\\{compiled:\\+--compiled\\}`)
+      );
+    }
+  });
+
+  it("finds its files beside bin/, not where it was compiled", () => {
+    expect(compile).toContain("process.env.APP_ROOT = dirname(dirname(process.execPath))");
+    expect(compile).toContain("__dirname");
+  });
+
+  it("knows how migrate.ts loads its files", () => {
+    const migrate = read("backend/src/migrate.ts.hbs");
+    expect(migrate.match(/await import\((migrationPath|seedPath)\)/g)).toHaveLength(2);
+  });
+
+  it("a release starts with nothing installed: its Bun is the one in the executable", () => {
+    const start = read("start.sh.hbs");
+    expect(start).toContain('export PATH="$ROOT/bin:$PATH"');
+    expect(start).toContain('[ -z "$release" ] && [ ! -d node_modules ]');
+    expect(compile).toContain("BUN_BE_BUN=1 exec");
+    // Left set, bin/app would go on being Bun when a launcher starts a server with it.
+    for (const source of [
+      read("reporting/run-reporting.ts"),
+      RUN_MOBILE_SOURCE,
+      readFileSync(join(ROOT, "../../../../intelligence/scripts/run-chat.ts"), "utf8"),
+    ]) {
+      expect(source).toContain("delete process.env.BUN_BE_BUN");
+      expect(source).toContain("bin/release");
+    }
+  });
+});
+
+describe("a release made to be shared", () => {
+  it("names the secrets it leaves out, and its first start makes them once, the same in both files", () => {
+    const compile = read("compile.ts");
+    expect(compile).toContain('"bin/first-start"');
+    for (const name of ["BETTER_AUTH_SECRET", "CHAT_BRIDGE_SECRET", "REPORT_ENCRYPTION_KEY"])
+      expect(compile).toContain(`"${name}"`);
+
+    const start = read("start.sh.hbs");
+    const block = /if \[ -f bin\/first-start \]; then[\s\S]*?\nfi\n/.exec(start)![0];
+    const folder = mkdtempSync(join(tmpdir(), "first-start-"));
+    try {
+      mkdirSync(join(folder, "bin"));
+      mkdirSync(join(folder, "backend"));
+      writeFileSync(join(folder, ".env"), "PORT=1\nA_SECRET=\nB_SECRET=\nMINE=\n");
+      writeFileSync(join(folder, "backend/.env"), "A_SECRET=\nWEBHOOK_SECRET=\n");
+      writeFileSync(join(folder, "bin/first-start"), "A_SECRET\nB_SECRET\n");
+      const script = `set -euo pipefail; log() { :; }; fail() { echo "$*" >&2; exit 1; }\n${block}`;
+      const run = () => spawnSync("bash", ["-c", script], { cwd: folder, encoding: "utf8" });
+      expect(run().status).toBe(0);
+      const root = readFileSync(join(folder, ".env"), "utf8");
+      const [, a, b] = /^PORT=1\nA_SECRET=([0-9a-f]{64})\nB_SECRET=([0-9a-f]{64})\nMINE=\n$/.exec(
+        root
+      )!;
+      expect(a).not.toBe(b);
+      expect(readFileSync(join(folder, "backend/.env"), "utf8")).toBe(
+        `A_SECRET=${a}\nWEBHOOK_SECRET=\n`
+      );
+      expect(run().status).toBe(0);
+      expect(readFileSync(join(folder, ".env"), "utf8")).toBe(root);
+    } finally {
+      rmSync(folder, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("usage reports", () => {
+  it("no part of the project sends any", () => {
+    for (const file of [
+      "start.sh.hbs",
+      "Dockerfile.hbs",
+      "frontend/Dockerfile.hbs",
+      "reporting/Dockerfile.hbs",
+    ]) {
+      expect(read(file), file).toContain("COPILOTKIT_TELEMETRY_DISABLED=true");
+    }
+    expect(read("reporting/run-reporting.ts")).toContain('COPILOTKIT_TELEMETRY_DISABLED: "true"');
   });
 });

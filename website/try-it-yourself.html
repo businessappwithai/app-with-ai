@@ -497,7 +497,7 @@ erDiagram
           <div class="card-icon">&#9000;</div>
           <h3>In a terminal — two lines</h3>
           <pre style="background: var(--gray-900); color: var(--gray-100); padding: var(--spacing-lg); border-radius: var(--radius-lg); font-size: var(--text-sm); line-height: 1.7; overflow-x: auto;">curl -sO <span data-url="guide/check-model.mjs">https://www.appwithai.org/guide/check-model.mjs</span>
-node check-model.mjs my-business.mmd</pre>
+bun check-model.mjs my-business.mmd</pre>
           <p class="text-muted text-sm">It runs the three passes the protocol asks for, prints the checker's own report, and exits <code>0</code> when the file is clean, <code>1</code> when the generator would refuse it.</p>
         </div>
         <div class="card">
@@ -514,8 +514,8 @@ node check-model.mjs my-business.mmd</pre>
         <h3>And one more line, for whether it is <em>finished</em></h3>
         <p>A clean report says the generator would accept the file. It does not say the model is done — nothing in the checker requires a model to <em>have</em> a lifecycle, a rule, an access rule or a word of help text. One entity with a primary key and a name is a valid model with none of them, and the generator accepts it — the checker reports only three dictionary warnings.</p>
         <pre style="background: var(--gray-900); color: var(--gray-100); padding: var(--spacing-lg); border-radius: var(--radius-lg); font-size: var(--text-sm); line-height: 1.7; overflow-x: auto;">curl -sO <span data-url="guide/audit-model.mjs">https://www.appwithai.org/guide/audit-model.mjs</span>
-node audit-model.mjs my-business.mmd</pre>
-        <p class="text-muted text-sm">Twenty-three checks against the delivery checklist — the <code>FK</code> modifier on every reference, an enum behind every status, a state machine with a beginning and an end, help that says something rather than restating a column's own name. Its last line is the score, <code>23 passed, 0 failed</code>. That bare entity above is accepted by the checker and fails eight of them, which is why both are published. <a href="guide/11-check-a-model.html#audit">What it scores &rarr;</a></p>
+bun audit-model.mjs my-business.mmd</pre>
+        <p class="text-muted text-sm">Twenty-four checks against the delivery checklist — the <code>FK</code> modifier on every reference, an enum behind every status, a state machine with a beginning and an end, help that says something rather than restating a column's own name. Its last line is the score, <code>24 passed, 0 failed</code>. That bare entity above is accepted by the checker and fails eight of them, which is why both are published. <a href="guide/11-check-a-model.html#audit">What it scores &rarr;</a></p>
       </div>
     </div>
   </section>
@@ -641,7 +641,8 @@ mobile-api      its server</pre>
             <li>Set <code>REPORT_ADMIN_PASSWORD</code>, and change the application&rsquo;s seeded passwords after the first sign-in.</li>
           </ul>
           <p class="text-sm">Put HTTPS in front with a reverse proxy (Caddy, nginx or your cloud&rsquo;s load balancer) forwarding to ports 4000, 4080 and 4090, and open only 80 and 443 in the firewall.</p>
-          <p class="text-muted text-sm">Services that run a single container rather than a Compose file need the stack split up by hand: a managed PostgreSQL, and each application&rsquo;s images deployed separately. The application and the reporting platform can also be compiled into single executables with <code>bun compile.ts</code>.</p>
+          <p class="text-muted text-sm">Services that run a single container rather than a Compose file need the stack split up by hand: a managed PostgreSQL, and each application&rsquo;s images deployed separately.</p>
+          <p class="text-sm"><strong>Without Docker or Bun on the server:</strong> run <code>bun compile.ts --zip</code> in the project. It compiles all of its applications into one executable with <code>bun build --compile</code> and packs it into <code>release/</code>, a zip you unzip on a machine of the same kind and start with <code>./start.sh</code>. Only PostgreSQL with pgvector is needed beside it.</p>
         </div>
       </div>
 

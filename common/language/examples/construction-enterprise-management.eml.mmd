@@ -2950,7 +2950,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field WorkOrderLineItem.status enum: WorkOrderLineItemStatusValues
 
 %%entity Account help: Client, owner, architect, subcontractor, supplier, JV partner or authority organization.
-%%entity Account icon: ChartNoAxesCombined
+%%entity Account icon: WalletCards
 %%field Account.name help: Legal or trading name.
 %%field Account.party_role help: Party role of the account: client, contractor, subcontractor, supplier, consultant or authority.
 %%field Account.parent_id help: Corporate hierarchy.
@@ -2960,7 +2960,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field Account.risk_rating help: Risk rating of the account: low, medium, high or critical.
 %%field Account.billing_address help: Registered or billing address.
 %%entity Contact help: Individual stakeholder associated with an organization.
-%%entity Contact icon: Banknote
+%%entity Contact icon: Contact
 %%field Contact.account_id help: Primary organization.
 %%field Contact.first_name help: Given name.
 %%field Contact.last_name help: Family name.
@@ -2970,7 +2970,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field Contact.phone help: Business phone.
 %%field Contact.portal_enabled help: External collaboration eligibility.
 %%entity ProjectStakeholder help: Many-to-many assignment of contacts and accounts to a project.
-%%entity ProjectStakeholder icon: BadgeCheck
+%%entity ProjectStakeholder icon: Users
 %%entity ProjectStakeholder parent: Project
 %%entity ProjectStakeholder identifier: project_id, account_id
 %%field ProjectStakeholder.project_id help: Project.
@@ -2982,7 +2982,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field ProjectStakeholder.start_date help: Assignment start.
 %%field ProjectStakeholder.end_date help: Assignment end.
 %%entity Lead help: Unqualified market or project inquiry.
-%%entity Lead icon: UsersRound
+%%entity Lead icon: UserPlus
 %%entity Lead identifier: company, project_name
 %%field Lead.company help: Prospective organization.
 %%field Lead.project_name help: Known project name.
@@ -2993,7 +2993,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field Lead.region help: Region of the lead: north, south or west.
 %%field Lead.strategic_fit_score help: Calculated fit score.
 %%entity Opportunity help: Qualified pursuit or commercial opportunity.
-%%entity Opportunity icon: Warehouse
+%%entity Opportunity icon: TrendingUp
 %%field Opportunity.account_id help: Prospective client.
 %%field Opportunity.name help: Pursuit name.
 %%field Opportunity.stage_name help: Stage name of the opportunity: prospecting, tendering or negotiation.
@@ -3005,7 +3005,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field Opportunity.margin_target help: Target gross margin.
 %%field Opportunity.competitor_summary help: Competitive position.
 %%entity PursuitGate help: Formal gated review supporting bid and no-bid governance.
-%%entity PursuitGate icon: UsersRound
+%%entity PursuitGate icon: DoorClosed
 %%entity PursuitGate identifier: opportunity_id, approver_id
 %%field PursuitGate.opportunity_id help: Pursuit.
 %%field PursuitGate.gate_type help: Gate type of the pursuit gate: bid review, tender approval or final approval.
@@ -3016,7 +3016,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field PursuitGate.approver_id help: Accountable approver.
 %%field PursuitGate.rationale help: Decision basis.
 %%entity Competitor help: Competitor master and capability profile.
-%%entity Competitor icon: Truck
+%%entity Competitor icon: Swords
 %%field Competitor.name help: Competitor name.
 %%field Competitor.regions help: Regions of the competitor: local, regional or national.
 %%field Competitor.capabilities help: Capabilities of the competitor: general building, civil engineering or specialist trades.
@@ -3024,7 +3024,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field Competitor.known_strengths help: Strengths.
 %%field Competitor.known_weaknesses help: Weaknesses.
 %%entity OpportunityCompetitor help: Competitor participation and win-loss intelligence.
-%%entity OpportunityCompetitor icon: Building2
+%%entity OpportunityCompetitor icon: ShieldHalf
 %%entity OpportunityCompetitor parent: Opportunity
 %%entity OpportunityCompetitor identifier: opportunity_id, competitor_id
 %%field OpportunityCompetitor.opportunity_id help: Pursuit.
@@ -3034,7 +3034,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field OpportunityCompetitor.position help: Position of the opportunity competitor: leading, level or trailing.
 %%field OpportunityCompetitor.outcome help: Outcome of the opportunity competitor: won, lost or withdrawn.
 %%entity RFP help: Client solicitation and response control record.
-%%entity RFP icon: ScrollText
+%%entity RFP icon: FileQuestionMark
 %%field RFP.opportunity_id help: Related pursuit.
 %%field RFP.rfp_number help: External reference.
 %%field RFP.issue_date help: Issue date, set on the RFP so that work can be planned and lateness noticed.
@@ -3044,7 +3044,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field RFP.compliance_score help: Response completeness.
 %%field RFP.document_folder_key help: External repository key.
 %%entity Bid help: Controlled bid version submitted for a pursuit.
-%%entity Bid icon: Boxes
+%%entity Bid icon: Gavel
 %%entity Bid identifier: opportunity_id, rfp_id
 %%field Bid.opportunity_id help: Pursuit.
 %%field Bid.rfp_id help: Solicitation.
@@ -3054,7 +3054,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field Bid.valid_until help: Commercial validity.
 %%field Bid.approval_status help: Approval status of the bid: not submitted, pending, approved or rejected.
 %%entity Estimate help: Cost estimate header and basis.
-%%entity Estimate icon: FileCheck2
+%%entity Estimate icon: FilePenLine
 %%entity Estimate identifier: bid_id, estimate_type
 %%field Estimate.bid_id help: Bid version.
 %%field Estimate.estimate_type help: Estimate type of the estimate: conceptual, detailed or tender.
@@ -3066,7 +3066,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field Estimate.total help: Calculated total.
 %%field Estimate.status help: Draft, then under review, then approved; or cancelled.
 %%entity EstimateLine help: Detailed estimate item by WBS and cost code.
-%%entity EstimateLine icon: Landmark
+%%entity EstimateLine icon: ClipboardPen
 %%entity EstimateLine parent: Estimate
 %%entity EstimateLine identifier: estimate_id, wbs_node_id
 %%field EstimateLine.estimate_id help: Estimate.
@@ -3090,7 +3090,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field BidPackage.response_due help: Response deadline.
 %%field BidPackage.status help: Draft, then out to tender, then awarded; or cancelled.
 %%entity InvitationToBid help: Invitation and response from a subcontractor or supplier.
-%%entity InvitationToBid icon: BriefcaseBusiness
+%%entity InvitationToBid icon: MailPlus
 %%entity InvitationToBid identifier: bid_package_id, bidder_account_id
 %%field InvitationToBid.bid_package_id help: Bid package.
 %%field InvitationToBid.bidder_account_id help: Invited party.
@@ -3100,7 +3100,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field InvitationToBid.quoted_amount help: Submitted amount.
 %%field InvitationToBid.compliance_status help: Compliance status of the invitation to bid: not checked, compliant, non compliant or waived.
 %%entity SubcontractorQualification help: Prequalification and recurring compliance assessment.
-%%entity SubcontractorQualification icon: Warehouse
+%%entity SubcontractorQualification icon: BadgeCheck
 %%entity SubcontractorQualification identifier: account_id, trade_id
 %%field SubcontractorQualification.account_id help: Subcontractor.
 %%field SubcontractorQualification.trade_id help: Qualified trade.
@@ -3111,14 +3111,14 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field SubcontractorQualification.capacity_value help: Approved workload capacity.
 %%field SubcontractorQualification.expiry_date help: Qualification expiry.
 %%entity Trade help: Controlled construction trade taxonomy.
-%%entity Trade icon: Boxes
+%%entity Trade icon: PaintRoller
 %%field Trade.name help: Trade name.
 %%field Trade.code help: Trade code.
 %%field Trade.parent_trade_id help: Hierarchy.
 %%field Trade.active help: Active flag.
 %%field Trade.default_risk_class help: Default risk class of the trade: low, medium or high.
 %%entity SupplierPerformance help: Periodic supplier or subcontractor scorecard.
-%%entity SupplierPerformance icon: BookOpenCheck
+%%entity SupplierPerformance icon: Gauge
 %%entity SupplierPerformance identifier: account_id, project_id
 %%field SupplierPerformance.account_id help: Rated party.
 %%field SupplierPerformance.project_id help: Project context.
@@ -3129,7 +3129,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field SupplierPerformance.commercial_score help: Commercial score, figure recorded on the supplier performance, used in reports and checks.
 %%field SupplierPerformance.overall_score help: Weighted total.
 %%entity Contract help: Prime, subcontract, supplier or professional-services agreement.
-%%entity Contract icon: PackageSearch
+%%entity Contract icon: FileSignature
 %%field Contract.account_id help: Counterparty.
 %%field Contract.contract_number help: Contract number, quoted by people when they refer to this contract.
 %%field Contract.contract_type help: Contract type of the contract: lump sum, remeasured or cost plus.
@@ -3141,7 +3141,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field Contract.retention_percent help: Retention rate.
 %%field Contract.payment_terms help: Payment terms, recorded on the contract, so that anyone opening it understands the case.
 %%entity ContractLine help: Contracted scope, value and commercial terms by line.
-%%entity ContractLine icon: CircleDollarSign
+%%entity ContractLine icon: ScrollText
 %%entity ContractLine parent: Contract
 %%entity ContractLine identifier: contract_id, wbs_node_id
 %%field ContractLine.contract_id help: Contract.
@@ -3153,7 +3153,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field ContractLine.original_value help: Original value, on this contract line; it feeds the totals and cost reports.
 %%field ContractLine.current_value help: Value after approved changes.
 %%entity ContractObligation help: Deliverable, covenant, insurance, notice or milestone obligation.
-%%entity ContractObligation icon: Truck
+%%entity ContractObligation icon: ListChecks
 %%entity ContractObligation parent: Contract
 %%entity ContractObligation identifier: contract_id, responsible_party_id
 %%field ContractObligation.contract_id help: Contract.
@@ -3164,7 +3164,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field ContractObligation.status help: Draft, then open, then fulfilled; or cancelled.
 %%field ContractObligation.evidence_document_id help: Salesforce File reference.
 %%entity ChangeEvent help: Potential change identified before formal quotation.
-%%entity ChangeEvent icon: Boxes
+%%entity ChangeEvent icon: GitCompareArrows
 %%entity ChangeEvent identifier: project_id, contract_id
 %%field ChangeEvent.project_id help: Project.
 %%field ChangeEvent.contract_id help: Affected contract.
@@ -3175,7 +3175,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field ChangeEvent.potential_days help: Early schedule impact.
 %%field ChangeEvent.status help: Draft, then assessing, then agreed; or cancelled.
 %%entity ChangeOrder help: Priced and approved change to a contract.
-%%entity ChangeOrder icon: BookOpenCheck
+%%entity ChangeOrder icon: Replace
 %%entity ChangeOrder identifier: change_event_id, contract_id
 %%field ChangeOrder.change_event_id help: Originating event.
 %%field ChangeOrder.contract_id help: Contract.
@@ -3187,7 +3187,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field ChangeOrder.status help: Draft, then under review, then approved; or cancelled.
 %%field ChangeOrder.approval_date help: Approval date, set on the change order so that work can be planned and lateness noticed.
 %%entity PaymentApplication help: Periodic progress claim or payment certificate.
-%%entity PaymentApplication icon: UsersRound
+%%entity PaymentApplication icon: FileCheck
 %%entity PaymentApplication identifier: contract_id, period_end
 %%field PaymentApplication.contract_id help: Contract.
 %%field PaymentApplication.application_number help: Sequence.
@@ -3199,7 +3199,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field PaymentApplication.net_due help: Net current payment.
 %%field PaymentApplication.status help: Draft, then under review, then approved; or cancelled.
 %%entity Project help: Construction project system-of-engagement record.
-%%entity Project icon: BriefcaseBusiness
+%%entity Project icon: FolderKanban
 %%field Project.name help: Project name.
 %%field Project.project_number help: Enterprise project code.
 %%field Project.client_account_id help: Client or owner.
@@ -3212,7 +3212,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field Project.project_manager_id help: Accountable manager.
 %%field Project.erp_project_key help: ERP cross-reference.
 %%entity ProjectSite help: Physical project site, zone or facility.
-%%entity ProjectSite icon: ScrollText
+%%entity ProjectSite icon: MapPin
 %%entity ProjectSite parent: Project
 %%field ProjectSite.project_id help: Project.
 %%field ProjectSite.name help: Site or zone name.
@@ -3223,7 +3223,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field ProjectSite.access_requirements help: Access and induction rules.
 %%field ProjectSite.active help: Active flag.
 %%entity WBSNode help: Hierarchical work breakdown structure node.
-%%entity WBSNode icon: Contact
+%%entity WBSNode icon: Network
 %%field WBSNode.project_id help: Project.
 %%field WBSNode.wbs_code help: Hierarchical code.
 %%field WBSNode.name help: Work package name.
@@ -3233,7 +3233,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field WBSNode.responsible_user_id help: Control owner.
 %%field WBSNode.status help: Draft, then in progress, then completed; or cancelled.
 %%entity CostCode help: Enterprise cost classification structure.
-%%entity CostCode icon: Warehouse
+%%entity CostCode icon: Wallet
 %%field CostCode.code help: Cost code.
 %%field CostCode.name help: Description.
 %%field CostCode.parent_code_id help: Hierarchy.
@@ -3241,7 +3241,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field CostCode.active help: Active flag.
 %%field CostCode.erp_code help: ERP mapping.
 %%entity ProjectBudget help: Budget baseline and current control totals by WBS and cost code.
-%%entity ProjectBudget icon: PackageSearch
+%%entity ProjectBudget icon: PiggyBank
 %%entity ProjectBudget identifier: project_id, wbs_node_id
 %%field ProjectBudget.project_id help: Project.
 %%field ProjectBudget.wbs_node_id help: WBS node.
@@ -3253,7 +3253,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field ProjectBudget.actual_cost help: ERP-derived actuals.
 %%field ProjectBudget.forecast_cost help: Latest estimate at completion.
 %%entity ScheduleMilestone help: Selected executive and contractual milestones synchronized from scheduling tools.
-%%entity ScheduleMilestone icon: ScrollText
+%%entity ScheduleMilestone icon: Target
 %%field ScheduleMilestone.project_id help: Project.
 %%field ScheduleMilestone.external_activity_id help: Scheduling-system activity ID.
 %%field ScheduleMilestone.name help: Milestone.
@@ -3263,7 +3263,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field ScheduleMilestone.critical help: Critical path indicator.
 %%field ScheduleMilestone.status help: Draft, then forecast, then achieved; or cancelled.
 %%entity Risk help: Project or portfolio threat and opportunity register.
-%%entity Risk icon: ShieldCheck
+%%entity Risk icon: ShieldAlert
 %%entity Risk identifier: project_id, opportunity_id
 %%field Risk.project_id help: Project.
 %%field Risk.opportunity_id help: Pursuit.
@@ -3276,7 +3276,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field Risk.response help: Response of the risk: reduce, accept or transfer.
 %%field Risk.status help: Draft, then open, then mitigated; or cancelled.
 %%entity Issue help: Realized problem requiring resolution.
-%%entity Issue icon: Boxes
+%%entity Issue icon: CircleAlert
 %%entity Issue identifier: project_id, owner_id
 %%field Issue.project_id help: Project.
 %%field Issue.category help: Category of the issue: design, programme or commercial.
@@ -3287,7 +3287,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field Issue.resolution help: Resolution, recorded on the issue, so that anyone opening it understands the case.
 %%field Issue.status help: Draft, then open, then resolved; or cancelled.
 %%entity ActionItem help: Assigned action from meetings, inspections or decisions.
-%%entity ActionItem icon: PackageSearch
+%%entity ActionItem icon: SquareCheck
 %%entity ActionItem parent: Project
 %%entity ActionItem identifier: project_id, source_record_id
 %%field ActionItem.project_id help: Project.
@@ -3299,7 +3299,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field ActionItem.priority help: Priority of the action item: low, normal, high or critical.
 %%field ActionItem.status help: Draft, then open, then done; or cancelled.
 %%entity DailyLog help: Daily site record for weather, workforce, equipment and events.
-%%entity DailyLog icon: Receipt
+%%entity DailyLog icon: NotebookPen
 %%entity DailyLog identifier: project_id, project_site_id
 %%field DailyLog.project_id help: Project.
 %%field DailyLog.project_site_id help: Site.
@@ -3311,7 +3311,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field DailyLog.submitted_by_id help: Reporter.
 %%field DailyLog.approval_status help: Approval status of the daily log: not submitted, pending, approved or rejected.
 %%entity ProgressEntry help: Installed quantity and percent-complete evidence.
-%%entity ProgressEntry icon: Milestone
+%%entity ProgressEntry icon: ChartNoAxesGantt
 %%entity ProgressEntry parent: Project
 %%entity ProgressEntry identifier: project_id, wbs_node_id
 %%field ProgressEntry.project_id help: Project.
@@ -3323,7 +3323,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field ProgressEntry.evidence_file_id help: Photo or document.
 %%field ProgressEntry.approved_by_id help: Approver.
 %%entity RFI help: Request for information and formal response.
-%%entity RFI icon: Building2
+%%entity RFI icon: CircleQuestionMark
 %%field RFI.project_id help: Project.
 %%field RFI.rfi_number help: RFI number, quoted by people when they refer to this RFI.
 %%field RFI.subject help: Question subject.
@@ -3336,7 +3336,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field RFI.schedule_impact help: Schedule impact of the RFI: no impact, possible delay or delay.
 %%field RFI.status help: Draft, then open, then answered; or cancelled.
 %%entity Submittal help: Shop drawing, product data, sample or method statement workflow.
-%%entity Submittal icon: UsersRound
+%%entity Submittal icon: Send
 %%field Submittal.project_id help: Project.
 %%field Submittal.submittal_number help: Submittal ID.
 %%field Submittal.specification_section help: Specification section, recorded on the submittal, so that anyone opening it understands the case.
@@ -3347,7 +3347,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field Submittal.review_status help: Review status of the submittal: pending, approved, approved with comments or rejected.
 %%field Submittal.revision help: Revision, recorded on the submittal, so that anyone opening it understands the case.
 %%entity DocumentRegister help: Metadata and revision control for controlled project documents.
-%%entity DocumentRegister icon: Wrench
+%%entity DocumentRegister icon: FolderOpen
 %%field DocumentRegister.project_id help: Project.
 %%field DocumentRegister.document_number help: Controlled identifier.
 %%field DocumentRegister.title help: Title, recorded on the document register, so that anyone opening it understands the case.
@@ -3358,7 +3358,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field DocumentRegister.content_document_id help: Salesforce File ID.
 %%field DocumentRegister.external_repository_key help: CDE or DMS key.
 %%entity Transmittal help: Formal issue of controlled documents to recipients.
-%%entity Transmittal icon: Boxes
+%%entity Transmittal icon: Mail
 %%field Transmittal.project_id help: Project.
 %%field Transmittal.transmittal_number help: Transmittal number, quoted by people when they refer to this transmittal.
 %%field Transmittal.purpose help: Purpose of the transmittal: for approval, for construction or for information.
@@ -3368,7 +3368,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field Transmittal.acknowledged_date help: Receipt acknowledgment.
 %%field Transmittal.status help: Draft, then sent, then acknowledged; or cancelled.
 %%entity TransmittalItem help: Document revision included in a transmittal.
-%%entity TransmittalItem icon: Landmark
+%%entity TransmittalItem icon: Mails
 %%entity TransmittalItem parent: Transmittal
 %%entity TransmittalItem identifier: transmittal_id, document_register_id
 %%field TransmittalItem.transmittal_id help: Transmittal.
@@ -3377,7 +3377,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field TransmittalItem.copies help: Physical copies.
 %%field TransmittalItem.remarks help: Issue remarks.
 %%entity Inspection help: Quality or safety inspection event.
-%%entity Inspection icon: BriefcaseBusiness
+%%entity Inspection icon: ScanLine
 %%entity Inspection identifier: project_id, checklist_template_id
 %%field Inspection.project_id help: Project.
 %%field Inspection.inspection_type help: Inspection type of the inspection: quality, safety or statutory.
@@ -3388,14 +3388,14 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field Inspection.result help: Result of the inspection: pass, conditional, fail or not applicable.
 %%field Inspection.status help: Draft, then scheduled, then completed; or cancelled.
 %%entity ChecklistTemplate help: Versioned reusable inspection or commissioning checklist.
-%%entity ChecklistTemplate icon: Building2
+%%entity ChecklistTemplate icon: LayoutTemplate
 %%field ChecklistTemplate.name help: Template name.
 %%field ChecklistTemplate.type help: Type of the checklist template: quality, safety or handover.
 %%field ChecklistTemplate.trade_id help: Trade.
 %%field ChecklistTemplate.active help: Active version.
 %%field ChecklistTemplate.approval_status help: Approval status of the checklist template: not submitted, pending, approved or rejected.
 %%entity ChecklistResponse help: Response to an inspection checklist item.
-%%entity ChecklistResponse icon: BadgeCheck
+%%entity ChecklistResponse icon: Reply
 %%entity ChecklistResponse parent: Inspection
 %%entity ChecklistResponse identifier: inspection_id, evidence_file_id
 %%field ChecklistResponse.inspection_id help: Inspection.
@@ -3406,7 +3406,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field ChecklistResponse.remarks help: Inspector remarks.
 %%field ChecklistResponse.evidence_file_id help: Photo or evidence.
 %%entity Nonconformance help: Nonconformance report and disposition.
-%%entity Nonconformance icon: Truck
+%%entity Nonconformance icon: CircleX
 %%entity Nonconformance identifier: project_id, inspection_id
 %%field Nonconformance.project_id help: Project.
 %%field Nonconformance.inspection_id help: Originating inspection.
@@ -3418,7 +3418,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field Nonconformance.due_date help: Corrective action due.
 %%field Nonconformance.status help: Draft, then open, then verified; or cancelled.
 %%entity PunchItem help: Defect or incomplete work item for closeout.
-%%entity PunchItem icon: ShieldCheck
+%%entity PunchItem icon: SquareCheckBig
 %%entity PunchItem parent: Project
 %%entity PunchItem identifier: project_id, location_id
 %%field PunchItem.project_id help: Project.
@@ -3432,7 +3432,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field PunchItem.verified_by_id help: Verifier.
 %%field PunchItem.status help: Draft, then open, then verified; or cancelled.
 %%entity SafetyIncident help: Safety, environmental or security incident.
-%%entity SafetyIncident icon: ShieldCheck
+%%entity SafetyIncident icon: TriangleAlert
 %%entity SafetyIncident identifier: project_id, location_id
 %%field SafetyIncident.project_id help: Project.
 %%field SafetyIncident.incident_number help: Incident ID.
@@ -3445,7 +3445,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field SafetyIncident.root_cause help: Verified root cause.
 %%field SafetyIncident.status help: Draft, then investigating, then closed out; or cancelled.
 %%entity SafetyObservation help: Positive observation, hazard or unsafe act or condition.
-%%entity SafetyObservation icon: ShieldCheck
+%%entity SafetyObservation icon: SearchCheck
 %%entity SafetyObservation identifier: project_id, observation_date
 %%field SafetyObservation.project_id help: Project.
 %%field SafetyObservation.observation_date help: Observed time.
@@ -3456,7 +3456,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field SafetyObservation.due_date help: Close date.
 %%field SafetyObservation.status help: Draft, then open, then actioned; or cancelled.
 %%entity PermitToWork help: Controlled authorization for hazardous work.
-%%entity PermitToWork icon: Receipt
+%%entity PermitToWork icon: FileBadge
 %%entity PermitToWork identifier: project_id, location_id
 %%field PermitToWork.project_id help: Project.
 %%field PermitToWork.permit_type help: Permit type of the permit to work: hot work, confined space or work at height.
@@ -3468,7 +3468,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field PermitToWork.authorized_by_id help: Authorizer.
 %%field PermitToWork.status help: Draft, then authorised, then completed; or cancelled.
 %%entity Resource help: Person, crew or capacity pool deployable to projects.
-%%entity Resource icon: BookOpenCheck
+%%entity Resource icon: SquareParking
 %%field Resource.name help: Resource name.
 %%field Resource.resource_type help: Resource type of the resource: labour, plant or subcontractor.
 %%field Resource.user_id help: Salesforce user.
@@ -3478,13 +3478,13 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field Resource.cost_rate help: Planning cost rate.
 %%field Resource.active help: Active flag.
 %%entity Skill help: Controlled competency, trade or certification skill.
-%%entity Skill icon: HardHat
+%%entity Skill icon: GraduationCap
 %%field Skill.name help: Skill.
 %%field Skill.skill_type help: Skill type of the skill: trade skill, certification or plant ticket.
 %%field Skill.code help: Skill code.
 %%field Skill.active help: Active flag.
 %%entity ResourceSkill help: Resource proficiency and validity.
-%%entity ResourceSkill icon: Contact
+%%entity ResourceSkill icon: Blocks
 %%entity ResourceSkill parent: Resource
 %%entity ResourceSkill identifier: resource_id, skill_id
 %%field ResourceSkill.resource_id help: Resource.
@@ -3495,7 +3495,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field ResourceSkill.verified help: Evidence verified.
 %%field ResourceSkill.certificate_file_id help: Evidence.
 %%entity ResourceAssignment help: Time-bounded resource allocation to project and role.
-%%entity ResourceAssignment icon: Receipt
+%%entity ResourceAssignment icon: UserRoundCheck
 %%entity ResourceAssignment parent: Resource
 %%entity ResourceAssignment identifier: resource_id, project_id
 %%field ResourceAssignment.resource_id help: Resource.
@@ -3507,7 +3507,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field ResourceAssignment.status help: Draft, then assigned, then released; or cancelled.
 %%field ResourceAssignment.source_system_key help: HR or scheduling key.
 %%entity Asset help: Installed customer asset or deployable plant and equipment.
-%%entity Asset icon: Truck
+%%entity Asset icon: MonitorCog
 %%field Asset.name help: Asset name.
 %%field Asset.account_id help: Owner.
 %%field Asset.product2_id help: Asset type.
@@ -3519,7 +3519,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field Asset.commissioning_date help: Commissioning date, set on the asset so that work can be planned and lateness noticed.
 %%field Asset.meter_reading help: Usage meter.
 %%entity EquipmentAssignment help: Assignment of equipment to project, site and period.
-%%entity EquipmentAssignment icon: Contact
+%%entity EquipmentAssignment icon: Pin
 %%entity EquipmentAssignment parent: Asset
 %%entity EquipmentAssignment identifier: asset_id, project_id
 %%field EquipmentAssignment.asset_id help: Equipment.
@@ -3531,7 +3531,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field EquipmentAssignment.daily_rate help: Planning rate.
 %%field EquipmentAssignment.status help: Draft, then assigned, then released; or cancelled.
 %%entity WorkOrder help: Corrective or preventive field work after or during delivery.
-%%entity WorkOrder icon: BriefcaseBusiness
+%%entity WorkOrder icon: Wrench
 %%field WorkOrder.account_id help: Customer.
 %%field WorkOrder.asset_id help: Affected asset.
 %%field WorkOrder.case_id help: Originating case.
@@ -3543,7 +3543,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field WorkOrder.start_date help: Planned start.
 %%field WorkOrder.end_date help: Planned finish.
 %%entity WorkOrderLineItem help: Subtask or billable unit within a work order.
-%%entity WorkOrderLineItem icon: Wrench
+%%entity WorkOrderLineItem icon: ListOrdered
 %%entity WorkOrderLineItem parent: WorkOrder
 %%field WorkOrderLineItem.work_order_id help: Work order.
 %%field WorkOrderLineItem.asset_id help: Affected asset.
@@ -3555,7 +3555,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field WorkOrderLineItem.start_date help: Start.
 %%field WorkOrderLineItem.end_date help: Finish.
 %%entity ServiceAppointment help: Scheduled field visit for a work order or related record.
-%%entity ServiceAppointment icon: Warehouse
+%%entity ServiceAppointment icon: CalendarCheck
 %%entity ServiceAppointment identifier: parent_record_id, service_territory_id
 %%field ServiceAppointment.parent_record_id help: Work order or parent.
 %%field ServiceAppointment.earliest_start_time help: Earliest arrival.
@@ -3568,7 +3568,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field ServiceAppointment.arrival_window_start_time help: Arrival window start.
 %%field ServiceAppointment.arrival_window_end_time help: Arrival window end.
 %%entity Case help: Client issue, defect, inquiry or warranty request.
-%%entity Case icon: PackageSearch
+%%entity Case icon: FolderOpen
 %%field Case.account_id help: Customer.
 %%field Case.contact_id help: Requester.
 %%field Case.project_id help: Related project.
@@ -3579,7 +3579,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field Case.status help: Draft, then open, then resolved; or cancelled.
 %%field Case.entitlement_id help: Applicable service entitlement.
 %%entity Warranty help: Warranty coverage for project scope or asset.
-%%entity Warranty icon: Handshake
+%%entity Warranty icon: ShieldPlus
 %%entity Warranty identifier: project_id, asset_id
 %%field Warranty.project_id help: Project.
 %%field Warranty.asset_id help: Asset.
@@ -3591,7 +3591,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field Warranty.terms help: Coverage terms.
 %%field Warranty.status help: Draft, then in force, then expired; or cancelled.
 %%entity CommissioningSystem help: System or subsystem boundary used for commissioning.
-%%entity CommissioningSystem icon: Landmark
+%%entity CommissioningSystem icon: Power
 %%field CommissioningSystem.project_id help: Project.
 %%field CommissioningSystem.system_code help: System code, recorded on the commissioning system, so that anyone opening it understands the case.
 %%field CommissioningSystem.name help: System name.
@@ -3601,7 +3601,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field CommissioningSystem.actual_ready_date help: Actual readiness.
 %%field CommissioningSystem.status help: Draft, then in progress, then completed; or cancelled.
 %%entity CommissioningTest help: Pre-functional or functional performance test.
-%%entity CommissioningTest icon: Banknote
+%%entity CommissioningTest icon: Zap
 %%entity CommissioningTest identifier: commissioning_system_id, procedure_document_id
 %%field CommissioningTest.commissioning_system_id help: System.
 %%field CommissioningTest.test_type help: Test type of the commissioning test: functional, performance or integrated.
@@ -3612,7 +3612,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field CommissioningTest.executed_date help: Execution time.
 %%field CommissioningTest.status help: Draft, then in progress, then completed; or cancelled.
 %%entity HandoverPackage help: Structured turnover package of documents, tests and training.
-%%entity HandoverPackage icon: ScrollText
+%%entity HandoverPackage icon: HandPlatter
 %%entity HandoverPackage identifier: project_id, commissioning_system_id
 %%field HandoverPackage.project_id help: Project.
 %%field HandoverPackage.commissioning_system_id help: System.
@@ -3624,7 +3624,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field HandoverPackage.accepted_date help: Client acceptance.
 %%field HandoverPackage.status help: Draft, then assembling, then handed over; or cancelled.
 %%entity TrainingRecord help: Operational training delivered to client or facility team.
-%%entity TrainingRecord icon: ClipboardCheck
+%%entity TrainingRecord icon: ClipboardList
 %%entity TrainingRecord identifier: project_id, commissioning_system_id
 %%field TrainingRecord.project_id help: Project.
 %%field TrainingRecord.commissioning_system_id help: System.
@@ -3635,7 +3635,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field TrainingRecord.attendance_count help: Attendees.
 %%field TrainingRecord.evidence_file_id help: Attendance or recording.
 %%entity ProcurementRequest help: Approved request sent to ERP or procurement system.
-%%entity ProcurementRequest icon: ChartNoAxesCombined
+%%entity ProcurementRequest icon: Ticket
 %%entity ProcurementRequest identifier: project_id, wbs_node_id
 %%field ProcurementRequest.project_id help: Project.
 %%field ProcurementRequest.wbs_node_id help: WBS.
@@ -3646,7 +3646,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field ProcurementRequest.approval_status help: Approval status of the procurement request: not submitted, pending, approved or rejected.
 %%field ProcurementRequest.erp_requisition_id help: ERP requisition.
 %%entity PurchaseOrderSummary help: Read-only operational summary from ERP.
-%%entity PurchaseOrderSummary icon: ClipboardCheck
+%%entity PurchaseOrderSummary icon: ShoppingBag
 %%entity PurchaseOrderSummary identifier: erp_po_id, project_id
 %%field PurchaseOrderSummary.erp_po_id help: ERP identifier.
 %%field PurchaseOrderSummary.project_id help: Project.
@@ -3658,7 +3658,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field PurchaseOrderSummary.delivered_value help: Delivered value, on this purchase order summary; it feeds the totals and cost reports.
 %%field PurchaseOrderSummary.status help: Draft, then ordered, then received; or cancelled.
 %%entity MaterialDelivery help: Planned and actual delivery to a project site.
-%%entity MaterialDelivery icon: Contact
+%%entity MaterialDelivery icon: PackageCheck
 %%entity MaterialDelivery identifier: project_id, purchase_order_id
 %%field MaterialDelivery.project_id help: Project.
 %%field MaterialDelivery.purchase_order_id help: Purchase order.
@@ -3670,7 +3670,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field MaterialDelivery.inspection_status help: Inspection status of the material delivery: awaiting inspection, accepted, rejected or quarantined.
 %%field MaterialDelivery.status help: Draft, then dispatched, then delivered; or cancelled.
 %%entity SustainabilityMetric help: Project-period environmental and social metric.
-%%entity SustainabilityMetric icon: PackageSearch
+%%entity SustainabilityMetric icon: Leaf
 %%entity SustainabilityMetric identifier: project_id, period_end
 %%field SustainabilityMetric.project_id help: Project.
 %%field SustainabilityMetric.period_end help: Reporting period.
@@ -3681,7 +3681,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field SustainabilityMetric.data_source help: Data source of the sustainability metric: meter reading, supplier report or estimate.
 %%field SustainabilityMetric.assurance_status help: Assurance status of the sustainability metric: unverified, internally reviewed, externally assured or disputed.
 %%entity CommunityAccess help: Project-specific external access grant for partner users.
-%%entity CommunityAccess icon: ShieldCheck
+%%entity CommunityAccess icon: Trees
 %%entity CommunityAccess identifier: project_id, external_user_id
 %%field CommunityAccess.project_id help: Project.
 %%field CommunityAccess.external_user_id help: Partner user.
@@ -3692,7 +3692,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field CommunityAccess.status help: Draft, then approved, then ended; or cancelled.
 %%field CommunityAccess.approved_by_id help: Approver.
 %%entity IntegrationMessage help: Correlation and recovery metadata for critical integrations.
-%%entity IntegrationMessage icon: BookOpenCheck
+%%entity IntegrationMessage icon: PlugZap
 %%entity IntegrationMessage identifier: interface_name
 %%field IntegrationMessage.correlation_id help: End-to-end correlation.
 %%field IntegrationMessage.interface_name help: Interface.
@@ -3704,7 +3704,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field IntegrationMessage.error_code help: Normalized error.
 %%field IntegrationMessage.retry_count help: Retries.
 %%entity DataQualityIssue help: Actionable data-quality exception with stewardship.
-%%entity DataQualityIssue icon: BadgeCheck
+%%entity DataQualityIssue icon: Bug
 %%entity DataQualityIssue identifier: record_id, owner_id
 %%field DataQualityIssue.object_name help: Affected object.
 %%field DataQualityIssue.record_id help: Affected record.
@@ -3716,7 +3716,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field DataQualityIssue.resolved_at help: Resolution time.
 %%field DataQualityIssue.status help: Draft, then open, then resolved; or cancelled.
 %%entity LegalEntity help: Statutory company that owns accounting books and tax obligations.
-%%entity LegalEntity icon: CircleDollarSign
+%%entity LegalEntity icon: Scale
 %%entity LegalEntity identifier: legal_name
 %%field LegalEntity.legal_name help: Registered name.
 %%field LegalEntity.registration_number help: Company registration.
@@ -3726,7 +3726,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field LegalEntity.fiscal_calendar_id help: Fiscal calendar.
 %%field LegalEntity.status help: Draft, then operating, then wound up; or cancelled.
 %%entity BusinessUnit help: Operational and management-reporting organization.
-%%entity BusinessUnit icon: ClipboardCheck
+%%entity BusinessUnit icon: Layers2
 %%field BusinessUnit.legal_entity_id help: Owning legal entity.
 %%field BusinessUnit.parent_business_unit_id help: Hierarchy.
 %%field BusinessUnit.code help: Unique code.
@@ -3735,7 +3735,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field BusinessUnit.profit_center_code help: Controlling reference.
 %%field BusinessUnit.status help: Draft, then operating, then disbanded; or cancelled.
 %%entity FiscalPeriod help: Open and closed accounting period by ledger.
-%%entity FiscalPeriod icon: PackageSearch
+%%entity FiscalPeriod icon: CalendarRange
 %%entity FiscalPeriod identifier: fiscal_year, period_number
 %%field FiscalPeriod.fiscal_year help: Fiscal year, recorded on the fiscal period, so that anyone opening it understands the case.
 %%field FiscalPeriod.period_number help: Period sequence.
@@ -3746,7 +3746,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field FiscalPeriod.ar_status help: Ar status of the fiscal period: future, open, closing or closed.
 %%field FiscalPeriod.project_cost_status help: Project cost status of the fiscal period: future, open, closing or closed.
 %%entity Ledger help: Primary, secondary or reporting accounting book.
-%%entity Ledger icon: Landmark
+%%entity Ledger icon: BookText
 %%field Ledger.legal_entity_id help: Legal entity.
 %%field Ledger.name help: Ledger name.
 %%field Ledger.ledger_type help: Ledger type of the ledger: general, project or statutory.
@@ -3756,7 +3756,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field Ledger.fiscal_calendar_id help: Calendar.
 %%field Ledger.status help: Draft, then open, then locked; or cancelled.
 %%entity GLAccount help: Natural account in the chart of accounts.
-%%entity GLAccount icon: Receipt
+%%entity GLAccount icon: BookUser
 %%field GLAccount.account_code help: Natural account code.
 %%field GLAccount.name help: Account name.
 %%field GLAccount.account_type help: Account type of the glaccount: asset, liability or cost or revenue.
@@ -3767,7 +3767,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field GLAccount.active_from help: Effective date.
 %%field GLAccount.active_to help: Expiry.
 %%entity AccountingDimension help: Reusable controlling dimension such as cost center, profit center, region or project.
-%%entity AccountingDimension icon: BadgeCheck
+%%entity AccountingDimension icon: Axis3d
 %%field AccountingDimension.dimension_id help: Identifier.
 %%field AccountingDimension.dimension_type help: Dimension type of the accounting dimension: project, cost code or department.
 %%field AccountingDimension.code help: Dimension code.
@@ -3776,7 +3776,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field AccountingDimension.legal_entity_id help: Entity scope.
 %%field AccountingDimension.active help: Active flag.
 %%entity JournalEntry help: Balanced accounting document posted to a ledger and period.
-%%entity JournalEntry icon: HardHat
+%%entity JournalEntry icon: NotebookText
 %%entity JournalEntry identifier: ledger_id, fiscal_period_id
 %%field JournalEntry.ledger_id help: Ledger.
 %%field JournalEntry.fiscal_period_id help: Accounting period.
@@ -3789,7 +3789,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field JournalEntry.reversal_journal_id help: Reversal link.
 %%field JournalEntry.posted_at help: Posting timestamp.
 %%entity JournalLine help: Debit or credit line with dimensional accounting distribution.
-%%entity JournalLine icon: FileClock
+%%entity JournalLine icon: ListTree
 %%entity JournalLine parent: JournalEntry
 %%entity JournalLine identifier: journal_entry_id, gl_account_id
 %%field JournalLine.journal_entry_id help: Journal header.
@@ -3805,7 +3805,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field JournalLine.cost_center_id help: Cost center.
 %%field JournalLine.source_transaction_id help: Subledger reference.
 %%entity AccountingRule help: Subledger accounting rule mapping business events to accounts.
-%%entity AccountingRule icon: Wrench
+%%entity AccountingRule icon: Scale3d
 %%entity AccountingRule identifier: event_class, event_type
 %%field AccountingRule.event_class help: Invoice, receipt, cost, revenue or asset event.
 %%field AccountingRule.event_type help: Event type of the accounting rule: cost posting, revenue recognition or retention release.
@@ -3815,7 +3815,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field AccountingRule.effective_from help: Effective start.
 %%field AccountingRule.effective_to help: Effective end.
 %%entity BankAccount help: Legal-entity bank account used for receipts and payments.
-%%entity BankAccount icon: CircleDollarSign
+%%entity BankAccount icon: Landmark
 %%entity BankAccount identifier: legal_entity_id, gl_cash_account_id
 %%field BankAccount.legal_entity_id help: Owner.
 %%field BankAccount.bank_name help: Bank.
@@ -3825,7 +3825,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field BankAccount.gl_cash_account_id help: Cash account.
 %%field BankAccount.status help: Draft, then open, then locked; or cancelled.
 %%entity BankStatementLine help: Imported bank movement for reconciliation.
-%%entity BankStatementLine icon: Boxes
+%%entity BankStatementLine icon: ListChecks
 %%entity BankStatementLine parent: BankAccount
 %%field BankStatementLine.statement_line_id help: Identifier.
 %%field BankStatementLine.bank_account_id help: Bank account.
@@ -3837,7 +3837,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field BankStatementLine.reconciliation_status help: Reconciliation status of the bank statement line: unreconciled, suggested, reconciled or disputed.
 %%field BankStatementLine.matched_transaction_id help: ERP payment or receipt.
 %%entity Supplier help: Payable supplier master with purchasing and tax controls.
-%%entity Supplier icon: BriefcaseBusiness
+%%entity Supplier icon: Factory
 %%field Supplier.party_id help: Shared party/account.
 %%field Supplier.supplier_number help: Supplier number, quoted by people when they refer to this supplier.
 %%field Supplier.payment_terms_id help: Default terms.
@@ -3847,7 +3847,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field Supplier.payment_status help: Payment status of the supplier: draft, released, paid or cancelled.
 %%field Supplier.default_currency help: Default currency of the supplier: INR, USD, EUR, GBP or AED.
 %%entity PurchaseRequisition help: Internal request for materials, equipment or subcontract services.
-%%entity PurchaseRequisition icon: ScrollText
+%%entity PurchaseRequisition icon: ShoppingCart
 %%entity PurchaseRequisition identifier: project_id, requester_id
 %%field PurchaseRequisition.requisition_number help: Document number.
 %%field PurchaseRequisition.project_id help: Project.
@@ -3858,7 +3858,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field PurchaseRequisition.approval_status help: Approval status of the purchase requisition: not submitted, pending, approved or rejected.
 %%field PurchaseRequisition.status help: Draft, then under review, then approved; or cancelled.
 %%entity PurchaseRequisitionLine help: Requested item or service and project accounting distribution.
-%%entity PurchaseRequisitionLine icon: UsersRound
+%%entity PurchaseRequisitionLine icon: ShoppingBasket
 %%entity PurchaseRequisitionLine parent: PurchaseRequisition
 %%entity PurchaseRequisitionLine identifier: requisition_line_id, purchase_requisition_id
 %%field PurchaseRequisitionLine.requisition_line_id help: Identifier.
@@ -3873,7 +3873,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field PurchaseRequisitionLine.wbs_node_id help: WBS.
 %%field PurchaseRequisitionLine.cost_code_id help: Cost code.
 %%entity PurchaseOrder help: Legal purchase commitment to a supplier.
-%%entity PurchaseOrder icon: ClipboardCheck
+%%entity PurchaseOrder icon: ShoppingCart
 %%entity PurchaseOrder identifier: supplier_id, legal_entity_id
 %%field PurchaseOrder.po_number help: Order number.
 %%field PurchaseOrder.supplier_id help: Supplier.
@@ -3886,7 +3886,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field PurchaseOrder.approval_status help: Approval status of the purchase order: not submitted, pending, approved or rejected.
 %%field PurchaseOrder.status help: Draft, then ordered, then received; or cancelled.
 %%entity PurchaseOrderLine help: Committed item, service or subcontract scope line.
-%%entity PurchaseOrderLine icon: BriefcaseBusiness
+%%entity PurchaseOrderLine icon: ListPlus
 %%entity PurchaseOrderLine parent: PurchaseOrder
 %%entity PurchaseOrderLine identifier: purchase_order_id, item_id
 %%field PurchaseOrderLine.purchase_order_id help: Header.
@@ -3901,7 +3901,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field PurchaseOrderLine.cost_code_id help: Cost code.
 %%field PurchaseOrderLine.retention_percent help: Retention.
 %%entity GoodsReceipt help: Receipt and acceptance of goods or services against an order.
-%%entity GoodsReceipt icon: UsersRound
+%%entity GoodsReceipt icon: PackageOpen
 %%entity GoodsReceipt identifier: purchase_order_id, supplier_id
 %%field GoodsReceipt.receipt_number help: Receipt number, quoted by people when they refer to this goods receipt.
 %%field GoodsReceipt.purchase_order_id help: Purchase order.
@@ -3912,7 +3912,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field GoodsReceipt.status help: Draft, then under review, then posted; or cancelled.
 %%field GoodsReceipt.received_by_id help: Receiver.
 %%entity GoodsReceiptLine help: Quantity and valuation received for a purchase-order line.
-%%entity GoodsReceiptLine icon: Banknote
+%%entity GoodsReceiptLine icon: Receipt
 %%entity GoodsReceiptLine parent: GoodsReceipt
 %%entity GoodsReceiptLine identifier: goods_receipt_id, item_id
 %%field GoodsReceiptLine.goods_receipt_id help: Receipt.
@@ -3923,7 +3923,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field GoodsReceiptLine.lot_or_serial help: Traceability.
 %%field GoodsReceiptLine.inspection_status help: Inspection status of the goods receipt line: awaiting inspection, accepted, rejected or quarantined.
 %%entity SupplierInvoice help: Accounts payable invoice or credit memo.
-%%entity SupplierInvoice icon: BadgeCheck
+%%entity SupplierInvoice icon: FileInput
 %%entity SupplierInvoice identifier: invoice_number
 %%field SupplierInvoice.supplier_id help: Supplier.
 %%field SupplierInvoice.invoice_number help: Supplier reference.
@@ -3938,7 +3938,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field SupplierInvoice.approval_status help: Approval status of the supplier invoice: not submitted, pending, approved or rejected.
 %%field SupplierInvoice.payment_status help: Payment status of the supplier invoice: not due, scheduled, paid or on hold.
 %%entity SupplierInvoiceLine help: Invoice line and project cost distribution.
-%%entity SupplierInvoiceLine icon: HardHat
+%%entity SupplierInvoiceLine icon: ReceiptText
 %%entity SupplierInvoiceLine parent: SupplierInvoice
 %%entity SupplierInvoiceLine identifier: supplier_invoice_id, project_id
 %%field SupplierInvoiceLine.supplier_invoice_id help: Invoice.
@@ -3951,7 +3951,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field SupplierInvoiceLine.wbs_node_id help: WBS.
 %%field SupplierInvoiceLine.cost_code_id help: Cost code.
 %%entity SupplierPayment help: Payment to supplier with invoice applications.
-%%entity SupplierPayment icon: HardHat
+%%entity SupplierPayment icon: Wallet
 %%entity SupplierPayment parent: Supplier
 %%entity SupplierPayment identifier: supplier_id, bank_account_id
 %%field SupplierPayment.payment_number help: Payment document.
@@ -3963,7 +3963,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field SupplierPayment.payment_method help: Payment method of the supplier payment: bank transfer, cheque or card.
 %%field SupplierPayment.status help: Draft, then released, then paid; or cancelled.
 %%entity Customer help: Bill-to and sold-to customer account.
-%%entity Customer icon: Building2
+%%entity Customer icon: CircleUserRound
 %%field Customer.party_id help: Shared party/account.
 %%field Customer.customer_number help: Customer number, quoted by people when they refer to this customer.
 %%field Customer.credit_limit help: Credit limit, on this customer; it feeds the totals and cost reports.
@@ -3972,7 +3972,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field Customer.billing_currency help: Billing currency of the customer: INR, USD, EUR, GBP or AED.
 %%field Customer.credit_status help: Credit status of the customer: good, watch, on hold or blocked.
 %%entity CustomerContract help: Billable client contract and revenue terms.
-%%entity CustomerContract icon: PackageSearch
+%%entity CustomerContract icon: FileCheck2
 %%entity CustomerContract identifier: project_id, customer_id
 %%field CustomerContract.project_id help: Project.
 %%field CustomerContract.customer_id help: Customer.
@@ -3985,7 +3985,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field CustomerContract.retention_percent help: Retention.
 %%field CustomerContract.status help: Draft, then executed, then completed; or cancelled.
 %%entity ScheduleOfValuesLine help: Contract value allocation used for progress billing.
-%%entity ScheduleOfValuesLine icon: ClipboardCheck
+%%entity ScheduleOfValuesLine icon: Table2
 %%entity ScheduleOfValuesLine parent: CustomerContract
 %%entity ScheduleOfValuesLine identifier: customer_contract_id, wbs_node_id
 %%field ScheduleOfValuesLine.customer_contract_id help: Contract.
@@ -3998,7 +3998,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field ScheduleOfValuesLine.stored_materials help: Stored materials, on this schedule of values line; it feeds the totals and cost reports.
 %%field ScheduleOfValuesLine.retention_percent help: Line retention.
 %%entity CustomerInvoice help: Accounts receivable progress invoice, milestone invoice or credit memo.
-%%entity CustomerInvoice icon: ChartNoAxesCombined
+%%entity CustomerInvoice icon: FileText
 %%entity CustomerInvoice identifier: customer_id, customer_contract_id
 %%field CustomerInvoice.invoice_number help: Invoice number, quoted by people when they refer to this customer invoice.
 %%field CustomerInvoice.customer_id help: Customer.
@@ -4013,7 +4013,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field CustomerInvoice.due_date help: Due date, set on the customer invoice so that work can be planned and lateness noticed.
 %%field CustomerInvoice.status help: Draft, then issued, then paid; or cancelled.
 %%entity CustomerInvoiceLine help: Billable line mapped to SOV, project, revenue and tax.
-%%entity CustomerInvoiceLine icon: ShieldCheck
+%%entity CustomerInvoiceLine icon: List
 %%entity CustomerInvoiceLine parent: CustomerInvoice
 %%entity CustomerInvoiceLine identifier: customer_invoice_id, revenue_account_id
 %%field CustomerInvoiceLine.customer_invoice_id help: Invoice.
@@ -4026,7 +4026,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field CustomerInvoiceLine.project_id help: Project.
 %%field CustomerInvoiceLine.wbs_node_id help: WBS.
 %%entity CustomerReceipt help: Cash receipt and invoice application.
-%%entity CustomerReceipt icon: Banknote
+%%entity CustomerReceipt icon: HandCoins
 %%entity CustomerReceipt parent: Customer
 %%entity CustomerReceipt identifier: customer_id, bank_account_id
 %%field CustomerReceipt.receipt_number help: Receipt number, quoted by people when they refer to this customer receipt.
@@ -4038,7 +4038,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field CustomerReceipt.unapplied_amount help: Unapplied cash.
 %%field CustomerReceipt.status help: Draft, then received, then allocated; or cancelled.
 %%entity ProjectCostTransaction help: Atomic cost transaction posted to project, WBS and cost code.
-%%entity ProjectCostTransaction icon: BadgeCheck
+%%entity ProjectCostTransaction icon: ArrowLeftRight
 %%entity ProjectCostTransaction parent: Project
 %%entity ProjectCostTransaction identifier: project_id, wbs_node_id
 %%field ProjectCostTransaction.project_id help: Project.
@@ -4057,7 +4057,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field ProjectCostTransaction.source_transaction_id help: Source reference.
 %%field ProjectCostTransaction.journal_line_id help: GL posting.
 %%entity ProjectCostLedgerBalance help: Period balance by project, WBS, cost code and cost type.
-%%entity ProjectCostLedgerBalance icon: ShieldCheck
+%%entity ProjectCostLedgerBalance icon: CircleDollarSign
 %%entity ProjectCostLedgerBalance parent: Project
 %%entity ProjectCostLedgerBalance identifier: project_cost_balance_id, project_id
 %%field ProjectCostLedgerBalance.project_cost_balance_id help: Identifier.
@@ -4074,7 +4074,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field ProjectCostLedgerBalance.accrued_cost help: Accruals.
 %%field ProjectCostLedgerBalance.forecast_to_complete help: Remaining forecast.
 %%entity CostCommitment help: Current obligation from purchase orders and subcontracts.
-%%entity CostCommitment icon: Truck
+%%entity CostCommitment icon: LockKeyhole
 %%entity CostCommitment identifier: project_id, wbs_node_id
 %%field CostCommitment.project_id help: Project.
 %%field CostCommitment.wbs_node_id help: WBS.
@@ -4088,7 +4088,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field CostCommitment.remaining_commitment help: Open commitment.
 %%field CostCommitment.status help: Draft, then committed, then relieved; or cancelled.
 %%entity CostAccrual help: Estimated incurred cost not yet invoiced or posted.
-%%entity CostAccrual icon: Milestone
+%%entity CostAccrual icon: Hourglass
 %%entity CostAccrual identifier: project_id, fiscal_period_id
 %%field CostAccrual.project_id help: Project.
 %%field CostAccrual.fiscal_period_id help: Accrual period.
@@ -4100,7 +4100,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field CostAccrual.reversal_date help: Auto-reversal date.
 %%field CostAccrual.status help: Draft, then under review, then approved; or cancelled.
 %%entity ProjectBudgetVersion help: Approved original, current and forecast budget version.
-%%entity ProjectBudgetVersion icon: CircleDollarSign
+%%entity ProjectBudgetVersion icon: FileDiff
 %%entity ProjectBudgetVersion identifier: project_id, version_number
 %%field ProjectBudgetVersion.project_budget_version_id help: Identifier.
 %%field ProjectBudgetVersion.project_id help: Project.
@@ -4111,7 +4111,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field ProjectBudgetVersion.approved_by_id help: Approver.
 %%field ProjectBudgetVersion.approved_at help: Approval time.
 %%entity ProjectBudgetLine help: Budget amount by WBS, cost code, period and cost type.
-%%entity ProjectBudgetLine icon: CircleDollarSign
+%%entity ProjectBudgetLine icon: Calculator
 %%entity ProjectBudgetLine parent: ProjectBudgetVersion
 %%entity ProjectBudgetLine identifier: budget_line_id, project_budget_version_id
 %%field ProjectBudgetLine.budget_line_id help: Identifier.
@@ -4125,7 +4125,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field ProjectBudgetLine.budget_amount help: Budget amount, on this project budget line; it feeds the totals and cost reports.
 %%field ProjectBudgetLine.contingency_flag help: Contingency classification.
 %%entity ForecastVersion help: Time-phased cost and revenue forecast snapshot.
-%%entity ForecastVersion icon: BookOpenCheck
+%%entity ForecastVersion icon: History
 %%entity ForecastVersion identifier: project_id, forecast_date
 %%field ForecastVersion.project_id help: Project.
 %%field ForecastVersion.forecast_date help: As-of date.
@@ -4135,7 +4135,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field ForecastVersion.approved_by_id help: Approver.
 %%field ForecastVersion.approved_at help: Approval time.
 %%entity ForecastLine help: Estimate to complete and at completion by control account.
-%%entity ForecastLine icon: BookOpenCheck
+%%entity ForecastLine icon: ChartNoAxesColumn
 %%entity ForecastLine parent: ForecastVersion
 %%entity ForecastLine identifier: forecast_version_id, wbs_node_id
 %%field ForecastLine.forecast_version_id help: Forecast.
@@ -4149,7 +4149,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field ForecastLine.variance_at_completion help: Budget minus EAC.
 %%field ForecastLine.forecast_narrative help: Basis and risks.
 %%entity RevenueRecognitionEvent help: Period recognition of contract revenue and margin.
-%%entity RevenueRecognitionEvent icon: CircleDollarSign
+%%entity RevenueRecognitionEvent icon: TrendingUp
 %%entity RevenueRecognitionEvent identifier: revenue_event_id, customer_contract_id
 %%field RevenueRecognitionEvent.revenue_event_id help: Identifier.
 %%field RevenueRecognitionEvent.customer_contract_id help: Contract.
@@ -4164,7 +4164,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field RevenueRecognitionEvent.contract_liability help: Deferred revenue.
 %%field RevenueRecognitionEvent.status help: Draft, then under review, then posted; or cancelled.
 %%entity Timesheet help: Worker time submission for project, payroll and cost.
-%%entity Timesheet icon: HardHat
+%%entity Timesheet icon: Clock
 %%entity Timesheet identifier: worker_id, week_ending_date
 %%field Timesheet.worker_id help: Worker.
 %%field Timesheet.week_ending_date help: Time period.
@@ -4173,7 +4173,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field Timesheet.approved_by_id help: Approver.
 %%field Timesheet.approved_at help: Approval.
 %%entity TimesheetLine help: Daily hours charged to project and pay code.
-%%entity TimesheetLine icon: FileCheck2
+%%entity TimesheetLine icon: AlarmClock
 %%entity TimesheetLine parent: Timesheet
 %%entity TimesheetLine identifier: timesheet_id, project_id
 %%field TimesheetLine.timesheet_id help: Timesheet.
@@ -4187,7 +4187,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field TimesheetLine.labor_cost help: Calculated cost.
 %%field TimesheetLine.billable help: Billable indicator.
 %%entity ExpenseReport help: Employee reimbursable and corporate-card expenses.
-%%entity ExpenseReport icon: Receipt
+%%entity ExpenseReport icon: FileChartColumn
 %%entity ExpenseReport identifier: report_number
 %%field ExpenseReport.worker_id help: Employee.
 %%field ExpenseReport.report_number help: Report ID.
@@ -4197,7 +4197,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field ExpenseReport.approval_status help: Approval status of the expense report: not submitted, pending, approved or rejected.
 %%field ExpenseReport.payment_status help: Payment status of the expense report: unpaid, scheduled, paid or withheld.
 %%entity ExpenseLine help: Expense item distributed to project cost or overhead.
-%%entity ExpenseLine icon: Landmark
+%%entity ExpenseLine icon: Coins
 %%entity ExpenseLine parent: ExpenseReport
 %%entity ExpenseLine identifier: expense_report_id, project_id
 %%field ExpenseLine.expense_report_id help: Header.
@@ -4211,7 +4211,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field ExpenseLine.cost_code_id help: Cost code.
 %%field ExpenseLine.receipt_document_id help: Evidence.
 %%entity Item help: Stocked material, consumable, spare or service item.
-%%entity Item icon: UsersRound
+%%entity Item icon: Package
 %%entity Item parent: InventoryAccount
 %%field Item.item_code help: Item code, recorded on the item, so that anyone opening it understands the case.
 %%field Item.description help: Description, recorded on the item, so that anyone opening it understands the case.
@@ -4224,7 +4224,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field Item.serial_controlled help: Serial flag.
 %%field Item.active help: Active, recorded on the item, so that anyone opening it understands the case.
 %%entity Warehouse help: Central, project or mobile inventory location.
-%%entity Warehouse icon: CircleDollarSign
+%%entity Warehouse icon: Warehouse
 %%field Warehouse.code help: Warehouse code.
 %%field Warehouse.name help: Name, recorded on the warehouse, so that anyone opening it understands the case.
 %%field Warehouse.warehouse_type help: Warehouse type of the warehouse: central yard, site store or supplier held.
@@ -4233,7 +4233,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field Warehouse.manager_id help: Manager.
 %%field Warehouse.status help: Draft, then operating, then disbanded; or cancelled.
 %%entity InventoryTransaction help: Receipt, issue, transfer, return or adjustment of inventory.
-%%entity InventoryTransaction icon: ScrollText
+%%entity InventoryTransaction icon: MoveRight
 %%entity InventoryTransaction identifier: item_id, from_warehouse_id
 %%field InventoryTransaction.transaction_number help: Document number.
 %%field InventoryTransaction.transaction_type help: Transaction type of the inventory transaction: receipt, issue or adjustment.
@@ -4248,7 +4248,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field InventoryTransaction.cost_code_id help: Cost code.
 %%field InventoryTransaction.journal_line_id help: GL link.
 %%entity FixedAsset help: Capital asset subject to capitalization and depreciation.
-%%entity FixedAsset icon: Milestone
+%%entity FixedAsset icon: HardDrive
 %%entity FixedAsset identifier: legal_entity_id, project_id
 %%field FixedAsset.asset_number help: Asset number, quoted by people when they refer to this fixed asset.
 %%field FixedAsset.asset_category help: Asset category of the fixed asset: plant, vehicles or fit out.
@@ -4262,7 +4262,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field FixedAsset.project_id help: Construction or current project.
 %%field FixedAsset.status help: Draft, then in service, then retired; or cancelled.
 %%entity EquipmentUsage help: Metered project usage driving cost allocation and maintenance.
-%%entity EquipmentUsage icon: FileCheck2
+%%entity EquipmentUsage icon: Forklift
 %%entity EquipmentUsage identifier: fixed_asset_id, project_id
 %%field EquipmentUsage.fixed_asset_id help: Equipment.
 %%field EquipmentUsage.project_id help: Project.
@@ -4275,7 +4275,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field EquipmentUsage.operator_id help: Operator.
 %%field EquipmentUsage.meter_reading help: Ending meter.
 %%entity TaxCode help: Indirect, withholding or reverse-charge tax rule.
-%%entity TaxCode icon: PackageSearch
+%%entity TaxCode icon: Percent
 %%field TaxCode.code help: Tax code.
 %%field TaxCode.tax_type help: Tax type of the tax code: sales tax, withholding tax or import duty.
 %%field TaxCode.jurisdiction help: Jurisdiction, recorded on the tax code, so that anyone opening it understands the case.
@@ -4286,7 +4286,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field TaxCode.effective_from help: Effective start.
 %%field TaxCode.effective_to help: Effective end.
 %%entity IntercompanyTransaction help: Cross-legal-entity project charge, service or asset transfer.
-%%entity IntercompanyTransaction icon: Handshake
+%%entity IntercompanyTransaction icon: ArrowRightLeft
 %%entity IntercompanyTransaction identifier: provider_legal_entity_id, receiver_legal_entity_id
 %%field IntercompanyTransaction.provider_legal_entity_id help: Provider.
 %%field IntercompanyTransaction.receiver_legal_entity_id help: Receiver.
@@ -4298,7 +4298,7 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field IntercompanyTransaction.receiver_amount help: Receiver currency amount.
 %%field IntercompanyTransaction.status help: Draft, then under review, then posted; or cancelled.
 %%entity CloseTask help: Period-end close activity and evidence.
-%%entity CloseTask icon: PackageSearch
+%%entity CloseTask icon: CalendarCheck2
 %%field CloseTask.fiscal_period_id help: Period.
 %%field CloseTask.legal_entity_id help: Entity.
 %%field CloseTask.task_type help: Task type of the close task: reconciliation, accrual or reporting.
@@ -4309,387 +4309,387 @@ WorkType ||--o{ WorkOrderLineItem : "references"
 %%field CloseTask.evidence_document_id help: Evidence.
 %%field CloseTask.status help: Draft, then in progress, then completed; or cancelled.
 %%entity Approver help: Controlled reference used by construction and ERP transactions that point to Approver.
-%%entity Approver icon: CircleDollarSign
+%%entity Approver icon: UserCheck
 %%field Approver.name help: The recognised business label for this Approver reference..
 %%field Approver.code help: The stable code used to exchange Approver values across systems..
 %%field Approver.active help: Whether this Approver value can be selected on new records..
 %%entity AssignedTo help: Controlled reference used by construction and ERP transactions that point to AssignedTo.
-%%entity AssignedTo icon: ShieldCheck
+%%entity AssignedTo icon: UserRoundPen
 %%field AssignedTo.name help: The recognised business label for this AssignedTo reference..
 %%field AssignedTo.code help: The stable code used to exchange AssignedTo values across systems..
 %%field AssignedTo.active help: Whether this AssignedTo value can be selected on new records..
 %%entity AssignedToAccount help: Controlled reference used by construction and ERP transactions that point to AssignedToAccount.
-%%entity AssignedToAccount icon: Contact
+%%entity AssignedToAccount icon: UserCog
 %%field AssignedToAccount.name help: The recognised business label for this AssignedToAccount reference..
 %%field AssignedToAccount.code help: The stable code used to exchange AssignedToAccount values across systems..
 %%field AssignedToAccount.active help: Whether this AssignedToAccount value can be selected on new records..
 %%entity BidderAccount help: Controlled reference used by construction and ERP transactions that point to BidderAccount.
-%%entity BidderAccount icon: FileCheck2
+%%entity BidderAccount icon: Hand
 %%field BidderAccount.name help: The recognised business label for this BidderAccount reference..
 %%field BidderAccount.code help: The stable code used to exchange BidderAccount values across systems..
 %%field BidderAccount.active help: Whether this BidderAccount value can be selected on new records..
 %%entity BudgetLine help: Controlled reference used by construction and ERP transactions that point to BudgetLine.
-%%entity BudgetLine icon: Landmark
+%%entity BudgetLine icon: PencilLine
 %%field BudgetLine.name help: The recognised business label for this BudgetLine reference..
 %%field BudgetLine.code help: The stable code used to exchange BudgetLine values across systems..
 %%field BudgetLine.active help: Whether this BudgetLine value can be selected on new records..
 %%entity CertificateFile help: Controlled reference used by construction and ERP transactions that point to CertificateFile.
-%%entity CertificateFile icon: ScrollText
+%%entity CertificateFile icon: Award
 %%field CertificateFile.name help: The recognised business label for this CertificateFile reference..
 %%field CertificateFile.code help: The stable code used to exchange CertificateFile values across systems..
 %%field CertificateFile.active help: Whether this CertificateFile value can be selected on new records..
 %%entity ChartOfAccounts help: Controlled reference used by construction and ERP transactions that point to ChartOfAccounts.
-%%entity ChartOfAccounts icon: HardHat
+%%entity ChartOfAccounts icon: FolderTree
 %%field ChartOfAccounts.name help: The recognised business label for this ChartOfAccounts reference..
 %%field ChartOfAccounts.code help: The stable code used to exchange ChartOfAccounts values across systems..
 %%field ChartOfAccounts.active help: Whether this ChartOfAccounts value can be selected on new records..
 %%entity ClientAccount help: Controlled reference used by construction and ERP transactions that point to ClientAccount.
-%%entity ClientAccount icon: UsersRound
+%%entity ClientAccount icon: BriefcaseBusiness
 %%field ClientAccount.name help: The recognised business label for this ClientAccount reference..
 %%field ClientAccount.code help: The stable code used to exchange ClientAccount values across systems..
 %%field ClientAccount.active help: Whether this ClientAccount value can be selected on new records..
 %%entity ContentDocument help: Controlled reference used by construction and ERP transactions that point to ContentDocument.
-%%entity ContentDocument icon: Truck
+%%entity ContentDocument icon: FileType
 %%field ContentDocument.name help: The recognised business label for this ContentDocument reference..
 %%field ContentDocument.code help: The stable code used to exchange ContentDocument values across systems..
 %%field ContentDocument.active help: Whether this ContentDocument value can be selected on new records..
 %%entity Correlation help: Controlled reference used by construction and ERP transactions that point to Correlation.
-%%entity Correlation icon: Calculator
+%%entity Correlation icon: ChartScatter
 %%field Correlation.name help: The recognised business label for this Correlation reference..
 %%field Correlation.code help: The stable code used to exchange Correlation values across systems..
 %%field Correlation.active help: Whether this Correlation value can be selected on new records..
 %%entity CostCenter help: Controlled reference used by construction and ERP transactions that point to CostCenter.
-%%entity CostCenter icon: Wrench
+%%entity CostCenter icon: Crosshair
 %%field CostCenter.name help: The recognised business label for this CostCenter reference..
 %%field CostCenter.code help: The stable code used to exchange CostCenter values across systems..
 %%field CostCenter.active help: Whether this CostCenter value can be selected on new records..
 %%entity DependencyTask help: Controlled reference used by construction and ERP transactions that point to DependencyTask.
-%%entity DependencyTask icon: Contact
+%%entity DependencyTask icon: ListTodo
 %%field DependencyTask.name help: The recognised business label for this DependencyTask reference..
 %%field DependencyTask.code help: The stable code used to exchange DependencyTask values across systems..
 %%field DependencyTask.active help: Whether this DependencyTask value can be selected on new records..
 %%entity Dimension help: Controlled reference used by construction and ERP transactions that point to Dimension.
-%%entity Dimension icon: ShieldCheck
+%%entity Dimension icon: Ruler
 %%field Dimension.name help: The recognised business label for this Dimension reference..
 %%field Dimension.code help: The stable code used to exchange Dimension values across systems..
 %%field Dimension.active help: Whether this Dimension value can be selected on new records..
 %%entity Employee help: Controlled reference used by construction and ERP transactions that point to Employee.
-%%entity Employee icon: ScrollText
+%%entity Employee icon: IdCardLanyard
 %%field Employee.name help: The recognised business label for this Employee reference..
 %%field Employee.code help: The stable code used to exchange Employee values across systems..
 %%field Employee.active help: Whether this Employee value can be selected on new records..
 %%entity EmployerAccount help: Controlled reference used by construction and ERP transactions that point to EmployerAccount.
-%%entity EmployerAccount icon: Truck
+%%entity EmployerAccount icon: IdCard
 %%field EmployerAccount.name help: The recognised business label for this EmployerAccount reference..
 %%field EmployerAccount.code help: The stable code used to exchange EmployerAccount values across systems..
 %%field EmployerAccount.active help: Whether this EmployerAccount value can be selected on new records..
 %%entity Entitlement help: Controlled reference used by construction and ERP transactions that point to Entitlement.
-%%entity Entitlement icon: HardHat
+%%entity Entitlement icon: TicketCheck
 %%field Entitlement.name help: The recognised business label for this Entitlement reference..
 %%field Entitlement.code help: The stable code used to exchange Entitlement values across systems..
 %%field Entitlement.active help: Whether this Entitlement value can be selected on new records..
 %%entity ErpPo help: Controlled reference used by construction and ERP transactions that point to ErpPo.
-%%entity ErpPo icon: HardHat
+%%entity ErpPo icon: Database
 %%field ErpPo.name help: The recognised business label for this ErpPo reference..
 %%field ErpPo.code help: The stable code used to exchange ErpPo values across systems..
 %%field ErpPo.active help: Whether this ErpPo value can be selected on new records..
 %%entity ErpRequisition help: Controlled reference used by construction and ERP transactions that point to ErpRequisition.
-%%entity ErpRequisition icon: Building2
+%%entity ErpRequisition icon: FileOutput
 %%field ErpRequisition.name help: The recognised business label for this ErpRequisition reference..
 %%field ErpRequisition.code help: The stable code used to exchange ErpRequisition values across systems..
 %%field ErpRequisition.active help: Whether this ErpRequisition value can be selected on new records..
 %%entity EvidenceDocument help: Controlled reference used by construction and ERP transactions that point to EvidenceDocument.
-%%entity EvidenceDocument icon: ShieldCheck
+%%entity EvidenceDocument icon: FileSearch
 %%field EvidenceDocument.name help: The recognised business label for this EvidenceDocument reference..
 %%field EvidenceDocument.code help: The stable code used to exchange EvidenceDocument values across systems..
 %%field EvidenceDocument.active help: Whether this EvidenceDocument value can be selected on new records..
 %%entity EvidenceFile help: Controlled reference used by construction and ERP transactions that point to EvidenceFile.
-%%entity EvidenceFile icon: Truck
+%%entity EvidenceFile icon: Camera
 %%field EvidenceFile.name help: The recognised business label for this EvidenceFile reference..
 %%field EvidenceFile.code help: The stable code used to exchange EvidenceFile values across systems..
 %%field EvidenceFile.active help: Whether this EvidenceFile value can be selected on new records..
 %%entity ExpenseAccount help: Controlled reference used by construction and ERP transactions that point to ExpenseAccount.
-%%entity ExpenseAccount icon: Landmark
+%%entity ExpenseAccount icon: CreditCard
 %%field ExpenseAccount.name help: The recognised business label for this ExpenseAccount reference..
 %%field ExpenseAccount.code help: The stable code used to exchange ExpenseAccount values across systems..
 %%field ExpenseAccount.active help: Whether this ExpenseAccount value can be selected on new records..
 %%entity ExternalActivity help: Controlled reference used by construction and ERP transactions that point to ExternalActivity.
-%%entity ExternalActivity icon: PackageSearch
+%%entity ExternalActivity icon: Activity
 %%field ExternalActivity.name help: The recognised business label for this ExternalActivity reference..
 %%field ExternalActivity.code help: The stable code used to exchange ExternalActivity values across systems..
 %%field ExternalActivity.active help: Whether this ExternalActivity value can be selected on new records..
 %%entity ExternalUser help: Controlled reference used by construction and ERP transactions that point to ExternalUser.
-%%entity ExternalUser icon: Building2
+%%entity ExternalUser icon: UserRound
 %%field ExternalUser.name help: The recognised business label for this ExternalUser reference..
 %%field ExternalUser.code help: The stable code used to exchange ExternalUser values across systems..
 %%field ExternalUser.active help: Whether this ExternalUser value can be selected on new records..
 %%entity FiscalCalendar help: Controlled reference used by construction and ERP transactions that point to FiscalCalendar.
-%%entity FiscalCalendar icon: Warehouse
+%%entity FiscalCalendar icon: Calendar
 %%field FiscalCalendar.name help: The recognised business label for this FiscalCalendar reference..
 %%field FiscalCalendar.code help: The stable code used to exchange FiscalCalendar values across systems..
 %%field FiscalCalendar.active help: Whether this FiscalCalendar value can be selected on new records..
 %%entity FromWarehouse help: Controlled reference used by construction and ERP transactions that point to FromWarehouse.
-%%entity FromWarehouse icon: Contact
+%%entity FromWarehouse icon: PackageMinus
 %%field FromWarehouse.name help: The recognised business label for this FromWarehouse reference..
 %%field FromWarehouse.code help: The stable code used to exchange FromWarehouse values across systems..
 %%field FromWarehouse.active help: Whether this FromWarehouse value can be selected on new records..
 %%entity GlCashAccount help: Controlled reference used by construction and ERP transactions that point to GlCashAccount.
-%%entity GlCashAccount icon: Calculator
+%%entity GlCashAccount icon: Banknote
 %%field GlCashAccount.name help: The recognised business label for this GlCashAccount reference..
 %%field GlCashAccount.code help: The stable code used to exchange GlCashAccount values across systems..
 %%field GlCashAccount.active help: Whether this GlCashAccount value can be selected on new records..
 %%entity InputAccount help: Controlled reference used by construction and ERP transactions that point to InputAccount.
-%%entity InputAccount icon: Landmark
+%%entity InputAccount icon: LogIn
 %%field InputAccount.name help: The recognised business label for this InputAccount reference..
 %%field InputAccount.code help: The stable code used to exchange InputAccount values across systems..
 %%field InputAccount.active help: Whether this InputAccount value can be selected on new records..
 %%entity InventoryAccount help: Controlled reference used by construction and ERP transactions that point to InventoryAccount.
-%%entity InventoryAccount icon: Banknote
+%%entity InventoryAccount icon: Boxes
 %%field InventoryAccount.name help: The recognised business label for this InventoryAccount reference..
 %%field InventoryAccount.code help: The stable code used to exchange InventoryAccount values across systems..
 %%field InventoryAccount.active help: Whether this InventoryAccount value can be selected on new records..
 %%entity Location help: Controlled reference used by construction and ERP transactions that point to Location.
-%%entity Location icon: Building2
+%%entity Location icon: MapPinned
 %%field Location.name help: The recognised business label for this Location reference..
 %%field Location.code help: The stable code used to exchange Location values across systems..
 %%field Location.active help: Whether this Location value can be selected on new records..
 %%entity MatchedTransaction help: Controlled reference used by construction and ERP transactions that point to MatchedTransaction.
-%%entity MatchedTransaction icon: BriefcaseBusiness
+%%entity MatchedTransaction icon: Equal
 %%field MatchedTransaction.name help: The recognised business label for this MatchedTransaction reference..
 %%field MatchedTransaction.code help: The stable code used to exchange MatchedTransaction values across systems..
 %%field MatchedTransaction.active help: Whether this MatchedTransaction value can be selected on new records..
 %%entity Operator help: Controlled reference used by construction and ERP transactions that point to Operator.
-%%entity Operator icon: BadgeCheck
+%%entity Operator icon: UserStar
 %%field Operator.name help: The recognised business label for this Operator reference..
 %%field Operator.code help: The stable code used to exchange Operator values across systems..
 %%field Operator.active help: Whether this Operator value can be selected on new records..
 %%entity OperatorResource help: Controlled reference used by construction and ERP transactions that point to OperatorResource.
-%%entity OperatorResource icon: ShieldCheck
+%%entity OperatorResource icon: HandHelping
 %%field OperatorResource.name help: The recognised business label for this OperatorResource reference..
 %%field OperatorResource.code help: The stable code used to exchange OperatorResource values across systems..
 %%field OperatorResource.active help: Whether this OperatorResource value can be selected on new records..
 %%entity OutputAccount help: Controlled reference used by construction and ERP transactions that point to OutputAccount.
-%%entity OutputAccount icon: UsersRound
+%%entity OutputAccount icon: LogOut
 %%field OutputAccount.name help: The recognised business label for this OutputAccount reference..
 %%field OutputAccount.code help: The stable code used to exchange OutputAccount values across systems..
 %%field OutputAccount.active help: Whether this OutputAccount value can be selected on new records..
 %%entity Parent help: Controlled reference used by construction and ERP transactions that point to Parent.
-%%entity Parent icon: Wrench
+%%entity Parent icon: FolderUp
 %%field Parent.name help: The recognised business label for this Parent reference..
 %%field Parent.code help: The stable code used to exchange Parent values across systems..
 %%field Parent.active help: Whether this Parent value can be selected on new records..
 %%entity ParentAccount help: Controlled reference used by construction and ERP transactions that point to ParentAccount.
-%%entity ParentAccount icon: ClipboardCheck
+%%entity ParentAccount icon: FolderInput
 %%field ParentAccount.name help: The recognised business label for this ParentAccount reference..
 %%field ParentAccount.code help: The stable code used to exchange ParentAccount values across systems..
 %%field ParentAccount.active help: Whether this ParentAccount value can be selected on new records..
 %%entity ParentBusinessUnit help: Controlled reference used by construction and ERP transactions that point to ParentBusinessUnit.
-%%entity ParentBusinessUnit icon: FileCheck2
+%%entity ParentBusinessUnit icon: ShieldUser
 %%field ParentBusinessUnit.name help: The recognised business label for this ParentBusinessUnit reference..
 %%field ParentBusinessUnit.code help: The stable code used to exchange ParentBusinessUnit values across systems..
 %%field ParentBusinessUnit.active help: Whether this ParentBusinessUnit value can be selected on new records..
 %%entity ParentCode help: Controlled reference used by construction and ERP transactions that point to ParentCode.
-%%entity ParentCode icon: CircleDollarSign
+%%entity ParentCode icon: Hash
 %%field ParentCode.name help: The recognised business label for this ParentCode reference..
 %%field ParentCode.code help: The stable code used to exchange ParentCode values across systems..
 %%field ParentCode.active help: Whether this ParentCode value can be selected on new records..
 %%entity ParentDimension help: Controlled reference used by construction and ERP transactions that point to ParentDimension.
-%%entity ParentDimension icon: BriefcaseBusiness
+%%entity ParentDimension icon: Proportions
 %%field ParentDimension.name help: The recognised business label for this ParentDimension reference..
 %%field ParentDimension.code help: The stable code used to exchange ParentDimension values across systems..
 %%field ParentDimension.active help: Whether this ParentDimension value can be selected on new records..
 %%entity ParentNode help: Controlled reference used by construction and ERP transactions that point to ParentNode.
-%%entity ParentNode icon: Milestone
+%%entity ParentNode icon: GitCommitVertical
 %%field ParentNode.name help: The recognised business label for this ParentNode reference..
 %%field ParentNode.code help: The stable code used to exchange ParentNode values across systems..
 %%field ParentNode.active help: Whether this ParentNode value can be selected on new records..
 %%entity ParentRecord help: Controlled reference used by construction and ERP transactions that point to ParentRecord.
-%%entity ParentRecord icon: Building2
+%%entity ParentRecord icon: Files
 %%field ParentRecord.name help: The recognised business label for this ParentRecord reference..
 %%field ParentRecord.code help: The stable code used to exchange ParentRecord values across systems..
 %%field ParentRecord.active help: Whether this ParentRecord value can be selected on new records..
 %%entity ParentSystem help: Controlled reference used by construction and ERP transactions that point to ParentSystem.
-%%entity ParentSystem icon: Warehouse
+%%entity ParentSystem icon: Server
 %%field ParentSystem.name help: The recognised business label for this ParentSystem reference..
 %%field ParentSystem.code help: The stable code used to exchange ParentSystem values across systems..
 %%field ParentSystem.active help: Whether this ParentSystem value can be selected on new records..
 %%entity ParentTrade help: Controlled reference used by construction and ERP transactions that point to ParentTrade.
-%%entity ParentTrade icon: Receipt
+%%entity ParentTrade icon: Drill
 %%field ParentTrade.name help: The recognised business label for this ParentTrade reference..
 %%field ParentTrade.code help: The stable code used to exchange ParentTrade values across systems..
 %%field ParentTrade.active help: Whether this ParentTrade value can be selected on new records..
 %%entity Party help: Controlled reference used by construction and ERP transactions that point to Party.
-%%entity Party icon: FileCheck2
+%%entity Party icon: ContactRound
 %%field Party.name help: The recognised business label for this Party reference..
 %%field Party.code help: The stable code used to exchange Party values across systems..
 %%field Party.active help: Whether this Party value can be selected on new records..
 %%entity PaymentTerms help: Controlled reference used by construction and ERP transactions that point to PaymentTerms.
-%%entity PaymentTerms icon: ScrollText
+%%entity PaymentTerms icon: CalendarClock
 %%field PaymentTerms.name help: The recognised business label for this PaymentTerms reference..
 %%field PaymentTerms.code help: The stable code used to exchange PaymentTerms values across systems..
 %%field PaymentTerms.active help: Whether this PaymentTerms value can be selected on new records..
 %%entity PoLine help: Controlled reference used by construction and ERP transactions that point to PoLine.
-%%entity PoLine icon: Milestone
+%%entity PoLine icon: Rows3
 %%field PoLine.name help: The recognised business label for this PoLine reference..
 %%field PoLine.code help: The stable code used to exchange PoLine values across systems..
 %%field PoLine.active help: Whether this PoLine value can be selected on new records..
 %%entity ProcedureDocument help: Controlled reference used by construction and ERP transactions that point to ProcedureDocument.
-%%entity ProcedureDocument icon: Wrench
+%%entity ProcedureDocument icon: BookOpen
 %%field ProcedureDocument.name help: The recognised business label for this ProcedureDocument reference..
 %%field ProcedureDocument.code help: The stable code used to exchange ProcedureDocument values across systems..
 %%field ProcedureDocument.active help: Whether this ProcedureDocument value can be selected on new records..
 %%entity Product help: Controlled reference used by construction and ERP transactions that point to Product.
-%%entity Product icon: Truck
+%%entity Product icon: Box
 %%field Product.name help: The recognised business label for this Product reference..
 %%field Product.code help: The stable code used to exchange Product values across systems..
 %%field Product.active help: Whether this Product value can be selected on new records..
 %%entity ProjectCostBalance help: Controlled reference used by construction and ERP transactions that point to ProjectCostBalance.
-%%entity ProjectCostBalance icon: Receipt
+%%entity ProjectCostBalance icon: ChartPie
 %%field ProjectCostBalance.name help: The recognised business label for this ProjectCostBalance reference..
 %%field ProjectCostBalance.code help: The stable code used to exchange ProjectCostBalance values across systems..
 %%field ProjectCostBalance.active help: Whether this ProjectCostBalance value can be selected on new records..
 %%entity ProjectManager help: Controlled reference used by construction and ERP transactions that point to ProjectManager.
-%%entity ProjectManager icon: Contact
+%%entity ProjectManager icon: UserRoundCog
 %%field ProjectManager.name help: The recognised business label for this ProjectManager reference..
 %%field ProjectManager.code help: The stable code used to exchange ProjectManager values across systems..
 %%field ProjectManager.active help: Whether this ProjectManager value can be selected on new records..
 %%entity ProviderAccount help: Controlled reference used by construction and ERP transactions that point to ProviderAccount.
-%%entity ProviderAccount icon: ClipboardCheck
+%%entity ProviderAccount icon: Headset
 %%field ProviderAccount.name help: The recognised business label for this ProviderAccount reference..
 %%field ProviderAccount.code help: The stable code used to exchange ProviderAccount values across systems..
 %%field ProviderAccount.active help: Whether this ProviderAccount value can be selected on new records..
 %%entity ProviderLegalEntity help: Controlled reference used by construction and ERP transactions that point to ProviderLegalEntity.
-%%entity ProviderLegalEntity icon: BookOpenCheck
+%%entity ProviderLegalEntity icon: Building2
 %%field ProviderLegalEntity.name help: The recognised business label for this ProviderLegalEntity reference..
 %%field ProviderLegalEntity.code help: The stable code used to exchange ProviderLegalEntity values across systems..
 %%field ProviderLegalEntity.active help: Whether this ProviderLegalEntity value can be selected on new records..
 %%entity RaisedByAccount help: Controlled reference used by construction and ERP transactions that point to RaisedByAccount.
-%%entity RaisedByAccount icon: Calculator
+%%entity RaisedByAccount icon: Megaphone
 %%field RaisedByAccount.name help: The recognised business label for this RaisedByAccount reference..
 %%field RaisedByAccount.code help: The stable code used to exchange RaisedByAccount values across systems..
 %%field RaisedByAccount.active help: Whether this RaisedByAccount value can be selected on new records..
 %%entity ReceiptDocument help: Controlled reference used by construction and ERP transactions that point to ReceiptDocument.
-%%entity ReceiptDocument icon: CircleDollarSign
+%%entity ReceiptDocument icon: FileDown
 %%field ReceiptDocument.name help: The recognised business label for this ReceiptDocument reference..
 %%field ReceiptDocument.code help: The stable code used to exchange ReceiptDocument values across systems..
 %%field ReceiptDocument.active help: Whether this ReceiptDocument value can be selected on new records..
 %%entity ReceiptLine help: Controlled reference used by construction and ERP transactions that point to ReceiptLine.
-%%entity ReceiptLine icon: Milestone
+%%entity ReceiptLine icon: ListEnd
 %%field ReceiptLine.name help: The recognised business label for this ReceiptLine reference..
 %%field ReceiptLine.code help: The stable code used to exchange ReceiptLine values across systems..
 %%field ReceiptLine.active help: Whether this ReceiptLine value can be selected on new records..
 %%entity ReceiverLegalEntity help: Controlled reference used by construction and ERP transactions that point to ReceiverLegalEntity.
-%%entity ReceiverLegalEntity icon: Wrench
+%%entity ReceiverLegalEntity icon: Building
 %%field ReceiverLegalEntity.name help: The recognised business label for this ReceiverLegalEntity reference..
 %%field ReceiverLegalEntity.code help: The stable code used to exchange ReceiverLegalEntity values across systems..
 %%field ReceiverLegalEntity.active help: Whether this ReceiverLegalEntity value can be selected on new records..
 %%entity RecipientAccount help: Controlled reference used by construction and ERP transactions that point to RecipientAccount.
-%%entity RecipientAccount icon: FileClock
+%%entity RecipientAccount icon: Inbox
 %%field RecipientAccount.name help: The recognised business label for this RecipientAccount reference..
 %%field RecipientAccount.code help: The stable code used to exchange RecipientAccount values across systems..
 %%field RecipientAccount.active help: Whether this RecipientAccount value can be selected on new records..
 %%entity Record help: Controlled reference used by construction and ERP transactions that point to Record.
-%%entity Record icon: ScrollText
+%%entity Record icon: File
 %%field Record.name help: The recognised business label for this Record reference..
 %%field Record.code help: The stable code used to exchange Record values across systems..
 %%field Record.active help: Whether this Record value can be selected on new records..
 %%entity Requester help: Controlled reference used by construction and ERP transactions that point to Requester.
-%%entity Requester icon: ClipboardCheck
+%%entity Requester icon: MessageCircleQuestionMark
 %%field Requester.name help: The recognised business label for this Requester reference..
 %%field Requester.code help: The stable code used to exchange Requester values across systems..
 %%field Requester.active help: Whether this Requester value can be selected on new records..
 %%entity RequisitionLine help: Controlled reference used by construction and ERP transactions that point to RequisitionLine.
-%%entity RequisitionLine icon: CircleDollarSign
+%%entity RequisitionLine icon: SquarePen
 %%field RequisitionLine.name help: The recognised business label for this RequisitionLine reference..
 %%field RequisitionLine.code help: The stable code used to exchange RequisitionLine values across systems..
 %%field RequisitionLine.active help: Whether this RequisitionLine value can be selected on new records..
 %%entity ResponsibleAccount help: Controlled reference used by construction and ERP transactions that point to ResponsibleAccount.
-%%entity ResponsibleAccount icon: Building2
+%%entity ResponsibleAccount icon: KeyRound
 %%field ResponsibleAccount.name help: The recognised business label for this ResponsibleAccount reference..
 %%field ResponsibleAccount.code help: The stable code used to exchange ResponsibleAccount values across systems..
 %%field ResponsibleAccount.active help: Whether this ResponsibleAccount value can be selected on new records..
 %%entity ResponsibleContractor help: Controlled reference used by construction and ERP transactions that point to ResponsibleContractor.
-%%entity ResponsibleContractor icon: Warehouse
+%%entity ResponsibleContractor icon: HardHat
 %%field ResponsibleContractor.name help: The recognised business label for this ResponsibleContractor reference..
 %%field ResponsibleContractor.code help: The stable code used to exchange ResponsibleContractor values across systems..
 %%field ResponsibleContractor.active help: Whether this ResponsibleContractor value can be selected on new records..
 %%entity ResponsibleParty help: Controlled reference used by construction and ERP transactions that point to ResponsibleParty.
-%%entity ResponsibleParty icon: HardHat
+%%entity ResponsibleParty icon: Handshake
 %%field ResponsibleParty.name help: The recognised business label for this ResponsibleParty reference..
 %%field ResponsibleParty.code help: The stable code used to exchange ResponsibleParty values across systems..
 %%field ResponsibleParty.active help: Whether this ResponsibleParty value can be selected on new records..
 %%entity ResponsibleUser help: Controlled reference used by construction and ERP transactions that point to ResponsibleUser.
-%%entity ResponsibleUser icon: FileClock
+%%entity ResponsibleUser icon: UserLock
 %%field ResponsibleUser.name help: The recognised business label for this ResponsibleUser reference..
 %%field ResponsibleUser.code help: The stable code used to exchange ResponsibleUser values across systems..
 %%field ResponsibleUser.active help: Whether this ResponsibleUser value can be selected on new records..
 %%entity RevenueAccount help: Controlled reference used by construction and ERP transactions that point to RevenueAccount.
-%%entity RevenueAccount icon: CircleDollarSign
+%%entity RevenueAccount icon: BadgeDollarSign
 %%field RevenueAccount.name help: The recognised business label for this RevenueAccount reference..
 %%field RevenueAccount.code help: The stable code used to exchange RevenueAccount values across systems..
 %%field RevenueAccount.active help: Whether this RevenueAccount value can be selected on new records..
 %%entity RevenueEvent help: Controlled reference used by construction and ERP transactions that point to RevenueEvent.
-%%entity RevenueEvent icon: BadgeCheck
+%%entity RevenueEvent icon: CalendarDays
 %%field RevenueEvent.name help: The recognised business label for this RevenueEvent reference..
 %%field RevenueEvent.code help: The stable code used to exchange RevenueEvent values across systems..
 %%field RevenueEvent.active help: Whether this RevenueEvent value can be selected on new records..
 %%entity ReversalJournal help: Controlled reference used by construction and ERP transactions that point to ReversalJournal.
-%%entity ReversalJournal icon: ChartNoAxesCombined
+%%entity ReversalJournal icon: Undo2
 %%field ReversalJournal.name help: The recognised business label for this ReversalJournal reference..
 %%field ReversalJournal.code help: The stable code used to exchange ReversalJournal values across systems..
 %%field ReversalJournal.active help: Whether this ReversalJournal value can be selected on new records..
 %%entity ServiceTerritory help: Controlled reference used by construction and ERP transactions that point to ServiceTerritory.
-%%entity ServiceTerritory icon: Contact
+%%entity ServiceTerritory icon: Globe
 %%field ServiceTerritory.name help: The recognised business label for this ServiceTerritory reference..
 %%field ServiceTerritory.code help: The stable code used to exchange ServiceTerritory values across systems..
 %%field ServiceTerritory.active help: Whether this ServiceTerritory value can be selected on new records..
 %%entity SourceLine help: Controlled reference used by construction and ERP transactions that point to SourceLine.
-%%entity SourceLine icon: ChartNoAxesCombined
+%%entity SourceLine icon: GitBranch
 %%field SourceLine.name help: The recognised business label for this SourceLine reference..
 %%field SourceLine.code help: The stable code used to exchange SourceLine values across systems..
 %%field SourceLine.active help: Whether this SourceLine value can be selected on new records..
 %%entity SourceRecord help: Controlled reference used by construction and ERP transactions that point to SourceRecord.
-%%entity SourceRecord icon: ScrollText
+%%entity SourceRecord icon: GitFork
 %%field SourceRecord.name help: The recognised business label for this SourceRecord reference..
 %%field SourceRecord.code help: The stable code used to exchange SourceRecord values across systems..
 %%field SourceRecord.active help: Whether this SourceRecord value can be selected on new records..
 %%entity SourceTransaction help: Controlled reference used by construction and ERP transactions that point to SourceTransaction.
-%%entity SourceTransaction icon: Milestone
+%%entity SourceTransaction icon: ArrowUpFromLine
 %%field SourceTransaction.name help: The recognised business label for this SourceTransaction reference..
 %%field SourceTransaction.code help: The stable code used to exchange SourceTransaction values across systems..
 %%field SourceTransaction.active help: Whether this SourceTransaction value can be selected on new records..
 %%entity SovLine help: Controlled reference used by construction and ERP transactions that point to SovLine.
-%%entity SovLine icon: Calculator
+%%entity SovLine icon: Sheet
 %%field SovLine.name help: The recognised business label for this SovLine reference..
 %%field SovLine.code help: The stable code used to exchange SovLine values across systems..
 %%field SovLine.active help: Whether this SovLine value can be selected on new records..
 %%entity StatementLine help: Controlled reference used by construction and ERP transactions that point to StatementLine.
-%%entity StatementLine icon: Banknote
+%%entity StatementLine icon: FileSpreadsheet
 %%field StatementLine.name help: The recognised business label for this StatementLine reference..
 %%field StatementLine.code help: The stable code used to exchange StatementLine values across systems..
 %%field StatementLine.active help: Whether this StatementLine value can be selected on new records..
 %%entity SupplierAccount help: Controlled reference used by construction and ERP transactions that point to SupplierAccount.
-%%entity SupplierAccount icon: BadgeCheck
+%%entity SupplierAccount icon: Truck
 %%field SupplierAccount.name help: The recognised business label for this SupplierAccount reference..
 %%field SupplierAccount.code help: The stable code used to exchange SupplierAccount values across systems..
 %%field SupplierAccount.active help: Whether this SupplierAccount value can be selected on new records..
 %%entity TaxProfile help: Controlled reference used by construction and ERP transactions that point to TaxProfile.
-%%entity TaxProfile icon: CircleDollarSign
+%%entity TaxProfile icon: ReceiptIndianRupee
 %%field TaxProfile.name help: The recognised business label for this TaxProfile reference..
 %%field TaxProfile.code help: The stable code used to exchange TaxProfile values across systems..
 %%field TaxProfile.active help: Whether this TaxProfile value can be selected on new records..
 %%entity ToWarehouse help: Controlled reference used by construction and ERP transactions that point to ToWarehouse.
-%%entity ToWarehouse icon: ChartNoAxesCombined
+%%entity ToWarehouse icon: PackagePlus
 %%field ToWarehouse.name help: The recognised business label for this ToWarehouse reference..
 %%field ToWarehouse.code help: The stable code used to exchange ToWarehouse values across systems..
 %%field ToWarehouse.active help: Whether this ToWarehouse value can be selected on new records..
 %%entity WitnessAccount help: Controlled reference used by construction and ERP transactions that point to WitnessAccount.
-%%entity WitnessAccount icon: Banknote
+%%entity WitnessAccount icon: Eye
 %%field WitnessAccount.name help: The recognised business label for this WitnessAccount reference..
 %%field WitnessAccount.code help: The stable code used to exchange WitnessAccount values across systems..
 %%field WitnessAccount.active help: Whether this WitnessAccount value can be selected on new records..
 %%entity WorkType help: Controlled reference used by construction and ERP transactions that point to WorkType.
-%%entity WorkType icon: Truck
+%%entity WorkType icon: Tags
 %%field WorkType.name help: The recognised business label for this WorkType reference..
 %%field WorkType.code help: The stable code used to exchange WorkType values across systems..
 %%field WorkType.active help: Whether this WorkType value can be selected on new records..

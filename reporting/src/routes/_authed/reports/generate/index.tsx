@@ -11,7 +11,7 @@ export const Route = createFileRoute("/_authed/reports/generate/")({
 
 function ReportGeneratePage() {
   return (
-    <CopilotKit runtimeUrl={copilotRuntimeUrl()} showDevConsole={false}>
+    <CopilotKit runtimeUrl={copilotRuntimeUrl()} useSingleEndpoint showDevConsole={false}>
       <CopilotSidebar
       onError={onCopilotError}
         defaultOpen={true}

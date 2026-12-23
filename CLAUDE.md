@@ -15,8 +15,17 @@ git clone --single-branch --depth 1 https://github.com/garrytan/gstack.git ~/.cl
 
 ## Package Manager Rule
 
-**CRITICAL**: Always use `bun`. NEVER use `npm` or `pnpm`.
-- Exception: `appwithai-wasm` generated apps use `npm` — that's intentional.
+**MANDATORY — Bun 1.5.0 for everything in this repository, always. Never Node.** Not `node`, `npm`, `npx`,
+`pnpm` or `yarn`: not to run, install, build, test, check, seed, script, drive a browser or start a server, and
+not in CI, an image, a skill, a generated project or a command you type yourself.
+
+- **A tool from npm is started with `bun --bun`** (`bun --bun vitest run`, `bunx --bun playwright test`). Without it the
+  tool's own `#!/usr/bin/env node` line wins on any machine that has Node, silently: the unit tests ran on Node that way.
+- **A script starts `#!/usr/bin/env bun`** and is documented, and run, as `bun <script>`.
+- **Held by `packages/core/src/config/__tests__/bun-only.test.ts`**, which reads every manifest, workflow, image and
+  shell script and fails on Node. Fix what it names; never add an exception to it.
+- **The WASM browser build is the one exception**, and the user's own: a tab has only Node's API, so the applications
+  `appwithai-wasm` generates, and the jobs that test them, use Node and `npm`. Nothing else does.
 
 ---
 
@@ -52,8 +61,9 @@ the default for every task, and it holds until the user says something else for 
   the chat assistant (:4080) and the phone app (:4090), whichever the project has; `REPORTING=off`,
   `CHAT=off` and `MOBILE=off` leave one out.
 - **`./start.sh --docker`** builds the images one at a time and starts all of them with compose.
-  **`./start.sh --compiled`** runs the application and the reporting platform as single executables
-  (`compile.ts`, `bun build --compile`, into `bin/`).
+  **`./start.sh --compiled`** runs every server from one executable, `bin/app` (`compile.ts`,
+  `bun build --compile`). **`bun compile.ts --zip`** packs it into `release/`: a zip that runs on a
+  machine with no Bun and no source (see "One executable, and a zip that runs without Bun").
 - **Stop:** `cd <generated-dir> && ./stop.sh` — stops what either of them started; `--volumes` also
   deletes the containers' database, after asking.
 - **Ports are fixed:** frontend **4000**, backend **4001**. These are hardcoded in
@@ -115,6 +125,9 @@ other version before a check runs. Confirm with `bun --version` → `1.5.0`.
   `lint` again. Name an aggregate script `check:all`; `--no-script` runs the
   built-in whatever the manifest holds.
 - **Never use npm, pnpm or yarn** as the package manager.
+- **Never run anything with Node.** See "Package Manager Rule" at the top: mandatory, and held by a test. The published
+  `check-model.mjs` and `audit-model.mjs` run on both, because the chats that download them have Node and no Bun; here
+  they too are run with `bun`.
 - **Pin it exactly** wherever a version is stated: `BUN_VERSION: "1.5.0"` in CI,
   `bun-version: 1.5.0` in a `setup-bun` step, `oven/bun:1.5.0` in Dockerfiles,
   `"bun": ">=1.5.0"` in `engines`, `1.5.0` in `.bun-version`. Moving to a
@@ -284,8 +297,8 @@ have both passed, which is a long way to walk to find out.
 **A change to the checker stales three more files**, which CI compares in other
 steps: `website/assets/vendor/stack-templates.json` (`bun run build:stack-templates`,
 checked in *Type-check and unit tests*), and the page-carried validators and one-file
-checkers under `website/html/` (`node website/scripts/build-validator-source-page.mjs`
-and `node website/scripts/build-standalone-checker.mjs`, checked in *Check the
+checkers under `website/html/` (`bun website/scripts/build-validator-source-page.mjs`
+and `bun website/scripts/build-standalone-checker.mjs`, checked in *Check the
 website*). Rebuild them after `build:language-tools`, and run each with `--check`.
 
 `build:fullstack-browser` is the one that catches people out: it inlines the
@@ -465,8 +478,7 @@ app-with-ai-tanstack/
 │   ├── html/       #   The guide, published at /guide/ (the site plugin maps html → guide)
 │   ├── llmtext/    #   llms.txt — the ~1k-token controller, plus the chunks (served at the site root)
 │                   #   it names and a model loads lazily
-│   ├── viewers/    #   The model viewers — served at appwithai.org/viewers
-│   └── examples/   #   Legacy `.mmd` samples (the `.eml.mmd` models live in common/language)
+│   └── viewers/    #   The model viewers — served at appwithai.org/viewers
 ├── tests/          # Playwright E2E suites
 ```
 
@@ -559,6 +571,15 @@ key or an enum column. The checker's copy of the derivation (`derivedDisplayValu
 the real one over every example model by `generators/__tests__/display-value-check.test.ts`.
 `llms.txt` (M7), §3.7.3 of `eml-dictionary.txt`, Gate C and checklist item 13 tell a model to
 answer every `EML165`.
+
+### Every entity has an icon that explains it
+
+`%%entity <E> icon:` is drawn on the dashboard card, the window heading and the navigation, so it says
+what an entity is before its name is read. `common/language/icons.ts` holds every lucide id of the
+release a generated application installs, and `suggestIcon`, which picks one from the entity's name.
+`EML169` reports an entity with none and `EML179` a name lucide lacks (it drew a placeholder,
+silently); the fixer writes both, and both are dictionary gaps. Moving `lucide-react` means
+regenerating the list: `templates/__tests__/icon-names.test.ts` fails until it matches.
 
 ### A required reference with no parent takes a uuid, not null
 
@@ -796,18 +817,32 @@ TypeScript directly under Bun. Two scripts carry a setting, both measured rather
 | frontend `build` | `BUN_JSC_forceRAMSize=4294967296 bun --bun vinxi build`. Bun ignores `--max-old-space-size`, and told nothing its heap grows with the machine: bundling Monaco and the GoRules editor passed 10 GB. Told the machine has 4 GB, the build peaks near 7 GB (2 GB lowers it no further) and takes about 140 s. The Dockerfiles take the figure as `BUILD_HEAP_MB`. Held by `templates/__tests__/frontend-build-runtime.test.ts` |
 | frontend `dev` | `HOST=127.0.0.1 bun --bun vinxi dev`. vinxi asks get-port-please for a port, which binds `::` first; on a host with no IPv6 (this container) Node falls back to IPv4 and Bun throws "Failed to listen at ::", so the dev server never starts. With `HOST` set it probes that host only |
 
-**The web front end compiles too** (`compile.ts` in a generated project does both). Nitro's `.output/server`
-carries a trimmed `node_modules` the compiler cannot follow, so the script copies the server without it to
-`frontend/.compile`, where the installed packages resolve, and replaces `import.meta.url` — inside an
-executable not a real directory — with the working directory's `.output`, where the static files are.
+#### One executable, and a zip that runs without Bun
 
-**The backend compiles to one executable.** `bun build --compile backend/src/main.ts
---outfile=<bin> --external @nestjs/microservices --external @nestjs/platform-express --external
-@nestjs/websockets/socket-module --external @fastify/view` (the four are optional Nest peers it
-never loads) bundles 2676 modules into a 190 MB binary in under a second. Started from `backend/`
-with its `.env` it signs in, lists and saves records with the `ETag`/409 contract, and reads its
-log spec off disk — so it runs from the directory holding `src/common/logging/log-spec.json`.
-Migrations are still `bun run migrate`, run first. Verified on the hospital model.
+`compile.ts` (a template) puts every server a project has into `bin/app`: `api`, `web`, `migrate`,
+`reporting`, `reporting-seed`, `chat`, `phone`. One file rather than one each, because most of each would be
+the same Bun: about 400 MB, 110 MB zipped. `bun compile.ts --zip`, or `appwithai generate --stack executable`,
+adds `release/<name>-<os>-<arch>.zip`. The zip a **browser** makes cannot hold it: a tab has no compiler.
+
+- **`--share` is the zip to give to anyone**, and what the website offers. `--zip` keeps the project's own `.env`; `--share`
+  leaves its secrets out and names them in `bin/first-start`, from which `start.sh` makes them once. A new secret goes in
+  `withoutSecrets` too. `.github/workflows/ready-to-run-zips.yml` (run by hand after a change people should have) makes one
+  per published model, starts each as its README says with no Bun or Node, and replaces the files of the `ready-to-run` release.
+- **`bin/app` is also a Bun**: with `BUN_BE_BUN=1` a compiled file behaves as Bun 1.5.0 itself. A release has
+  `bin/bun`, a two-line script that says so, and `start.sh` puts it on `PATH`, so the same launchers
+  (`run-reporting.ts`, `run-chat.ts`, `run-mobile.ts`) run there. Each **deletes the variable first**; left set,
+  `bin/app chat` would be Bun looking for a script called "chat".
+- **`bin/release` is what says "release"**: nothing is installed, built or compiled when it is there.
+- **`__dirname` in a compiled file is the build machine's source path**, and `import.meta.dir` is inside the
+  executable. The `located` plugin rewrites both, for `backend/` and `assistant/`, to `APP_ROOT` (the folder
+  above `bin/`). A new file read from disk at run time goes in the `kept` list too.
+- **`migrate.ts` loads its files by path**, which an executable cannot. The plugin swaps those two imports for
+  the bundled modules and fails if it does not find exactly two.
+- Nitro's `.output/server` carries a trimmed `node_modules` the compiler cannot follow, so the front end is
+  compiled from `frontend/.compile`, without it, and its `import.meta.url` replaced.
+- Four optional Nest peers are external: `@nestjs/microservices`, `@nestjs/platform-express`,
+  `@nestjs/websockets/socket-module`, `@fastify/view`. zen-engine is native: an executable runs on the kind of
+  machine that made it.
 
 The WASM overlay strips both prefixes (`bun --bun `, `HOST=127.0.0.1 bun --bun `), so the
 browser application's scripts are the plain Node commands they always were — CI's
@@ -1836,7 +1871,7 @@ too — there is no second copy to keep in step.
 cites exists, every auto-fixable code is tabulated and counted right, every
 `§N.N` resolves, every directive's status matches `appwithai-language.json`, every
 fenced `mermaid` example parses to its entities and checks with no help or layout
-gaps, the nine dictionary-completeness codes match `DICTIONARY_COMPLETENESS`, the
+gaps, the eleven dictionary-completeness codes match `DICTIONARY_COMPLETENESS`, the
 mode and enhancement rules are present by their wording, the host is written in
 full, and `website/llmtext/` holds the controller and its named chunks and nothing else. Every fenced `mermaid`
 example in it must check 0 errors, 0 warnings — **including `%%section` layout on
@@ -1932,9 +1967,9 @@ log line still get one.
 
 ### The dictionary warnings are not advisory, and the report used to say they were
 
-`DICTIONARY_COMPLETENESS` in `checker.entry.ts` names nine codes — `EML119`,
-`EML146`, `EML151`, `EML152`, `EML153`, `EML154`, and the form-layout trio
-`EML170`, `EML172`, `EML177` — and both `formatNextSteps`
+`DICTIONARY_COMPLETENESS` in `checker.entry.ts` names eleven codes — `EML119`,
+`EML146`, `EML151`, `EML152`, `EML153`, `EML154`, the form-layout trio
+`EML170`, `EML172`, `EML177`, and the icon pair `EML169`, `EML179` — and both `formatNextSteps`
 and `formatReport`'s verdict single them out.
 
 They had to, because the report contradicted the protocol it serves. The closing
@@ -1950,7 +1985,7 @@ optional, and fail the audit the same protocol required it to pass.
 The reader is usually a language model and the report is the last thing it
 reads, so a blanket "optional" is the sentence it acts on. Both lines now say
 which warnings are gaps and which are genuinely advisory; a model with none of
-the nine gets the old wording unchanged.
+the eleven gets the old wording unchanged.
 
 **Keep the two in step.** They read the same set, and the verdict is the line
 §8.2 tells a reader to read — softening one while tightening the other puts the
@@ -2249,7 +2284,7 @@ compiler or the checker, because it is the only document that exercises the
 whole behaviour surface at once.
 
 ### The modelling tool's E2E suite
-`bunx playwright test` (or `bun run test:e2e:server` — same thing now). Playwright
+`bunx --bun playwright test` (or `bun run test:e2e:server` — same thing now). Playwright
 starts the server itself and stops it; there is no script to run first and no
 port to line up. One value, `E2E_PORT`, feeds both the base URL and the server.
 

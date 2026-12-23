@@ -105,7 +105,7 @@ The new two-phase generation requires CLI tools to be available:
 **NestJS Backend:**
 ```bash
 # Option 1: Global installation
-npm install -g @nestjs/cli
+bun install -g @nestjs/cli
 
 # Option 2: Use through bunx (no installation needed)
 bunx nest new project-name
@@ -130,7 +130,7 @@ The generator itself doesn't require new npm dependencies:
 1. **Update generator package** - Pull latest code changes
 2. **Install CLI tools (optional):**
    ```bash
-   npm install -g @nestjs/cli
+   bun install -g @nestjs/cli
    # TanStack Start is available via bun automatically
    ```
 3. **Regenerate projects** - Use the generator as normal
@@ -217,7 +217,7 @@ Error: Command not found
 **Solution:**
 ```bash
 # Install globally
-npm install -g @nestjs/cli
+bun install -g @nestjs/cli
 
 # Or let bunx handle it automatically
 bunx nest new my-project
@@ -309,7 +309,7 @@ To speed up first generation:
 
 ```bash
 # Pre-install dependencies
-npm install -g @nestjs/cli
+bun install -g @nestjs/cli
 
 # Pre-fetch TanStack Start template
 bun create tanstack-start dummy --yes

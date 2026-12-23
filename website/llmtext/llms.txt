@@ -51,7 +51,7 @@ WORKFLOW
 VALIDATE
 `curl -sO https://www.appwithai.org/guide/check-model.mjs` then `node check-model.mjs <file>.mmd`
 `curl -sO https://www.appwithai.org/guide/audit-model.mjs` then `node audit-model.mjs <file>.mmd`
-Run the checker up to 10 cycles, fixing every diagnostic between runs. Exit the loop early when 3 consecutive cycles each return zero errors and zero warnings — the model is stable. Then run the audit: its last line must read `23 passed, 0 failed`. Exit 0 means accepted. Read each run's last line. A clean checker is not a finished model.
+Run the checker up to 10 cycles, fixing every diagnostic between runs. Exit the loop early when 3 consecutive cycles each return zero errors and zero warnings — the model is stable. Then run the audit: its last line must read `24 passed, 0 failed`. Exit 0 means accepted. Read each run's last line. A clean checker is not a finished model.
 Host unreachable is a fact about your network, not a reason to skip: load L5, §8.4.
 
 STOP

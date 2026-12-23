@@ -54,7 +54,7 @@ export interface BuildPlatformOptions {
   clock?: Clock;
   ids?: IdGen;
   /** Test seam: inject fetch, or a transport that never touches the network. */
-  fetchImpl?: typeof fetch;
+  fetchImpl?: FetchLike;
   /**
    * Source of the short-lived access token the HTTP clients send (§89, ADR-0010). The host app
    * owns the login flow; leave unset for a server running AUTH_MODE=dev.
@@ -110,7 +110,7 @@ function pickModel(
   cfg: AppConfig,
   bridges: PlatformBridges,
   logger: Logger,
-  fetchImpl: typeof fetch,
+  fetchImpl: FetchLike,
 ): LanguageModel {
   const heuristic = new HeuristicModel();
   const onFallback = (e: AppError): void =>
@@ -150,7 +150,7 @@ function pickModel(
 function pickEmbedder(
   cfg: AppConfig,
   logger: Logger,
-  fetchImpl: typeof fetch,
+  fetchImpl: FetchLike,
 ): Embedder {
   const local = new HashingEmbedder();
   if (cfg.embeddingModel === DEFAULT_EMBEDDING_MODEL) return local;

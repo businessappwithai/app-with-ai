@@ -83,6 +83,17 @@ function fk(column: string, index: number, required = false): string | null {
   return orphans[index % orphans.length];
 }
 
+/*
+ * A text column whose name ends in `_id` and that the model does not mark FK. It is a
+ * reference when some other entity has that name; otherwise it is a number people read —
+ * a patient's own `patient_id`, a `national_id` — and a uuid there filled the first
+ * column of every list with something nobody can read.
+ */
+function idOrCode(table: string, column: string, index: number, code: string): string {
+  if (`bus_${column.replace(/_id$/, '')}` === table) return code;
+  return fk(column, index) ?? code;
+}
+
 export async function seed(db: Kysely<any>): Promise<void> {
   const now = new Date();
 
@@ -111,7 +122,7 @@ export async function seed(db: Kysely<any>): Promise<void> {
         {{name}}: null,
       {{else}}
       {{#switch (typeToReferenceId type)}}
-        {{#case 10}}{{name}}: {{#if (or isForeignKey (endsWith name '_id'))}}fk('{{name}}', {{@../index}}, {{#if required}}true{{else}}false{{/if}}){{else}}'{{#if (eq name "email")}}test{{@../index}}@example.com{{else}}{{seedValue name @../index ../../displayName enumValues}}{{/if}}'{{/if}},{{/case}}
+        {{#case 10}}{{name}}: {{#if isForeignKey}}fk('{{name}}', {{@../index}}, {{#if required}}true{{else}}false{{/if}}){{else}}{{#if (endsWith name '_id')}}idOrCode('{{../../tableName}}', '{{name}}', {{@../index}}, '{{seedValue name @../index ../../displayName enumValues}}'){{else}}'{{#if (eq name "email")}}test{{@../index}}@example.com{{else}}{{seedValue name @../index ../../displayName enumValues}}{{/if}}'{{/if}}{{/if}},{{/case}}
         {{#case 30}}{{name}}: 'test{{@../index}}@example.com',{{/case}}
         {{#case 31}}{{name}}: '555-{{@../index}}101',{{/case}}
         {{!-- A URL column (reference 24) holds an address the form's own type="url" input accepts; a word like "Website 3" there made every seeded record unsavable in the browser until someone retyped it. --}}

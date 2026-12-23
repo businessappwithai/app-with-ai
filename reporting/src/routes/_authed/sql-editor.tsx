@@ -837,7 +837,7 @@ RULES:
 
 function SQLEditorPage() {
   return (
-    <CopilotKit runtimeUrl={copilotRuntimeUrl()} showDevConsole={false}>
+    <CopilotKit runtimeUrl={copilotRuntimeUrl()} useSingleEndpoint showDevConsole={false}>
       <SQLEditorContent />
     </CopilotKit>
   );

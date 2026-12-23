@@ -6147,7 +6147,7 @@ jobs:
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with: { node-version: 20, cache: pnpm }
-      - run: pnpm install --frozen-lockfile
+      - run: bun install --frozen-lockfile
       - run: pnpm typecheck
       - run: pnpm lint            # includes scripts/check-deps.ts (§0.5)
       - run: pnpm migrate

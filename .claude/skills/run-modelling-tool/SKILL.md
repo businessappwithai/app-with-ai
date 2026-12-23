@@ -34,10 +34,10 @@ Use `bun`, never `npm`/`pnpm`. The tool is `packages/web`; generated apps are a 
 There is no `chromium-cli` here; `driver.mjs` (Playwright, headless, signs in as the seeded admin) is the way to see a page. Paths are relative to the repository root.
 
 ```bash
-node .claude/skills/run-modelling-tool/driver.mjs /projects /tmp/projects.png
-node .claude/skills/run-modelling-tool/driver.mjs "/projects/{id}/logic" /tmp/logic.png \
+bun .claude/skills/run-modelling-tool/driver.mjs /projects /tmp/projects.png
+bun .claude/skills/run-modelling-tool/driver.mjs "/projects/{id}/logic" /tmp/logic.png \
   --new-project common/language/examples/crm.eml.mmd --wait 5000
-node .claude/skills/run-modelling-tool/driver.mjs /projects/<id>/logic /tmp/x.png --click "Lead Qualification"
+bun .claude/skills/run-modelling-tool/driver.mjs /projects/<id>/logic /tmp/x.png --click "Lead Qualification"
 ```
 
 It prints the project id, final URL, the page's `h1` and the screenshot path; then read the PNG. `--new-project` creates a project from a model file as the signed-in account and fills `{id}`. Env: `BASE_URL`, `TOOL_EMAIL`, `TOOL_PASSWORD`, `PLAYWRIGHT_CHROMIUM_PATH`. For multi-step editor flows use the spec harness instead (`rule-editor-e2e` skill).

@@ -180,7 +180,7 @@ done
 ```
 
 Then run each repository's own check: `bun run test:llmtext` in `$A`,
-`node scripts/check-spec.mjs` in `$W`. `llms-reporting.txt` in the orchestrator
+`bun scripts/check-spec.mjs` in `$W`. `llms-reporting.txt` in the orchestrator
 is its own document and is not part of this.
 
 ---
@@ -207,8 +207,8 @@ Any change to `$W/guide/checker.js` or `fixer.js` stales three more artifacts:
 
 ```bash
 cd $W
-node scripts/build-validator-source-page.mjs     # guide/source/
-node scripts/build-standalone-checker.mjs        # guide/check-model-standalone.mjs
+bun scripts/build-validator-source-page.mjs     # guide/source/
+bun scripts/build-standalone-checker.mjs        # guide/check-model-standalone.mjs
 ```
 
 ---
@@ -231,13 +231,13 @@ Website — this is `tests.yml`, in order, Node only:
 
 ```bash
 cd $W
-node scripts/check-spec.mjs
-node scripts/build-validator-source-page.mjs --check
-node scripts/check-validator-source-pages.mjs
-node scripts/build-standalone-checker.mjs --check
+bun scripts/check-spec.mjs
+bun scripts/build-validator-source-page.mjs --check
+bun scripts/check-validator-source-pages.mjs
+bun scripts/build-standalone-checker.mjs --check
 for m in guide/models/*.mmd; do node guide/check-model.mjs "$m" --quiet; done
 for m in guide/models/*.mmd; do node guide/audit-model.mjs "$m" --quiet; done   # each must be 22/22
-node scripts/website-e2e.mjs
+bun scripts/website-e2e.mjs
 ```
 
 ---

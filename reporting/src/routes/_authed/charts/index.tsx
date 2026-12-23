@@ -69,7 +69,7 @@ export const Route = createFileRoute("/_authed/charts/")({
 
 function ChartsPage() {
   return (
-    <CopilotKit runtimeUrl={copilotRuntimeUrl()} showDevConsole={false}>
+    <CopilotKit runtimeUrl={copilotRuntimeUrl()} useSingleEndpoint showDevConsole={false}>
       <ChartsContent />
     </CopilotKit>
   );

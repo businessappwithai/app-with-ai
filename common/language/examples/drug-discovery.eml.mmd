@@ -511,6 +511,7 @@ erDiagram
 
     %% ---- Portfolio ----------------------------------------------------------
     %%entity Program help: A funded attempt to find a medicine for one indication by acting on one biological target. Everything else in this application ultimately hangs off a programme, and a programme that is discontinued takes its series and experiments out of the active portfolio with it.
+    %%entity Program icon: FlaskConical
     %%field Program.program_code help: The short internal code the programme is known by in every meeting and slide, such as ONC-114.
     %%field Program.name help: The readable name of the programme.
     %%field Program.therapeutic_area help: The broad disease area the programme sits in. Portfolio reviews are usually run one area at a time.
@@ -525,6 +526,7 @@ erDiagram
     %%field Program.objective help: What the programme is trying to prove, in a sentence a new joiner could read.
 
     %%entity Target help: A protein or gene the programme intends to act on. The validation level is the most important thing on the record: a target nobody has validated in vivo is a much larger bet than one with clinical precedent, and the whole programme inherits that risk.
+    %%entity Target icon: Target
     %%field Target.gene_symbol help: The HGNC gene symbol, such as EGFR or BTK.
     %%field Target.uniprot_accession help: The UniProt accession for the protein, which is how this target is matched against external data.
     %%field Target.name help: The full protein name.
@@ -534,6 +536,7 @@ erDiagram
     %%field Target.biological_rationale help: The argument for why this target matters in this disease.
 
     %%entity CompoundSeries help: A family of compounds sharing a chemical scaffold, explored together. Medicinal chemistry advances by series rather than by molecule, so this is the unit a portfolio review actually discusses — a series is progressed, deprioritised or abandoned as a whole.
+    %%entity CompoundSeries icon: Layers
     %%field CompoundSeries.series_code help: The short code the series is known by.
     %%field CompoundSeries.name help: A readable name for the series, usually naming the scaffold.
     %%field CompoundSeries.program_id help: The programme this series belongs to.
@@ -544,6 +547,7 @@ erDiagram
 
     %% ---- Chemistry ----------------------------------------------------------
     %%entity Compound help: One registered chemical structure. A compound is registered once and measured many times; its calculated properties are computed on registration from the structure, while everything measured about it lives in AssayResult and AdmetProfile.
+    %%entity Compound icon: Atom
     %%field Compound.compound_number help: The internal registration number, the identifier the compound is known by everywhere else.
     %%field Compound.smiles help: The chemical structure in SMILES notation. This is the definition of the compound; everything else is derived from it or measured about it.
     %%field Compound.inchi_key help: The hashed structure identifier, computed on registration. It is what makes duplicate registration detectable.
@@ -564,6 +568,7 @@ erDiagram
 
     %% ---- Screening ----------------------------------------------------------
     %%entity Assay help: A defined way of measuring something about a compound. The definition is separate from the running of it because the same assay is run hundreds of times, and a result is only comparable with another when both came from the same assay definition.
+    %%entity Assay icon: FlaskRound
     %%field Assay.assay_code help: The short code the assay is known by on plates and in reports.
     %%field Assay.name help: A readable description of what the assay measures.
     %%field Assay.assay_type help: Whether this is a purified-protein assay, a cell assay, a biophysical measurement, an ADMET endpoint, a selectivity panel or an animal study.
@@ -575,6 +580,7 @@ erDiagram
     %%field Assay.is_active help: Whether the assay is still available to be run.
 
     %%entity AssayRun help: One execution of an assay — typically one plate, on one instrument, on one day, by one operator. The run is where quality is judged: if its Z-prime is below the assay's acceptance threshold, every result on the plate is suspect no matter how good the numbers look.
+    %%entity AssayRun icon: Play
     %%entity AssayRun identifier: run_reference
     %%field AssayRun.run_reference help: The identifier for this run, used to trace a result back to the day and plate it came from.
     %%field AssayRun.assay_id help: The assay definition being executed.
@@ -590,6 +596,7 @@ erDiagram
     %%field AssayRun.failure_reason help: Why the run failed, where it did.
 
     %%entity AssayResult help: One compound's measurement from one run. This is the row the whole application exists to produce: a number, its unit, and enough context to know whether to believe it.
+    %%entity AssayResult icon: ChartColumnIncreasing
     %%entity AssayResult identifier: assay_run_id, compound_id
     %%entity AssayResult parent: AssayRun
     %%field AssayResult.assay_run_id help: The run this measurement came from.
@@ -602,6 +609,7 @@ erDiagram
     %%field AssayResult.is_validated help: Whether a scientist has reviewed and accepted this result.
 
     %%entity AdmetProfile help: What is known about whether a compound could behave like a drug — absorption, distribution, metabolism, excretion and toxicity. Kept apart from Compound because each endpoint is measured separately, at different times, by different people, and a potent compound can be killed by any one of them.
+    %%entity AdmetProfile icon: Activity
     %%entity AdmetProfile identifier: compound_id, assessed_on
     %%entity AdmetProfile parent: Compound
     %%field AdmetProfile.compound_id help: The compound this profile describes.
@@ -618,6 +626,7 @@ erDiagram
 
     %% ---- Laboratory ---------------------------------------------------------
     %%entity Experiment help: A planned piece of laboratory work, reviewed and approved before it runs. The experiment is what instrument bookings, outsourced requests, samples and deviations all hang from, so it is the record an auditor follows to reconstruct what was done.
+    %%entity Experiment icon: TestTubeDiagonal
     %%field Experiment.title help: What the experiment is called.
     %%field Experiment.status help: Where the experiment has reached in its lifecycle, from draft to completed.
     %%field Experiment.program_id help: The programme the work is being done for.
@@ -630,6 +639,7 @@ erDiagram
     %%field Experiment.objective help: What the experiment is meant to establish.
 
     %%entity Sample help: A physical quantity of material in a tube, plate or vial, in a known place. A sample is the thing a scientist can actually pick up, and the difference between the compound and the sample is the difference between a structure and eight microlitres of it in freezer A.
+    %%entity Sample icon: TestTube
     %%entity Sample identifier: sample_barcode
     %%field Sample.sample_barcode help: The barcode on the physical container. Scanning it is how the material is identified at the bench.
     %%field Sample.compound_id help: The compound this material is, where it is a registered compound.
@@ -644,6 +654,7 @@ erDiagram
     %%field Sample.status help: Whether the sample is available, spoken for, used up or quarantined.
 
     %%entity InventoryTransaction help: One movement of material — received, split into aliquots, consumed, moved, discarded or corrected. Samples are edited constantly, and a stock figure nobody can explain is worse than none, so every change to a sample leaves one of these behind.
+    %%entity InventoryTransaction icon: ArrowLeftRight
     %%entity InventoryTransaction identifier: sample_id, transaction_type
     %%field InventoryTransaction.sample_id help: The sample that moved.
     %%field InventoryTransaction.performed_by_id help: Who moved it. Empty when the movement was recorded automatically by the disposition process rather than by a person at the bench.
@@ -655,6 +666,7 @@ erDiagram
     %%field InventoryTransaction.reason help: Why, where the movement needs explaining.
 
     %%entity Instrument help: A piece of laboratory equipment that produces data. Calibration is the field that matters: an overdue instrument invalidates everything measured on it, which is why a booking is refused rather than warned about.
+    %%entity Instrument icon: Microscope
     %%field Instrument.asset_tag help: The asset tag physically stuck to the instrument.
     %%field Instrument.name help: What people call it.
     %%field Instrument.instrument_type help: What kind of instrument it is.
@@ -665,6 +677,7 @@ erDiagram
     %%field Instrument.is_active help: Whether the instrument is in service. An inactive instrument cannot be booked.
 
     %%entity InstrumentBooking help: A reserved block of time on an instrument. Instruments are the scarce resource in most laboratories, so the booking is where contention is resolved and where an overdue calibration stops work before it starts.
+    %%entity InstrumentBooking icon: CalendarClock
     %%entity InstrumentBooking identifier: instrument_id, start_time
     %%entity InstrumentBooking parent: Instrument
     %%field InstrumentBooking.instrument_id help: The instrument being booked.
@@ -677,6 +690,7 @@ erDiagram
 
     %% ---- Quality and suppliers ----------------------------------------------
     %%entity Vendor help: An external supplier or contract research organisation. Much of discovery chemistry and biology is outsourced, so a vendor's approval status and service tier decide what work may be sent where.
+    %%entity Vendor icon: Truck
     %%field Vendor.name help: The organisation's name.
     %%field Vendor.vendor_type help: What the vendor does for you.
     %%field Vendor.sla_tier help: The service level agreed with them, which sets the turnaround you can rely on.
@@ -686,6 +700,7 @@ erDiagram
     %%field Vendor.is_approved help: Whether the vendor has passed qualification. Unapproved vendors may not be sent work.
 
     %%entity VendorRequest help: A piece of work sent outside — a synthesis, a panel, an analysis. It is raised against an experiment so that outsourced results can be traced back to the work that needed them.
+    %%entity VendorRequest icon: Ticket
     %%entity VendorRequest identifier: request_number
     %%entity VendorRequest parent: Vendor
     %%field VendorRequest.request_number help: The reference the request is tracked by with the vendor.
@@ -698,6 +713,7 @@ erDiagram
     %%field VendorRequest.status help: Where the request has got to.
 
     %%entity DeviationReport help: A record that something did not go to plan. Deviations are the raw material of laboratory quality: severity is assigned by rule rather than by opinion, and a critical one opens a corrective action automatically.
+    %%entity DeviationReport icon: TriangleAlert
     %%entity DeviationReport identifier: anomaly_description
     %%field DeviationReport.experiment_id help: The experiment the deviation happened in.
     %%field DeviationReport.reported_by_id help: Who reported it.
@@ -708,6 +724,7 @@ erDiagram
     %%field DeviationReport.instrument_failure_involved help: Whether equipment was implicated, which raises the severity and usually the scope.
 
     %%entity CAPA help: A corrective and preventive action — what was done about a deviation, and what stops it happening again. A CAPA is closed only when its effectiveness has been verified, which is the whole difference between fixing an incident and fixing a process.
+    %%entity CAPA icon: Wrench
     %%field CAPA.deviation_report_id help: The deviation this action answers.
     %%field CAPA.remediation_owner_id help: Who owns getting it done.
     %%field CAPA.title help: A short description of the action.
@@ -719,6 +736,7 @@ erDiagram
 
     %% ---- People -------------------------------------------------------------
     %%entity User help: Somebody who works in the laboratory or on the portfolio. The role is what decides which of the entities above they can see at all.
+    %%entity User icon: UserRound
     %%field User.email help: Their work address, which is also how they sign in.
     %%field User.first_name help: Given name.
     %%field User.last_name help: Family name.
@@ -729,6 +747,7 @@ erDiagram
     %%field User.last_login help: When they last signed in.
 
     %%entity Team help: A group of people who work together, usually around a technique or a programme.
+    %%entity Team icon: UsersRound
     %%field Team.name help: What the team is called.
     %%field Team.manager_id help: Who runs it.
     %%field Team.department help: The department the team belongs to.

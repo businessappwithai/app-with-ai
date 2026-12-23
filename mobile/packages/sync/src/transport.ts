@@ -54,7 +54,7 @@ export class HttpShapeTransport implements ShapeTransport {
   constructor(
     private readonly baseUrl: string,
     private readonly timeoutMs = 30_000,
-    private readonly fetchImpl: typeof fetch = fetch,
+    private readonly fetchImpl: FetchLike = fetch,
   ) {}
 
   async fetchShape(req: ShapeRequest): Promise<ShapeResponse> {
@@ -84,7 +84,7 @@ export class ProxiedShapeTransport implements ShapeTransport {
   constructor(
     private readonly baseUrl: string,
     private readonly timeoutMs = 30_000,
-    private readonly fetchImpl: typeof fetch = fetch,
+    private readonly fetchImpl: FetchLike = fetch,
     private readonly accessToken?: AccessTokenProvider,
   ) {}
 

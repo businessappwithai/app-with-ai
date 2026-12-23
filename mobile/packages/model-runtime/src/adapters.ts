@@ -108,7 +108,7 @@ export class OnnxModel extends NativeBridgeModel {
 export interface RemoteModelOptions {
   baseUrl: string;
   apiKey?: string | undefined;
-  fetchImpl?: typeof fetch;
+  fetchImpl?: FetchLike;
 }
 
 interface RemoteCompletion {
@@ -119,7 +119,7 @@ interface RemoteCompletion {
 /** Server-side generation. I-12: the key is supplied by the host, never by an agent package. */
 export class RemoteModel extends BaseLanguageModel {
   readonly id = "remote";
-  private readonly fetchImpl: typeof fetch;
+  private readonly fetchImpl: FetchLike;
 
   constructor(cfg: ModelConfig, private readonly options: RemoteModelOptions) {
     super(cfg);

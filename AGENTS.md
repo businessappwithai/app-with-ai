@@ -4,8 +4,11 @@ This file provides guidance to Codex (Codex.ai/code) when working with code in t
 
 ## Package Manager Rule
 
-**CRITICAL**: Always use `bun`. NEVER use `npm` or `pnpm`.
-- Exception: `appwithai-wasm` generated apps use `npm` — that's intentional.
+**MANDATORY — Bun 1.5.0 for everything in this repository, always. Never Node**: not `node`, `npm`, `npx`,
+`pnpm` or `yarn`, to run, install, build, test, script or serve anything. A tool from npm is started with
+`bun --bun` (or `bunx --bun`), or its own shebang runs it on Node. Held by
+`packages/core/src/config/__tests__/bun-only.test.ts`; `CLAUDE.md` has the rule in full.
+- The one exception is the application `appwithai-wasm` generates: a browser tab has only Node's API.
 
 ---
 
@@ -256,7 +259,6 @@ app-with-ai-tanstack/
 │   ├── llmtext/    #   llms.txt — the ~1k-token controller, plus the chunks (served at the site root)
 │                   #   it names and a model loads lazily
 │   ├── viewers/    #   The model viewers — served at appwithai.org/viewers
-│   └── examples/   #   Legacy `.mmd` samples (the `.eml.mmd` models live in common/language)
 └── tests/          # Playwright E2E suites
 ```
 
@@ -671,7 +673,7 @@ too — there is no second copy to keep in step.
 cites exists, every auto-fixable code is tabulated and counted right, every
 `§N.N` resolves, every directive's status matches `appwithai-language.json`, every
 fenced `mermaid` example parses to its entities and checks with no help or layout
-gaps, the nine dictionary-completeness codes match `DICTIONARY_COMPLETENESS`, the
+gaps, the eleven dictionary-completeness codes match `DICTIONARY_COMPLETENESS`, the
 mode and enhancement rules are present by their wording, the host is written in
 full, and `website/llmtext/` holds the controller and its named chunks and nothing else. Every fenced `mermaid`
 example in it must check 0 errors, 0 warnings — **including `%%section` layout on

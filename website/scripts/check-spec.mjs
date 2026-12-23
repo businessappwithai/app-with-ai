@@ -12,7 +12,7 @@
  * No dependencies, no build step: it imports guide/checker.js, which is the
  * same engine the command line runs.
  *
- *   node scripts/check-spec.mjs
+ *   bun scripts/check-spec.mjs
  */
 import { readFileSync, writeFileSync, mkdtempSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -78,7 +78,7 @@ let pass = 0, fail = 0;
  * are excluded here and nowhere else: the *authored* examples above are still
  * held to zero warnings, help included, because those are what a reader copies.
  */
-const HELP_CODES = new Set(["EML151", "EML152", "EML153", "EML170", "EML172", "EML177", "EML298", "EML299"]);
+const HELP_CODES = new Set(["EML151", "EML152", "EML153", "EML169", "EML170", "EML172", "EML177", "EML298", "EML299"]);
 /* `check` reports under `issues`, `checkAndFix` under `remaining`. */
 const substantive = (r) => (r.issues ?? r.remaining ?? []).filter((i) => !HELP_CODES.has(i.code));
 
@@ -97,8 +97,8 @@ const erd = (body, extra = "") => `%%meta name: Audit\n%%meta kind: erd\n${extra
 
 // --- 1. version and auto-fixable list (header + §8.3) -----------------------
 const expectedFixable = [
-  "EML001", "EML103", "EML112", "EML114", "EML117", "EML172", "EML174", "EML175",
-  "EML178", "EML287", "EML288", "EML421", "EML422", "EML512", "EML603", "EML604", "EML606",
+  "EML001", "EML103", "EML112", "EML114", "EML117", "EML169", "EML172", "EML174", "EML175",
+  "EML178", "EML179", "EML287", "EML288", "EML421", "EML422", "EML512", "EML603", "EML604", "EML606",
   "EML661", "EML662",
 ];
 say(LANGUAGE_VERSION === "1.2.0", `header states EML version 1.2.0 (checker says ${LANGUAGE_VERSION})`);
@@ -114,6 +114,7 @@ const NUMBER_WORDS = [
   "zero", "one", "two", "three", "four", "five", "six", "seven", "eight",
   "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen",
   "seventeen", "eighteen", "nineteen", "twenty",
+  "twenty-one", "twenty-two", "twenty-three", "twenty-four", "twenty-five", "twenty-six", "twenty-seven", "twenty-eight", "twenty-nine", "thirty",
 ];
 const countWord = NUMBER_WORDS[AUTO_FIXABLE.length] ?? String(AUTO_FIXABLE.length);
 const specBody = spec.join("\n");
@@ -540,8 +541,7 @@ held(cited.length >= 20 && unknown.length === 0,
 held(AUTO_FIXABLE.every((code) => new RegExp(`\\| \`${code}\` \\|`).test(detailed)),
   `llms.txt tabulates every auto-fixable code the checker reports (${AUTO_FIXABLE.join(", ")})`);
 {
-  const WORDS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen", "twenty"];
-  const stated = [...detailedProse.matchAll(/\bThe ([a-z]+) auto-repairs\b/gi)].map((m) => WORDS.indexOf(m[1].toLowerCase()));
+  const stated = [...detailedProse.matchAll(/\bThe ([a-z-]+) auto-repairs\b/gi)].map((m) => NUMBER_WORDS.indexOf(m[1].toLowerCase()));
   held(stated.length > 0 && stated.every((n) => n === AUTO_FIXABLE.length),
     `llms.txt counts the auto-repairs correctly (checker says ${AUTO_FIXABLE.length})`);
 }

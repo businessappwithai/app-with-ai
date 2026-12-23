@@ -249,6 +249,10 @@ function generateColumns(
       if (isLookup && value != null && (field.ref_table_name || field.ref_endpoint)) {
         const tableMap = lookupMap[lookupKey(field)];
         const displayName = tableMap?.[String(value)];
+        // Its name has not arrived. An id here would be read as the value.
+        if (!tableMap) {
+          return <span className="block h-4 w-24 animate-pulse rounded bg-muted" aria-busy="true" />;
+        }
         return (
           <span className="block truncate max-w-[200px]" style={widthStyle}>
             {displayName ?? String(value)}
@@ -448,7 +452,11 @@ export function DynamicTable({
     const map: LookupMap = {};
     lookupSources.forEach(({ field }, i) => {
       const result = lookupResults[i];
-      if (!result?.data) return;
+      if (!result?.data) {
+        // Refused or failed: no name is coming, so the cell shows the id it has.
+        if (result && !result.isPending) map[lookupKey(field)] = {};
+        return;
+      }
       const records = Array.isArray(result.data) ? result.data : ((result.data as any).data ?? []);
       const idField = field.ref_id_field ?? "id";
       // The dictionary describes a label as `ref_label_fields` — a list, so an

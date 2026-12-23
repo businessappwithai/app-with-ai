@@ -18,6 +18,7 @@ import { Icon } from '@/components/ui/icon';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { toast } from 'sonner';
 import { APP_NAME } from "@/lib/app-meta";
+import { entityPath } from "@/lib/utils";
 import { ADMIN_PAGES } from '@/components/admin/admin-pages';
 
 export const Route = createFileRoute('/dashboard')({
@@ -368,7 +369,7 @@ function DashboardPage() {
                       name={table.name}
                       description={table.description || `Manage ${table.name} records`}
                       icon={table.icon}
-                      href={`/${table.name.toLowerCase().replace(/\s+/g, '-')}`}
+                      href={entityPath(table.table_name)}
                     />
                   ))}
                 </div>

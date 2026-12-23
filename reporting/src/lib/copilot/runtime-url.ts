@@ -10,6 +10,9 @@ import { toast } from "sonner";
  * but, on every page that mounts the assistant, an "Invalid URL" error from the first
  * agent run and a chat that never answers. Found by QA, in `@copilotkit/core` 1.71.
  *
+ * Every provider also passes `useSingleEndpoint`: this runtime answers on one address, and without
+ * it the client first asks `GET …/info`, which is a 405 in the console of every page.
+ *
  * On the server there is no `window`, and nothing reads the value there: the client
  * connects from an effect.
  */

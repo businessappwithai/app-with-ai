@@ -289,11 +289,11 @@ export function PrimaryButton({ children, ...props }: ButtonProps) {
 
 ```bash
 # Install a shadcn/ui component
-bunx shadcn@latest add button
-bunx shadcn@latest add card
-bunx shadcn@latest add dialog
-bunx shadcn@latest add form
-bunx shadcn@latest add table
+bunx --bun shadcn@latest add button
+bunx --bun shadcn@latest add card
+bunx --bun shadcn@latest add dialog
+bunx --bun shadcn@latest add form
+bunx --bun shadcn@latest add table
 ```
 
 ### Component Structure

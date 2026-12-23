@@ -49,7 +49,7 @@ function resolveWindowMeta(
   return {
     label: win?.name ?? table?.name ?? entityName,
     windowId: win?.sys_window_id,
-    windowSlug: win?.name.toLowerCase().replace(/\s+/g, "-") ?? entityName.replace(/_/g, "-"),
+    windowSlug: entityName.replace(/_/g, "-"),
   };
 }
 

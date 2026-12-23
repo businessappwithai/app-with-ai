@@ -1130,7 +1130,7 @@ Customer ||--o{ CustomerFeedback : "submits"
 %%section entity: Equipment; name: Asset identity; help: Where the equipment is, how staff identify it, and whether it may operate.; rows: asset_number,name | site_id,equipment_type | commissioned_on,warranty_until | status
 %%section entity: Equipment; name: Maintenance policy; help: Calendar interval and next planned service used to protect uptime.; rows: service_interval_days,next_service_date
 %%entity EquipmentMaintenance help: A preventive, corrective, inspection, or calibration job for one asset, including assignment, downtime, cost, and completion evidence.
-%%entity EquipmentMaintenance icon: CalendarWrench
+%%entity EquipmentMaintenance icon: CalendarCog
 %%entity EquipmentMaintenance parent: Equipment
 %%entity EquipmentMaintenance identifier: equipment_id, employee_id
 %%field EquipmentMaintenance.equipment_id help: Asset being inspected or repaired.

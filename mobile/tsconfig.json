@@ -4,7 +4,7 @@
     "composite": false,
     "declaration": false,
     "noEmit": true,
-    "types": ["node"],
+    "types": ["bun"],
     "lib": ["ES2022", "DOM", "DOM.Iterable"],
     "jsx": "react-jsx",
     "baseUrl": ".",
@@ -47,6 +47,7 @@
     "apps/web/build.ts",
     "vitest.config.ts",
     "vitest.integration.config.ts",
-    "vitest.aliases.ts"
+    "vitest.aliases.ts",
+    "fetch.d.ts"
   ]
 }

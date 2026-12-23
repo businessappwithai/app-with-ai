@@ -8,34 +8,34 @@ This test suite uses a **numbered batch system** to organize E2E tests into mana
 
 ### Run All Tests in Phases
 ```bash
-npm run test:batches
+bun run test:batches
 ```
 This runs all 6 phases sequentially (tests 1-55). Stops immediately if any phase fails.
 
 ### Run Individual Phases
 ```bash
-npm run test:phase1    # Tests 1-5: Authentication & Navigation
-npm run test:phase2    # Tests 6-15: Dashboards Management
-npm run test:phase3    # Tests 16-25: SQL Editor Basic
-npm run test:phase4    # Tests 26-35: SQL Editor Advanced
-npm run test:phase5    # Tests 36-45: Reports Management
-npm run test:phase6    # Tests 46-55: Charts Management
+bun run test:phase1    # Tests 1-5: Authentication & Navigation
+bun run test:phase2    # Tests 6-15: Dashboards Management
+bun run test:phase3    # Tests 16-25: SQL Editor Basic
+bun run test:phase4    # Tests 26-35: SQL Editor Advanced
+bun run test:phase5    # Tests 36-45: Reports Management
+bun run test:phase6    # Tests 46-55: Charts Management
 ```
 
 ### Run Specific Test Files
 ```bash
-npm run test:app        # Authentication tests only
-npm run test:dashboard  # Dashboard tests only
-npm run test:sql        # SQL Editor tests only
-npm run test:reports    # Reports tests only
-npm run test:charts     # Charts tests only
+bun run test:app        # Authentication tests only
+bun run test:dashboard  # Dashboard tests only
+bun run test:sql        # SQL Editor tests only
+bun run test:reports    # Reports tests only
+bun run test:charts     # Charts tests only
 ```
 
 ### Run Original Test Files
 ```bash
-npm run test:e2e        # All original test files (may have memory issues)
-npm run test:e2e:ui     # Interactive test UI
-npm run test:e2e:headed # Run tests in visible browser
+bun run test:e2e        # All original test files (may have memory issues)
+bun run test:e2e:ui     # Interactive test UI
+bun run test:e2e:headed # Run tests in visible browser
 ```
 
 ## Test Organization
@@ -120,17 +120,17 @@ start playwright-report/index.html  # Windows
 
 ### Full Quality Check
 ```bash
-npm run test:ci
+bun run test:ci
 ```
 This runs:
-1. Lint check (`npm run lint`)
-2. TypeScript type check (`npm run typecheck`)
-3. Test setup (`npm run test:setup`)
-4. All E2E tests (`npm run test:e2e`)
+1. Lint check (`bun run lint`)
+2. TypeScript type check (`bun run typecheck`)
+3. Test setup (`bun run test:setup`)
+4. All E2E tests (`bun run test:e2e`)
 
 ### Pre-commit Hook
 ```bash
-npm run precommit
+bun run precommit
 ```
 Runs lint, typecheck, and format check before committing.
 
@@ -138,14 +138,14 @@ Runs lint, typecheck, and format check before committing.
 
 ### Memory Issues
 If you encounter memory issues (exit code 137):
-- Use the batch system: `npm run test:phase1`
-- Run with single worker: `npx playwright test --workers=1`
-- Run specific test files: `npm run test:app`
+- Use the batch system: `bun run test:phase1`
+- Run with single worker: `bunx --bun playwright test --workers=1`
+- Run specific test files: `bun run test:app`
 
 ### Tests Timeout
 If tests timeout, check:
-1. Is the dev server running? (`npm run dev`)
-2. Is the database set up? (`npm run test:setup`)
+1. Is the dev server running? (`bun run dev`)
+2. Is the database set up? (`bun run test:setup`)
 3. Are credentials correct? (admin@admin.com / admin)
 
 ### Authentication Errors
@@ -160,7 +160,7 @@ The test suite uses a sample SQLite database with:
 
 To recreate the database:
 ```bash
-npm run db:sample
+bun run db:sample
 ```
 
 ## Adding New Tests
