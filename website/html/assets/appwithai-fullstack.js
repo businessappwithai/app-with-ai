@@ -31485,7 +31485,8 @@ function displayName(projectName) {
   return words === "" ? "Application" : words.replace(/\b[a-z]/g, (c) => c.toUpperCase());
 }
 function phrase(name) {
-  return name.replace(/_/g, " ").replace(/([a-z0-9])([A-Z])/g, "$1 $2").toLowerCase().trim();
+  const mixed = /[a-z]/.test(name);
+  return name.replace(/_/g, " ").replace(/([a-z0-9])([A-Z])/g, "$1 $2").replace(/([A-Z])([A-Z][a-z])/g, "$1 $2").trim().split(/\s+/).map((word) => mixed && /^[A-Z0-9]{2,}$/.test(word) ? word : word.toLowerCase()).join(" ");
 }
 var title2 = (name) => phrase(name).replace(/\b[a-z]/g, (c) => c.toUpperCase());
 function plural3(words) {

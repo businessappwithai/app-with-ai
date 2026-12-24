@@ -316,7 +316,7 @@ function SQLEditorContent() {
   });
   useCopilotReadable({
     description: "Currently selected data source ID",
-    value: selectedDataSource,
+    value: selectedDataSource ?? null,
   });
   useCopilotReadable({
     description: "Current SQL in the editor",

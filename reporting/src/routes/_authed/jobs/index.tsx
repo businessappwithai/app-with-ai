@@ -112,7 +112,7 @@ function JobsContent() {
   });
   useCopilotReadable({
     description: "Queue status (pending/active/completed/failed job counts)",
-    value: queueStatus,
+    value: queueStatus ?? null, // undefined is dropped from the request, which is then refused
   });
 
   useCopilotAction({

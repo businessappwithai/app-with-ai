@@ -90,13 +90,21 @@ function displayName(projectName: string): string {
   return words === "" ? "Application" : words.replace(/\b[a-z]/g, (c) => c.toUpperCase());
 }
 
-/** "FeeInvoice" / "fee_invoice" → "fee invoice". */
+/**
+ * "FeeInvoice" / "fee_invoice" → "fee invoice"; "AMLScreening" → "AML screening". An acronym inside
+ * a mixed-case name stays one, as the application's own label has it: run together it was offered
+ * as "Show me amlscreenings", which names no record type.
+ */
 function phrase(name: string): string {
+  const mixed = /[a-z]/.test(name);
   return name
     .replace(/_/g, " ")
     .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
-    .toLowerCase()
-    .trim();
+    .replace(/([A-Z])([A-Z][a-z])/g, "$1 $2")
+    .trim()
+    .split(/\s+/)
+    .map((word) => (mixed && /^[A-Z0-9]{2,}$/.test(word) ? word : word.toLowerCase()))
+    .join(" ");
 }
 
 /** "FeeInvoice" → "Fee Invoice", as the application's own list names it. */
