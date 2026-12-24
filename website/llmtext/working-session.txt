@@ -209,6 +209,14 @@ no enum binding, an entity whose form has no `%%section` layout. It is the one
 addition you make without being asked, because nothing else in the pipeline will
 ever make it, and each one is named in the delivery (§1.4).
 
+**A missing state flow is a gap of the same kind.** An entity with a `status`,
+`state` or `stage` column and no `kind: state` machine (`EML246`) gets one, drawn from its
+state walk (§1.1.2.1, step 1b) over the values its enum already has. Name each one in
+the delivery: from then on that status moves by buttons instead of being typed. A
+flow or a workflow the base already has stays exactly as it is. If one of its
+workflows runs on an entity with a flow and names no state (`EML247`), say so and offer to
+bind it; do it only when the user agrees. Every workflow you add follows §5.2.1.
+
 #### 1.1.2.1 Research the domain, then attack the plan — before any question, in both modes
 
 **Put on your thinking cap.** Everything after this point is built on what you
@@ -238,7 +246,7 @@ a fifth confirmation of one you already hold.
 | How this kind of business actually runs | The real sequence of work from first contact to the last record, in the vocabulary its own people use |
 | Who is involved | Every role, inside and outside the business, and what each does, sees and must not touch |
 | What is recorded | The records, reference data and line items the work depends on, including the ones nobody mentions in a brief |
-| How records change | The states each record passes through, the events between them, and the moves that are forbidden |
+| How records change | The states each record passes through, the events between them, the moves that are forbidden, and the work done in each state. Step 1b writes it down, record by record |
 | The unhappy paths | Cancellations, refunds, reversals, corrections, amendments, disputes, duplicates, no-shows, late and partial everything |
 | Decisions and limits | Pricing, eligibility, approval thresholds, quotas and the checks the business applies before it commits |
 | Effects across records | What else must change when one thing does — stock, ledgers, availability, notifications |
@@ -253,8 +261,42 @@ it implies for the model — an entity, a column, a state, a rule, a role, a rep
 or *nothing; context only*. Anything you could not verify is labelled as such and
 never stated as fact.
 
+**Step 1b — walk every document through its states.** Mandatory, in both modes, and
+before any plan. Take every entity the business handles as a document or a case
+(an order, a booking, a claim, a work order, a lead) and follow one real record from
+the moment it exists to the moment nobody touches it again. Find out how this
+business really does it, from the sources of step 1, never from the enum's order.
+Write one table per record, a line for each state:
+
+```
+STATE WALK — Purchase Order
+| State            | Means, and who holds it            | Entered by (from · event · role)   | Work done on entering it                          | Leaves to                      |
+|------------------|------------------------------------|------------------------------------|---------------------------------------------------|--------------------------------|
+| draft            | being written; the requester       | saved the first time               | none                                              | pending_approval               |
+| pending_approval | waiting for a decision; the manager| draft · submit · requester         | open an ApprovalRequest for the manager           | approved, rejected             |
+| approved         | committed; the buyer               | pending_approval · approve · manager | commit the budget line, create the goods receipt | received, cancelled            |
+| rejected         | refused, with a reason; the requester | pending_approval · reject · manager | close the ApprovalRequest                      | draft (rework)                 |
+| received         | goods are in; accounts             | approved · receive · storekeeper   | raise stock, open the supplier invoice            | end                            |
+| cancelled        | called off; nobody                 | approved · cancel · manager        | release the budget line                           | end                            |
+```
+
+- **Every state has an answer in the work column.** *None* is an answer; an empty
+  cell is research not done. Ask of each state: what is created, updated, released,
+  notified, billed or counted the moment a record arrives here?
+- **Ask what undoes it.** A state reached by cancelling, rejecting or returning
+  has to give back what an earlier state took.
+- **Every entity is in one of two lists.** *Has a flow*: it has a table above.
+  *Has no flow*: reference data, a line item that lives inside its parent, a log
+  entry — with one line saying why. A record people approve, issue, assign, close
+  or cancel has a flow, whether or not the brief mentions one and whether or not
+  the model you were given has a `status` column for it.
+
+Each table becomes the model with nothing lost: a state is a state of the
+`kind: state` machine, an arrival is an arrow with its event and its `%%rbac` move,
+and the work of a state is a workflow bound to that state (§5.2.1).
+
 **Step 2 — turn it into a plan.** From the findings, write the working plan: the
-roles, the roster (minimal and complete, §1.1.5), the lifecycles, the rules and
+roles, the roster (minimal and complete, §1.1.5), the state walks, the rules and
 cross-record effects, the rules from outside, and the reports. In *enhance* mode
 the plan is a gap list against the inventory — what the model lacks, what it gets
 wrong, what the requested change touches — and it is a plan, not an edit. Nothing
@@ -270,6 +312,9 @@ Your job is to find what is wrong, not to confirm it. Attack at least these:
   What did you assume rather than find?
 - **Omission.** Which role, record, state, exception, regulation or report would
   that expert say is missing? Which unhappy path has no home in the plan?
+- **Flow.** Which record has a status and no state walk? Which state has no way out,
+  no way in, or an empty work column? Which workflow belongs to no state? Which
+  cancelled, rejected or returned state leaves behind something an earlier one took?
 - **Excess.** Which entities, states or rules does *this* business not need?
   Scope borrowed from a larger industry standard is a cost the user pays on every
   screen.
@@ -328,12 +373,12 @@ yourself.
    the ones named — including the reference and lookup entities the described
    flow silently depends on, and the line items that have no life away from
    their owner (§3.5.1).
-3. **What happens to each record over its life?** The states from creation to
-   the terminal one, the event that moves it along each edge, and the **fact a
-   person records** that makes each move (a confirmation time, an approver, a
-   reason). No person sets a state: the workflows do, when that fact is recorded,
-   so every move needs a rule and a saga (§5.2). An entity with a `status` has a
-   state machine whether or not anyone drew it; draw it.
+3. **What happens to each record over its life, and what is done in each state?**
+   This is the state walk of §1.1.2.1, step 1b: the states from creation to the
+   terminal one, the event and the role that move it along each edge, what the
+   person records on the way (an approver, a reason), and the work each state sets
+   off. Nobody types a state: a person presses the move's button (§5.2). An entity
+   with a `status` has a state machine whether or not anyone drew it; draw it.
 4. **What has to be decided or checked?** Pricing, eligibility, approval
    thresholds, limits, validation beyond types — for each, the inputs it reads
    and whether it merely **decides** or must also **act** (`%%action`, §4.2).
@@ -341,8 +386,10 @@ yourself.
    stock decremented by an order line, a ledger entry written by an approval, a
    slot released by a cancellation. Name the trigger, the target entity and
    whether it is a create, an update or a move of the target's state (always a
-   saga step — a state is never written by hand). These are the ones most
-   often missed; they become hooks, rule actions or saga steps (§5.3).
+   saga step — a state is never written by hand). **On a record with a flow the
+   trigger is always a state** ("when the order is approved"), and the effect goes
+   in that state's work column. These are the ones most often missed; they become
+   workflows bound to a state (§5.2.1) and their saga steps (§5.3).
 6. **What does a person fill in together, on one screen?** The form layout:
    which fields are read side by side, which belong under one heading, what is
    rarely touched. This becomes `%%section` rows (§3.7) — mandatory.
@@ -444,9 +491,12 @@ dossier is not finished.
 
 #### 1.1.7 Behaviour — Gate D
 
-Last, the cross-cutting pass, over the agreed dossiers: the state machine for
-every lifecycle column (§5.2) with the rule and saga that make each of its
-moves, the rules and their actions (§4), the hooks and
+Last, the cross-cutting pass, over the agreed dossiers: **the state walk of every
+record** (§1.1.2.1, step 1b), shown first, because the flows and the workflows are
+both read from it — the state machine for every record that has a flow (§5.2), and
+the workflows of each of its states, every one bound to that state (§5.2.1); the
+workflows of each entity with no flow, attached to the entity directly; the rules
+and their actions (§4); the hooks and
 sagas for every cross-entity effect (§5.1, §5.3) — for a write to another
 entity, which of its rows the step aims at (`targetSource` or `targetField`,
 else `EML265`) — one `%%rbac … .read` line per entity and the restrictions on
@@ -491,6 +541,7 @@ Alongside the file — in the reply, never inside it — give:
 | **What the research and the review found** | The findings that shaped the model, the adversarial objections you accepted and the ones you rejected (§1.1.2.1) | The same, plus the gaps you found in the original and what you did about each |
 | **What was preserved** | — | The comparison with the base, exactly as the checker printed it (§1.3.3). For each item left missing, changed or newly restricted, the user's own words asking for it; for each old fault repaired, the line before and after |
 | **The checker result** | Errors, warnings and infos, with counts | The same, for the model as received *and* as delivered |
+| **The state flows** | The state walk of every record: each state, who moves it there, and the workflow bound to it or *none*. Then the entities with no flow, each with its reason, and the workflows attached to them directly | The same, marking what was already there, what you added, and any workflow of the original that hangs on no state |
 | **The dictionary and reporting** | Zero of the eleven dictionary codes and neither of `EML298`, `EML299`, and the audit's last line | The same, plus every dictionary gap of the original you filled — sections included |
 | **What is open** | Assumptions and unresolved forks | Assumptions, forks, and any diagnostic that at least 20 cycles did not clear, with what you tried |
 | **What to do next** | Upload the file at `https://www.appwithai.org/guide/run-in-browser.html#upload`, where it becomes a running application in the browser tab, or open it in `https://www.appwithai.org/viewers/` to see every rule, workflow and form. The downloadable archive tests itself on demand: `docker compose run --rm e2e` runs a suite derived from the model against the application and its reporting platform together | Same |

@@ -8,6 +8,7 @@
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
+import { checkSource } from "../../../../../common/language/checker";
 import * as twin from "../../../templates/wasm/server/lib/statement-break.js";
 import { parseReportDirective } from "../index";
 import { hasStatementBreak } from "../statement-break";
@@ -61,13 +62,25 @@ describe("a model's report", () => {
   });
 });
 
+describe("the checker", () => {
+  const found = (sql: string) =>
+    checkSource(
+      `%%meta name: T\nerDiagram\n    A {\n        string id PK\n    }\n%%report r title: R sql: ${sql}\n`
+    ).issues.filter((issue) => issue.code === "EML293").length;
+
+  it("reports a second statement, and only that", () => {
+    expect(found("SELECT 1 /* ' */ ; DROP TABLE t /* ' */")).toBe(1);
+    expect(found("SELECT 'a;b' AS x")).toBe(0);
+    expect(found("SELECT 1;")).toBe(0);
+  });
+});
+
 describe("the copies", () => {
-  it("the generated backend carries this file byte for byte", () => {
-    expect(
-      read(
-        "packages/generator/templates/tanstack-start-nestjs/backend/src/common/statement-break.ts"
-      )
-    ).toBe(read("packages/generator/src/reports/statement-break.ts"));
+  it.each([
+    "common/language/statement-break.ts",
+    "packages/generator/templates/tanstack-start-nestjs/backend/src/common/statement-break.ts",
+  ])("%s is this file byte for byte", (copy) => {
+    expect(read(copy)).toBe(read("packages/generator/src/reports/statement-break.ts"));
   });
 
   it("the reporting platform reads a quote's end the same way", () => {

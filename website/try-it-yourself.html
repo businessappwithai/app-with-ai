@@ -429,6 +429,8 @@ My business, or what I want changed:
 
 Fill in the whole Application Dictionary, as llms.txt section 3.7 requires: every reference column marked FK so it becomes a lookup, every closed list bound to an enum so it becomes a dropdown, help text on every entity, column and section that says something a new employee needs to know, and every form laid out with %%section as headed sections of two-column rows.
 
+Research how each kind of record really passes through its states and what is done in each one. Draw a state flow for every record that has a status, and attach every workflow on it to the state it runs in; only a record with no states has workflows attached to it directly.
+
 If I attached a .mmd, that file is the base: keep an untouched copy of it, make every change in another copy, and only add. Never delete, rename, change or restrict anything it already has unless I asked for that in the text above. Compare your result with the base every time you check it, put back whatever is missing or changed, and show me the comparison.
 
 Every rule of the language is mandatory. The file you deliver has zero errors and zero warnings: keep fixing and checking until it does, for at least 20 cycles before you give up, and if you do give up say what is left.
@@ -555,9 +557,27 @@ erDiagram
 %%field Job.quoted_total help: What the customer was quoted, before parts used on site.
 %%section entity: Customer; name: Customer; help: Who we visit and how to reach them before we arrive.; rows: name | email, phone
 %%section entity: Engineer; name: Engineer; help: Who can be sent out to a job.; rows: first_name, last_name
-%%section entity: Job; name: Visit; help: Whose job it is, who is going, and when they are due.; rows: customer_id, engineer_id | status, scheduled_for
+%%section entity: Job; name: Visit; help: Whose job it is, who is going, and when they are due.; rows: customer_id, engineer_id | scheduled_for
 %%section entity: Job; name: Price; help: What the customer has been quoted for the visit.; rows: quoted_total
-%%rbac role:dispatcher on Job.update</pre>
+%%rbac role:dispatcher on Job.update
+
+%%meta name: Job Lifecycle
+%%meta kind: workflow
+%%workflow JobLifecycle entity: Job kind: state
+stateDiagram-v2
+    [*] --&gt; scheduled
+    scheduled  --&gt; dispatched : dispatch
+    dispatched --&gt; on_site    : arrive
+    on_site    --&gt; complete   : finish
+    scheduled  --&gt; cancelled  : cancel
+    dispatched --&gt; cancelled  : cancel
+    complete   --&gt; [*]
+    cancelled  --&gt; [*]
+
+    %%rbac role:dispatcher on Job.dispatch
+    %%rbac role:dispatcher on Job.arrive
+    %%rbac role:dispatcher on Job.finish
+    %%rbac role:dispatcher on Job.cancel</pre>
         <p class="text-muted text-sm mt-3">This example is cut short to fit a page. A finished model also gives every role it names at least 50 reports and 10 dashboards, and the checker says so here (<code>EML298</code>, <code>EML299</code>); everything else in it is clean.</p>
 
         <div class="grid grid-2 mt-5">
@@ -572,7 +592,7 @@ erDiagram
               <li><code>%%entity … icon:</code> and <code>identifier:</code> — what stands for the entity in the menu, and what one of its records is called in a list.</li>
               <li><code>%%section</code> — the form: headed sections of two-column rows, the fields people fill in together side by side.</li>
               <li><code>%%rbac</code> — who may do what.</li>
-              <li><code>stateDiagram-v2</code> — the lifecycle a record moves through.</li>
+              <li><code>stateDiagram-v2</code> — the lifecycle a record moves through. Every record with a status has one, and its workflows name the state they run in.</li>
               <li><code>flowchart</code> + <code>%%action</code> — a business rule that decides something.</li>
             </ul>
           </div>

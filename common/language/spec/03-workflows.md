@@ -137,6 +137,12 @@ LastState  --> [*]
   write. A saga may write a state too, but only along a drawn edge, and only one
   the machine draws (`EML508`). A rule and saga pair that only moves a record its
   buttons move is retired (`EML512`, auto-fixed).
+- **Every state flow is defined.** An entity with a `status`, `state` or `stage` column
+  and no `kind: state` workflow is `EML246`, a note that must be answered.
+- **Every workflow on an entity with a flow names a state** (`status: <state>`; the first
+  state's work runs on `operation: CREATE`), else `EML247`, a note that must be answered. An
+  entity with no flow has its workflows attached directly, with no `status:` (`EML248`,
+  auto-fixed).
 - **Each move is a role's**: `%%rbac role:<roles> on <Entity>.<event>` (or
   `from->to`, or `reopen`). A move no line names is open to whoever may update
   the record (`EML511`, an info); Reopen no line names is the administrator's.

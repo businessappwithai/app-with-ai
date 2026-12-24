@@ -10,9 +10,9 @@
  * dollar-quoted one each made the scan take the code after them for text. `maskCertain` therefore
  * reads comments too, and gives up wherever a quote's end is not certain. Then every semicolon counts.
  *
- * One reading, four readers. This file is `packages/generator/src/reports/statement-break.ts`, for
- * the compiler; the generated backend carries a byte copy (`src/common/`) and the browser
- * application a JavaScript twin (`server/lib/statement-break.js`). The reporting platform reads
+ * One reading, five readers. This file is `packages/generator/src/reports/statement-break.ts`, for
+ * the compiler; the checker (`common/language/`) and the generated backend (`src/common/`) carry
+ * byte copies, and the browser application a JavaScript twin (`server/lib/statement-break.js`). The reporting platform reads
  * a quote's end with the same two functions (`reporting/src/lib/sql/sql-text.ts`). All held by
  * `reports/__tests__/statement-break.test.ts`.
  */

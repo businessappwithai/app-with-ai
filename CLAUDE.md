@@ -826,6 +826,16 @@ Every record has one lifecycle, stated once in `common/language/state-field.ts` 
 
 Held by `templates/__tests__/record-lifecycle-templates.test.ts` (every piece reaches a generated app), suites `06b`, `15` and `20`, `tests/e2e/wasm`, and `compile-rbac.spec.ts`.
 
+### Every state flow is defined, and every workflow hangs on a state
+
+Mandatory in `llms.txt` (M16; `eml-syntax.txt` §5.2.1; the state walk of `working-session.txt` §1.1.2.1, step 1b).
+An entity with a `status`, `state` or `stage` has a `kind: state` machine (`EML246`), and a workflow on an entity
+with a machine names one of its states (`EML247`); only an entity with no flow has workflows attached to it
+directly, and those never carry `status:` (`EML248`, auto-fixed). The first state's work runs on `operation: CREATE`.
+`EML246` and `EML247` are **notes that must be answered**, not warnings: a published model is valid without them, and
+drawing a flow or rebinding a workflow changes the application it generates. The report's closing words single them
+out (`STATE_FLOWS` in `checker.entry.ts`). Held by `eml/__tests__/workflow-status.test.ts` and `test:llmtext`.
+
 ### A workflow is started by a hook and a status
 
 A workflow can carry a status beside its hook: "after update on Contract, **when the status
@@ -2277,8 +2287,8 @@ Three things to keep true when touching it:
   and each runtime before it executes. `sys_report` is an ordinary table and
   `model.json` an ordinary file; neither reader trusts what it is handed. A
   trailing semicolon is fine, a second statement behind it is not.
-  `hasStatementBreak` (`reports/statement-break.ts`) decides that for all of them: a byte copy in the
-  backend template's `src/common/`, a JS twin in `templates/wasm/server/lib/`, held by
+  `hasStatementBreak` (`reports/statement-break.ts`) decides that for all of them: byte copies in the
+  checker (`common/language/`) and the backend template's `src/common/`, a JS twin in `templates/wasm/server/lib/`, held by
   `reports/__tests__/statement-break.test.ts`. It reads comments too, because a quote inside one used
   to hide the statement after it, and the NestJS application ran it.
 - **Do not add `::text` to a join.** A foreign key is `UUID` in both stacks —

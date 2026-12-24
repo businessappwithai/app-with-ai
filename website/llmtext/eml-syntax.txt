@@ -928,6 +928,44 @@ So write the flow the business runs in the model, with its `%%rbac` moves: that
 is the flow every fresh installation gets, and the one a reader of the model
 sees. A flow drawn in the application belongs to that installation only.
 
+#### 5.2.1 Every flow is defined, and every workflow hangs on a state
+
+**Two rules, both mandatory.** The checker reports a breach as a note, `EML246` for
+the first and `EML247` for the second, and every one is answered. It cannot see work
+nobody modelled: hold the file to the state walks yourself (§1.1.2.1, step 1b).
+
+1. **Every state flow is defined.** Every entity that is a document or a case, and
+   every entity with a `status`, `state` or `stage` column, has one `kind: state`
+   machine with all of its states, all of its moves and the `%%rbac` line of each
+   move. Reference data, line items and log entries have none, and then they have
+   no such column either.
+2. **A workflow on an entity with a flow refers to a state of that flow.** It never
+   runs on "any update". **Only an entity with no flow has its workflows attached to
+   it directly**, and those never carry `status:` (`EML248`, which the fixer removes).
+
+| The entity | The work happens | Write |
+|---|---|---|
+| has a flow | when the record **enters a state** | `%%workflow <Name> entity: <E> kind: saga trigger: automatic operation: UPDATE status: <state>` |
+| has a flow | in the flow's **first state**, which no button enters: creating the record does | `%%workflow <Name> entity: <E> kind: saga trigger: automatic operation: CREATE`, with a `%%` comment line above it naming the state |
+| has a flow | only for **some** records entering a state | the same `status: <state>` line, with the choice made by a `Decision` step inside it |
+| has a flow | by the clock or from outside (`%%trigger`, §5.4), or when the record is deleted | no `status:`; the comment line above it names the states it is for |
+| has **no** flow | when the record is created, changed or deleted | `… kind: saga trigger: automatic operation: CREATE` (or `UPDATE`, `DELETE`), with no `status:` |
+
+- **One workflow per state that has work**, named for what it does. Two states
+  that do the same work are two workflows: `status:` takes one state.
+- **Bind it with `status:`, not with a rule.** A rule on
+  `status == "approved"` that starts a saga matches again on every later save
+  while the record is still approved, so the work is done twice. `status:` runs
+  once, inside the button press that moves the record there, and the move is undone
+  if it fails. Keep `trigger: rule` (§4.2) for an entity with no flow, where a
+  condition decides whether the work is due.
+- **A workflow never writes the state of the record it runs for.** The button does
+  that. It may move *another* record, along an edge that record's own flow draws.
+- **A handler that checks or fills in values as a record is saved is not such a
+  workflow.** `before…` hooks and `customValidate` (§5.1) and the refusing rules of
+  §4 guard every save, whatever the state.
+- **A state with no work says so** in the walk you deliver (§1.4): *none*.
+
 ### 5.3 `kind: saga` — a multi-step process
 
 A saga writes across entities. Each `%%step` binds a flowchart node to an
@@ -941,7 +979,8 @@ second runs the workflows bound to the target state and moves the record only if
 every one succeeds; a failure rolls the second back, keeps the saved values and
 records the reason. `EML243` (the state must be drawn), `EML244` (an update must
 start it), `EML245` (some arrow must lead into it). An entity with no status
-machine has Draft and Final only and takes no `status:`.
+machine has Draft and Final only and takes no `status:`. Which of the two forms a
+workflow takes is not a choice: §5.2.1 decides it.
 
 ```mermaid
 %%meta name: Lead Conversion
@@ -979,15 +1018,15 @@ erDiagram
 
 %%field Lead.status enum: LeadStatus
 
-%%entity Lead help: A company that has shown interest and is not yet a customer. Qualifying one is what starts the conversion saga below, which opens the account and its first contact.
+%%entity Lead help: A company that has shown interest and is not yet a customer. Converting one is what runs the saga below, which opens the account and its first contact.
 %%entity Lead icon: UserPlus
 %%field Lead.company_name help: The organisation as it identified itself. It becomes the account's name on conversion, so a sloppy one propagates.
 %%field Lead.email help: The address the enquiry arrived from. It becomes the primary contact's address on conversion, which is why it is unique here.
-%%field Lead.status help: new — not yet picked up; working — being pursued; qualified — accepted by sales, and the value that fires the conversion saga; converted — an account exists; disqualified — not a fit, and kept so the same enquiry is not worked twice.
+%%field Lead.status help: new — not yet picked up; working — being pursued; qualified — accepted by sales; converted — an account exists, opened by the conversion saga as the lead enters this state; disqualified — not a fit, and kept so the same enquiry is not worked twice.
 %%field Lead.score help: 0-100, from the scoring rule. Above 85 the conversion saga opens the account at the strategic tier rather than as an SMB.
-%%field Lead.owner_id help: The salesperson pursuing it. They inherit the account on conversion, which is why it is set before qualification rather than after.
+%%field Lead.owner_id help: The salesperson pursuing it. They inherit the account on conversion, which is why it is set before the lead is converted rather than after.
 
-%%entity Account help: A company the business sells to, opened by the conversion saga when a lead is qualified. It is the record everything commercial hangs off, and it outlives the lead that produced it.
+%%entity Account help: A company the business sells to, opened by the conversion saga when a lead is converted. It is the record everything commercial hangs off, and it outlives the lead that produced it.
 %%entity Account icon: Building2
 %%field Account.name help: The trading name on correspondence and invoices, copied from the lead's company name at conversion and correctable afterwards.
 %%field Account.tier help: strategic or smb, decided by the conversion saga from the lead's score. It sets the service level the account is entitled to, so changing it by hand is a commercial decision.
@@ -1001,42 +1040,54 @@ erDiagram
 %%entity User help: Somebody at this business who owns leads and accounts. Users are the assignable side of the pipeline: an unowned lead is one nobody is working.
 %%entity User icon: UserCog
 %%field User.full_name help: The salesperson's name as it appears on a lead's owner field and in an account's history.
-%%section entity: Lead; name: Lead; help: The company that showed interest, who is working it, and how far it has got.; rows: company_name, email | status, score | owner_id
+%%section entity: Lead; name: Lead; help: The company that showed interest, who is working it, and how warm it is.; rows: company_name, email | score, owner_id
 %%section entity: Account; name: Account; help: The customer organisation, its tier, and who owns the relationship.; rows: name, tier | owner_id
 %%section entity: Contact; name: Contact; help: The person at the account and where to reach them.; rows: account_id, email
 %%section entity: User; name: User; help: The person who signs in and owns records.; rows: full_name
 
-%%meta name: Lead Qualification
-%%meta kind: rules
-%%rule leadQualification on Lead event: beforeUpdate priority: 15
-flowchart TD
-    Q([Start: Lead updated]) --> R{status == qualified?}
-    R -->|Yes| S[Convert the lead]
-    R -->|No| T[Leave it open]
-    S --> QZ([End: Qualification decided])
-    T --> QZ
+%%rbac role:sales_rep|sales_manager on Lead.read
+%%rbac role:sales_rep|sales_manager on Lead.update
 
-    %%action convertQualifiedLead trigger-workflow when: status == "qualified" workflow: LeadConversion message: Lead qualified — opening the account
+%%meta name: Lead Lifecycle
+%%meta kind: workflow
+%%workflow LeadLifecycle entity: Lead kind: state
+stateDiagram-v2
+    [*] --> new
+    new --> working : pick_up
+    working --> qualified : qualify
+    working --> disqualified : disqualify
+    qualified --> converted : convert
+    qualified --> working : send_back
+    converted --> [*]
+    disqualified --> [*]
+
+%%rbac role:sales_rep|sales_manager on Lead.pick_up
+%%rbac role:sales_rep|sales_manager on Lead.qualify
+%%rbac role:sales_rep|sales_manager on Lead.disqualify
+%%rbac role:sales_manager on Lead.convert
+%%rbac role:sales_manager on Lead.send_back
+%%rbac role:sales_manager on Lead.reopen
 
 %%meta name: Lead Conversion
 %%meta kind: workflow
-%%workflow LeadConversion entity: Lead kind: saga trigger: rule
+%%workflow LeadConversion entity: Lead kind: saga trigger: automatic operation: UPDATE status: converted
 flowchart TD
-    A([Lead qualified]) --> B{Size the account}
+    A([Lead enters converted]) --> B{Size the account}
     B --> C[Open the account]
     C --> D[Create the primary contact]
-    D --> E[Mark the lead converted]
-    E --> Z([Converted])
+    D --> Z([Account open])
 
     %%step B Decision decisionTable: {"hitPolicy":"first","inputs":[{"id":"i1","name":"Score","field":"score"}],"outputs":[{"id":"o1","name":"Tier","field":"accountTier"}],"rules":[{"_id":"strategic","i1":">= 85","o1":"'strategic'"},{"_id":"rest","i1":"","o1":"'smb'"}]}
     %%step C CreateEntity entity: Account as: newAccountId fields: {"name":"company_name","tier":"accountTier","owner_id":"owner_id"}
     %%step D CreateEntity entity: Contact as: newContactId fields: {"account_id":"newAccountId","email":"email"}
-    %%step E UpdateEntity field: status value: converted
 ```
 
+The work of the other states is *none*, so there is one saga. It writes no state:
+pressing **Converted** moves the lead, and the saga runs inside that press.
+
 `trigger: rule` means the saga starts only when a rule's `trigger-workflow`
-action names it (§4.2). Without that, declare no trigger and it runs on the
-operation the workflow is bound to.
+action names it (§4.2), which is for an entity with no flow (§5.2.1). Without that,
+declare `trigger: automatic` and the operation it runs on.
 
 **The seven step types:**
 
@@ -1081,14 +1132,14 @@ Three mechanical rules that cause most saga failures:
      matches that foreign key against the row the saga is running for;
    - **the triggering record itself — then drop `entity` entirely.** A step that
      names no entity writes the row the saga was started for, which is what
-     `%%step E UpdateEntity field: status value: matching` means in a saga bound
-     to `Invoice`. Adding `entity: Invoice` to that line does not clarify it; it
+     `%%step E UpdateEntity field: matched_amount source: total` means in a saga
+     bound to `Invoice`. Adding `entity: Invoice` to that line does not clarify it; it
      turns it into `EML265`.
 
    ```
    %%step B CreateEntity entity: ApprovalRequest as: approvalId fields: {"purchase_order_id":"id","status":"pending"}
    %%step C UpdateEntity entity: ApprovalRequest targetSource: approvalId field: status value: approved
-   %%step D UpdateEntity field: status value: approved
+   %%step D UpdateEntity field: approval_id source: approvalId
    ```
 
    B creates the row, C writes to *that* row, D writes to the record the saga is
@@ -1325,7 +1376,7 @@ every number it reports.
 The checker holds it to its shape and no further: a query must exist
 (`EML290`) and be named (`EML291`), the name and the title must each be unique, because the name is the
 key a report is stored under and the platform keeps one report per title (`EML292`), the query must begin `SELECT` or
-`WITH` rather than write (`EML293`), a `chart:` must name both `x:` and `y:`
+`WITH` rather than write, and be one statement (`EML293`), a `chart:` must name both `x:` and `y:`
 (`EML294`), an `entity:` must be one the model declares (`EML295`), and a chart
 type must be one of `bar`, `line`, `pie`, `area` (`EML296`). It cannot tell you
 a column name is wrong — it has no database.

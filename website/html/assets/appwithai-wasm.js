@@ -2966,6 +2966,65 @@ var init_move_facts = __esm(() => {
   ];
 });
 
+// common/language/statement-break.ts
+function hasStatementBreak2(sql) {
+  const body = sql.replace(/;\s*$/, "");
+  return (maskCertain2(body) ?? body).includes(";");
+}
+function maskCertain2(sql) {
+  let out = "";
+  let i = 0;
+  while (i < sql.length) {
+    const ch = sql[i];
+    if (ch === "'" || ch === '"') {
+      const end = closingQuote2(sql, i);
+      if (end === -1)
+        return null;
+      out += ch + " ".repeat(end - i - 1) + ch;
+      i = end + 1;
+      continue;
+    }
+    if (sql.startsWith("--", i)) {
+      const newline = sql.indexOf(`
+`, i);
+      const end = newline === -1 ? sql.length : newline;
+      out += sql.slice(i, end);
+      i = end;
+      continue;
+    }
+    if (sql.startsWith("/*", i)) {
+      const close = sql.indexOf("*/", i + 2);
+      if (close === -1)
+        return null;
+      if (sql.slice(i + 2, close).includes("/*"))
+        return null;
+      out += sql.slice(i, close + 2);
+      i = close + 2;
+      continue;
+    }
+    if (ch === "#" || ch === "$" && /^\$(?:[A-Za-z_]\w*)?\$/.test(sql.slice(i, i + 65))) {
+      return null;
+    }
+    out += ch;
+    i += 1;
+  }
+  return out;
+}
+function closingQuote2(sql, start) {
+  const quote = sql[start];
+  for (let i = start + 1;i < sql.length; i++) {
+    if (sql[i] !== quote)
+      continue;
+    if (sql[i - 1] === "\\")
+      return -1;
+    if (sql[i + 1] === quote)
+      i += 1;
+    else
+      return i;
+  }
+  return -1;
+}
+
 // common/language/checker.ts
 function hasFlag(name) {
   return typeof process !== "undefined" && (process.argv?.includes(name) ?? false);
@@ -3156,6 +3215,7 @@ class CheckEngine {
     this.checkRbac();
     this.checkTriggers();
     this.checkWorkflowDirectives();
+    this.checkStateFlows();
     this.checkStepDirectives();
     this.checkActionDirectives();
     this.checkGraphCells();
@@ -4836,6 +4896,11 @@ class CheckEngine {
           line: lineNo,
           hint: "A report reads. Anything that writes belongs in a rule or a hook, not in a report the platform will run on a schedule."
         });
+      } else if (hasStatementBreak2(report.sql)) {
+        this.error("EML293", `%%report "${report.name}" holds more than one SQL statement.`, {
+          line: lineNo,
+          hint: "Keep the one SELECT. A second statement after a semicolon would run too, so the generator leaves the report out."
+        });
       }
       if (report.chart && (!report.x || !report.y)) {
         this.error("EML294", `%%report "${report.name}" declares chart: ${report.chart} but not both x: and y:.`, {
@@ -5159,6 +5224,15 @@ class CheckEngine {
     const edges = machines.flatMap((wf) => wf.transitions);
     const states = new Set(edges.flatMap((t) => [t.from, t.to]).filter((state) => state !== "[*]"));
     const known = [...states].map((state) => [stateToken(state), state]);
+    const entity = this.model.entities.find((e) => e.name === entityName);
+    if (machines.length === 0 && entity && !this.stateColumnOf(entity)) {
+      this.error("EML248", `%%workflow "${name}" is bound to status "${raw}", but ${entityName} has no state flow and no status, state or stage column.`, {
+        line: lineNo,
+        hint: `Remove  status: ${raw} . A workflow on an entity with no state flow is attached to the entity directly.`,
+        context: text
+      });
+      return;
+    }
     if (machines.length === 0 || !known.some(([token]) => token === status)) {
       this.error("EML243", machines.length === 0 ? `%%workflow "${name}" is bound to status "${raw}", but ${entityName} has no status machine.` : `%%workflow "${name}" is bound to status "${raw}", which ${entityName}'s status machine does not draw.`, {
         line: lineNo,
@@ -5181,6 +5255,40 @@ class CheckEngine {
         line: lineNo,
         hint: `Only an arrow  <state> --> ${raw}  makes a move; the first state is entered by creating the record.`,
         context: text
+      });
+    }
+  }
+  stateColumnOf(entity) {
+    return ["status", "state", "stage"].find((name) => entity.attributes.some((attribute) => attribute.name === name));
+  }
+  checkStateFlows() {
+    const flows = new Map(this.model.workflows.filter((wf) => wf.kind === "state" && wf.entity).map((wf) => [wf.entity, wf]));
+    for (const entity of this.model.entities) {
+      const column = this.stateColumnOf(entity);
+      if (!column || flows.has(entity.name))
+        continue;
+      this.info("EML246", `"${entity.name}" keeps a ${column} and no state flow is defined for it.`, {
+        line: this.src.findLine(new RegExp(`^\\s*${entity.name}\\s*\\{`)),
+        hint: `Work out how a ${entity.name} really passes through its states and what is done in each, then draw it: ` + `%%workflow ${entity.name}Lifecycle entity: ${entity.name} kind: state . ` + `If its records pass through no states, the column is not a state: give it another name.`
+      });
+    }
+    const startedFromOutside = new Set(this.src.findAll(/^\s*%%trigger\b/).map(({ text }) => text.match(/->\s*(\w+)/)?.[1]).filter((handler) => handler !== undefined));
+    for (const { lineNo, text } of this.src.findAll(/^%%workflow\b/)) {
+      const m = text.trim().match(/^%%workflow\s+(\w+)\s+entity:\s*(\w+)\s+kind:\s*(hook|saga)\b/);
+      if (!m || /\bstatus:/.test(text))
+        continue;
+      const [name, entityName, kind] = caps(m, 3);
+      const flow = flows.get(entityName);
+      if (!flow || startedFromOutside.has(name))
+        continue;
+      const loose = kind === "hook" ? this.model.workflows.some((wf) => wf.name === name && wf.hooks.some((hook) => hook.type === "afterUpdate")) : /\btrigger:\s*rule\b/.test(text) || !/\boperation:\s*(CREATE|DELETE)\b/i.test(text);
+      if (!loose)
+        continue;
+      const entered = new Set(flow.transitions.filter((t) => t.from !== "[*]" && t.to !== "[*]").map((t) => t.to));
+      this.info("EML247", `%%workflow "${name}" runs on ${entityName}, which has a state flow, and names none of its states.`, {
+        line: lineNo,
+        hint: (kind === "saga" ? "Bind it to the state whose work it does: trigger: automatic operation: UPDATE status: <state> . " : "Bind it to the state whose work it does with  status: <state> , and keep only its update hooks in it. ") + `States a move enters: ${[...entered].join(", ")}. Work of the first state runs on operation: CREATE.`,
+        context: text.trim()
       });
     }
   }
@@ -6131,6 +6239,7 @@ var init_checker = __esm(() => {
     "EML174",
     "EML175",
     "EML178",
+    "EML248",
     "EML512"
   ]);
   if (false) {}
@@ -6189,6 +6298,8 @@ function applyFix(lines, issue) {
       return fixDoublePlacement(lines, issue, base);
     case "EML178":
       return fixPlacedStateField(lines, issue, base);
+    case "EML248":
+      return fixUnflowedStatus(lines, issue, base);
     case "EML512":
       return fixRetiredMove(lines, issue, base);
     case "EML603":
@@ -6213,6 +6324,20 @@ function fieldLineAt(lines, issue, base) {
     return -1;
   }
   return index;
+}
+function fixUnflowedStatus(lines, issue, base) {
+  const index = issue.line ? issue.line - 1 : -1;
+  const before = lines[index] ?? "";
+  const after = before.replace(/\s+status:\s*\S+/, "");
+  if (!/^\s*%%workflow\b/.test(before) || after === before) {
+    base.description = `${issue.code}: line ${issue.line ?? "?"} is not a %%workflow with a status:.`;
+    return base;
+  }
+  lines[index] = after;
+  base.applied = true;
+  base.description = "Removed status:; the workflow is attached to the entity directly.";
+  base.changes.push({ lineNo: index + 1, before, after, action: "replace" });
+  return base;
 }
 function deleteDirectiveLine(lines, issue, base, keyword, description) {
   const index = issue.line ? issue.line - 1 : -1;
@@ -8805,6 +8930,9 @@ var appwithai_language_default = {
       EML240: "error - a %%workflow line that does not parse.",
       EML241: "error - a workflow kind other than hook, state or saga.",
       EML242: "warning - %%workflow on an entity the model does not declare.",
+      EML246: "info - an entity with a status, state or stage column and no kind: state workflow. Every state flow is defined: draw it from how the record really moves. Must be answered.",
+      EML247: "info - a saga, or a hook workflow with afterUpdate, on an entity that has a state flow, naming none of its states. Bind it with status: <state>; the first state's work runs on operation: CREATE. Workflows a %%trigger starts are not reported. Must be answered.",
+      EML248: "error - status: on a workflow whose entity has no state flow and no status, state or stage column. The workflow is attached to the entity directly. Auto-fixable: status: is removed.",
       EML250: "error - a %%rule line that does not parse.",
       EML251: "warning - %%rule on an entity the model does not declare.",
       EML252: "error - a rule event that is not a hook type.",
@@ -8874,6 +9002,7 @@ var appwithai_language_default = {
       EML287: "Rule condition names a camelCase identifier - rewrites it as the snake_case column.",
       EML421: "State workflow has no initial transition - inserts `[*] --> <firstState>`.",
       EML422: "State workflow has no terminal state - appends `<lastState> --> [*]`.",
+      EML248: "status: on a workflow whose entity has no state flow - removes it, so the workflow is attached to the entity directly.",
       EML512: "A move rule or saga an action button replaces - removes the section and rewrites the stock help on its <state>_at columns.",
       EML603: "obscure: written as words or in the wrong case - rewrites it as the mask's code.",
       EML604: "A field property declared twice for one column - deletes the earlier line, which the later already overrode.",

@@ -229,6 +229,12 @@
   and some arrow to lead into the state (<code>EML245</code>). An entity with no status machine takes no
   <code>status:</code> — its update workflows already run on the way to Final.
 </p>
+<p>
+  Every record with a status has its flow drawn, and every workflow on it names the state it belongs to.
+  The checker notes a status with no flow (<code>EML246</code>) and a workflow that names no state
+  (<code>EML247</code>); each note needs an answer. On a record with no status it refuses
+  <code>status:</code> (<code>EML248</code>), and the fixer takes it off.
+</p>
 
 <h2>Hook workflows</h2>
 <p>

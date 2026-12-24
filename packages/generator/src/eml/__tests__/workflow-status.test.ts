@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { emitWorkflowSection, extractWorkflowSections } from "../../../../../common/language/composer";
-import { checkSource } from "../../../../../common/language/checker";
+import {
+  emitWorkflowSection,
+  extractWorkflowSections,
+} from "../../../../../common/language/composer";
+import { AUTO_FIXABLE_CODES, checkSource } from "../../../../../common/language/checker";
+import { applyFixes } from "../../../../../common/language/fixer";
 
 const MACHINE = [
   "stateDiagram-v2",
@@ -84,14 +88,86 @@ describe("the checker holds a status binding to the machine", () => {
   });
 
   it("refuses a status on a saga a create starts (EML244)", () => {
-    expect(
-      codes("%%workflow Review entity: Contract kind: saga status: to_be_reviewed")
-    ).toContain("EML244");
+    expect(codes("%%workflow Review entity: Contract kind: saga status: to_be_reviewed")).toContain(
+      "EML244"
+    );
   });
 
   it("warns for the first state, which no button enters (EML245)", () => {
     expect(
       codes("%%workflow Review entity: Contract kind: saga operation: UPDATE status: draft")
     ).toContain("EML245");
+  });
+});
+
+describe("every state flow is defined, and every workflow hangs on a state", () => {
+  const FLOW = `\n%%workflow ContractLifecycle entity: Contract kind: state\n${MACHINE}`;
+  const model = (workflow: string, { flow = FLOW, columns = "string status" } = {}) =>
+    `%%meta name: Contracts
+erDiagram
+    Contract {
+        string id PK
+        ${columns}
+    }
+${flow}
+
+${workflow}
+flowchart TD
+    A([Start]) --> B([End])
+`;
+  const saga = "%%workflow Review entity: Contract kind: saga";
+  const flowCodes = (source: string) =>
+    checkSource(source)
+      .issues.map((d) => d.code)
+      .filter((code) => /^EML24[678]$/.test(code));
+
+  it("asks for the flow of an entity that keeps a state (EML246)", () => {
+    for (const column of ["status", "state", "stage"])
+      expect(flowCodes(model("", { flow: "", columns: `string ${column}` }))).toEqual(["EML246"]);
+    expect(flowCodes(model("", { flow: "", columns: "string title" }))).toEqual([]);
+    expect(flowCodes(model(""))).toEqual([]);
+  });
+
+  it("asks which state a workflow belongs to (EML247)", () => {
+    for (const loose of [
+      `${saga} trigger: rule`,
+      `${saga} trigger: automatic operation: UPDATE`,
+      saga,
+      "%%workflow Review entity: Contract kind: hook\n%%hook afterUpdate notify on Contract",
+    ])
+      expect(flowCodes(model(loose)), loose).toEqual(["EML247"]);
+  });
+
+  it("does not ask where the state is named, or no move starts the work", () => {
+    for (const settled of [
+      `${saga} trigger: automatic operation: UPDATE status: approved`,
+      `${saga} trigger: automatic operation: CREATE`,
+      `${saga} trigger: automatic operation: DELETE`,
+      `%%trigger cron:0 6 * * * -> Review on Contract\n${saga} trigger: rule`,
+      "%%workflow Review entity: Contract kind: hook\n%%hook beforeUpdate tidy on Contract",
+    ])
+      expect(flowCodes(model(settled)), settled).toEqual([]);
+  });
+
+  it("never asks it of an entity with no flow", () => {
+    const bare = { flow: "", columns: "string title" };
+    expect(flowCodes(model(`${saga} trigger: automatic operation: UPDATE`, bare))).toEqual([]);
+  });
+
+  it("takes status: off a workflow whose entity has no states (EML248)", () => {
+    const line = `${saga} trigger: automatic operation: UPDATE`;
+    const bare = { flow: "", columns: "string title" };
+    const source = model(`${line} status: approved`, bare);
+    expect(flowCodes(source)).toEqual(["EML248"]);
+    const issues = checkSource(source)
+      .issues.filter((d) => d.code === "EML248")
+      .map((d) => ({ ...d, autoFixable: AUTO_FIXABLE_CODES.has(d.code) }));
+    expect(applyFixes(source, issues).newSource).toBe(model(line, bare));
+  });
+
+  it("asks for the flow rather than dropping the binding when there is a state column", () => {
+    const source = model(`${saga} operation: UPDATE status: approved`, { flow: "" });
+    expect(flowCodes(source)).toEqual(["EML246"]);
+    expect(checkSource(source).issues.map((d) => d.code)).toContain("EML243");
   });
 });

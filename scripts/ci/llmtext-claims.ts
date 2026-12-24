@@ -593,6 +593,13 @@ held(
       "§5.2 says no form writes a state",
     ],
     [/STATE_FIELD_SYSTEM_MANAGED/, "§5.2 names the refusal code"],
+    [/Step 1b — walk every document through its states/, "researches how each document moves"],
+    [/\*\*Every state has an answer in the work column\.\*\*/, "asks what is done in every state"],
+    [/\*\*Every state flow is defined\.\*\*/, "§5.2.1 has every flow drawn"],
+    [
+      /\*\*Only an entity with no flow has its workflows attached to it directly\*\*/,
+      "§5.2.1 attaches a workflow directly only where there is no flow",
+    ],
     [/INVALID_TRANSITION/, "§5.2 names the undrawn-move refusal"],
     [/TRANSITION_FORBIDDEN/, "§5.2 names the role refusal"],
     [/RECORD_FINAL/, "§5.2 names the Final lock"],
@@ -605,7 +612,16 @@ held(
     [/or a\s+\*\*move\*\* of the entity's flow/, "§6 grants moves"],
   ] as const)
     held(pattern.test(prose), `llms.txt (all chunks): ${label}`);
-  for (const code of ["EML178", "EML508", "EML509", "EML511", "EML512"])
+  for (const code of [
+    "EML178",
+    "EML246",
+    "EML247",
+    "EML248",
+    "EML508",
+    "EML509",
+    "EML511",
+    "EML512",
+  ])
     held(
       ALL.includes(code) && checkerSource.includes(`"${code}"`),
       `llms.txt (all chunks): cites ${code} and the checker emits it`
@@ -667,6 +683,11 @@ for (const [pattern, label] of [
   [
     /the form shows it read-only in its header and the list grid always shows it/,
     "shows the state read-only in the form header and always in the grid",
+  ],
+  [/Every state flow is defined/, "makes every state flow mandatory"],
+  [
+    /only an entity with no flow has workflows attached directly/,
+    "hangs every workflow on a state, except where there is no flow",
   ],
   [/PREREQUISITE \(ChatGPT only\)/, "gates ChatGPT runs on a prerequisite"],
   [

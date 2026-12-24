@@ -281,6 +281,16 @@ export function formatNextSteps(report: CheckReport): string {
     );
   }
 
+  const flows = report.issues.filter((issue) => STATE_FLOWS.has(issue.code)).length;
+  if (flows > 0) {
+    steps.push(
+      `${flows} of the notes (EML246, EML247) are about state flows, and each must be answered. Every ` +
+        `record with a status has its flow drawn, from how the business really moves it, and every workflow on ` +
+        `such a record names the state it runs in. Only an entity with no flow has a workflow attached directly. ` +
+        `In a model you were given, draw what is missing and ask before moving a workflow it already has.`
+    );
+  }
+
   return ["next steps", ...steps.map((step, index) => `  ${index + 1}. ${wrap(step)}`)].join("\n");
 }
 
@@ -327,6 +337,13 @@ const DICTIONARY_COMPLETENESS = new Set([
  * Application Dictionary, and the closing words must not say they are.
  */
 const REPORTING_COVERAGE = new Set(["EML298", "EML299"]);
+
+/**
+ * A state with no flow, and a workflow on a flow that names no state (§5.2.1). Notes by severity,
+ * because the application is valid without them, and mandatory to answer: the closing words name
+ * them, or "notes are advisory" would be the last thing a reader is told about a rule they must keep.
+ */
+const STATE_FLOWS = new Set(["EML246", "EML247"]);
 
 /** Said wherever a model is not clean yet, because one tidy round reads like the end of the work. */
 const KEEP_GOING =
@@ -403,7 +420,9 @@ export function formatReport(report: CheckReport): string {
           gaps.length > 0 ? gaps.join(" and ") : count(warnings, "warning")
         } above must still be cleared (audit-model.mjs fails while they stand)`
       : report.issues.length > 0
-        ? " — notes are advisory; the generator accepts this model"
+        ? report.issues.some((issue) => STATE_FLOWS.has(issue.code))
+          ? " — the generator accepts this model; the state flow notes above must be answered"
+          : " — notes are advisory; the generator accepts this model"
         : "";
   // Only when a base was given; without one the verdict is what it always was.
   const kept = report.preservation ? ` · ${preservationVerdict(report.preservation)}` : "";

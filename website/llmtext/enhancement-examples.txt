@@ -58,7 +58,7 @@ erDiagram
         string   status
         datetime starts_at
         integer  capacity
-        integer  booked_count
+        integer  booked_count OPTIONAL
         money    price OPTIONAL
     }
     Booking {
@@ -66,10 +66,11 @@ erDiagram
         string   member_id FK
         string   dance_class_id FK
         string   status
+        integer  places
         datetime requested_at
         datetime confirmed_at OPTIONAL
-        datetime checked_in_at OPTIONAL
-        datetime absent_marked_at OPTIONAL
+        datetime attended_at OPTIONAL
+        datetime no_show_at OPTIONAL
         datetime cancelled_at OPTIONAL
         text     cancellation_reason OPTIONAL
     }
@@ -89,8 +90,10 @@ erDiagram
 %% What an administrator could otherwise only set after generation.
 %%field Room.capacity min: 1
 %%field DanceClass.capacity min: 1
-%%field DanceClass.booked_count default: 0
-%%field DanceClass.booked_count updatable: false
+%%field DanceClass.booked_count rollup: sum(Booking.places) where @status@=confirmed
+%%field Booking.places default: 1
+%%field Booking.places min: 1
+%%field Member.joined_on updatable: false
 %%field Member.credits default: 5
 %%field Member.joined_on default: @#Date@
 %%field Booking.cancellation_reason lines: 3
@@ -99,6 +102,7 @@ erDiagram
 %%role reception help: Books members onto classes and checks them in at the desk.
 %%role manager help: Runs the studio: the timetable, the rooms and every booking.
 %%config AUDIT_READS: false
+%% Runs by the clock, for the classes that are scheduled.
 %%trigger cron:0 6 * * * -> remindTodaysClasses on DanceClass
 
 %%entity Instructor help: Somebody who teaches at the studio. Instructors are booked against classes, so one who leaves is deactivated rather than deleted: their past classes stay attributed and the attendance history stays readable.
@@ -116,11 +120,11 @@ erDiagram
 %%entity Member icon: IdCard
 %%field Member.full_name help: The name reception greets them by and the name on the class register.
 %%field Member.email help: Where confirmations and cancellations are sent, and how the member signs in. Unique across members, so one person is one history.
-%%field Member.tier help: trial — pay-as-you-go from a credit balance; standard — a set number of classes a month; unlimited — no cap. The tier is what the admission rule reads before allowing a booking.
+%%field Member.tier help: trial — pay-as-you-go from a credit balance; standard — a set number of classes a month; unlimited — no cap. Reception reads the tier before confirming a booking.
 %%field Member.joined_on help: When the membership began. It is what a length-of-relationship report is built on and what a renewal date is computed from.
-%%field Member.credits help: Classes a trial member has left to spend. The admission rule refuses a trial member with none, which is the only thing standing between a free trial and an unlimited one.
+%%field Member.credits help: Classes a trial member has left to spend. A trial member with none buys a membership before the next booking is confirmed.
 
-%%entity DanceClass help: One session at one time in one room with one instructor. The class is what a member books onto and what the studio is paid for; its booked count is maintained by the booking saga rather than typed, because two people booking at once must not both be told there was a seat.
+%%entity DanceClass help: One session at one time in one room with one instructor. The class is what a member books onto and what the studio is paid for; its booked count is added up from the confirmed bookings rather than typed, because two people booking at once must not both be told there was a seat.
 %%entity DanceClass icon: Music
 %%field DanceClass.instructor_id help: Who is teaching. Changing it is a substitution, and members who booked for a named instructor generally expect to be told.
 %%field DanceClass.room_id help: Where it is held. It caps the class's own capacity and is what a member is looking for when they arrive.
@@ -128,48 +132,45 @@ erDiagram
 %%field DanceClass.status help: scheduled — open for bookings; running — under way; completed — taught, and countable in attendance; cancelled — called off, and every booking on it has to be moved or refunded. Only the moves the lifecycle draws are allowed.
 %%field DanceClass.starts_at help: When the session begins, in the studio's own time zone. It orders the timetable and it is what a reminder is sent against.
 %%field DanceClass.capacity help: The most bookings this session will take, at or below the room's limit. Set lower than the room where the style needs floor space.
-%%field DanceClass.booked_count help: How many places are taken. Maintained by the booking saga, and the figure the admission rule compares against capacity — a count that drifts is how a class comes to be oversold.
+%%field DanceClass.booked_count help: How many places are taken: the places on every confirmed booking, added up. Reception compares it with the capacity before confirming another one.
 %%field DanceClass.price help: What a member pays for this session if they are not drawing on a tier or a credit. Empty where the class is included in the membership.
 
 %%entity Booking help: One member's place on one session, from the moment they ask for it to the moment they turn up or do not. It is what capacity is counted against, so a cancellation frees a place and a no-show does not — which is the distinction the whole waiting list depends on.
 %%entity Booking icon: Ticket
 %%field Booking.member_id help: Who is booked. It is what the class register is built from and who a cancellation notice is sent to.
-%%field Booking.dance_class_id help: The session being booked. Its capacity and booked count are what the admission rule checks before the booking is accepted.
+%%field Booking.dance_class_id help: The session being booked. Its capacity and booked count are what reception compares before confirming.
+%%field Booking.places help: How many people this booking brings, the member included. It is what the class's booked count adds up, and more than four is a private hire rather than a booking.
 %%field Booking.status help: requested — asked for, not yet accepted; confirmed — the place is held; attended — the member came; cancelled — the place is released; no_show — the place was held and wasted, which is what a repeat-offender policy is built on. Set only by the booking workflows, when reception records the time below that each move depends on; nobody changes it by hand.
 %%field Booking.requested_at help: When the member asked, not when reception confirmed. It orders the waiting list, so it is the only fair basis for who gets a freed place.
-%%field Booking.confirmed_at help: When reception accepted the booking. Recording it confirms a requested booking and takes a seat in the class.
-%%field Booking.checked_in_at help: When the member arrived. Recording it on a confirmed booking marks it attended.
-%%field Booking.absent_marked_at help: When reception recorded that the member did not come. Recording it on a confirmed booking marks it a no-show, which keeps the seat counted.
-%%field Booking.cancelled_at help: When the booking was rejected or cancelled. Recording it releases the place, whether the booking was still requested or already confirmed.
+%%field Booking.confirmed_at help: When reception accepted the booking and a seat was taken in the class. Stamped by the application when the move is made.
+%%field Booking.attended_at help: When the member was checked in at the desk. Stamped by the application when the move is made.
+%%field Booking.no_show_at help: When reception recorded that the member did not come. The seat stays counted. Stamped by the application when the move is made.
+%%field Booking.cancelled_at help: When the booking was rejected or cancelled. Stamped by the application when the move is made.
 %%field Booking.cancellation_reason help: Why the place was given up, in the member's words. It is the difference between a member the studio should call and one who simply changed their mind.
 %%section entity: Instructor; name: Instructor; help: Who teaches, how the studio reaches them, and whether they can be timetabled.; rows: full_name, email | phone
 %%section entity: Room; name: Room; help: The studio room and how many dancers it safely holds.; rows: name, capacity
 %%section entity: Member; name: Member; help: Who dances here, how to reach them, and the membership they hold.; rows: full_name, email | tier, joined_on | credits
-%%section entity: DanceClass; name: Class; help: What is taught, by whom, where, and whether it is going ahead.; rows: title, status | instructor_id, room_id
-%%section entity: DanceClass; name: Session; help: When it runs, how many it takes and have booked, and what a drop-in pays.; rows: starts_at, price | capacity, booked_count
-%%section entity: Booking; name: Booking; help: Who booked which class and when they asked. Where the booking stands is shown in the header.; rows: member_id, dance_class_id | requested_at
-%%section entity: Booking; name: Progress; help: The times reception records as the booking moves on — each one is what moves it, and the reason if it was given up.; rows: confirmed_at, checked_in_at | absent_marked_at, cancelled_at | cancellation_reason
+%%section entity: DanceClass; name: Class; help: What is taught, by whom, where, and what a drop-in pays. Whether it is going ahead is shown in the header.; rows: title, price | instructor_id, room_id
+%%section entity: DanceClass; name: Session; help: When it runs, how many it takes and how many are booked.; rows: starts_at | capacity, booked_count
+%%section entity: Booking; name: Booking; help: Who booked which class and when they asked. Where the booking stands is shown in the header.; rows: member_id, dance_class_id | places, requested_at
+%%section entity: Booking; name: Progress; help: When the booking reached each state, stamped as it moves, and the reason if it was given up.; rows: confirmed_at, attended_at | no_show_at, cancelled_at | cancellation_reason
 
 %%meta name: Booking Admission
 %%meta kind: rules
 %%rule bookingAdmission on Booking event: beforeCreate priority: 10
 flowchart TD
-    A([Start: Booking requested]) --> B{class is full?}
-    B -->|Yes| C[Refuse: no seats left]
-    B -->|No| D{member tier == trial?}
-    D -->|Yes| E{member credits > 0?}
-    E -->|No| F[Refuse: trial credits exhausted]
-    E -->|Yes| G[Admit and spend one credit]
-    D -->|No| H[Admit]
+    A([Start: Booking requested]) --> B{places > 4?}
+    B -->|Yes| C[Refuse: this is a private hire]
+    B -->|No| D[Take the request]
     C --> Z([End: Admission decided])
-    F --> Z
-    G --> Z
-    H --> Z
+    D --> Z
 
-    %%action refuseFullClass validation-error when: status == "requested" and booked_count >= capacity message: This class is full — offer the member the waitlist
+    %%action refusePrivateHire validation-error when: places > 4 message: More than four places is a private hire — book the room instead
 
 %%meta name: Booking Lifecycle
 %%meta kind: workflow
+%% Work done on entering each state: none in any of them. The class's booked
+%% count is added up from the confirmed bookings, so nothing has to keep it.
 %%workflow BookingLifecycle entity: Booking kind: state
 stateDiagram-v2
     [*] --> requested
@@ -184,35 +185,44 @@ stateDiagram-v2
 
     %%rbac role:reception|manager on Booking.update
     %%rbac role:manager on Booking.delete
+    %%rbac role:reception|manager on Booking.confirm
+    %%rbac role:reception|manager on Booking.reject
+    %%rbac role:reception|manager on Booking.check_in
+    %%rbac role:reception|manager on Booking.cancel
+    %%rbac role:reception|manager on Booking.mark_absent
+    %%rbac role:manager on Booking.reopen
 
-%%meta name: Booking Progress
-%%meta kind: rules
-%%rule bookingProgress on Booking event: beforeUpdate priority: 10
-flowchart TD
-    A([Booking updated]) --> B{Which time was recorded?}
-    B -->|Confirmed| C[Confirm and take a seat]
-    B -->|Cancelled| D[Release the place]
-    B -->|Checked in| F[Mark it attended]
-    B -->|Absent| G[Mark it a no-show]
-    C --> Z([End])
-    D --> Z
-    F --> Z
-    G --> Z
-
-    %%action confirmBooking trigger-workflow when: status == "requested" and confirmed_at != null and cancelled_at == null workflow: ClassFillTracking message: Booking confirmed — updating the class headcount
-
-%%meta name: Class Fill Tracking
+%%meta name: Class Lifecycle
 %%meta kind: workflow
-%%workflow ClassFillTracking entity: Booking kind: saga trigger: rule
-flowchart TD
-    A([Booking confirmed]) --> B(Count the seat)
-    B --> C[Raise the class headcount]
-    C --> D[Mark the booking confirmed]
-    D --> Z([Headcount updated])
+%% Work done on entering each state: scheduled, running, completed - none;
+%% cancelled - every open booking on the class is cancelled with it.
+%%workflow ClassLifecycle entity: DanceClass kind: state
+stateDiagram-v2
+    [*] --> scheduled
+    scheduled --> running   : start
+    scheduled --> cancelled : call_off
+    running   --> completed : finish
+    completed --> [*]
+    cancelled --> [*]
 
-    %%step B Formula target: seatCount source: booked_count operation: add operand: 1
-    %%step C UpdateEntity entity: DanceClass targetSource: dance_class_id field: booked_count source: seatCount
-    %%step D UpdateEntity field: status value: confirmed
+    %%rbac role:manager on DanceClass.update
+    %%rbac role:manager|instructor on DanceClass.start
+    %%rbac role:manager on DanceClass.call_off
+    %%rbac role:manager|instructor on DanceClass.finish
+    %%rbac role:manager on DanceClass.reopen
+
+%%meta name: Release Bookings
+%%meta kind: workflow
+%%workflow ReleaseBookings entity: DanceClass kind: saga trigger: automatic operation: UPDATE status: cancelled
+flowchart TD
+    A([Class enters cancelled]) --> B(State the reason)
+    B --> C[Write it on every booking]
+    C --> D[Cancel the open bookings]
+    D --> Z([Every place released])
+
+    %%step B Formula target: reason operation: set value: The class was called off
+    %%step C UpdateEntity entity: Booking targetField: dance_class_id field: cancellation_reason source: reason
+    %%step D UpdateEntity entity: Booking targetField: dance_class_id field: status value: cancelled
 ```
 
 ### 9.1 Changing that model — what an enhancement looks like

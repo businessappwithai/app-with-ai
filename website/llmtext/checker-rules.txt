@@ -134,18 +134,20 @@ stateDiagram-v2
     ...
     <last> --> [*]
 
-%%meta name: <Move Name>
+%%rbac role:<roles> on <Entity>.<event>   <- one per move of the flow
+
+%%meta name: <What Is Done In That State>
 %%meta kind: workflow
-%%workflow <MoveSaga> entity: <Entity> kind: saga trigger: rule
+%%workflow <Name> entity: <Entity> kind: saga trigger: automatic operation: UPDATE status: <state>
 flowchart TD
-    A([<fact recorded>]) --> B[<write the state>]
+    A([<the record enters the state>]) --> B[<the work>]
     B --> C([<done>])
-    %%step B UpdateEntity field: status value: <state>
+    %%step B CreateEntity entity: <Other> as: <newId> fields: {"<entity>_id":"id"}
 ```
 
-The state is never written by a person: a `%%rule` action
-(`trigger-workflow when: status == "<from>" and <fact_column> != null workflow:
-<MoveSaga>`) starts the saga that writes it (§5.2).
+One such workflow for each state the state walk gives work to (§5.2.1). The state is
+never typed and never written by that workflow: the button moves the record (§5.2).
+An entity with no flow has its workflows attached directly, with no `status:`.
 
 §9 is that skeleton filled in — a complete, checker-clean document with every
 construct in it. It is the shape of what you deliver; imitate it.
@@ -385,6 +387,7 @@ mechanical faults the checker catches by reading, which a human eye slides past:
 | Every `kind: saga` marked `trigger: rule` is named by some `%%action` | `EML286` |
 | A `%%jdm-graph` cell that checks its column (`status == null`) is written bare, never wrapped in quotes | `EML288` |
 | A `status:` on a hook or saga workflow names a state the entity's machine draws, is started by an update, and has an arrow leading into it | `EML243` `EML244` `EML245` |
+| Every entity with a status has its state flow drawn; every workflow on such an entity names a state; a workflow on an entity with no flow names none | `EML246` `EML247` `EML248` |
 | Every `%%rule` is bound with `on <Entity> event: <hookType>` | `EML506` |
 | Every Update or Delete step on another entity says which row — `targetSource` or `targetField` | `EML265` |
 
@@ -397,7 +400,7 @@ a document the generator will accept.
 | Module | URL | What it gives you |
 |---|---|---|
 | `checker.js` | `https://www.appwithai.org/guide/checker.js` | Every diagnostic `common/language/checker.ts` prints, as `check(source)` |
-| `fixer.js` | `https://www.appwithai.org/guide/fixer.js` | The twenty-one auto-repairs, plus `checkAndFix(source)` — repair and re-check in one call |
+| `fixer.js` | `https://www.appwithai.org/guide/fixer.js` | The twenty-two auto-repairs, plus `checkAndFix(source)` — repair and re-check in one call |
 
 ### 8.1 The API
 
@@ -536,6 +539,8 @@ in the report itself, under the line it names.
 | `EML233` | error | a `%%trigger` handler that is not an identifier |
 | `EML240` | error | a `%%workflow` line that does not parse |
 | `EML241` | error | a workflow kind other than hook, state or saga |
+| `EML246` | info | an entity with a `status`, `state` or `stage` column and no state flow (§5.2.1) — must be answered |
+| `EML247` | info | a workflow on an entity with a state flow that names none of its states (§5.2.1) — must be answered |
 | `EML250` | error | a `%%rule` line that does not parse |
 | `EML252` | error | a rule event that is not a hook type |
 | `EML260` | error | a `%%step` line that does not parse |
@@ -573,7 +578,7 @@ in the report itself, under the line it names.
 | `EML504` | warning | two rules with one name |
 | `EML505` | warning | two workflows with one name |
 
-### 8.3 The twenty-one auto-repairs
+### 8.3 The twenty-two auto-repairs
 
 These, and only these, `checkAndFix` will repair without being told what was
 meant. Everything else needs a decision, which is why it is handed back untouched.
@@ -591,6 +596,7 @@ meant. Everything else needs a decision, which is why it is handed back untouche
 | `EML174` | A `%%section` row of three or more columns | Splits it into rows of two |
 | `EML175` | A column placed in two `%%section` rows | Removes the later placement |
 | `EML178` | A `%%section` row placing the state field | Removes it from the row (a section left empty goes); the state is shown in the form's header |
+| `EML248` | `status:` on a workflow whose entity has no state flow | Removes it; the workflow is attached to the entity directly (§5.2.1) |
 | `EML512` | A rule and the sagas it starts that only move a record its buttons move | Deletes the rule and the sagas; keeps the `_at` columns and rewrites their help |
 | `EML287` | A `%%action when:` written in camelCase | Rewrites it as the snake_case column |
 | `EML288` | A `%%jdm-graph` cell holding its column's check as quoted text (`'status == null'`), so the row never fires | Removes the quotes |
@@ -1015,14 +1021,19 @@ the model matches the business — and for the reasoning behind the ones it can.
    two parents if that really is how people tell them apart (§3.7.3). Clear any
    `EML163` (a column the entity does not have) and `EML164` (the key, or a
    status) on the way.
-14. Every entity with a status has a `kind: state` workflow, with an initial
+14. Every document and every entity with a status has a `kind: state` workflow, drawn
+   from its state walk (§1.1.2.1, step 1b), with every state, every move, an initial
    transition and a terminal state — the record moves by its action buttons,
    along the edges the diagram draws, and no rule or saga moves it behind them
    (`EML512`). The state field sits in no `%%section` row (`EML178`): the
    generated form shows it read-only in its header and the list grid always
    shows it.
 15. Every rule that must *do* something has an `%%action` — not just a flowchart.
-16. Every cross-entity effect is a hook, an action, or a saga step.
+16. Every cross-entity effect is a hook, an action, or a saga step. **On an entity
+   with a flow, every workflow refers to a state** (`status: <state>`, or the first
+   state on `CREATE`); only an entity with no flow has workflows attached to it
+   directly (§5.2.1). No `EML246`, `EML247` or `EML248` is left unanswered. Then read
+   every state's work column against the file: work nobody modelled is not reported.
 17. Every restricted operation has a `%%rbac` directive, and every move that is
    a particular role's — closing a deal, approving a quote, reopening a closed
    record — names that role (`%%rbac role:<roles> on <Entity>.<event>`). A move

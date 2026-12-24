@@ -37,6 +37,7 @@
  *   EML178  The state field placed in a %%section row → remove it (the state is
  *           shown read-only in the form's header); a section left empty goes too
  *   EML288  A %%jdm-graph check saved as quoted text → remove the quotes
+ *   EML248  status: on an entity with no state flow → remove it
  *   EML512  A move rule or saga an action button replaces → remove the section,
  *           and rewrite the stock help on the <state>_at columns it left behind
  *   EML603  obscure: spelled as words or in the wrong case → the mask's code
@@ -184,6 +185,8 @@ function applyFix(lines: string[], issue: Issue): FixResult {
       return fixDoublePlacement(lines, issue, base);
     case "EML178":
       return fixPlacedStateField(lines, issue, base);
+    case "EML248":
+      return fixUnflowedStatus(lines, issue, base);
     case "EML512":
       return fixRetiredMove(lines, issue, base);
     case "EML603":
@@ -225,6 +228,22 @@ function fieldLineAt(lines: string[], issue: Issue, base: FixResult): number {
     return -1;
   }
   return index;
+}
+
+/** EML248: `status: <state>` on a workflow whose entity has no state flow → without it. */
+function fixUnflowedStatus(lines: string[], issue: Issue, base: FixResult): FixResult {
+  const index = issue.line ? issue.line - 1 : -1;
+  const before = lines[index] ?? "";
+  const after = before.replace(/\s+status:\s*\S+/, "");
+  if (!/^\s*%%workflow\b/.test(before) || after === before) {
+    base.description = `${issue.code}: line ${issue.line ?? "?"} is not a %%workflow with a status:.`;
+    return base;
+  }
+  lines[index] = after;
+  base.applied = true;
+  base.description = "Removed status:; the workflow is attached to the entity directly.";
+  base.changes.push({ lineNo: index + 1, before, after, action: "replace" });
+  return base;
 }
 
 /** Delete the one `%%<keyword>` line an issue points at. */
@@ -1227,6 +1246,7 @@ ${c.bold("AUTO-FIXABLE CODES")}
   EML606   %%field … unique: → %%index … unique
   EML661   a secret in %%config → delete the line
   EML662   a setting declared twice → delete the earlier line
+  EML248   status: on a workflow whose entity has no state flow → remove it
   EML512   a move rule or saga a button replaces → remove it
   EML117   No primary key → insert  string id PK  as first attribute
   EML421   State workflow: no [*]→First transition → insert it

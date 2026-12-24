@@ -63,6 +63,7 @@ import {
 import { repairQuotedChecks } from "./quoted-check";
 import { parseSectionDirectives, sectionsByEntity, UNPLACED_SECTION } from "./sections";
 import { findRetiredMoves } from "./move-facts";
+import { hasStatementBreak } from "./statement-break";
 import {
   LIFECYCLE_DRAFT,
   normalizeEvent,
@@ -518,6 +519,7 @@ class CheckEngine {
     this.checkRbac();
     this.checkTriggers();
     this.checkWorkflowDirectives();
+    this.checkStateFlows();
     this.checkStepDirectives();
     this.checkActionDirectives();
     this.checkGraphCells();
@@ -3229,6 +3231,11 @@ class CheckEngine {
           line: lineNo,
           hint: "A report reads. Anything that writes belongs in a rule or a hook, not in a report the platform will run on a schedule.",
         });
+      } else if (hasStatementBreak(report.sql)) {
+        this.error("EML293", `%%report "${report.name}" holds more than one SQL statement.`, {
+          line: lineNo,
+          hint: "Keep the one SELECT. A second statement after a semicolon would run too, so the generator leaves the report out.",
+        });
       }
 
       // EML294: a chart has to say what it plots.
@@ -3780,6 +3787,22 @@ class CheckEngine {
     const states = new Set(edges.flatMap((t) => [t.from, t.to]).filter((state) => state !== "[*]"));
     const known = [...states].map((state) => [stateToken(state), state] as const);
 
+    // EML248: nothing here has a state, so the workflow belongs to the entity itself. With a
+    // state column and no machine the flow is what is missing, and that is EML243's answer.
+    const entity = this.model.entities.find((e) => e.name === entityName);
+    if (machines.length === 0 && entity && !this.stateColumnOf(entity)) {
+      this.error(
+        "EML248",
+        `%%workflow "${name}" is bound to status "${raw}", but ${entityName} has no state flow and no status, state or stage column.`,
+        {
+          line: lineNo,
+          hint: `Remove  status: ${raw} . A workflow on an entity with no state flow is attached to the entity directly.`,
+          context: text,
+        }
+      );
+      return;
+    }
+
     // EML243: the state must be one the entity's status machine draws.
     if (machines.length === 0 || !known.some(([token]) => token === status)) {
       this.error(
@@ -3833,6 +3856,92 @@ class CheckEngine {
           line: lineNo,
           hint: `Only an arrow  <state> --> ${raw}  makes a move; the first state is entered by creating the record.`,
           context: text,
+        }
+      );
+    }
+  }
+
+  // -------------------------------------------------------------------------
+  // EML246, EML247: every state flow is defined, and every workflow hangs on a state
+  // -------------------------------------------------------------------------
+
+  private stateColumnOf(entity: EmlEntity): string | undefined {
+    return ["status", "state", "stage"].find((name) =>
+      entity.attributes.some((attribute) => attribute.name === name)
+    );
+  }
+
+  /**
+   * EML246: an entity keeps a state and draws no flow, so its records have no buttons and
+   * anybody who may edit one types the state. EML247: a workflow on an entity that has a flow
+   * names none of its states.
+   *
+   * Both are notes, and both must be answered (§5.2.1 of the protocol). Not warnings: the
+   * application a model already generates is valid without them, and drawing a flow or moving a
+   * workflow onto a state changes what that application does, which is for its owner to decide.
+   */
+  private checkStateFlows(): void {
+    const flows = new Map(
+      this.model.workflows
+        .filter((wf) => wf.kind === "state" && wf.entity)
+        .map((wf) => [wf.entity as string, wf] as const)
+    );
+
+    for (const entity of this.model.entities) {
+      const column = this.stateColumnOf(entity);
+      if (!column || flows.has(entity.name)) continue;
+      this.info(
+        "EML246",
+        `"${entity.name}" keeps a ${column} and no state flow is defined for it.`,
+        {
+          line: this.src.findLine(new RegExp(`^\\s*${entity.name}\\s*\\{`)),
+          hint:
+            `Work out how a ${entity.name} really passes through its states and what is done in each, then draw it: ` +
+            `%%workflow ${entity.name}Lifecycle entity: ${entity.name} kind: state . ` +
+            `If its records pass through no states, the column is not a state: give it another name.`,
+        }
+      );
+    }
+
+    // A workflow a schedule or a webhook starts is not started by the record's own move.
+    const startedFromOutside = new Set(
+      this.src
+        .findAll(/^\s*%%trigger\b/)
+        .map(({ text }) => text.match(/->\s*(\w+)/)?.[1])
+        .filter((handler) => handler !== undefined)
+    );
+
+    for (const { lineNo, text } of this.src.findAll(/^%%workflow\b/)) {
+      const m = text.trim().match(/^%%workflow\s+(\w+)\s+entity:\s*(\w+)\s+kind:\s*(hook|saga)\b/);
+      if (!m || /\bstatus:/.test(text)) continue;
+      const [name, entityName, kind] = caps(m, 3);
+      const flow = flows.get(entityName);
+      if (!flow || startedFromOutside.has(name)) continue;
+
+      // Creating the record is how it enters the first state, and a delete enters none. A hook
+      // that runs before a write guards it, whatever the state.
+      const loose =
+        kind === "hook"
+          ? this.model.workflows.some(
+              (wf) => wf.name === name && wf.hooks.some((hook) => hook.type === "afterUpdate")
+            )
+          : /\btrigger:\s*rule\b/.test(text) || !/\boperation:\s*(CREATE|DELETE)\b/i.test(text);
+      if (!loose) continue;
+
+      const entered = new Set(
+        flow.transitions.filter((t) => t.from !== "[*]" && t.to !== "[*]").map((t) => t.to)
+      );
+      this.info(
+        "EML247",
+        `%%workflow "${name}" runs on ${entityName}, which has a state flow, and names none of its states.`,
+        {
+          line: lineNo,
+          hint:
+            (kind === "saga"
+              ? "Bind it to the state whose work it does: trigger: automatic operation: UPDATE status: <state> . "
+              : "Bind it to the state whose work it does with  status: <state> , and keep only its update hooks in it. ") +
+            `States a move enters: ${[...entered].join(", ")}. Work of the first state runs on operation: CREATE.`,
+          context: text.trim(),
         }
       );
     }
@@ -5359,6 +5468,7 @@ export const AUTO_FIXABLE_CODES = new Set([
   "EML174", // a %%section row of three or more → split it into rows of two
   "EML175", // a column placed twice → remove the later placement
   "EML178", // the state field placed in a %%section row → remove it from the row
+  "EML248", // status: on an entity with no state flow → remove it
   "EML512", // a move rule or saga a button replaces → remove it (language/move-facts.ts)
 ]);
 
