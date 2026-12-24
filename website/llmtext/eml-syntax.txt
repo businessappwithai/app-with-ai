@@ -742,6 +742,10 @@ The thirteen hook types:
 | `afterQuery` | Post-process query results |
 | `customValidate` | Cross-field validation independent of a single verb |
 
+**A hook names a handler; it does not write one.** The generator writes a stub in the backend
+for each, which does nothing until a developer fills it in. Tell the user which checks wait
+for that. A check a rule can make (§4.2) or a unique `%%index` works at once: prefer it.
+
 `on <Entity>[field: <column>]` names the column the handler guards. Say it where
 one applies — it is how a reader knows what the handler is for.
 
@@ -755,7 +759,8 @@ saving it again runs them again. From there a record with a flow moves only when
 someone presses one of its **action buttons** — a move along an edge the
 diagram draws. With several moves out of a status, the person chooses one.
 Every end state (`x --> [*]`) is **Final**: the record is locked, and **Reopen**
-takes it back to Draft. `final` and `error` are reserved as stored values
+takes it back to Draft. A move the diagram draws out of an end state is offered there too.
+`final` and `error` are reserved as stored values
 (`EML509`); `draft` is the lifecycle's own, and a machine that starts in a
 `draft` state of its own keeps it.
 
@@ -985,8 +990,8 @@ see work nobody modelled: hold the file to the state walks yourself (§1.1.2.1, 
   several states, a section each. An `afterUpdate` hook about one other column says which
   (`on <E>[field: amount]`) and needs no state.
 - **A workflow never writes the state of the record it runs for.** The button does
-  that. A step that does is taken out when the workflow is bound to a state, along with
-  any rule that started it; every other step stays. It may move *another* record, along an edge that record's own flow
+  that. Never write such a step. One already in a user's file that writes the state the record
+  has just entered changes nothing, and stays (`EML701` reports its removal). It may move *another* record, along an edge that record's own flow
   draws; the workflows bound to the state it arrives in then run for that record.
 - **A handler that checks or fills in values as a record is saved is not such a
   workflow.** `before…` hooks and `customValidate` (§5.1) and the refusing rules of

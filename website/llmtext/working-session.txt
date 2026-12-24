@@ -216,17 +216,20 @@ the delivery: from then on that status moves by buttons instead of being typed. 
 things make it an addition and not a loss. **Nobody loses the change**: every move's
 `%%rbac` line names every role that could edit the record in the base (its `.update`
 roles; with no such line its `.read` roles; with neither, every role), or the comparison
-reports `EML703`. **It ends**: where no value of the enum closes the record, add one, since
+reports `EML703`. Where that gives a button to a role that should not have it, keep it and
+tell the user: narrowing it is their decision. **It ends**: where no value of the enum closes the record, add one, since
 a flow with no end state is an error. **The help follows**: a sentence may be added to a
 help text to explain the new value or the buttons, with every word of the base's kept. A
 flow the base already has keeps every state and every move. **A workflow of the base that
 names no state (`EML247`) is bound to the one it is for**: read its chart, its steps and the
 rule that starts it, put `status: <state>` on its `%%workflow` line, turn the rest of that
 rule's condition into `%%guard` lines, and take out only the `%%action` line that started
-it. A rule left with no `%%action` stays, as a drawn decision. A workflow
-always runs for the record whose rule started it, so where that rule is on *another*
-entity, bind the workflow to that entity and to the state its condition names. Its steps stay as they are, except one that writes the
-state of the workflow's own record, which the button does now (§5.2.1). The comparison lists each as `EML704`, a repair; name every
+it. A rule left with no `%%action` stays, as a drawn decision. Where that rule is
+on *another* entity, bind the workflow to the entity whose columns its steps use: its own,
+and the state it is for, when they are about its own record; the rule's, when they are about
+the rule's record. If a person's button now starts what a rule started by itself, say so in
+the delivery. Its steps stay as they are. One that writes the state the record has just
+entered changes nothing and stays too. The comparison lists each as `EML704`, a repair; name every
 one in the delivery with what now starts it. Where the state is not clear, ask. Every
 workflow you add follows §5.2.1.
 
