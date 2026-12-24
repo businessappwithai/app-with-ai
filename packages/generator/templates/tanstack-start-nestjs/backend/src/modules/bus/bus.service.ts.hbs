@@ -637,6 +637,7 @@ export class BusService {
     // So is a computed field's value: it has no column (common/field-compute.ts).
     const served = withoutServedValues(data);
     const writable = this.withoutComputed(metadata, served);
+    this.assertKnownFields(metadata, writable);
     const dataWithDefaults = { ...writable };
 
     // A new record starts in Draft (common/lifecycle.ts); the save pipeline
@@ -788,6 +789,7 @@ export class BusService {
     const updateMetadata = await this.getEntityMetadata(entity);
     this.assertTabAllows(updateMetadata, 'update');
     const writable = this.withoutComputed(updateMetadata, served);
+    this.assertKnownFields(updateMetadata, writable);
     const processedData = await executeBeforeUpdateHooks(entity, writable);
 
     // Validate business rules against the record as it would look after the
@@ -1518,12 +1520,45 @@ export class BusService {
   }
 
   /**
-   * Refuse to filter or sort by a computed column: it has no column in the table,
-   * so the database would answer with an error rather than with rows.
+   * Refuse a create or update body naming a key that is not one of the table's
+   * real columns, before it ever reaches Kysely's `.set()` / `.values()`. A
+   * column the database does not have surfaces there as a raw driver error
+   * (`42703` on Postgres), which the write path never caught — the caller's
+   * mistake came back as a 500 with a stack trace rather than a 400 naming the
+   * bad field. A key the caller is allowed to send but nothing stores (`_label`,
+   * a computed column) is dropped earlier by `withoutServedValues`/
+   * `withoutComputed`, so by the time this runs every remaining key is expected
+   * to be a real column.
+   */
+  private assertKnownFields(metadata: EntityMetadata, data: Record<string, any>): void {
+    const known = new Set(metadata.columns.map((c) => c.column_name));
+    const unknown = Object.keys(data).filter((key) => !known.has(key));
+    if (unknown.length) {
+      throw new BadRequestException({
+        message: say('bus.unknownField', { count: unknown.length, fields: unknown.join(', ') }),
+        details: { code: 'UNKNOWN_FIELD', columns: unknown },
+      });
+    }
+  }
+
+  /**
+   * Refuse to filter or sort by a column the table does not have at all, or by
+   * one that is computed. Both would otherwise reach the database (or, for a
+   * single-string `orderBy`, the ORM's own identifier parser) and come back as
+   * a raw driver error rather than a clean 400 naming the bad field — an
+   * `orderBy` carrying anything but a real column name (including an injection
+   * probe) used to crash with a 500 instead of being refused here.
    */
   async assertQueryable(entity: string, columns: string[]): Promise<void> {
     if (!columns.length) return;
     const metadata = await this.getEntityMetadata(entity);
+    const known = new Set(metadata.columns.map((c) => c.column_name));
+    const unknown = columns.filter((c) => !known.has(c));
+    if (unknown.length) {
+      throw new BadRequestException(
+        say('bus.hasNoSuchColumnFilter', { entity, reason: unknown.join(', ') }),
+      );
+    }
     const computed = metadata.columns.filter((c) => isComputed(c)).map((c) => c.column_name);
     const named = columns.filter((c) => computed.includes(c));
     if (named.length) {

@@ -110,10 +110,13 @@ test.describe("@cli the standalone browser application", () => {
     // 9: the eight the model always had, and opportunityHandoff. A record moves by
     // its action buttons, so no rule moves it.
     expect(out).toMatch(/Rules\s+9/);
-    // 24 CRUD restrictions — one `.read` directive per entity among them, which
-    // is how the CRM says which functional role each of its seventeen entities
-    // belongs to — and 64 moves, each the button of the roles named.
-    expect(out).toMatch(/Access rules\s+88 \(24 CRUD, 64 transition\)/);
+    // 68 CRUD restrictions — the 24 entities with a `.read` directive (which is
+    // how the CRM says which functional role each of its seventeen entities
+    // belongs to), each now also closed for create/update/delete wherever the
+    // model left those undeclared (compileRbac() mirrors a read restriction
+    // onto the write operations it does not override) — and 64 moves, each the
+    // button of the roles named.
+    expect(out).toMatch(/Access rules\s+132 \(68 CRUD, 64 transition\)/);
     expect(out).toMatch(/State machines\s+9/);
   });
 

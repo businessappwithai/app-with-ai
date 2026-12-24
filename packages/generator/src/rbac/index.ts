@@ -31,7 +31,11 @@
  * so operation rules live in `sys_operation_access`.
  */
 
-import { LIFECYCLE_DRAFT, normalizeEvent, REOPEN_EVENT } from "../../../../common/language/state-field";
+import {
+  LIFECYCLE_DRAFT,
+  normalizeEvent,
+  REOPEN_EVENT,
+} from "../../../../common/language/state-field";
 
 /** The CRUD operations an `%%rbac` directive may restrict. */
 export const RBAC_OPERATIONS = ["create", "read", "update", "delete"] as const;
@@ -69,7 +73,8 @@ const OPERATION_ALIASES: Record<string, RbacOperation | "*"> = {
  * event (`close_won`), an edge the diagram did not label (`negotiation->closed_won`),
  * or `reopen`.
  */
-const DIRECTIVE = /^%%rbac\s+(\S+)\s+on\s+([A-Za-z_]\w*)\.([A-Za-z_*][\w-]*(?:->[A-Za-z_]\w*)?)\s*$/;
+const DIRECTIVE =
+  /^%%rbac\s+(\S+)\s+on\s+([A-Za-z_]\w*)\.([A-Za-z_*][\w-]*(?:->[A-Za-z_]\w*)?)\s*$/;
 
 /** One state change a transition rule covers: `from` → `to` on the status column. */
 export interface RbacTransitionEdge {
@@ -209,7 +214,8 @@ export function compileRbac(
           .find((state) => state.toLowerCase() === LIFECYCLE_DRAFT) ?? LIFECYCLE_DRAFT;
       for (const edge of machine.transitions) {
         if (arrow) {
-          if (edge.from === arrow[1] && edge.to === arrow[2]) found.push({ from: edge.from, to: edge.to });
+          if (edge.from === arrow[1] && edge.to === arrow[2])
+            found.push({ from: edge.from, to: edge.to });
         } else if (edge.trigger && normalizeEvent(edge.trigger) === normalizeEvent(target)) {
           // Events are written as they read in a diagram (`close won`,
           // `counter-signed`); a directive spells the same thing in one token.
@@ -286,6 +292,39 @@ export function compileRbac(
       for (const role of roles) existing.roles.add(role);
     } else {
       transitions.set(key, { entity, transition, edges, roles: new Set(roles) });
+    }
+  }
+
+  /**
+   * Close the write side of a read restriction.
+   *
+   * `%%rbac role:x on Entity.read` says who may *see* the entity; "open unless
+   * closed" otherwise leaves `create`/`update`/`delete` on that same entity
+   * unrestricted to every signed-in user, because the model named no roles for
+   * those operations at all. That is not a restriction with a gap in it — from
+   * the caller's side it is no restriction: anyone the read rule refuses can
+   * still write a record onto the entity they cannot read back, including one
+   * naming an elevated role or a forged amount on a payroll or ledger table. An
+   * author who restricted *reading* medical records or payroll almost never
+   * means "except writing them", and a model that never says otherwise should
+   * not be read that way.
+   *
+   * So a `read` restriction is mirrored onto every other CRUD operation the
+   * model left silent for that entity, with the same role set: the author who
+   * does want a different (wider or narrower) write audience says so with its
+   * own `%%rbac … .create` / `.update` / `.delete` line, which always wins —
+   * this only fills a gap, never overrides a directive the model actually
+   * wrote. An entity with no `read` restriction at all is unaffected: it keeps
+   * the behaviour it always had, open on every operation, which is what makes
+   * `%%rbac` additive for a model that declares none of it.
+   */
+  for (const rule of [...operations.values()]) {
+    if (rule.operation !== "read") continue;
+    for (const operation of ["create", "update", "delete"] as const) {
+      const key = `${rule.entity}:${operation}`;
+      if (!operations.has(key)) {
+        operations.set(key, { entity: rule.entity, operation, roles: new Set(rule.roles) });
+      }
     }
   }
 
