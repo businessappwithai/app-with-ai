@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowLeft, Edit, Eye, Globe, Lock, Plus, RefreshCw, Save, Share2 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import type { Layout } from "react-grid-layout";
 import { toast } from "sonner";
 import { ActiveFiltersBar } from "@/components/dashboard/ActiveFiltersBar";
@@ -16,14 +16,24 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { OfflineIndicator } from "@/components/wasm/OfflineIndicator";
+import { gridLayout, savedLayout } from "@/lib/dashboard/grid-layout";
 import { isFeatureEnabled } from "@/lib/feature-flags";
 import type { DashboardLayout, DashboardWidget } from "@/types/database";
 import type { ActiveFilter as ActiveFilterType } from "@/types/filters";
-import { getLogger } from "@/lib/logging/logger";
 
 interface WidgetWithData extends DashboardWidget {
   title?: string;
 }
+
+// What Refresh reads again: the dashboard, its widgets, and what each of them draws.
+const DASHBOARD_QUERIES = new Set([
+  "dashboard",
+  "dashboard-widgets",
+  "chart",
+  "chart-data-for-widget",
+  "report-def",
+  "report-data-for-widget",
+]);
 
 function DashboardViewerContent({ dashboardId }: { dashboardId: string }) {
   const queryClient = useQueryClient();
@@ -36,7 +46,7 @@ function DashboardViewerContent({ dashboardId }: { dashboardId: string }) {
   const [selectedWidget, setSelectedWidget] = useState<
     (DashboardWidget & { dashboard_id: string }) | null
   >(null);
-  const [layout, setLayout] = useState<Layout[]>([]);
+  const [moved, setMoved] = useState<Layout[] | null>(null);
   const [hasChanges, setHasChanges] = useState(false);
 
   // Fetch dashboard
@@ -90,38 +100,9 @@ function DashboardViewerContent({ dashboardId }: { dashboardId: string }) {
     },
   });
 
-  // Initialize layout from dashboard or widgets
-  useEffect(() => {
-    if (dashboard?.layout_config) {
-      try {
-        const layoutConfig = JSON.parse(dashboard.layout_config);
-        if (layoutConfig.layouts?.lg) {
-          setLayout(layoutConfig.layouts.lg);
-        }
-      } catch (error) {
-        getLogger("client").event("client.ui.failed", { what: "Error parsing layout config", err: error });
-      }
-    } else if (widgets.length > 0) {
-      // Build layout from widgets' position_config
-      const builtLayout = widgets.map((widget) => {
-        try {
-          const position = JSON.parse(widget.position_config);
-          return {
-            i: widget.id,
-            x: position.x || 0,
-            y: position.y || 0,
-            w: position.w || 4,
-            h: position.h || 4,
-            minW: position.minW || 2,
-            minH: position.minH || 2,
-          };
-        } catch {
-          return { i: widget.id, x: 0, y: 0, w: 4, h: 4, minW: 2, minH: 2 };
-        }
-      });
-      setLayout(builtLayout);
-    }
-  }, [dashboard, widgets]);
+  // Derived while rendering, so the grid never draws a widget it has no size for.
+  const saved = useMemo(() => savedLayout(dashboard?.layout_config), [dashboard?.layout_config]);
+  const layout = useMemo(() => gridLayout(widgets, saved, moved), [widgets, saved, moved]);
 
   // Fetch data for each widget - use parallel queries for better performance
   const widgetsWithData = useMemo(() => {
@@ -139,8 +120,9 @@ function DashboardViewerContent({ dashboardId }: { dashboardId: string }) {
     });
   }, [widgets]);
 
+  // Only a drag or a resize: the grid also reports a layout when it first draws.
   const handleLayoutChange = useCallback((newLayout: Layout[]) => {
-    setLayout(newLayout);
+    setMoved(newLayout);
     setHasChanges(true);
   }, []);
 
@@ -307,7 +289,9 @@ function DashboardViewerContent({ dashboardId }: { dashboardId: string }) {
             variant="outline"
             size="sm"
             onClick={() =>
-              queryClient.invalidateQueries({ queryKey: ["dashboard", "dashboard-widgets"] })
+              queryClient.invalidateQueries({
+                predicate: ({ queryKey }) => DASHBOARD_QUERIES.has(String(queryKey[0])),
+              })
             }
           >
             <RefreshCw className="h-4 w-4 mr-2" />

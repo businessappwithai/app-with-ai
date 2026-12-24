@@ -37,7 +37,7 @@ import * as echarts from "echarts/core";
 import { CanvasRenderer } from "echarts/renderers";
 import ReactEChartsCore from "echarts-for-react/lib/core";
 import { useTheme } from "next-themes";
-import { useMemo } from "react";
+import { type ComponentProps, useEffect, useMemo, useState } from "react";
 import type { EChartsConfig } from "@/types/charts";
 import { buildChart } from "./ChartTypeFactory";
 import { getBaseEChartsOption, getEChartsThemeColors } from "./ThemeAdapter";
@@ -71,6 +71,10 @@ echarts.use([
   CanvasRenderer,
 ]);
 
+type EChartsInstance = Parameters<
+  NonNullable<ComponentProps<typeof ReactEChartsCore>["onChartReady"]>
+>[0];
+
 interface EChartsRendererProps {
   /** Chart configuration */
   config: EChartsConfig;
@@ -99,6 +103,24 @@ export function EChartsRenderer({
 }: EChartsRendererProps) {
   const { resolvedTheme } = useTheme();
   const isDark = resolvedTheme === "dark";
+
+  // The chart is kept to its box here. echarts-for-react ignores the first size it is told about,
+  // so a dashboard card that settled after its chart was drawn left the chart spilling out of it.
+  const [chart, setChart] = useState<EChartsInstance | null>(null);
+  useEffect(() => {
+    if (!chart) return;
+    const element = chart.getDom();
+    const fit = () => {
+      if (chart.isDisposed()) return;
+      if (chart.getWidth() === element.clientWidth && chart.getHeight() === element.clientHeight) {
+        return;
+      }
+      chart.resize({ width: "auto", height: "auto" });
+    };
+    const observer = new ResizeObserver(fit);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [chart]);
 
   const option = useMemo(() => {
     if (!Array.isArray(data) || data.length === 0) return {};
@@ -177,6 +199,8 @@ export function EChartsRenderer({
       onEvents={events}
       notMerge
       lazyUpdate
+      autoResize={false}
+      onChartReady={setChart}
     />
   );
 }

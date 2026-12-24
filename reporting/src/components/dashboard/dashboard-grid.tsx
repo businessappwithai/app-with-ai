@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useState } from "react";
 import GridLayout, { type Layout, WidthProvider } from "react-grid-layout";
 import "react-grid-layout/css/styles.css";
 import "react-resizable/css/styles.css";
@@ -44,13 +44,6 @@ export function DashboardGrid({
   const [isDragging, setIsDragging] = useState(false);
   const [hoveredWidget, setHoveredWidget] = useState<string | null>(null);
 
-  const handleLayoutChange = useCallback(
-    (newLayout: Layout[]) => {
-      onLayoutChange?.(newLayout);
-    },
-    [onLayoutChange]
-  );
-
   return (
     <ResponsiveGridLayout
       className="layout"
@@ -61,11 +54,16 @@ export function DashboardGrid({
       margin={[16, 16]}
       isDraggable={isEditing}
       isResizable
-      onLayoutChange={handleLayoutChange}
       onDragStart={() => setIsDragging(true)}
-      onDragStop={() => setIsDragging(false)}
+      onDragStop={(newLayout) => {
+        setIsDragging(false);
+        onLayoutChange?.(newLayout);
+      }}
       onResizeStart={() => setIsDragging(true)}
-      onResizeStop={() => setIsDragging(false)}
+      onResizeStop={(newLayout) => {
+        setIsDragging(false);
+        onLayoutChange?.(newLayout);
+      }}
       draggableHandle=".drag-handle"
       resizeHandles={isEditing ? ["s", "e", "se", "sw", "n", "ne", "nw", "w"] : ["se"]}
       useCSSTransforms
