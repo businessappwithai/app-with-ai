@@ -214,6 +214,8 @@
   border-radius: var(--radius-sm);
   padding: 0.1em 0.35em;
   color: var(--gray-800);
+  /* A file path in a sentence has nowhere to break, and one widened the page on a phone. */
+  overflow-wrap: anywhere;
 }
 
 .guide-content hr {

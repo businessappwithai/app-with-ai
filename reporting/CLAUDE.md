@@ -925,7 +925,8 @@ a request body inside a `catch`). The original four:
 |---|---|
 | `src/lib/reporting/__tests__/record-link.test.ts` | template validation and URL building |
 | `src/lib/sql/__tests__/validator.test.ts` | the SQL validator |
-| `src/lib/sql/__tests__/antlr-validator.test.ts` | the antlr4ng validator |
+| `src/lib/sql/__tests__/antlr-validator.test.ts` | the keyword and injection checks, and that every published model's reports pass them and can be read for table access |
+| `src/lib/sql/__tests__/sql-text.test.ts` | reading a statement without its text values (`sql-text.ts`), which fails closed where a quote's end is uncertain |
 | `src/lib/validation/__tests__/translation-validator.test.ts` | translation validation |
 
 Two things to know before you trust them:

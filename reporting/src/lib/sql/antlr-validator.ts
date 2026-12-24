@@ -1,4 +1,6 @@
 import pkg from "node-sql-parser";
+import { maskLiterals, parseWithLabels, quoteReservedLabels } from "./sql-text";
+import { hasStatementBreak } from "./validator";
 
 const { Parser } = pkg;
 
@@ -146,13 +148,20 @@ const FORBIDDEN_KEYWORDS = new Set([
   "UPSERT",
 ]);
 
-// SQL injection patterns to detect
+// A tautology after a closing quote, looked for in the statement as written: it is made of quotes.
+const TAUTOLOGY = /'\s*OR\s+'?\d+'?\s*=\s*'?\d+/i;
+
+/*
+ * Looked for outside quoted text (see `maskLiterals`).
+ *
+ * UNION is not here. "A quote, then UNION, then SELECT" also describes a report that names a row
+ * 'Open' and unions it with another, and 365 of the published models' reports are written that way.
+ * What stops a UNION reaching a table it should not is the access check, which reads the tables
+ * on both sides of it.
+ */
 const INJECTION_PATTERNS = [
-  /('\s*;|;.*?--)/i, // Comment escape
-  /('\s*OR\s+'?\d+'?\s*=\s*'?\d+)/i, // OR 1=1
-  /(-{2}.*?$)/m, // Comment injection
-  /(\/\*.*?\*\/)/i, // Multiline comment
-  /('.*?UNION.*?SELECT)/i, // UNION injection
+  /--/, // Comment injection
+  /\/\*/, // Multiline comment
   /xp_cmdshell/i, // MSSQL command exec
 ];
 
@@ -172,9 +181,13 @@ export function validateSQLWithAllowlist(
     tables: [] as string[],
   };
 
+  // What the statement says, without what its text values and column labels say: a report on grants
+  // names a column `AS grant`.
+  const code = maskLiterals(quoteReservedLabels(sql));
+
   // 1. Check for forbidden keywords (hard block)
   const forbiddenMatches = Array.from(FORBIDDEN_KEYWORDS).filter((keyword) =>
-    new RegExp(`\\b${keyword}\\b`, "i").test(sql)
+    new RegExp(`\\b${keyword}\\b`, "i").test(code)
   );
 
   for (const keyword of forbiddenMatches) {
@@ -185,14 +198,14 @@ export function validateSQLWithAllowlist(
   }
 
   // 2. Check for injection patterns
-  for (const pattern of INJECTION_PATTERNS) {
-    if (pattern.test(sql)) {
-      errors.push({
-        message: "Potential SQL injection pattern detected",
-        severity: "critical",
-      });
-      break;
-    }
+  if (TAUTOLOGY.test(sql) || INJECTION_PATTERNS.some((pattern) => pattern.test(code))) {
+    errors.push({
+      message: "Potential SQL injection pattern detected",
+      severity: "critical",
+    });
+  }
+  if (hasStatementBreak(sql)) {
+    errors.push({ message: "Only one statement can be run at a time.", severity: "critical" });
   }
 
   // 3. Extract and validate keywords
@@ -200,9 +213,9 @@ export function validateSQLWithAllowlist(
   const foundKeywords = new Set<string>();
 
   for (
-    let keywordMatch = keywordRegex.exec(sql);
+    let keywordMatch = keywordRegex.exec(code);
     keywordMatch !== null;
-    keywordMatch = keywordRegex.exec(sql)
+    keywordMatch = keywordRegex.exec(code)
   ) {
     const keyword = keywordMatch[1].toUpperCase();
 
@@ -230,10 +243,10 @@ export function validateSQLWithAllowlist(
   }
 
   // 4. Check for subqueries
-  analysis.hasSubquery = /\(\s*SELECT/i.test(sql);
+  analysis.hasSubquery = /\(\s*SELECT/i.test(code);
 
   // 5. Check for CTEs
-  analysis.hasCTE = /\bWITH\b/i.test(sql);
+  analysis.hasCTE = /\bWITH\b/i.test(code);
 
   // 6. Extract table names (basic regex, not perfect)
   const tableRegex = /FROM\s+([a-zA-Z_][a-zA-Z0-9_.]*)|JOIN\s+([a-zA-Z_][a-zA-Z0-9_.]*)/gi;
@@ -249,8 +262,8 @@ export function validateSQLWithAllowlist(
   }
 
   // 7. Validate parentheses matching
-  const parenCount = (sql.match(/\(/g) || []).length;
-  const parenCloseCount = (sql.match(/\)/g) || []).length;
+  const parenCount = (code.match(/\(/g) || []).length;
+  const parenCloseCount = (code.match(/\)/g) || []).length;
   if (parenCount !== parenCloseCount) {
     errors.push({
       message: "Mismatched parentheses",
@@ -448,8 +461,10 @@ export function extractTablesStrict(sql: string, dialect: string = "pg"): TableE
   try {
     const parser = new Parser();
     const database = PARSER_DIALECTS[dialect] ?? "postgresql";
-    ast = parser.astify(sql, { database });
-    tableList = parser.tableList(sql, { database }) as string[];
+    ({ ast, tableList } = parseWithLabels(sql, (text) => ({
+      ast: parser.astify(text, { database }) as unknown,
+      tableList: parser.tableList(text, { database }) as string[],
+    })));
   } catch (error) {
     return {
       ok: false,

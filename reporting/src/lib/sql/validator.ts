@@ -1,5 +1,7 @@
 import { format as formatSQL } from "sql-formatter";
 import pkg from "node-sql-parser";
+import { maskLiterals, parseWithLabels } from "./sql-text";
+
 const { Parser } = pkg;
 
 export interface SQLValidationResult {
@@ -47,7 +49,10 @@ export function validateSQL(sql: string, dialect: string = "pg"): SQLValidationR
 
   try {
     // Parse the SQL to check syntax
-    ast = parser.astify(sql, { database: parserDialect }) as unknown;
+    ast = parseWithLabels(
+      sql,
+      (text) => parser.astify(text, { database: parserDialect }) as unknown
+    );
 
     // The parser is syntactic. It accepts an empty query (as zero statements) and
     // `SELECT * WHERE ...`, both of which the database rejects; report them here, where the
@@ -280,33 +285,15 @@ export function extractColumns(sql: string, dialect: string = "pg"): string[] {
  * array, which puts node-postgres on the simple query protocol — where multiple
  * statements per round trip are permitted.
  *
- * Semicolons *inside* string literals are ordinary characters, so the scan
- * tracks quoting rather than searching for the byte, and a single trailing
- * semicolon is allowed because it is how most people end a statement.
- *
- * Ported from `packages/generator/src/reports/index.ts` in
- * `app-with-ai-tanstack`, which already refused this correctly. Two
- * implementations of "is this one read-only statement" is how the two products
- * come to disagree about the same query, so this is a copy of that function and
- * the two should change together.
+ * Semicolons *inside* string literals are ordinary characters, and a single
+ * trailing semicolon is allowed because it is how most people end a statement.
+ * Everything about where a literal ends is `maskLiterals`. Tracking quotes alone
+ * was not enough: a quote inside a comment (`-- '`), an `E'\\''` string and a
+ * dollar-quoted one each made the scan take the code after them for text, so
+ * a DROP on the line after `SELECT 1 -- '` passed as one read-only statement.
  */
 export function hasStatementBreak(sql: string): boolean {
-  const body = sql.replace(/;\s*$/, "");
-  let quote: "'" | '"' | null = null;
-  for (let i = 0; i < body.length; i++) {
-    const ch = body[i];
-    if (quote) {
-      // Doubling is how both SQL quote styles escape themselves.
-      if (ch === quote) {
-        if (body[i + 1] === quote) i += 1;
-        else quote = null;
-      }
-      continue;
-    }
-    if (ch === "'" || ch === '"') quote = ch;
-    else if (ch === ";") return true;
-  }
-  return false;
+  return maskLiterals(sql.replace(/;\s*$/, "")).includes(";");
 }
 
 /**

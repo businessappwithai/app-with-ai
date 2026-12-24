@@ -10,6 +10,8 @@ import { generateObject } from "ai";
 import { z } from "zod";
 import type { SchemaMetadata } from "@/lib/validation/translation-validator";
 import { getLogger } from "@/lib/logging/logger";
+import { maskLiterals } from "@/lib/sql/sql-text";
+import { hasStatementBreak } from "@/lib/sql/validator";
 
 const TranslationResult = z.object({
   sql: z
@@ -35,7 +37,9 @@ export async function translateNLToSQL(
   schema: SchemaMetadata
 ): Promise<{ sql: string; explanation: string; warnings?: string[] } | null> {
   if (!process.env.OPENAI_API_KEY) {
-    getLogger("nlquery").event("nlquery.translate.degraded", { what: "OPENAI_API_KEY not set, cannot translate" });
+    getLogger("nlquery").event("nlquery.translate.degraded", {
+      what: "OPENAI_API_KEY not set, cannot translate",
+    });
     return null;
   }
 
@@ -75,7 +79,10 @@ If the question cannot be answered with the available schema, explain why.`,
       warnings: result.object.warnings,
     };
   } catch (error) {
-    getLogger("nlquery").event("nlquery.translate.failed", { what: "OpenAI translation failed", err: error });
+    getLogger("nlquery").event("nlquery.translate.failed", {
+      what: "OpenAI translation failed",
+      err: error,
+    });
     return null;
   }
 }
@@ -110,11 +117,9 @@ export function isSafeSelectQuery(sql: string): boolean {
 
   // Must not contain forbidden keywords
   const forbidden = ["INSERT", "UPDATE", "DELETE", "DROP", "ALTER", "CREATE", "TRUNCATE", "PRAGMA"];
-  for (const keyword of forbidden) {
-    if (trimmed.includes(keyword)) {
-      return false;
-    }
-  }
+  // Whole words, outside text values: `updated_at` is a column, not an UPDATE.
+  const code = maskLiterals(sql);
+  if (forbidden.some((keyword) => new RegExp(`\\b${keyword}\\b`, "i").test(code))) return false;
 
-  return true;
+  return !hasStatementBreak(sql);
 }

@@ -615,6 +615,17 @@ console.log("\n8. The model assistant");
     ? ok(`all ${blocks} EML blocks in the guide are clean models or lines of the CRM model`)
     : fail("every EML block in the guide is a clean model or lines of the CRM model", wrong.join("; ") || `${blocks} found`);
 
+  /* A page wider than a phone scrolls sideways as a whole. Two things did that here: a long
+     path in a sentence, and a <pre> outside the box that scrolls for it. */
+  /\.guide-content code \{[^}]*overflow-wrap: anywhere/.test(readFileSync(p("assets", "css", "guide.css"), "utf8"))
+    ? ok("a long path in a guide sentence can wrap")
+    : fail("a long path in a guide sentence can wrap", "guide.css: .guide-content code has no overflow-wrap");
+  const bare = readdirSync(p("html")).filter((f) => f.endsWith(".html"))
+    .filter((f) => /<pre><code/.test(readFileSync(p("html", f), "utf8").replace(/<(?:div class="code"|details class="preview")[^>]*>[\s\S]*?<\/pre>/g, "")));
+  bare.length === 0
+    ? ok("every code block in the guide scrolls inside its own box")
+    : fail("every code block in the guide scrolls inside its own box", bare.join(", "));
+
   /* The nav is at its seven-item ceiling; an eighth overflows the header at
      every desktop width. The assistant is linked from the footer and from
      #enhance instead. */

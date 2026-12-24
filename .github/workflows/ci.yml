@@ -116,6 +116,16 @@ jobs:
       - name: Unit tests
         run: bun run test
 
+      # reporting/ carries a workflow of its own, which GitHub never reads from a
+      # subdirectory. These tests hold its SQL checks to every published model's
+      # reports, and to the statements they must refuse.
+      - name: The reporting platform's unit tests
+        working-directory: reporting
+        run: |
+          bun install --frozen-lockfile
+          bun run typecheck
+          bun run test
+
       # The browser stack ships its runtime twice: as editable files under
       # templates/wasm, and as the inlined module the generator (and the hosted
       # page) actually reads. A stale copy generates applications from

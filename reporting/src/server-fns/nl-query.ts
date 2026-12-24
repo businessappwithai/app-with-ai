@@ -31,6 +31,7 @@ import { isSafeSelectQuery } from "@/lib/nlquery/openai-translator";
 import { getSchemaMetadata } from "@/lib/nlquery/schema-metadata";
 import { generateModelEmbedding } from "@/lib/mastra/rag-store";
 import { validateQueryAccess } from "@/lib/permissions/query-access-validator";
+import { decideQueryRun } from "@/lib/permissions/runnable-query";
 import { logAudit } from "@/lib/security/audit";
 import { validateSQLWithAllowlist } from "@/lib/sql/antlr-validator";
 import {
@@ -524,6 +525,21 @@ export const executeNLQueryWithOverride = createServerFn({
 
     if (!dataSource) {
       return { success: false, error: "Data source not found" };
+    }
+
+    // The statement comes from the browser, so it is held to what every other run is held to: one
+    // read-only statement, over tables this person may read. Approving a doubtful translation is
+    // a judgement about its meaning, not a permission.
+    const decision = await decideQueryRun(session.user, approvedSQL, dataSourceId);
+    if (!decision.ok) {
+      await logAudit({
+        userId: session.user.id,
+        action: "view",
+        resourceType: "query",
+        resourceId: dataSourceId,
+        details: { sql: approvedSQL?.substring(0, 500), refused: decision.message },
+      });
+      return { success: false, error: decision.message };
     }
 
     try {
