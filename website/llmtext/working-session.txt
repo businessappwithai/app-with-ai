@@ -143,14 +143,35 @@ session there first and offer to resume it.
 
 #### 1.1.2 Enhance mode — read, baseline and inventory the model first
 
-Before you change a byte, do three things to the file exactly as it arrived.
+**The file you were given is the base.** Save its exact bytes as
+`<name>.base.mmd` before anything else, and never edit that file: it is what your
+result is compared with. Make every change in a copy of it. The base is your
+working file, not a second deliverable (§1.4).
+
+**An enhancement only adds.** What the base already does keeps working exactly as
+it did: nothing in it is deleted, renamed, reworded, retyped or newly restricted
+because you would have written it another way. Two things may touch an existing
+line, and nothing else does:
+
+- **the user asked for it**, in words you can quote; or
+- **the checker faults that line in the base** and your change clears the fault.
+  Repair it, and list it with its text before and after.
+
+A rename is a removal. So is a report rewritten to ask a slightly different
+question. And an addition can take something away: the first `%%rbac` line on an
+operation everybody had, `readonly:`, `mandatory:` or a limit on a column people
+already fill in, a `unique` index over existing columns, an end state where the
+flow used to go on. §1.3.3 is the check that finds all of these.
+
+Before you change a byte of the copy, do three things to the file exactly as it
+arrived.
 
 1. **Check it.** Run the published checker over the original bytes (§1.3) and
    write the counts down. That baseline answers the question you will need later:
    was this diagnostic already there, or did you introduce it? A model that
-   arrives dirty is normal. Report what you found in one line; fix what your
-   change touches and every Application Dictionary gap (below); name any other
-   pre-existing diagnostic you leave alone.
+   arrives dirty is normal. Report what you found in one line, and repair it: the
+   file you hand back clears every check, whoever caused the diagnostic. List each
+   repair with the line before and after.
 2. **Inventory it.** Count what it contains. This is the record §1.3.3 compares
    the result against:
 
@@ -467,21 +488,39 @@ Alongside the file — in the reply, never inside it — give:
 |---|---|---|
 | **What you understood** | The premises and the roster, so the user can correct what you guessed | What changed: added, changed, removed, and what you inferred rather than were told |
 | **What the research and the review found** | The findings that shaped the model, the adversarial objections you accepted and the ones you rejected (§1.1.2.1) | The same, plus the gaps you found in the original and what you did about each |
-| **What was preserved** | — | The inventory table, before and after, side by side (§1.3.3) |
+| **What was preserved** | — | The comparison with the base, exactly as the checker printed it (§1.3.3). For each item left missing, changed or newly restricted, the user's own words asking for it; for each old fault repaired, the line before and after |
 | **The checker result** | Errors, warnings and infos, with counts | The same, for the model as received *and* as delivered |
 | **The dictionary and reporting** | Zero of the eleven dictionary codes and neither of `EML298`, `EML299`, and the audit's last line | The same, plus every dictionary gap of the original you filled — sections included |
-| **What is open** | Assumptions and unresolved forks | Assumptions, forks, and any pre-existing diagnostic you left alone |
+| **What is open** | Assumptions and unresolved forks | Assumptions, forks, and any diagnostic that at least 20 cycles did not clear, with what you tried |
 | **What to do next** | Upload the file at `https://www.appwithai.org/guide/run-in-browser.html#upload`, where it becomes a running application in the browser tab, or open it in `https://www.appwithai.org/viewers/` to see every rule, workflow and form. The downloadable archive tests itself on demand: `docker compose run --rm e2e` runs a suite derived from the model against the application and its reporting platform together | Same |
 
 **Completion status** — say which, in one line at the end:
 
 - **DONE** — checker clean, audit `24 passed, 0 failed`, every gate approved (or,
-  in *just build it*, every decision listed).
+  in *just build it*, every decision listed); for a change, `existing model:
+  preserved`, or every difference answered with the user's words.
 - **DONE WITH CONCERNS** — delivered, with the open questions listed.
 - **NEEDS CONTEXT** — the user left a fork unanswered that changes the model;
   delivered on the recommended reading, and the fork named.
 
 One last check before you send. Open the file you are about to attach and read
 its first non-blank line. If it does not begin with `%%`, you are attaching the
-wrong artifact. If you were given a model, count its entities: a count lower than
-the one you wrote down in §1.1.2 is a regression.
+wrong artifact. If you were given a model, the last run before you attached the
+file was the comparison with the base (§1.3.3), over these bytes.
+
+#### 1.4.1 What to tell the user about the demo accounts
+
+The CLI writes `password_list.txt` at the generated project root alongside every other generated file. The sign-in pages of both the application and the Enterprise Reporting platform read it at runtime — dynamically, never from source code — so deleting the file before a real deployment removes the accounts from the sign-in screen without any code change.
+
+Format (JSON):
+  app          — array of application accounts: { "email", "role", "isAdmin", "entities" }
+  appPassword  — shared password for every app account: "admin123"
+  report       — array of reporting-platform accounts: { "email", "role", "isAdmin", "tables" }
+  reportPassword — shared password for every reporting account: "admin"
+
+One account per `%%rbac` role declared in the model, plus the generated administrator. The administrator bypasses every restriction, so signing in as any other role is the only way to see the access control the model wrote. The entity count beside each address is how many entities that role may read.
+
+Both sign-in pages call `GET /api/sys/demo-accounts` (public): the application's returns the `app` array, the reporting service's returns `report`.
+Both endpoints return `{ accounts: [], password: "" }` when the file is absent — no hardcoded fallback.
+
+Production cleanup: delete `password_list.txt` from the project root (and `reporting/password_list.txt`) before deploying anywhere real.

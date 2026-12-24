@@ -31,6 +31,12 @@
   `curl -sO https://www.appwithai.org/guide/check-model.mjs` then
   `node check-model.mjs my-business.mmd`. Exit `0` means the generator accepts
   it; exit `1` means it does not, and the report says why.
+- **To check that an enhancement kept what it was given** (§1.3.3), when the user
+  gave you a model: `node check-model.mjs my-business.mmd --baseline
+  my-business.base.mmd`, in every cycle.
+- **Every rule of the language is mandatory**, for a new model and for a changed
+  one, and for the whole file rather than the lines you touched. The delivered file
+  clears every check: zero errors, zero warnings, and an answer to every note.
 - **To check whether it is *finished*** (§8.5, §10) — a different question, and
   the one a clean report does not answer:
   `curl -sO https://www.appwithai.org/guide/audit-model.mjs` then
@@ -226,15 +232,17 @@ is `report.source`, not the draft you started from.
 **`EML004` means you fed it something that is not a model** — specification
 prose, an empty file, a path instead of its contents. Go back to §1.2.
 
-**Iterate until clean — up to 10 cycles, early exit after 3 consecutive clean passes.**
+**Iterate until clean — at least 20 cycles before giving up, early exit after 3 consecutive clean passes.**
 
 The loop:
 
-1. Run the checker (and the fixer on auto-fixable codes), then run the checker again on the repaired bytes. That is one cycle.
-2. If this cycle returned zero errors **and** zero warnings, increment a consecutive-clean counter.
+1. Run the checker (and the fixer on auto-fixable codes), then run the checker again on the repaired bytes — for a change, with `--baseline` (§1.3.3). That is one cycle.
+2. If this cycle returned zero errors **and** zero warnings — and, for a change, no unanswered difference from the base — increment a consecutive-clean counter.
 3. **If the counter reaches 3, stop — the model is stable.** Three clean passes in a row mean no repair is uncovering a hidden problem. Proceed directly to §1.3.2.
 4. Otherwise, fix every remaining diagnostic (you for the non-auto-fixable codes), reset the counter to zero, and go back to step 1.
-5. **After 10 cycles total, stop regardless.** If diagnostics persist, deliver the best version, say plainly which remain and what you tried.
+5. **Do not give up before at least 20 cycles.** A model that is not clean after five or ten is not finished, it is five or ten cycles in. Only when 20 or more cycles have run and diagnostics persist may you deliver the best version, and then you say plainly which remain, how many cycles ran and what you tried in them.
+
+`checkAndFix` goes round this loop by itself for the codes it can repair, up to 20 times, and stops when nothing more can be repaired: the same bytes give the same report however often they are checked. The cycles that count after that are the ones with an edit of yours in them. If two cycles in a row report the same diagnostic, the last edit did not reach its cause: read the line it names and try something different, not the same thing again.
 
 A repair can uncover a problem the original error was masking, so a single clean pass immediately after an edit describes a document that no longer exists. Read each diagnostic's `code`, `line`, the text of that line, and its `hint`; fix the cause in the model, not the symptom in the text. In *walk me through it*, run this loop after **every** edit to the file, not only at the end — no gate closes over a document with errors.
 
@@ -258,7 +266,41 @@ delivered as finished (§8.5).
 
 #### 1.3.3 Enhance mode — prove nothing was lost
 
-Put the §1.1.2 inventory beside the same counts taken from the enhanced file.
+Compare the enhanced file with the base (§1.1.2), in **every** cycle:
+
+```sh
+node check-model.mjs my-business.mmd --baseline my-business.base.mmd
+```
+
+It reads both files as facts — every column with its type, every enum value, every
+role on every operation, every clause of every rule, step and report — and prints
+the inventory before and after, then each difference with the base's own line.
+Order, indentation and comments are not differences, and a new member of a list is
+an addition. The last line says `existing model: preserved`, or says how many items
+are missing, changed or newly restricted.
+
+| Code | Severity | What it found | What you do |
+|---|---|---|---|
+| `EML700` | warning | the base is empty, or has nothing in common with this model | You gave the wrong file, or rebuilt the model instead of changing it. Start again from a copy of the base |
+| `EML701` | warning | something the base has is missing | Put it back — or quote the user asking for it to go |
+| `EML702` | warning | something the base has says something else now | Put the base's text back and add beside it — or quote the user asking for the change |
+| `EML703` | warning | an addition restricts something that already worked | Remove it — or quote the user asking for the restriction |
+| `EML704` | info | a change that repairs a fault the checker reported on the base | Keep it, and list it with its text before and after |
+
+They are not counted with the errors and warnings, and they do not change the exit
+code, because a removal the user asked for is not a fault of the model. That makes
+answering them your job: **no `EML701`, `EML702` or `EML703` is ever left
+unexplained**, and "it was cleaner this way" is not an explanation.
+
+`--restore --write` puts back everything missing or changed, in the base's own
+words, and keeps what you added; `--restore "column Customer.fax" --write` puts back
+one item, named as the report names it. Where the user asked for one removal among
+several losses, restore the others by name. The comparison reads structure, not
+judgement: it does not report that a form's columns changed order, so read those
+yourself.
+
+**If nothing can run** (§1.3.5), do it by hand: put the §1.1.2 inventory beside the
+same counts taken from the enhanced file.
 Every number must have gone **up, or stayed the same** — unless the user asked
 for it to go down:
 
@@ -379,8 +421,13 @@ import { fix, checkAndFix, applyFixes }
 }
 ```
 
-`checkAndFix(source)` repairs what it can, re-checks the repaired bytes, and
-returns:
+`check(source, { baseline })`, given the text the user uploaded, adds
+`preservation`: `{ preserved, counts: { missing, changed, restricted, repaired,
+added }, issues, before, after }` (§1.3.3). It is apart from `counts`, and
+`formatReport` prints it.
+
+`checkAndFix(source)` repairs what it can, re-checks the repaired bytes, goes round
+again while that helps (at most 20 times), and returns:
 
 ```
 {
@@ -390,9 +437,14 @@ returns:
   counts,
   fixes: [ … ], // what was applied, in order
   remaining: [ … ],   // what is still wrong — none of it auto-repairable
+  cycles,       // checks made before nothing more could be repaired
   languageVersion
 }
 ```
+
+`checkAndFix(source, { baseline })` compares after its own repairs and adds
+`preservation`; `restore: true`, or a list of items by name, puts back what the
+baseline has and the model lost, and adds `restored`. It is off unless you ask.
 
 Both modules also attach themselves to `globalThis` as `EMLChecker` and
 `EMLFixer`, so a page that imported them without bindings can still call them.
@@ -400,7 +452,8 @@ Both modules also attach themselves to `globalThis` as `EMLChecker` and
 ### 8.2 Severities and code bands
 
 **error** — the generator would produce something wrong. Do not deliver.
-**warning** — legal, but almost certainly not what was meant. Clear it or explain it.
+**warning** — legal, but almost certainly not what was meant. Clear it: a delivered
+model has none (§1.3.1).
 **info** — worth knowing. It does not stop generation, and a report carrying
 nothing worse than infos is a report on a model that passed.
 
@@ -418,6 +471,7 @@ same shape as an error, and the run it belongs to may well have passed.
 | `EML4xx` | Workflow sections |
 | `EML5xx` | Cross-section consistency — the halves of the document disagreeing |
 | `EML6xx` | The rest of the Application Dictionary and the application's settings: field properties (`EML600`–`EML607`), `%%tab` (`EML620`–`EML625`), enum labels and `%%role` (`EML640`–`EML643`), `%%config` (`EML660`–`EML662`), and the compiled `%%trigger` (`EML680`–`EML682`) |
+| `EML7xx` | What an enhancement kept of the file it was made from (`EML700`–`EML704`, only with a baseline: §1.3.3) |
 
 Three `EML0xx` codes account for most first attempts, and one of them is not
 really about the model at all:
@@ -600,9 +654,9 @@ row for a shell that resolves no host (`check-model-lite.mjs`) and bring that on
 | A browser, a canvas, an HTML preview | `<script type="module">` with the same URL import — or paste the document into `https://www.appwithai.org/guide/11-check-a-model.html`, which runs these same modules in the tab — **Check** for the checker and **Audit** for the audit. Either is a real run and its counts are reportable |
 | A browse or fetch tool **beside** a shell with no network | The split most assistants have, and a bridge rather than a blocker. Read `https://www.appwithai.org/guide/checker.js` and `https://www.appwithai.org/guide/fixer.js` with the layer that can reach them, write both into the shell's working directory — a heredoc will do, and a file too large for one write goes in pieces — then run the first row with `--base .`. The shell needs no network, only a file write |
 | **ChatGPT**, or any chat whose code sandbox has no network at all | ChatGPT's sandbox refuses every outbound connection — DNS, `8.8.8.8`, `1.1.1.1`, every host — by design. **Never run `curl`, `wget` or `fetch` from inside the sandbox: they will all fail, and retrying proves nothing.** Instead, the two halves of the job are: TinyFish reads (outside the sandbox), Python writes (inside it). Use TinyFish to fetch `https://www.appwithai.org/guide/source/check-model-standalone.mjs.html`, then decode the base64 and write the file in a Python cell (§8.4.1 has the exact code). Then `!node check-model-standalone.mjs <file>.mmd` and `!node check-model-standalone.mjs <file>.mmd --audit`. Node is already in the sandbox. Report the checker's verdict line (`OK —` or `FAILED —`; after a repair it is not the last line), the audit's last line and both exit codes. A real run, counts reportable |
-| A shell with Node that **resolves no host**, and a text-only way in (a connector, a paste box, a file reader) | **Carry one small file.** `https://www.appwithai.org/guide/check-model-lite.mjs` is about 70KB and holds the published `checker.js` compressed inside it: `node check-model-lite.mjs <business-name>.mmd` runs the real `check()` on your file's bytes and prints the checker's own report, exit `0`/`1`/`2`. One pass, no repairs, so a clean result is a real official-checker pass and its counts are reportable. For the fixer and §8.5's score use `https://www.appwithai.org/guide/check-model-standalone.mjs` (about 150KB). Read either from `https://www.appwithai.org` only, write it into the shell's working directory in pieces if one write is too large, and run it. Nothing else is needed: no clone, no Bun, no second host |
+| A shell with Node that **resolves no host**, and a text-only way in (a connector, a paste box, a file reader) | **Carry one small file.** `https://www.appwithai.org/guide/check-model-lite.mjs` is about 160KB and holds the published `checker.js` compressed inside it: `node check-model-lite.mjs <business-name>.mmd` runs the real `check()` on your file's bytes and prints the checker's own report, exit `0`/`1`/`2`. One pass, no repairs, so a clean result is a real official-checker pass and its counts are reportable. For the fixer and §8.5's score use `https://www.appwithai.org/guide/check-model-standalone.mjs` (about 330KB). Both take `--baseline` (§1.3.3). Read either from `https://www.appwithai.org` only, write it into the shell's working directory in pieces if one write is too large, and run it. Nothing else is needed: no clone, no Bun, no second host |
 | A fetch layer that reads **pages** but refuses `application/javascript` | Commoner than it sounds, and it reports the module as inaccessible while the same host serves it pages without complaint — which reads as the site being broken. The modules are published inside pages for exactly this: `https://www.appwithai.org/guide/source/` links one page per file, each carrying that file base64-encoded with its SHA-256. Read the page, strip whitespace, `base64 -d`, check the hash, then the row above. Base64 is used rather than escaped source because it survives a reflow or a Markdown conversion — and because a corrupted copy then fails the hash instead of quietly becoming a checker that is not this one |
-| A shell that runs Node but **reaches no host at all**, and a text-only way in | **One file.** `https://www.appwithai.org/guide/check-model-standalone.mjs` is about 140KB and carries `checker.js`, `fixer.js` and **both** runners compressed inside it. Get that one file there by any means — paste it, print it from a layer that can read it, copy it off another machine — then `node check-model-standalone.mjs <business-name>.mmd`, and `node check-model-standalone.mjs <business-name>.mmd --audit` for §8.5's checklist score. It inflates them into a temp directory and runs the published runners against them: same three passes, same diagnostics, same `0`/`1`/`2`. **A real run, counts reportable.** The published files are smaller apart than this is together, so prefer them whenever anything can fetch |
+| A shell that runs Node but **reaches no host at all**, and a text-only way in | **One file.** `https://www.appwithai.org/guide/check-model-standalone.mjs` is about 330KB and carries `checker.js`, `fixer.js` and **both** runners compressed inside it. Get that one file there by any means — paste it, print it from a layer that can read it, copy it off another machine — then `node check-model-standalone.mjs <business-name>.mmd`, and `node check-model-standalone.mjs <business-name>.mmd --audit` for §8.5's checklist score. It inflates them into a temp directory and runs the published runners against them: same three passes, same diagnostics, same `0`/`1`/`2`. **A real run, counts reportable.** The published files are smaller apart than this is together, so prefer them whenever anything can fetch |
 | A shell, but **no egress** — a sandbox, a proxy, an air-gapped runner | The modules are two dependency-free files, and both `check-model.mjs` and `audit-model.mjs` prefer a local copy of them to the network. Put `checker.js` and `fixer.js` in the directory you are working in, or beside the script, or name their directory with `--base <dir>` — a relative directory such as `--base ./` is fine — and run them exactly as above. **This is a real run**: same engines, same report, same exit codes, counts reportable |
 | No JavaScript runtime at all | Ask the user to paste the model into `https://www.appwithai.org/guide/11-check-a-model.html` and press **Check** and **Audit**, and report what they read back. Only if that is also impossible, walk §10 by hand and label the delivery **not validated**: checked against the checklist, not against the checker, no counts |
 
@@ -793,7 +847,9 @@ were downloaded together, otherwise from `https://www.appwithai.org/guide/` — 
 `checkAndFix` and then two `check` passes over the repaired bytes, prints the
 report, and exits `0` when the model is clean, `1` when the generator would
 refuse it, `2` when it could not run at all. `--write` saves the repaired
-document back over the input; `--base <url>` points it at a different host. It
+document back over the input; `--baseline <original.mmd>` compares the model with
+the file it was made from, and `--restore` puts back what it lost (§1.3.3). A base
+that cannot be read, or that is the model itself, exits `2`; `--base <url>` points it at a different host. It
 is a runner, not a second checker: every diagnostic it prints comes from the
 published modules.
 
@@ -850,7 +906,8 @@ twenty-four checks — and its last line is the score:
 ```
 
 Exit `0` when every check passed, `1` when one or more failed, `2` when it could
-not run. `--quiet` prints the score line alone; `--base <dir-or-url>` is the same
+not run. `--quiet` prints the score line alone; `--baseline <original.mmd>` prints
+the comparison of §1.3.3 above the score, as notes that do not change it; `--base <dir-or-url>` is the same
 flag `check-model.mjs` has, and the offline rows of §8.4 apply unchanged.
 
 What it holds a model to, and what a clean checker run would not have told you:
@@ -911,7 +968,9 @@ the model matches the business — and for the reasoning behind the ones it can.
 
 5. Every entity from the agreed roster (§1.1.5) is in the document — and, for a
    change, every entity, column, section, help line, `%%rbac` line and `%%report`
-   of the model you were given, unless the user asked for it to go (§1.3.3).
+   of the model you were given, unless the user asked for it to go. The comparison
+   with the base says `existing model: preserved`, or every `EML701`, `EML702` and
+   `EML703` it lists is answered with the user's own words (§1.3.3).
 6. Every entity has a primary key you chose, declares each column once
    (`EML112`), and declares none of the seven the generator adds — `id` aside,
    `version`, the audit pair and the soft-delete pair are already there
@@ -990,11 +1049,13 @@ the model matches the business — and for the reasoning behind the ones it can.
 21. `check(source)` returns `ok: true`, run three times over the file's exact
     bytes, the last two over unchanged bytes — `node check-model.mjs <file>.mmd`
     is those three passes and exits `0` — and you reached that state by looping
-    check → fix → check until the report was empty, for at least 10 cycles or
-    until it came back clean, whichever was first (§1.3) — or you have said
+    check → fix → check until 3 consecutive cycles came back clean, and did not give
+    up before at least 20 (§1.3) — or you have said
     plainly that the checker could not be run and walked this list by hand
     instead (§1.3).
-22. Warnings are cleared, or each remaining one is explained to the user.
+22. Warnings are cleared, every one, and every note is answered. Only after at
+    least 20 cycles may one be left, and then it is named to the user with what was
+    tried (§1.3.1).
 23. **`node audit-model.mjs <file>.mmd` exits `0`** — every mechanical item
     above, scored rather than remembered (§8.5). A clean checker run does not
     imply this one: a model with no `%%rbac`, no state machine and no help text

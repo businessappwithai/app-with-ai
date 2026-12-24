@@ -214,3 +214,37 @@ flowchart TD
     %%step C UpdateEntity entity: DanceClass targetSource: dance_class_id field: booked_count source: seatCount
     %%step D UpdateEntity field: status value: confirmed
 ```
+
+### 9.1 Changing that model — what an enhancement looks like
+
+The user attaches the file above and writes: *"We need to record why a member
+cancelled."* The bytes they sent are saved as `acme-dance-studio.base.mmd`, and
+every edit is made in `acme-dance-studio.mmd`. The whole change is lines that were
+not there before:
+
+```text
+%%field Booking.cancel_reason help: What the member gave as the reason, in their own words, so the studio can see patterns.
+        string cancel_reason OPTIONAL
+```
+
+and one name added to the `rows:` of the section the reason belongs in. Then,
+in every cycle:
+
+```sh
+node check-model.mjs acme-dance-studio.mmd --baseline acme-dance-studio.base.mmd
+```
+
+The last line of a finished change reads `OK`, zero errors, zero warnings, and
+`existing model: preserved`. This is what it prints instead when the change was
+written by retyping the file, and a line went missing on the way:
+
+```text
+warning [EML701] The rbac instructor on Booking.read is in the base and missing here.
+  base:16 │ %%rbac role:reception|manager|instructor on Booking.read
+  └ fix: Put it back as the base has it, unless the user asked for it to go.
+```
+
+The user did not ask for it to go, so it goes back: `--restore --write`, and the
+loop starts again from zero. Had they written *"instructors should not see
+bookings any more"*, the line would stay as it is and the reply would quote that
+sentence beside the warning.

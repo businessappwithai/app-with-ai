@@ -14,7 +14,7 @@
  * review-model.ts` makes the same loop for the generator; this is that loop for
  * a browser, over the same two functions.
  *
- * It repairs five codes and no more. Everything else needs a person or a model
+ * It repairs the codes in `AUTO_FIXABLE` and no more. Everything else needs a person or a model
  * to decide what was meant, which is why `checkAndFix` reports what it could not
  * touch rather than guessing.
  */
@@ -26,8 +26,10 @@ import {
   type CheckResult,
   checkSource,
 } from "../checker";
+import { compareWithBase, MAX_FIX_CYCLES, repairUntilSettled, restoreBase } from "../enhance";
 import { applyFixes, type FixResult } from "../fixer";
 import { type LanguageDefinition, setLanguageDefinition } from "../index";
+import type { PreservationReport, RestoreRequest } from "../preservation";
 
 setLanguageDefinition(languageDefinition as unknown as LanguageDefinition);
 
@@ -69,7 +71,25 @@ export interface FixReport {
   fixes: FixResult[];
   /** What is still wrong, worst first — nothing here can be auto-repaired. */
   remaining: CheckedIssue[];
+  /** Checks made before nothing more could be repaired, up to `MAX_FIX_CYCLES`. */
+  cycles: number;
   languageVersion: string;
+  /** What `source` kept of `baseline`, compared after every repair. Only when one was given. */
+  preservation?: PreservationReport;
+  /** What `restore` put back from the baseline. Only when it was asked to. */
+  restored?: string[];
+}
+
+/** What else `checkAndFix` is told. */
+export interface FixOptions {
+  /** The model as the user uploaded it, when this one is an enhancement of it. */
+  baseline?: string;
+  /**
+   * Put back what the baseline has and this model lost or changed: `true` for all of
+   * it, or the items to put back, named as the comparison names them. Off unless
+   * asked for, because a removal the user wanted looks exactly like a loss.
+   */
+  restore?: RestoreRequest;
 }
 
 const SEVERITY_ORDER = { error: 0, warning: 1, info: 2 } as const;
@@ -111,38 +131,51 @@ export function fix(
 }
 
 /**
- * Check, repair what is repairable, and check the repaired document again.
+ * Check, repair what is repairable, and check again, for as long as that helps.
  *
  * The one call worth making if you do not want to think about the order. What
  * comes back is a document and the truth about that same document — not the
- * findings from before the repair.
+ * findings from before the repair. One repair can uncover the next, so it goes
+ * round until nothing more can be repaired, at most `MAX_FIX_CYCLES` times. What
+ * is in `remaining` then needs an edit by hand, and another call after it.
  */
-export function checkAndFix(source: string): FixReport {
-  const first = checkSource(source);
-  const { source: repairedSource, fixes } = fix(source, first.issues);
-  const applied = fixes.some((result) => result.applied);
-
-  const finalSource = applied ? repairedSource : source;
-  const final = applied ? checkSource(finalSource) : first;
+export function checkAndFix(source: string, options: FixOptions = {}): FixReport {
+  const { baseline, restore } = options;
+  let settled = repairUntilSettled(source);
+  const fixes = [...settled.fixes];
+  let cycles = settled.cycles;
+  let restored: string[] | undefined;
+  if (baseline !== undefined && restore) {
+    const result = restoreBase(baseline, settled.source, restore);
+    restored = result.restored;
+    settled = repairUntilSettled(result.source);
+    fixes.push(...settled.fixes);
+    cycles += settled.cycles;
+  }
+  const final = checkSource(settled.source);
 
   return {
-    source: finalSource,
-    repaired: applied,
+    source: settled.source,
+    repaired: settled.source !== source,
     ok: final.errors === 0,
     counts: { errors: final.errors, warnings: final.warnings, infos: final.infos },
     fixes,
-    remaining: mark(final, finalSource),
+    remaining: mark(final, settled.source),
+    cycles,
     languageVersion: LANGUAGE_VERSION,
+    ...(baseline === undefined ? {} : { preservation: compareWithBase(baseline, settled.source) }),
+    ...(restored ? { restored } : {}),
   };
 }
 
-export { applyFixes };
+export { applyFixes, MAX_FIX_CYCLES };
 
 // As in checker.entry.ts — reachable without a bound import.
 (globalThis as Record<string, unknown>).EMLFixer = {
   fix,
   checkAndFix,
   applyFixes,
+  MAX_FIX_CYCLES,
   AUTO_FIXABLE,
   LANGUAGE_VERSION,
 };

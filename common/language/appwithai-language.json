@@ -542,7 +542,7 @@
         "EML177": "help: on every %%section that says what the section is for \u2014 it is the sentence under the heading",
         "EML179": "an icon: lucide has \u2014 a name it does not have draws a placeholder"
       },
-      "required": "A delivered model carries none of these eleven. They are warnings by severity and gaps by consequence: audit-model.mjs fails a model carrying any of them, and formatReport's verdict names them apart from the advisory warnings (DICTIONARY_COMPLETENESS in language/browser/checker.entry.ts).",
+      "required": "A delivered model carries none of these eleven. They are warnings by severity and gaps by consequence: audit-model.mjs fails a model carrying any of them, and formatReport's verdict names them apart from the other warnings, which a delivered model does not have either (DICTIONARY_COMPLETENESS in language/browser/checker.entry.ts).",
       "planFirst": "Decide every value before writing the document \u2014 per entity its help, category and parent; per column its type, modifiers, FK target, enum binding and help; per cross-entity step the row it aims at (targetSource or targetField, else EML265). A value improvised while typing the ERD is the one that comes out as a restatement.",
       "reviewUntilClean": "A clean checker run starts the review rather than ending it: re-read the file against the plan, confirm none of the eleven codes and a clean audit, read every help line as the person on the generated screen would, and after any fix re-run the checker and the audit from zero. The review ends when a full pass finds nothing to change, not when a cycle count runs out."
     },
@@ -1842,6 +1842,25 @@
       "workflowFlow": "packages/web/src/lib/eml/workflow-flow.ts"
     }
   },
+  "enhancement": {
+    "description": "Changing a model somebody already has. The file they gave is the base, and the result is compared with it by the checker and the fixer (language/preservation.ts), not by eye.",
+    "rules": [
+      "The uploaded file MUST be the base: its exact bytes are kept untouched, and every change is made in a copy of them.",
+      "An enhancement MUST only add. Nothing the base has may be deleted, renamed, changed or newly restricted unless the user asked for that change.",
+      "One exception: a line the checker faults in the base may change where the change clears that fault, and it is listed with its text before and after (EML704).",
+      "The result MUST be compared with the base in every check cycle. Every EML701, EML702 and EML703 is put back or answered with the user's own words.",
+      "Every rule of the language is mandatory for the whole file, whether the model is new or changed: a delivered model has zero errors and zero warnings, and an answer to every note.",
+      "Checking and fixing MUST go on until the model is clean, and for at least 20 cycles before giving up on one that is not."
+    ],
+    "minimumCyclesBeforeGivingUp": 20,
+    "comparison": "Both documents are read as facts: a column with its type and modifiers, one value of an enum, one role on one operation, one clause of one rule, step, report or dashboard, one arrow or transition. Order, indentation, plain comments and %%meta version are not facts, and lists are compared by member, so a new member is an addition. A %% keyword the comparison does not know is compared as a whole line.",
+    "severity": "The differences are warnings kept apart from the document's own counts, and they do not change the exit code unless --strict is given: a removal the user asked for is not a fault of the model.",
+    "tools": {
+      "checker": "check(source, { baseline }) returns preservation; language/checker.ts --baseline <file>",
+      "fixer": "checkAndFix(source, { baseline, restore }) compares after its own repairs and, only when asked, puts back what the base has and the model lost; language/fixer.ts --baseline <file> --restore [\"<item>\"]",
+      "runners": "check-model.mjs and audit-model.mjs take --baseline <original.mmd>; check-model.mjs also takes --restore"
+    }
+  },
   "conformance": {
     "levels": {
       "core": "erDiagram entities, attributes with PK/FK/UK/OPTIONAL/NULL/UNIQUE, and all 8 relationship cardinalities. Plus the directives the same parse pass reads: %%index (real DDL indexes), %%enum and %%field enum: (bound enums), and %%category (dashboard grouping). Fully compiled.",
@@ -1884,7 +1903,8 @@
       "EML300-EML399": "Business-rule flowcharts.",
       "EML400-EML449": "Workflow sections: hook, state and saga.",
       "EML500-EML599": "Cross-section consistency.",
-      "EML600-EML699": "The rest of the Application Dictionary and the application's own settings: field properties (EML600-EML607), %%tab (EML620-EML639), enum labels and %%role (EML640-EML659), %%config (EML660-EML679), and the compiled %%trigger (EML680-EML699)."
+      "EML600-EML699": "The rest of the Application Dictionary and the application's own settings: field properties (EML600-EML607), %%tab (EML620-EML639), enum labels and %%role (EML640-EML659), %%config (EML660-EML679), and the compiled %%trigger (EML680-EML699).",
+      "EML700-EML799": "What an enhancement kept of the model it was made from. Reported only when a base is given, and never counted with the document's own diagnostics."
     },
     "codes": {
       "EML002": "warning - %%meta kind: other than erd, rules or workflow.",
@@ -1983,7 +2003,12 @@
       "EML503": "info - an entity with no relationships.",
       "EML504": "warning - two rules with one name.",
       "EML505": "warning - two workflows with one name.",
-      "EML506": "info - a rule bound to no entity."
+      "EML506": "info - a rule bound to no entity.",
+      "EML700": "warning - the base is empty or has nothing in common with this model.",
+      "EML701": "warning - something the base has is missing.",
+      "EML702": "warning - something the base has says something else now.",
+      "EML703": "warning - an addition restricts something that already worked.",
+      "EML704": "info - a change that repairs a fault the checker reported on the base."
     },
     "autoFixable": {
       "EML001": "Missing %%meta name - inserts one derived from the first entity.",

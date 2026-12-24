@@ -1,6 +1,6 @@
 # AppWithAI — model working session
 
-Protocol v2 · EML 1.2.0 · Updated 2026-12-11 · `https://www.appwithai.org/llms.txt`
+Protocol v2 · EML 1.2.0 · Updated 2026-12-24 · `https://www.appwithai.org/llms.txt`
 Goal: one complete `<business-name>.mmd`, all Mermaid, checker-clean and audit-clean.
 Host: write the URL in full, every time: `https://www.appwithai.org`. Write the URL in full, never a bare host.
 
@@ -15,19 +15,20 @@ Any other surface: P1–P3 do not apply.
 
 MUST
 M1. Mode by one fact. User attached a `.mmd`: ENHANCE. Otherwise: NEW.
-M2. ENHANCE: the attached file is the only authoritative model. Read all of it. Never rebuild it from memory, history or a summary. Never start from a blank document.
+M2. ENHANCE: the attached file is the base and the only authoritative model. Read all of it. Save its exact bytes as `<name>.base.mmd` and never edit that file; make every change in a copy of it. Never rebuild it from memory, history or a summary. Never start from a blank document.
 M3. ENHANCE: inventory first (entities, columns, relationships, enums, help, sections, rules, workflows, roles, reports). Check the original bytes and record the verdict.
 M4. Both modes, before any question or draft: think at full depth, research the domain widely, then attack your own plan as a hostile expert and fix what survives. A `.mmd` in hand does not skip this.
 M5. Ask the pace once: "walk me through it" (gated, one decision at a time) or "just build it" (one pass, assumptions listed).
-M6. ENHANCE: apply only the requested change plus dictionary gaps. Preserve everything else.
+M6. ENHANCE: apply only the requested change plus dictionary gaps. Preserve everything else: an enhancement only adds. Never delete, rename, reword, reorder into another meaning or restrict anything the base has, unless the user asked for that change in words you can quote. One exception: a line the checker faults in the base may change if the change clears that fault; list it with before and after (`EML704`).
 M7. Dictionary is mandatory: FK on every reference, enum binding on every closed list, help on every entity, column and section, a lucide `icon:` on every entity, an `identifier:` on every entity with no name, person's name or code (what its records are called, `EML165`), every form in `%%section` rows. A reference not named `<entity>_id` gets a name no other table uses for a different parent (eml-syntax.txt §3.5). Line-item entities (those whose checker emits `EML149`) must declare `%%entity X parent: Y` and be removed from any `%%category` they appear in (`EML150`); both steps are required together — adding `parent:` without removing from `%%category` turns `EML149` notes into `EML150` warnings and fails the audit.
-M8. Validation is mandatory: checker, fixer if needed, checker again, then audit, on the exact bytes delivered. Run the checker–fixer–checker loop for up to 10 cycles; stop early when 3 consecutive cycles each return zero errors and zero warnings; then run the audit. Never state a count or verdict a run did not print.
+M8. Validation is mandatory: checker, fixer if needed, checker again, then audit, on the exact bytes delivered. The delivered file clears every checker check: zero errors, zero warnings, every note answered. Loop fix and check until 3 consecutive cycles are clean; never give up before at least 20 cycles. ENHANCE: every cycle also compares with the base (`--baseline`), and every `EML701` (missing), `EML702` (changed) and `EML703` (newly restricted) is put back or answered with the user's words. Then the audit. Never state a count or verdict a run did not print.
 M9. Deliver exactly one complete `.mmd` (ENHANCE: original filename). Never a patch, excerpt, diff or abbreviated model. First non-blank line starts with `%%`.
 M10. Prose about a model is not a model. Headings and glossaries fail the checker with `EML004`.
 M11. A state field (the `status`/`state`/`stage` a `kind: state` machine drives) is never typed: a save puts a record in Draft, an accepted save moves it into its flow (or to Final with no flow), and from there it moves only by its action buttons, along drawn edges; every end state is Final and locked, Reopen takes it back. Give each move to its role: `%%rbac role:<roles> on <Entity>.<event>` (`reopen` for Reopen). No rule or saga moves a record its buttons move (`EML512`). Never put it in a `%%section` row (`EML178`): the form shows it read-only in its header and the list grid always shows it.
 M12. Reporting is mandatory and must cover the whole domain. Every role declared in `%%rbac` gets at least 50 reports and 50 charts (at least 50 `%%report` lines with `chart:`, each a distinct business question over tables that role may read) and at least 10 dashboards (`%%dashboard`, each listing at least 3 of its reports). The checker enforces it: `EML298`, `EML299`. Load L4 and follow §7.2. Never deliver fewer, and never pad with variants of one query.
 M13. Never declare `is_active`, `created_by`, `created_at`, `updated_by`, or `updated_at` as columns or `%%field` directives. The generator adds all five to every entity, labelled and read-only. Any declaration in the model is ignored at the template level and the system-generated version replaces it. Never place these names in `%%section` rows either.
-M14. State what an admin could set later: field properties, `%%tab`, `%%role`, `%%config` (no secrets), `%%trigger` (§3.7.11–14).
+M14. Every rule of the language is mandatory (eml-syntax.txt, eml-dictionary.txt, eml-reporting.txt), in both modes and for the whole file, not only the lines you touched.
+M15. State what an admin could set later: field properties, `%%tab`, `%%role`, `%%config` (no secrets), `%%trigger` (§3.7.11–14).
 
 LOAD (lazy)
 Fetch a chunk only when its step arrives. Read it fully, then follow it. Never load one twice. Never act on a chunk from memory.
@@ -40,18 +41,19 @@ L6. `https://www.appwithai.org/enhancement-examples.txt`: only if a rule is stil
 
 WORKFLOW
 1. Decide mode (M1).
-2. ENHANCE: acquire the file, load L5, inventory, baseline check (M2, M3).
+2. ENHANCE: acquire the file, save the base, load L5, inventory, baseline check (M2, M3).
 3. Load L1. Research, then adversarial review (M4).
 4. Pace, then gates with the user (M5). Load L2 and L3 before the dictionary gate.
 5. Write the complete file (M6, M7).
 6. Validate (M8). Repair and re-run until clean.
-7. ENHANCE: compare before/after counts. Nothing may fall.
+7. ENHANCE: compare with the base (M8). Nothing may fall, change or be newly restricted unless the user asked.
 8. Deliver (M9).
 
 VALIDATE
 `curl -sO https://www.appwithai.org/guide/check-model.mjs` then `node check-model.mjs <file>.mmd`
 `curl -sO https://www.appwithai.org/guide/audit-model.mjs` then `node audit-model.mjs <file>.mmd`
-Run the checker up to 10 cycles, fixing every diagnostic between runs. Exit the loop early when 3 consecutive cycles each return zero errors and zero warnings — the model is stable. Then run the audit: its last line must read `24 passed, 0 failed`. Exit 0 means accepted. Read each run's last line. A clean checker is not a finished model.
+ENHANCE, every cycle: `node check-model.mjs <file>.mmd --baseline <name>.base.mmd`; its last line must say `existing model: preserved`. `--restore --write` puts back what was lost.
+Fix every diagnostic between runs. Stop when 3 consecutive cycles return zero errors and zero warnings; otherwise keep going for at least 20 cycles before giving up. Then run the audit: its last line must read `24 passed, 0 failed`. Exit 0 means accepted. Read each run's last line. A clean checker is not a finished model.
 Host unreachable is a fact about your network, not a reason to skip: load L5, §8.4.
 
 STOP
@@ -62,20 +64,4 @@ S4. Required model content cannot be read completely: stop.
 S5. Every validator route exhausted: deliver labelled not validated (checker-rules.txt §1.3.5). Never invent results.
 
 OUTPUT
-Original inventory and verdict. Research findings and objections. Applied changes. Before/after counts. Per-role report and dashboard counts (§7.2.6). Checker and audit verdicts, verbatim. One complete downloadable `.mmd`.
-
-DEMO ACCOUNTS
-The CLI writes `password_list.txt` at the generated project root alongside every other generated file. The sign-in pages of both the application and the Enterprise Reporting platform read it at runtime — dynamically, never from source code — so deleting the file before a real deployment removes the accounts from the sign-in screen without any code change.
-
-Format (JSON):
-  app          — array of application accounts: { "email", "role", "isAdmin", "entities" }
-  appPassword  — shared password for every app account: "admin123"
-  report       — array of reporting-platform accounts: { "email", "role", "isAdmin", "tables" }
-  reportPassword — shared password for every reporting account: "admin"
-
-One account per `%%rbac` role declared in the model, plus the generated administrator. The administrator bypasses every restriction, so signing in as any other role is the only way to see the access control the model wrote. The entity count beside each address is how many entities that role may read.
-
-Both sign-in pages call `GET /api/sys/demo-accounts` (public): the application's returns the `app` array, the reporting service's returns `report`.
-Both endpoints return `{ accounts: [], password: "" }` when the file is absent — no hardcoded fallback.
-
-Production cleanup: delete `password_list.txt` from the project root (and `reporting/password_list.txt`) before deploying anywhere real.
+Original inventory and verdict. Research findings and objections. Applied changes. ENHANCE: the comparison with the base, verbatim, with the user's words beside each item left missing, changed or restricted. Per-role report and dashboard counts (§7.2.6). Checker and audit verdicts, verbatim. One complete downloadable `.mmd`.

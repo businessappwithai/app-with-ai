@@ -571,10 +571,26 @@ console.log("\n8. The model assistant");
           "the download button renders before anything has been checked"
       );
 
-  for (const id of ["aia-download", "aia-repair", "aia-stop"])
+  for (const id of ["aia-download", "aia-repair", "aia-restore", "aia-stop"])
     new RegExp(`id="${id}"[^>]*\\bhidden\\b`).test(assistant)
       ? ok(`${id} starts hidden`)
       : fail(`${id} starts hidden`, `it is offered before a run has produced one`);
+
+  /* The model that was sent is the base the reply is compared with: a model with half
+     its reports gone still checks clean, so without this the page would offer it. */
+  /state\.base = state\.source/.test(controller) && !/check\(state\.result\)/.test(controller)
+    ? ok("the assistant compares every result with the model it sent")
+    : fail("the assistant compares every result with the model it sent", "a check of the reply is made without a baseline");
+
+  /* The worked model on try-it-yourself.html is what a reader imitates. It is too short
+     to carry fifty reports for its one role, and the page says so; nothing else may stand. */
+  const tried = readFileSync(p("try-it-yourself.html"), "utf8");
+  const worked = (tried.match(/<pre[^>]*>(%%meta name: Field Service[\s\S]*?)<\/pre>/)?.[1] ?? "")
+    .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
+  const standing = check(worked).issues.map((i) => i.code).filter((c) => !["EML298", "EML299"].includes(c));
+  worked && standing.length === 0
+    ? ok("the worked model on try-it-yourself.html is clean but for its reports")
+    : fail("the worked model on try-it-yourself.html is clean but for its reports", standing.join(", ") || "not found");
 
   /* The nav is at its seven-item ceiling; an eighth overflows the header at
      every desktop width. The assistant is linked from the footer and from

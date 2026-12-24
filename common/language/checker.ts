@@ -5453,6 +5453,9 @@ ${c.bold("USAGE")}
 
 ${c.bold("OPTIONS")}
   --strict     Treat warnings as errors (exit 1)
+  --baseline <file>
+               The model this one was made from. Lists what is missing, changed or
+               newly restricted (EML701-EML704); exit 1 on any with --strict
   --json       Machine-readable JSON output
   --no-color   Disable ANSI colour
   --no-hint    Suppress inline hints
@@ -5487,7 +5490,12 @@ async function checkFile(
 }
 
 async function main(): Promise<void> {
-  const args = process.argv.slice(2).filter((a) => !a.startsWith("--") && a !== "-h");
+  const baselineAt = process.argv.indexOf("--baseline");
+  const args = process.argv
+    .slice(2)
+    .filter(
+      (a, i) => !a.startsWith("--") && a !== "-h" && !(baselineAt > 0 && i + 2 === baselineAt + 1)
+    );
   const flags = {
     strict: hasFlag("--strict"),
     json: hasFlag("--json"),
@@ -5513,6 +5521,18 @@ async function main(): Promise<void> {
     process.exit(2);
   }
 
+  const baselinePath = baselineAt > 0 ? process.argv[baselineAt + 1] : undefined;
+  if (baselineAt > 0) {
+    if (!baselinePath || !existsSync(baselinePath)) {
+      console.error(c.red(`Error: Base file not found: ${baselinePath ?? "(none given)"}`));
+      process.exit(2);
+    }
+    if (path.resolve(baselinePath) === path.resolve(inputArg)) {
+      console.error(c.red("Error: The base and the model are the same file."));
+      process.exit(2);
+    }
+  }
+
   // Collect files to check
   let files: string[];
   const { statSync, readdirSync } = await import("node:fs");
@@ -5525,6 +5545,10 @@ async function main(): Promise<void> {
     if (files.length === 0) {
       console.error(c.yellow(`No .mmd files found in: ${inputArg}`));
       process.exit(0);
+    }
+    if (baselinePath) {
+      console.error(c.red("Error: --baseline compares one model, not a directory."));
+      process.exit(2);
     }
   } else {
     files = [inputArg];
@@ -5553,6 +5577,16 @@ async function main(): Promise<void> {
     }
   }
 
+  // Loaded only when asked for: comparing needs the fixer, which imports this file.
+  const model = allResults[0];
+  const enhanced =
+    baselinePath && model
+      ? (await import("./enhance")).compareWithBase(
+          readFileSync(baselinePath, "utf8"),
+          readFileSync(model.file, "utf8")
+        )
+      : undefined;
+
   // Output
   if (flags.json) {
     const output = allResults.map(({ result, file }) => ({
@@ -5564,6 +5598,7 @@ async function main(): Promise<void> {
       warnings: result.warnings,
       infos: result.infos,
       issues: result.issues,
+      ...(enhanced ? { preservation: enhanced } : {}),
     }));
     console.log(JSON.stringify(output.length === 1 ? output[0] : output, null, 2));
   } else {
@@ -5595,6 +5630,11 @@ async function main(): Promise<void> {
         console.log(c.dim(`  → wrote ${path.relative(process.cwd(), errorFilePath)}${fixHint}`));
       }
 
+      if (enhanced) {
+        const { formatPreservation, preservationVerdict } = await import("./preservation");
+        if (!flags.summary) console.log(`\n${formatPreservation(enhanced)}`);
+        console.log(`  ${preservationVerdict(enhanced)}`);
+      }
       console.log(`  ${formatSummary(result, file)}`);
       totalErrors += effectiveErrors;
       totalWarnings += result.warnings;
@@ -5615,7 +5655,7 @@ async function main(): Promise<void> {
   const anyErrors = allResults.some(({ result }) =>
     flags.strict ? result.errors > 0 || result.warnings > 0 : result.errors > 0
   );
-  process.exit(anyErrors ? 1 : 0);
+  process.exit(anyErrors || (flags.strict && enhanced?.preserved === false) ? 1 : 0);
 }
 
 // Run only when this file *is* the command. Importing it — which the WASM

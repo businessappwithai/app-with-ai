@@ -787,3 +787,12 @@ decides. `operation` defaults to `CREATE` and is only consulted for `automatic`.
 %%workflow SignupFlow entity: User kind: hook
 %%workflow CheckoutSaga entity: Order kind: saga trigger: rule
 ```
+
+## Changing a model that exists
+
+Every directive above is a fact the comparison with the base reads
+(`language/preservation.ts`): a clause, one value of a list, one role on one
+operation. A document made by enhancing another keeps every fact of it — see
+`enhancement` in `appwithai-language.json`. A keyword the comparison does not know is
+compared as a whole line, so a directive added to the language is covered before
+anybody teaches the comparison about it.

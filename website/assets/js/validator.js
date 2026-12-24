@@ -15,7 +15,13 @@
  * `appwithai` will say.
  */
 
-import { check, formatReport, AUTO_FIXABLE, LANGUAGE_VERSION } from "../../guide/checker.js";
+import {
+  check,
+  formatPreservation,
+  formatReport,
+  AUTO_FIXABLE,
+  LANGUAGE_VERSION,
+} from "../../guide/checker.js";
 import { checkAndFix } from "../../guide/fixer.js";
 
 const EXAMPLES = {
@@ -73,7 +79,10 @@ const BROKEN = `erDiagram
 `;
 
 const $ = (id) => document.getElementById(id);
-const state = { label: "crm.eml.mmd" };
+/* `base` is the file a model was made from, when the reader gives one: null is no
+   comparison, which is different from an empty file. */
+const state = { label: "crm.eml.mmd", base: null, baseName: "" };
+const against = (options = {}) => (state.base === null ? options : { ...options, baseline: state.base });
 
 const verdictOf = (result, extra) => {
   // `check` reports its findings as `issues`; `checkAndFix` reports the ones
@@ -198,9 +207,35 @@ function notAModel(issues) {
 
 function verdict(ok, counts) {
   if (ok && !counts.warnings) return `<div class="verdict verdict--ok">Clean. <code>appwithai generate</code> will accept this model.</div>`;
-  if (ok) return `<div class="verdict verdict--warn">No errors, but ${counts.warnings} warning(s). Warnings describe something the generator accepts and quietly gets wrong — clear them, or be able to say why you left them.</div>`;
+  if (ok) return `<div class="verdict verdict--warn">No errors, but ${counts.warnings} warning(s). Warnings describe something the generator accepts and quietly gets wrong — clear every one before you hand the model over.</div>`;
   return `<div class="verdict verdict--bad">${counts.errors} error(s). The generator would refuse this model; do not hand it over in this state.</div>`;
 }
+
+/**
+ * What an enhancement did to the model it was made from. The comparison is the
+ * published checker's; "Put back what was lost" is the published fixer's.
+ */
+function comparison(preservation) {
+  if (!preservation) return "";
+  const { missing, changed, restricted } = preservation.counts;
+  const heading = preservation.preserved
+    ? `<div class="verdict verdict--ok">Everything in ${escapeHtml(state.baseName)} is still there, unchanged.</div>`
+    : `<div class="verdict verdict--warn">Compared with ${escapeHtml(state.baseName)}: ${missing} missing,
+        ${changed} changed, ${restricted} newly restricted. Each one is right only if it was asked for.</div>`;
+  const button =
+    missing + changed > 0
+      ? `<p><button type="button" class="btn" id="restore">Put back what was lost</button></p>`
+      : "";
+  return `${heading}<h4>Compared with the original</h4>
+    <pre class="report"><code>${escapeHtml(formatPreservation(preservation).trimEnd())}</code></pre>${button}`;
+}
+
+/* The button is drawn with each report, so the click is caught where the report goes. */
+$("check-result").addEventListener("click", (event) => {
+  if (event.target.id !== "restore") return;
+  $("model").value = checkAndFix($("model").value, against({ restore: true })).source;
+  $("check").click();
+});
 
 /* ---------------------------------------------------------------- the runs */
 
@@ -209,11 +244,12 @@ $("check").addEventListener("click", () => {
   if (!source.trim()) return report(`<div class="failure">There is no model to check.</div>`);
 
   const startedAt = performance.now();
-  const result = check(source);
+  const result = check(source, against());
   $("download-fixed").hidden = !result.ok;
   report(
     verdict(result.ok, result.counts) +
       tally(result.counts) +
+      comparison(result.preservation) +
       notAModel(result.issues) +
       diagnostics(result.issues) +
       `<h4>As text</h4><pre class="report"><code>${escapeHtml(formatReport(result))}</code></pre>`
@@ -225,7 +261,7 @@ $("fix").addEventListener("click", () => {
   if (!source.trim()) return report(`<div class="failure">There is no model to repair.</div>`);
 
   const startedAt = performance.now();
-  const result = checkAndFix(source);
+  const result = checkAndFix(source, against());
   $("model").value = result.source;
 
   const applied = result.fixes.filter((fix) => fix.applied);
@@ -243,9 +279,10 @@ $("fix").addEventListener("click", () => {
                 `<span class="diag__msg">${escapeHtml(fix.message ?? fix.description ?? "repaired")}</span></li>`
             )
             .join("")}</ul>`
-        : `<p class="result__note">Nothing was auto-repairable. The five codes this can repair are
+        : `<p class="result__note">Nothing was auto-repairable. The ${AUTO_FIXABLE.length} codes this can repair are
            <code>${AUTO_FIXABLE.join("</code>, <code>")}</code>; everything else needs a person or a
            model to decide what was meant.</p>`) +
+      comparison(result.preservation) +
       notAModel(result.remaining) +
       diagnostics(result.remaining)
   );
@@ -263,11 +300,12 @@ $("audit").addEventListener("click", async () => {
 
   try {
     const { audit } = await import("../../guide/audit-model.mjs");
-    const result = audit(source, { check, checkAndFix, file: fileName(source) });
+    const result = audit(source, against({ check, checkAndFix, file: fileName(source) }));
     const items = (list, cls) =>
       list.map((label) => `<li class="diag ${cls}"><span class="diag__msg">${escapeHtml(label)}</span></li>`).join("");
     report(
       `<div class="verdict ${result.ok ? "verdict--ok" : "verdict--bad"}">${escapeHtml(result.score)}</div>` +
+        comparison(result.preservation) +
         (result.failed.length ? `<h4>Failed</h4><ul class="diags">${items(result.failed, "diag--error")}</ul>` : "") +
         (result.notes.length ? `<h4>Notes</h4><ul class="diags">${items(result.notes, "diag--info")}</ul>` : "") +
         `<h4>Passed</h4><ul class="diags">${items(result.passed, "diag--fixed")}</ul>`
@@ -332,6 +370,25 @@ $("file").addEventListener("change", async (event) => {
   for (const id of ["choice-crm", "choice-drug", "choice-hospital", "choice-dance", "choice-investment", "choice-broken", "choice-paste"]) {
     $(id).setAttribute("aria-pressed", "false");
   }
+  reset();
+});
+
+$("base-file").addEventListener("change", async (event) => {
+  const file = event.target.files?.[0];
+  if (!file) return;
+  state.base = await file.text();
+  state.baseName = file.name;
+  $("base-name").textContent = `Comparing with ${file.name}`;
+  $("base-clear").hidden = false;
+  reset();
+});
+
+$("base-clear").addEventListener("click", () => {
+  state.base = null;
+  state.baseName = "";
+  $("base-file").value = "";
+  $("base-name").textContent = "";
+  $("base-clear").hidden = true;
   reset();
 });
 

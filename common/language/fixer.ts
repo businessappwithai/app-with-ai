@@ -53,6 +53,7 @@ import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "
 import path from "node:path";
 import { isPersonRoleColumn } from "./checker";
 import { rewriteStockHelp, sectionSpan } from "./move-facts";
+import type { PreservationReport } from "./preservation";
 import { normalizeObscure } from "./field-properties";
 import { formatRows, parseRows } from "./sections";
 
@@ -1084,6 +1085,30 @@ interface FixSummary {
   skipped: number;
   unfixable: number;
   results: FixResult[];
+  /** With `--baseline`: what the repaired model kept of the file it was made from. */
+  preservation?: PreservationReport;
+  restored?: string[];
+}
+
+/**
+ * Repair until nothing more can be, put back what was asked for, and compare.
+ *
+ * Imported here because `enhance.ts` imports this file, and because only a command
+ * needs it.
+ */
+async function settleAgainst(
+  baselinePath: string,
+  mmdFile: string,
+  restore: boolean | string[],
+  dryRun: boolean
+): Promise<{ preservation: PreservationReport; restored: string[] }> {
+  const { compareWithBase, repairUntilSettled, restoreBase } = await import("./enhance");
+  const base = readFileSync(baselinePath, "utf8");
+  const source = readFileSync(mmdFile, "utf8");
+  const put = restoreBase(base, repairUntilSettled(source).source, restore);
+  const next = repairUntilSettled(put.source).source;
+  if (!dryRun && next !== source) writeFileSync(mmdFile, next, "utf8");
+  return { preservation: compareWithBase(base, next), restored: put.restored };
 }
 
 function processErrorFile(errorFilePath: string, dryRun: boolean): FixSummary {
@@ -1173,6 +1198,12 @@ ${c.bold("USAGE")}
 ${c.bold("OPTIONS")}
   --dry-run      Show what would be fixed without writing files
   --no-recheck   Do not re-run checker.ts after applying fixes
+  --baseline <file>
+                 The model this one was made from: repair until nothing more can
+                 be, then list what is missing, changed or newly restricted
+  --restore ["<item>"]
+                 With --baseline: put back everything missing or changed, or only
+                 the items named, e.g. --restore "column Customer.fax"
   --json         Machine-readable output
   -h, --help     Show this help
 
@@ -1225,7 +1256,15 @@ async function main(): Promise<void> {
     process.exit(0);
   }
 
-  const rawArg = process.argv.slice(2).find((a) => !a.startsWith("-"));
+  const argv = process.argv.slice(2);
+  const baselineAt = argv.indexOf("--baseline");
+  const baselinePath = baselineAt < 0 ? undefined : argv[baselineAt + 1];
+  // Every item the comparison names has a space in it, which no option value or flag has.
+  const items = argv.filter((a, i) => argv[i - 1] === "--restore" && /\s/.test(a));
+  const restore = argv.includes("--restore") && (items.length > 0 ? items : true);
+  const rawArg = argv.find(
+    (a, i) => !a.startsWith("-") && !items.includes(a) && !(baselineAt >= 0 && i === baselineAt + 1)
+  );
   if (!rawArg) {
     console.error(c.red("Error: No input specified."));
     printHelp();
@@ -1234,6 +1273,15 @@ async function main(): Promise<void> {
 
   if (!existsSync(rawArg)) {
     console.error(c.red(`File or directory not found: ${rawArg}`));
+    process.exit(2);
+  }
+
+  if (baselineAt >= 0 && (!baselinePath || !existsSync(baselinePath))) {
+    console.error(c.red(`Base file not found: ${baselinePath ?? "(none given)"}`));
+    process.exit(2);
+  }
+  if (restore && !baselinePath) {
+    console.error(c.red("--restore needs --baseline <file>: there is nothing to restore from."));
     process.exit(2);
   }
 
@@ -1265,6 +1313,11 @@ async function main(): Promise<void> {
     process.exit(2);
   }
 
+  if (baselinePath && errorFiles.length !== 1) {
+    console.error(c.red("--baseline compares one model, not a directory."));
+    process.exit(2);
+  }
+
   const allSummaries: FixSummary[] = [];
 
   for (const errorFile of errorFiles) {
@@ -1278,6 +1331,14 @@ async function main(): Promise<void> {
       continue;
     }
     allSummaries.push(summary);
+
+    const enhanced = baselinePath
+      ? await settleAgainst(baselinePath, summary.mmdFile, restore, flags.dryRun)
+      : undefined;
+    if (enhanced) {
+      summary.preservation = enhanced.preservation;
+      summary.restored = enhanced.restored;
+    }
 
     if (flags.json) continue; // collect all, output at end
 
@@ -1335,8 +1396,17 @@ async function main(): Promise<void> {
       }
     }
 
+    if (enhanced) {
+      const { formatPreservation, preservationVerdict } = await import("./preservation");
+      const verb = flags.dryRun ? "Would restore" : "Restored";
+      for (const item of enhanced.restored) console.log(`  ${c.green("+")} ${verb}  ${item}`);
+      console.log(`\n${formatPreservation(enhanced.preservation)}`);
+      console.log(`  ${preservationVerdict(enhanced.preservation)}`);
+    }
+
     // Re-run checker automatically (unless dry-run or disabled)
-    if (!flags.dryRun && !flags.noRecheck && summary.applied > 0) {
+    const changed = summary.applied > 0 || (enhanced?.restored.length ?? 0) > 0;
+    if (!flags.dryRun && !flags.noRecheck && changed) {
       console.log(`\n${c.dim("─".repeat(56))}`);
       console.log(`${c.bold("Re-checking")} ${c.cyan(relMmd)}\n`);
       const recheck_result = await recheck(summary.mmdFile);

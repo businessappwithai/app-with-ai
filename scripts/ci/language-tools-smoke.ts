@@ -19,6 +19,7 @@
 import { readdir, readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { checkSource } from "../../common/language/checker";
+import { compareWithBase } from "../../common/language/enhance";
 
 const ROOT = resolve(import.meta.dir, "../..");
 
@@ -175,8 +176,57 @@ if (!/^(OK|FAILED) — /.test(lastLine)) {
   console.log("✓ checker.js renders the line, the steps, and the verdict last");
 }
 
+/* The comparison with the uploaded file. Both bundles must find what the sources
+   find, a report with a base still ends on the verdict, and one without a base says
+   nothing about it: that is every caller there was before this existed. */
+const uploaded = await readFile(join(dir, "crm.eml.mmd"), "utf-8");
+const reportLine = uploaded.split("\n").find((line) => line.trim().startsWith("%%report ")) ?? "";
+const enhanced = uploaded
+  .replace(`${reportLine}\n`, "")
+  .replace("%%meta name:", "%%enum Added: one, two\n%%meta name:");
+const expected = JSON.stringify(compareWithBase(uploaded, enhanced));
+const compared = bundleChecker.check(enhanced, { baseline: uploaded });
+const throughFixer = bundleFixer.checkAndFix(enhanced, { baseline: uploaded });
+const putBack = bundleFixer.checkAndFix(enhanced, { baseline: uploaded, restore: true });
+const comparedText: string = bundleChecker.formatReport(compared);
+const expectations: Array<[boolean, string]> = [
+  [
+    JSON.stringify(compared.preservation) === expected &&
+      compared.preservation.counts.missing === 1,
+    "checker.js finds what the model lost, as the sources do",
+  ],
+  [
+    JSON.stringify(throughFixer.preservation) === expected,
+    "fixer.js reports the same comparison, and restores nothing unasked",
+  ],
+  [
+    putBack.preservation.preserved && putBack.source.includes(reportLine),
+    "fixer.js puts back what was lost when asked to",
+  ],
+  [putBack.source.includes("%%enum Added: one, two"), "and keeps what was added"],
+  [
+    / · existing model: 1 missing$/.test(comparedText) &&
+      /^(OK|FAILED) — /.test(comparedText.split("\n").at(-1) ?? ""),
+    "the comparison is on the verdict line, and the verdict is still last",
+  ],
+  [
+    !("preservation" in bundleChecker.check(uploaded)) &&
+      !bundleChecker.formatReport(bundleChecker.check(uploaded)).includes("existing model"),
+    "a check with no base says nothing about one",
+  ],
+];
+for (const [held, label] of expectations) {
+  if (held) console.log(`✓ ${label}`);
+  else {
+    console.error(`✖ ${label}`);
+    failed++;
+  }
+}
+
 if (failed > 0) {
   console.error(`\n${failed} disagreement(s). Run: bun run build:language-tools`);
   process.exit(1);
 }
-console.log(`\n✓ website/html/checker.js and website/html/fixer.js agree with the CLI on ${models.length} models`);
+console.log(
+  `\n✓ website/html/checker.js and website/html/fixer.js agree with the CLI on ${models.length} models`
+);

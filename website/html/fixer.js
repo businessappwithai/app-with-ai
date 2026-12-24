@@ -36,2131 +36,18 @@ var init_node_path = __esm(() => {
   node_path_default = { dirname, basename, join, resolve, relative };
 });
 
-// node-stub:node:url
-var fileURLToPath = (url) => String(url).replace(/^file:\/\//, "");
-var init_node_url = () => {};
-
-// common/language/index.ts
-function setLanguageDefinition(definition) {
-  cached = definition;
-}
-function loadLanguageDefinition(force = false) {
-  if (cached && !force)
-    return cached;
-  const raw = readFileSync(LANGUAGE_DEFINITION_PATH, "utf-8");
-  cached = JSON.parse(raw);
-  return cached;
-}
-function normalizeType(rawType) {
-  const def = loadLanguageDefinition();
-  const key = (rawType || "").toLowerCase().replace(/\(\d+\)/, "").trim();
-  return def.types.map[key] ?? def.types.default;
-}
-function cardinalityKind(operator) {
-  const def = loadLanguageDefinition();
-  const found = def.cardinalities.map.find((c) => c.operator === operator);
-  return found ? found.kind : null;
-}
-function hookTypes() {
-  return loadLanguageDefinition().hooks.types.map((h) => h.type);
-}
-function isHookType(value) {
-  return hookTypes().includes(value);
-}
-function stepNodeTypes() {
-  return loadLanguageDefinition().workflowConstructs.stepNodes.types;
-}
-var LANGUAGE_DEFINITION_PATH, cached = null;
-var init_index = __esm(() => {
-  init_node_fs();
-  init_node_path();
-  init_node_url();
-  LANGUAGE_DEFINITION_PATH = (() => {
-    const here = node_path_default.dirname(fileURLToPath(import.meta.url));
-    return node_path_default.join(here, "appwithai-language.json");
-  })();
-});
-// common/language/appwithai-language.json
-var appwithai_language_default = {
-  $schema: "https://json-schema.org/draft/2020-12/schema",
-  $id: "https://appwithai.dev/language/appwithai-language.json",
-  language: {
-    id: "appwithai-eml",
-    name: "APPWITHAI Modeling Language",
-    abbreviation: "EML",
-    version: "1.2.0",
-    basedOn: "mermaid",
-    mermaidCompatibility: "All EML documents are valid, renderable Mermaid. EML is a semantic superset that assigns generator meaning to standard Mermaid constructs (erDiagram, flowchart, stateDiagram-v2) and to `%%`-prefixed directive comments.",
-    description: "A single, standalone, Mermaid-based language for describing an application's Entity Relationship Diagram (ERD), its business rules, and its business workflows in one place. EML is the source language read by the APPWITHAI generator to produce full-stack applications (TanStack Start + NestJS, or OpenUI5 + OData V4), and by the enterprise-reporting target to produce entities for the Enterprise Reporting analytics platform (reporting/ in the AppWithAI repository). See generatorContract.targets: the targets differ in what they write, never in what they understand.",
-    fileExtensions: [".eml.mmd", ".erd.mmd", ".flow.mmd", ".rules.mmd", ".mmd"],
-    encoding: "utf-8",
-    caseSensitivity: {
-      entityNames: "significant (PascalCase recommended)",
-      attributeNames: "significant (snake_case recommended)",
-      keywords: "significant (erDiagram, flowchart, etc.)",
-      types: "insensitive (normalized to lower-case before mapping)",
-      modifiers: "insensitive (normalized to UPPER-case before mapping)",
-      hookTypes: "significant (camelCase, e.g. beforeCreate)"
-    },
-    purpose: [
-      "Describe database structure (entities, attributes, keys, relationships) as an ERD.",
-      "Describe declarative business rules (decision logic, pricing, validation, eligibility) as decision flows that compile to GoRules JDM.",
-      "Describe imperative business workflows (lifecycle hooks and process orchestration) as flow/state diagrams with hook directives.",
-      "Provide one coherent, human- and machine-readable artifact that the generator consumes to emit code."
-    ]
-  },
-  document: {
-    description: "An EML document is a text file containing one or more sections. Each section opens with a Mermaid diagram keyword. A single file may contain multiple diagrams separated by blank lines; the generator classifies each by its opening keyword and by directive comments.",
-    comments: {
-      syntax: "%%",
-      description: "Lines beginning with %% are Mermaid comments. Plain comments are ignored by renderers and by the generator. Comments beginning with a reserved directive keyword (%%hook, %%rule, %%meta, %%entity, %%enum, %%index, %%workflow, %%trigger, %%guard) carry semantic meaning to the generator while remaining renderer-safe.",
-      plainCommentExample: "%% This is documentation, ignored by the generator",
-      directiveCommentExample: "%%hook beforeCreate hashPassword on User"
-    },
-    sectionClassifier: {
-      description: "How the generator decides what a diagram block means.",
-      rules: [
-        {
-          openingKeyword: "erDiagram",
-          section: "erd"
-        },
-        {
-          openingKeyword: "flowchart",
-          section: "resolved by %%meta section directive; defaults to 'workflow' unless rule-shaped or marked kind: rules"
-        },
-        {
-          openingKeyword: "graph",
-          section: "alias of flowchart"
-        },
-        {
-          openingKeyword: "stateDiagram-v2",
-          section: "workflow (state-machine form)"
-        },
-        {
-          openingKeyword: "stateDiagram",
-          section: "workflow (state-machine form, legacy)"
-        }
-      ],
-      disambiguation: "A flowchart is treated as a business-rules decision flow when it is preceded by `%%meta kind: rules` OR when it contains only decision/expression/function/io node shapes and no %%hook directives. Otherwise it is treated as a workflow."
-    }
-  },
-  sections: {
-    erd: {
-      title: "Entity Relationship Diagram",
-      opensWith: "erDiagram",
-      consumedBy: "packages/generator/src/parsers/mermaid.parser.ts (MermaidParser.parse)",
-      produces: "Entity[] and Relationship[] used by the code generator (migrations, DTOs, services, controllers, forms, tables).",
-      constructs: {
-        entityBlock: {
-          grammar: "EntityName {\\n  <attribute>*\\n}",
-          entityNameRule: "^[a-zA-Z][a-zA-Z0-9_]*$",
-          recommendedCase: "PascalCase (Customer, OrderItem). snake_case (order_item) and prefixed names (bus_account, sys_user) are also accepted.",
-          tableNameDerivation: "PascalCase/camelCase -> snake_case; ALL_CAPS/snake stays lower-case. Optional bus_/sys_ prefixes are preserved.",
-          example: `Customer {
-    string id PK
-    string email UK
-    string first_name
-    date created_at
-}`
-        },
-        attribute: {
-          grammar: '<type>[(<length>)] <name> [<modifier> ...] ["<description>"]',
-          attributeNameRule: "^[a-zA-Z][a-zA-Z0-9_]*$",
-          recommendedCase: "snake_case (first_name, company_id).",
-          length: "Optional decimal length in parentheses attached to the type, e.g. string(120). Captured as maxLength.",
-          notes: [
-            "The first token is the type, the second is the name, remaining tokens are modifiers.",
-            "A quoted trailing string is treated as the attribute description/comment.",
-            "If an entity declares no id/_id attribute, the generator auto-adds `string id PK`.",
-            "timestamps (created_at, updated_at) are added by the generator by default (entity.timestamps = true)."
-          ],
-          examples: [
-            "string id PK",
-            "string email UK",
-            "string(120) display_name",
-            "decimal amount OPTIONAL",
-            'string company_id FK OPTIONAL "owning company"',
-            "boolean is_active"
-          ]
-        },
-        relationship: {
-          grammar: '<LeftEntity> <cardinality> <RightEntity> : "<label>"',
-          labelOptional: true,
-          labelNormalization: "Trimmed, whitespace -> underscore, lower-cased to form the relationship name.",
-          foreignKeyDerivation: "snake_case(targetEntity) with any bus_ prefix removed, suffixed with _id (e.g. Company -> company_id).",
-          examples: [
-            'Company ||--o{ Contact : "employs"',
-            'Deal }o--|| DealStage : "in_stage"',
-            'Quote ||--o{ QuoteItem : "contains"',
-            'User ||--|| Team : "managed_by"'
-          ]
-        }
-      }
-    },
-    rules: {
-      title: "Business Rules (Decision Flows)",
-      opensWith: "flowchart TD  (with `%%meta kind: rules`)",
-      consumedBy: "packages/web/src/lib/mermaid-flowchart-parser.ts -> packages/web/src/lib/jdm-converter.ts (convertToJdm)",
-      produces: "A GoRules JDM decision graph (nodes + edges) used to evaluate declarative business logic (pricing, discounts, eligibility, validation, routing).",
-      modelingPrinciple: "A business rule is a directed decision flow. Node *shape* determines its JDM role; edge *labels* carry the branch condition or transition name.",
-      constructs: {
-        node: {
-          grammar: "<NodeId><shapeDelimiters label>",
-          nodeIdRule: "^[A-Za-z_][A-Za-z0-9_]*$",
-          shapeSemantics: "See ruleNodes map. stadium=input/output, diamond=decision/switch, circle=function, rect=expression/action.",
-          inputVsOutput: "A stadium node with no outgoing edges (only incoming) is an outputNode; otherwise it is an inputNode. This lets a single shape mark both Start and End."
-        },
-        edge: {
-          grammar: "<SourceId> -->|<label>| <TargetId>   (label optional)",
-          labelMeaning: "For edges leaving a decision (diamond) node, the label is the branch condition (e.g. Yes / No / amount > 1000). For other edges it is an optional transition name.",
-          examples: [
-            "B -->|Yes| C[Apply Premium Discount 15%]",
-            "B -->|No| D{Customer is VIP?}",
-            "C --> G(Calculate Final Price)"
-          ]
-        }
-      },
-      example: `flowchart TD
-    A([Start: Order Received]) --> B{Order Amount > $1000?}
-    B -->|Yes| C[Apply Premium Discount 15%]
-    B -->|No| D{Customer is VIP?}
-    D -->|Yes| E[Apply VIP Discount 10%]
-    D -->|No| F[Apply Standard Pricing]
-    C --> G(Calculate Final Price)
-    E --> G
-    F --> G
-    G --> H([End: Price Calculated])`
-    },
-    workflows: {
-      title: "Business Workflows (Lifecycle Hooks & Process Orchestration)",
-      opensWith: "flowchart TD  or  stateDiagram-v2",
-      consumedBy: "packages/web/src/lib/workflow/hook-parser.ts (parseHooksFromFlowchart) and packages/web/src/lib/mermaid-flowchart-parser.ts",
-      produces: "HookDefinition[] wired into the generated BaseService lifecycle, plus a visual process flow. Hooks map to entity CRUD lifecycle events at generation time.",
-      modelingPrinciple: "A workflow is the visible process (a flow/state diagram) annotated with %%hook directives that bind named handlers to entity lifecycle events, and optional %%guard/%%trigger directives for authorization and event sources.",
-      constructs: {
-        hookDirective: {
-          grammar: "%%hook <hookType> <handlerName> on <EntityName>[<params>]",
-          params: "Optional [field: name, field: name] list scoping the hook to specific fields.",
-          hookTypeRule: "one of the 13 hook types (see hooks map)",
-          handlerNameRule: "^[a-zA-Z_][a-zA-Z0-9_]*$",
-          entityRule: "^[a-zA-Z_][a-zA-Z0-9_]*$",
-          examples: [
-            "%%hook beforeCreate hashPassword on User",
-            "%%hook afterCreate sendWelcomeEmail on User",
-            "%%hook beforeCreate generateSlug on Post[field: slug]",
-            "%%hook customValidate ensureCreditLimit on Order"
-          ]
-        },
-        processNode: {
-          description: "Standard flowchart/state nodes represent process steps; the same shape semantics as rules apply for visualization.",
-          example: `flowchart TD
-    A[Client Request] --> B[Validate Request]
-    B --> C[beforeCreate: hashPassword]
-    C --> D[Process User]
-    D --> E[afterCreate: sendWelcomeEmail]
-    E --> F[Response]`
-        },
-        stateForm: {
-          description: "stateDiagram-v2 expresses a long-running/entity status workflow. States map to a status enum; transitions are the moves background workflows may make. The state field is system-managed: no person changes it through a form.",
-          example: `stateDiagram-v2
-    [*] --> Draft
-    Draft --> Submitted : submit
-    Submitted --> Approved : approve
-    Submitted --> Rejected : reject
-    Approved --> [*]`
-        }
-      }
-    }
-  },
-  types: {
-    description: "Attribute type vocabulary. Aliases are normalized to a canonical type. Canonical types drive TypeScript, Zod, SQL/Kysely, OData EDM, and UI control mapping in the generator.",
-    canonical: ["string", "text", "integer", "decimal", "boolean", "date", "datetime", "json"],
-    map: {
-      string: "string",
-      varchar: "string",
-      char: "string",
-      uuid: "string",
-      guid: "string",
-      id: "string",
-      email: "string",
-      url: "string",
-      phone: "string",
-      password: "string",
-      color: "string",
-      text: "text",
-      longtext: "text",
-      int: "integer",
-      integer: "integer",
-      bigint: "integer",
-      smallint: "integer",
-      number: "decimal",
-      decimal: "decimal",
-      float: "decimal",
-      double: "decimal",
-      money: "decimal",
-      amount: "decimal",
-      bool: "boolean",
-      boolean: "boolean",
-      date: "date",
-      datetime: "datetime",
-      timestamp: "datetime",
-      time: "datetime",
-      json: "json",
-      jsonb: "json",
-      object: "json",
-      array: "json"
-    },
-    semanticHints: {
-      description: "Aliases that normalize to a base type but carry UI/validation intent the generator may honor via naming or the extended %%meta field directive.",
-      email: "string rendered as email input, validated as email",
-      url: "string rendered as url input",
-      password: "string rendered as password input, min length enforced",
-      phone: "string rendered as tel input",
-      color: "string rendered as color picker",
-      uuid: "string treated as a UUID primary/foreign key"
-    },
-    default: "string"
-  },
-  modifiers: {
-    description: "Trailing tokens on an ERD attribute. Normalized to UPPER-case. Unknown modifiers are ignored.",
-    map: {
-      PK: {
-        meaning: "Primary key",
-        effects: [
-          "unique = true",
-          "required handled by generator (auto-generated)",
-          "sets entity.primaryKey"
-        ]
-      },
-      FK: {
-        meaning: "Foreign key",
-        effects: ["marks the column as a reference; relationship inference / navigation"]
-      },
-      UK: {
-        meaning: "Unique key",
-        effects: ["unique = true"]
-      },
-      UNIQUE: {
-        meaning: "Alias of UK",
-        effects: ["unique = true"]
-      },
-      OPTIONAL: {
-        meaning: "Nullable / not required",
-        effects: ["required = false"]
-      },
-      NULL: {
-        meaning: "Alias of OPTIONAL",
-        effects: ["required = false"]
-      }
-    },
-    defaults: {
-      required: "true unless OPTIONAL/NULL or PK",
-      unique: "false unless UK/UNIQUE/PK"
-    }
-  },
-  foreignKeys: {
-    description: "How an FK column name resolves to the table it points at. The generator derives the target from the column name alone — there is no explicit target syntax on the attribute — so the name has to carry the reference.",
-    suffix: "_id",
-    resolution: [
-      "1. A person-role name (see personRoleColumns) resolves to the model's person entity (User if it exists, then Staff, then Employee).",
-      "2. Otherwise <entity>_id resolves to bus_<entity>.",
-      "3. A name that resolves to no declared entity falls back to a relationship the model draws into the column's entity that no other foreign key on it accounts for (ImagingReport.radiologist_id finds Doctor when the model says Doctor ||--o{ ImagingReport).",
-      "4. A column that resolves to nothing is stored as a plain string: no lookup, no display name, the raw id renders in grids and forms."
-    ],
-    oneTargetPerColumnName: "The NestJS generator records the target of a column not named after its parent in one map for the whole application, keyed by the column name alone (COLUMN_TABLE_ALIASES, read by the generated service, the seed and the test harness). The first entity that uses such a name decides its target for every entity: in the hospital model parent_id and manager_id both resolved to Doctor, so Department.parent_id (a self-reference) and Department.manager_id (drawn from Employee) were seeded and labelled with doctors, and nothing refused it because these columns carry no database foreign key. Until the map is keyed per table, give a reference that is not <entity>_id a name no other table uses for a different parent (head_doctor_id on one table, parent_department_id on another, rather than manager_id and parent_id on both).",
-    personRoleColumns: {
-      description: "Columns naming a person by the role they played rather than by entity. All resolve to the model's person entity (User > Staff > Employee, whichever exists first).",
-      suffixes: ["_by", "_by_id"],
-      names: [
-        "assigned_to",
-        "author_id",
-        "lab_manager_id",
-        "manager_id",
-        "owner_id",
-        "pi_id",
-        "remediation_owner",
-        "remediation_owner_id",
-        "user_id"
-      ],
-      examples: [
-        "reported_by_id -> bus_user (or bus_staff when the model has no User entity)",
-        "registered_by_id -> bus_user (or bus_staff / bus_employee)",
-        "pi_id -> bus_user (a principal investigator is a person, not a bus_pi table)"
-      ]
-    },
-    checkerCodes: {
-      EML114: "FK column does not end in _id. Auto-fixable: the fixer appends the suffix, so `reported_by FK` becomes `reported_by_id FK` and starts resolving to the person entity.",
-      EML119: "A column named like a reference (_id/_by, resolving to a declared entity) that carries no FK modifier. Both conditions are required for TABLE_DIRECT, and a column that fails either is recorded as a plain String."
-    }
-  },
-  applicationDictionary: {
-    description: "The generated application is metadata-driven: it does not hard-code forms. Every table, column, tab, field and lookup is a row in the Application Dictionary (sys_table, sys_column, sys_field, sys_tab, sys_window, sys_category, sys_reference, sys_ref_list), and the running interface reads those rows, which is why a field can be added to a live application without a deployment. Nothing in EML writes dictionary rows: they are derived, one way, from the ERD. There is no %%dictionary directive, and a model that wants a lookup or a dropdown gets one by declaring the column so that the derivation produces it.",
-    derivedBy: "packages/core/src/types/bus-entity.types.ts (attributeReferenceId, isForeignKeyColumnName, attributeToBusAttribute)",
-    consumedBy: [
-      "packages/generator/src/generators/wasm/model-bundle.ts (referenceIdFor)",
-      "packages/generator/src/generators/dictionary (sys_table, sys_column, sys_field seeds)",
-      "packages/web (the runtime that renders a control per sys_reference_id)"
-    ],
-    referenceTypes: {
-      description: "sys_reference_id decides the control the user gets. Ids below 1000 are the standard references below; a %%enum creates its own List reference at 1000 or above, with one sys_ref_list row per value.",
-      standard: {
-        "10": "String - plain text box",
-        "11": "Integer",
-        "12": "Amount - decimal, right aligned",
-        "13": "ID - the record key, read-only",
-        "14": "Text - memo box",
-        "15": "Date",
-        "16": "DateTime",
-        "17": "List - dropdown fed by sys_ref_list",
-        "18": "Table - lookup with an explicit validation rule",
-        "19": "Table Direct - lookup on the table the column name resolves to",
-        "20": "Yes-No - switch",
-        "21": "Location",
-        "22": "Locator",
-        "23": "Account",
-        "24": "URL",
-        "25": "Image",
-        "26": "File",
-        "27": "Color",
-        "28": "JSON",
-        "29": "Password - masked",
-        "30": "Email",
-        "31": "Phone"
-      }
-    },
-    derivation: [
-      "1. The entity's primary key, or a column named `id`, gets ID (13).",
-      "2. A column that is BOTH marked FK and named _id/_by (see foreignKeys.resolution) gets TABLE_DIRECT (19) - the lookup on the parent table.",
-      "3. A column bound by `%%field <Entity>.<column> enum: <Enum>` gets that enum's List reference (>= 1000).",
-      "4. Otherwise the semantic aliases decide: email/phone/url/password/color map to their own references (30, 31, 24, 29, 27).",
-      "5. Otherwise the canonical type decides: text -> Text, boolean -> Yes-No, decimal/money -> Amount, date -> Date, datetime -> DateTime, json -> JSON, integer -> Integer, everything else -> String."
-    ],
-    silentDowngrades: {
-      description: "Two authoring mistakes leave a column at String (10) with a document that is otherwise correct. Both were invisible before EML119 and EML146: the model parses, the relationship line can be present, and the generated application comes back with raw ids in text boxes.",
-      unmarkedReference: "`string vendor_id` and `string vendor_id FK` parse into the same column, and only the second becomes TABLE_DIRECT. Reported as EML119.",
-      unboundLifecycleColumn: "A %%enum does nothing to a column on its own. Without the %%field binding, a status/state/stage column is free text, and the form accepts values the state machine cannot act on. Reported as EML146."
-    },
-    displayValue: {
-      description: "What a record is called wherever something other than the record shows it: a Table Direct dropdown, and a grid cell holding a foreign key. Stored as sys_column.is_identifier, and the display value is the identifier columns concatenated in seq_no order - the same rule in both stacks.",
-      declared: "A model states it with `%%entity <Entity> identifier: <column>, <column>`, and a declaration wins over every step of the derivation: the named columns the entity declares are its identifiers, joined in field order (seq_no). Declare it for every entity that has no column naming it outright - no name, no person's two names, no code - because for those the derivation below is a guess (its parents, its first text column, or a parent and a date), and the checker reports which guess it would make as EML165. An administrator can still change it afterwards in the Column window (Identifier), and the running application reads sys_column.is_identifier on every request.",
-      derivation: [
-        "0. A `%%entity <Entity> identifier:` declaration, if there is one.",
-        "1. A column named name, full_name, display_name, title, label or subject - whichever appears first in that order - or, failing those, the entity's own <entity>_name, <entity>_title or <entity>_label (department_name on Department, key department_id). Never a reference, never an enum column.",
-        "2. Otherwise first_name and last_name together, if the entity declares both. This is why the value is a concatenation and not one column.",
-        "3. Otherwise code, reference or number, or the entity's own <entity>_code, <entity>_reference or <entity>_number - not a name, but what people quote at each other, and better than a uuid.",
-        "4. Otherwise, if the entity declares two or more FK columns ending _id/_by, it is a join entity: its first two references are the identifiers, each resolved through the parent's own label. CampaignMember reads as `Spring Promo - Omar Kowalski`.",
-        "5. Otherwise the first declared string/text column that is neither the key nor a reference.",
-        "6. Otherwise its first reference and its first date column together (`Dennis Lindgren - 2026-08-26`); failing even that, no identifier, and a lookup lists the key."
-      ],
-      resolution: "In the NestJS stack a list page resolves its display values by id: for each referenced table it asks GET /api/bus/<table>?filter.id=in:<id>,<id>,... for exactly the ids on the page (at most 500 values per request; more is a 400), and the service reads every referenced table's identifier columns in one query. Before, a grid listed the first 500 rows of each referenced table and a parent beyond them showed no label. The `in:` operator is available on every /bus list: filter.<column>=in:a,b,c.",
-      joinEntities: {
-        description: "An entity whose identity is the pair of records it joins - CampaignMember, OrderLine, QuoteLineItem - has no name to give it, and step 5 would pick whatever text column came first: member_status, so every campaign member read `invited`. Two or more references and no name of its own is the shape.",
-        depth: "One level only. A parent that is itself a join entity labels itself by its key rather than recursing, because a label assembled from four grandparents is not a name anybody reads.",
-        pairOnly: "The first two references in declared order, never more. An entity with three parents labels itself from the first two, which is the only say the modeller has in it - so declare the two that name the record first.",
-        separator: "Two names of one record join with a space (`Omar Kowalski`); two records join with an em dash (`Spring Promo - Omar Kowalski`). Sharing one separator turns a person into `Omar - Kowalski`.",
-        sqlNote: "A generated key is UUID and a reference to it is VARCHAR(255), because the model declares `string campaign_id FK`. Postgres coerces a text parameter to uuid but refuses to compare the two columns, so the resolving subquery casts both sides."
-      },
-      primaryKeyIsNotAnIdentifier: "The key is deliberately excluded. It used to be marked, which meant a display value built from the identifier columns began with a uuid, and every consumer had grown its own filter to drop it.",
-      modellingAdvice: "Give an entity a name, title or code column if it will be referenced. Without one the fallbacks apply, and a reference to it reads as whatever text column happened to be declared first. A join entity is the exception and needs nothing: it names itself from its parents."
-    },
-    managedColumns: {
-      description: "Columns every generated table carries in both stacks, whether or not the model mentions them. They are the generator's: the key, the optimistic-lock counter, the audit pair and the soft-delete pair.",
-      names: [
-        "id",
-        "version",
-        "created_at",
-        "updated_at",
-        "created_by",
-        "updated_by",
-        "deleted_at",
-        "deleted_by"
-      ],
-      declaringOne: 'Redundant, and it used to be fatal: the column reached CREATE TABLE twice and PostgreSQL refused the statement with `column "created_at" specified more than once`, so the generated application could not open its database. The generator now drops the model\'s definition and keeps its own; EML103 reports the line.',
-      checkerCodes: {
-        EML103: "A column the generator manages, declared in the model - the declaration is ignored."
-      }
-    },
-    fieldLogic: {
-      description: "Compiere's Display Logic, Read Only Logic and Mandatory Logic: three conditions a field carries in the Application Dictionary, each a boolean expression over the values of the record being edited. They are declared on the column with %%field and kept as three separate rules, as Compiere keeps them, because showing a field, letting it be changed and requiring it are three different decisions.",
-      declare: {
-        display: "%%field <Entity>.<column> display: <logic> - the field is on the form only while the logic is true. Compiled to sys_field.display_logic.",
-        readonly: "%%field <Entity>.<column> readonly: <logic> - the field cannot be changed while the logic is true. Compiled to sys_column.read_only_logic and sys_field.read_only_logic.",
-        mandatory: "%%field <Entity>.<column> mandatory: <logic> - the field must have a value while the logic is true. Compiled to sys_column.mandatory_logic and sys_field.mandatory_logic."
-      },
-      syntax: {
-        condition: `<operand> <operator> <operand>, where an operand is @column@ (a column of the same entity), a quoted literal 'x' or "x", or a bare word. One side must be a column.`,
-        operators: {
-          "=": "equal",
-          "!": "not equal (!=, ^ and <> are read the same)",
-          ">": "greater than",
-          "<": "less than",
-          ">=": "greater than or equal",
-          "<=": "less than or equal"
-        },
-        joins: "& (and) and | (or), evaluated strictly left to right with no precedence and no parentheses - a | b & c is (a | b) & c, as Compiere's Evaluator reads it.",
-        values: "A Yes/No column reads Y or N; an empty value is the empty string (@x@='' tests for it, @x@!'' for a value); two operands that both read as numbers compare as numbers, anything else as text - so an ISO date compares in date order.",
-        examples: [
-          "@IsSOTrx@=Y",
-          "@DocStatus@!DR",
-          "@GrandTotal@>1000",
-          "@IsSOTrx@=Y & @DocStatus@=DR",
-          "@DocStatus@=CO | @DocStatus@=CL"
-        ],
-        oneReading: "language/field-logic.ts parses and evaluates it. The checker validates with it and the generated applications evaluate with a byte-identical copy (templates/common/field-logic.ts) and, in the browser stack, its JavaScript twin (templates/wasm/server/lib/field-logic.js), held to the same cases by a parity test."
-      },
-      columnAndField: "Compiere keeps the column (sys_column - storage: data type, mandatory, updateable) apart from the field (sys_field - one window's view of it: shown, read-only, mandatory, layout). The model's read-only and mandatory logic is written to both, so a new window over the same table inherits it; display logic belongs to the field alone. A field's own logic, when an administrator sets one, wins over the column's.",
-      evaluation: {
-        displayed: "The field's is_displayed flag, and then its display logic.",
-        readOnly: "The field's is_read_only flag, or its read-only logic.",
-        mandatory: "The column's is_mandatory flag, or the mandatory logic - and only while the field is displayed: a value nobody can see is not one anybody can be made to enter.",
-        dependencies: "The form re-evaluates all three on every change to a column the logic reads, so a field appears, locks or becomes required as the record is edited."
-      },
-      enforcement: "The form's evaluation is a convenience; the API is the control. Both generated stacks evaluate the same logic on every create and update: a field whose mandatory logic is true for the record as it will be saved, and which is displayed, must have a value (400, 'Validation failed'); a field whose read-only logic is true for the record as it is stored cannot be changed by an update (400). A create has nothing stored to lock, so read-only logic does not refuse one. Display logic hides a field and never refuses a write.",
-      notSupported: "Compiere's global context variables (@#AD_Client_ID@), SQL logic (@SQL=...) and Java callouts. Logic reads the record's own columns only - and the record's computed fields (applicationDictionary.computedFields), which the form computes first; a rule that needs another table or a role belongs in %%action or a %%hook.",
-      checkerCodes: {
-        EML156: "error - a display:, readonly: or mandatory: value that does not parse as Compiere logic.",
-        EML157: "error - the logic reads @column@ that the entity does not declare.",
-        EML158: "warning - display logic that depends on its own field: once hidden, nobody can see it to change it back.",
-        EML159: "warning - logic placed on the primary key or on the state field, neither of which is ever an input."
-      }
-    },
-    computedFields: {
-      description: "Two field types with no storage, whose value the browser computes and draws read-only: a Rollup aggregates a column of the record's child rows, a Calculated field is a formula over the record's own fields. The column is still declared in the erDiagram block - its type decides how the value is formatted - and the %%field key is what makes it computed. Nothing on the server computes either: no new endpoint, no stored value, no report, rule or workflow reads one.",
-      declare: {
-        rollup: "%%field <Entity>.<column> rollup: <fn>(<Child>[.<column>] [via <link_column>]) [where <logic>] - fn is sum, avg, min, max or count; count(Child) counts rows. Compiled to sys_column.computed_kind = 'rollup' and computed_expression.",
-        calculated: "%%field <Entity>.<column> calculated: <formula> - a formula over @column@ values of the same record. Compiled to sys_column.computed_kind = 'calculated' and computed_expression."
-      },
-      rollup: {
-        child: "A line item of the entity (%%entity <Child> parent: <Entity>), linked on its parent link column, or any entity with exactly one foreign key named after this one. `via <column>` names the link when there are two.",
-        where: "Field logic (applicationDictionary.fieldLogic) read against each child row; only rows it is true for are aggregated.",
-        values: "Nulls are skipped. sum and count of no rows are 0; avg, min and max of none are empty. min and max also order dates. A calculated child column is computed on each row first; a rollup of a rollup is refused.",
-        rows: "The child rows the record screen already lists for its tab, read with the same request and query key, every page of them; a list the user may not read gives no value rather than a partial one."
-      },
-      calculated: {
-        operands: "@column@, a number, or quoted text 'x'.",
-        operators: "+ - * / with the usual precedence, unary minus and parentheses. & and | are not operators here: they are field logic's and/or.",
-        functions: "round(x[, n]), abs(x), min(...), max(...), coalesce(...), concat(...), days(a, b) - whole days from b to a - and if(<logic>, then, else).",
-        values: "An empty value is null; arithmetic with a null is null, and so is a division by zero. min, max and the aggregates skip nulls; concat reads one as empty text. A formula may read stored columns, rollups and other calculated fields; they are evaluated in dependency order and a circle is refused.",
-        examples: [
-          "round(@quantity@ * @unit_price@ * (1 - coalesce(@discount_pct@, 0) / 100), 2)",
-          "@subtotal@ - coalesce(@discount_amount@, 0) + coalesce(@shipping_amount@, 0)",
-          "if(@stage@=closed_won, @amount@, 0)",
-          "days(@due_on@, @opened_on@)"
-        ]
-      },
-      oneReading: "language/field-compute.ts parses and evaluates both, and judges a rollup against its child (rollupProblems, EML180-EML185). The checker validates with it; the generated NestJS application carries a byte-identical copy (templates/common/field-compute.ts) - the front end computes with it, the API judges an administrator's edit with it and strips values from a write - and the browser stack its JavaScript twin (templates/wasm/server/lib/field-compute.js), held to the same cases by a parity test.",
-      noStorage: "No table column, no seed value, no default. The API drops a computed value from every write and refuses to filter or sort by one (400, details.code COMPUTED_FIELD_NOT_QUERYABLE). The field is read-only on every form; a rollup is on the form only, never in a list, which does not load child rows. Reports, rules, workflows and the chat assistant read records through the database or the API and cannot see the value.",
-      administration: "The definition lives in the dictionary, so an administrator changes it in the Column window without regenerating. The API refuses what the checker refuses: a formula that does not parse, reads a column the table lacks or closes a circle (EML190-EML192), and a rollup with any of EML180-EML185 - a child not linked to the table, an aggregate the child column cannot take, an ambiguous or wrong via, a where reading a column the child lacks, a rollup of a rollup - judged by rollupProblems in language/field-compute.ts, the function the checker calls, against the dictionary. A stored column cannot be turned into a computed one, nor back; a new computed column is created as one, with no DDL.",
-      checkerCodes: {
-        EML180: "error - a rollup that does not parse.",
-        EML181: "error - the rollup's child is not declared, or has no foreign key to the entity.",
-        EML182: "error - the aggregated child column is not declared, or is not a number for sum and avg (a number or a date for min and max).",
-        EML183: "error - the link is ambiguous (two keys to the entity and no via), or via names no foreign key.",
-        EML184: "error - the where condition does not parse, or reads a column the child lacks.",
-        EML185: "error - a rollup of a column that is itself a rollup.",
-        EML186: "warning - the rollup answers a type the column does not hold.",
-        EML190: "error - a calculated formula that does not parse.",
-        EML191: "error - the formula reads @column@ that the entity does not declare.",
-        EML192: "error - computed fields that read each other in a circle.",
-        EML193: "warning - the formula answers a type the column does not hold.",
-        EML195: "error - the computed column is also something that needs storage: the key, a foreign key, required, unique, the state field, the identifier, an %%index column, or a column with enum:, default:, mandatory: or readonly:.",
-        EML196: "error - both rollup: and calculated: on one column.",
-        EML197: "error - a %%rule on the entity or a %%report reading its table names the computed column, which the server never sees."
-      }
-    },
-    fieldProperties: {
-      description: "The `%%field` keys that set one Application Dictionary property of a column (sys_column) or of the field that places it on the entity's screen (sys_field). language/field-properties.ts is the one reading: the checker, the fixer and the generator all call it. Every key lands in a column the generated application reads; a property the runtime ignores is not offered. One key per line. A key declared twice for one column: the later wins (EML604, auto-fixed by deleting the earlier).",
-      keys: {
-        default: "sys_column.default_value. A literal, Y/N for a boolean, or a context variable such as @#Date@. Filled by the form on create and by the API's create. Must be a value the column accepts: one of its bound enum's values, a number within min/max for a number (EML602).",
-        min: "sys_column.value_min. A number (EML145). The API refuses a smaller value with 400; the form's number input carries it. Only on int/decimal columns (EML607).",
-        max: "sys_column.value_max. As min:. min above max is EML601.",
-        length: "sys_column.field_length. A whole number above zero; the API refuses longer text. Only on text (EML607).",
-        updatable: "sys_column.is_updateable. false: written on create, refused on every later change.",
-        obscure: "sys_field.obscure_type. 904 (digits but the last 4), 944 (digits but the first and last 4), A04 (everything but the last 4), A44 (everything but the first and last 4). Masked in view mode and in the list, never while typing. Words such as last4 are rewritten to the code (EML603). Only on text (EML607).",
-        encrypted: "sys_field.is_encrypted. true: a password input, masked in view and in the list.",
-        lines: "sys_field.num_lines. A text field drawn that many lines tall.",
-        width: "sys_field.display_length. The input's and the list column's width, in characters.",
-        grid: "sys_field.is_displayed_grid. shown or hidden: whether the column is a column of the entity's list.",
-        sort: "sys_field.sort_no. A whole number other than zero: the list's default order, smallest magnitude first, negative descending. Below a window's order: (see %%window), above the seeded updated_at DESC.",
-        heading: "sys_field.is_heading. true: drawn as a heading with no input.",
-        labelless: "sys_field.is_field_only. true: the input has no visible label (still read out).",
-        active: "sys_field.is_active. false: on no form and in no list; the column keeps its data."
-      },
-      checkerCodes: "EML600 a value the key cannot take (error); EML601 min above max; EML602 a default the column refuses; EML603 a mask written as words (auto-fixed); EML604 a key declared twice (auto-fixed); EML605 a screen property on the primary key; EML606 unique: (auto-fixed to %%index); EML607 a property on a column of the wrong type.",
-      layers: "Column properties hold wherever the column is shown; field properties belong to the one screen the entity's tab draws. The field's own Default Value wins over the column's in the runtime; the language writes default: to the column, so every screen agrees."
-    },
-    optimisticLocking: {
-      description: "Every generated stack refuses a save made against a record version someone else has already moved past, instead of letting the second save silently overwrite the first. It rides on the managed `version` column, so a model declares nothing to get it.",
-      contract: {
-        version: "Starts at 1 on insert and is raised by one on every update, by the application - a `version` supplied in a request body is ignored.",
-        read: 'GET of one record answers with `ETag: "<version>"`; the record body carries `version` too.',
-        write: 'PUT and PATCH take `If-Match: "<version>"` - the version the caller read. `"3"`, `3`, `W/"3"` and `v3` are accepted; a value naming no version is a 400. With no header, or `*`, the save is unconditional.',
-        conflict: 'A save whose If-Match is older than the stored version is refused with 409 and `details: { code: "VERSION_CONFLICT", entity, id, expectedVersion, currentVersion }`. The record itself is not in the body: the client re-reads it through GET, which applies field access.',
-        atomicity: "The comparison and the write are one step - the NestJS stack locks the row (SELECT ... FOR UPDATE) and updates WHERE version = the version it read, the browser stack updates WHERE version = ..., and the node-rest runtime checks and writes synchronously. Two saves of one version therefore produce exactly one 200 and one 409, never two 200s."
-      },
-      form: "The record form sends the version it opened. On VERSION_CONFLICT it lists the fields the other save changed - theirs beside yours, marking fields both changed - and offers Reload their version (discard my edits), Overwrite with mine (save again against the version just read, itself checked) or Keep editing. The NestJS front end draws it as a dialog; the browser build as an inline panel, because it runs inside an iframe where a modal is not guaranteed.",
-      stacks: {
-        "tanstack-nestjs": "bus.controller (If-Match, ETag) and bus.service (row lock + versioned UPDATE); frontend lib/version-conflict.ts and components/admin/version-conflict-dialog.tsx; generated test suite 22-optimistic-locking.",
-        browser: "server/modules/bus.routes.js and ui/views/entity-form.js in the standalone runtime; the same 409 body as the NestJS stack.",
-        "node-rest": "services.js and server.js in the zero-dependency runtime: version, ETag, If-Match and the same 409 body.",
-        "enterprise-reporting": "The generated update server function takes the version the form read and refuses a stale one with VERSION_CONFLICT."
-      },
-      manual: "The generated manual carries a section, When two people change the same record, naming the three choices."
-    },
-    alsoDerived: [
-      "Each entity becomes a sys_table with a window and a tab; attributes become fields in declared order (seqNo = (index + 1) * 10), unless the entity declares %%section - then the fields follow the sections and their rows. See formLayout.",
-      "%%index becomes real indexes; a unique attribute or a `name` column is indexed automatically (mergeIndexes).",
-      "%%category becomes the dashboard grouping; a model declaring none gets a single General category holding every entity.",
-      "%%field <Entity>.<column> help: and %%entity <Name> help: become sys_column.description and sys_table.description - the help a reader sees under the field and beside the table. %%entity description: is the same key under its other name.",
-      "%%entity <Child> parent: <Parent> makes the child a line item: no window and no dashboard card, a tab inside the parent's window instead. See masterDetail.",
-      "%%entity <Name> icon: becomes sys_table.icon — the entity's dashboard card, its window heading and its navigation entry all draw it. It is a lucide name, and an administrator may override it afterwards in Table and Column, including by uploading an image; the same column holds both. %%category carries an icon the same way, for its heading.",
-      "The remaining %%entity keys (label, prefix, softDelete, audited) are validated but not yet compiled."
-    ],
-    helpText: {
-      description: "The only explanation a generated application has. `%%entity <Name> help:` becomes sys_table.description and opens that entity's section of manual.html; `%%field <Entity>.<column> help:` becomes sys_column.description, the hint under the control, and the column's row in the manual. There is no second source — no hand-written tooltip, no README beside the form, no designer to ask — so a model that skips it produces an application whose manual is a table of dashes.",
-      required: "On every entity and every column, without exception, including the ones that feel self-evident. The primary key is the one thing that needs none: it is a generated uuid, read-only on every form, and the only sentence anyone could write about it restates its name.",
-      mustBeDomainKnowledge: "Help is where the *business* lands in the model, not where the schema is paraphrased. `Household id for HouseholdMember.` is the column name in a sentence and leaves the reader exactly where they started; `The family this membership is in — listed inside the household's own screen, since a membership away from its household is not something anybody looks up.` is what the field is for. The distinction is not style: help is compiled, so the difference between the two reaches every form, every dictionary row and every page of the manual.",
-      whatToSay: [
-        "An entity: what this record is for in the business, when one comes into existence, what distinguishes it from the entities it sounds like, and what it must not be confused with.",
-        "A column: why the value matters, what is expected in it, what reads it downstream, and what goes wrong when it is wrong.",
-        "A reference column: what the reference is *for* — `the ward this bed stands in`, not `the ward id`.",
-        "An enum-bound column: what each value means to the business, because the dictionary lists the values and nothing else says what choosing one does.",
-        "A lifecycle column: which moves are possible from which state, since the state machine enforces a topology the form cannot show."
-      ],
-      whenToWriteIt: "While the model is being written, and nowhere else. The moment a model is authored is the only moment anybody knows the answers, and no later pass adds them — which is why this is the most-skipped part of a model and the most expensive to skip.",
-      checkerCodes: {
-        EML151: "warning — help that restates its own subject: `Unique identifier for X`, the column name in prose (`Status for Client`), or a template sentence (`Address is a business record in the wealth-management platform`). Deliberately narrow: real help that happens to be short is not a restatement and does not fire.",
-        EML152: "warning — an entity with no `%%entity ... help:` at all.",
-        EML153: "warning — the columns of one entity with no `%%field ... help:`, reported once per entity and naming them. One diagnostic per column would bury every other finding on a model that skipped help entirely, which is the common case."
-      }
-    },
-    completeness: {
-      description: "Every Application Dictionary value is mandatory, in the model itself. The generated application has no screen, label, lookup, dropdown or explanation the model does not declare, and nothing after authoring adds one — so a value the model leaves out is a gap in every application generated from it.",
-      codes: {
-        EML119: "the FK modifier on a reference column — without it the lookup is lost",
-        EML146: "the %%field ... enum: binding on a status, state or stage column — without it the dropdown is lost",
-        EML151: "help that describes its subject rather than restating its name",
-        EML152: "%%entity <Name> help: on an entity",
-        EML153: "%%field <Entity>.<column> help: on every column but the primary key",
-        EML154: "name: on a %%category — without it the grouping is dropped",
-        EML169: "%%entity <Name> icon: on an entity — the lucide icon that depicts it; without it the card, the window and the navigation draw a generic shape",
-        EML170: "%%section on every entity — without it the form is one flat, unheaded column of fields",
-        EML172: "every column but the primary key placed in a %%section row — an unplaced column falls into a trailing Other section",
-        EML177: "help: on every %%section that says what the section is for — it is the sentence under the heading",
-        EML179: "an icon: lucide has — a name it does not have draws a placeholder"
-      },
-      required: "A delivered model carries none of these eleven. They are warnings by severity and gaps by consequence: audit-model.mjs fails a model carrying any of them, and formatReport's verdict names them apart from the advisory warnings (DICTIONARY_COMPLETENESS in language/browser/checker.entry.ts).",
-      planFirst: "Decide every value before writing the document — per entity its help, category and parent; per column its type, modifiers, FK target, enum binding and help; per cross-entity step the row it aims at (targetSource or targetField, else EML265). A value improvised while typing the ERD is the one that comes out as a restatement.",
-      reviewUntilClean: "A clean checker run starts the review rather than ending it: re-read the file against the plan, confirm none of the eleven codes and a clean audit, read every help line as the person on the generated screen would, and after any fix re-run the checker and the audit from zero. The review ends when a full pass finds nothing to change, not when a cycle count runs out."
-    },
-    formLayout: {
-      description: "How a record's form is laid out: headed sections, each of rows of one or two fields. It is the third layer of the dictionary - a column says what is stored, a field says that it is on the screen, and a section says where and beside what. Declared by `%%section`, compiled to one sys_field_group per section (sys_field_group.columns = 2, description = the section's help) and to each field's sys_field_group_id, seq_no, is_same_line (the right-hand field of a pair) and column_span (2 for a row of one); the dictionary has no X or Y position. Both stacks draw it: the NestJS form as a two-column grid per group, the browser form the same way.",
-      directive: "%%section entity: <Entity>; name: <Label>; help: <text>; rows: <column>, <column> | <column> | ...; collapsed: true",
-      mandatory: "Every entity declares its sections, and every column but the primary key sits in exactly one row of one of them. A form is the screen people use all day; the model is the only place its layout is decided, and an entity without sections is generated as one flat, unheaded list in declared order - correct, and nothing anyone designed.",
-      rows: [
-        "Two columns per row is the norm. Pair columns a person fills or reads together: first_name beside last_name, start_date beside end_date, quantity beside unit_price, a reference beside the status it moves through.",
-        "A row of one spans the full width. Use it for text and memo columns (reference 14), for an address, and for a reference whose label is long - never to avoid deciding what pairs with what.",
-        "More than two columns in a row is an error (EML174): the form is a two-column grid, and a third column has nowhere to go."
-      ],
-      sections: [
-        "Name a section for what the person is doing in it - Identity, Contact, Terms, Delivery, Clinical findings - not for the kind of column it holds. `References`, `Dates` and `Numbers` are a schema, not a form.",
-        "Open with the section that identifies the record: its name or number and the one or two values someone checks first. The display value's columns belong there.",
-        "Keep a section to the fields that are read together - roughly two to six rows. An entity with eight columns has two or three sections, not one; an entity with three columns may have one.",
-        "Put what is rarely touched last, and mark it `collapsed: true`: internal notes, integration references, figures only an administrator reads.",
-        "A line item (`%%entity <Child> parent:`) has sections too: they are what its own form shows when a row is opened from the parent's tab."
-      ],
-      help: "`help:` on a section is compiled to sys_field_group.description and printed under the heading. Say what the section is for and what has to be true before it is complete - `What was agreed with the supplier: the price, the terms and the date it stops applying.` - not `Terms fields.`. It is part of the help contract (helpText) and held to it the same way: EML177 reports a section with none, or one that restates its name.",
-      unplaced: "A column of a sectioned entity that no row names is not lost: it is generated into a trailing collapsed `Other` section, and EML172 reports it. The fixer places it for you by appending rows of two to the entity's last section, which is a repair and not a design - move it to where it belongs.",
-      entitiesWithoutSections: "An entity with no %%section is generated exactly as it was before the directive existed: one tab, every field in declared order, no headings. It is legal, it is what an older model produces, and it is EML170.",
-      checkerCodes: {
-        EML170: "warning — an entity declares no %%section. Dictionary completeness.",
-        EML171: "error — a %%section without one of its required keys: entity, name or rows.",
-        EML172: "warning — columns of a sectioned entity placed in no row. Dictionary completeness. Auto-fixable: appended to the entity's last section, two per row.",
-        EML173: "error — a %%section names an entity the model does not declare.",
-        EML174: "error — a row with more than two columns. Auto-fixable: split into rows of two.",
-        EML175: "warning — a column placed in two rows. Auto-fixable: the later placement is removed.",
-        EML176: "error — a row names a column the entity does not declare, or its primary key, which no form shows.",
-        EML177: "warning — a %%section with no help:, or help that restates the section's name. Dictionary completeness.",
-        EML178: "warning — a row places the state field of an entity with a state machine. It is shown read-only in the form's header instead. Auto-fixable: removed from the row."
-      },
-      stateField: "The state field of an entity with a kind: state machine is not part of the form body: it is a read-only badge in the form's top header and always a list-grid column (workflowConstructs.stateForm.display). It is the one column a sectioned entity leaves out of every row, and EML170/EML172 do not count it."
-    },
-    masterDetail: {
-      description: "A line item is an entity with no life away from its owner - an invoice line, an order line, a prescription item. The ERD cannot tell one from an ordinary reference, because InvoiceLine.invoice_id and Invoice.patient_id are both a foreign key with a relationship behind it. The modeller says which it is.",
-      directive: "%%entity <Child> parent: <Parent>",
-      effects: [
-        "The child gets no sys_window and no dashboard card: it is not somewhere the user navigates to.",
-        "The child's sys_tab is created under the parent's window at tab_level 1, sequenced after the master tab.",
-        "sys_tab.link_column_id is set to the child's own foreign key back to the parent, and that column is marked sys_column.is_parent.",
-        "Opening a parent record lists its children beneath the form, filtered to that record."
-      ],
-      linkColumn: "The child's existing foreign key to the parent - <parent_snake>_id when present, else the first FK column whose name begins with the parent's snake_case name. Never declared twice: the relationship is already in the ERD.",
-      identifyingAChild: [
-        "Would a list of these records, away from their owner, be useful to anyone? If not, it is a child.",
-        "Does the row's identity depend on the owner - line 1 of invoice 7, rather than line 1? If so, it is a child.",
-        "Would deleting the owner make the row meaningless? If so, it is a child.",
-        "A reference is the opposite: Invoice.patient_id points at a Patient who exists, and matters, independently."
-      ],
-      whyItMustBeDeclared: "Nothing derives it, and the default is not an error. A model that never writes the directive produces an application in which every line item carries its own dashboard card and its own screen, and no parent record shows its own lines — an invoice whose lines cannot be read from it, beside a card listing every line ever written. EML149 exists to name the candidates, because a silent default is the one thing a checker can still be useful about.",
-      leaveItOutOfCategory: "A %%category is the dashboard's grouping, and a child has no card, so naming a child in one asks for a card the dictionary will not create. Reported as EML150.",
-      detection: {
-        description: "EML149 is an info rather than an error, because whether a list of these records away from their owner is useful to anyone is a question about the business and not about the document. The checker names the candidate parent and the foreign key the tab would link on; the author answers it either way.",
-        shapes: [
-          "The entity's name begins with a declared entity's name and it carries a foreign key to that entity — InvoiceLine/Invoice, OrderItem/Order, TeamMember/Team, FinancialPlanAssumption/FinancialPlan. The longest match wins, so a name that begins with two declared entities belongs to the longer one.",
-          "The entity's name ends in a line-item noun (Line, LineItem, Item, Detail, Entry, Row, singular or plural) and one of its foreign keys resolves to a declared entity — RecommendationItem under InvestmentRecommendation."
-        ],
-        quietOn: "An entity that merely references another. Most foreign keys are references, and neither shape fires on one."
-      }
-    },
-    checkerCodes: {
-      EML103: "A column the generator already adds (id, version, the audit pair, the soft-delete pair), declared in the model.",
-      EML119: "A reference-shaped column with no FK modifier - the lookup is lost.",
-      EML146: "A status/state/stage column with no %%field enum binding - the dropdown is lost.",
-      EML147: "%%entity ... parent: names an entity that is not declared, or the entity names itself.",
-      EML148: "%%entity ... parent: is declared but the child has no foreign key back to the parent, so the detail tab has nothing to link on.",
-      EML149: "info — an entity shaped like a line item that declares no parent:. Names the candidate parent and the column a tab would link on. Never an error: identifyingAChild's three questions are about the business, not the document.",
-      EML163: "error — `%%entity <E> identifier:` names a column the entity does not declare, or names none. The parser drops the unknown column, and a declaration left with none falls back to the derivation.",
-      EML164: "warning — `%%entity <E> identifier:` names the primary key (a uuid, which a display value exists to hide), names only columns bound to a %%enum (every row would read the same few words), or names only optional columns of the entity's own (a record with them empty has no name of its own).",
-      EML165: "info — an entity with no column that names it (no name, no first_name + last_name, no code/reference/number) and no `identifier:` declaration. Names the columns the derivation would choose - its first two references, its first text column, or a parent and a date - and the declaration that would fix it. Answer every one before delivering: declare what people call the record.",
-      EML166: "error — `mobile:` on a %%entity, %%report or %%dashboard is neither true nor false. Anything else would leave it off the phone without saying so.",
-      EML167: "warning — `%%entity <E> mobile:` on a line item. It has no window of its own, so it is on the phone exactly when its parent's window is; put the line on the parent.",
-      EML168: "warning — a `%%dashboard` with `mobile: true` lists %%report directives that are not `mobile: true`. Those tiles are left out of the dashboard on the phone; mark the reports too, or take them off the list.",
-      EML155: "info — a line item of a line item: parent: names an entity that is itself declared parent:. The dictionary has two levels, so the deeper entity is generated as a top-level one (own window and dashboard card, foreign key kept) rather than as a tab. Mirrors flattenNestedLineItems in the generator's parser; only a parent: that takes effect (declared parent, foreign key to it) counts.",
-      EML150: "warning — an entity declared parent: is also named in a %%category. The category asks for a dashboard card the directive has taken away.",
-      EML151: "warning — entity or column help that restates its own name instead of describing it. See helpText.mustBeDomainKnowledge.",
-      EML152: "warning — an entity with no help text at all.",
-      EML169: "warning — an entity with no %%entity icon:. Auto-fixable.",
-      EML179: "warning — an icon: that is not a lucide name. Auto-fixable.",
-      EML153: "warning — columns with no help text, reported once per entity.",
-      EML154: "warning — a %%category with no `name:` key. category.parser.ts requires one and skips the line without it, so the whole grouping is silently lost and its entities fall into the default General category.",
-      EML500: "A `kind: state` workflow bound to an entity with no status/state/stage column at all - the machine has nothing to track.",
-      EML275: "error — a cross-entity UpdateEntity/DeleteEntity step whose targetField is not a column of the target entity. targetField is matched on the target table against the triggering record's id; a child reaching its parent writes targetSource: <fk column> instead.",
-      EML513: "warning — a `kind: state` machine ends the diagram at its first state (`draft --> [*]` beside `[*] --> draft`). Every `x --> [*]` state is Final and a Final record is locked, so every record of the entity is locked as soon as it is saved: it can be neither edited nor deleted and moves on only by a button. Remove the `--> [*]` line; if a record may be discarded from the start state, draw a move to a state that ends the diagram instead.",
-      EML514: "warning — a `CreateEntity` step inserts exactly the columns its `fields` map names, and nothing fills a required reference (an FK not marked OPTIONAL) it leaves out. The insert is refused with a NOT NULL violation, the process fails and, when a rule starts it, so does the save that triggered it. Add the column to `fields` (a column of the triggering record, or a variable an earlier step published with `as:`), or mark it OPTIONAL in the erDiagram.",
-      EML515: "warning — a column bound to a `%%enum` of words (`%%field E.c enum: X`) is declared integer, decimal, boolean or a date. The dictionary offers the enum's values as the column's dropdown, the database type refuses the first one chosen (400, \"a value was not valid for its column type\"), and no record of the entity can be created from its form. Declare the column string, or drop the binding if the column is a number.",
-      EML516: "warning — an entity is named like a page of the generated application (`Dashboard`, `Login`, `Admin`, `Api`, `Auth`, `Index`). Each entity's list page is written to a route named after it, so the entity's grid replaces that page: `Dashboard` replaces the home dashboard that lists every category, so the application has no way to its screens. Rename the entity and the columns that point at it.",
-      EML509: "error — a `kind: state` machine draws a state named `final` or `error`. The record lifecycle reserves both as stored values: Final is every state the diagram ends, and Error is where a record whose Draft workflows failed goes. Compared exactly, so a `FINAL` status is an ordinary state.",
-      EML511: "info — a move the state diagram draws that no %%rbac line names. It is open to anyone who may update the entity, and the administrator; reported once per machine, listing the moves, so the choice is a visible one.",
-      EML512: "warning — a move rule (`<Entity>StateProgress`) or move saga (`<Entity><State>Move`) left from before action buttons: the saga only writes the state field and clears `_at` columns, the rule only starts such sagas. A button makes the move now, so they would move the record a second time. Auto-fixable: the section is removed and the `<state>_at` help rewritten (language/move-facts.ts).",
-      EML508: "warning — a saga's UpdateEntity step writes a value into a state field that the entity's state machine does not draw.",
-      EML178: "warning — a %%section row places the state field. The state is shown read-only in the form's header and as a list column, never in the form body. Auto-fixable: removed from the row."
-    },
-    reportDesigns: {
-      description: "Generated applications include a document report subsystem backed by the AnkaReport library. One default AnkaReport layout is seeded per entity into sys_report_designs at generation time. Administrators can customise any layout at Admin → Report Designs. Users get a Print button on a record's detail view (visible only when a design exists for that table), and can export the rendered report to PDF.",
-      table: "sys_report_designs",
-      columns: {
-        id: "UUID primary key",
-        table_name: "Entity table name; UNIQUE — one design per table",
-        name: 'Human-readable design name (e.g. "Contact Default Report")',
-        layout: "JSONB AnkaReport ILayout object — headerSection, contentSection, footerSection"
-      },
-      defaultLayout: {
-        description: "Generated by packages/generator/templates/common/seeds/report-designs.ts.hbs. Fields in the layout are every non-audit, non-PK column: not id, created_at, updated_at, deleted_at, version.",
-        structure: {
-          headerSection: 'height 56; entity displayName + " Report" in 20pt bold #0f4c75',
-          contentSection: 'binding: "records"; one label+value row per field, 24pt high with 4px gap',
-          footerSection: 'height 28; "Generated by APPWITHAI" in 9pt #9ca3af centered'
-        }
-      },
-      adminRoutes: [
-        "GET /admin/reports — lists all entity tables with Designed/New badge",
-        "GET /admin/reports/:tableName — opens AnkaReport designer pre-loaded with the existing layout"
-      ],
-      backendEndpoints: [
-        "GET /sys/report-designs — list all designs",
-        "GET /sys/report-designs/:tableName — get design by table",
-        "POST /sys/report-designs — create (admin only)",
-        "PUT /sys/report-designs/:tableName — upsert (admin only)",
-        "DELETE /sys/report-designs/:tableName — delete (admin only)"
-      ],
-      printButton: "Appears in the record toolbar (ADToolbar hasPrintReport prop) only when a design exists for the current entity. Clicking opens ReportPrintModal which renders the report via AnkaReport.render() and offers PDF export.",
-      authoringNote: "No EML directive controls report designs. The default layout is always seeded automatically from the entity's columns. Customisation is done through the running Admin UI, not through the model."
-    }
-  },
-  cardinalities: {
-    description: "Mermaid ER relationship operators and their semantic meaning. Left/right glyphs encode min/max multiplicity; EML maps the pair to a cardinality kind and infers the foreign-key side.",
-    glyphReference: {
-      "||": "exactly one",
-      "|o": "zero or one",
-      "o|": "zero or one",
-      "}o": "zero or many",
-      "o{": "zero or many",
-      "}|": "one or many",
-      "|{": "one or many"
-    },
-    map: [
-      {
-        operator: "||--||",
-        kind: "oneToOne",
-        example: "User ||--|| Profile : has"
-      },
-      {
-        operator: "||--o{",
-        kind: "oneToMany",
-        example: "Company ||--o{ Contact : employs"
-      },
-      {
-        operator: "||--|{",
-        kind: "oneToMany",
-        example: "Order ||--|{ OrderItem : contains"
-      },
-      {
-        operator: "}o--||",
-        kind: "manyToOne",
-        example: "Deal }o--|| DealStage : in_stage"
-      },
-      {
-        operator: "}|--||",
-        kind: "manyToOne",
-        example: "OrderItem }|--|| Order : belongs_to"
-      },
-      {
-        operator: "}o--o{",
-        kind: "manyToMany",
-        example: "Student }o--o{ Course : enrolls"
-      },
-      {
-        operator: "}|--|{",
-        kind: "manyToMany",
-        example: "Author }|--|{ Book : writes"
-      },
-      {
-        operator: "|o--o|",
-        kind: "oneToOne",
-        example: "Employee |o--o| ParkingSpot : assigned"
-      }
-    ]
-  },
-  hooks: {
-    description: "Lifecycle event points a workflow hook may bind to. Each %%hook directive generates a handler function in the generated backend (src/modules/hooks/handlers/<Entity>.ts), registered against the event and run by the bus service around the matching CRUD operation.",
-    types: [
-      {
-        type: "beforeCreate",
-        phase: "before",
-        op: "create",
-        purpose: "Validate/transform an entity before insert (e.g. hash password, generate slug)."
-      },
-      {
-        type: "afterCreate",
-        phase: "after",
-        op: "create",
-        purpose: "Side effects after insert (e.g. send welcome email, emit event)."
-      },
-      {
-        type: "beforeUpdate",
-        phase: "before",
-        op: "update",
-        purpose: "Validate/transform before update."
-      },
-      {
-        type: "afterUpdate",
-        phase: "after",
-        op: "update",
-        purpose: "Side effects after update (e.g. audit, cache invalidation)."
-      },
-      {
-        type: "beforeDelete",
-        phase: "before",
-        op: "delete",
-        purpose: "Guard/validate before delete (e.g. block if referenced)."
-      },
-      {
-        type: "afterDelete",
-        phase: "after",
-        op: "delete",
-        purpose: "Cleanup after delete (e.g. remove files)."
-      },
-      {
-        type: "beforeQuery",
-        phase: "before",
-        op: "query",
-        purpose: "Mutate the query before it runs (e.g. tenant scoping)."
-      },
-      {
-        type: "afterQuery",
-        phase: "after",
-        op: "query",
-        purpose: "Post-process query results."
-      },
-      {
-        type: "customValidate",
-        phase: "validate",
-        op: "any",
-        purpose: "Cross-field/business validation independent of a single CRUD verb."
-      },
-      {
-        type: "beforeRead",
-        phase: "before",
-        op: "read",
-        purpose: "Guard/transform a single-record read."
-      },
-      {
-        type: "afterRead",
-        phase: "after",
-        op: "read",
-        purpose: "Post-process a single record (e.g. redact fields)."
-      },
-      {
-        type: "beforeList",
-        phase: "before",
-        op: "list",
-        purpose: "Adjust list parameters (filter/sort/paginate)."
-      },
-      {
-        type: "afterList",
-        phase: "after",
-        op: "list",
-        purpose: "Post-process a list result set."
-      }
-    ],
-    directive: {
-      pattern: "%%hook <type> <handlerName> on <Entity>[<params>]",
-      regex: "%%hook\\s+(\\w+)\\s+(\\w+)\\s+on\\s+(\\w+)(\\[(?:field:\\s*\\w+(?:\\s*,\\s*field:\\s*\\w+)*)?\\])?",
-      paramForms: ["[field: slug]", "[field: slug, field: title]"]
-    }
-  },
-  ruleNodes: {
-    description: "Mapping of Mermaid node shapes to GoRules JDM node roles for business-rule decision flows.",
-    map: [
-      {
-        shape: "stadium",
-        delimiters: "([ label ])",
-        jdmType: "inputNode | outputNode",
-        resolution: "outputNode when the node has only incoming edges; otherwise inputNode.",
-        role: "Start / input context, or End / decision output.",
-        example: "A([Start: Order Received])"
-      },
-      {
-        shape: "diamond",
-        delimiters: "{ label }",
-        jdmType: "switchNode",
-        role: "Decision / branch. Outgoing edge labels are branch conditions.",
-        example: "B{Order Amount > $1000?}"
-      },
-      {
-        shape: "circle",
-        delimiters: "(( label ))",
-        jdmType: "functionNode",
-        role: "Custom function / computation step (JS expression or reusable function).",
-        example: "G((Calculate Final Price))"
-      },
-      {
-        shape: "rect",
-        delimiters: "[ label ]",
-        jdmType: "expressionNode",
-        role: "Expression / assignment / action (set output fields, apply a value).",
-        example: "C[Apply Premium Discount 15%]"
-      },
-      {
-        shape: "rounded",
-        delimiters: "( label )",
-        jdmType: "functionNode",
-        role: "Rounded rectangle, treated like a function/computation step (used for calculate steps).",
-        example: "G(Calculate Final Price)"
-      }
-    ],
-    actions: {
-      description: "Side-effecting actions a rule may emit, evaluated by the rules engine after the decision runs. A %%action directive inside a rules section declares one: the `when` expression becomes the decision-table row's condition, and the remaining keys become its outputs. Without this a model-declared rule could only decide, never act — the action vocabulary existed solely in the app's decision-table editor.",
-      directive: "%%action <name> <actionType> when: <expr> <key>: <value> ...",
-      whenForm: 'A zen expression over the record being written, e.g. `severity == "critical"`. `true` fires on every write. It is the last key parsed before the action\'s own keys, so quote values containing a `key:` sequence.',
-      types: [
-        {
-          name: "trigger-workflow",
-          purpose: "Run a workflow definition by name. This is what gates a `kind: saga` workflow declared with `trigger: rule` on a condition.",
-          required: ["workflow"],
-          optional: ["message"],
-          example: '%%action escalate trigger-workflow when: severity == "critical" workflow: CriticalDeviationEscalation'
-        },
-        {
-          name: "validation-error",
-          purpose: "Reject the write. The message is returned to the caller.",
-          required: ["message"],
-          optional: [],
-          example: '%%action requireCause validation-error when: status == "closed" and root_cause == null message: A closed deviation needs a root cause'
-        },
-        {
-          name: "transform",
-          purpose: "Overwrite a field on the record being written.",
-          required: ["field", "value"],
-          optional: ["message"],
-          example: "%%action stampSeverity transform when: true field: severity value: major"
-        }
-      ]
-    }
-  },
-  workflowConstructs: {
-    description: "Node/edge vocabulary for process workflows and state workflows.",
-    flowShapes: {
-      stadium: "Start/End terminal ( ([label]) )",
-      rect: "Process step ( [label] )",
-      diamond: "Gateway/decision ( {label} )",
-      circle: "Event/signal ( ((label)) )",
-      rounded: "Sub-process/task ( (label) )"
-    },
-    stateForm: {
-      start: "[*] --> FirstState",
-      end: "LastState --> [*]",
-      transition: "StateA --> StateB : eventName",
-      mappingHint: "States are the values of the bound entity's lifecycle column, between Draft and Error; transitions are the moves its action buttons make.",
-      enforcement: "The edges are enforced, not merely documented. A record moves only along an edge the diagram draws — by an action button (POST /api/bus/<entity>/<id>/transition) or by a workflow's UpdateEntity step — and a move with no edge from the record's state is refused with 409 `INVALID_TRANSITION`. This holds for every caller, the master role included: an edge the diagram never drew is not a permission an administrator lacks, it is a move that does not exist.",
-      lifecycle: "Every record has a lifecycle (language/state-field.ts is the one statement of it). It is saved in Draft. With no state machine it goes to Final when its workflows succeed, or to Error with their message when they fail; its column is `doc_status` (draft | final | error). With a machine its column is the state field, holding Draft, the machine's states and Error: a save from Draft or Error runs the workflows and, if they succeed, moves the record to the machine's initial state (staying in Draft when the machine starts there — a state named draft under any spelling is the lifecycle's Draft). Every state the diagram ends (x --> [*]) is Final. A Final record is locked: an update or delete is refused with 409 `RECORD_FINAL`, and only the `reopen` move, by the administrator or a role `%%rbac role:x on Entity.reopen` names, takes it back to Draft. An Error record stays editable; saving it starts over from Draft. A workflow that fails on a button press, or on saving a record in an intermediate state, rolls the change back with 422 and its message, and the record keeps its status. `final` and `error` are reserved state names (EML509).",
-      moves: "An action button for each edge out of the record's state, labelled with the status it moves to (an edge into `closed_won` reads Closed won, whatever the edge is called); the edge's event stays the move's name for `%%rbac`, the API and the history. Pressing it saves the form in its current status, then runs the workflows bound to that status (`status: <state>` on a workflow) in a second transaction and moves the record only if they all succeed; a choice of several buttons opens a menu. A move is limited to roles with `%%rbac role:<role> on <Entity>.<event>` (or `.from->to` for an edge with no label); a move no line names is open to anyone who may update the entity (EML511, info). A move may name an assignee who holds the next status's role. Each move stamps the `<state>_at` column when the entity has one and is logged in sys_record_transitions.",
-      stateField: "The state field is the column the machine drives: `status`, else `state`, else `stage`, whichever the bound entity declares first in that order (language/state-field.ts is the one statement of it, read by the checker, the generator and both runtimes). An entity with none drives the managed `workflow_status` column and draws EML500.",
-      systemManaged: 'Nobody types a status into a form. The lifecycle column is written by the save pipeline, an action button, or a workflow moving along a drawn edge. The generated API strips a value that equals the stored one (so a whole-record save still works) and refuses one that differs with 403 and `details.code: "STATE_FIELD_SYSTEM_MANAGED"`, for every caller, the master role included — the button is the way to move it. Move rules and sagas written before buttons existed are EML512, and the fixer removes them.',
-      display: "Where an entity has a state field it is shown, and it is shown in two places only. On the record's form it is a read-only badge in the top header, beside the record's title - never an input, on create or on edit. In the list grid it is always a column, whatever else the grid shows; it is not grid noise and an administrator's grid-visibility toggle cannot hide it. It is therefore never placed in a %%section row (EML178), and its absence from every row is not a gap (EML170/EML172 do not count it).",
-      readingTheEdges: "GET /api/bus/<entity>/<id>/actions returns the moves the caller may make from the record's state (the buttons), and GET /api/workflows/transitions every stored edge, optionally narrowed by ?table= and ?from=.",
-      runtimeFlows: "The model's machine is where a table's flow starts, not where it must stay. An administrator draws a status flow in the running NestJS application (Admin -> State Flows, a states-and-transitions editor with a live diagram) and it becomes that table's flow of record: a kind: state row of sys_workflow_definitions with source 'designer', loaded by LifecycleStore in place of the model's, and followed by the buttons, the transition API, the save pipeline and the guard. The seed never writes such a row, so regenerating keeps it; switching it off or deleting it returns the table to the model's flow. It works on any table, including one the model gave no machine: that table ran on doc_status, so its Final records move to the new flow's first state and Draft and Error records stay where they are; switched off or deleted, every record in one of its states goes back to Final. A flow that drops a state some live record is in is refused with 409 LIFECYCLE_STATES_IN_USE, naming each state and its count. Who may press each transition is set beside the flow (GET and PUT /api/workflow-definitions/<id>/grants, one entry per from -> to edge with its roles): saving them replaces every move grant on that table, the %%rbac moves the model seeded included, and fires access_changed. A grant follows its edge when the flow is redrawn; one on an edge the new flow drops is switched off rather than deleted. Model-declared workflow and process definitions (source 'model') stay read-only in the app; Business Rules, Workflows and State Flows are three separate admin lists, each paginated on the server."
-    },
-    workflowKinds: {
-      hook: {
-        form: "%%workflow <name> entity: <Entity> kind: hook [status: <state>]",
-        description: "A flowchart whose steps represent operations on a single entity. %%hook directives bind named handlers to the entity's CRUD lifecycle events. Fully parsed by the shipped hook-parser.",
-        diagram: "flowchart",
-        shipped: true
-      },
-      state: {
-        form: "%%workflow <name> entity: <Entity> kind: state",
-        description: "A stateDiagram-v2 whose states are the bound entity's lifecycle between Draft and Error. Each transition is an action button, limited to the roles a %%rbac line names, and the edges are enforced as the entity's topology — see stateForm.lifecycle, stateForm.moves and stateForm.enforcement. %%trigger directives declare external event sources. Fully parsed by the shipped hook-parser.",
-        diagram: "stateDiagram-v2",
-        shipped: true
-      },
-      saga: {
-        form: "%%workflow <name> entity: <Entity> kind: saga [trigger: automatic|rule] [operation: CREATE|UPDATE|DELETE|ALL] [status: <state>]",
-        description: "A flowchart whose nodes are executable steps. Each node is bound to a step by a %%step directive naming the node id and its step type; the flowchart edges give the running order. Compiles to BPMN service tasks seeded into sys_workflow_definitions and run by the generated workflow executor. This is how a multi-entity, multi-step process — create a row here, update one there, delete a third, passing values between the steps — is expressed in the model rather than drawn by hand in the app.",
-        diagram: "flowchart",
-        shipped: true,
-        trigger: {
-          automatic: "Runs on every write to the bound entity that matches the workflow's operation. The default.",
-          rule: "Runs only when a business rule emits a trigger-workflow action naming it, so the rule's condition decides. Use this whenever the workflow should not fire on every write."
-        },
-        ordering: "Steps run in flowchart edge order, walking forward from every node with no incoming edge. A node with a %%step but no edges still runs, after the wired ones, in document order — the canvas implies a step runs even when the connection was left implicit.",
-        example: "%%workflow CriticalDeviationEscalation entity: DeviationReport kind: saga trigger: rule operation: CREATE",
-        operation: "Which write runs the workflow. Defaults to CREATE. Only consulted for trigger: automatic — a rule-triggered workflow is resolved by name, so the rule decides.",
-        status: "Bind the workflow to a move: `status: <state>` (a state of the entity's kind: state workflow) with trigger: automatic operation: UPDATE. A button press is two transactions — the first saves the form and leaves the status where it is, the second runs the workflows bound to the target state and moves the record only if every one succeeds. A failure rolls the second back: the saved values stay, the status does not move, and the reason is recorded. Checked by EML243 (the state must be drawn), EML244 (an update must start it) and EML245 (some arrow must lead into the state). An entity with no status machine has Draft and Final only; its update workflows already run on the way to Final, so it takes no status:."
-      }
-    },
-    stepNodes: {
-      description: "Executable step types for a `kind: saga` workflow. A %%step directive binds a flowchart node to one of these and supplies its properties; each becomes one bpmn:serviceTask with appwithai:property extension elements. This table is the single source of truth for the checker, the generator, the EML authoring canvas and the generated Workflow Designer.",
-      directive: "%%step <nodeId> <stepType> <key>: <value> ...",
-      propertyForm: "Space-separated `key: value` pairs. A value runs to the next `<key>:` token or the end of the line, so it may contain spaces. `fields` is JSON and must be the last key on the line.",
-      variables: "Steps share a context: the triggering record's columns, plus every variable a previous step published. CreateEntity publishes the new row's id under `as`; Formula publishes under `target`. A later step reads one by naming it in `source` or `targetSource`. This is what lets a workflow reach a row it created earlier.",
-      loopMembership: "`in: <loopId>` joins a step to a %%loop declared in the same section. It is read off every step type alike, before the type is consulted at all, so it belongs to no single contract below and is deliberately absent from their `optional` lists. A reader validating step properties must treat it as known for every type — see automations.loops and the %%loop directive.",
-      types: [
-        {
-          name: "UpdateEntity",
-          purpose: "Write one column on the triggering record, or on rows of a related entity. `value: null` clears the column. It is the only writer of a state field: no person changes one.",
-          required: ["field"],
-          oneOf: [["source", "value"]],
-          optional: ["entity", "targetField", "targetSource"],
-          rowTargeting: "Defaults to the record that triggered the workflow. To reach another entity, set `entity` plus either `targetSource` (a context key holding the row id) or `targetField` (a foreign key column matched against the triggering row). Targeting another entity by `id` with no `targetSource` is refused rather than guessed.",
-          example: "%%step D UpdateEntity entity: Capa targetSource: newCapaId field: effectiveness_metric source: resolutionDays"
-        },
-        {
-          name: "CreateEntity",
-          purpose: "Insert a row, optionally publishing its id for later steps.",
-          required: ["entity", "fields"],
-          optional: ["as"],
-          notes: [
-            "`fields` is a JSON object of column -> context key or literal. A string that names a context key is substituted; anything else is written as-is.",
-            "`as` names the variable the new row's id is published under. It defaults to the table name without its bus_ prefix plus `Id`. Without it a workflow can insert a row and then never reach it again."
-          ],
-          example: '%%step C CreateEntity entity: Capa as: newCapaId fields: {"title":"capaTitle","status":"open"}'
-        },
-        {
-          name: "DeleteEntity",
-          purpose: "Delete the triggering record or rows of a related entity.",
-          required: [],
-          optional: ["entity", "targetField", "targetSource", "hard"],
-          notes: [
-            "Soft by default: stamps deleted_at, so the audit trail still points at a row that exists. `hard: true` removes it.",
-            "Row targeting matches UpdateEntity exactly, including the refusal to touch another entity by `id` with no targetSource."
-          ],
-          example: "%%step F DeleteEntity entity: Capa targetSource: supersededCapaId"
-        },
-        {
-          name: "Decision",
-          purpose: "Evaluate a GoRules decision table and publish the matching row's output columns as variables the following steps read.",
-          required: [],
-          oneOf: [["decisionTable", "rule"]],
-          optional: ["publish"],
-          notes: [
-            "`decisionTable` is the table itself as JSON — { hitPolicy, inputs, outputs, rules } — for logic only this process cares about. The generator wraps it in the input -> table -> output graph the engine evaluates, so a step never carries that plumbing.",
-            "`rule` names a rule declared elsewhere in the model, for when the same table already governs the entity and the process should not fork a second copy of it.",
-            "Outputs become variables under their `field` name. `publish` narrows that to a comma-separated allow-list when a table emits more than the process needs.",
-            "A table that matches no row publishes nothing. That is how 'leave it alone' is expressed, not an error — later steps that read a variable it would have set skip themselves.",
-            "Every row must set every output column: the engine silently discards a row that leaves one unset, and one such row stops the whole table matching."
-          ],
-          example: "%%step B Decision rule: ClassifySeverity publish: priority, slaDays"
-        },
-        {
-          name: "Formula",
-          purpose: "Publish a value into the workflow context for later steps.",
-          required: ["target", "operation"],
-          operations: {
-            multiply: "target = Number(source) * Number(operand)",
-            divide: "target = Number(source) / Number(operand)",
-            add: "target = Number(source) + Number(operand)",
-            subtract: "target = Number(source) - Number(operand)",
-            set: "target = value, stored unchanged. The only way to pass text — a status, a title — to a later step.",
-            copy: "target = context[source], carried across unchanged."
-          },
-          perOperation: {
-            multiply: {
-              required: ["source", "operand"]
-            },
-            divide: {
-              required: ["source", "operand"]
-            },
-            add: {
-              required: ["source", "operand"]
-            },
-            subtract: {
-              required: ["source", "operand"]
-            },
-            set: {
-              required: ["value"]
-            },
-            copy: {
-              required: ["source"]
-            }
-          },
-          example: "%%step B Formula target: resolutionDays source: baseDays operation: multiply operand: 7"
-        },
-        {
-          name: "REST",
-          purpose: "Call an external HTTP endpoint.",
-          required: ["url"],
-          optional: ["method", "bodyTemplate"],
-          notes: ["`bodyTemplate` interpolates {{key}} from the workflow context."],
-          example: "%%step E REST url: https://hooks.example.com/notify method: POST"
-        },
-        {
-          name: "Agent",
-          purpose: "Invoke an AI agent. Placeholder pending Mastra integration — the executor logs and skips.",
-          required: ["agentId"],
-          shipped: false,
-          example: "%%step G Agent agentId: deviation-triage-v1"
-        }
-      ]
-    }
-  },
-  automations: {
-    description: "The automation dialect: the form a workflow takes when it is authored in the automation builder, which is the shipped way to build workflows and business rules in both the generator and generated applications. An automation is one sentence — a trigger, a flat list of conditions that must all pass, and an ordered list of steps. There is deliberately no graph: the executor runs steps in order and stops at the first failure, so a list is the honest representation. It is a constrained profile of `workflowConstructs.stepNodes`, not a second language: it serialises to the same mermaid flowchart with the same %%step directives, so an automation opens in a Mermaid renderer and runs through the existing executor.",
-    relationshipToSaga: "The saga form (`%%workflow <Name> entity: <E> kind: saga`, positional `%%step <node> <StepType> <k>: <v>`) is the older, more general surface. The automation form differs in three ways: the workflow is named with `%%workflow name:` and takes its entity from `%%hook`; the step type is a `type:` key rather than a positional token; and conditions are expressed as `%%guard` lines instead of being drawn as decision nodes. Both compile to the same executable steps.",
-    interoperability: "Both dialects are read by both sides. The builder's parser reads the saga form (mapping `fields`->`values`, a Formula's `target`/`source`/`operand` onto `as`/`left`/`right`, and `decisionTable` onto an inline table), and the generator reads the automation form (translating back, and unwrapping `{{name}}` references into the bare `source:`/`targetSource:` a saga uses). So a model authored by hand opens in the builder, and an automation built in a running application compiles through the generator. Downstream of that translation only saga vocabulary exists — STEP_CONTRACTS, the checker and the BPMN emitter need no knowledge that a second dialect exists.",
-    shipped: true,
-    writer: "packages/web/src/lib/automation/model.ts serializeAutomation()",
-    reader: "packages/web/src/lib/automation/model.ts parseAutomation()",
-    envelope: {
-      description: "Every serialised automation opens with these lines, in this order.",
-      lines: [
-        "flowchart TD",
-        "%%meta kind: workflow",
-        "%%workflow name: <name>",
-        "%%hook <hookName> on <Entity>"
-      ],
-      note: "The entity is carried by %%hook, not by %%workflow. A reader that cannot find %%hook has no entity binding and falls back to the caller-supplied default."
-    },
-    triggers: {
-      description: "The events an automation can start from. These are the entity lifecycle hooks the generated services already fire, so a trigger is not a new concept — it is the hook, named the way someone describing their business would name it. `%%hook` carries the hook name; the builder shows the event name.",
-      directive: "%%hook <hookName> on <Entity>",
-      note: "This is the two-token form of %%hook — event and entity, with no handler name. The three-token handler form (`%%hook beforeCreate hashPassword on User`) is the hook-binding directive documented under `hooks` and is a different construct.",
-      events: [
-        {
-          event: "created",
-          hook: "afterCreate",
-          phase: "after",
-          blocking: false,
-          purpose: "Runs after the record is written. The record already exists."
-        },
-        {
-          event: "beforeCreated",
-          hook: "beforeCreate",
-          phase: "before",
-          blocking: true,
-          purpose: "Runs before the record is written, so it can still block the write."
-        },
-        {
-          event: "updated",
-          hook: "afterUpdate",
-          phase: "after",
-          blocking: false,
-          purpose: "Runs after the change is saved."
-        },
-        {
-          event: "beforeUpdated",
-          hook: "beforeUpdate",
-          phase: "before",
-          blocking: true,
-          purpose: "Runs before the change is saved, so it can still block it."
-        },
-        {
-          event: "deleted",
-          hook: "afterDelete",
-          phase: "after",
-          blocking: false,
-          purpose: "Runs after the record is removed."
-        },
-        {
-          event: "beforeDeleted",
-          hook: "beforeDelete",
-          phase: "before",
-          blocking: true,
-          purpose: "Runs before the record is removed, so it can still block it."
-        }
-      ]
-    },
-    conditions: {
-      description: "A flat list of checks that must ALL pass for the steps to run. There is no OR and no nesting: an author who needs alternatives writes a second automation, which stays readable where a boolean tree does not. Zero conditions means the automation always runs.",
-      directive: "%%guard <field> <operator> <jsonValue>",
-      valueEncoding: 'JSON.stringify — so a string value is quoted (`"open"`) and a number is bare (`3`). Operators of arity 0 still emit a value token, which readers ignore.',
-      resolvedConflict: {
-        was: "%%guard once meant both an automation condition and an RBAC role restriction — one keyword, two unrelated meanings.",
-        resolution: "The RBAC sense was renamed to %%rbac. That side was renamed rather than the automation side because it had no shipped parser and no stored data: it existed only in this definition and the spec, so the rename costs nothing, while renaming the condition form would have meant rewriting every stored automation.",
-        compatibility: 'A model written before the rename may still carry `%%guard role:... on <Entity>.<op>`. The automation reader detects that shape and skips it instead of parsing it as a check on a field called "role:admin" with an operator of "on" — a condition that can never pass, which would silently disable the automation.'
-      },
-      operators: [
-        {
-          id: "eq",
-          label: "is",
-          arity: 1
-        },
-        {
-          id: "neq",
-          label: "is not",
-          arity: 1
-        },
-        {
-          id: "gt",
-          label: "is greater than",
-          arity: 1
-        },
-        {
-          id: "gte",
-          label: "is greater than or equal to",
-          arity: 1
-        },
-        {
-          id: "lt",
-          label: "is less than",
-          arity: 1
-        },
-        {
-          id: "lte",
-          label: "is less than or equal to",
-          arity: 1
-        },
-        {
-          id: "contains",
-          label: "contains",
-          arity: 1
-        },
-        {
-          id: "startsWith",
-          label: "starts with",
-          arity: 1
-        },
-        {
-          id: "isEmpty",
-          label: "is empty",
-          arity: 0
-        },
-        {
-          id: "isNotEmpty",
-          label: "is not empty",
-          arity: 0
-        },
-        {
-          id: "changed",
-          label: "changed",
-          arity: 0
-        }
-      ]
-    },
-    steps: {
-      description: "An ordered list. Each step gets a generated node id (`s1`, `s2`, …) and one `type:` line, followed by one line per property. A step may name its result with `as:`, which publishes a reference later steps can read.",
-      directives: [
-        "%%step <nodeId> type: <StepType> [as: <resultName>]",
-        "%%step <nodeId> <propertyKey>: <value>",
-        "%%step <nodeId> table: <decisionTableJson>"
-      ],
-      types: [
-        {
-          type: "Decision",
-          purpose: "Evaluate a rule table and publish its outputs.",
-          properties: ["ruleTable", "inputs"],
-          example: `%%step s1 type: Decision as: tier
-%%step s1 ruleTable: Assay tier`
-        },
-        {
-          type: "CreateEntity",
-          purpose: "Create a record on another entity.",
-          properties: ["entity", "values"],
-          example: `%%step s2 type: CreateEntity as: newId
-%%step s2 entity: ChemicalInventory`
-        },
-        {
-          type: "UpdateEntity",
-          purpose: "Write a field, by default on the triggering record. To write another entity, name it and say which row: `target: {{id}}` (a value an earlier step published) or `target: <fk_column>` (a column on that entity matched against the triggering record).",
-          properties: ["entity", "target", "field", "value"],
-          example: `%%step s3 type: UpdateEntity
-%%step s3 field: status
-%%step s3 value: {{tier}}`
-        },
-        {
-          type: "DeleteEntity",
-          purpose: "Remove a record.",
-          properties: ["entity", "target"],
-          example: `%%step s4 type: DeleteEntity
-%%step s4 entity: Vendor`
-        },
-        {
-          type: "Formula",
-          purpose: "Compute a value from two operands and publish it.",
-          properties: ["operation", "left", "right"],
-          example: `%%step s5 type: Formula as: total
-%%step s5 operation: add
-%%step s5 left: {{order.subtotal}}
-%%step s5 right: 9`
-        },
-        {
-          type: "REST",
-          purpose: "Call an external service.",
-          properties: ["method", "url", "body"],
-          example: `%%step s6 type: REST
-%%step s6 method: POST
-%%step s6 url: https://lims.example.com/hook`
-        }
-      ]
-    },
-    references: {
-      description: "What a step can read: fields of the triggering record, and the published results of every step above it. A reference is written in double braces and resolved positionally — a step can only see what precedes it, which is what makes the ladder safe to reorder.",
-      form: "{{<name>}}",
-      sources: [
-        "{{<entity>.<field>}} — a field of the triggering record, entity name lowercased",
-        "{{<resultName>}} — the result of an earlier step, named by its `as:`"
-      ]
-    },
-    loops: {
-      description: "Repeat while a rule holds. `%%loop <loopId> while: <field> <operator> <value>` declares one, and a step joins it with `%%step <nodeId> in: <loopId>`. The member steps run in order and repeat for as long as the check passes; the loop ends the first time it fails. The check is re-evaluated before every pass against the record as it stands then — a step inside the loop changes the record, and that change is what ends the loop.",
-      directives: [
-        "%%loop <loopId> while: <field> <operator> <value> max: <n>",
-        "%%step <nodeId> in: <loopId>"
-      ],
-      operators: "The same eleven as automations.conditions — one vocabulary for every check in the language.",
-      safety: {
-        required: true,
-        form: "max: <n>",
-        note: "Every loop must declare its own ceiling; there is no default and no engine-wide constant. A while-loop is genuinely unbounded, and an automation runs inside the write that triggered it, so a check that never fails holds a database transaction open until something times out. After `max` passes the loop is abandoned and the run is marked FAILED with the loop and the limit named. This is a backstop, not a second way to spell the count: reaching it means the automation is wrong, so it is reported rather than finishing quietly as though the loop had ended on its own.",
-        whyPerLoop: "How many passes is obviously too many is a property of the work, not of the engine. A retry that should give up after 5 and a reconciliation that legitimately runs 800 cannot share one number without the ceiling being meaningless for one of them.",
-        minimum: 1,
-        maximum: "none — the author owns the number",
-        missing: "A loop with no `max` is refused by the builder and warned about by the compiler. An executor meeting one anyway runs a single pass and gives up, because the safe direction for a loop nobody bounded is not to run it."
-      },
-      staticCheck: "A loop whose check reads a field that no member step writes is refused when the model is compiled: it would read the same every pass, so it either never runs or runs until the safety limit cuts it off. The check is deliberately shallow — only UpdateEntity writes are matched by field name, and every other step type is treated as able to change anything, so it reports only the case it is certain about.",
-      nesting: "Not supported. A loop may not contain another loop; a step names at most one `in:`. Flattening nested repeats is what makes the ladder readable and the cost predictable.",
-      references: "Steps inside a loop see the same values as steps outside it, plus `{{<loopId>.iteration}}` — the 1-based pass number. A value published by a step inside the loop is overwritten on each pass, so after the loop it holds what the last pass produced.",
-      drawnAs: "A Mermaid `subgraph <loopId>[Repeat while <check>]` wrapping the member nodes, so the repetition is visible in any renderer rather than living only in the directives."
-    },
-    nodes: {
-      description: "The drawn flowchart carries no semantics — it exists so the document renders as a diagram. Every node is regenerated from the directives on write, and readers take meaning only from the %% lines.",
-      start: "start([<Entity> <trigger label>])",
-      guard: "guard{<conditions joined by ' and '}}",
-      step: "s<n>[<step summary>]",
-      loop: "subgraph <loopId>[Repeat <n> times] … end",
-      done: "done([Done])"
-    }
-  },
-  directives: {
-    description: "Reserved %% directive comments. All are renderer-safe (ignored by Mermaid) and interpreted by the generator. %%hook, %%step, %%action, %%workflow and %%guard are parsed by the shipped compilers; the remainder are the EML extension surface, documented here as the authoritative language contract.",
-    reserved: [
-      {
-        keyword: "%%meta",
-        form: "%%meta <key>: <value>",
-        status: "compiled",
-        consumedBy: [
-          "language/composer.ts (section classification and round-trip)",
-          "packages/generator/src/eml (section extraction via composer)"
-        ],
-        purpose: "Document/section metadata: name, kind (erd|rules|workflow), version, entity binding, description (application summary seeded into sys_system.APP_DESCRIPTION and the generated manual), stack.",
-        examples: [
-          "%%meta name: CRM Core",
-          "%%meta kind: rules",
-          "%%meta entity: Order",
-          "%%meta version: 1.0.0",
-          "%%meta description: This application manages customer relationships, sales pipelines, and support tickets for mid-market B2B companies."
-        ]
-      },
-      {
-        keyword: "%%hook",
-        form: "%%hook <type> <handler> on <Entity>[<params>]   |   %%hook <type> on <Entity>",
-        status: "compiled",
-        consumedBy: [
-          "packages/generator/src/hooks/index.ts (handler form -> lifecycle handler modules)",
-          "packages/web/src/lib/automation/model.ts (two-token form -> automation trigger)"
-        ],
-        purpose: "Bind an entity lifecycle event. The three-token form names a handler to run (SHIPPED, parsed by hook-parser.ts). The two-token form omits the handler and is the automation trigger: it says which event starts the automation and on which entity, with the steps carried by %%step (SHIPPED, parsed by automation/model.ts).",
-        examples: [
-          "%%hook beforeCreate hashPassword on User",
-          "%%hook afterCreate on DeviationReport"
-        ]
-      },
-      {
-        keyword: "%%step",
-        form: "%%step <nodeId> <stepType> <key>: <value> ...   |   %%step <nodeId> type: <stepType> [as: <name>]",
-        status: "compiled",
-        consumedBy: ["packages/generator/src/workflows/steps.ts"],
-        purpose: "Bind a flowchart node in a `kind: saga` workflow to an executable step. `nodeId` is the node's id in the flowchart; `stepType` is one of workflowConstructs.stepNodes.types. Compiles to a bpmn:serviceTask (SHIPPED, parsed by packages/generator/src/workflows/index.ts).",
-        examples: [
-          "%%step B Formula target: baseDays operation: set value: 3",
-          '%%step C CreateEntity entity: Capa as: newCapaId fields: {"title":"capaTitle","status":"open"}',
-          "%%step D UpdateEntity field: status value: escalated",
-          "%%step F DeleteEntity entity: Capa targetSource: supersededCapaId"
-        ]
-      },
-      {
-        keyword: "%%action",
-        form: "%%action <name> <actionType> when: <expr> <key>: <value> ...",
-        status: "compiled",
-        consumedBy: ["packages/generator/src/rules/index.ts"],
-        purpose: "Declare a side-effecting rule action inside a `%%rule` section. A section carrying %%action directives compiles to a GoRules decision table — one row per directive — instead of a node graph, which is the shape the rules engine reads actions from (SHIPPED, parsed by packages/generator/src/rules/index.ts).",
-        examples: [
-          '%%action escalate trigger-workflow when: severity == "critical" workflow: CriticalDeviationEscalation',
-          "%%action requireCause validation-error when: root_cause == null message: A root cause is required"
-        ]
-      },
-      {
-        keyword: "%%entity",
-        form: "%%entity <Name> <key>: <value>",
-        status: "compiled",
-        consumedBy: [
-          "packages/generator/src/parsers/mermaid.parser.ts (help:/description:, icon:, identifier:, parent:, label: and mobile: are compiled; prefix:, softDelete: and audited: are validated only)",
-          "language/checker.ts (EML160, EML161, EML162, EML163-EML165 for identifier:, and EML166-EML167 for mobile:)"
-        ],
-        purpose: "Attach entity-level metadata not expressible in the ERD block: the sentence that explains the entity to whoever opens its screen, the icon that represents it, the columns its records are called by (identifier: - its display value, compiled to sys_column.is_identifier; see applicationDictionary.displayValue), the parent it is a line item of, whether the phone app shows its records (mobile: - compiled to sys_window.is_mobile, off unless it says true), plus table prefix (bus/sys), soft delete, label, audited.",
-        examples: [
-          "%%entity Account help: A company you sell to. One account holds many contacts and every deal you run with them.",
-          "%%entity Patient icon: stethoscope",
-          "%%entity InventoryTransaction identifier: sample_id, performed_by",
-          "%%entity Patient mobile: true",
-          "%%entity Order audited: true",
-          "%%entity ICU_ADMISSION label: ICU admission",
-          "%%entity Account prefix: bus",
-          "%%entity Session softDelete: false"
-        ],
-        iconNaming: "`icon:` is a lucide icon name (https://lucide.dev/icons). PascalCase, kebab-case and snake_case all resolve to the same icon - LayoutGrid, layout-grid and layout_grid are one. The icon explains the entity before its name is read, so every entity has one that depicts the thing itself (a pill for a medication, a bed for a bed), and no two in one category look alike: one with none is EML169, and the fixer writes the one its name suggests. A name lucide does not have is EML179 (auto-fixed to the nearest it has) because the application would draw a placeholder: `icon: flask` is the common trap, because lucide has `flask-conical` and no `flask`. The names are in common/language/icons.ts. Compiled to sys_table.icon, which is what the entity's dashboard card, its window heading and the navigation all draw. An administrator can override it afterwards in Table and Column, including by uploading an image - the same column holds both. In the browser (--standalone) stack the value is carried into model.json and served by /model, but that interface draws a text glyph and does not render it.",
-        mobile: "`mobile: true` puts an entity's window in the phone app that comes with every generated application, line items included; anything else, or no line, leaves it out. It is the starting position of the switch 'Show in mobile app' on the Window (sys_window.is_mobile), which an administrator changes in the running application and which survives a regeneration. The switch only takes away: a role must still admit the record, and with it off nobody reaches the records from a phone, an administrator included. The generated API enforces it on the session the phone's server opens. On a line item it does nothing (EML167): a line item follows its parent's window. %%report and %%dashboard take the same key for the reporting platform's own switches. The browser (--standalone) stack has no phone app and ignores it."
-      },
-      {
-        keyword: "%%field",
-        form: "%%field <Entity>.<attr> <key>: <value>",
-        status: "compiled",
-        consumedBy: [
-          "packages/generator/src/parsers/mermaid.parser.ts (the `enum:`, `help:`, `display:`, `readonly:`, `mandatory:`, `rollup:` and `calculated:` keys, and every field property through language/field-properties.ts; `ui:` and `format:` are reserved)",
-          "language/checker.ts (EML140-EML145, EML156-EML159, EML180-EML197, EML600-EML607)"
-        ],
-        purpose: "Extended field metadata: enum reference, help text, Compiere field logic (display:, readonly:, mandatory: - see applicationDictionary.fieldLogic), computed fields (rollup:, calculated: - see applicationDictionary.computedFields) and the field properties (default:, min:, max:, length:, updatable:, obscure:, encrypted:, lines:, width:, grid:, sort:, heading:, labelless:, active: - see applicationDictionary.fieldProperties), all compiled. One key per line; the value runs to the end of the line. ui: and format: are reserved. unique: is not a field property: it is rewritten as the %%index it means (EML606).",
-        examples: [
-          "%%field Order.status enum: OrderStatus",
-          "%%field Contact.account_id help: The company this person works for. Leave empty for a personal contact.",
-          "%%field Opportunity.loss_reason display: @stage@=closed_lost",
-          "%%field Opportunity.amount readonly: @stage@=closed_won | @stage@=closed_lost",
-          "%%field Contract.renewal_notice_days mandatory: @auto_renew@=Y",
-          "%%field Order.subtotal rollup: sum(OrderLine.line_amount)",
-          "%%field OrderLine.line_amount calculated: round(@quantity@ * @unit_price@, 2)",
-          "%%field Product.price min: 0",
-          "%%field Product.price max: 100000",
-          "%%field Admission.admitted_on default: @#Date@",
-          "%%field Patient.national_id obscure: A04",
-          "%%field Admission.notes lines: 4",
-          "%%field Admission.admitted_on sort: -1",
-          "%%field Patient.internal_ref grid: hidden"
-        ]
-      },
-      {
-        keyword: "%%enum",
-        form: "%%enum <Name>: <value1>[=<Label>], <value2>[=<Label>], ...",
-        status: "compiled",
-        consumedBy: ["packages/generator/src/parsers/mermaid.parser.ts"],
-        purpose: "Declare a named enumeration reusable by fields and by state workflows. A value may carry the words a person sees after `=`: the stored value is what every rule, workflow and report compares, and the label is what the dropdown, the list and the sys_ref_list row show (compiled to sys_ref_list.name; without one the value is title-cased). Two values shown alike is EML640. language/dictionary-directives.ts (parseEnumValues) is the one reading.",
-        examples: [
-          "%%enum OrderStatus: draft, submitted, approved, shipped, cancelled",
-          "%%enum DuplicateReview: CLEAR=Clear, POSSIBLE_DUPLICATE=Possible duplicate, MERGED=Merged into another record"
-        ]
-      },
-      {
-        keyword: "%%category",
-        form: "%%category name: <Name>; code: <id>; description: <text>; icon: <LucideIcon>; color: <#hex>; seq: <n>; default: true; entities: <A>, <B>",
-        dashboardScope: "A category block appears on the dashboard only when the reader may read at least one entity in it: the entity list is filtered by `%%rbac ... .read` and line items are excluded, because a child is reached through its parent. The Application Dictionary block beside the categories is the admin windows the reader is granted through sys_access, so it differs by role too.",
-        iconNaming: "A lucide icon name (https://lucide.dev/icons). PascalCase, kebab-case and snake_case all resolve to the same icon - LayoutGrid, layout-grid and layout_grid are one. A name lucide does not have is EML179 (auto-fixed to the nearest it has) because the application would draw a placeholder: `icon: flask` is the common trap, because lucide has `flask-conical` and no `flask`. The names are in common/language/icons.ts. Compiled to sys_category.icon and drawn beside the category heading on the dashboard.",
-        status: "compiled",
-        consumedBy: ["packages/generator/src/parsers/category.parser.ts"],
-        purpose: 'Group business entities into a named Application Dictionary category. The dashboard renders one block per category, ordered by name; the admin dictionary maintains them. Only `name` is required; the rest are `;`-separated and may appear in any order. `code` is a stable short identifier, slugified from `name` when omitted — it is the dictionary row\'s key, so setting it explicitly keeps that key stable across a rename. A directive may span several lines by ending each continued line with `\\`. A model that declares none gets a single "General" default holding every entity.',
-        examples: [
-          "%%category name: Compound Registry; description: Structures and aliases; icon: FlaskConical; color: #6366f1; entities: Compound, CompoundAlias",
-          "%%category name: People and Teams; default: true; entities: User, Team"
-        ]
-      },
-      {
-        keyword: "%%section",
-        form: "%%section entity: <Entity>; name: <Label>; help: <text>; rows: <column>, <column> | <column> | ...; collapsed: true",
-        status: "compiled",
-        consumedBy: [
-          "packages/generator/src/parsers/section.parser.ts -> entity.formSections",
-          "packages/generator/src/generators/dictionary.generator.ts -> sys_field_group, sys_field.sys_field_group_id / is_same_line / column_span",
-          "templates/common/seeds/sys-dictionary.ts.hbs (NestJS) and generators/wasm/model-bundle.ts (browser)"
-        ],
-        purpose: "Lay an entity's form out as headed sections of two-column rows. Each directive is one section of one entity: `name` is its heading, `help` the sentence under the heading, and `rows` its fields, rows separated by `|` and the one or two columns of a row by `,`. A row of two puts the columns side by side; a row of one spans the full width, which is where a text or memo column, or a reference worth its whole line, belongs. Sections render in declaration order and fields in row order. Repeating a section's `entity` and `name` continues it, so a long section can be written over several lines; `help` is read from the first. `collapsed: true` closes the section until it is opened. Every column of the entity but its primary key is placed in exactly one section - see applicationDictionary.formLayout. `entity`, `name` and `rows` are required. `help` may contain semicolons; no other value may.",
-        examples: [
-          "%%section entity: Order; name: Order; help: Who placed the order, when, and where it stands.; rows: order_number, order_date | customer_id, status",
-          "%%section entity: Order; name: Delivery; help: Where the goods go and how they travel there.; rows: shipping_address | carrier, tracking_number",
-          "%%section entity: Order; name: Notes; help: Anything the next person handling this order should know.; rows: notes; collapsed: true"
-        ]
-      },
-      {
-        keyword: "%%tab",
-        form: "%%tab <Entity> order: <column> [ASC|DESC]   |   %%tab <Entity> where: <column>=<operator>:<value>[, ...]   |   %%tab <Entity> readOnly: true|false   |   %%tab <Entity> insert: true|false",
-        status: "compiled",
-        consumedBy: [
-          "language/dictionary-directives.ts (the one reading)",
-          "packages/generator/src/parsers/mermaid.parser.ts -> entity.tab",
-          "templates/common/seeds/sys-dictionary.ts.hbs -> sys_tab.order_by_clause, where_clause, is_read_only, is_insert_record",
-          "bus.service.ts.hbs (applyWindowListDefaults filters and orders every list; assertTabAllows refuses writes, 403)",
-          "language/checker.ts (EML620-EML625)"
-        ],
-        purpose: "The entity's tab: which of its rows a list shows, in what order, and whether it may be written through. order: and where: use the grammar an administrator types in the Tab window (window-list-defaults.ts) - never SQL - and the runtime drops any term it cannot resolve. readOnly: true refuses every create, update and delete through the API with 403; insert: false refuses a create. Workflows and seeds write directly and are not judged. One key per line; the later wins.",
-        examples: [
-          "%%tab ADMISSION order: admitted_at DESC",
-          "%%tab ADMISSION where: status=notEquals:CANCELLED",
-          "%%tab AUDIT_EVENT readOnly: true",
-          "%%tab PAYMENT insert: false"
-        ],
-        notes: {
-          operators: "equals, notEquals, contains, startsWith, endsWith, gt, gte, lt, lte, isNull, isNotNull (EML622).",
-          oneOrderTerm: "A list is ordered by one column: a second term is dropped (EML623).",
-          lockedParents: "A locked tab on an entity other entities reference is EML625: their records could never get a new parent through the application.",
-          generatedSuites: "The generated test harness leaves a locked entity out of the entities it writes and gives it a suite asserting the 403 instead."
-        }
-      },
-      {
-        keyword: "%%role",
-        form: "%%role <role> help: <sentence>   |   %%role <role> master: true|false",
-        status: "compiled",
-        consumedBy: [
-          "language/dictionary-directives.ts (the one reading)",
-          "packages/generator/src/rbac/roles.ts (deriveAccess, through CompiledRbac.roleSettings) -> every stack, the manual, the skills and the reporting pack",
-          "templates/common/seeds/users-and-roles.ts.hbs -> sys_role.description, user_level, is_master_role",
-          "language/checker.ts (EML641-EML643)"
-        ],
-        purpose: "Describe a role %%rbac created. help: is the sentence the Roles window, the sign-in card and the manual show in place of 'Declared by %%rbac as …'. master: true seeds it as a master role, which bypasses every %%rbac restriction as the administrator does (EML643, info). %%role creates nothing: a role no %%rbac line names is EML641.",
-        examples: [
-          "%%role billing_clerk help: Raises invoices and records payments at the front desk.",
-          "%%role chief_medical_officer master: true"
-        ]
-      },
-      {
-        keyword: "%%config",
-        form: "%%config <SETTING>: <value>",
-        status: "compiled",
-        consumedBy: [
-          "language/dictionary-directives.ts (CONFIG_KEYS, the allowlist)",
-          "packages/generator/src/pipeline/parse-model.ts -> ParsedModel.config",
-          "templates/common/seeds/system-config.ts.hbs -> sys_system.config_value",
-          "backend common/chat-bridge.ts (CHAT_ENABLED, CHAT_ONLY_MODE), modules/audit/audit.service.ts (AUDIT_READS)",
-          "language/checker.ts (EML660-EML662)"
-        ],
-        purpose: "The application's own settings, over the seeded defaults: CHAT_ENABLED, CHAT_ONLY_MODE and AUDIT_READS (true/false) - the sys_system settings the running application reads while it runs, so an administrator changes them on Admin -> System Config without a restart. Settings read from the process environment at start (the rate limit, the log level) are not offered: a row for them would change nothing. Written to sys_system on a fresh database only, so an administrator's later change survives a re-seed. A secret - any setting whose name says key, token, password, secret, credential or private - is refused (EML661, auto-fixed by deleting the line), because a model is committed, shared and published.",
-        examples: ["%%config CHAT_ENABLED: false", "%%config AUDIT_READS: true"]
-      },
-      {
-        keyword: "%%index",
-        form: "%%index <Entity>(<attr>[, <attr>...]) [unique]",
-        status: "compiled",
-        consumedBy: [
-          "packages/generator/src/parsers/mermaid.parser.ts -> entity.indexes -> templates/common/migrations/bus-tables.migration.ts.hbs"
-        ],
-        purpose: "Declare a database index over one or more attributes.",
-        examples: ["%%index Contact(email) unique", "%%index Order(company_id, status)"]
-      },
-      {
-        keyword: "%%rule",
-        form: "%%rule <name> on <Entity> event: <lifecycle> priority: <n>",
-        status: "compiled",
-        consumedBy: [
-          "packages/generator/src/rules/index.ts (compileRules -> sys_rule_definitions: entity, operation from event:, priority)",
-          "language/checker.ts (rule/workflow cross-reference)"
-        ],
-        purpose: "The header of a rules section: the rule's name, its entity, and the write it runs on (event: beforeCreate/afterCreate -> CREATE, beforeUpdate/afterUpdate -> UPDATE, beforeDelete/afterDelete -> DELETE, anything else -> ALL). Compiled into one sys_rule_definitions row. What the rule decides comes from the section's %%action lines (a decision table) or its %%jdm-graph line (a whole GoRules graph); the labels of a drawn flowchart are text and decide nothing. priority is stored and shown; the runtime evaluates every matching rule and orders none by it.",
-        examples: ["%%rule pricing on Order event: beforeCreate priority: 10"]
-      },
-      {
-        keyword: "%%guard",
-        form: "%%guard <field> <operator> <jsonValue>",
-        status: "compiled",
-        consumedBy: ["packages/web/src/lib/automation/model.ts"],
-        purpose: `Automation condition — a check that must pass for an automation's steps to run (SHIPPED, parsed by automation/model.ts, and the form all stored automations use). This keyword once also meant an RBAC role restriction; that sense is now %%rbac. A reader encountering the old RBAC shape here skips it rather than reading it as a condition on a field called "role:admin".`,
-        examples: ['%%guard status eq "open"', "%%guard order.total gt 1000"]
-      },
-      {
-        keyword: "%%loop",
-        form: "%%loop <loopId> while: <field> <operator> <value> max: <n>",
-        status: "compiled",
-        consumedBy: [
-          "packages/generator/src/workflows/steps.ts",
-          "packages/web/src/lib/automation/model.ts"
-        ],
-        purpose: "Declare a repeat-while-a-rule-holds loop inside an automation (SHIPPED, parsed by automation/model.ts and the generator's saga compiler). Steps join it with `%%step <nodeId> in: <loopId>` and repeat in order for as long as the check passes, ending the first time it fails. The check is re-read before every pass, so a step inside the loop is what ends it. Bounded by the `max:` the author must declare; loops do not nest. See automations.loops.",
-        examples: ['%%loop L1 while: status eq "pending" max: 20', "%%step s2 in: L1"]
-      },
-      {
-        keyword: "%%rbac",
-        form: "%%rbac <roleExpr> on <Entity>.<target>   where <target> is a CRUD operation (create|read|update|delete|*), a move of the entity's state machine (its event, or from->to for an edge with no label), or reopen.",
-        status: "compiled",
-        consumedBy: [
-          "packages/generator/src/rbac/index.ts (compiles both forms)",
-          "packages/generator/src/rbac/roles.ts (derives the roles, one seeded account each, and per-entity visibility)",
-          "seeded into sys_access_grant (kind op | move | reopen), read through the sys_user_capability view",
-          "enforced by the generated EntityAccessGuard and CapabilityService on /bus CRUD (backend, 403)",
-          "enforced by the generated useUserAccess hook (frontend: hides New button, disables Edit button, hides Delete button per entity per operation)",
-          "managed at runtime through the 3-tier Access Control admin UI: Access Controls (named groups) -> Entities -> Roles, with changes synced to sys_access_grant",
-          "app-and-report-with-ai-tanstack: common/build/reporting-pack.ts -> one reporting role per declared role, scoped to the tables that role may read"
-        ],
-        purpose: "Restrict a CRUD operation to named roles. It restricts rather than grants: a target no directive mentions is open to any authenticated caller, so a model declaring no %%rbac generates what it always did. A target with one or more directives requires the union of the roles they name. A master role bypasses. That bypass is over access — who may do a thing — and not over the shape of the model: a state machine's topology is enforced for the master role too, because an edge the diagram never drew is a move that does not exist rather than a permission anyone is missing (see workflowConstructs.stateForm.enforcement). Role names are matched case-insensitively, because seeded roles are title-cased (Manager) and directives are written lower-case (role:manager) - an exact match would make such a rule unsatisfiable, locking out exactly the people it was written to admit. Spelled %%guard until that keyword was needed unambiguously for automation conditions.",
-        examples: [
-          "%%rbac role:admin on Order.delete",
-          "%%rbac role:sales|manager on Deal.update",
-          "%%rbac role:admin on Customer.*",
-          "%%rbac role:sales_rep|sales_manager|support_agent on Account.read"
-        ],
-        notes: {
-          operations: "create | read | update | delete, plus * for all four. Aliases are accepted (insert/add, view/select/list, edit/write/modify, remove/destroy).",
-          transitions: "A move is grantable: `%%rbac role:sales_manager on Opportunity.close_won` shows the Close won button only to sales managers (and the administrator). The target is the edge's event in one token (`close won`, `Close-Won` and `close_won` are one event), `from->to` for an edge with no label, or `reopen` for the move from a Final state back to Draft. A move no line names is open to anyone who may update the entity (EML511, info). Several lines naming one move merge, as `|` inside one line does. A user's access is the union of their roles: a role only adds access, there is no deny.",
-          notSysAccess: "A restriction on any operation other than read deliberately does not write sys_access. That is a grant table feeding sys_refresh_dictionary_scope(), where the first row added narrows a window to one role; a restriction on deleting must not become a restriction on looking. read is the one exception, and it is the exception on purpose - see functionalRoles.",
-          functionalRoles: "read is the operation that decides which functional role an entity belongs to, and the only one that changes what a role sees. An entity a role may not read is absent from that role's navigation entirely - no menu entry, no dashboard card, no lookup - because a menu full of entries that answer 403 is a worse application than a shorter one. A model is expected to name every entity on at least one `%%rbac ... .read` directive, so that every entity belongs to somebody. Declaring none leaves every entity visible to every signed-in caller, which is what every model did before this rule existed.",
-          seededAccounts: "Every role a directive names is created, and one account is seeded holding it, beside the administrator who bypasses everything and a role-less User. An application whose only account is the administrator cannot demonstrate its own access control, because the administrator is exempt from all of it. Both stacks derive the same list from rbac/roles.ts, and both sign-in screens print it with the number of entities each role can see.",
-          reportingRoles: "Deployed beside the Enterprise Reporting platform (app-and-report-with-ai-tanstack, ./start.sh), the same directive also shapes that platform's roles: one reporting role per declared role, permitted to read exactly the bus_ tables the role's `read` rules admit. It is a mirror, not a shared system. The two products have separate databases, separate user tables and separate sign-in screens, and a role name means different things on each side: in the application it decides what a user may do to a record, in the reporting platform which tables their queries may read. The accounts differ deliberately - sales.manager@<app>.example.com against sales.manager@<app>.reports.example.com - so neither is mistaken for the other, and the front door at / lists both pairs. Only `read` rules narrow a reporting role; create, update and delete restrictions mean nothing to a reader who cannot write through that product at all."
-        }
-      },
-      {
-        keyword: "%%trigger",
-        form: "%%trigger <source> -> <handler> on <Entity>",
-        status: "compiled",
-        consumedBy: [
-          "packages/generator/src/triggers/index.ts (compileTriggers)",
-          "backend modules/triggers (TriggersService: the scheduler; TriggersController: POST /api/hooks/:name)",
-          "language/cron.ts (the one reading of a schedule; copied into the backend as src/common/cron.ts)",
-          "language/checker.ts (EML230-EML233, EML680-EML682)"
-        ],
-        purpose: "A source outside the record's own writes that runs a handler. cron:<5 fields> runs on that schedule (local time, each firing run once however many backends run, recorded in sys_trigger_runs). webhook:<name> runs when POST /api/hooks/<name> arrives signed with X-Hook-Signature: sha256=<HMAC-SHA256 of the raw body> under WEBHOOK_SECRET_<NAME> or WEBHOOK_SECRET; with no secret the webhook accepts nothing. The handler is generated once in backend/src/modules/triggers/handlers/<Entity>.ts as a stub that starts the workflow named like the handler, so naming a %%workflow runs it with no code written. message:<topic> is validated only: nothing subscribes to a broker (EML682).",
-        examples: [
-          "%%trigger cron:0 0 * * * -> expireQuotes on Quote",
-          "%%trigger webhook:payment -> markPaid on Order"
-        ]
-      },
-      {
-        keyword: "%%jdm-graph",
-        form: "%%jdm-graph <json>",
-        status: "compiled",
-        consumedBy: [
-          "packages/generator/src/rules/index.ts (parseJdmGraphDirective, validateJdmGraph, normalizeGraphActions)",
-          "packages/editors (the graph editor writes it; model-sync writes an edited rule back)"
-        ],
-        purpose: "A whole GoRules decision graph on one line, inside a %%rule section, under a placeholder Start --> End flowchart: input, decision-table, expression, function and switch nodes, and the edges between them. It is what the rule decides. A function node runs only its source; one naming import, require, fetch, eval, process or globalThis is refused. The rule's final output row acts through action: prevent (or validation-error) refuses the write, trigger-workflow with workflowName starts a process, transform with transformData changes values. A workflowName in the graph counts as naming a trigger: rule saga (EML286).",
-        examples: [
-          '%%jdm-graph {"nodes":[{"id":"in","type":"inputNode","name":"Request"},{"id":"out","type":"outputNode","name":"Response"}],"edges":[{"id":"e1","sourceId":"in","targetId":"out"}]}'
-        ]
-      },
-      {
-        keyword: "%%workflow",
-        form: "%%workflow <name> entity: <Entity> kind: <hook|state|saga> [trigger: automatic operation: UPDATE status: <state>]   |   %%workflow name: <name>",
-        status: "compiled",
-        consumedBy: [
-          "packages/generator/src/workflows/index.ts (saga + state forms)",
-          "packages/web/src/lib/automation/model.ts (automation form)"
-        ],
-        purpose: "Name and classify a workflow section. A saga started by an update may carry status: <state> - it then runs when an action button moves a record into that state (stored as the operation ENTER:<STATE>; EML243-EML245). The positional form binds the entity itself. The `name:` form is what the automation builder writes (SHIPPED): it carries only the name and takes its entity binding from the accompanying %%hook line.",
-        examples: [
-          "%%workflow OrderFulfillment entity: Order kind: state",
-          "%%workflow name: Escalate critical deviations"
-        ]
-      },
-      {
-        keyword: "%%report",
-        form: "%%report <name> title: <Title> [entity: <Entity>] [chart: bar|line|pie|area x: <col> y: <col>] [mobile: true] [help: <why it is asked>] sql: <query>",
-        status: "compiled",
-        consumedBy: [
-          "packages/generator/src/reports/index.ts -> sys_report (NestJS) and model.json reports (browser)",
-          "language/cli/src/parser.ts -> model.reports",
-          "language/checker.ts (shape only: EML290-EML296)"
-        ],
-        purpose: "Declare a question the application's users actually ask, as the SQL that answers it. The reporting pack already derives a baseline from structure alone - a register per entity, a breakdown per %%enum-bound column, a lifecycle per state machine, children per oneToMany - and that baseline describes the shape of the data and nothing about the business running on it. Nothing in an ERD says that a dispatcher's first question every morning is which jobs have no engineer assigned. This directive is where that knowledge is written down, so it travels with the model rather than being rebuilt by hand in the reporting tool after every regeneration.",
-        examples: [
-          "%%report unassigned-jobs title: Jobs with no engineer help: The dispatcher's first question every morning. sql: SELECT reference, scheduled_for FROM bus_job WHERE engineer_id IS NULL AND status = 'scheduled' AND deleted_at IS NULL ORDER BY scheduled_for",
-          "%%report pipeline-by-owner title: Pipeline by owner entity: Opportunity chart: bar x: owner y: total help: What each rep is carrying, for the weekly review. sql: SELECT u.first_name AS owner, SUM(o.amount) AS total FROM bus_opportunity o JOIN bus_user u ON u.id = o.owner_id WHERE o.deleted_at IS NULL GROUP BY 1 ORDER BY total DESC"
-        ],
-        notes: {
-          sqlIsLast: "`sql:` takes the rest of the line, because a query contains spaces and colons and would otherwise be shredded by the key scan. Every other key is read from the head, ahead of it.",
-          readOnly: "A report may only read, and this is refused three times: by the checker at authoring time (EML293), by the compiler before the query can reach a seed file or model.json, and by each runtime before it executes - because sys_report is an ordinary table and model.json an ordinary file, so neither reader trusts what it is handed. A single trailing semicolon is allowed; a second statement behind it is not. Anything that writes belongs in a rule or a hook.",
-          foreignKeysAreUuid: "A foreign key and a primary key are both UUID, in both stacks, so a join is written plainly: ON c.account_id = p.id. Do not cast. `::text` was needed while the browser stack typed a foreign key as VARCHAR; it does not any more, and PostgreSQL has no implicit cast back, so a cast that is no longer needed is now the thing that breaks the query.",
-          mobile: "`mobile: true` puts the report, and the chart drawn from it, in the phone app: the starting position of the switch 'Mobile app' in the reporting platform's Reports and Charts lists (is_mobile), which its owner or an administrator changes there and which survives a reload of the pack. Off without it. It gives nobody a table: the report still runs as the person asking. EML166 refuses any value but true or false.",
-          chartNeedsAxes: "`chart:` without both `x:` and `y:` is an error (EML294) rather than a silent fall back to a table: a chart that cannot say what it plots renders empty, which reads as no data rather than as a missing declaration.",
-          namesAreKeys: "The name is the pack key, so a duplicate silently replaces the earlier report. Declared twice is an error (EML292). The title is what the platform upserts a query, report and chart by, so two reports with one title collapse into one row and the pack is refused: that is an error too (EML292).",
-          againstWhichSchema: "The query runs against the *generated application's* database, so it names `bus_` tables. It is not checked against a live schema at author time - the checker has no database - but `check-reporting-pack.ts in the orchestrator` executes every query in the pack against a real generated schema in CI.",
-          whereItIsCompiled: "Compiled twice, by two readers, and neither replaces the other. Here, packages/generator/src/reports/index.ts puts each report into the generated application itself: a sys_report row served at /sys/reports and shown under Admin > Analysis in the NestJS stack, and a model.json entry served at /api/reports and shown under Reports in the browser application. Separately, businessappwithai/app-and-report-with-ai-tanstack compiles the same directive with common/build/reporting-pack.ts into a saved query, a report definition and, where chart: is set, a chart, seeded into the Enterprise Reporting platform ahead of the derived baseline. The real platform runs beside a deployed application, under the orchestrator's docker-compose or as the report service of the deployable archive's own compose file, and the browser application previews the same pack; see generatorContract.reportingApplication."
-        }
-      },
-      {
-        keyword: "%%dashboard",
-        form: "%%dashboard <name> title: <Title> role: <role> reports: <report-name>, <report-name>, ... [mobile: true] [help: <who opens it and what they decide>]",
-        status: "compiled",
-        consumedBy: [
-          "packages/generator/src/reports/index.ts -> compileDashboards -> reporting pack dashboards",
-          "language/cli/src/parser.ts -> model.dashboards",
-          "language/checker.ts (shape: EML297; per-role minimums: EML298, EML299)"
-        ],
-        purpose: "Group a role's own %%report directives into a named dashboard. The reporting pack derives one overview dashboard from structure; that cannot say which questions belong together for the person who asks them. A dashboard belongs to the declared %%rbac role named by role:, shows the %%report directives named by reports: in that order (a charted report as a chart tile, an uncharted one as a table tile), and is served by the reporting platform and its browser preview beside the overview.",
-        examples: [
-          "%%dashboard sales-manager-pipeline-review title: Pipeline review role: sales_manager reports: sales-manager-pipeline-by-stage, sales-manager-pipeline-by-owner, sales-manager-slipped-deals help: The Monday forecast meeting."
-        ],
-        notes: {
-          roleIsRequired: "role: must name a role some %%rbac line declares; a dashboard with no role, or an unknown one, is an error (EML297). A dashboard that no role owns is nobody's.",
-          mobile: "`mobile: true` puts the dashboard in the phone app (the switch 'Mobile app' in the platform's Dashboards list). A tile whose report is not in the phone app is left out of it there, so mark the reports it lists as well: EML168 warns, naming those that are not.",
-          reportsMustExist: "Every name in reports: must be a %%report in the model (EML297). A dashboard may list a report another role also runs, but it should list reports its own role can run: every table the report names must be on that role's read list, or the tile answers 403.",
-          namesAreKeys: "The name is the pack key; declared twice is an error (EML297). The title is what the platform upserts by, so two dashboards with one title would collapse into one row and the pack is refused: that is an error too (EML297).",
-          coverageMinimums: "Reporting is mandatory and covers the whole domain. Every declared %%rbac role needs at least 50 charted %%report directives it can run - one charted report is a report and a chart - and at least 10 dashboards of its own, each listing at least 3 reports so that ten one-report dashboards cannot stand in for ten. The checker warns below either minimum (EML298 for reports, EML299 for dashboards) and audit-model.mjs fails while a warning stands. A role is counted over the %%report directives whose every bus_ table it may read: %%rbac read (or *) lines decide, an entity with no read line is open to every role, and a role called administrator reads everything and, inheriting every other role's reports and dashboards, owes no minimum of its own.",
-          whereItIsCompiled: "Compiled once, by buildReportingPack, into one reporting dashboard per %%dashboard beside the derived overview. Both the real platform (seeded from the pack) and the browser application's preview (model.json) read that pack."
-        }
-      }
-    ],
-    statusVocabulary: {
-      compiled: "A shipped compiler reads this directive and it changes the generated application. `consumedBy` names the file that reads it.",
-      validated: "No compiler reads it, but `language/checker.ts` enforces its syntax and cross-references, so a malformed one fails validation rather than being silently ignored.",
-      reserved: "Documented and renderer-safe, with no reader. Writing one is legal and inert; the keyword is held so a later meaning cannot collide with a plain comment."
-    }
-  },
-  grammar: {
-    notation: "EBNF-like; see language/grammar/appwithai.ebnf for the full grammar.",
-    topLevel: "document ::= ( comment | directive | erdSection | ruleSection | workflowSection | blankLine )*",
-    erdSection: "erdSection ::= 'erDiagram' NEWLINE ( entityBlock | relationship | comment )*",
-    entityBlock: "entityBlock ::= IDENT '{' NEWLINE attribute* '}' NEWLINE",
-    attribute: "attribute ::= TYPE ['(' NUMBER ')'] IDENT modifier* [ STRING ] NEWLINE",
-    relationship: "relationship ::= IDENT cardinality IDENT [ ':' STRING ] NEWLINE",
-    ruleSection: "ruleSection ::= ('flowchart'|'graph') direction NEWLINE ( node | edge | actionDirective | comment )*",
-    workflowSection: "workflowSection ::= (('flowchart'|'graph') direction | 'stateDiagram-v2') NEWLINE ( node | edge | transition | hookDirective | stepDirective | comment )*",
-    stepDirective: "stepDirective ::= '%%step' WS IDENT WS stepType ( WS IDENT ':' WS value )* NEWLINE",
-    actionDirective: "actionDirective ::= '%%action' WS IDENT WS actionType WS 'when:' WS expr ( WS IDENT ':' WS value )* NEWLINE"
-  },
-  generatorContract: {
-    description: "How each section feeds the generator pipeline.",
-    targets: {
-      description: "The `eml` CLI's --stack values. They differ in what they write, never in what they understand: all three consume the same parsed model, so a directive that changes meaning changes it for all of them. A target that does not compile a construct still validates it, because the model is one document and the other target does compile it.",
-      list: [
-        {
-          id: "node-rest",
-          default: true,
-          emits: "A dependency-free node:http application over a JSON-file datastore. Runnable with no install.",
-          generator: "common/language/cli/src/generate/app.ts",
-          standalone: true,
-          compiles: ["core", "rules (as GoRules JDM under rules/)"],
-          doesNotCompile: ["workflows", "access", "help"]
-        },
-        {
-          id: "tanstack-nestjs",
-          emits: "The whole application: a NestJS + Fastify + Kysely backend and a TanStack Start front end, with migrations, seeds, the Application Dictionary and manual.html. Around 356 files. Run locally with its own start.sh (migrate and seed, backend on :4001, front end on :4000, print the database it uses) and stop.sh; a variable set in the shell wins over backend/.env.",
-          generator: "common/language/cli/src/generate/tanstack.ts, which drives packages/generator/src/generators/orchestrator.ts",
-          standalone: true,
-          compiles: ["core", "rules", "workflows", "access", "help"],
-          doesNotCompile: []
-        },
-        {
-          id: "enterprise-reporting",
-          emits: "TanStack Start server functions, list and detail routes, a Kysely PostgreSQL migration and a Database-interface snippet, shaped to drop into the Enterprise Reporting platform (reporting/ in the AppWithAI repository).",
-          generator: "common/language/cli/src/generate/enterprise-reporting.ts",
-          standalone: false,
-          standaloneNote: "It generates less on purpose. That repository already holds auth, two-layer RBAC, the encrypted data-source connection manager, the NL-query pipeline, the Trigger.dev job runner and the UI shell; a generated copy of any of them would be a fork of a moving part. The target emits only what a new entity needs, and its README names the integration steps.",
-          compiles: [
-            "core",
-            "rules (as GoRules JDM under rules/, not wired up)",
-            "help (as field labels)"
-          ],
-          doesNotCompile: ["workflows", "access"],
-          accessNote: "Every generated handler calls requireAuth(), which establishes who is calling. It does not call requirePermission(), because %%rbac is not compiled here - deciding what a role may do is an explicit integration step, and a generated guess at it would be an access-control decision nobody made.",
-          conventions: {
-            inputValidator: "createServerFn(...).inputValidator(), never .validator(). The TanStack Start v1 Vite plugin preserves unknown method names verbatim in the client bundle, so .validator() type-checks, builds, and crashes at runtime.",
-            dataWrapper: "A client call passes { data: input } whenever the server function declares an input validator.",
-            pagination: "Every list applies LIMIT/OFFSET at the database. Server-side pagination is mandatory in that codebase.",
-            dialect: "PostgreSQL DDL with double-quoted identifiers: TIMESTAMPTZ, BOOLEAN, JSONB, NUMERIC(10,2), gen_random_uuid(). The config database is Postgres only, whatever the older files under that repository's docs/ still say about MariaDB or SQLite. Postgres has no ON UPDATE CURRENT_TIMESTAMP, so updated_at is set by the update handler rather than by the column.",
-            foreignKeys: "An attribute marked FK is emitted as UUID, matching the primary keys this target generates. Left as VARCHAR it accepts the value and then refuses the foreign-key constraint.",
-            routePaths: "_authed is a pathless layout route: createFileRoute is keyed by the file path (/_authed/orders/$id) while a Link addresses the URL (/orders/$id). Putting _authed in the link is the mistake to not make."
-          },
-          imports: {
-            db: "getDb from @/lib/db/config",
-            auth: "requireAuth from @/lib/auth/middleware",
-            permissions: "requirePermission from @/lib/permissions/permissions (yours to add)"
-          }
-        }
-      ]
-    },
-    reportingApplication: {
-      description: "One model generates two applications. The second is the Enterprise Reporting platform (reporting/ in businessappwithai/app-with-ai, the repository the generator lives in): its own server, database, users and sign-in, loaded with a reporting pack derived from the model. Nothing in the pack is written by hand. packages/generator/src/reporting/pack.ts (buildReportingPack) in app-with-ai-tanstack is the single derivation, and every surface that serves reports reads its output, so the surfaces cannot disagree about what reports a model has.",
-      derivation: "packages/generator/src/reporting/pack.ts -> buildReportingPack(parsedModel, { projectName, databaseName, ... }). Pure: no filesystem, no clock, no database.",
-      pack: {
-        dataSource: "The generated application's database, registered as a PostgreSQL data source.",
-        queries: "Saved SQL over the application's bus_ tables, each carrying the tables it reads.",
-        reports: "Report definitions over those queries.",
-        charts: "Chart definitions (bar, line, pie, area) over those queries.",
-        dashboards: "The overview dashboard - up to four authored charts first, then one tile for each of the six most central entities - plus one dashboard per %%dashboard, each carrying the role it is for.",
-        access: "One reporting role per declared %%rbac role, plus the administrator, each with the bus_ tables it may read.",
-        dictionary: "Per entity: label, description (the entity help), display columns, and per column the label, description (the field help), enum values (the %%enum, or the state machine's lifecycle values on the state field), section and order. Seeded into the platform's entity metadata without overwriting an administrator's edits."
-      },
-      derivedFrom: [
-        {
-          declares: "an entity",
-          yields: "a register: its display column, up to two enum columns and two numeric columns, newest first"
-        },
-        {
-          declares: "an %%enum-bound column",
-          yields: "a breakdown chart and report, pie at six values or fewer, bar above; at most two per entity, status/state first"
-        },
-        {
-          declares: "created_at",
-          yields: "volume per month over two years, as a line"
-        },
-        {
-          declares: "a kind: state workflow over a status or state column",
-          yields: "a lifecycle over the declared states, in the diagram's order, zeroes included"
-        },
-        {
-          declares: "integer and decimal columns",
-          yields: "measures: totals and averages, grouped by the entity's primary enum column"
-        },
-        {
-          declares: "a oneToMany relationship",
-          yields: "children per parent, ranked"
-        },
-        {
-          declares: "%%report",
-          yields: "the author's own query, report and (with chart:) chart, listed first and placed at the top of the dashboard; a derived item with the same name is dropped in its favour"
-        },
-        {
-          declares: "%%dashboard",
-          yields: "a dashboard of the named role's own reports, one tile per report in the order listed, beside the overview"
-        },
-        {
-          declares: "%%rbac ... .read",
-          yields: "the tables each reporting role may read"
-        },
-        {
-          declares: "%%entity help: / %%field help:",
-          yields: "the names and descriptions of every report, chart and query"
-        }
-      ],
-      surfaces: [
-        {
-          id: "orchestrator",
-          where: "businessappwithai/app-and-report-with-ai-tanstack: ./start.sh, common/build/reporting-pack.ts",
-          runs: "the real platform built from its own source, beside the deployed application, behind nginx at /report (the application at /app, both sets of accounts at /)"
-        },
-        {
-          id: "deployable-archive",
-          where: "the NestJS stack's reporting/ directory and the report and report-seeder services of its docker-compose.yml",
-          runs: "the real platform, built from its source copied into reporting/platform/ at generation (fetched from the repository's reporting/ at REPORT_REF when there is no copy) and seeded once from reporting/reporting-pack.json, on port 3100"
-        },
-        {
-          id: "browser-application",
-          where: "--standalone: model.json carries the pack; #/report in the running application",
-          runs: "a preview drawn in the platform's own layout and tokens, labelled as one on every screen; its Administration (users, roles, per-role table grants, data source, activity log) is real, and the screens that need the platform's servers say where the real ones are"
-        }
-      ],
-      signIn: "Two applications, two sign-ins, never merged. The application's account for a role is <role>@<app>.example.com and the reporting account is <role>@<app>.reports.example.com; the administrator is admin@admin.com on both sides, as two different accounts in two different user tables. Neither password works on the other side. A role in the application decides what a user may do to a record; a reporting role decides which tables their queries may read. Only read rules narrow a reporting role.",
-      verification: "The checker holds %%report to its shape (EML290-EML296), %%dashboard to its shape (EML297) and every declared role to the reporting minimums (EML298, EML299), and cannot see whether a column exists. common/scripts/check-reporting-pack.ts in app-and-report-with-ai-tanstack runs every derived and authored query against a schema the generator actually emitted."
-    },
-    generatedE2E: {
-      description: "Every generated application carries an end-to-end suite that is derived from the same model and runs on demand from its docker-compose.yml. Nothing in it is written by hand per application: the generator (packages/generator/src/generators/tests/bun-e2e.generator.ts) renders the tests/ project from the parsed model, and the reporting suites read the same reporting-pack.json the seeder loaded.",
-      command: "docker compose run --rm e2e",
-      browserCommand: "docker compose run --rm e2e-ui — the same suite's browser layer: Playwright and Chromium drive the front end, the rules and workflows editor, a record's action buttons and the reporting platform's dashboards.",
-      service: "An 'e2e' service behind the 'test' profile (so 'docker compose up' never starts it), built from tests/Dockerfile. It waits for the backend and the reporting platform to be healthy, the front end to have started and the report-seeder to have exited 0, then attaches over the compose network. Results are written to ./test-results. It is generated only when the tests/ project is.",
-      scripts: {
-        "test:attach": "every suite (the default)",
-        "test:crud": "the per-entity CRUD suites",
-        "test:rules": "the per-entity business-rule suites",
-        "test:workflows": "the workflow suites",
-        "test:status": "action buttons per role (suite 26)",
-        "test:reporting": "the reporting platform against the pack (suite 28)",
-        "test:together": "the application and the platform on one set of data (suite 29)",
-        "test:ui": "the browser layer (the e2e-ui service)"
-      },
-      derivedFrom: [
-        {
-          declares: "an entity",
-          yields: "CRUD, listing, filtering, sorting, pagination, optimistic locking and validation suites for it"
-        },
-        {
-          declares: "%%rule or %%action",
-          yields: "per-entity rule suites: a refusing rule refuses, a transform transforms, a trigger-workflow starts its process"
-        },
-        {
-          declares: "%%workflow or %%step",
-          yields: "workflow-run, multi-step and status-bound workflow suites (a failing ENTER:<state> workflow leaves the typed values saved and the status unmoved)"
-        },
-        {
-          declares: "a state diagram",
-          yields: "every drawn edge walked, every undrawn one refused, an end state locked, and the action buttons each role is offered"
-        },
-        {
-          declares: "%%rbac",
-          yields: "one sign-in per declared role, driven against every restricted operation and every move a role is given"
-        },
-        {
-          declares: "%%report and %%dashboard, and every derived report",
-          yields: "the reporting platform held to the pack: every report, chart and dashboard present by name, every widget, every report and chart run, and each role let in exactly when its tables admit the query"
-        }
-      ],
-      reportingTables: "In the pack, an empty 'tables' list means every table for the administrator only. For any other role it means %%rbac left that role no entity to read, and the platform correctly refuses it every report.",
-      needs: "A reporting pack (the reporting suites skip themselves loudly without one) and the tests/ project (--skip-tests omits both the project and the service)."
-    },
-    pipeline: [
-      "1. ERD section -> MermaidParser -> Entity[] + Relationship[] -> migrations, DTOs, services, controllers, forms, tables. The same pass reads %%index into entity.indexes and %%enum / %%field enum: into bound enums.",
-      "2. %%category directives -> category.parser -> resolveCategories -> Application Dictionary groups on the generated dashboard. A model declaring none gets a single 'General' category holding every entity.",
-      "3. Rules section -> flowchart-parser -> jdm-converter -> GoRules JDM graph -> seeded into sys_rule_definitions and evaluated by the rules engine.",
-      "4. Rules section carrying %%action directives -> compileRules -> a GoRules decision table whose rows carry action/message/ruleId/workflowName outputs, instead of a node graph. This is how a model-declared rule reaches a model-declared saga: the rule's `when` expression decides, and its trigger-workflow action names the workflow.",
-      "5. Workflow section, hook form -> compileHooks -> per-entity handler modules under src/modules/hooks/handlers plus a registry the bus service calls around every CRUD operation.",
-      "6. Workflow section, state form -> compileWorkflows -> BPMN seeded into sys_workflow_definitions; the trigger-workflow rules resolve it by name and the run puts a new record into the state machine's starting state. The same pass writes every edge the diagram draws into sys_workflow_transitions, which EntityAccessGuard reads to find the entity's state field and refuse any status write a person makes (stateForm.systemManaged), and which GET /api/workflows/transitions exposes so a screen can say where a record can go next. Saga UpdateEntity steps write the state through the executor, never through /bus.",
-      "7. Workflow section, saga form -> compileSagaWorkflows -> one bpmn:serviceTask per %%step, ordered by the flowchart edges, seeded into sys_workflow_definitions with source 'model'. A definition declared in the model is owned by the model: the generated Workflow Designer shows it read-only, and regeneration rewrites it. Definitions authored in the app carry source 'designer' and are never touched by regeneration.",
-      "8. The whole document -> language/rag.ts -> retrieval chunks (one per entity, rule, workflow and spec section) -> the pgvector model_context index the assistant searches.",
-      "9. %%rbac directives -> compileRbac -> sys_access_grant rows (kind: op for CRUD operations, kind: move for state transitions, kind: reopen), read per user through the sys_user_capability view (one JOIN query across sys_user, sys_role, sys_role_access_control, sys_access_control_entity, and sys_access_grant) and enforced on both sides: the backend's EntityAccessGuard and CapabilityService refuse with 403, and the frontend's useUserAccess hook hides or disables New, Edit and Delete buttons per entity. The admin UI exposes a 3-tier Access Control model: Access Controls (named groups) -> Entities (which bus_ tables the group covers) -> Roles (which roles are assigned to the group), with every change synced to sys_access_grant rows. Restrictive, not granting: a target no directive names stays open.",
-      "10. ERD section -> nestjs-backend.generator -> one default AnkaReport layout per entity seeded into sys_report_designs. The layout renders every non-audit, non-PK field as a two-column (label | value) report. Administrators can customise layouts at Admin → Report Designs. Records get a Print button on their detail view if a design exists for their table.",
-      "11. %%enum and %%workflow kind: state -> the generated test suite's harness/model.ts, which carries the declared values and edges into the suites as data. This is the one consumer that reads the model rather than the dictionary compiled from it, and the distinction is the point: a suite that asserts a running application against the dictionary the same generator wrote proves only that the application is self-consistent, and passes just as happily when a value or an edge was dropped on the way. Asserting against the model's own word is what makes a dropped %%enum value or a missing state-machine edge fail a test rather than ship. Read by suite 02c (references) and suite 06b (state machines)."
-    ],
-    referenceFiles: {
-      pipeline: "packages/generator/src/pipeline/generate-application.ts",
-      erdParser: "packages/generator/src/parsers/mermaid.parser.ts",
-      categoryParser: "packages/generator/src/parsers/category.parser.ts",
-      flowchartParser: "packages/generator/src/rules/flowchart-parser.ts",
-      jdmConverter: "packages/generator/src/rules/jdm-converter.ts",
-      ruleCompiler: "packages/generator/src/rules/index.ts",
-      hookCompiler: "packages/generator/src/hooks/index.ts",
-      workflowCompiler: "packages/generator/src/workflows/index.ts",
-      stepCompiler: "packages/generator/src/workflows/steps.ts",
-      composer: "language/composer.ts",
-      chunker: "language/rag.ts",
-      checker: "language/checker.ts",
-      orchestrator: "packages/generator/src/generators/orchestrator.ts",
-      rbacCompiler: "packages/generator/src/rbac/index.ts",
-      testHarnessModel: "packages/generator/templates/tanstack-start-nestjs/tests/harness/model.ts.hbs"
-    },
-    authoringSurface: {
-      description: "The web app keeps its own parsers for the editors, which run in the browser and cannot import the generator. They read the same syntax, but they do not decide what is generated - when the two disagree, the generator's copy is the language and the web copy is the bug.",
-      flowchartParser: "packages/web/src/lib/mermaid-flowchart-parser.ts",
-      jdmConverter: "packages/web/src/lib/jdm-converter.ts",
-      hookParser: "packages/web/src/lib/workflow/hook-parser.ts",
-      automationModel: "packages/web/src/lib/automation/model.ts",
-      ruleFlow: "packages/web/src/lib/eml/rule-flow.ts",
-      workflowFlow: "packages/web/src/lib/eml/workflow-flow.ts"
-    }
-  },
-  conformance: {
-    levels: {
-      core: "erDiagram entities, attributes with PK/FK/UK/OPTIONAL/NULL/UNIQUE, and all 8 relationship cardinalities. Plus the directives the same parse pass reads: %%index (real DDL indexes), %%enum and %%field enum: (bound enums), and %%category (dashboard grouping). Fully compiled.",
-      rules: "flowchart decision flows converted to JDM by shape semantics, and %%action directives compiled to a GoRules decision table. Fully compiled.",
-      workflows: "%%hook directives in both forms (all 13 hook types), stateDiagram-v2 state machines, and %%workflow kind: saga with its %%step and %%loop directives. All three forms are compiled and seeded; the automation dialect is the same saga machinery authored through the builder.",
-      help: "%%field <Entity>.<column> help: and %%entity <Name> help: (or description:). Both are compiled: the parser hangs the text on the attribute and the entity, the dictionary generator writes it to sys_column.description and sys_table.description, and the generated application shows it under the field and beside the table. It has a second consumer: packages/generator/src/manual/index.ts renders manual.html from the same parsed model, where this text is the entire 'what it is for' column — a field with no help prints a dash there. Write help on every entity and every column, and write domain knowledge rather than the name again: EML151, EML152 and EML153 report the three ways a model fails to. See applicationDictionary.helpText. Fully compiled.",
-      validated: "%%rule and %%trigger, and the %%entity keys other than help:/description:. No compiler reads these yet, but language/checker.ts enforces their syntax and cross-references, so a malformed one fails validation instead of being silently dropped.",
-      reserved: "The %%field keys ui: and format:. Renderer-safe and documented, with no reader. Writing one is legal and inert.",
-      access: "%%rbac on CRUD operations. Compiled to sys_access_grant (kind: op) and enforced by the generated EntityAccessGuard (backend, 403) and useUserAccess hook (frontend, hides/disables buttons). The admin UI provides a 3-tier Access Control model for runtime management: Access Controls group entities, roles are assigned to groups, and changes sync to sys_access_grant. Read per user through the sys_user_capability view, cached by CapabilityService with TTL. A state transition is not a grantable operation: the state field is system-managed."
-    },
-    validationRules: [
-      "Every entity name must match ^[a-zA-Z][a-zA-Z0-9_]*$ and be unique within the document.",
-      "Every relationship endpoint should reference a declared entity.",
-      "A hook directive's entity should reference a declared entity; its type must be one of the 13 hook types.",
-      "A rules flow must have at least one input (stadium/start) and one output (stadium/end).",
-      "Enum references in %%field must resolve to a declared %%enum.",
-      "A %%step's nodeId must name a node that exists in the flowchart it annotates.",
-      "A %%step's stepType must be one of workflowConstructs.stepNodes.types.",
-      "A %%loop's loopId must be referenced by at least one %%step in: directive, and loops do not nest.",
-      "At most one %%category in a document may declare default: true.",
-      "A trigger-workflow action must name a workflow the document declares, or a workflow that already exists in the target application.",
-      "A %%rbac target must be a CRUD operation (create/read/update/delete/*), a move the entity's state machine draws, or reopen (EML214).",
-      "A state machine draws no state named final or error (EML509), and the state field is never placed in a %%section row (EML178); a rule or saga that only moves a record is retired (EML512)."
-    ],
-    note: "Levels describe what the shipped generator does, not an aspiration. A directive's own `status` field in `directives.reserved` is authoritative for that directive; these levels group them. When a compiler is added for a reserved directive, its status and this list move together."
-  },
-  diagnostics: {
-    description: "The checker (language/checker.ts) validates a document against this definition and writes a machine-readable <file>.mmd.error beside it. The fixer (language/fixer.ts) reads that file, applies the auto-fixable corrections to the source, and re-runs the checker.",
-    severities: {
-      error: "The document is wrong and the generator would produce something incorrect or nothing at all. Exit code 1.",
-      warning: "Legal, but almost certainly not what the author meant - a dropped modifier, a state with no enum. Exit code 1 only under --strict.",
-      info: "An observation worth reading once; never fails a run."
-    },
-    codeRanges: {
-      "EML001-EML099": "Document level: metadata, emptiness, section structure.",
-      "EML100-EML119": "Entities and attributes.",
-      "EML120-EML129": "Relationships.",
-      "EML130-EML199": "Directives attached to the ERD: %%enum, %%field, %%entity, %%index, %%category, %%section — including the line-item pair EML149 and EML150, an entity's icon (EML169, EML179), the form-layout codes EML170-EML177, and the computed-field codes EML180-EML197 (rollup:, calculated:).",
-      "EML200-EML299": "Hooks, guards, triggers, workflows and rules as declared by directives.",
-      "EML300-EML399": "Business-rule flowcharts.",
-      "EML400-EML449": "Workflow sections: hook, state and saga.",
-      "EML500-EML599": "Cross-section consistency.",
-      "EML600-EML699": "The rest of the Application Dictionary and the application's own settings: field properties (EML600-EML607), %%tab (EML620-EML639), enum labels and %%role (EML640-EML659), %%config (EML660-EML679), and the compiled %%trigger (EML680-EML699)."
-    },
-    codes: {
-      EML002: "warning - %%meta kind: other than erd, rules or workflow.",
-      EML003: "warning - %%meta stack: the generator does not know.",
-      EML004: "error - no entity, rule or workflow in the document.",
-      EML005: "error - a %%meta line that does not parse; a warning for a key nothing reads.",
-      EML100: "error - an entity name that is not letters, digits and _.",
-      EML101: "error - one entity declared twice.",
-      EML102: "warning - an entity with no attributes.",
-      EML110: "error - an attribute name that is not letters, digits and _.",
-      EML111: "info - an attribute name that is not snake_case.",
-      EML113: "error - two primary keys on one entity.",
-      EML116: "error - a primary key marked OPTIONAL.",
-      EML120: "error - a relationship whose left entity is not declared.",
-      EML121: "error - a relationship whose right entity is not declared.",
-      EML122: "error - a cardinality operator Mermaid does not have.",
-      EML124: "warning - the same relationship drawn twice.",
-      EML125: "info - a relationship with no FK column on its many side.",
-      EML130: "error - an enum name that is not letters, digits and _.",
-      EML131: "warning - one enum declared twice.",
-      EML132: "error - an enum with no values.",
-      EML133: "warning - a value listed twice in one enum.",
-      EML134: "warning - an enum value with special characters.",
-      EML140: "error - a %%field line that does not parse.",
-      EML141: "error - %%field on an entity the model does not declare.",
-      EML142: "error - %%field on a column the entity does not have.",
-      EML143: "warning - a %%field key nothing reads.",
-      EML145: "warning - a %%field number that is not a number.",
-      EML160: "error - a %%entity line that does not parse.",
-      EML161: "warning - %%entity on an entity the model does not declare.",
-      EML162: "warning - a %%entity key nothing reads.",
-      EML200: "error - a %%hook event that is not a hook type.",
-      EML201: "error - a hook handler name that is not an identifier.",
-      EML202: "warning - %%hook on an entity the model does not declare.",
-      EML203: "warning - %%hook on a column the entity does not have.",
-      EML204: "warning - the same hook declared twice.",
-      EML205: "error - an automation trigger on an unknown event.",
-      EML206: "warning - an automation trigger on an undeclared entity.",
-      EML210: "error - a %%rbac line that does not parse.",
-      EML211: "error - %%rbac with no role, which locks the operation for everyone.",
-      EML212: "warning - a %%rbac role list that is not role:<a>|<b>.",
-      EML213: "error - %%rbac on an entity the model does not declare.",
-      EML220: "warning - a role list on %%guard that does not parse.",
-      EML221: "warning - %%guard on an entity the model does not declare.",
-      EML222: "warning - %%guard with no roles.",
-      EML223: "warning - an access rule written as %%guard; it is %%rbac now.",
-      EML230: "error - a %%trigger source that is not cron:, webhook: or message:.",
-      EML232: "warning - %%trigger on an entity the model does not declare.",
-      EML233: "error - a %%trigger handler that is not an identifier.",
-      EML240: "error - a %%workflow line that does not parse.",
-      EML241: "error - a workflow kind other than hook, state or saga.",
-      EML242: "warning - %%workflow on an entity the model does not declare.",
-      EML250: "error - a %%rule line that does not parse.",
-      EML251: "warning - %%rule on an entity the model does not declare.",
-      EML252: "error - a rule event that is not a hook type.",
-      EML260: "error - a %%step line that does not parse.",
-      EML261: "error - a step type that does not exist.",
-      EML262: "error - a step missing a property its type requires.",
-      EML263: "warning - a step bound to a node the flowchart does not draw.",
-      EML264: "warning - a step reading a value no earlier step publishes.",
-      EML266: "warning - a step on an entity the model does not declare.",
-      EML267: "error - a CreateEntity step with no fields, or with fields that are not JSON.",
-      EML268: "warning - a step property its type does not read.",
-      EML269: "warning - %%step outside a saga or an automation.",
-      EML270: "error - two steps bound to one node.",
-      EML271: "error - a decision table with no rows, or that is not JSON.",
-      EML272: "error - a decision table row that leaves an output empty.",
-      EML273: "warning - a Decision step naming a rule the model does not declare.",
-      EML274: "error - a step with properties and no type:.",
-      EML280: "error - a %%action line that does not parse.",
-      EML281: "error - an action type that does not exist.",
-      EML282: "warning - an action with no when:, so it fires on every write.",
-      EML283: "error - an action missing a property its type requires.",
-      EML284: "warning - an action starting a workflow the model does not declare.",
-      EML285: "warning - an action property its type does not read.",
-      EML300: "error - a drawn rule with no start node.",
-      EML301: "warning - a drawn rule with several start nodes.",
-      EML302: "error - a drawn rule with no end node.",
-      EML303: "warning - a decision node with fewer than two ways out.",
-      EML304: "warning - an unlabelled way out of a decision node.",
-      EML305: "warning - a rule node the start never reaches.",
-      EML306: "warning - a drawn rule with no nodes.",
-      EML307: "warning - a drawn rule on an entity the model does not declare.",
-      EML400: "warning - a workflow section on an entity the model does not declare.",
-      EML410: "warning - a hook workflow with no %%hook.",
-      EML420: "warning - a state machine with no transitions.",
-      EML423: "warning - a state nothing leads to.",
-      EML424: "warning - a state with no way to an end.",
-      EML425: "warning - a transition event that is not an identifier.",
-      EML426: "warning - a state its enum does not list.",
-      EML427: "info - an enum value the state machine never uses.",
-      EML428: "warning - a state machine whose states no enum declares.",
-      EML430: "warning - a saga with no %%step.",
-      EML501: "warning - an attribute naming an enum that is not declared.",
-      EML502: "info - an FK column with no relationship line.",
-      EML503: "info - an entity with no relationships.",
-      EML504: "warning - two rules with one name.",
-      EML505: "warning - two workflows with one name.",
-      EML506: "info - a rule bound to no entity."
-    },
-    autoFixable: {
-      EML001: "Missing %%meta name - inserts one derived from the first entity.",
-      EML103: "Column is added by the generator anyway - deletes the declared line.",
-      EML112: "Duplicate attribute - deletes the later line, keeping the stronger constraints.",
-      EML114: "Foreign key not ending in _id - appends the suffix.",
-      EML117: "Entity has no primary key - prepends `string id PK`.",
-      EML169: "An entity with no icon - writes the one its name suggests.",
-      EML179: "An icon: lucide does not have - writes the nearest one it has.",
-      EML172: "Columns placed in no %%section row - appends them to the entity's last section, two per row.",
-      EML174: "A %%section row with more than two columns - splits it into rows of two.",
-      EML175: "A column placed in two %%section rows - removes the later placement.",
-      EML178: "The state field placed in a %%section row - removes it from the row (a section left empty is removed).",
-      EML288: "A %%jdm-graph cell holds its column check as quoted text - removes the quotes.",
-      EML287: "Rule condition names a camelCase identifier - rewrites it as the snake_case column.",
-      EML421: "State workflow has no initial transition - inserts `[*] --> <firstState>`.",
-      EML422: "State workflow has no terminal state - appends `<lastState> --> [*]`.",
-      EML512: "A move rule or saga an action button replaces - removes the section and rewrites the stock help on its <state>_at columns.",
-      EML603: "obscure: written as words or in the wrong case - rewrites it as the mask's code.",
-      EML604: "A field property declared twice for one column - deletes the earlier line, which the later already overrode.",
-      EML606: "%%field <E>.<c> unique: - rewrites it as %%index <E>(<c>) unique.",
-      EML661: "A secret in %%config - deletes the line; the value belongs in the deployment's environment.",
-      EML662: "A setting declared twice in %%config - deletes the earlier line, which the later already overrode."
-    },
-    note: "language/checker.ts AUTO_FIXABLE_CODES and the fixer's dispatch table must list the same codes; a code in one and not the other is either a fix that never runs or a promise the fixer cannot keep."
-  }
-};
-
-// common/language/checker.ts
-init_node_fs();
-init_node_path();
-
 // common/language/composer.ts
 function stateToken(name) {
   return name.trim().toLowerCase().replace(/[\s-]+/g, "_");
 }
 
 // common/language/dictionary-directives.ts
-var TAB_KEYS = ["order", "where", "readOnly", "insert"];
-var TAB_LINE = /^\s*%%tab\s+([A-Za-z_]\w*)\s+([A-Za-z_]\w*)\s*:\s*(.*)$/;
 function parseTabLine(line) {
   const match = line.match(TAB_LINE);
   if (!match?.[1] || !match[2])
     return null;
   return { entity: match[1], key: match[2], raw: (match[3] ?? "").trim() };
 }
-var WHERE_OPERATORS = [
-  "equals",
-  "notEquals",
-  "contains",
-  "startsWith",
-  "endsWith",
-  "gt",
-  "gte",
-  "lt",
-  "lte",
-  "isNull",
-  "isNotNull"
-];
-var OPERATOR_SET = new Set(WHERE_OPERATORS.map((op) => op.toLowerCase()));
 function splitClauses(source) {
   const out = [];
   let current = "";
@@ -2245,33 +132,15 @@ function readTabValue(key, raw) {
   }
   return { ok: false, reason: `"${key}" is not a %%tab key (${TAB_KEYS.join(", ")})` };
 }
-var ROLE_KEYS = ["help", "master"];
-var ROLE_LINE = /^\s*%%role\s+([A-Za-z][A-Za-z0-9_]*)\s+([A-Za-z_]\w*)\s*:\s*(.*)$/;
 function parseRoleLine(line) {
   const match = line.match(ROLE_LINE);
   if (!match?.[1] || !match[2])
     return null;
   return { role: match[1], key: match[2], raw: (match[3] ?? "").trim() };
 }
-var CONFIG_KEYS = {
-  CHAT_ENABLED: {
-    kind: "boolean",
-    effect: "Whether people may use the chat assistant deployed beside the application."
-  },
-  CHAT_ONLY_MODE: {
-    kind: "boolean",
-    effect: "Whether non-administrators may work only through the chat assistant."
-  },
-  AUDIT_READS: {
-    kind: "boolean",
-    effect: "Whether reads are written to the audit trail, as well as every write."
-  }
-};
-var SECRET_WORDS = /(SECRET|PASSWORD|TOKEN|API_KEY|_KEY$|^KEY$|CREDENTIAL|PRIVATE)/;
 function isSecretConfigKey(key) {
   return SECRET_WORDS.test(key.toUpperCase());
 }
-var CONFIG_LINE = /^\s*%%config\s+([A-Za-z_][A-Za-z0-9_]*)\s*:\s*(.*)$/;
 function parseConfigLine(line) {
   const match = line.match(CONFIG_LINE);
   if (!match?.[1])
@@ -2310,9 +179,88 @@ function readBoolean(raw) {
     return false;
   return;
 }
+var TAB_KEYS, TAB_LINE, WHERE_OPERATORS, OPERATOR_SET, ROLE_KEYS, ROLE_LINE, CONFIG_KEYS, SECRET_WORDS, CONFIG_LINE;
+var init_dictionary_directives = __esm(() => {
+  TAB_KEYS = ["order", "where", "readOnly", "insert"];
+  TAB_LINE = /^\s*%%tab\s+([A-Za-z_]\w*)\s+([A-Za-z_]\w*)\s*:\s*(.*)$/;
+  WHERE_OPERATORS = [
+    "equals",
+    "notEquals",
+    "contains",
+    "startsWith",
+    "endsWith",
+    "gt",
+    "gte",
+    "lt",
+    "lte",
+    "isNull",
+    "isNotNull"
+  ];
+  OPERATOR_SET = new Set(WHERE_OPERATORS.map((op) => op.toLowerCase()));
+  ROLE_KEYS = ["help", "master"];
+  ROLE_LINE = /^\s*%%role\s+([A-Za-z][A-Za-z0-9_]*)\s+([A-Za-z_]\w*)\s*:\s*(.*)$/;
+  CONFIG_KEYS = {
+    CHAT_ENABLED: {
+      kind: "boolean",
+      effect: "Whether people may use the chat assistant deployed beside the application."
+    },
+    CHAT_ONLY_MODE: {
+      kind: "boolean",
+      effect: "Whether non-administrators may work only through the chat assistant."
+    },
+    AUDIT_READS: {
+      kind: "boolean",
+      effect: "Whether reads are written to the audit trail, as well as every write."
+    }
+  };
+  SECRET_WORDS = /(SECRET|PASSWORD|TOKEN|API_KEY|_KEY$|^KEY$|CREDENTIAL|PRIVATE)/;
+  CONFIG_LINE = /^\s*%%config\s+([A-Za-z_][A-Za-z0-9_]*)\s*:\s*(.*)$/;
+});
 
-// common/language/cli/src/parser.ts
-init_index();
+// node-stub:node:url
+var fileURLToPath = (url) => String(url).replace(/^file:\/\//, "");
+var init_node_url = () => {};
+
+// common/language/index.ts
+function setLanguageDefinition(definition) {
+  cached = definition;
+}
+function loadLanguageDefinition(force = false) {
+  if (cached && !force)
+    return cached;
+  const raw = readFileSync(LANGUAGE_DEFINITION_PATH, "utf-8");
+  cached = JSON.parse(raw);
+  return cached;
+}
+function normalizeType(rawType) {
+  const def = loadLanguageDefinition();
+  const key = (rawType || "").toLowerCase().replace(/\(\d+\)/, "").trim();
+  return def.types.map[key] ?? def.types.default;
+}
+function cardinalityKind(operator) {
+  const def = loadLanguageDefinition();
+  const found = def.cardinalities.map.find((c) => c.operator === operator);
+  return found ? found.kind : null;
+}
+function hookTypes() {
+  return loadLanguageDefinition().hooks.types.map((h) => h.type);
+}
+function isHookType(value) {
+  return hookTypes().includes(value);
+}
+function stepNodeTypes() {
+  return loadLanguageDefinition().workflowConstructs.stepNodes.types;
+}
+var LANGUAGE_DEFINITION_PATH, cached = null;
+var init_index = __esm(() => {
+  init_node_fs();
+  init_node_path();
+  init_node_url();
+  LANGUAGE_DEFINITION_PATH = (() => {
+    const here = node_path_default.dirname(fileURLToPath(import.meta.url));
+    return node_path_default.join(here, "appwithai-language.json");
+  })();
+});
 
 // common/language/cli/src/model.ts
 function emptyModel() {
@@ -2361,7 +309,6 @@ function splitHead(text) {
 }
 
 // common/language/cli/src/parser.ts
-var SECTION_OPENERS = /^(erDiagram|flowchart|graph|stateDiagram-v2|stateDiagram)\b/;
 function parseEml(source) {
   const model = emptyModel();
   fieldEnumRefs.length = 0;
@@ -2426,8 +373,6 @@ function parseEml(source) {
   applyFieldEnumRefs(model);
   return model;
 }
-var fieldEnumRefs = [];
-var fieldHelp = [];
 function parseDirective(line, n, model) {
   const body = line.replace(/^%%/, "").trim();
   const { head: keyword, rest } = splitHead(body);
@@ -2979,20 +924,16 @@ function applyFieldEnumRefs(model) {
   }
   fieldHelp.length = 0;
 }
-
-// common/language/checker.ts
-init_index();
+var SECTION_OPENERS, fieldEnumRefs, fieldHelp;
+var init_parser = __esm(() => {
+  init_dictionary_directives();
+  init_index();
+  SECTION_OPENERS = /^(erDiagram|flowchart|graph|stateDiagram-v2|stateDiagram)\b/;
+  fieldEnumRefs = [];
+  fieldHelp = [];
+});
 
 // common/language/cron.ts
-var MONTH_NAMES = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
-var DAY_NAMES = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
-var FIELDS = [
-  { name: "minute", min: 0, max: 59 },
-  { name: "hour", min: 0, max: 23 },
-  { name: "day of month", min: 1, max: 31 },
-  { name: "month", min: 1, max: 12, names: MONTH_NAMES, nameBase: 1 },
-  { name: "day of week", min: 0, max: 7, names: DAY_NAMES, nameBase: 0 }
-];
 function readNumber(text, spec) {
   const lower = text.toLowerCase();
   if (spec.names) {
@@ -3083,9 +1024,55 @@ function parseCron(expression) {
     }
   };
 }
+var MONTH_NAMES, DAY_NAMES, FIELDS;
+var init_cron = __esm(() => {
+  MONTH_NAMES = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+  DAY_NAMES = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
+  FIELDS = [
+    { name: "minute", min: 0, max: 59 },
+    { name: "hour", min: 0, max: 23 },
+    { name: "day of month", min: 1, max: 31 },
+    { name: "month", min: 1, max: 12, names: MONTH_NAMES, nameBase: 1 },
+    { name: "day of week", min: 0, max: 7, names: DAY_NAMES, nameBase: 0 }
+  ];
+});
 
 // common/language/icons.ts
-var LUCIDE_ICONS = new Set(`
+function iconId(name) {
+  const trimmed = name.trim();
+  if (LUCIDE_ICONS.has(trimmed))
+    return trimmed;
+  return trimmed.replace(/[\s_]+/g, "-").replace(/([A-Z]+)([A-Z][a-z])/g, "$1-$2").replace(/([a-z\d])([A-Z])/g, "$1-$2").replace(/([A-Za-z])(\d)/g, "$1-$2").replace(/([A-Z])(?=[A-Z])/g, "$1-").toLowerCase().replace(/-+/g, "-");
+}
+function isKnownIcon(name) {
+  return /^data:image\//i.test(name.trim()) || LUCIDE_ICONS.has(iconId(name));
+}
+function wordsOf(entity) {
+  return entity.replace(/([a-z\d])([A-Z])/g, "$1 $2").replace(/([A-Z]+)([A-Z][a-z])/g, "$1 $2").toLowerCase().split(/[^a-z\d]+/).filter(Boolean).map((word) => DEPICTS[word] || WEAK[word] ? word : word.replace(/ies$/, "y").replace(/s$/, ""));
+}
+function suggestIcon(entity, taken = new Set) {
+  const words = wordsOf(entity).reverse();
+  const pairs = words.slice(1).map((word, index) => DEPICTS[`${word}${words[index]}`]);
+  const strong = words.filter((word) => DEPICTS[word] && !WEAK[word]).map((word) => DEPICTS[word]);
+  const weak = words.map((word) => WEAK[word]).filter((icons) => icons !== undefined);
+  const candidates = [...pairs.filter((icons) => icons !== undefined), ...strong, ...weak].flatMap((icons) => icons.split(" "));
+  if (candidates.length === 0)
+    candidates.push("box", "shapes", "square-stack", "component");
+  return candidates.find((icon) => !taken.has(icon)) ?? candidates[0];
+}
+function nearestIcon(name) {
+  const id = iconId(name);
+  if (id.length < 3)
+    return;
+  const near = (icon) => icon.startsWith(`${id}-`);
+  return SUGGESTED_ICONS.find(near) ?? [...LUCIDE_ICONS].find(near);
+}
+function iconLabel(id) {
+  return id.split("-").map((part) => part.charAt(0).toUpperCase() + part.slice(1)).join("");
+}
+var LUCIDE_ICONS, DEPICTS, WEAK, SUGGESTED_ICONS;
+var init_icons = __esm(() => {
+  LUCIDE_ICONS = new Set(`
 a-arrow-down a-arrow-up a-large-small accessibility activity activity-square ad air-vent
 airplay alarm-check alarm-clock alarm-clock-check alarm-clock-minus alarm-clock-off
 alarm-clock-plus alarm-minus alarm-plus alarm-smoke album alert-circle alert-octagon
@@ -3369,16 +1356,7 @@ wrench-off x x-circle x-line-top x-octagon x-square zap zap-off zodiac-aquarius 
 zodiac-cancer zodiac-capricorn zodiac-gemini zodiac-leo zodiac-libra zodiac-ophiuchus
 zodiac-pisces zodiac-sagittarius zodiac-scorpio zodiac-taurus zodiac-virgo zoom-in zoom-out
 `.trim().split(/\s+/));
-function iconId(name) {
-  const trimmed = name.trim();
-  if (LUCIDE_ICONS.has(trimmed))
-    return trimmed;
-  return trimmed.replace(/[\s_]+/g, "-").replace(/([A-Z]+)([A-Z][a-z])/g, "$1-$2").replace(/([a-z\d])([A-Z])/g, "$1-$2").replace(/([A-Za-z])(\d)/g, "$1-$2").replace(/([A-Z])(?=[A-Z])/g, "$1-").toLowerCase().replace(/-+/g, "-");
-}
-function isKnownIcon(name) {
-  return /^data:image\//i.test(name.trim()) || LUCIDE_ICONS.has(iconId(name));
-}
-var DEPICTS = Object.fromEntries(`
+  DEPICTS = Object.fromEntries(`
 assetclass: gem
 bankaccount: landmark wallet-cards
 clinicalorder: clipboard-pen stethoscope
@@ -3703,68 +1681,32 @@ voyage: ship-wheel ship
 work job: hammer wrench clipboard-list
 `.trim().split(`
 `).flatMap((line) => {
-  const [words = "", icons = ""] = line.split(": ");
-  return words.split(" ").map((word) => [word, icons]);
-}));
-var WEAK = {
-  assignment: "user-round-check pin",
-  call: "phone-call",
-  code: "hash",
-  detail: "list",
-  entry: "square-pen list-plus",
-  event: "calendar-days zap",
-  history: "history",
-  item: "list-ordered rows-3 package",
-  line: "rows-3 list-ordered list",
-  log: "scroll-text history",
-  profile: "circle-user",
-  record: "file-text clipboard-list",
-  status: "circle-dot",
-  type: "shapes tags",
-  unit: "building layers-2"
-};
-function wordsOf(entity) {
-  return entity.replace(/([a-z\d])([A-Z])/g, "$1 $2").replace(/([A-Z]+)([A-Z][a-z])/g, "$1 $2").toLowerCase().split(/[^a-z\d]+/).filter(Boolean).map((word) => DEPICTS[word] || WEAK[word] ? word : word.replace(/ies$/, "y").replace(/s$/, ""));
-}
-function suggestIcon(entity, taken = new Set) {
-  const words = wordsOf(entity).reverse();
-  const pairs = words.slice(1).map((word, index) => DEPICTS[`${word}${words[index]}`]);
-  const strong = words.filter((word) => DEPICTS[word] && !WEAK[word]).map((word) => DEPICTS[word]);
-  const weak = words.map((word) => WEAK[word]).filter((icons) => icons !== undefined);
-  const candidates = [...pairs.filter((icons) => icons !== undefined), ...strong, ...weak].flatMap((icons) => icons.split(" "));
-  if (candidates.length === 0)
-    candidates.push("box", "shapes", "square-stack", "component");
-  return candidates.find((icon) => !taken.has(icon)) ?? candidates[0];
-}
-var SUGGESTED_ICONS = [
-  ...new Set([...Object.values(DEPICTS), ...Object.values(WEAK)].flatMap((icons) => icons.split(" ")))
-];
-function nearestIcon(name) {
-  const id = iconId(name);
-  if (id.length < 3)
-    return;
-  const near = (icon) => icon.startsWith(`${id}-`);
-  return SUGGESTED_ICONS.find(near) ?? [...LUCIDE_ICONS].find(near);
-}
-function iconLabel(id) {
-  return id.split("-").map((part) => part.charAt(0).toUpperCase() + part.slice(1)).join("");
-}
+    const [words = "", icons = ""] = line.split(": ");
+    return words.split(" ").map((word) => [word, icons]);
+  }));
+  WEAK = {
+    assignment: "user-round-check pin",
+    call: "phone-call",
+    code: "hash",
+    detail: "list",
+    entry: "square-pen list-plus",
+    event: "calendar-days zap",
+    history: "history",
+    item: "list-ordered rows-3 package",
+    line: "rows-3 list-ordered list",
+    log: "scroll-text history",
+    profile: "circle-user",
+    record: "file-text clipboard-list",
+    status: "circle-dot",
+    type: "shapes tags",
+    unit: "building layers-2"
+  };
+  SUGGESTED_ICONS = [
+    ...new Set([...Object.values(DEPICTS), ...Object.values(WEAK)].flatMap((icons) => icons.split(" ")))
+  ];
+});
 
 // common/language/field-logic.ts
-var OPERATOR_ALIASES = {
-  "=": "=",
-  "==": "=",
-  "!": "!",
-  "!=": "!",
-  "^": "!",
-  "<>": "!",
-  ">": ">",
-  "<": "<",
-  ">=": ">=",
-  "<=": "<="
-};
-var OPERATOR_TOKENS = ["!=", "<>", ">=", "<=", "==", "=", "!", "^", ">", "<"];
-var VARIABLE_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
 function splitConditions(source) {
   const parts = [];
   const joins = [];
@@ -3892,128 +1834,28 @@ function parseLogic(source) {
   }
   return { ok: true, logic: { conditions, joins: split.joins, variables } };
 }
+var OPERATOR_ALIASES, OPERATOR_TOKENS, VARIABLE_NAME;
+var init_field_logic = __esm(() => {
+  OPERATOR_ALIASES = {
+    "=": "=",
+    "==": "=",
+    "!": "!",
+    "!=": "!",
+    "^": "!",
+    "<>": "!",
+    ">": ">",
+    "<": "<",
+    ">=": ">=",
+    "<=": "<="
+  };
+  OPERATOR_TOKENS = ["!=", "<>", ">=", "<=", "==", "=", "!", "^", ">", "<"];
+  VARIABLE_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
+});
 
 // common/language/field-properties.ts
-var FIELD_PROPERTIES = [
-  {
-    key: "default",
-    layer: "column",
-    target: "sys_column.default_value",
-    kind: "text",
-    effect: "Filled in by the form on create and by the API when a create leaves the column out: a literal, Y/N, or @#Date@ for today."
-  },
-  {
-    key: "min",
-    layer: "column",
-    target: "sys_column.value_min",
-    kind: "number",
-    effect: "The smallest value the API accepts (400 below it); the form's input carries it as min."
-  },
-  {
-    key: "max",
-    layer: "column",
-    target: "sys_column.value_max",
-    kind: "number",
-    effect: "The largest value the API accepts (400 above it); the form's input carries it as max."
-  },
-  {
-    key: "length",
-    layer: "column",
-    target: "sys_column.field_length",
-    kind: "positiveInteger",
-    effect: "The longest text the API accepts (400 beyond it); the input stops typing there."
-  },
-  {
-    key: "updatable",
-    layer: "column",
-    target: "sys_column.is_updateable",
-    kind: "boolean",
-    effect: "false: the value is written on create and refused on every later change (the input is read-only once saved)."
-  },
-  {
-    key: "obscure",
-    layer: "field",
-    target: "sys_field.obscure_type",
-    kind: "obscure",
-    effect: "Masks the value in view mode and in the list, never while typing: 904, 944, A04 or A44, as iDempiere masks."
-  },
-  {
-    key: "encrypted",
-    layer: "field",
-    target: "sys_field.is_encrypted",
-    kind: "boolean",
-    effect: "true: a password input, masked in view and in the list."
-  },
-  {
-    key: "lines",
-    layer: "field",
-    target: "sys_field.num_lines",
-    kind: "positiveInteger",
-    effect: "A text field drawn that many lines tall."
-  },
-  {
-    key: "width",
-    layer: "field",
-    target: "sys_field.display_length",
-    kind: "positiveInteger",
-    effect: "The input's width, and the list column's, in characters."
-  },
-  {
-    key: "grid",
-    layer: "field",
-    target: "sys_field.is_displayed_grid",
-    kind: "grid",
-    effect: "shown or hidden: whether the column is a column of the entity's list."
-  },
-  {
-    key: "sort",
-    layer: "field",
-    target: "sys_field.sort_no",
-    kind: "nonZeroInteger",
-    effect: "The list's default order: the smallest magnitude sorts first, a negative number sorts descending."
-  },
-  {
-    key: "heading",
-    layer: "field",
-    target: "sys_field.is_heading",
-    kind: "boolean",
-    effect: "true: the field is drawn as a heading with no input."
-  },
-  {
-    key: "labelless",
-    layer: "field",
-    target: "sys_field.is_field_only",
-    kind: "boolean",
-    effect: "true: the input is drawn with no visible label (it is still read out)."
-  },
-  {
-    key: "active",
-    layer: "field",
-    target: "sys_field.is_active",
-    kind: "boolean",
-    effect: "false: the field is on no form and in no list; the column keeps its data."
-  }
-];
-var BY_KEY = new Map(FIELD_PROPERTIES.map((spec) => [spec.key, spec]));
-var FIELD_PROPERTY_KEYS = new Set(BY_KEY.keys());
 function fieldPropertySpec(key) {
   return BY_KEY.get(key);
 }
-var OBSCURE_TYPES = ["904", "944", "A04", "A44"];
-var OBSCURE_ALIASES = {
-  "digits-last4": "904",
-  "digits-last-4": "904",
-  "digits-first-last4": "944",
-  "digits-first-last-4": "944",
-  "last4": "A04",
-  "last-4": "A04",
-  "all-last4": "A04",
-  "all-last-4": "A04",
-  "first-last4": "A44",
-  "first-last-4": "A44",
-  "all-first-last4": "A44",
-  "all-first-last-4": "A44"
-};
 function normalizeObscure(raw) {
   const text = raw.trim();
   const upper = text.toUpperCase();
@@ -4021,8 +1863,6 @@ function normalizeObscure(raw) {
     return upper;
   return OBSCURE_ALIASES[text.toLowerCase()];
 }
-var TRUE_WORDS = new Set(["true", "yes", "y"]);
-var FALSE_WORDS = new Set(["false", "no", "n"]);
 function readFieldProperty(key, raw) {
   const spec = BY_KEY.get(key);
   if (!spec)
@@ -4079,27 +1919,137 @@ function readFieldProperty(key, raw) {
       return { ok: true, value: text };
   }
 }
-var FIELD_LINE = /^\s*%%field\s+([A-Za-z_]\w*)\.([A-Za-z_]\w*)\s+([A-Za-z_]\w*)\s*:\s*(.*)$/;
 function parseFieldPropertyLine(line) {
   const match = line.match(FIELD_LINE);
   if (!match?.[1] || !match[2] || !match[3] || !BY_KEY.has(match[3]))
     return null;
   return { entity: match[1], column: match[2], key: match[3], raw: (match[4] ?? "").trim() };
 }
+var FIELD_PROPERTIES, BY_KEY, FIELD_PROPERTY_KEYS, OBSCURE_TYPES, OBSCURE_ALIASES, TRUE_WORDS, FALSE_WORDS, FIELD_LINE;
+var init_field_properties = __esm(() => {
+  FIELD_PROPERTIES = [
+    {
+      key: "default",
+      layer: "column",
+      target: "sys_column.default_value",
+      kind: "text",
+      effect: "Filled in by the form on create and by the API when a create leaves the column out: a literal, Y/N, or @#Date@ for today."
+    },
+    {
+      key: "min",
+      layer: "column",
+      target: "sys_column.value_min",
+      kind: "number",
+      effect: "The smallest value the API accepts (400 below it); the form's input carries it as min."
+    },
+    {
+      key: "max",
+      layer: "column",
+      target: "sys_column.value_max",
+      kind: "number",
+      effect: "The largest value the API accepts (400 above it); the form's input carries it as max."
+    },
+    {
+      key: "length",
+      layer: "column",
+      target: "sys_column.field_length",
+      kind: "positiveInteger",
+      effect: "The longest text the API accepts (400 beyond it); the input stops typing there."
+    },
+    {
+      key: "updatable",
+      layer: "column",
+      target: "sys_column.is_updateable",
+      kind: "boolean",
+      effect: "false: the value is written on create and refused on every later change (the input is read-only once saved)."
+    },
+    {
+      key: "obscure",
+      layer: "field",
+      target: "sys_field.obscure_type",
+      kind: "obscure",
+      effect: "Masks the value in view mode and in the list, never while typing: 904, 944, A04 or A44, as iDempiere masks."
+    },
+    {
+      key: "encrypted",
+      layer: "field",
+      target: "sys_field.is_encrypted",
+      kind: "boolean",
+      effect: "true: a password input, masked in view and in the list."
+    },
+    {
+      key: "lines",
+      layer: "field",
+      target: "sys_field.num_lines",
+      kind: "positiveInteger",
+      effect: "A text field drawn that many lines tall."
+    },
+    {
+      key: "width",
+      layer: "field",
+      target: "sys_field.display_length",
+      kind: "positiveInteger",
+      effect: "The input's width, and the list column's, in characters."
+    },
+    {
+      key: "grid",
+      layer: "field",
+      target: "sys_field.is_displayed_grid",
+      kind: "grid",
+      effect: "shown or hidden: whether the column is a column of the entity's list."
+    },
+    {
+      key: "sort",
+      layer: "field",
+      target: "sys_field.sort_no",
+      kind: "nonZeroInteger",
+      effect: "The list's default order: the smallest magnitude sorts first, a negative number sorts descending."
+    },
+    {
+      key: "heading",
+      layer: "field",
+      target: "sys_field.is_heading",
+      kind: "boolean",
+      effect: "true: the field is drawn as a heading with no input."
+    },
+    {
+      key: "labelless",
+      layer: "field",
+      target: "sys_field.is_field_only",
+      kind: "boolean",
+      effect: "true: the input is drawn with no visible label (it is still read out)."
+    },
+    {
+      key: "active",
+      layer: "field",
+      target: "sys_field.is_active",
+      kind: "boolean",
+      effect: "false: the field is on no form and in no list; the column keeps its data."
+    }
+  ];
+  BY_KEY = new Map(FIELD_PROPERTIES.map((spec) => [spec.key, spec]));
+  FIELD_PROPERTY_KEYS = new Set(BY_KEY.keys());
+  OBSCURE_TYPES = ["904", "944", "A04", "A44"];
+  OBSCURE_ALIASES = {
+    "digits-last4": "904",
+    "digits-last-4": "904",
+    "digits-first-last4": "944",
+    "digits-first-last-4": "944",
+    "last4": "A04",
+    "last-4": "A04",
+    "all-last4": "A04",
+    "all-last-4": "A04",
+    "first-last4": "A44",
+    "first-last-4": "A44",
+    "all-first-last4": "A44",
+    "all-first-last-4": "A44"
+  };
+  TRUE_WORDS = new Set(["true", "yes", "y"]);
+  FALSE_WORDS = new Set(["false", "no", "n"]);
+  FIELD_LINE = /^\s*%%field\s+([A-Za-z_]\w*)\.([A-Za-z_]\w*)\s+([A-Za-z_]\w*)\s*:\s*(.*)$/;
+});
 
 // common/language/field-compute.ts
-var ROLLUP_FUNCTIONS = ["sum", "avg", "min", "max", "count"];
-var FORMULA_FUNCTIONS = [
-  "round",
-  "abs",
-  "min",
-  "max",
-  "coalesce",
-  "concat",
-  "days",
-  "if"
-];
-var ROLLUP_PATTERN = /^([A-Za-z]+)\s*\(\s*([A-Za-z_]\w*)(?:\s*\.\s*([A-Za-z_]\w*))?(?:\s+via\s+([A-Za-z_]\w*))?\s*\)\s*(?:where\s+([\s\S]+))?$/i;
 function parseRollup(source) {
   const text = (source ?? "").trim();
   if (!text)
@@ -4133,15 +2083,6 @@ function parseRollup(source) {
   }
   return { ok: true, rollup };
 }
-var ARITY = {
-  round: [1, 2],
-  abs: [1, 1],
-  min: [1, Infinity],
-  max: [1, Infinity],
-  coalesce: [1, Infinity],
-  concat: [1, Infinity],
-  days: [2, 2]
-};
 
 class FormulaReader {
   pos = 0;
@@ -4469,9 +2410,33 @@ function computeOrder(fields) {
   }
   return { order, cycle };
 }
+var ROLLUP_FUNCTIONS, FORMULA_FUNCTIONS, ROLLUP_PATTERN, ARITY;
+var init_field_compute = __esm(() => {
+  init_field_logic();
+  ROLLUP_FUNCTIONS = ["sum", "avg", "min", "max", "count"];
+  FORMULA_FUNCTIONS = [
+    "round",
+    "abs",
+    "min",
+    "max",
+    "coalesce",
+    "concat",
+    "days",
+    "if"
+  ];
+  ROLLUP_PATTERN = /^([A-Za-z]+)\s*\(\s*([A-Za-z_]\w*)(?:\s*\.\s*([A-Za-z_]\w*))?(?:\s+via\s+([A-Za-z_]\w*))?\s*\)\s*(?:where\s+([\s\S]+))?$/i;
+  ARITY = {
+    round: [1, 2],
+    abs: [1, 1],
+    min: [1, Infinity],
+    max: [1, Infinity],
+    coalesce: [1, Infinity],
+    concat: [1, Infinity],
+    days: [2, 2]
+  };
+});
 
 // common/language/quoted-check.ts
-var PREFIX = /^(\s*%%jdm-graph\s+)(\{.*\})\s*$/;
 function unquoted(cell, field) {
   if (typeof cell !== "string")
     return null;
@@ -4509,11 +2474,12 @@ function repairQuotedChecks(line) {
   }
   return found.length ? { line: match[1] + JSON.stringify(graph), found } : { line, found };
 }
+var PREFIX;
+var init_quoted_check = __esm(() => {
+  PREFIX = /^(\s*%%jdm-graph\s+)(\{.*\})\s*$/;
+});
 
 // common/language/sections.ts
-var KEYS = new Set(["entity", "name", "help", "rows", "collapsed"]);
-var REQUIRED = ["entity", "name", "rows"];
-var DIRECTIVE = /^\s*%%section\b\s*(.*)$/i;
 function parseKeys(body) {
   const keys = new Map;
   let last;
@@ -4584,26 +2550,14 @@ function sectionsByEntity(directives) {
   }
   return byEntity;
 }
-var UNPLACED_SECTION = "Other";
+var KEYS, REQUIRED, DIRECTIVE, UNPLACED_SECTION = "Other";
+var init_sections = __esm(() => {
+  KEYS = new Set(["entity", "name", "help", "rows", "collapsed"]);
+  REQUIRED = ["entity", "name", "rows"];
+  DIRECTIVE = /^\s*%%section\b\s*(.*)$/i;
+});
 
 // common/language/move-facts.ts
-var SAGA = /^%%workflow\s+(\w+)\s+entity:\s*(\w+)\s+kind:\s*saga\b.*\btrigger:\s*rule\b/;
-var RULE = /^%%rule\s+(\w+)\s+on\s+(\w+)\b/;
-var STEP = /^%%step\s+\w+\s+(\w+)\b(.*)$/;
-var ACTION = /^%%action\s+\w+\s+trigger-workflow\b.*\bworkflow:\s*(\w+)\s*$/;
-var SECTION_START = /^(?:%%(?:meta\s+name:|workflow\b|rule\b|field\b|section\b|rbac\b|report\b|entity\b|enum\b|category\b|index\b|hook\b|jdm-graph\b)|%% -{2,}|erDiagram\b|stateDiagram(?:-v2)?\b)/;
-var FIELD_HELP = /^(\s*%%field\s+\w+\.\w+_at\s+help:\s*)When the move to (.+?) was recorded on this (.+?)\. Recording it moves .+?: the workflows set the status, which nobody changes by hand\.\s*$/;
-var SECTION_HELP = /help: The times that move this (.+?) along its lifecycle\. Recording one is how its status changes; the status itself is shown in the header\./;
-var HEADER = [
-  "%% ---- The state field is system-managed: each move is a rule and a saga ----",
-  "%% Nobody changes a state by hand. Recording the time a move depends on starts",
-  "%% the saga that sets the state; generated by the state-rule migration."
-];
-var HEADER_NOW = [
-  "%% ---- When each status was reached: stamped by the application ----",
-  "%% A record moves by an action button, along an edge its state diagram draws,",
-  "%% and the application writes the <state>_at time when it does."
-];
 function propsOf(rest) {
   const props = {};
   for (const m of rest.matchAll(/(\w+):\s*(\S+)/g))
@@ -4735,24 +2689,42 @@ function rewriteStockHelp(lines) {
     lines[rewrite.line - 1] = rewrite.replacement;
   return rewrites.length;
 }
+var SAGA, RULE, STEP, ACTION, SECTION_START, FIELD_HELP, SECTION_HELP, HEADER, HEADER_NOW;
+var init_move_facts = __esm(() => {
+  SAGA = /^%%workflow\s+(\w+)\s+entity:\s*(\w+)\s+kind:\s*saga\b.*\btrigger:\s*rule\b/;
+  RULE = /^%%rule\s+(\w+)\s+on\s+(\w+)\b/;
+  STEP = /^%%step\s+\w+\s+(\w+)\b(.*)$/;
+  ACTION = /^%%action\s+\w+\s+trigger-workflow\b.*\bworkflow:\s*(\w+)\s*$/;
+  SECTION_START = /^(?:%%(?:meta\s+name:|workflow\b|rule\b|field\b|section\b|rbac\b|report\b|entity\b|enum\b|category\b|index\b|hook\b|jdm-graph\b)|%% -{2,}|erDiagram\b|stateDiagram(?:-v2)?\b)/;
+  FIELD_HELP = /^(\s*%%field\s+\w+\.\w+_at\s+help:\s*)When the move to (.+?) was recorded on this (.+?)\. Recording it moves .+?: the workflows set the status, which nobody changes by hand\.\s*$/;
+  SECTION_HELP = /help: The times that move this (.+?) along its lifecycle\. Recording one is how its status changes; the status itself is shown in the header\./;
+  HEADER = [
+    "%% ---- The state field is system-managed: each move is a rule and a saga ----",
+    "%% Nobody changes a state by hand. Recording the time a move depends on starts",
+    "%% the saga that sets the state; generated by the state-rule migration."
+  ];
+  HEADER_NOW = [
+    "%% ---- When each status was reached: stamped by the application ----",
+    "%% A record moves by an action button, along an edge its state diagram draws,",
+    "%% and the application writes the <state>_at time when it does."
+  ];
+});
 
 // common/language/state-field.ts
-var STATE_FIELD_CANDIDATES = ["status", "state", "stage"];
 function stateFieldOf(columns) {
   const names = new Set(columns);
   return STATE_FIELD_CANDIDATES.find((candidate) => names.has(candidate));
 }
-var LIFECYCLE_DRAFT = "draft";
-var LIFECYCLE_FINAL = "final";
-var LIFECYCLE_ERROR = "error";
-var REOPEN_EVENT = "reopen";
-var RESERVED_STATE_NAMES = [LIFECYCLE_FINAL, LIFECYCLE_ERROR];
 function normalizeEvent(event) {
   return event.trim().toLowerCase().replace(/[\s-]+/g, "_");
 }
+var STATE_FIELD_CANDIDATES, LIFECYCLE_DRAFT = "draft", LIFECYCLE_FINAL = "final", LIFECYCLE_ERROR = "error", REOPEN_EVENT = "reopen", RESERVED_STATE_NAMES;
+var init_state_field = __esm(() => {
+  STATE_FIELD_CANDIDATES = ["status", "state", "stage"];
+  RESERVED_STATE_NAMES = [LIFECYCLE_FINAL, LIFECYCLE_ERROR];
+});
 
 // common/language/checker.ts
-var useColor = typeof process !== "undefined" && !process.env?.NO_COLOR && Boolean(process.stdout?.isTTY) && !hasFlag("--no-color");
 function hasFlag(name) {
   return typeof process !== "undefined" && (process.argv?.includes(name) ?? false);
 }
@@ -4790,19 +2762,6 @@ class SourceIndex {
     return results;
   }
 }
-var LIFECYCLE_COLUMN_NAMES = new Set(["status", "state", "stage"]);
-var MANAGED_COLUMN_NAMES = new Set([
-  "version",
-  "created_at",
-  "updated_at",
-  "created_by",
-  "updated_by",
-  "deleted_at",
-  "deleted_by"
-]);
-var AUTOMATION_WORKFLOW = /^%%workflow\s+name:\s*\S/;
-var AUTO_TYPE_DIRECTIVE = /^%%step\s+([A-Za-z_]\w*)\s+type:\s*([A-Za-z]\w*)\s*(.*)$/;
-var AUTO_PROP_DIRECTIVE = /^%%step\s+([A-Za-z_]\w*)\s+([A-Za-z_]\w*):\s*(.*)$/;
 function sagaPropsFromAutomation(type, props) {
   const out = { ...props };
   const ref = (value) => value?.trim().match(/^\{\{\s*([^}]+?)\s*\}\}$/)?.[1] ?? null;
@@ -4844,18 +2803,6 @@ function sagaPropsFromAutomation(type, props) {
   }
   return out;
 }
-var RESERVED_PAGE_NAMES = new Set(["admin", "api", "auth", "dashboard", "index", "login"]);
-var PERSON_ROLE_COLUMN_NAMES = new Set([
-  "assigned_to",
-  "author_id",
-  "lab_manager_id",
-  "manager_id",
-  "owner_id",
-  "pi_id",
-  "remediation_owner",
-  "remediation_owner_id",
-  "user_id"
-]);
 function isPersonRoleColumn(columnName) {
   return columnName.endsWith("_by") || columnName.endsWith("_by_id") || PERSON_ROLE_COLUMN_NAMES.has(columnName);
 }
@@ -4865,9 +2812,6 @@ function escapeRe(literal) {
 function isForeignKeyColumnName(columnName) {
   return columnName.endsWith("_id") || columnName.endsWith("_by");
 }
-var REPORTS_PER_ROLE = 50;
-var DASHBOARDS_PER_ROLE = 10;
-var DASHBOARD_MIN_REPORTS = 3;
 
 class CheckEngine {
   model;
@@ -7882,35 +5826,75 @@ class CheckEngine {
 function checkSource(source) {
   return new CheckEngine(parseEml(source), source).run();
 }
-var AUTO_FIXABLE_CODES = new Set([
-  "EML603",
-  "EML604",
-  "EML606",
-  "EML661",
-  "EML662",
-  "EML117",
-  "EML421",
-  "EML422",
-  "EML001",
-  "EML114",
-  "EML112",
-  "EML103",
-  "EML288",
-  "EML287",
-  "EML169",
-  "EML179",
-  "EML172",
-  "EML174",
-  "EML175",
-  "EML178",
-  "EML512"
-]);
-if (false) {}
+var useColor, LIFECYCLE_COLUMN_NAMES, MANAGED_COLUMN_NAMES, AUTOMATION_WORKFLOW, AUTO_TYPE_DIRECTIVE, AUTO_PROP_DIRECTIVE, RESERVED_PAGE_NAMES, PERSON_ROLE_COLUMN_NAMES, REPORTS_PER_ROLE = 50, DASHBOARDS_PER_ROLE = 10, DASHBOARD_MIN_REPORTS = 3, AUTO_FIXABLE_CODES;
+var init_checker = __esm(() => {
+  init_node_fs();
+  init_node_path();
+  init_parser();
+  init_index();
+  init_cron();
+  init_icons();
+  init_field_logic();
+  init_field_properties();
+  init_dictionary_directives();
+  init_field_compute();
+  init_quoted_check();
+  init_sections();
+  init_move_facts();
+  init_state_field();
+  useColor = typeof process !== "undefined" && !process.env?.NO_COLOR && Boolean(process.stdout?.isTTY) && !hasFlag("--no-color");
+  LIFECYCLE_COLUMN_NAMES = new Set(["status", "state", "stage"]);
+  MANAGED_COLUMN_NAMES = new Set([
+    "version",
+    "created_at",
+    "updated_at",
+    "created_by",
+    "updated_by",
+    "deleted_at",
+    "deleted_by"
+  ]);
+  AUTOMATION_WORKFLOW = /^%%workflow\s+name:\s*\S/;
+  AUTO_TYPE_DIRECTIVE = /^%%step\s+([A-Za-z_]\w*)\s+type:\s*([A-Za-z]\w*)\s*(.*)$/;
+  AUTO_PROP_DIRECTIVE = /^%%step\s+([A-Za-z_]\w*)\s+([A-Za-z_]\w*):\s*(.*)$/;
+  RESERVED_PAGE_NAMES = new Set(["admin", "api", "auth", "dashboard", "index", "login"]);
+  PERSON_ROLE_COLUMN_NAMES = new Set([
+    "assigned_to",
+    "author_id",
+    "lab_manager_id",
+    "manager_id",
+    "owner_id",
+    "pi_id",
+    "remediation_owner",
+    "remediation_owner_id",
+    "user_id"
+  ]);
+  AUTO_FIXABLE_CODES = new Set([
+    "EML603",
+    "EML604",
+    "EML606",
+    "EML661",
+    "EML662",
+    "EML117",
+    "EML421",
+    "EML422",
+    "EML001",
+    "EML114",
+    "EML112",
+    "EML103",
+    "EML288",
+    "EML287",
+    "EML169",
+    "EML179",
+    "EML172",
+    "EML174",
+    "EML175",
+    "EML178",
+    "EML512"
+  ]);
+  if (false) {}
+});
 
 // common/language/fixer.ts
-init_node_fs();
-init_node_path();
-var useColor2 = typeof process !== "undefined" && !process.env?.NO_COLOR && Boolean(process.stdout?.isTTY) && !hasFlag2("--no-color");
 function hasFlag2(name) {
   return typeof process !== "undefined" && (process.argv?.includes(name) ?? false);
 }
@@ -8570,9 +6554,3274 @@ function fixMissingTerminalTransition(lines, issue, base) {
   base.changes.push({ lineNo: diagramEnd + 1, before: "", after: newLine, action: "insert" });
   return base;
 }
-if (false) {}
+var useColor2;
+var init_fixer = __esm(() => {
+  init_quoted_check();
+  init_node_fs();
+  init_node_path();
+  init_checker();
+  init_move_facts();
+  init_field_properties();
+  init_sections();
+  useColor2 = typeof process !== "undefined" && !process.env?.NO_COLOR && Boolean(process.stdout?.isTTY) && !hasFlag2("--no-color");
+  if (false) {}
+});
+
+// common/language/preservation.ts
+function clausesOf(text, keyword) {
+  const semi = keyword === "category" || keyword === "section";
+  const known = keyword === "report" ? REPORT_KEYS : keyword === "dashboard" ? DASHBOARD_KEYS : undefined;
+  const from = (text.match(/^\s*%%+\s*[a-z-]+/)?.[0] ?? "").length;
+  const pattern = semi ? /(?:;|\s(?=[A-Za-z]+\s*:))\s*([A-Za-z]+)\s*:/g : /\s([A-Za-z_]\w*):(?!:)/g;
+  pattern.lastIndex = from;
+  const marks = [];
+  for (let m = pattern.exec(text);m; m = pattern.exec(text)) {
+    const key = m[1];
+    if (semi && (!SEMI_KEYS.has(key.toLowerCase()) || marks.length > 0 && m[0][0] !== ";")) {
+      continue;
+    }
+    if (known && (!known.has(key) || marks.some((mark) => mark.key === key)))
+      continue;
+    marks.push({ key: semi ? key.toLowerCase() : key, at: m.index, value: m.index + m[0].length });
+    if (key === "sql")
+      break;
+  }
+  return marks.map((mark, i) => {
+    const end = marks[i + 1]?.at ?? text.length;
+    return { key: mark.key, raw: text.slice(mark.value, end).trim(), start: mark.value, end };
+  });
+}
+function directiveOf(text) {
+  const tight = text.match(/^%%+([a-z][a-z-]*)\b\s*(.*)$/);
+  if (tight)
+    return { keyword: tight[1], body: (tight[2] ?? "").trim() };
+  const loose = text.match(/^%%+\s+(meta\s+[A-Za-z_]\w*\s*:.+|entity\s+\w+\s+[A-Za-z_]\w*\s*:.+|field\s+\w+\.\w+\s+[A-Za-z_]\w*\s*:.+|index\s+\w+\s*\([^)]*\)(?:\s+unique)?)$/i);
+  if (!loose)
+    return;
+  const [, whole = ""] = loose;
+  const at = whole.search(/\s/);
+  return { keyword: whole.slice(0, at).toLowerCase(), body: whole.slice(at).trim() };
+}
+function modifiersOf(tokens) {
+  const canonical = tokens.map((token) => {
+    const upper = token.toUpperCase().replace(/,$/, "");
+    if (upper === "UNIQUE")
+      return "UK";
+    return upper === "NULL" ? "OPTIONAL" : upper;
+  });
+  return [...new Set(canonical)].filter(Boolean).sort().join(" ");
+}
+function graphValue(body) {
+  try {
+    return JSON.stringify(JSON.parse(body), (key, value) => key === "position" ? undefined : value);
+  } catch {
+    return squash(body);
+  }
+}
+function readDocument(source) {
+  const lines = source.replace(/\r\n/g, `
+`).split(`
+`);
+  const facts = new Map;
+  const entityOf = new Map;
+  const add = (fact, duplicate = "number") => {
+    if (facts.has(fact.id)) {
+      if (duplicate === "first")
+        return facts.get(fact.id);
+      if (duplicate === "number") {
+        let n = 2;
+        while (facts.has(`${fact.id} #${n}`))
+          n++;
+        fact.id = `${fact.id} #${n}`;
+        fact.label = `${fact.label} #${n}`;
+      }
+    }
+    facts.set(fact.id, fact);
+    return fact;
+  };
+  const addClauses = (item, text, keyword, lists = [], skip = []) => {
+    const seen = new Map;
+    for (const clause of clausesOf(text, keyword)) {
+      if (skip.includes(clause.key))
+        continue;
+      const n = (seen.get(clause.key) ?? 0) + 1;
+      seen.set(clause.key, n);
+      const base = { line: item.line, parent: item.id, owner: item.owner, clause: clause.key };
+      if (lists.includes(clause.key)) {
+        for (const member of listOf(clause.raw)) {
+          add({
+            ...base,
+            id: `${item.id} / ${clause.key} / ${member}`,
+            kind: `${item.kind} ${clause.key}`,
+            label: `${item.label} ${clause.key} ${member}`,
+            value: "",
+            member,
+            subject: member
+          }, "first");
+        }
+        continue;
+      }
+      const suffix = n > 1 ? ` #${n}` : "";
+      add({
+        ...base,
+        id: `${item.id} / ${clause.key}${suffix}`,
+        kind: `${item.kind} ${clause.key}`,
+        label: `${item.label} ${clause.key}${suffix}`,
+        value: squash(clause.raw),
+        subject: item.subject
+      });
+    }
+  };
+  let section;
+  let owner;
+  let fresh = false;
+  let metaName;
+  let metaKind;
+  let entity;
+  let named = false;
+  let unnamed = 0;
+  lines.forEach((raw, index) => {
+    const text = raw.trim();
+    const line = index + 1;
+    if (!text)
+      return;
+    if (text.startsWith("%%")) {
+      const directive = directiveOf(text);
+      if (!directive)
+        return;
+      const { keyword, body } = directive;
+      if (keyword === "meta") {
+        const m = body.match(/^([A-Za-z_]\w*)\s*:\s*(.+)$/);
+        const key = m?.[1];
+        const value = squash(m?.[2] ?? "");
+        if (key === "name") {
+          metaName = { value, line };
+          fresh = false;
+          if (!named) {
+            named = true;
+            add({ id: "meta name", kind: "meta", label: "meta name", value, line });
+          }
+        } else if (key === "kind")
+          metaKind = { value, line };
+        else if (key && key !== "version") {
+          add({ id: `meta ${key}`, kind: "meta", label: `meta ${key}`, value, line }, "last");
+        }
+        return;
+      }
+      if (keyword === "rule" || keyword === "workflow") {
+        const automation = body.match(/^name:\s*(.+)$/);
+        const m = body.match(/^([\w-]+)\s*(?:on\s+(\w+))?/);
+        const name = squash(automation?.[1] ?? m?.[1] ?? body);
+        const item = add({
+          id: `${keyword} ${name}`,
+          kind: keyword,
+          label: `${keyword} ${name}`,
+          value: m?.[2] && !automation ? `on ${m[2]}` : "",
+          line
+        });
+        item.owner = item.id;
+        owner = item.id;
+        fresh = true;
+        if (!automation)
+          addClauses(item, raw, keyword);
+        const about = m?.[2] ?? body.match(/\bentity:\s*(\w+)/)?.[1];
+        if (about)
+          entityOf.set(item.id, about);
+        return;
+      }
+      readDirective(keyword, body, raw, line);
+      return;
+    }
+    const opener = text.match(OPENER)?.[1];
+    if (opener) {
+      entity = undefined;
+      section = opener === "erDiagram" ? "erd" : opener.startsWith("state") ? "state" : "flow";
+      if (section === "erd") {
+        owner = "erDiagram";
+        if (!facts.has("diagram erDiagram")) {
+          add({ id: "diagram erDiagram", kind: "diagram", label: "erDiagram", value: "", line });
+        }
+      } else {
+        if (!fresh)
+          owner = `diagram ${metaName?.value ?? `without a name ${++unnamed}`}`;
+        const parent = fresh ? owner : undefined;
+        const common = { kind: "diagram", owner, parent };
+        add({
+          ...common,
+          id: `diagram of ${owner}`,
+          label: `diagram of ${owner}`,
+          value: section,
+          line
+        });
+        if (metaName && metaName.value !== facts.get("meta name")?.value) {
+          add({
+            ...common,
+            id: `diagram name of ${owner}`,
+            label: `section name of ${owner}`,
+            value: metaName.value,
+            line: metaName.line
+          });
+        }
+      }
+      if (metaKind) {
+        add({
+          id: `diagram kind of ${owner}`,
+          kind: "diagram",
+          label: `section kind of ${owner}`,
+          value: metaKind.value,
+          line: metaKind.line,
+          parent: section !== "erd" && fresh ? owner : undefined
+        }, "first");
+      }
+      fresh = false;
+      metaName = undefined;
+      metaKind = undefined;
+      return;
+    }
+    if (section === "erd")
+      readErd(text, line);
+    else if (section === "state")
+      readState(text, line);
+    else if (section === "flow")
+      readFlow(text, line);
+  });
+  for (const directive of parseSectionDirectives(lines.join(`
+`))) {
+    const { line, entity: about, name, help, rows, collapsed } = directive;
+    if (!about || !name) {
+      add(wholeLine(line));
+      continue;
+    }
+    const id = `section ${about}/${name.toLowerCase()}`;
+    const label = `section ${about}/${name}`;
+    const parent = `entity ${about}`;
+    add({ id, kind: "section", label, value: "", line, parent, subject: about }, "first");
+    if (help) {
+      const fact = { id: `${id} / help`, kind: "section help", label: `${label} help` };
+      add({ ...fact, value: squash(help), line, parent: id, clause: "help" }, "first");
+    }
+    if (collapsed) {
+      const fact = {
+        id: `${id} / collapsed`,
+        kind: "section collapsed",
+        label: `${label} collapsed`
+      };
+      add({ ...fact, value: "true", line, parent: id, clause: "collapsed" }, "first");
+    }
+    for (const column of (rows ?? []).flat()) {
+      add({
+        id: `placement ${about}.${column}`,
+        kind: "placement",
+        label: `form place of ${about}.${column}`,
+        value: name,
+        line,
+        parent: `column ${about}.${column}`,
+        clause: "rows",
+        member: column,
+        subject: `${about}.${column}`
+      }, "first");
+    }
+  }
+  function wholeLine(line, owned) {
+    const text = squash(lines[line - 1] ?? "");
+    return {
+      id: `line ${owned ? `${owned}: ` : ""}${text}`,
+      kind: "line",
+      label: `line "${text}"`,
+      value: "",
+      line,
+      parent: owned && owned !== "erDiagram" ? owned : undefined,
+      owner: owned
+    };
+  }
+  function readDirective(keyword, body, raw, line) {
+    switch (keyword) {
+      case "section":
+        return;
+      case "entity":
+      case "field":
+      case "tab":
+      case "role":
+      case "config": {
+        const m = keyword === "config" ? body.match(/^(\w+)()\s*:\s*(.*)$/) : body.match(/^([\w.]+)\s+([A-Za-z_]\w*)\s*:\s*(.*)$/);
+        if (!m)
+          break;
+        const [, subject = "", rawKey = "", value = ""] = m;
+        const key = rawKey === "description" ? "help" : rawKey;
+        const label = squash(`${keyword} ${subject} ${key}`);
+        add({
+          id: label,
+          kind: keyword,
+          label,
+          value: squash(value),
+          line,
+          subject,
+          parent: keyword === "field" ? `column ${subject}` : keyword === "config" || keyword === "role" ? undefined : `entity ${subject}`
+        }, "last");
+        return;
+      }
+      case "enum": {
+        const m = body.match(/^(\w+)\s*:\s*(.+)$/);
+        if (!m)
+          break;
+        const [, name = "", values = ""] = m;
+        const id = `enum ${name}`;
+        if (facts.has(id))
+          return;
+        add({ id, kind: "enum", label: id, value: "", line, subject: name });
+        for (const { value, label } of parseEnumValues(values)) {
+          add({
+            id: `enum value ${name}.${value}`,
+            kind: "enum value",
+            label: `enum value ${name}.${value}`,
+            value: label ?? "",
+            line,
+            parent: id,
+            member: label ? `${value}=${label}` : value,
+            subject: name
+          }, "first");
+        }
+        return;
+      }
+      case "index": {
+        const m = body.match(/^(\w+)\s*\(([^)]*)\)\s*(unique)?/i);
+        if (!m)
+          break;
+        const [, about = "", columns = "", unique] = m;
+        const id = `index ${about}(${listOf(columns).join(", ")})`;
+        const value = unique ? "unique" : "";
+        add({ id, kind: "index", label: id, value, line, parent: `entity ${about}`, subject: about }, "last");
+        return;
+      }
+      case "rbac": {
+        const m = body.match(/^(\S+)\s+on\s+(\w+)\.(\S+)$/);
+        if (!m)
+          break;
+        const [, expression = "", about = "", operation = ""] = m;
+        for (const part of expression.split("|")) {
+          const role = part.replace(/^role:/, "").trim();
+          if (!role)
+            continue;
+          const id = `rbac ${role} on ${about}.${operation}`;
+          add({
+            id,
+            kind: "rbac",
+            label: id,
+            value: "",
+            line,
+            parent: `entity ${about}`,
+            member: role,
+            clause: `${about}.${operation}`,
+            subject: about
+          }, "first");
+        }
+        return;
+      }
+      case "category": {
+        const name = clausesOf(raw, keyword).find((clause) => clause.key === "name")?.raw;
+        if (!name)
+          break;
+        const id = `category ${squash(name)}`;
+        const item = add({ id, kind: "category", label: id, value: "", line });
+        addClauses(item, raw, keyword, ["entities"], ["name"]);
+        return;
+      }
+      case "report":
+      case "dashboard": {
+        const name = body.match(/^([A-Za-z_][\w-]*)(?=\s|$)/)?.[1];
+        if (!name)
+          break;
+        const id = `${keyword} ${name}`;
+        const item = add({ id, kind: keyword, label: id, value: "", line });
+        addClauses(item, raw, keyword, keyword === "dashboard" ? ["reports"] : []);
+        return;
+      }
+      case "action":
+      case "step":
+      case "loop": {
+        const m = body.match(/^([\w-]+)(?:\s+([A-Za-z][\w-]*)(?=\s|$))?/);
+        if (!m)
+          break;
+        const parent = owner;
+        const id = `${keyword} ${owner ?? ""}/${m[1]}`;
+        const label = `${keyword} ${(owner ?? "").replace(/^\w+ /, "")}/${m[1]}`;
+        const property = m[2] ? undefined : body.match(/^[\w-]+\s+([A-Za-z_]\w*):\s*(.*)$/);
+        if (keyword === "step" && property) {
+          const [, key = "", value = ""] = property;
+          const fact = { kind: "step", line, parent, owner };
+          add({ ...fact, id: `${id} / ${key}`, label: `${label} ${key}`, value: squash(value) });
+          return;
+        }
+        const item = add({ id, kind: keyword, label, value: m[2] ?? "", line, parent, owner });
+        addClauses(item, raw, keyword);
+        return;
+      }
+      case "hook": {
+        const m = body.match(/^(\w+)\s+(?:(\w+)\s+)?on\s+(\w+)\s*(\[[^\]]*\])?/);
+        if (!m)
+          break;
+        const [, type = "", handler, about = "", params = ""] = m;
+        const label = squash(`hook ${type} ${handler ?? ""} on ${about}`);
+        const own = handler ? undefined : owner;
+        add({
+          id: own ? `${label} in ${own}` : label,
+          kind: "hook",
+          label,
+          value: squash(params),
+          line,
+          parent: own ?? `entity ${about}`,
+          owner: own
+        });
+        return;
+      }
+      case "guard": {
+        const id = `guard ${owner ?? ""}: ${squash(body)}`;
+        const loose = `guard ${owner ?? ""}: ${body.split(/\s/)[0]}`;
+        add({
+          id,
+          kind: "guard",
+          label: `guard ${squash(body)}`,
+          value: "",
+          line,
+          loose,
+          parent: owner,
+          owner
+        });
+        return;
+      }
+      case "trigger": {
+        const m = body.match(/^(.+?)\s*->\s*(\w+)\s+on\s+(\w+)/);
+        if (!m)
+          break;
+        const label = `trigger ${m[2]} on ${m[3]}`;
+        add({ id: label, kind: "trigger", label, value: squash(m[1] ?? ""), line });
+        return;
+      }
+      case "jdm-graph": {
+        const label = `rule graph of ${owner ?? "the model"}`;
+        add({
+          id: label,
+          kind: "rule graph",
+          label,
+          value: graphValue(body),
+          line,
+          parent: owner,
+          owner
+        });
+        return;
+      }
+    }
+    add(wholeLine(line));
+  }
+  function readErd(text, line) {
+    if (text === "}") {
+      if (entity)
+        entity.endLine = line;
+      entity = undefined;
+      return;
+    }
+    const start = text.match(/^([A-Za-z]\w*)\s*\{$/);
+    if (start) {
+      const id = `entity ${start[1]}`;
+      entity = add({ id, kind: "entity block", label: id, value: "", line, subject: start[1] });
+      entity.endLine = line;
+      return;
+    }
+    const relation = text.match(RELATIONSHIP);
+    if (relation) {
+      const [, from = "", operator = "", to = "", label = ""] = relation;
+      const loose = `relationship ${from} to ${to}`;
+      const words = squash(label.replace(/^"|"$/g, ""));
+      add({
+        id: `${loose}: ${words}`,
+        kind: "relationship",
+        label: `${loose}${words ? ` (${words})` : ""}`,
+        value: operator.replace("..", "--"),
+        line,
+        loose,
+        parent: `entity ${from}`
+      });
+      return;
+    }
+    if (!entity) {
+      add(wholeLine(line, "erDiagram"));
+      return;
+    }
+    const described = text.match(/"([^"]*)"\s*$/);
+    const parts = (described ? text.slice(0, described.index) : text).trim().split(/\s+/);
+    const [type = "", name = "", ...modifiers] = parts;
+    if (!/^[A-Za-z]\w*$/.test(name)) {
+      add(wholeLine(line, "erDiagram"));
+      return;
+    }
+    const subject = `${entity.subject}.${name}`;
+    const column = add({
+      id: `column ${subject}`,
+      kind: "column",
+      label: `column ${subject}`,
+      value: squash(`${type.toLowerCase()} ${modifiersOf(modifiers)}`),
+      line,
+      parent: entity.id,
+      subject
+    });
+    if (described?.[1]) {
+      const label = `description of ${column.label}`;
+      add({
+        id: label,
+        kind: "description",
+        label,
+        value: squash(described[1]),
+        line,
+        parent: column.id
+      });
+    }
+  }
+  function readState(text, line) {
+    const m = text.match(TRANSITION);
+    if (!m) {
+      add(wholeLine(line, owner));
+      return;
+    }
+    const [, from = "", to = "", event = ""] = m;
+    const loose = `transition ${owner}: ${from} --> ${to}`;
+    const words = squash(event);
+    add({
+      id: `${loose} : ${words}`,
+      kind: "transition",
+      label: `transition ${(owner ?? "").replace(/^\w+ /, "")} ${from} --> ${to}${words ? ` : ${words}` : ""}`,
+      value: "",
+      line,
+      loose,
+      parent: owner,
+      owner
+    });
+  }
+  function readFlow(text, line) {
+    const at = (owner ?? "").replace(/^\w+ /, "");
+    const node = (id, shape) => {
+      if (!id || !shape)
+        return;
+      const fact = { kind: "node", line, parent: owner, owner, member: id };
+      add({ ...fact, id: `node ${owner}: ${id}`, label: `node ${at}/${id}`, value: squash(shape) }, "first");
+    };
+    const edge = text.match(EDGE);
+    if (edge) {
+      const [, from, fromShape, words, to, toShape] = edge;
+      node(from, fromShape);
+      node(to, toShape);
+      const loose = `edge ${owner}: ${from} --> ${to}`;
+      add({
+        id: `${loose} : ${squash(words ?? "")}`,
+        kind: "edge",
+        label: `arrow ${at} ${from} --> ${to}${words ? ` (${squash(words)})` : ""}`,
+        value: "",
+        line,
+        loose,
+        parent: owner,
+        owner
+      });
+      return;
+    }
+    const lone = text.match(LONE_NODE);
+    if (lone?.[2])
+      node(lone[1], lone[2]);
+    else
+      add(wholeLine(line, owner));
+  }
+  return { lines, facts, entityOf, counts: countFacts(facts) };
+}
+function countFacts(facts) {
+  const all = [...facts.values()];
+  return Object.fromEntries(COUNTED.map(([name, is]) => [name, all.filter(is).length]));
+}
+function restricts(fact) {
+  if (fact.kind === "field") {
+    if (/ (readonly|mandatory|display|min|max|length)$/.test(fact.id))
+      return true;
+    return / (updatable|active)$/.test(fact.id) && /^(false|no|n)$/i.test(fact.value);
+  }
+  if (fact.kind === "tab") {
+    if (/ where$/.test(fact.id))
+      return true;
+    if (/ readOnly$/.test(fact.id))
+      return /^(true|yes|y)$/i.test(fact.value);
+    return / insert$/.test(fact.id) && /^(false|no|n)$/i.test(fact.value);
+  }
+  return false;
+}
+function hasLostParent(fact, lost, base) {
+  let parent = fact.parent;
+  const seen = new Set;
+  while (parent && !seen.has(parent)) {
+    if (lost.has(parent))
+      return true;
+    seen.add(parent);
+    parent = base.facts.get(parent)?.parent;
+  }
+  return false;
+}
+function reroutedThroughNewNodes(fact, base, next) {
+  const m = fact.id.match(/^edge (.*): (\w+) --> (\w+) : (.*)$/);
+  if (!m)
+    return false;
+  const [, owner, from, to, words] = m;
+  const existing = new Set;
+  for (const f of base.facts.values()) {
+    if (f.kind !== "edge" || f.owner !== owner)
+      continue;
+    const ends = f.id.match(/: (\w+) --> (\w+) : /);
+    if (ends?.[1])
+      existing.add(ends[1]);
+    if (ends?.[2])
+      existing.add(ends[2]);
+  }
+  const edges = [];
+  for (const f of next.facts.values()) {
+    if (f.kind !== "edge" || f.owner !== owner)
+      continue;
+    const e = f.id.match(/: (\w+) --> (\w+) : (.*)$/);
+    if (e)
+      edges.push({ from: e[1] ?? "", to: e[2] ?? "", words: e[3] ?? "" });
+  }
+  const queue = edges.filter((e) => e.from === from && e.words === words && !existing.has(e.to)).map((e) => e.to);
+  const seen = new Set(queue);
+  for (let node = queue.shift();node !== undefined; node = queue.shift()) {
+    for (const e of edges.filter((candidate) => candidate.from === node)) {
+      if (e.to === to)
+        return true;
+      if (existing.has(e.to) || seen.has(e.to))
+        continue;
+      seen.add(e.to);
+      queue.push(e.to);
+    }
+  }
+  return false;
+}
+function difference(baseSource, nextSource) {
+  const base = readDocument(baseSource);
+  const next = readDocument(nextSource);
+  const changed = [];
+  let missing = [];
+  for (const fact of base.facts.values()) {
+    const now = next.facts.get(fact.id);
+    if (!now)
+      missing.push(fact);
+    else if (now.value !== fact.value)
+      changed.push({ fact, now });
+  }
+  let added = [...next.facts.values()].filter((fact) => !base.facts.has(fact.id));
+  const paired = new Set;
+  missing = missing.filter((fact) => {
+    if (!fact.loose)
+      return true;
+    const now = added.find((candidate) => candidate.loose === fact.loose && !paired.has(candidate));
+    if (!now)
+      return true;
+    paired.add(now);
+    changed.push({ fact, now });
+    return false;
+  });
+  added = added.filter((fact) => !paired.has(fact));
+  missing = missing.filter((fact) => !reroutedThroughNewNodes(fact, base, next));
+  const lost = new Set(missing.map((fact) => fact.id));
+  return {
+    base,
+    next,
+    allMissing: missing,
+    missing: missing.filter((fact) => !hasLostParent(fact, lost, base)),
+    changed,
+    added
+  };
+}
+function restrictions({ base, next, added }) {
+  const found = [];
+  const baseFacts = [...base.facts.values()];
+  const closed = new Set;
+  for (const fact of added) {
+    if (fact.kind === "rbac" && fact.clause && base.facts.has(`entity ${fact.subject}`)) {
+      if (closed.has(fact.clause))
+        continue;
+      const about = fact.subject ?? "";
+      const operation = fact.clause.slice(about.length + 1);
+      if (operation === "reopen")
+        continue;
+      const isCrud = CRUD.has(operation);
+      const already = baseFacts.some((f) => f.kind === "rbac" && f.subject === about && (f.clause === fact.clause || /\.(\*|all|any)$/.test(f.clause ?? "")));
+      const wasDrawn = baseFacts.some((f) => {
+        if (f.kind !== "transition" || base.entityOf.get(f.owner ?? "") !== about)
+          return false;
+        const m = f.id.match(/: (\S+) --> (\S+) : (.*)$/);
+        return normalizeEvent(m?.[3] ?? "") === normalizeEvent(operation) || operation === `${m?.[1]}->${m?.[2]}`;
+      });
+      if (already || !(isCrud || wasDrawn))
+        continue;
+      closed.add(fact.clause);
+      found.push({
+        fact,
+        why: `"${fact.clause}" had no %%rbac line, so it was open; now only the roles named may do it`
+      });
+    } else if (fact.kind === "transition" && / --> \[\*\] : /.test(fact.id)) {
+      const state = fact.id.match(/: (\S+) --> \[\*\] : /)?.[1];
+      const existed = baseFacts.some((f) => f.kind === "transition" && f.owner === fact.owner && f.id.includes(` --> ${state} : `));
+      if (existed) {
+        found.push({
+          fact,
+          why: `"${state}" is an end state now, so records in it are Final and locked`
+        });
+      }
+    } else if (fact.kind === "field" && restricts(fact) && base.facts.has(`column ${fact.subject}`) || fact.kind === "tab" && restricts(fact) && base.facts.has(`entity ${fact.subject}`)) {
+      found.push({
+        fact,
+        why: `it limits what a person could do with an existing "${fact.subject}"`
+      });
+    } else if (fact.kind === "index" && fact.value === "unique") {
+      const columns = listOf(fact.id.match(/\((.*)\)$/)?.[1] ?? "");
+      if (columns.every((column) => base.facts.has(`column ${fact.subject}.${column}`))) {
+        found.push({ fact, why: "records that shared these values are refused now" });
+      }
+    }
+  }
+  return found.filter(({ fact }) => next.facts.has(fact.id));
+}
+function baseFaults(baseSource, nextSource, tools) {
+  let repaired;
+  let baseIssues;
+  let nextIssues;
+  const key = (issue) => `${issue.code} ${issue.message}`;
+  const auto = () => {
+    if (!repaired) {
+      const result = tools.repair(baseSource);
+      repaired = {
+        facts: readDocument(result.source).facts,
+        fixes: result.fixes.filter((fix) => fix.applied)
+      };
+    }
+    return repaired;
+  };
+  const cleared = () => {
+    baseIssues ??= tools.check(baseSource).issues;
+    nextIssues ??= new Set(tools.check(nextSource).issues.map(key));
+    const still = nextIssues;
+    return baseIssues.filter((issue) => !still.has(key(issue)));
+  };
+  const lineOf = (fact) => (baseSource.split(/\r?\n/)[fact.line - 1] ?? "").trim();
+  const repairs = ({ fact, now }) => {
+    const { facts, fixes } = auto();
+    const fixed = facts.get(fact.id);
+    const same = now ? facts.get(now.id)?.value === now.value : fixed === undefined;
+    if (fixes.length > 0 && same) {
+      const text = lineOf(fact);
+      const own = fixes.filter((fix) => fix.changes.some((change) => change.before?.trim() === text));
+      return [...new Set((own.length > 0 ? own : fixes).map((fix) => fix.code))].sort();
+    }
+    const names = (issue) => Boolean(fact.subject?.includes(".")) && issue.message.includes(`"${fact.subject}"`);
+    const codes = cleared().filter((issue) => {
+      if (now) {
+        return issue.severity !== "info" && (issue.line === fact.line || names(issue));
+      }
+      if (fact.kind === "category entities") {
+        return /^EML1(49|50)$/.test(issue.code) && issue.message.includes(`"${fact.member}"`);
+      }
+      return fact.kind === "line" && issue.severity === "error" && issue.line === fact.line;
+    });
+    return [...new Set(codes.map((issue) => issue.code))].sort();
+  };
+  return { repairs, repairedFacts: () => auto().facts };
+}
+function comparePreservation(baseSource, nextSource, tools) {
+  const diff = difference(baseSource, nextSource);
+  const { base, next, missing, changed, added } = diff;
+  const issues = [];
+  const textOf = (doc, line) => (doc.lines[line - 1] ?? "").trim();
+  const faults = baseFaults(baseSource, nextSource, tools);
+  const entities = [...base.facts.values()].filter((f) => f.kind === "entity block");
+  const content = [...base.facts.values()].filter((f) => f.kind !== "meta");
+  const shared = (entities.length > 0 ? entities : content).some((f) => next.facts.has(f.id));
+  if (!shared) {
+    issues.push({
+      severity: "warning",
+      code: "EML700",
+      item: "the base",
+      message: content.length === 0 ? "The base holds no model, so nothing could be compared." : "The base and this model have nothing in common.",
+      hint: "Give the file exactly as the user uploaded it. If this is that file, the model was rewritten rather than enhanced: start again from a copy of the base."
+    });
+  }
+  for (const fact of missing) {
+    const codes = faults.repairs({ fact });
+    const common = { item: fact.label, baseLine: fact.line, baseText: textOf(base, fact.line) };
+    if (codes.length > 0) {
+      issues.push({
+        ...common,
+        severity: "info",
+        code: "EML704",
+        message: `The ${fact.label} is gone because it repairs ${codes.join(", ")} on the base.`,
+        repairs: codes
+      });
+      continue;
+    }
+    const siblings = added.filter((candidate) => candidate.kind === fact.kind && candidate.parent === fact.parent && candidate.value === fact.value);
+    const rename = /^(column|entity block|rule|workflow|report|dashboard|enum value)$/.test(fact.kind) && siblings.length === 1 ? ` The ${siblings[0]?.label} is new: a rename is a removal, so keep the old name.` : "";
+    issues.push({
+      ...common,
+      severity: "warning",
+      code: "EML701",
+      message: `The ${fact.label} is in the base and missing here.`,
+      hint: `Put it back as the base has it, unless the user asked for it to go.${rename}`
+    });
+  }
+  for (const { fact, now } of changed) {
+    if (!now)
+      continue;
+    const codes = faults.repairs({ fact, now });
+    const show = (f) => f.value || f.label;
+    const common = {
+      item: fact.label,
+      line: now.line,
+      baseLine: fact.line,
+      baseText: textOf(base, fact.line),
+      text: textOf(next, now.line)
+    };
+    if (codes.length > 0) {
+      issues.push({
+        ...common,
+        severity: "info",
+        code: "EML704",
+        message: `The ${fact.label} changed, which repairs ${codes.join(", ")} on the base.`,
+        repairs: codes
+      });
+      continue;
+    }
+    issues.push({
+      ...common,
+      severity: "warning",
+      code: "EML702",
+      message: `The ${fact.label} is not what the base says: was "${clip(show(fact))}", is "${clip(show(now))}".`,
+      hint: "Put the base's own text back and add beside it, unless the user asked for this change."
+    });
+  }
+  for (const { fact, why } of restrictions(diff)) {
+    if (faults.repairedFacts().has(fact.id))
+      continue;
+    issues.push({
+      severity: "warning",
+      code: "EML703",
+      item: fact.label,
+      line: fact.line,
+      text: textOf(next, fact.line),
+      message: `The new ${fact.label} restricts something that already worked: ${why}.`,
+      hint: "Remove it, unless the user asked for the restriction."
+    });
+  }
+  const count = (code) => issues.filter((i) => i.code === code).length;
+  return {
+    preserved: issues.every((issue) => issue.code === "EML704"),
+    issues: [
+      ...issues.filter((issue) => issue.code !== "EML704"),
+      ...issues.filter((issue) => issue.code === "EML704")
+    ],
+    counts: {
+      missing: count("EML701"),
+      changed: count("EML702"),
+      restricted: count("EML703"),
+      repaired: count("EML704"),
+      added: added.length
+    },
+    before: base.counts,
+    after: next.counts
+  };
+}
+function restoreFromBase(baseSource, nextSource, request, tools) {
+  const restored = new Set;
+  if (!request)
+    return { source: nextSource, restored: [] };
+  const wanted = Array.isArray(request) ? request.map((item) => squash(item).toLowerCase()) : null;
+  let source = nextSource;
+  for (let pass = 0;pass < PASSES; pass++) {
+    const report = comparePreservation(baseSource, source, tools);
+    const items = new Set(report.issues.filter((issue) => issue.code === "EML701" || issue.code === "EML702").filter((issue) => !wanted || wanted.includes(issue.item.toLowerCase())).map((issue) => issue.item));
+    if (items.size === 0)
+      break;
+    const after = restorePass(difference(baseSource, source), items);
+    if (after === source)
+      break;
+    source = after;
+    for (const item of items)
+      restored.add(item);
+  }
+  return { source, restored: [...restored] };
+}
+function restorePass(diff, items) {
+  const { base, next, allMissing, changed } = diff;
+  const lines = [...next.lines];
+  const inserts = new Map;
+  const lost = new Set(allMissing.map((fact) => fact.id));
+  const surviving = [...base.facts.values()].filter((fact) => next.facts.has(fact.id)).sort((a, b) => a.line - b.line);
+  const selected = (fact) => {
+    for (let f = fact;f; f = f.parent ? base.facts.get(f.parent) : undefined) {
+      if (items.has(f.label))
+        return true;
+      if (!f.parent || !lost.has(f.parent))
+        return false;
+    }
+    return false;
+  };
+  const edit = (line, change) => {
+    lines[line - 1] = change(lines[line - 1] ?? "");
+  };
+  const insert = (after, baseLine, text) => {
+    const at = inserts.get(after) ?? new Map;
+    at.set(baseLine, text);
+    inserts.set(after, at);
+  };
+  const inErd = (f) => f.kind === "entity block" || f.kind === "relationship" || f.id === "diagram erDiagram";
+  const endOfOwner = (owner, line) => Math.max(line, ...[...next.facts.values()].filter((f) => f.owner && f.owner === owner).map((f) => f.line));
+  const anchor = (fact) => {
+    const before = surviving.filter((f) => f.line < fact.line).reverse();
+    if (fact.kind === "column" || fact.kind === "description") {
+      const own = before.find((f) => f.id === fact.parent || f.kind === "column" && f.parent === fact.parent);
+      return own && next.facts.get(own.id)?.line;
+    }
+    if (inErd(fact) || fact.owner === "erDiagram") {
+      const own = before.find(inErd);
+      const now = own && next.facts.get(own.id);
+      if (now)
+        return now.endLine ?? now.line;
+      if (fact.id !== "diagram erDiagram") {
+        const opener = next.facts.get("diagram erDiagram");
+        return opener?.line;
+      }
+    }
+    if (fact.owner && fact.owner !== fact.id) {
+      const own = before.find((f) => f.owner === fact.owner);
+      return own && next.facts.get(own.id)?.line;
+    }
+    const own = before[0];
+    const now = own && next.facts.get(own.id);
+    if (!now)
+      return 0;
+    if (now.endLine)
+      return now.endLine;
+    if (now.kind === "column" || now.kind === "description") {
+      const block = next.facts.get(now.kind === "column" ? now.parent ?? "" : "");
+      return block?.endLine ?? now.line;
+    }
+    return fact.owner ? endOfOwner(now.owner, now.line) : now.line;
+  };
+  for (const { fact, now } of changed) {
+    if (!now || !items.has(fact.label))
+      continue;
+    const baseText = base.lines[fact.line - 1] ?? "";
+    if (fact.kind === "placement" && fact.member) {
+      const column = fact.member;
+      edit(now.line, (text) => withoutColumn(text, column));
+      const home = next.facts.get(`section ${fact.subject?.split(".")[0]}/${fact.value.toLowerCase()}`);
+      if (home)
+        edit(home.line, (text) => withMember(text, "section", "rows", column, " | "));
+      else
+        insert(anchor(fact) ?? 0, fact.line, baseText);
+    } else if (fact.kind === "node" && fact.member) {
+      const id = fact.member;
+      edit(now.line, (text) => replaceNode(text, id, fact.value));
+    } else if (fact.kind === "enum value" && fact.member) {
+      const member = fact.member;
+      const plain = fact.id.slice(fact.id.lastIndexOf(".") + 1);
+      edit(now.line, (text) => replaceEnumValue(text, plain, member));
+    } else if (fact.clause) {
+      const keyword = directiveOf(baseText.trim())?.keyword ?? "";
+      const value = clausesOf(baseText, keyword).find((c) => c.key === fact.clause)?.raw ?? fact.value;
+      edit(now.line, (text) => withClause(text, baseText, keyword, fact.clause ?? "", value));
+    } else
+      edit(now.line, () => baseText);
+  }
+  const blocks = [];
+  for (const fact of allMissing) {
+    if (!selected(fact))
+      continue;
+    const baseText = base.lines[fact.line - 1] ?? "";
+    const keyword = directiveOf(baseText.trim())?.keyword ?? "";
+    const item = fact.parent ? next.facts.get(fact.parent) : undefined;
+    if (fact.kind === "entity block" || fact.owner && fact.owner === fact.id) {
+      const [from, to] = blockOf(fact, base);
+      blocks.push([from, to]);
+      const at = anchor(fact) ?? lines.length;
+      insert(at, from - 0.5, "");
+      for (let n = from;n <= to; n++) {
+        const text = base.lines[n - 1] ?? "";
+        const own = [...base.facts.values()].filter((f) => f.line === n);
+        if (own.length > 0 && own.every((f) => next.facts.has(f.id)))
+          continue;
+        insert(at, n, text);
+      }
+      continue;
+    }
+    if (fact.kind === "rbac" && fact.member) {
+      const role = fact.member;
+      const line = [...next.facts.values()].find((f) => f.kind === "rbac" && f.clause === fact.clause);
+      if (line)
+        edit(line.line, (text) => withRole(text, role));
+      else
+        insert(anchor(fact) ?? 0, fact.line, baseText);
+      continue;
+    }
+    if (fact.kind === "placement" && fact.member) {
+      const column = fact.member;
+      const home = next.facts.get(`section ${fact.subject?.split(".")[0]}/${fact.value.toLowerCase()}`);
+      if (home)
+        edit(home.line, (text) => withMember(text, "section", "rows", column, " | "));
+      else
+        insert(anchor(fact) ?? 0, fact.line, baseText);
+      continue;
+    }
+    if (item && fact.kind === "enum value" && fact.member) {
+      const member = fact.member;
+      edit(item.line, (text) => `${text.trimEnd()}, ${member}`);
+      continue;
+    }
+    if (item && fact.kind === "description") {
+      edit(item.line, (text) => `${text.trimEnd()} "${fact.value}"`);
+      continue;
+    }
+    if (item && fact.clause) {
+      const { clause, member } = fact;
+      const value = clausesOf(baseText, keyword).find((c) => c.key === clause)?.raw ?? fact.value;
+      edit(item.line, (text) => member ? withMember(text, keyword, clause, member, ", ") : withClause(text, baseText, keyword, clause, value));
+      continue;
+    }
+    if (blocks.some(([from, to]) => fact.line >= from && fact.line <= to))
+      continue;
+    const at = anchor(fact);
+    if (at !== undefined)
+      insert(at, fact.line, baseText);
+  }
+  const out = [];
+  const flush = (after) => {
+    const at = inserts.get(after);
+    if (at)
+      for (const [, text] of [...at].sort((a, b) => a[0] - b[0]))
+        out.push(text);
+  };
+  flush(0);
+  lines.forEach((text, index) => {
+    out.push(text);
+    flush(index + 1);
+  });
+  return out.join(`
+`);
+}
+function blockOf(fact, base) {
+  if (fact.kind === "entity block")
+    return [fact.line, fact.endLine ?? fact.line];
+  let from = fact.line;
+  while (from > 1 && /^\s*%%+\s*meta\b/.test(base.lines[from - 2] ?? ""))
+    from--;
+  const owned = [...base.facts.values()].filter((f) => f.owner === fact.id).map((f) => f.line);
+  return [from, Math.max(fact.line, ...owned)];
+}
+function withClause(text, baseText, keyword, key, value) {
+  const clauses = clausesOf(text, keyword);
+  const own = clauses.find((clause) => clause.key === key);
+  const semi = keyword === "category" || keyword === "section";
+  if (own) {
+    const rest = text.slice(own.end);
+    return `${text.slice(0, own.start)} ${value}${rest && !/^[\s;]/.test(rest) ? " " : ""}${rest}`;
+  }
+  const order = clausesOf(baseText, keyword).map((clause) => clause.key);
+  const later = order.slice(order.indexOf(key) + 1);
+  const following = clauses.find((clause) => later.includes(clause.key));
+  if (!following)
+    return `${text.trimEnd()}${semi ? ";" : ""} ${key}: ${value}`;
+  const at = text.slice(0, following.start).lastIndexOf(following.key);
+  return `${text.slice(0, at)}${key}: ${value}${semi ? ";" : ""} ${text.slice(at)}`;
+}
+function withMember(text, keyword, key, member, glue) {
+  const own = clausesOf(text, keyword).find((clause) => clause.key === key);
+  if (!own) {
+    const semi = keyword === "category" || keyword === "section";
+    return `${text.trimEnd()}${semi ? ";" : ""} ${key}: ${member}`;
+  }
+  const value = own.raw ? `${own.raw}${glue}${member}` : member;
+  return `${text.slice(0, own.start)} ${value}${text.slice(own.end)}`;
+}
+function withoutColumn(text, column) {
+  const own = clausesOf(text, "section").find((clause) => clause.key === "rows");
+  if (!own)
+    return text;
+  const rows = parseRows(own.raw).map((row) => row.filter((name) => name !== column));
+  return `${text.slice(0, own.start)} ${formatRows(rows.filter((row) => row.length > 0))}${text.slice(own.end)}`;
+}
+function replaceNode(text, id, shape) {
+  const m = text.trim().match(EDGE);
+  const now = m ? m[1] === id ? m[2] : m[5] : text.trim().match(LONE_NODE)?.[2];
+  return now ? text.replace(`${id}${now}`, () => `${id}${shape}`) : text;
+}
+function replaceEnumValue(text, value, member) {
+  const at = text.indexOf(":") + 1;
+  const parts = text.slice(at).split(",");
+  const next = parts.map((part) => part.split("=")[0]?.trim() === value ? ` ${member}` : part);
+  return `${text.slice(0, at)}${next.join(",")}`;
+}
+var squash = (text) => text.replace(/\s+/g, " ").trim(), REPORT_KEYS, DASHBOARD_KEYS, SEMI_KEYS, listOf = (raw) => raw.split(",").map((item) => item.trim()).filter(Boolean), OPENER, NODE = "([A-Za-z_]\\w*)(\\(\\[[^\\]]*\\]\\)|\\(\\([^)]*\\)\\)|\\{[^}]*\\}|\\[[^\\]]*\\]|\\([^)]*\\))?", EDGE, LONE_NODE, TRANSITION, RELATIONSHIP, CRUD, COUNTED, clip = (text) => text.length > 120 ? `${text.slice(0, 117)}...` : text, PASSES = 8, withRole = (text, role) => text.replace(/^(\s*%%+\s*rbac\s+\S+)/, (head) => `${head}|${role}`);
+var init_preservation = __esm(() => {
+  init_dictionary_directives();
+  init_sections();
+  init_state_field();
+  REPORT_KEYS = new Set(["title", "entity", "chart", "x", "y", "mobile", "help", "sql"]);
+  DASHBOARD_KEYS = new Set(["title", "role", "reports", "mobile", "help"]);
+  SEMI_KEYS = new Set([
+    "name",
+    "code",
+    "description",
+    "icon",
+    "color",
+    "seq",
+    "default",
+    "entities",
+    "entity",
+    "help",
+    "rows",
+    "collapsed"
+  ]);
+  OPENER = /^(erDiagram|flowchart|graph|stateDiagram-v2|stateDiagram)\b/;
+  EDGE = new RegExp(`^${NODE}\\s*(?:-->|---|-\\.->|==>)\\s*(?:\\|([^|]*)\\|)?\\s*${NODE}\\s*$`);
+  LONE_NODE = new RegExp(`^${NODE}$`);
+  TRANSITION = /^(\[\*\]|\w+)\s*-->\s*(\[\*\]|\w+)\s*(?::\s*(.+))?$/;
+  RELATIONSHIP = /^([A-Za-z_]\w*)\s+([|}][|o](?:--|\.\.)[|o][|{])\s+([A-Za-z_]\w*)\s*(?::\s*(.+))?$/;
+  CRUD = new Set(["create", "read", "update", "delete", "*", "all", "any"]);
+  COUNTED = [
+    ["entities", (f) => f.kind === "entity block"],
+    ["columns", (f) => f.kind === "column"],
+    ["relationships", (f) => f.kind === "relationship"],
+    ["enums", (f) => f.kind === "enum"],
+    ["enum values", (f) => f.kind === "enum value"],
+    [
+      "help texts",
+      (f) => f.kind === "section help" || /^(entity|field|role)$/.test(f.kind) && / help$/.test(f.id)
+    ],
+    [
+      "other properties",
+      (f) => /^(entity|field|role|tab|config)$/.test(f.kind) && !/ help$/.test(f.id)
+    ],
+    ["sections", (f) => f.kind === "section"],
+    ["placed columns", (f) => f.kind === "placement"],
+    ["categories", (f) => f.kind === "category"],
+    ["indexes", (f) => f.kind === "index"],
+    ["rules", (f) => f.kind === "rule"],
+    ["actions", (f) => f.kind === "action"],
+    ["workflows", (f) => f.kind === "workflow"],
+    ["transitions", (f) => f.kind === "transition"],
+    ["steps", (f) => f.kind === "step"],
+    ["hooks", (f) => f.kind === "hook"],
+    ["triggers", (f) => f.kind === "trigger"],
+    ["access grants", (f) => f.kind === "rbac"],
+    ["reports", (f) => f.kind === "report"],
+    ["dashboards", (f) => f.kind === "dashboard"]
+  ];
+});
+
+// common/language/enhance.ts
+function repairUntilSettled(source, limit = MAX_FIX_CYCLES) {
+  const fixes = [];
+  const seen = new Set([source]);
+  let current = source;
+  for (let cycles = 1;; cycles++) {
+    const fixable = checkSource(current).issues.filter((issue) => AUTO_FIXABLE_CODES.has(issue.code)).map((issue) => ({ ...issue, autoFixable: true }));
+    if (fixable.length === 0 || cycles > limit)
+      return { source: current, fixes, cycles };
+    const { newSource, results } = applyFixes(current, fixable);
+    const applied = results.some((result) => result.applied);
+    if (cycles === 1 || applied)
+      fixes.push(...results);
+    if (!applied || seen.has(newSource))
+      return { source: current, fixes, cycles };
+    seen.add(newSource);
+    current = newSource;
+  }
+}
+var MAX_FIX_CYCLES = 20, tools, compareWithBase = (base, next) => comparePreservation(base, next, tools), restoreBase = (base, next, request) => restoreFromBase(base, next, request, tools);
+var init_enhance = __esm(() => {
+  init_checker();
+  init_fixer();
+  init_preservation();
+  tools = { check: checkSource, repair: repairUntilSettled };
+});
+// common/language/appwithai-language.json
+var appwithai_language_default = {
+  $schema: "https://json-schema.org/draft/2020-12/schema",
+  $id: "https://appwithai.dev/language/appwithai-language.json",
+  language: {
+    id: "appwithai-eml",
+    name: "APPWITHAI Modeling Language",
+    abbreviation: "EML",
+    version: "1.2.0",
+    basedOn: "mermaid",
+    mermaidCompatibility: "All EML documents are valid, renderable Mermaid. EML is a semantic superset that assigns generator meaning to standard Mermaid constructs (erDiagram, flowchart, stateDiagram-v2) and to `%%`-prefixed directive comments.",
+    description: "A single, standalone, Mermaid-based language for describing an application's Entity Relationship Diagram (ERD), its business rules, and its business workflows in one place. EML is the source language read by the APPWITHAI generator to produce full-stack applications (TanStack Start + NestJS, or OpenUI5 + OData V4), and by the enterprise-reporting target to produce entities for the Enterprise Reporting analytics platform (reporting/ in the AppWithAI repository). See generatorContract.targets: the targets differ in what they write, never in what they understand.",
+    fileExtensions: [".eml.mmd", ".erd.mmd", ".flow.mmd", ".rules.mmd", ".mmd"],
+    encoding: "utf-8",
+    caseSensitivity: {
+      entityNames: "significant (PascalCase recommended)",
+      attributeNames: "significant (snake_case recommended)",
+      keywords: "significant (erDiagram, flowchart, etc.)",
+      types: "insensitive (normalized to lower-case before mapping)",
+      modifiers: "insensitive (normalized to UPPER-case before mapping)",
+      hookTypes: "significant (camelCase, e.g. beforeCreate)"
+    },
+    purpose: [
+      "Describe database structure (entities, attributes, keys, relationships) as an ERD.",
+      "Describe declarative business rules (decision logic, pricing, validation, eligibility) as decision flows that compile to GoRules JDM.",
+      "Describe imperative business workflows (lifecycle hooks and process orchestration) as flow/state diagrams with hook directives.",
+      "Provide one coherent, human- and machine-readable artifact that the generator consumes to emit code."
+    ]
+  },
+  document: {
+    description: "An EML document is a text file containing one or more sections. Each section opens with a Mermaid diagram keyword. A single file may contain multiple diagrams separated by blank lines; the generator classifies each by its opening keyword and by directive comments.",
+    comments: {
+      syntax: "%%",
+      description: "Lines beginning with %% are Mermaid comments. Plain comments are ignored by renderers and by the generator. Comments beginning with a reserved directive keyword (%%hook, %%rule, %%meta, %%entity, %%enum, %%index, %%workflow, %%trigger, %%guard) carry semantic meaning to the generator while remaining renderer-safe.",
+      plainCommentExample: "%% This is documentation, ignored by the generator",
+      directiveCommentExample: "%%hook beforeCreate hashPassword on User"
+    },
+    sectionClassifier: {
+      description: "How the generator decides what a diagram block means.",
+      rules: [
+        {
+          openingKeyword: "erDiagram",
+          section: "erd"
+        },
+        {
+          openingKeyword: "flowchart",
+          section: "resolved by %%meta section directive; defaults to 'workflow' unless rule-shaped or marked kind: rules"
+        },
+        {
+          openingKeyword: "graph",
+          section: "alias of flowchart"
+        },
+        {
+          openingKeyword: "stateDiagram-v2",
+          section: "workflow (state-machine form)"
+        },
+        {
+          openingKeyword: "stateDiagram",
+          section: "workflow (state-machine form, legacy)"
+        }
+      ],
+      disambiguation: "A flowchart is treated as a business-rules decision flow when it is preceded by `%%meta kind: rules` OR when it contains only decision/expression/function/io node shapes and no %%hook directives. Otherwise it is treated as a workflow."
+    }
+  },
+  sections: {
+    erd: {
+      title: "Entity Relationship Diagram",
+      opensWith: "erDiagram",
+      consumedBy: "packages/generator/src/parsers/mermaid.parser.ts (MermaidParser.parse)",
+      produces: "Entity[] and Relationship[] used by the code generator (migrations, DTOs, services, controllers, forms, tables).",
+      constructs: {
+        entityBlock: {
+          grammar: "EntityName {\\n  <attribute>*\\n}",
+          entityNameRule: "^[a-zA-Z][a-zA-Z0-9_]*$",
+          recommendedCase: "PascalCase (Customer, OrderItem). snake_case (order_item) and prefixed names (bus_account, sys_user) are also accepted.",
+          tableNameDerivation: "PascalCase/camelCase -> snake_case; ALL_CAPS/snake stays lower-case. Optional bus_/sys_ prefixes are preserved.",
+          example: `Customer {
+    string id PK
+    string email UK
+    string first_name
+    date created_at
+}`
+        },
+        attribute: {
+          grammar: '<type>[(<length>)] <name> [<modifier> ...] ["<description>"]',
+          attributeNameRule: "^[a-zA-Z][a-zA-Z0-9_]*$",
+          recommendedCase: "snake_case (first_name, company_id).",
+          length: "Optional decimal length in parentheses attached to the type, e.g. string(120). Captured as maxLength.",
+          notes: [
+            "The first token is the type, the second is the name, remaining tokens are modifiers.",
+            "A quoted trailing string is treated as the attribute description/comment.",
+            "If an entity declares no id/_id attribute, the generator auto-adds `string id PK`.",
+            "timestamps (created_at, updated_at) are added by the generator by default (entity.timestamps = true)."
+          ],
+          examples: [
+            "string id PK",
+            "string email UK",
+            "string(120) display_name",
+            "decimal amount OPTIONAL",
+            'string company_id FK OPTIONAL "owning company"',
+            "boolean is_active"
+          ]
+        },
+        relationship: {
+          grammar: '<LeftEntity> <cardinality> <RightEntity> : "<label>"',
+          labelOptional: true,
+          labelNormalization: "Trimmed, whitespace -> underscore, lower-cased to form the relationship name.",
+          foreignKeyDerivation: "snake_case(targetEntity) with any bus_ prefix removed, suffixed with _id (e.g. Company -> company_id).",
+          examples: [
+            'Company ||--o{ Contact : "employs"',
+            'Deal }o--|| DealStage : "in_stage"',
+            'Quote ||--o{ QuoteItem : "contains"',
+            'User ||--|| Team : "managed_by"'
+          ]
+        }
+      }
+    },
+    rules: {
+      title: "Business Rules (Decision Flows)",
+      opensWith: "flowchart TD  (with `%%meta kind: rules`)",
+      consumedBy: "packages/web/src/lib/mermaid-flowchart-parser.ts -> packages/web/src/lib/jdm-converter.ts (convertToJdm)",
+      produces: "A GoRules JDM decision graph (nodes + edges) used to evaluate declarative business logic (pricing, discounts, eligibility, validation, routing).",
+      modelingPrinciple: "A business rule is a directed decision flow. Node *shape* determines its JDM role; edge *labels* carry the branch condition or transition name.",
+      constructs: {
+        node: {
+          grammar: "<NodeId><shapeDelimiters label>",
+          nodeIdRule: "^[A-Za-z_][A-Za-z0-9_]*$",
+          shapeSemantics: "See ruleNodes map. stadium=input/output, diamond=decision/switch, circle=function, rect=expression/action.",
+          inputVsOutput: "A stadium node with no outgoing edges (only incoming) is an outputNode; otherwise it is an inputNode. This lets a single shape mark both Start and End."
+        },
+        edge: {
+          grammar: "<SourceId> -->|<label>| <TargetId>   (label optional)",
+          labelMeaning: "For edges leaving a decision (diamond) node, the label is the branch condition (e.g. Yes / No / amount > 1000). For other edges it is an optional transition name.",
+          examples: [
+            "B -->|Yes| C[Apply Premium Discount 15%]",
+            "B -->|No| D{Customer is VIP?}",
+            "C --> G(Calculate Final Price)"
+          ]
+        }
+      },
+      example: `flowchart TD
+    A([Start: Order Received]) --> B{Order Amount > $1000?}
+    B -->|Yes| C[Apply Premium Discount 15%]
+    B -->|No| D{Customer is VIP?}
+    D -->|Yes| E[Apply VIP Discount 10%]
+    D -->|No| F[Apply Standard Pricing]
+    C --> G(Calculate Final Price)
+    E --> G
+    F --> G
+    G --> H([End: Price Calculated])`
+    },
+    workflows: {
+      title: "Business Workflows (Lifecycle Hooks & Process Orchestration)",
+      opensWith: "flowchart TD  or  stateDiagram-v2",
+      consumedBy: "packages/web/src/lib/workflow/hook-parser.ts (parseHooksFromFlowchart) and packages/web/src/lib/mermaid-flowchart-parser.ts",
+      produces: "HookDefinition[] wired into the generated BaseService lifecycle, plus a visual process flow. Hooks map to entity CRUD lifecycle events at generation time.",
+      modelingPrinciple: "A workflow is the visible process (a flow/state diagram) annotated with %%hook directives that bind named handlers to entity lifecycle events, and optional %%guard/%%trigger directives for authorization and event sources.",
+      constructs: {
+        hookDirective: {
+          grammar: "%%hook <hookType> <handlerName> on <EntityName>[<params>]",
+          params: "Optional [field: name, field: name] list scoping the hook to specific fields.",
+          hookTypeRule: "one of the 13 hook types (see hooks map)",
+          handlerNameRule: "^[a-zA-Z_][a-zA-Z0-9_]*$",
+          entityRule: "^[a-zA-Z_][a-zA-Z0-9_]*$",
+          examples: [
+            "%%hook beforeCreate hashPassword on User",
+            "%%hook afterCreate sendWelcomeEmail on User",
+            "%%hook beforeCreate generateSlug on Post[field: slug]",
+            "%%hook customValidate ensureCreditLimit on Order"
+          ]
+        },
+        processNode: {
+          description: "Standard flowchart/state nodes represent process steps; the same shape semantics as rules apply for visualization.",
+          example: `flowchart TD
+    A[Client Request] --> B[Validate Request]
+    B --> C[beforeCreate: hashPassword]
+    C --> D[Process User]
+    D --> E[afterCreate: sendWelcomeEmail]
+    E --> F[Response]`
+        },
+        stateForm: {
+          description: "stateDiagram-v2 expresses a long-running/entity status workflow. States map to a status enum; transitions are the moves background workflows may make. The state field is system-managed: no person changes it through a form.",
+          example: `stateDiagram-v2
+    [*] --> Draft
+    Draft --> Submitted : submit
+    Submitted --> Approved : approve
+    Submitted --> Rejected : reject
+    Approved --> [*]`
+        }
+      }
+    }
+  },
+  types: {
+    description: "Attribute type vocabulary. Aliases are normalized to a canonical type. Canonical types drive TypeScript, Zod, SQL/Kysely, OData EDM, and UI control mapping in the generator.",
+    canonical: ["string", "text", "integer", "decimal", "boolean", "date", "datetime", "json"],
+    map: {
+      string: "string",
+      varchar: "string",
+      char: "string",
+      uuid: "string",
+      guid: "string",
+      id: "string",
+      email: "string",
+      url: "string",
+      phone: "string",
+      password: "string",
+      color: "string",
+      text: "text",
+      longtext: "text",
+      int: "integer",
+      integer: "integer",
+      bigint: "integer",
+      smallint: "integer",
+      number: "decimal",
+      decimal: "decimal",
+      float: "decimal",
+      double: "decimal",
+      money: "decimal",
+      amount: "decimal",
+      bool: "boolean",
+      boolean: "boolean",
+      date: "date",
+      datetime: "datetime",
+      timestamp: "datetime",
+      time: "datetime",
+      json: "json",
+      jsonb: "json",
+      object: "json",
+      array: "json"
+    },
+    semanticHints: {
+      description: "Aliases that normalize to a base type but carry UI/validation intent the generator may honor via naming or the extended %%meta field directive.",
+      email: "string rendered as email input, validated as email",
+      url: "string rendered as url input",
+      password: "string rendered as password input, min length enforced",
+      phone: "string rendered as tel input",
+      color: "string rendered as color picker",
+      uuid: "string treated as a UUID primary/foreign key"
+    },
+    default: "string"
+  },
+  modifiers: {
+    description: "Trailing tokens on an ERD attribute. Normalized to UPPER-case. Unknown modifiers are ignored.",
+    map: {
+      PK: {
+        meaning: "Primary key",
+        effects: [
+          "unique = true",
+          "required handled by generator (auto-generated)",
+          "sets entity.primaryKey"
+        ]
+      },
+      FK: {
+        meaning: "Foreign key",
+        effects: ["marks the column as a reference; relationship inference / navigation"]
+      },
+      UK: {
+        meaning: "Unique key",
+        effects: ["unique = true"]
+      },
+      UNIQUE: {
+        meaning: "Alias of UK",
+        effects: ["unique = true"]
+      },
+      OPTIONAL: {
+        meaning: "Nullable / not required",
+        effects: ["required = false"]
+      },
+      NULL: {
+        meaning: "Alias of OPTIONAL",
+        effects: ["required = false"]
+      }
+    },
+    defaults: {
+      required: "true unless OPTIONAL/NULL or PK",
+      unique: "false unless UK/UNIQUE/PK"
+    }
+  },
+  foreignKeys: {
+    description: "How an FK column name resolves to the table it points at. The generator derives the target from the column name alone — there is no explicit target syntax on the attribute — so the name has to carry the reference.",
+    suffix: "_id",
+    resolution: [
+      "1. A person-role name (see personRoleColumns) resolves to the model's person entity (User if it exists, then Staff, then Employee).",
+      "2. Otherwise <entity>_id resolves to bus_<entity>.",
+      "3. A name that resolves to no declared entity falls back to a relationship the model draws into the column's entity that no other foreign key on it accounts for (ImagingReport.radiologist_id finds Doctor when the model says Doctor ||--o{ ImagingReport).",
+      "4. A column that resolves to nothing is stored as a plain string: no lookup, no display name, the raw id renders in grids and forms."
+    ],
+    oneTargetPerColumnName: "The NestJS generator records the target of a column not named after its parent in one map for the whole application, keyed by the column name alone (COLUMN_TABLE_ALIASES, read by the generated service, the seed and the test harness). The first entity that uses such a name decides its target for every entity: in the hospital model parent_id and manager_id both resolved to Doctor, so Department.parent_id (a self-reference) and Department.manager_id (drawn from Employee) were seeded and labelled with doctors, and nothing refused it because these columns carry no database foreign key. Until the map is keyed per table, give a reference that is not <entity>_id a name no other table uses for a different parent (head_doctor_id on one table, parent_department_id on another, rather than manager_id and parent_id on both).",
+    personRoleColumns: {
+      description: "Columns naming a person by the role they played rather than by entity. All resolve to the model's person entity (User > Staff > Employee, whichever exists first).",
+      suffixes: ["_by", "_by_id"],
+      names: [
+        "assigned_to",
+        "author_id",
+        "lab_manager_id",
+        "manager_id",
+        "owner_id",
+        "pi_id",
+        "remediation_owner",
+        "remediation_owner_id",
+        "user_id"
+      ],
+      examples: [
+        "reported_by_id -> bus_user (or bus_staff when the model has no User entity)",
+        "registered_by_id -> bus_user (or bus_staff / bus_employee)",
+        "pi_id -> bus_user (a principal investigator is a person, not a bus_pi table)"
+      ]
+    },
+    checkerCodes: {
+      EML114: "FK column does not end in _id. Auto-fixable: the fixer appends the suffix, so `reported_by FK` becomes `reported_by_id FK` and starts resolving to the person entity.",
+      EML119: "A column named like a reference (_id/_by, resolving to a declared entity) that carries no FK modifier. Both conditions are required for TABLE_DIRECT, and a column that fails either is recorded as a plain String."
+    }
+  },
+  applicationDictionary: {
+    description: "The generated application is metadata-driven: it does not hard-code forms. Every table, column, tab, field and lookup is a row in the Application Dictionary (sys_table, sys_column, sys_field, sys_tab, sys_window, sys_category, sys_reference, sys_ref_list), and the running interface reads those rows, which is why a field can be added to a live application without a deployment. Nothing in EML writes dictionary rows: they are derived, one way, from the ERD. There is no %%dictionary directive, and a model that wants a lookup or a dropdown gets one by declaring the column so that the derivation produces it.",
+    derivedBy: "packages/core/src/types/bus-entity.types.ts (attributeReferenceId, isForeignKeyColumnName, attributeToBusAttribute)",
+    consumedBy: [
+      "packages/generator/src/generators/wasm/model-bundle.ts (referenceIdFor)",
+      "packages/generator/src/generators/dictionary (sys_table, sys_column, sys_field seeds)",
+      "packages/web (the runtime that renders a control per sys_reference_id)"
+    ],
+    referenceTypes: {
+      description: "sys_reference_id decides the control the user gets. Ids below 1000 are the standard references below; a %%enum creates its own List reference at 1000 or above, with one sys_ref_list row per value.",
+      standard: {
+        "10": "String - plain text box",
+        "11": "Integer",
+        "12": "Amount - decimal, right aligned",
+        "13": "ID - the record key, read-only",
+        "14": "Text - memo box",
+        "15": "Date",
+        "16": "DateTime",
+        "17": "List - dropdown fed by sys_ref_list",
+        "18": "Table - lookup with an explicit validation rule",
+        "19": "Table Direct - lookup on the table the column name resolves to",
+        "20": "Yes-No - switch",
+        "21": "Location",
+        "22": "Locator",
+        "23": "Account",
+        "24": "URL",
+        "25": "Image",
+        "26": "File",
+        "27": "Color",
+        "28": "JSON",
+        "29": "Password - masked",
+        "30": "Email",
+        "31": "Phone"
+      }
+    },
+    derivation: [
+      "1. The entity's primary key, or a column named `id`, gets ID (13).",
+      "2. A column that is BOTH marked FK and named _id/_by (see foreignKeys.resolution) gets TABLE_DIRECT (19) - the lookup on the parent table.",
+      "3. A column bound by `%%field <Entity>.<column> enum: <Enum>` gets that enum's List reference (>= 1000).",
+      "4. Otherwise the semantic aliases decide: email/phone/url/password/color map to their own references (30, 31, 24, 29, 27).",
+      "5. Otherwise the canonical type decides: text -> Text, boolean -> Yes-No, decimal/money -> Amount, date -> Date, datetime -> DateTime, json -> JSON, integer -> Integer, everything else -> String."
+    ],
+    silentDowngrades: {
+      description: "Two authoring mistakes leave a column at String (10) with a document that is otherwise correct. Both were invisible before EML119 and EML146: the model parses, the relationship line can be present, and the generated application comes back with raw ids in text boxes.",
+      unmarkedReference: "`string vendor_id` and `string vendor_id FK` parse into the same column, and only the second becomes TABLE_DIRECT. Reported as EML119.",
+      unboundLifecycleColumn: "A %%enum does nothing to a column on its own. Without the %%field binding, a status/state/stage column is free text, and the form accepts values the state machine cannot act on. Reported as EML146."
+    },
+    displayValue: {
+      description: "What a record is called wherever something other than the record shows it: a Table Direct dropdown, and a grid cell holding a foreign key. Stored as sys_column.is_identifier, and the display value is the identifier columns concatenated in seq_no order - the same rule in both stacks.",
+      declared: "A model states it with `%%entity <Entity> identifier: <column>, <column>`, and a declaration wins over every step of the derivation: the named columns the entity declares are its identifiers, joined in field order (seq_no). Declare it for every entity that has no column naming it outright - no name, no person's two names, no code - because for those the derivation below is a guess (its parents, its first text column, or a parent and a date), and the checker reports which guess it would make as EML165. An administrator can still change it afterwards in the Column window (Identifier), and the running application reads sys_column.is_identifier on every request.",
+      derivation: [
+        "0. A `%%entity <Entity> identifier:` declaration, if there is one.",
+        "1. A column named name, full_name, display_name, title, label or subject - whichever appears first in that order - or, failing those, the entity's own <entity>_name, <entity>_title or <entity>_label (department_name on Department, key department_id). Never a reference, never an enum column.",
+        "2. Otherwise first_name and last_name together, if the entity declares both. This is why the value is a concatenation and not one column.",
+        "3. Otherwise code, reference or number, or the entity's own <entity>_code, <entity>_reference or <entity>_number - not a name, but what people quote at each other, and better than a uuid.",
+        "4. Otherwise, if the entity declares two or more FK columns ending _id/_by, it is a join entity: its first two references are the identifiers, each resolved through the parent's own label. CampaignMember reads as `Spring Promo - Omar Kowalski`.",
+        "5. Otherwise the first declared string/text column that is neither the key nor a reference.",
+        "6. Otherwise its first reference and its first date column together (`Dennis Lindgren - 2026-08-26`); failing even that, no identifier, and a lookup lists the key."
+      ],
+      resolution: "In the NestJS stack a list page resolves its display values by id: for each referenced table it asks GET /api/bus/<table>?filter.id=in:<id>,<id>,... for exactly the ids on the page (at most 500 values per request; more is a 400), and the service reads every referenced table's identifier columns in one query. Before, a grid listed the first 500 rows of each referenced table and a parent beyond them showed no label. The `in:` operator is available on every /bus list: filter.<column>=in:a,b,c.",
+      joinEntities: {
+        description: "An entity whose identity is the pair of records it joins - CampaignMember, OrderLine, QuoteLineItem - has no name to give it, and step 5 would pick whatever text column came first: member_status, so every campaign member read `invited`. Two or more references and no name of its own is the shape.",
+        depth: "One level only. A parent that is itself a join entity labels itself by its key rather than recursing, because a label assembled from four grandparents is not a name anybody reads.",
+        pairOnly: "The first two references in declared order, never more. An entity with three parents labels itself from the first two, which is the only say the modeller has in it - so declare the two that name the record first.",
+        separator: "Two names of one record join with a space (`Omar Kowalski`); two records join with an em dash (`Spring Promo - Omar Kowalski`). Sharing one separator turns a person into `Omar - Kowalski`.",
+        sqlNote: "A generated key is UUID and a reference to it is VARCHAR(255), because the model declares `string campaign_id FK`. Postgres coerces a text parameter to uuid but refuses to compare the two columns, so the resolving subquery casts both sides."
+      },
+      primaryKeyIsNotAnIdentifier: "The key is deliberately excluded. It used to be marked, which meant a display value built from the identifier columns began with a uuid, and every consumer had grown its own filter to drop it.",
+      modellingAdvice: "Give an entity a name, title or code column if it will be referenced. Without one the fallbacks apply, and a reference to it reads as whatever text column happened to be declared first. A join entity is the exception and needs nothing: it names itself from its parents."
+    },
+    managedColumns: {
+      description: "Columns every generated table carries in both stacks, whether or not the model mentions them. They are the generator's: the key, the optimistic-lock counter, the audit pair and the soft-delete pair.",
+      names: [
+        "id",
+        "version",
+        "created_at",
+        "updated_at",
+        "created_by",
+        "updated_by",
+        "deleted_at",
+        "deleted_by"
+      ],
+      declaringOne: 'Redundant, and it used to be fatal: the column reached CREATE TABLE twice and PostgreSQL refused the statement with `column "created_at" specified more than once`, so the generated application could not open its database. The generator now drops the model\'s definition and keeps its own; EML103 reports the line.',
+      checkerCodes: {
+        EML103: "A column the generator manages, declared in the model - the declaration is ignored."
+      }
+    },
+    fieldLogic: {
+      description: "Compiere's Display Logic, Read Only Logic and Mandatory Logic: three conditions a field carries in the Application Dictionary, each a boolean expression over the values of the record being edited. They are declared on the column with %%field and kept as three separate rules, as Compiere keeps them, because showing a field, letting it be changed and requiring it are three different decisions.",
+      declare: {
+        display: "%%field <Entity>.<column> display: <logic> - the field is on the form only while the logic is true. Compiled to sys_field.display_logic.",
+        readonly: "%%field <Entity>.<column> readonly: <logic> - the field cannot be changed while the logic is true. Compiled to sys_column.read_only_logic and sys_field.read_only_logic.",
+        mandatory: "%%field <Entity>.<column> mandatory: <logic> - the field must have a value while the logic is true. Compiled to sys_column.mandatory_logic and sys_field.mandatory_logic."
+      },
+      syntax: {
+        condition: `<operand> <operator> <operand>, where an operand is @column@ (a column of the same entity), a quoted literal 'x' or "x", or a bare word. One side must be a column.`,
+        operators: {
+          "=": "equal",
+          "!": "not equal (!=, ^ and <> are read the same)",
+          ">": "greater than",
+          "<": "less than",
+          ">=": "greater than or equal",
+          "<=": "less than or equal"
+        },
+        joins: "& (and) and | (or), evaluated strictly left to right with no precedence and no parentheses - a | b & c is (a | b) & c, as Compiere's Evaluator reads it.",
+        values: "A Yes/No column reads Y or N; an empty value is the empty string (@x@='' tests for it, @x@!'' for a value); two operands that both read as numbers compare as numbers, anything else as text - so an ISO date compares in date order.",
+        examples: [
+          "@IsSOTrx@=Y",
+          "@DocStatus@!DR",
+          "@GrandTotal@>1000",
+          "@IsSOTrx@=Y & @DocStatus@=DR",
+          "@DocStatus@=CO | @DocStatus@=CL"
+        ],
+        oneReading: "language/field-logic.ts parses and evaluates it. The checker validates with it and the generated applications evaluate with a byte-identical copy (templates/common/field-logic.ts) and, in the browser stack, its JavaScript twin (templates/wasm/server/lib/field-logic.js), held to the same cases by a parity test."
+      },
+      columnAndField: "Compiere keeps the column (sys_column - storage: data type, mandatory, updateable) apart from the field (sys_field - one window's view of it: shown, read-only, mandatory, layout). The model's read-only and mandatory logic is written to both, so a new window over the same table inherits it; display logic belongs to the field alone. A field's own logic, when an administrator sets one, wins over the column's.",
+      evaluation: {
+        displayed: "The field's is_displayed flag, and then its display logic.",
+        readOnly: "The field's is_read_only flag, or its read-only logic.",
+        mandatory: "The column's is_mandatory flag, or the mandatory logic - and only while the field is displayed: a value nobody can see is not one anybody can be made to enter.",
+        dependencies: "The form re-evaluates all three on every change to a column the logic reads, so a field appears, locks or becomes required as the record is edited."
+      },
+      enforcement: "The form's evaluation is a convenience; the API is the control. Both generated stacks evaluate the same logic on every create and update: a field whose mandatory logic is true for the record as it will be saved, and which is displayed, must have a value (400, 'Validation failed'); a field whose read-only logic is true for the record as it is stored cannot be changed by an update (400). A create has nothing stored to lock, so read-only logic does not refuse one. Display logic hides a field and never refuses a write.",
+      notSupported: "Compiere's global context variables (@#AD_Client_ID@), SQL logic (@SQL=...) and Java callouts. Logic reads the record's own columns only - and the record's computed fields (applicationDictionary.computedFields), which the form computes first; a rule that needs another table or a role belongs in %%action or a %%hook.",
+      checkerCodes: {
+        EML156: "error - a display:, readonly: or mandatory: value that does not parse as Compiere logic.",
+        EML157: "error - the logic reads @column@ that the entity does not declare.",
+        EML158: "warning - display logic that depends on its own field: once hidden, nobody can see it to change it back.",
+        EML159: "warning - logic placed on the primary key or on the state field, neither of which is ever an input."
+      }
+    },
+    computedFields: {
+      description: "Two field types with no storage, whose value the browser computes and draws read-only: a Rollup aggregates a column of the record's child rows, a Calculated field is a formula over the record's own fields. The column is still declared in the erDiagram block - its type decides how the value is formatted - and the %%field key is what makes it computed. Nothing on the server computes either: no new endpoint, no stored value, no report, rule or workflow reads one.",
+      declare: {
+        rollup: "%%field <Entity>.<column> rollup: <fn>(<Child>[.<column>] [via <link_column>]) [where <logic>] - fn is sum, avg, min, max or count; count(Child) counts rows. Compiled to sys_column.computed_kind = 'rollup' and computed_expression.",
+        calculated: "%%field <Entity>.<column> calculated: <formula> - a formula over @column@ values of the same record. Compiled to sys_column.computed_kind = 'calculated' and computed_expression."
+      },
+      rollup: {
+        child: "A line item of the entity (%%entity <Child> parent: <Entity>), linked on its parent link column, or any entity with exactly one foreign key named after this one. `via <column>` names the link when there are two.",
+        where: "Field logic (applicationDictionary.fieldLogic) read against each child row; only rows it is true for are aggregated.",
+        values: "Nulls are skipped. sum and count of no rows are 0; avg, min and max of none are empty. min and max also order dates. A calculated child column is computed on each row first; a rollup of a rollup is refused.",
+        rows: "The child rows the record screen already lists for its tab, read with the same request and query key, every page of them; a list the user may not read gives no value rather than a partial one."
+      },
+      calculated: {
+        operands: "@column@, a number, or quoted text 'x'.",
+        operators: "+ - * / with the usual precedence, unary minus and parentheses. & and | are not operators here: they are field logic's and/or.",
+        functions: "round(x[, n]), abs(x), min(...), max(...), coalesce(...), concat(...), days(a, b) - whole days from b to a - and if(<logic>, then, else).",
+        values: "An empty value is null; arithmetic with a null is null, and so is a division by zero. min, max and the aggregates skip nulls; concat reads one as empty text. A formula may read stored columns, rollups and other calculated fields; they are evaluated in dependency order and a circle is refused.",
+        examples: [
+          "round(@quantity@ * @unit_price@ * (1 - coalesce(@discount_pct@, 0) / 100), 2)",
+          "@subtotal@ - coalesce(@discount_amount@, 0) + coalesce(@shipping_amount@, 0)",
+          "if(@stage@=closed_won, @amount@, 0)",
+          "days(@due_on@, @opened_on@)"
+        ]
+      },
+      oneReading: "language/field-compute.ts parses and evaluates both, and judges a rollup against its child (rollupProblems, EML180-EML185). The checker validates with it; the generated NestJS application carries a byte-identical copy (templates/common/field-compute.ts) - the front end computes with it, the API judges an administrator's edit with it and strips values from a write - and the browser stack its JavaScript twin (templates/wasm/server/lib/field-compute.js), held to the same cases by a parity test.",
+      noStorage: "No table column, no seed value, no default. The API drops a computed value from every write and refuses to filter or sort by one (400, details.code COMPUTED_FIELD_NOT_QUERYABLE). The field is read-only on every form; a rollup is on the form only, never in a list, which does not load child rows. Reports, rules, workflows and the chat assistant read records through the database or the API and cannot see the value.",
+      administration: "The definition lives in the dictionary, so an administrator changes it in the Column window without regenerating. The API refuses what the checker refuses: a formula that does not parse, reads a column the table lacks or closes a circle (EML190-EML192), and a rollup with any of EML180-EML185 - a child not linked to the table, an aggregate the child column cannot take, an ambiguous or wrong via, a where reading a column the child lacks, a rollup of a rollup - judged by rollupProblems in language/field-compute.ts, the function the checker calls, against the dictionary. A stored column cannot be turned into a computed one, nor back; a new computed column is created as one, with no DDL.",
+      checkerCodes: {
+        EML180: "error - a rollup that does not parse.",
+        EML181: "error - the rollup's child is not declared, or has no foreign key to the entity.",
+        EML182: "error - the aggregated child column is not declared, or is not a number for sum and avg (a number or a date for min and max).",
+        EML183: "error - the link is ambiguous (two keys to the entity and no via), or via names no foreign key.",
+        EML184: "error - the where condition does not parse, or reads a column the child lacks.",
+        EML185: "error - a rollup of a column that is itself a rollup.",
+        EML186: "warning - the rollup answers a type the column does not hold.",
+        EML190: "error - a calculated formula that does not parse.",
+        EML191: "error - the formula reads @column@ that the entity does not declare.",
+        EML192: "error - computed fields that read each other in a circle.",
+        EML193: "warning - the formula answers a type the column does not hold.",
+        EML195: "error - the computed column is also something that needs storage: the key, a foreign key, required, unique, the state field, the identifier, an %%index column, or a column with enum:, default:, mandatory: or readonly:.",
+        EML196: "error - both rollup: and calculated: on one column.",
+        EML197: "error - a %%rule on the entity or a %%report reading its table names the computed column, which the server never sees."
+      }
+    },
+    fieldProperties: {
+      description: "The `%%field` keys that set one Application Dictionary property of a column (sys_column) or of the field that places it on the entity's screen (sys_field). language/field-properties.ts is the one reading: the checker, the fixer and the generator all call it. Every key lands in a column the generated application reads; a property the runtime ignores is not offered. One key per line. A key declared twice for one column: the later wins (EML604, auto-fixed by deleting the earlier).",
+      keys: {
+        default: "sys_column.default_value. A literal, Y/N for a boolean, or a context variable such as @#Date@. Filled by the form on create and by the API's create. Must be a value the column accepts: one of its bound enum's values, a number within min/max for a number (EML602).",
+        min: "sys_column.value_min. A number (EML145). The API refuses a smaller value with 400; the form's number input carries it. Only on int/decimal columns (EML607).",
+        max: "sys_column.value_max. As min:. min above max is EML601.",
+        length: "sys_column.field_length. A whole number above zero; the API refuses longer text. Only on text (EML607).",
+        updatable: "sys_column.is_updateable. false: written on create, refused on every later change.",
+        obscure: "sys_field.obscure_type. 904 (digits but the last 4), 944 (digits but the first and last 4), A04 (everything but the last 4), A44 (everything but the first and last 4). Masked in view mode and in the list, never while typing. Words such as last4 are rewritten to the code (EML603). Only on text (EML607).",
+        encrypted: "sys_field.is_encrypted. true: a password input, masked in view and in the list.",
+        lines: "sys_field.num_lines. A text field drawn that many lines tall.",
+        width: "sys_field.display_length. The input's and the list column's width, in characters.",
+        grid: "sys_field.is_displayed_grid. shown or hidden: whether the column is a column of the entity's list.",
+        sort: "sys_field.sort_no. A whole number other than zero: the list's default order, smallest magnitude first, negative descending. Below a window's order: (see %%window), above the seeded updated_at DESC.",
+        heading: "sys_field.is_heading. true: drawn as a heading with no input.",
+        labelless: "sys_field.is_field_only. true: the input has no visible label (still read out).",
+        active: "sys_field.is_active. false: on no form and in no list; the column keeps its data."
+      },
+      checkerCodes: "EML600 a value the key cannot take (error); EML601 min above max; EML602 a default the column refuses; EML603 a mask written as words (auto-fixed); EML604 a key declared twice (auto-fixed); EML605 a screen property on the primary key; EML606 unique: (auto-fixed to %%index); EML607 a property on a column of the wrong type.",
+      layers: "Column properties hold wherever the column is shown; field properties belong to the one screen the entity's tab draws. The field's own Default Value wins over the column's in the runtime; the language writes default: to the column, so every screen agrees."
+    },
+    optimisticLocking: {
+      description: "Every generated stack refuses a save made against a record version someone else has already moved past, instead of letting the second save silently overwrite the first. It rides on the managed `version` column, so a model declares nothing to get it.",
+      contract: {
+        version: "Starts at 1 on insert and is raised by one on every update, by the application - a `version` supplied in a request body is ignored.",
+        read: 'GET of one record answers with `ETag: "<version>"`; the record body carries `version` too.',
+        write: 'PUT and PATCH take `If-Match: "<version>"` - the version the caller read. `"3"`, `3`, `W/"3"` and `v3` are accepted; a value naming no version is a 400. With no header, or `*`, the save is unconditional.',
+        conflict: 'A save whose If-Match is older than the stored version is refused with 409 and `details: { code: "VERSION_CONFLICT", entity, id, expectedVersion, currentVersion }`. The record itself is not in the body: the client re-reads it through GET, which applies field access.',
+        atomicity: "The comparison and the write are one step - the NestJS stack locks the row (SELECT ... FOR UPDATE) and updates WHERE version = the version it read, the browser stack updates WHERE version = ..., and the node-rest runtime checks and writes synchronously. Two saves of one version therefore produce exactly one 200 and one 409, never two 200s."
+      },
+      form: "The record form sends the version it opened. On VERSION_CONFLICT it lists the fields the other save changed - theirs beside yours, marking fields both changed - and offers Reload their version (discard my edits), Overwrite with mine (save again against the version just read, itself checked) or Keep editing. The NestJS front end draws it as a dialog; the browser build as an inline panel, because it runs inside an iframe where a modal is not guaranteed.",
+      stacks: {
+        "tanstack-nestjs": "bus.controller (If-Match, ETag) and bus.service (row lock + versioned UPDATE); frontend lib/version-conflict.ts and components/admin/version-conflict-dialog.tsx; generated test suite 22-optimistic-locking.",
+        browser: "server/modules/bus.routes.js and ui/views/entity-form.js in the standalone runtime; the same 409 body as the NestJS stack.",
+        "node-rest": "services.js and server.js in the zero-dependency runtime: version, ETag, If-Match and the same 409 body.",
+        "enterprise-reporting": "The generated update server function takes the version the form read and refuses a stale one with VERSION_CONFLICT."
+      },
+      manual: "The generated manual carries a section, When two people change the same record, naming the three choices."
+    },
+    alsoDerived: [
+      "Each entity becomes a sys_table with a window and a tab; attributes become fields in declared order (seqNo = (index + 1) * 10), unless the entity declares %%section - then the fields follow the sections and their rows. See formLayout.",
+      "%%index becomes real indexes; a unique attribute or a `name` column is indexed automatically (mergeIndexes).",
+      "%%category becomes the dashboard grouping; a model declaring none gets a single General category holding every entity.",
+      "%%field <Entity>.<column> help: and %%entity <Name> help: become sys_column.description and sys_table.description - the help a reader sees under the field and beside the table. %%entity description: is the same key under its other name.",
+      "%%entity <Child> parent: <Parent> makes the child a line item: no window and no dashboard card, a tab inside the parent's window instead. See masterDetail.",
+      "%%entity <Name> icon: becomes sys_table.icon — the entity's dashboard card, its window heading and its navigation entry all draw it. It is a lucide name, and an administrator may override it afterwards in Table and Column, including by uploading an image; the same column holds both. %%category carries an icon the same way, for its heading.",
+      "The remaining %%entity keys (label, prefix, softDelete, audited) are validated but not yet compiled."
+    ],
+    helpText: {
+      description: "The only explanation a generated application has. `%%entity <Name> help:` becomes sys_table.description and opens that entity's section of manual.html; `%%field <Entity>.<column> help:` becomes sys_column.description, the hint under the control, and the column's row in the manual. There is no second source — no hand-written tooltip, no README beside the form, no designer to ask — so a model that skips it produces an application whose manual is a table of dashes.",
+      required: "On every entity and every column, without exception, including the ones that feel self-evident. The primary key is the one thing that needs none: it is a generated uuid, read-only on every form, and the only sentence anyone could write about it restates its name.",
+      mustBeDomainKnowledge: "Help is where the *business* lands in the model, not where the schema is paraphrased. `Household id for HouseholdMember.` is the column name in a sentence and leaves the reader exactly where they started; `The family this membership is in — listed inside the household's own screen, since a membership away from its household is not something anybody looks up.` is what the field is for. The distinction is not style: help is compiled, so the difference between the two reaches every form, every dictionary row and every page of the manual.",
+      whatToSay: [
+        "An entity: what this record is for in the business, when one comes into existence, what distinguishes it from the entities it sounds like, and what it must not be confused with.",
+        "A column: why the value matters, what is expected in it, what reads it downstream, and what goes wrong when it is wrong.",
+        "A reference column: what the reference is *for* — `the ward this bed stands in`, not `the ward id`.",
+        "An enum-bound column: what each value means to the business, because the dictionary lists the values and nothing else says what choosing one does.",
+        "A lifecycle column: which moves are possible from which state, since the state machine enforces a topology the form cannot show."
+      ],
+      whenToWriteIt: "While the model is being written, and nowhere else. The moment a model is authored is the only moment anybody knows the answers, and no later pass adds them — which is why this is the most-skipped part of a model and the most expensive to skip.",
+      checkerCodes: {
+        EML151: "warning — help that restates its own subject: `Unique identifier for X`, the column name in prose (`Status for Client`), or a template sentence (`Address is a business record in the wealth-management platform`). Deliberately narrow: real help that happens to be short is not a restatement and does not fire.",
+        EML152: "warning — an entity with no `%%entity ... help:` at all.",
+        EML153: "warning — the columns of one entity with no `%%field ... help:`, reported once per entity and naming them. One diagnostic per column would bury every other finding on a model that skipped help entirely, which is the common case."
+      }
+    },
+    completeness: {
+      description: "Every Application Dictionary value is mandatory, in the model itself. The generated application has no screen, label, lookup, dropdown or explanation the model does not declare, and nothing after authoring adds one — so a value the model leaves out is a gap in every application generated from it.",
+      codes: {
+        EML119: "the FK modifier on a reference column — without it the lookup is lost",
+        EML146: "the %%field ... enum: binding on a status, state or stage column — without it the dropdown is lost",
+        EML151: "help that describes its subject rather than restating its name",
+        EML152: "%%entity <Name> help: on an entity",
+        EML153: "%%field <Entity>.<column> help: on every column but the primary key",
+        EML154: "name: on a %%category — without it the grouping is dropped",
+        EML169: "%%entity <Name> icon: on an entity — the lucide icon that depicts it; without it the card, the window and the navigation draw a generic shape",
+        EML170: "%%section on every entity — without it the form is one flat, unheaded column of fields",
+        EML172: "every column but the primary key placed in a %%section row — an unplaced column falls into a trailing Other section",
+        EML177: "help: on every %%section that says what the section is for — it is the sentence under the heading",
+        EML179: "an icon: lucide has — a name it does not have draws a placeholder"
+      },
+      required: "A delivered model carries none of these eleven. They are warnings by severity and gaps by consequence: audit-model.mjs fails a model carrying any of them, and formatReport's verdict names them apart from the other warnings, which a delivered model does not have either (DICTIONARY_COMPLETENESS in language/browser/checker.entry.ts).",
+      planFirst: "Decide every value before writing the document — per entity its help, category and parent; per column its type, modifiers, FK target, enum binding and help; per cross-entity step the row it aims at (targetSource or targetField, else EML265). A value improvised while typing the ERD is the one that comes out as a restatement.",
+      reviewUntilClean: "A clean checker run starts the review rather than ending it: re-read the file against the plan, confirm none of the eleven codes and a clean audit, read every help line as the person on the generated screen would, and after any fix re-run the checker and the audit from zero. The review ends when a full pass finds nothing to change, not when a cycle count runs out."
+    },
+    formLayout: {
+      description: "How a record's form is laid out: headed sections, each of rows of one or two fields. It is the third layer of the dictionary - a column says what is stored, a field says that it is on the screen, and a section says where and beside what. Declared by `%%section`, compiled to one sys_field_group per section (sys_field_group.columns = 2, description = the section's help) and to each field's sys_field_group_id, seq_no, is_same_line (the right-hand field of a pair) and column_span (2 for a row of one); the dictionary has no X or Y position. Both stacks draw it: the NestJS form as a two-column grid per group, the browser form the same way.",
+      directive: "%%section entity: <Entity>; name: <Label>; help: <text>; rows: <column>, <column> | <column> | ...; collapsed: true",
+      mandatory: "Every entity declares its sections, and every column but the primary key sits in exactly one row of one of them. A form is the screen people use all day; the model is the only place its layout is decided, and an entity without sections is generated as one flat, unheaded list in declared order - correct, and nothing anyone designed.",
+      rows: [
+        "Two columns per row is the norm. Pair columns a person fills or reads together: first_name beside last_name, start_date beside end_date, quantity beside unit_price, a reference beside the status it moves through.",
+        "A row of one spans the full width. Use it for text and memo columns (reference 14), for an address, and for a reference whose label is long - never to avoid deciding what pairs with what.",
+        "More than two columns in a row is an error (EML174): the form is a two-column grid, and a third column has nowhere to go."
+      ],
+      sections: [
+        "Name a section for what the person is doing in it - Identity, Contact, Terms, Delivery, Clinical findings - not for the kind of column it holds. `References`, `Dates` and `Numbers` are a schema, not a form.",
+        "Open with the section that identifies the record: its name or number and the one or two values someone checks first. The display value's columns belong there.",
+        "Keep a section to the fields that are read together - roughly two to six rows. An entity with eight columns has two or three sections, not one; an entity with three columns may have one.",
+        "Put what is rarely touched last, and mark it `collapsed: true`: internal notes, integration references, figures only an administrator reads.",
+        "A line item (`%%entity <Child> parent:`) has sections too: they are what its own form shows when a row is opened from the parent's tab."
+      ],
+      help: "`help:` on a section is compiled to sys_field_group.description and printed under the heading. Say what the section is for and what has to be true before it is complete - `What was agreed with the supplier: the price, the terms and the date it stops applying.` - not `Terms fields.`. It is part of the help contract (helpText) and held to it the same way: EML177 reports a section with none, or one that restates its name.",
+      unplaced: "A column of a sectioned entity that no row names is not lost: it is generated into a trailing collapsed `Other` section, and EML172 reports it. The fixer places it for you by appending rows of two to the entity's last section, which is a repair and not a design - move it to where it belongs.",
+      entitiesWithoutSections: "An entity with no %%section is generated exactly as it was before the directive existed: one tab, every field in declared order, no headings. It is legal, it is what an older model produces, and it is EML170.",
+      checkerCodes: {
+        EML170: "warning — an entity declares no %%section. Dictionary completeness.",
+        EML171: "error — a %%section without one of its required keys: entity, name or rows.",
+        EML172: "warning — columns of a sectioned entity placed in no row. Dictionary completeness. Auto-fixable: appended to the entity's last section, two per row.",
+        EML173: "error — a %%section names an entity the model does not declare.",
+        EML174: "error — a row with more than two columns. Auto-fixable: split into rows of two.",
+        EML175: "warning — a column placed in two rows. Auto-fixable: the later placement is removed.",
+        EML176: "error — a row names a column the entity does not declare, or its primary key, which no form shows.",
+        EML177: "warning — a %%section with no help:, or help that restates the section's name. Dictionary completeness.",
+        EML178: "warning — a row places the state field of an entity with a state machine. It is shown read-only in the form's header instead. Auto-fixable: removed from the row."
+      },
+      stateField: "The state field of an entity with a kind: state machine is not part of the form body: it is a read-only badge in the form's top header and always a list-grid column (workflowConstructs.stateForm.display). It is the one column a sectioned entity leaves out of every row, and EML170/EML172 do not count it."
+    },
+    masterDetail: {
+      description: "A line item is an entity with no life away from its owner - an invoice line, an order line, a prescription item. The ERD cannot tell one from an ordinary reference, because InvoiceLine.invoice_id and Invoice.patient_id are both a foreign key with a relationship behind it. The modeller says which it is.",
+      directive: "%%entity <Child> parent: <Parent>",
+      effects: [
+        "The child gets no sys_window and no dashboard card: it is not somewhere the user navigates to.",
+        "The child's sys_tab is created under the parent's window at tab_level 1, sequenced after the master tab.",
+        "sys_tab.link_column_id is set to the child's own foreign key back to the parent, and that column is marked sys_column.is_parent.",
+        "Opening a parent record lists its children beneath the form, filtered to that record."
+      ],
+      linkColumn: "The child's existing foreign key to the parent - <parent_snake>_id when present, else the first FK column whose name begins with the parent's snake_case name. Never declared twice: the relationship is already in the ERD.",
+      identifyingAChild: [
+        "Would a list of these records, away from their owner, be useful to anyone? If not, it is a child.",
+        "Does the row's identity depend on the owner - line 1 of invoice 7, rather than line 1? If so, it is a child.",
+        "Would deleting the owner make the row meaningless? If so, it is a child.",
+        "A reference is the opposite: Invoice.patient_id points at a Patient who exists, and matters, independently."
+      ],
+      whyItMustBeDeclared: "Nothing derives it, and the default is not an error. A model that never writes the directive produces an application in which every line item carries its own dashboard card and its own screen, and no parent record shows its own lines — an invoice whose lines cannot be read from it, beside a card listing every line ever written. EML149 exists to name the candidates, because a silent default is the one thing a checker can still be useful about.",
+      leaveItOutOfCategory: "A %%category is the dashboard's grouping, and a child has no card, so naming a child in one asks for a card the dictionary will not create. Reported as EML150.",
+      detection: {
+        description: "EML149 is an info rather than an error, because whether a list of these records away from their owner is useful to anyone is a question about the business and not about the document. The checker names the candidate parent and the foreign key the tab would link on; the author answers it either way.",
+        shapes: [
+          "The entity's name begins with a declared entity's name and it carries a foreign key to that entity — InvoiceLine/Invoice, OrderItem/Order, TeamMember/Team, FinancialPlanAssumption/FinancialPlan. The longest match wins, so a name that begins with two declared entities belongs to the longer one.",
+          "The entity's name ends in a line-item noun (Line, LineItem, Item, Detail, Entry, Row, singular or plural) and one of its foreign keys resolves to a declared entity — RecommendationItem under InvestmentRecommendation."
+        ],
+        quietOn: "An entity that merely references another. Most foreign keys are references, and neither shape fires on one."
+      }
+    },
+    checkerCodes: {
+      EML103: "A column the generator already adds (id, version, the audit pair, the soft-delete pair), declared in the model.",
+      EML119: "A reference-shaped column with no FK modifier - the lookup is lost.",
+      EML146: "A status/state/stage column with no %%field enum binding - the dropdown is lost.",
+      EML147: "%%entity ... parent: names an entity that is not declared, or the entity names itself.",
+      EML148: "%%entity ... parent: is declared but the child has no foreign key back to the parent, so the detail tab has nothing to link on.",
+      EML149: "info — an entity shaped like a line item that declares no parent:. Names the candidate parent and the column a tab would link on. Never an error: identifyingAChild's three questions are about the business, not the document.",
+      EML163: "error — `%%entity <E> identifier:` names a column the entity does not declare, or names none. The parser drops the unknown column, and a declaration left with none falls back to the derivation.",
+      EML164: "warning — `%%entity <E> identifier:` names the primary key (a uuid, which a display value exists to hide), names only columns bound to a %%enum (every row would read the same few words), or names only optional columns of the entity's own (a record with them empty has no name of its own).",
+      EML165: "info — an entity with no column that names it (no name, no first_name + last_name, no code/reference/number) and no `identifier:` declaration. Names the columns the derivation would choose - its first two references, its first text column, or a parent and a date - and the declaration that would fix it. Answer every one before delivering: declare what people call the record.",
+      EML166: "error — `mobile:` on a %%entity, %%report or %%dashboard is neither true nor false. Anything else would leave it off the phone without saying so.",
+      EML167: "warning — `%%entity <E> mobile:` on a line item. It has no window of its own, so it is on the phone exactly when its parent's window is; put the line on the parent.",
+      EML168: "warning — a `%%dashboard` with `mobile: true` lists %%report directives that are not `mobile: true`. Those tiles are left out of the dashboard on the phone; mark the reports too, or take them off the list.",
+      EML155: "info — a line item of a line item: parent: names an entity that is itself declared parent:. The dictionary has two levels, so the deeper entity is generated as a top-level one (own window and dashboard card, foreign key kept) rather than as a tab. Mirrors flattenNestedLineItems in the generator's parser; only a parent: that takes effect (declared parent, foreign key to it) counts.",
+      EML150: "warning — an entity declared parent: is also named in a %%category. The category asks for a dashboard card the directive has taken away.",
+      EML151: "warning — entity or column help that restates its own name instead of describing it. See helpText.mustBeDomainKnowledge.",
+      EML152: "warning — an entity with no help text at all.",
+      EML169: "warning — an entity with no %%entity icon:. Auto-fixable.",
+      EML179: "warning — an icon: that is not a lucide name. Auto-fixable.",
+      EML153: "warning — columns with no help text, reported once per entity.",
+      EML154: "warning — a %%category with no `name:` key. category.parser.ts requires one and skips the line without it, so the whole grouping is silently lost and its entities fall into the default General category.",
+      EML500: "A `kind: state` workflow bound to an entity with no status/state/stage column at all - the machine has nothing to track.",
+      EML275: "error — a cross-entity UpdateEntity/DeleteEntity step whose targetField is not a column of the target entity. targetField is matched on the target table against the triggering record's id; a child reaching its parent writes targetSource: <fk column> instead.",
+      EML513: "warning — a `kind: state` machine ends the diagram at its first state (`draft --> [*]` beside `[*] --> draft`). Every `x --> [*]` state is Final and a Final record is locked, so every record of the entity is locked as soon as it is saved: it can be neither edited nor deleted and moves on only by a button. Remove the `--> [*]` line; if a record may be discarded from the start state, draw a move to a state that ends the diagram instead.",
+      EML514: "warning — a `CreateEntity` step inserts exactly the columns its `fields` map names, and nothing fills a required reference (an FK not marked OPTIONAL) it leaves out. The insert is refused with a NOT NULL violation, the process fails and, when a rule starts it, so does the save that triggered it. Add the column to `fields` (a column of the triggering record, or a variable an earlier step published with `as:`), or mark it OPTIONAL in the erDiagram.",
+      EML515: "warning — a column bound to a `%%enum` of words (`%%field E.c enum: X`) is declared integer, decimal, boolean or a date. The dictionary offers the enum's values as the column's dropdown, the database type refuses the first one chosen (400, \"a value was not valid for its column type\"), and no record of the entity can be created from its form. Declare the column string, or drop the binding if the column is a number.",
+      EML516: "warning — an entity is named like a page of the generated application (`Dashboard`, `Login`, `Admin`, `Api`, `Auth`, `Index`). Each entity's list page is written to a route named after it, so the entity's grid replaces that page: `Dashboard` replaces the home dashboard that lists every category, so the application has no way to its screens. Rename the entity and the columns that point at it.",
+      EML509: "error — a `kind: state` machine draws a state named `final` or `error`. The record lifecycle reserves both as stored values: Final is every state the diagram ends, and Error is where a record whose Draft workflows failed goes. Compared exactly, so a `FINAL` status is an ordinary state.",
+      EML511: "info — a move the state diagram draws that no %%rbac line names. It is open to anyone who may update the entity, and the administrator; reported once per machine, listing the moves, so the choice is a visible one.",
+      EML512: "warning — a move rule (`<Entity>StateProgress`) or move saga (`<Entity><State>Move`) left from before action buttons: the saga only writes the state field and clears `_at` columns, the rule only starts such sagas. A button makes the move now, so they would move the record a second time. Auto-fixable: the section is removed and the `<state>_at` help rewritten (language/move-facts.ts).",
+      EML508: "warning — a saga's UpdateEntity step writes a value into a state field that the entity's state machine does not draw.",
+      EML178: "warning — a %%section row places the state field. The state is shown read-only in the form's header and as a list column, never in the form body. Auto-fixable: removed from the row."
+    },
+    reportDesigns: {
+      description: "Generated applications include a document report subsystem backed by the AnkaReport library. One default AnkaReport layout is seeded per entity into sys_report_designs at generation time. Administrators can customise any layout at Admin → Report Designs. Users get a Print button on a record's detail view (visible only when a design exists for that table), and can export the rendered report to PDF.",
+      table: "sys_report_designs",
+      columns: {
+        id: "UUID primary key",
+        table_name: "Entity table name; UNIQUE — one design per table",
+        name: 'Human-readable design name (e.g. "Contact Default Report")',
+        layout: "JSONB AnkaReport ILayout object — headerSection, contentSection, footerSection"
+      },
+      defaultLayout: {
+        description: "Generated by packages/generator/templates/common/seeds/report-designs.ts.hbs. Fields in the layout are every non-audit, non-PK column: not id, created_at, updated_at, deleted_at, version.",
+        structure: {
+          headerSection: 'height 56; entity displayName + " Report" in 20pt bold #0f4c75',
+          contentSection: 'binding: "records"; one label+value row per field, 24pt high with 4px gap',
+          footerSection: 'height 28; "Generated by APPWITHAI" in 9pt #9ca3af centered'
+        }
+      },
+      adminRoutes: [
+        "GET /admin/reports — lists all entity tables with Designed/New badge",
+        "GET /admin/reports/:tableName — opens AnkaReport designer pre-loaded with the existing layout"
+      ],
+      backendEndpoints: [
+        "GET /sys/report-designs — list all designs",
+        "GET /sys/report-designs/:tableName — get design by table",
+        "POST /sys/report-designs — create (admin only)",
+        "PUT /sys/report-designs/:tableName — upsert (admin only)",
+        "DELETE /sys/report-designs/:tableName — delete (admin only)"
+      ],
+      printButton: "Appears in the record toolbar (ADToolbar hasPrintReport prop) only when a design exists for the current entity. Clicking opens ReportPrintModal which renders the report via AnkaReport.render() and offers PDF export.",
+      authoringNote: "No EML directive controls report designs. The default layout is always seeded automatically from the entity's columns. Customisation is done through the running Admin UI, not through the model."
+    }
+  },
+  cardinalities: {
+    description: "Mermaid ER relationship operators and their semantic meaning. Left/right glyphs encode min/max multiplicity; EML maps the pair to a cardinality kind and infers the foreign-key side.",
+    glyphReference: {
+      "||": "exactly one",
+      "|o": "zero or one",
+      "o|": "zero or one",
+      "}o": "zero or many",
+      "o{": "zero or many",
+      "}|": "one or many",
+      "|{": "one or many"
+    },
+    map: [
+      {
+        operator: "||--||",
+        kind: "oneToOne",
+        example: "User ||--|| Profile : has"
+      },
+      {
+        operator: "||--o{",
+        kind: "oneToMany",
+        example: "Company ||--o{ Contact : employs"
+      },
+      {
+        operator: "||--|{",
+        kind: "oneToMany",
+        example: "Order ||--|{ OrderItem : contains"
+      },
+      {
+        operator: "}o--||",
+        kind: "manyToOne",
+        example: "Deal }o--|| DealStage : in_stage"
+      },
+      {
+        operator: "}|--||",
+        kind: "manyToOne",
+        example: "OrderItem }|--|| Order : belongs_to"
+      },
+      {
+        operator: "}o--o{",
+        kind: "manyToMany",
+        example: "Student }o--o{ Course : enrolls"
+      },
+      {
+        operator: "}|--|{",
+        kind: "manyToMany",
+        example: "Author }|--|{ Book : writes"
+      },
+      {
+        operator: "|o--o|",
+        kind: "oneToOne",
+        example: "Employee |o--o| ParkingSpot : assigned"
+      }
+    ]
+  },
+  hooks: {
+    description: "Lifecycle event points a workflow hook may bind to. Each %%hook directive generates a handler function in the generated backend (src/modules/hooks/handlers/<Entity>.ts), registered against the event and run by the bus service around the matching CRUD operation.",
+    types: [
+      {
+        type: "beforeCreate",
+        phase: "before",
+        op: "create",
+        purpose: "Validate/transform an entity before insert (e.g. hash password, generate slug)."
+      },
+      {
+        type: "afterCreate",
+        phase: "after",
+        op: "create",
+        purpose: "Side effects after insert (e.g. send welcome email, emit event)."
+      },
+      {
+        type: "beforeUpdate",
+        phase: "before",
+        op: "update",
+        purpose: "Validate/transform before update."
+      },
+      {
+        type: "afterUpdate",
+        phase: "after",
+        op: "update",
+        purpose: "Side effects after update (e.g. audit, cache invalidation)."
+      },
+      {
+        type: "beforeDelete",
+        phase: "before",
+        op: "delete",
+        purpose: "Guard/validate before delete (e.g. block if referenced)."
+      },
+      {
+        type: "afterDelete",
+        phase: "after",
+        op: "delete",
+        purpose: "Cleanup after delete (e.g. remove files)."
+      },
+      {
+        type: "beforeQuery",
+        phase: "before",
+        op: "query",
+        purpose: "Mutate the query before it runs (e.g. tenant scoping)."
+      },
+      {
+        type: "afterQuery",
+        phase: "after",
+        op: "query",
+        purpose: "Post-process query results."
+      },
+      {
+        type: "customValidate",
+        phase: "validate",
+        op: "any",
+        purpose: "Cross-field/business validation independent of a single CRUD verb."
+      },
+      {
+        type: "beforeRead",
+        phase: "before",
+        op: "read",
+        purpose: "Guard/transform a single-record read."
+      },
+      {
+        type: "afterRead",
+        phase: "after",
+        op: "read",
+        purpose: "Post-process a single record (e.g. redact fields)."
+      },
+      {
+        type: "beforeList",
+        phase: "before",
+        op: "list",
+        purpose: "Adjust list parameters (filter/sort/paginate)."
+      },
+      {
+        type: "afterList",
+        phase: "after",
+        op: "list",
+        purpose: "Post-process a list result set."
+      }
+    ],
+    directive: {
+      pattern: "%%hook <type> <handlerName> on <Entity>[<params>]",
+      regex: "%%hook\\s+(\\w+)\\s+(\\w+)\\s+on\\s+(\\w+)(\\[(?:field:\\s*\\w+(?:\\s*,\\s*field:\\s*\\w+)*)?\\])?",
+      paramForms: ["[field: slug]", "[field: slug, field: title]"]
+    }
+  },
+  ruleNodes: {
+    description: "Mapping of Mermaid node shapes to GoRules JDM node roles for business-rule decision flows.",
+    map: [
+      {
+        shape: "stadium",
+        delimiters: "([ label ])",
+        jdmType: "inputNode | outputNode",
+        resolution: "outputNode when the node has only incoming edges; otherwise inputNode.",
+        role: "Start / input context, or End / decision output.",
+        example: "A([Start: Order Received])"
+      },
+      {
+        shape: "diamond",
+        delimiters: "{ label }",
+        jdmType: "switchNode",
+        role: "Decision / branch. Outgoing edge labels are branch conditions.",
+        example: "B{Order Amount > $1000?}"
+      },
+      {
+        shape: "circle",
+        delimiters: "(( label ))",
+        jdmType: "functionNode",
+        role: "Custom function / computation step (JS expression or reusable function).",
+        example: "G((Calculate Final Price))"
+      },
+      {
+        shape: "rect",
+        delimiters: "[ label ]",
+        jdmType: "expressionNode",
+        role: "Expression / assignment / action (set output fields, apply a value).",
+        example: "C[Apply Premium Discount 15%]"
+      },
+      {
+        shape: "rounded",
+        delimiters: "( label )",
+        jdmType: "functionNode",
+        role: "Rounded rectangle, treated like a function/computation step (used for calculate steps).",
+        example: "G(Calculate Final Price)"
+      }
+    ],
+    actions: {
+      description: "Side-effecting actions a rule may emit, evaluated by the rules engine after the decision runs. A %%action directive inside a rules section declares one: the `when` expression becomes the decision-table row's condition, and the remaining keys become its outputs. Without this a model-declared rule could only decide, never act — the action vocabulary existed solely in the app's decision-table editor.",
+      directive: "%%action <name> <actionType> when: <expr> <key>: <value> ...",
+      whenForm: 'A zen expression over the record being written, e.g. `severity == "critical"`. `true` fires on every write. It is the last key parsed before the action\'s own keys, so quote values containing a `key:` sequence.',
+      types: [
+        {
+          name: "trigger-workflow",
+          purpose: "Run a workflow definition by name. This is what gates a `kind: saga` workflow declared with `trigger: rule` on a condition.",
+          required: ["workflow"],
+          optional: ["message"],
+          example: '%%action escalate trigger-workflow when: severity == "critical" workflow: CriticalDeviationEscalation'
+        },
+        {
+          name: "validation-error",
+          purpose: "Reject the write. The message is returned to the caller.",
+          required: ["message"],
+          optional: [],
+          example: '%%action requireCause validation-error when: status == "closed" and root_cause == null message: A closed deviation needs a root cause'
+        },
+        {
+          name: "transform",
+          purpose: "Overwrite a field on the record being written.",
+          required: ["field", "value"],
+          optional: ["message"],
+          example: "%%action stampSeverity transform when: true field: severity value: major"
+        }
+      ]
+    }
+  },
+  workflowConstructs: {
+    description: "Node/edge vocabulary for process workflows and state workflows.",
+    flowShapes: {
+      stadium: "Start/End terminal ( ([label]) )",
+      rect: "Process step ( [label] )",
+      diamond: "Gateway/decision ( {label} )",
+      circle: "Event/signal ( ((label)) )",
+      rounded: "Sub-process/task ( (label) )"
+    },
+    stateForm: {
+      start: "[*] --> FirstState",
+      end: "LastState --> [*]",
+      transition: "StateA --> StateB : eventName",
+      mappingHint: "States are the values of the bound entity's lifecycle column, between Draft and Error; transitions are the moves its action buttons make.",
+      enforcement: "The edges are enforced, not merely documented. A record moves only along an edge the diagram draws — by an action button (POST /api/bus/<entity>/<id>/transition) or by a workflow's UpdateEntity step — and a move with no edge from the record's state is refused with 409 `INVALID_TRANSITION`. This holds for every caller, the master role included: an edge the diagram never drew is not a permission an administrator lacks, it is a move that does not exist.",
+      lifecycle: "Every record has a lifecycle (language/state-field.ts is the one statement of it). It is saved in Draft. With no state machine it goes to Final when its workflows succeed, or to Error with their message when they fail; its column is `doc_status` (draft | final | error). With a machine its column is the state field, holding Draft, the machine's states and Error: a save from Draft or Error runs the workflows and, if they succeed, moves the record to the machine's initial state (staying in Draft when the machine starts there — a state named draft under any spelling is the lifecycle's Draft). Every state the diagram ends (x --> [*]) is Final. A Final record is locked: an update or delete is refused with 409 `RECORD_FINAL`, and only the `reopen` move, by the administrator or a role `%%rbac role:x on Entity.reopen` names, takes it back to Draft. An Error record stays editable; saving it starts over from Draft. A workflow that fails on a button press, or on saving a record in an intermediate state, rolls the change back with 422 and its message, and the record keeps its status. `final` and `error` are reserved state names (EML509).",
+      moves: "An action button for each edge out of the record's state, labelled with the status it moves to (an edge into `closed_won` reads Closed won, whatever the edge is called); the edge's event stays the move's name for `%%rbac`, the API and the history. Pressing it saves the form in its current status, then runs the workflows bound to that status (`status: <state>` on a workflow) in a second transaction and moves the record only if they all succeed; a choice of several buttons opens a menu. A move is limited to roles with `%%rbac role:<role> on <Entity>.<event>` (or `.from->to` for an edge with no label); a move no line names is open to anyone who may update the entity (EML511, info). A move may name an assignee who holds the next status's role. Each move stamps the `<state>_at` column when the entity has one and is logged in sys_record_transitions.",
+      stateField: "The state field is the column the machine drives: `status`, else `state`, else `stage`, whichever the bound entity declares first in that order (language/state-field.ts is the one statement of it, read by the checker, the generator and both runtimes). An entity with none drives the managed `workflow_status` column and draws EML500.",
+      systemManaged: 'Nobody types a status into a form. The lifecycle column is written by the save pipeline, an action button, or a workflow moving along a drawn edge. The generated API strips a value that equals the stored one (so a whole-record save still works) and refuses one that differs with 403 and `details.code: "STATE_FIELD_SYSTEM_MANAGED"`, for every caller, the master role included — the button is the way to move it. Move rules and sagas written before buttons existed are EML512, and the fixer removes them.',
+      display: "Where an entity has a state field it is shown, and it is shown in two places only. On the record's form it is a read-only badge in the top header, beside the record's title - never an input, on create or on edit. In the list grid it is always a column, whatever else the grid shows; it is not grid noise and an administrator's grid-visibility toggle cannot hide it. It is therefore never placed in a %%section row (EML178), and its absence from every row is not a gap (EML170/EML172 do not count it).",
+      readingTheEdges: "GET /api/bus/<entity>/<id>/actions returns the moves the caller may make from the record's state (the buttons), and GET /api/workflows/transitions every stored edge, optionally narrowed by ?table= and ?from=.",
+      runtimeFlows: "The model's machine is where a table's flow starts, not where it must stay. An administrator draws a status flow in the running NestJS application (Admin -> State Flows, a states-and-transitions editor with a live diagram) and it becomes that table's flow of record: a kind: state row of sys_workflow_definitions with source 'designer', loaded by LifecycleStore in place of the model's, and followed by the buttons, the transition API, the save pipeline and the guard. The seed never writes such a row, so regenerating keeps it; switching it off or deleting it returns the table to the model's flow. It works on any table, including one the model gave no machine: that table ran on doc_status, so its Final records move to the new flow's first state and Draft and Error records stay where they are; switched off or deleted, every record in one of its states goes back to Final. A flow that drops a state some live record is in is refused with 409 LIFECYCLE_STATES_IN_USE, naming each state and its count. Who may press each transition is set beside the flow (GET and PUT /api/workflow-definitions/<id>/grants, one entry per from -> to edge with its roles): saving them replaces every move grant on that table, the %%rbac moves the model seeded included, and fires access_changed. A grant follows its edge when the flow is redrawn; one on an edge the new flow drops is switched off rather than deleted. Model-declared workflow and process definitions (source 'model') stay read-only in the app; Business Rules, Workflows and State Flows are three separate admin lists, each paginated on the server."
+    },
+    workflowKinds: {
+      hook: {
+        form: "%%workflow <name> entity: <Entity> kind: hook [status: <state>]",
+        description: "A flowchart whose steps represent operations on a single entity. %%hook directives bind named handlers to the entity's CRUD lifecycle events. Fully parsed by the shipped hook-parser.",
+        diagram: "flowchart",
+        shipped: true
+      },
+      state: {
+        form: "%%workflow <name> entity: <Entity> kind: state",
+        description: "A stateDiagram-v2 whose states are the bound entity's lifecycle between Draft and Error. Each transition is an action button, limited to the roles a %%rbac line names, and the edges are enforced as the entity's topology — see stateForm.lifecycle, stateForm.moves and stateForm.enforcement. %%trigger directives declare external event sources. Fully parsed by the shipped hook-parser.",
+        diagram: "stateDiagram-v2",
+        shipped: true
+      },
+      saga: {
+        form: "%%workflow <name> entity: <Entity> kind: saga [trigger: automatic|rule] [operation: CREATE|UPDATE|DELETE|ALL] [status: <state>]",
+        description: "A flowchart whose nodes are executable steps. Each node is bound to a step by a %%step directive naming the node id and its step type; the flowchart edges give the running order. Compiles to BPMN service tasks seeded into sys_workflow_definitions and run by the generated workflow executor. This is how a multi-entity, multi-step process — create a row here, update one there, delete a third, passing values between the steps — is expressed in the model rather than drawn by hand in the app.",
+        diagram: "flowchart",
+        shipped: true,
+        trigger: {
+          automatic: "Runs on every write to the bound entity that matches the workflow's operation. The default.",
+          rule: "Runs only when a business rule emits a trigger-workflow action naming it, so the rule's condition decides. Use this whenever the workflow should not fire on every write."
+        },
+        ordering: "Steps run in flowchart edge order, walking forward from every node with no incoming edge. A node with a %%step but no edges still runs, after the wired ones, in document order — the canvas implies a step runs even when the connection was left implicit.",
+        example: "%%workflow CriticalDeviationEscalation entity: DeviationReport kind: saga trigger: rule operation: CREATE",
+        operation: "Which write runs the workflow. Defaults to CREATE. Only consulted for trigger: automatic — a rule-triggered workflow is resolved by name, so the rule decides.",
+        status: "Bind the workflow to a move: `status: <state>` (a state of the entity's kind: state workflow) with trigger: automatic operation: UPDATE. A button press is two transactions — the first saves the form and leaves the status where it is, the second runs the workflows bound to the target state and moves the record only if every one succeeds. A failure rolls the second back: the saved values stay, the status does not move, and the reason is recorded. Checked by EML243 (the state must be drawn), EML244 (an update must start it) and EML245 (some arrow must lead into the state). An entity with no status machine has Draft and Final only; its update workflows already run on the way to Final, so it takes no status:."
+      }
+    },
+    stepNodes: {
+      description: "Executable step types for a `kind: saga` workflow. A %%step directive binds a flowchart node to one of these and supplies its properties; each becomes one bpmn:serviceTask with appwithai:property extension elements. This table is the single source of truth for the checker, the generator, the EML authoring canvas and the generated Workflow Designer.",
+      directive: "%%step <nodeId> <stepType> <key>: <value> ...",
+      propertyForm: "Space-separated `key: value` pairs. A value runs to the next `<key>:` token or the end of the line, so it may contain spaces. `fields` is JSON and must be the last key on the line.",
+      variables: "Steps share a context: the triggering record's columns, plus every variable a previous step published. CreateEntity publishes the new row's id under `as`; Formula publishes under `target`. A later step reads one by naming it in `source` or `targetSource`. This is what lets a workflow reach a row it created earlier.",
+      loopMembership: "`in: <loopId>` joins a step to a %%loop declared in the same section. It is read off every step type alike, before the type is consulted at all, so it belongs to no single contract below and is deliberately absent from their `optional` lists. A reader validating step properties must treat it as known for every type — see automations.loops and the %%loop directive.",
+      types: [
+        {
+          name: "UpdateEntity",
+          purpose: "Write one column on the triggering record, or on rows of a related entity. `value: null` clears the column. It is the only writer of a state field: no person changes one.",
+          required: ["field"],
+          oneOf: [["source", "value"]],
+          optional: ["entity", "targetField", "targetSource"],
+          rowTargeting: "Defaults to the record that triggered the workflow. To reach another entity, set `entity` plus either `targetSource` (a context key holding the row id) or `targetField` (a foreign key column matched against the triggering row). Targeting another entity by `id` with no `targetSource` is refused rather than guessed.",
+          example: "%%step D UpdateEntity entity: Capa targetSource: newCapaId field: effectiveness_metric source: resolutionDays"
+        },
+        {
+          name: "CreateEntity",
+          purpose: "Insert a row, optionally publishing its id for later steps.",
+          required: ["entity", "fields"],
+          optional: ["as"],
+          notes: [
+            "`fields` is a JSON object of column -> context key or literal. A string that names a context key is substituted; anything else is written as-is.",
+            "`as` names the variable the new row's id is published under. It defaults to the table name without its bus_ prefix plus `Id`. Without it a workflow can insert a row and then never reach it again."
+          ],
+          example: '%%step C CreateEntity entity: Capa as: newCapaId fields: {"title":"capaTitle","status":"open"}'
+        },
+        {
+          name: "DeleteEntity",
+          purpose: "Delete the triggering record or rows of a related entity.",
+          required: [],
+          optional: ["entity", "targetField", "targetSource", "hard"],
+          notes: [
+            "Soft by default: stamps deleted_at, so the audit trail still points at a row that exists. `hard: true` removes it.",
+            "Row targeting matches UpdateEntity exactly, including the refusal to touch another entity by `id` with no targetSource."
+          ],
+          example: "%%step F DeleteEntity entity: Capa targetSource: supersededCapaId"
+        },
+        {
+          name: "Decision",
+          purpose: "Evaluate a GoRules decision table and publish the matching row's output columns as variables the following steps read.",
+          required: [],
+          oneOf: [["decisionTable", "rule"]],
+          optional: ["publish"],
+          notes: [
+            "`decisionTable` is the table itself as JSON — { hitPolicy, inputs, outputs, rules } — for logic only this process cares about. The generator wraps it in the input -> table -> output graph the engine evaluates, so a step never carries that plumbing.",
+            "`rule` names a rule declared elsewhere in the model, for when the same table already governs the entity and the process should not fork a second copy of it.",
+            "Outputs become variables under their `field` name. `publish` narrows that to a comma-separated allow-list when a table emits more than the process needs.",
+            "A table that matches no row publishes nothing. That is how 'leave it alone' is expressed, not an error — later steps that read a variable it would have set skip themselves.",
+            "Every row must set every output column: the engine silently discards a row that leaves one unset, and one such row stops the whole table matching."
+          ],
+          example: "%%step B Decision rule: ClassifySeverity publish: priority, slaDays"
+        },
+        {
+          name: "Formula",
+          purpose: "Publish a value into the workflow context for later steps.",
+          required: ["target", "operation"],
+          operations: {
+            multiply: "target = Number(source) * Number(operand)",
+            divide: "target = Number(source) / Number(operand)",
+            add: "target = Number(source) + Number(operand)",
+            subtract: "target = Number(source) - Number(operand)",
+            set: "target = value, stored unchanged. The only way to pass text — a status, a title — to a later step.",
+            copy: "target = context[source], carried across unchanged."
+          },
+          perOperation: {
+            multiply: {
+              required: ["source", "operand"]
+            },
+            divide: {
+              required: ["source", "operand"]
+            },
+            add: {
+              required: ["source", "operand"]
+            },
+            subtract: {
+              required: ["source", "operand"]
+            },
+            set: {
+              required: ["value"]
+            },
+            copy: {
+              required: ["source"]
+            }
+          },
+          example: "%%step B Formula target: resolutionDays source: baseDays operation: multiply operand: 7"
+        },
+        {
+          name: "REST",
+          purpose: "Call an external HTTP endpoint.",
+          required: ["url"],
+          optional: ["method", "bodyTemplate"],
+          notes: ["`bodyTemplate` interpolates {{key}} from the workflow context."],
+          example: "%%step E REST url: https://hooks.example.com/notify method: POST"
+        },
+        {
+          name: "Agent",
+          purpose: "Invoke an AI agent. Placeholder pending Mastra integration — the executor logs and skips.",
+          required: ["agentId"],
+          shipped: false,
+          example: "%%step G Agent agentId: deviation-triage-v1"
+        }
+      ]
+    }
+  },
+  automations: {
+    description: "The automation dialect: the form a workflow takes when it is authored in the automation builder, which is the shipped way to build workflows and business rules in both the generator and generated applications. An automation is one sentence — a trigger, a flat list of conditions that must all pass, and an ordered list of steps. There is deliberately no graph: the executor runs steps in order and stops at the first failure, so a list is the honest representation. It is a constrained profile of `workflowConstructs.stepNodes`, not a second language: it serialises to the same mermaid flowchart with the same %%step directives, so an automation opens in a Mermaid renderer and runs through the existing executor.",
+    relationshipToSaga: "The saga form (`%%workflow <Name> entity: <E> kind: saga`, positional `%%step <node> <StepType> <k>: <v>`) is the older, more general surface. The automation form differs in three ways: the workflow is named with `%%workflow name:` and takes its entity from `%%hook`; the step type is a `type:` key rather than a positional token; and conditions are expressed as `%%guard` lines instead of being drawn as decision nodes. Both compile to the same executable steps.",
+    interoperability: "Both dialects are read by both sides. The builder's parser reads the saga form (mapping `fields`->`values`, a Formula's `target`/`source`/`operand` onto `as`/`left`/`right`, and `decisionTable` onto an inline table), and the generator reads the automation form (translating back, and unwrapping `{{name}}` references into the bare `source:`/`targetSource:` a saga uses). So a model authored by hand opens in the builder, and an automation built in a running application compiles through the generator. Downstream of that translation only saga vocabulary exists — STEP_CONTRACTS, the checker and the BPMN emitter need no knowledge that a second dialect exists.",
+    shipped: true,
+    writer: "packages/web/src/lib/automation/model.ts serializeAutomation()",
+    reader: "packages/web/src/lib/automation/model.ts parseAutomation()",
+    envelope: {
+      description: "Every serialised automation opens with these lines, in this order.",
+      lines: [
+        "flowchart TD",
+        "%%meta kind: workflow",
+        "%%workflow name: <name>",
+        "%%hook <hookName> on <Entity>"
+      ],
+      note: "The entity is carried by %%hook, not by %%workflow. A reader that cannot find %%hook has no entity binding and falls back to the caller-supplied default."
+    },
+    triggers: {
+      description: "The events an automation can start from. These are the entity lifecycle hooks the generated services already fire, so a trigger is not a new concept — it is the hook, named the way someone describing their business would name it. `%%hook` carries the hook name; the builder shows the event name.",
+      directive: "%%hook <hookName> on <Entity>",
+      note: "This is the two-token form of %%hook — event and entity, with no handler name. The three-token handler form (`%%hook beforeCreate hashPassword on User`) is the hook-binding directive documented under `hooks` and is a different construct.",
+      events: [
+        {
+          event: "created",
+          hook: "afterCreate",
+          phase: "after",
+          blocking: false,
+          purpose: "Runs after the record is written. The record already exists."
+        },
+        {
+          event: "beforeCreated",
+          hook: "beforeCreate",
+          phase: "before",
+          blocking: true,
+          purpose: "Runs before the record is written, so it can still block the write."
+        },
+        {
+          event: "updated",
+          hook: "afterUpdate",
+          phase: "after",
+          blocking: false,
+          purpose: "Runs after the change is saved."
+        },
+        {
+          event: "beforeUpdated",
+          hook: "beforeUpdate",
+          phase: "before",
+          blocking: true,
+          purpose: "Runs before the change is saved, so it can still block it."
+        },
+        {
+          event: "deleted",
+          hook: "afterDelete",
+          phase: "after",
+          blocking: false,
+          purpose: "Runs after the record is removed."
+        },
+        {
+          event: "beforeDeleted",
+          hook: "beforeDelete",
+          phase: "before",
+          blocking: true,
+          purpose: "Runs before the record is removed, so it can still block it."
+        }
+      ]
+    },
+    conditions: {
+      description: "A flat list of checks that must ALL pass for the steps to run. There is no OR and no nesting: an author who needs alternatives writes a second automation, which stays readable where a boolean tree does not. Zero conditions means the automation always runs.",
+      directive: "%%guard <field> <operator> <jsonValue>",
+      valueEncoding: 'JSON.stringify — so a string value is quoted (`"open"`) and a number is bare (`3`). Operators of arity 0 still emit a value token, which readers ignore.',
+      resolvedConflict: {
+        was: "%%guard once meant both an automation condition and an RBAC role restriction — one keyword, two unrelated meanings.",
+        resolution: "The RBAC sense was renamed to %%rbac. That side was renamed rather than the automation side because it had no shipped parser and no stored data: it existed only in this definition and the spec, so the rename costs nothing, while renaming the condition form would have meant rewriting every stored automation.",
+        compatibility: 'A model written before the rename may still carry `%%guard role:... on <Entity>.<op>`. The automation reader detects that shape and skips it instead of parsing it as a check on a field called "role:admin" with an operator of "on" — a condition that can never pass, which would silently disable the automation.'
+      },
+      operators: [
+        {
+          id: "eq",
+          label: "is",
+          arity: 1
+        },
+        {
+          id: "neq",
+          label: "is not",
+          arity: 1
+        },
+        {
+          id: "gt",
+          label: "is greater than",
+          arity: 1
+        },
+        {
+          id: "gte",
+          label: "is greater than or equal to",
+          arity: 1
+        },
+        {
+          id: "lt",
+          label: "is less than",
+          arity: 1
+        },
+        {
+          id: "lte",
+          label: "is less than or equal to",
+          arity: 1
+        },
+        {
+          id: "contains",
+          label: "contains",
+          arity: 1
+        },
+        {
+          id: "startsWith",
+          label: "starts with",
+          arity: 1
+        },
+        {
+          id: "isEmpty",
+          label: "is empty",
+          arity: 0
+        },
+        {
+          id: "isNotEmpty",
+          label: "is not empty",
+          arity: 0
+        },
+        {
+          id: "changed",
+          label: "changed",
+          arity: 0
+        }
+      ]
+    },
+    steps: {
+      description: "An ordered list. Each step gets a generated node id (`s1`, `s2`, …) and one `type:` line, followed by one line per property. A step may name its result with `as:`, which publishes a reference later steps can read.",
+      directives: [
+        "%%step <nodeId> type: <StepType> [as: <resultName>]",
+        "%%step <nodeId> <propertyKey>: <value>",
+        "%%step <nodeId> table: <decisionTableJson>"
+      ],
+      types: [
+        {
+          type: "Decision",
+          purpose: "Evaluate a rule table and publish its outputs.",
+          properties: ["ruleTable", "inputs"],
+          example: `%%step s1 type: Decision as: tier
+%%step s1 ruleTable: Assay tier`
+        },
+        {
+          type: "CreateEntity",
+          purpose: "Create a record on another entity.",
+          properties: ["entity", "values"],
+          example: `%%step s2 type: CreateEntity as: newId
+%%step s2 entity: ChemicalInventory`
+        },
+        {
+          type: "UpdateEntity",
+          purpose: "Write a field, by default on the triggering record. To write another entity, name it and say which row: `target: {{id}}` (a value an earlier step published) or `target: <fk_column>` (a column on that entity matched against the triggering record).",
+          properties: ["entity", "target", "field", "value"],
+          example: `%%step s3 type: UpdateEntity
+%%step s3 field: status
+%%step s3 value: {{tier}}`
+        },
+        {
+          type: "DeleteEntity",
+          purpose: "Remove a record.",
+          properties: ["entity", "target"],
+          example: `%%step s4 type: DeleteEntity
+%%step s4 entity: Vendor`
+        },
+        {
+          type: "Formula",
+          purpose: "Compute a value from two operands and publish it.",
+          properties: ["operation", "left", "right"],
+          example: `%%step s5 type: Formula as: total
+%%step s5 operation: add
+%%step s5 left: {{order.subtotal}}
+%%step s5 right: 9`
+        },
+        {
+          type: "REST",
+          purpose: "Call an external service.",
+          properties: ["method", "url", "body"],
+          example: `%%step s6 type: REST
+%%step s6 method: POST
+%%step s6 url: https://lims.example.com/hook`
+        }
+      ]
+    },
+    references: {
+      description: "What a step can read: fields of the triggering record, and the published results of every step above it. A reference is written in double braces and resolved positionally — a step can only see what precedes it, which is what makes the ladder safe to reorder.",
+      form: "{{<name>}}",
+      sources: [
+        "{{<entity>.<field>}} — a field of the triggering record, entity name lowercased",
+        "{{<resultName>}} — the result of an earlier step, named by its `as:`"
+      ]
+    },
+    loops: {
+      description: "Repeat while a rule holds. `%%loop <loopId> while: <field> <operator> <value>` declares one, and a step joins it with `%%step <nodeId> in: <loopId>`. The member steps run in order and repeat for as long as the check passes; the loop ends the first time it fails. The check is re-evaluated before every pass against the record as it stands then — a step inside the loop changes the record, and that change is what ends the loop.",
+      directives: [
+        "%%loop <loopId> while: <field> <operator> <value> max: <n>",
+        "%%step <nodeId> in: <loopId>"
+      ],
+      operators: "The same eleven as automations.conditions — one vocabulary for every check in the language.",
+      safety: {
+        required: true,
+        form: "max: <n>",
+        note: "Every loop must declare its own ceiling; there is no default and no engine-wide constant. A while-loop is genuinely unbounded, and an automation runs inside the write that triggered it, so a check that never fails holds a database transaction open until something times out. After `max` passes the loop is abandoned and the run is marked FAILED with the loop and the limit named. This is a backstop, not a second way to spell the count: reaching it means the automation is wrong, so it is reported rather than finishing quietly as though the loop had ended on its own.",
+        whyPerLoop: "How many passes is obviously too many is a property of the work, not of the engine. A retry that should give up after 5 and a reconciliation that legitimately runs 800 cannot share one number without the ceiling being meaningless for one of them.",
+        minimum: 1,
+        maximum: "none — the author owns the number",
+        missing: "A loop with no `max` is refused by the builder and warned about by the compiler. An executor meeting one anyway runs a single pass and gives up, because the safe direction for a loop nobody bounded is not to run it."
+      },
+      staticCheck: "A loop whose check reads a field that no member step writes is refused when the model is compiled: it would read the same every pass, so it either never runs or runs until the safety limit cuts it off. The check is deliberately shallow — only UpdateEntity writes are matched by field name, and every other step type is treated as able to change anything, so it reports only the case it is certain about.",
+      nesting: "Not supported. A loop may not contain another loop; a step names at most one `in:`. Flattening nested repeats is what makes the ladder readable and the cost predictable.",
+      references: "Steps inside a loop see the same values as steps outside it, plus `{{<loopId>.iteration}}` — the 1-based pass number. A value published by a step inside the loop is overwritten on each pass, so after the loop it holds what the last pass produced.",
+      drawnAs: "A Mermaid `subgraph <loopId>[Repeat while <check>]` wrapping the member nodes, so the repetition is visible in any renderer rather than living only in the directives."
+    },
+    nodes: {
+      description: "The drawn flowchart carries no semantics — it exists so the document renders as a diagram. Every node is regenerated from the directives on write, and readers take meaning only from the %% lines.",
+      start: "start([<Entity> <trigger label>])",
+      guard: "guard{<conditions joined by ' and '}}",
+      step: "s<n>[<step summary>]",
+      loop: "subgraph <loopId>[Repeat <n> times] … end",
+      done: "done([Done])"
+    }
+  },
+  directives: {
+    description: "Reserved %% directive comments. All are renderer-safe (ignored by Mermaid) and interpreted by the generator. %%hook, %%step, %%action, %%workflow and %%guard are parsed by the shipped compilers; the remainder are the EML extension surface, documented here as the authoritative language contract.",
+    reserved: [
+      {
+        keyword: "%%meta",
+        form: "%%meta <key>: <value>",
+        status: "compiled",
+        consumedBy: [
+          "language/composer.ts (section classification and round-trip)",
+          "packages/generator/src/eml (section extraction via composer)"
+        ],
+        purpose: "Document/section metadata: name, kind (erd|rules|workflow), version, entity binding, description (application summary seeded into sys_system.APP_DESCRIPTION and the generated manual), stack.",
+        examples: [
+          "%%meta name: CRM Core",
+          "%%meta kind: rules",
+          "%%meta entity: Order",
+          "%%meta version: 1.0.0",
+          "%%meta description: This application manages customer relationships, sales pipelines, and support tickets for mid-market B2B companies."
+        ]
+      },
+      {
+        keyword: "%%hook",
+        form: "%%hook <type> <handler> on <Entity>[<params>]   |   %%hook <type> on <Entity>",
+        status: "compiled",
+        consumedBy: [
+          "packages/generator/src/hooks/index.ts (handler form -> lifecycle handler modules)",
+          "packages/web/src/lib/automation/model.ts (two-token form -> automation trigger)"
+        ],
+        purpose: "Bind an entity lifecycle event. The three-token form names a handler to run (SHIPPED, parsed by hook-parser.ts). The two-token form omits the handler and is the automation trigger: it says which event starts the automation and on which entity, with the steps carried by %%step (SHIPPED, parsed by automation/model.ts).",
+        examples: [
+          "%%hook beforeCreate hashPassword on User",
+          "%%hook afterCreate on DeviationReport"
+        ]
+      },
+      {
+        keyword: "%%step",
+        form: "%%step <nodeId> <stepType> <key>: <value> ...   |   %%step <nodeId> type: <stepType> [as: <name>]",
+        status: "compiled",
+        consumedBy: ["packages/generator/src/workflows/steps.ts"],
+        purpose: "Bind a flowchart node in a `kind: saga` workflow to an executable step. `nodeId` is the node's id in the flowchart; `stepType` is one of workflowConstructs.stepNodes.types. Compiles to a bpmn:serviceTask (SHIPPED, parsed by packages/generator/src/workflows/index.ts).",
+        examples: [
+          "%%step B Formula target: baseDays operation: set value: 3",
+          '%%step C CreateEntity entity: Capa as: newCapaId fields: {"title":"capaTitle","status":"open"}',
+          "%%step D UpdateEntity field: status value: escalated",
+          "%%step F DeleteEntity entity: Capa targetSource: supersededCapaId"
+        ]
+      },
+      {
+        keyword: "%%action",
+        form: "%%action <name> <actionType> when: <expr> <key>: <value> ...",
+        status: "compiled",
+        consumedBy: ["packages/generator/src/rules/index.ts"],
+        purpose: "Declare a side-effecting rule action inside a `%%rule` section. A section carrying %%action directives compiles to a GoRules decision table — one row per directive — instead of a node graph, which is the shape the rules engine reads actions from (SHIPPED, parsed by packages/generator/src/rules/index.ts).",
+        examples: [
+          '%%action escalate trigger-workflow when: severity == "critical" workflow: CriticalDeviationEscalation',
+          "%%action requireCause validation-error when: root_cause == null message: A root cause is required"
+        ]
+      },
+      {
+        keyword: "%%entity",
+        form: "%%entity <Name> <key>: <value>",
+        status: "compiled",
+        consumedBy: [
+          "packages/generator/src/parsers/mermaid.parser.ts (help:/description:, icon:, identifier:, parent:, label: and mobile: are compiled; prefix:, softDelete: and audited: are validated only)",
+          "language/checker.ts (EML160, EML161, EML162, EML163-EML165 for identifier:, and EML166-EML167 for mobile:)"
+        ],
+        purpose: "Attach entity-level metadata not expressible in the ERD block: the sentence that explains the entity to whoever opens its screen, the icon that represents it, the columns its records are called by (identifier: - its display value, compiled to sys_column.is_identifier; see applicationDictionary.displayValue), the parent it is a line item of, whether the phone app shows its records (mobile: - compiled to sys_window.is_mobile, off unless it says true), plus table prefix (bus/sys), soft delete, label, audited.",
+        examples: [
+          "%%entity Account help: A company you sell to. One account holds many contacts and every deal you run with them.",
+          "%%entity Patient icon: stethoscope",
+          "%%entity InventoryTransaction identifier: sample_id, performed_by",
+          "%%entity Patient mobile: true",
+          "%%entity Order audited: true",
+          "%%entity ICU_ADMISSION label: ICU admission",
+          "%%entity Account prefix: bus",
+          "%%entity Session softDelete: false"
+        ],
+        iconNaming: "`icon:` is a lucide icon name (https://lucide.dev/icons). PascalCase, kebab-case and snake_case all resolve to the same icon - LayoutGrid, layout-grid and layout_grid are one. The icon explains the entity before its name is read, so every entity has one that depicts the thing itself (a pill for a medication, a bed for a bed), and no two in one category look alike: one with none is EML169, and the fixer writes the one its name suggests. A name lucide does not have is EML179 (auto-fixed to the nearest it has) because the application would draw a placeholder: `icon: flask` is the common trap, because lucide has `flask-conical` and no `flask`. The names are in common/language/icons.ts. Compiled to sys_table.icon, which is what the entity's dashboard card, its window heading and the navigation all draw. An administrator can override it afterwards in Table and Column, including by uploading an image - the same column holds both. In the browser (--standalone) stack the value is carried into model.json and served by /model, but that interface draws a text glyph and does not render it.",
+        mobile: "`mobile: true` puts an entity's window in the phone app that comes with every generated application, line items included; anything else, or no line, leaves it out. It is the starting position of the switch 'Show in mobile app' on the Window (sys_window.is_mobile), which an administrator changes in the running application and which survives a regeneration. The switch only takes away: a role must still admit the record, and with it off nobody reaches the records from a phone, an administrator included. The generated API enforces it on the session the phone's server opens. On a line item it does nothing (EML167): a line item follows its parent's window. %%report and %%dashboard take the same key for the reporting platform's own switches. The browser (--standalone) stack has no phone app and ignores it."
+      },
+      {
+        keyword: "%%field",
+        form: "%%field <Entity>.<attr> <key>: <value>",
+        status: "compiled",
+        consumedBy: [
+          "packages/generator/src/parsers/mermaid.parser.ts (the `enum:`, `help:`, `display:`, `readonly:`, `mandatory:`, `rollup:` and `calculated:` keys, and every field property through language/field-properties.ts; `ui:` and `format:` are reserved)",
+          "language/checker.ts (EML140-EML145, EML156-EML159, EML180-EML197, EML600-EML607)"
+        ],
+        purpose: "Extended field metadata: enum reference, help text, Compiere field logic (display:, readonly:, mandatory: - see applicationDictionary.fieldLogic), computed fields (rollup:, calculated: - see applicationDictionary.computedFields) and the field properties (default:, min:, max:, length:, updatable:, obscure:, encrypted:, lines:, width:, grid:, sort:, heading:, labelless:, active: - see applicationDictionary.fieldProperties), all compiled. One key per line; the value runs to the end of the line. ui: and format: are reserved. unique: is not a field property: it is rewritten as the %%index it means (EML606).",
+        examples: [
+          "%%field Order.status enum: OrderStatus",
+          "%%field Contact.account_id help: The company this person works for. Leave empty for a personal contact.",
+          "%%field Opportunity.loss_reason display: @stage@=closed_lost",
+          "%%field Opportunity.amount readonly: @stage@=closed_won | @stage@=closed_lost",
+          "%%field Contract.renewal_notice_days mandatory: @auto_renew@=Y",
+          "%%field Order.subtotal rollup: sum(OrderLine.line_amount)",
+          "%%field OrderLine.line_amount calculated: round(@quantity@ * @unit_price@, 2)",
+          "%%field Product.price min: 0",
+          "%%field Product.price max: 100000",
+          "%%field Admission.admitted_on default: @#Date@",
+          "%%field Patient.national_id obscure: A04",
+          "%%field Admission.notes lines: 4",
+          "%%field Admission.admitted_on sort: -1",
+          "%%field Patient.internal_ref grid: hidden"
+        ]
+      },
+      {
+        keyword: "%%enum",
+        form: "%%enum <Name>: <value1>[=<Label>], <value2>[=<Label>], ...",
+        status: "compiled",
+        consumedBy: ["packages/generator/src/parsers/mermaid.parser.ts"],
+        purpose: "Declare a named enumeration reusable by fields and by state workflows. A value may carry the words a person sees after `=`: the stored value is what every rule, workflow and report compares, and the label is what the dropdown, the list and the sys_ref_list row show (compiled to sys_ref_list.name; without one the value is title-cased). Two values shown alike is EML640. language/dictionary-directives.ts (parseEnumValues) is the one reading.",
+        examples: [
+          "%%enum OrderStatus: draft, submitted, approved, shipped, cancelled",
+          "%%enum DuplicateReview: CLEAR=Clear, POSSIBLE_DUPLICATE=Possible duplicate, MERGED=Merged into another record"
+        ]
+      },
+      {
+        keyword: "%%category",
+        form: "%%category name: <Name>; code: <id>; description: <text>; icon: <LucideIcon>; color: <#hex>; seq: <n>; default: true; entities: <A>, <B>",
+        dashboardScope: "A category block appears on the dashboard only when the reader may read at least one entity in it: the entity list is filtered by `%%rbac ... .read` and line items are excluded, because a child is reached through its parent. The Application Dictionary block beside the categories is the admin windows the reader is granted through sys_access, so it differs by role too.",
+        iconNaming: "A lucide icon name (https://lucide.dev/icons). PascalCase, kebab-case and snake_case all resolve to the same icon - LayoutGrid, layout-grid and layout_grid are one. A name lucide does not have is EML179 (auto-fixed to the nearest it has) because the application would draw a placeholder: `icon: flask` is the common trap, because lucide has `flask-conical` and no `flask`. The names are in common/language/icons.ts. Compiled to sys_category.icon and drawn beside the category heading on the dashboard.",
+        status: "compiled",
+        consumedBy: ["packages/generator/src/parsers/category.parser.ts"],
+        purpose: 'Group business entities into a named Application Dictionary category. The dashboard renders one block per category, ordered by name; the admin dictionary maintains them. Only `name` is required; the rest are `;`-separated and may appear in any order. `code` is a stable short identifier, slugified from `name` when omitted — it is the dictionary row\'s key, so setting it explicitly keeps that key stable across a rename. A directive may span several lines by ending each continued line with `\\`. A model that declares none gets a single "General" default holding every entity.',
+        examples: [
+          "%%category name: Compound Registry; description: Structures and aliases; icon: FlaskConical; color: #6366f1; entities: Compound, CompoundAlias",
+          "%%category name: People and Teams; default: true; entities: User, Team"
+        ]
+      },
+      {
+        keyword: "%%section",
+        form: "%%section entity: <Entity>; name: <Label>; help: <text>; rows: <column>, <column> | <column> | ...; collapsed: true",
+        status: "compiled",
+        consumedBy: [
+          "packages/generator/src/parsers/section.parser.ts -> entity.formSections",
+          "packages/generator/src/generators/dictionary.generator.ts -> sys_field_group, sys_field.sys_field_group_id / is_same_line / column_span",
+          "templates/common/seeds/sys-dictionary.ts.hbs (NestJS) and generators/wasm/model-bundle.ts (browser)"
+        ],
+        purpose: "Lay an entity's form out as headed sections of two-column rows. Each directive is one section of one entity: `name` is its heading, `help` the sentence under the heading, and `rows` its fields, rows separated by `|` and the one or two columns of a row by `,`. A row of two puts the columns side by side; a row of one spans the full width, which is where a text or memo column, or a reference worth its whole line, belongs. Sections render in declaration order and fields in row order. Repeating a section's `entity` and `name` continues it, so a long section can be written over several lines; `help` is read from the first. `collapsed: true` closes the section until it is opened. Every column of the entity but its primary key is placed in exactly one section - see applicationDictionary.formLayout. `entity`, `name` and `rows` are required. `help` may contain semicolons; no other value may.",
+        examples: [
+          "%%section entity: Order; name: Order; help: Who placed the order, when, and where it stands.; rows: order_number, order_date | customer_id, status",
+          "%%section entity: Order; name: Delivery; help: Where the goods go and how they travel there.; rows: shipping_address | carrier, tracking_number",
+          "%%section entity: Order; name: Notes; help: Anything the next person handling this order should know.; rows: notes; collapsed: true"
+        ]
+      },
+      {
+        keyword: "%%tab",
+        form: "%%tab <Entity> order: <column> [ASC|DESC]   |   %%tab <Entity> where: <column>=<operator>:<value>[, ...]   |   %%tab <Entity> readOnly: true|false   |   %%tab <Entity> insert: true|false",
+        status: "compiled",
+        consumedBy: [
+          "language/dictionary-directives.ts (the one reading)",
+          "packages/generator/src/parsers/mermaid.parser.ts -> entity.tab",
+          "templates/common/seeds/sys-dictionary.ts.hbs -> sys_tab.order_by_clause, where_clause, is_read_only, is_insert_record",
+          "bus.service.ts.hbs (applyWindowListDefaults filters and orders every list; assertTabAllows refuses writes, 403)",
+          "language/checker.ts (EML620-EML625)"
+        ],
+        purpose: "The entity's tab: which of its rows a list shows, in what order, and whether it may be written through. order: and where: use the grammar an administrator types in the Tab window (window-list-defaults.ts) - never SQL - and the runtime drops any term it cannot resolve. readOnly: true refuses every create, update and delete through the API with 403; insert: false refuses a create. Workflows and seeds write directly and are not judged. One key per line; the later wins.",
+        examples: [
+          "%%tab ADMISSION order: admitted_at DESC",
+          "%%tab ADMISSION where: status=notEquals:CANCELLED",
+          "%%tab AUDIT_EVENT readOnly: true",
+          "%%tab PAYMENT insert: false"
+        ],
+        notes: {
+          operators: "equals, notEquals, contains, startsWith, endsWith, gt, gte, lt, lte, isNull, isNotNull (EML622).",
+          oneOrderTerm: "A list is ordered by one column: a second term is dropped (EML623).",
+          lockedParents: "A locked tab on an entity other entities reference is EML625: their records could never get a new parent through the application.",
+          generatedSuites: "The generated test harness leaves a locked entity out of the entities it writes and gives it a suite asserting the 403 instead."
+        }
+      },
+      {
+        keyword: "%%role",
+        form: "%%role <role> help: <sentence>   |   %%role <role> master: true|false",
+        status: "compiled",
+        consumedBy: [
+          "language/dictionary-directives.ts (the one reading)",
+          "packages/generator/src/rbac/roles.ts (deriveAccess, through CompiledRbac.roleSettings) -> every stack, the manual, the skills and the reporting pack",
+          "templates/common/seeds/users-and-roles.ts.hbs -> sys_role.description, user_level, is_master_role",
+          "language/checker.ts (EML641-EML643)"
+        ],
+        purpose: "Describe a role %%rbac created. help: is the sentence the Roles window, the sign-in card and the manual show in place of 'Declared by %%rbac as …'. master: true seeds it as a master role, which bypasses every %%rbac restriction as the administrator does (EML643, info). %%role creates nothing: a role no %%rbac line names is EML641.",
+        examples: [
+          "%%role billing_clerk help: Raises invoices and records payments at the front desk.",
+          "%%role chief_medical_officer master: true"
+        ]
+      },
+      {
+        keyword: "%%config",
+        form: "%%config <SETTING>: <value>",
+        status: "compiled",
+        consumedBy: [
+          "language/dictionary-directives.ts (CONFIG_KEYS, the allowlist)",
+          "packages/generator/src/pipeline/parse-model.ts -> ParsedModel.config",
+          "templates/common/seeds/system-config.ts.hbs -> sys_system.config_value",
+          "backend common/chat-bridge.ts (CHAT_ENABLED, CHAT_ONLY_MODE), modules/audit/audit.service.ts (AUDIT_READS)",
+          "language/checker.ts (EML660-EML662)"
+        ],
+        purpose: "The application's own settings, over the seeded defaults: CHAT_ENABLED, CHAT_ONLY_MODE and AUDIT_READS (true/false) - the sys_system settings the running application reads while it runs, so an administrator changes them on Admin -> System Config without a restart. Settings read from the process environment at start (the rate limit, the log level) are not offered: a row for them would change nothing. Written to sys_system on a fresh database only, so an administrator's later change survives a re-seed. A secret - any setting whose name says key, token, password, secret, credential or private - is refused (EML661, auto-fixed by deleting the line), because a model is committed, shared and published.",
+        examples: ["%%config CHAT_ENABLED: false", "%%config AUDIT_READS: true"]
+      },
+      {
+        keyword: "%%index",
+        form: "%%index <Entity>(<attr>[, <attr>...]) [unique]",
+        status: "compiled",
+        consumedBy: [
+          "packages/generator/src/parsers/mermaid.parser.ts -> entity.indexes -> templates/common/migrations/bus-tables.migration.ts.hbs"
+        ],
+        purpose: "Declare a database index over one or more attributes.",
+        examples: ["%%index Contact(email) unique", "%%index Order(company_id, status)"]
+      },
+      {
+        keyword: "%%rule",
+        form: "%%rule <name> on <Entity> event: <lifecycle> priority: <n>",
+        status: "compiled",
+        consumedBy: [
+          "packages/generator/src/rules/index.ts (compileRules -> sys_rule_definitions: entity, operation from event:, priority)",
+          "language/checker.ts (rule/workflow cross-reference)"
+        ],
+        purpose: "The header of a rules section: the rule's name, its entity, and the write it runs on (event: beforeCreate/afterCreate -> CREATE, beforeUpdate/afterUpdate -> UPDATE, beforeDelete/afterDelete -> DELETE, anything else -> ALL). Compiled into one sys_rule_definitions row. What the rule decides comes from the section's %%action lines (a decision table) or its %%jdm-graph line (a whole GoRules graph); the labels of a drawn flowchart are text and decide nothing. priority is stored and shown; the runtime evaluates every matching rule and orders none by it.",
+        examples: ["%%rule pricing on Order event: beforeCreate priority: 10"]
+      },
+      {
+        keyword: "%%guard",
+        form: "%%guard <field> <operator> <jsonValue>",
+        status: "compiled",
+        consumedBy: ["packages/web/src/lib/automation/model.ts"],
+        purpose: `Automation condition — a check that must pass for an automation's steps to run (SHIPPED, parsed by automation/model.ts, and the form all stored automations use). This keyword once also meant an RBAC role restriction; that sense is now %%rbac. A reader encountering the old RBAC shape here skips it rather than reading it as a condition on a field called "role:admin".`,
+        examples: ['%%guard status eq "open"', "%%guard order.total gt 1000"]
+      },
+      {
+        keyword: "%%loop",
+        form: "%%loop <loopId> while: <field> <operator> <value> max: <n>",
+        status: "compiled",
+        consumedBy: [
+          "packages/generator/src/workflows/steps.ts",
+          "packages/web/src/lib/automation/model.ts"
+        ],
+        purpose: "Declare a repeat-while-a-rule-holds loop inside an automation (SHIPPED, parsed by automation/model.ts and the generator's saga compiler). Steps join it with `%%step <nodeId> in: <loopId>` and repeat in order for as long as the check passes, ending the first time it fails. The check is re-read before every pass, so a step inside the loop is what ends it. Bounded by the `max:` the author must declare; loops do not nest. See automations.loops.",
+        examples: ['%%loop L1 while: status eq "pending" max: 20', "%%step s2 in: L1"]
+      },
+      {
+        keyword: "%%rbac",
+        form: "%%rbac <roleExpr> on <Entity>.<target>   where <target> is a CRUD operation (create|read|update|delete|*), a move of the entity's state machine (its event, or from->to for an edge with no label), or reopen.",
+        status: "compiled",
+        consumedBy: [
+          "packages/generator/src/rbac/index.ts (compiles both forms)",
+          "packages/generator/src/rbac/roles.ts (derives the roles, one seeded account each, and per-entity visibility)",
+          "seeded into sys_access_grant (kind op | move | reopen), read through the sys_user_capability view",
+          "enforced by the generated EntityAccessGuard and CapabilityService on /bus CRUD (backend, 403)",
+          "enforced by the generated useUserAccess hook (frontend: hides New button, disables Edit button, hides Delete button per entity per operation)",
+          "managed at runtime through the 3-tier Access Control admin UI: Access Controls (named groups) -> Entities -> Roles, with changes synced to sys_access_grant",
+          "app-and-report-with-ai-tanstack: common/build/reporting-pack.ts -> one reporting role per declared role, scoped to the tables that role may read"
+        ],
+        purpose: "Restrict a CRUD operation to named roles. It restricts rather than grants: a target no directive mentions is open to any authenticated caller, so a model declaring no %%rbac generates what it always did. A target with one or more directives requires the union of the roles they name. A master role bypasses. That bypass is over access — who may do a thing — and not over the shape of the model: a state machine's topology is enforced for the master role too, because an edge the diagram never drew is a move that does not exist rather than a permission anyone is missing (see workflowConstructs.stateForm.enforcement). Role names are matched case-insensitively, because seeded roles are title-cased (Manager) and directives are written lower-case (role:manager) - an exact match would make such a rule unsatisfiable, locking out exactly the people it was written to admit. Spelled %%guard until that keyword was needed unambiguously for automation conditions.",
+        examples: [
+          "%%rbac role:admin on Order.delete",
+          "%%rbac role:sales|manager on Deal.update",
+          "%%rbac role:admin on Customer.*",
+          "%%rbac role:sales_rep|sales_manager|support_agent on Account.read"
+        ],
+        notes: {
+          operations: "create | read | update | delete, plus * for all four. Aliases are accepted (insert/add, view/select/list, edit/write/modify, remove/destroy).",
+          transitions: "A move is grantable: `%%rbac role:sales_manager on Opportunity.close_won` shows the Close won button only to sales managers (and the administrator). The target is the edge's event in one token (`close won`, `Close-Won` and `close_won` are one event), `from->to` for an edge with no label, or `reopen` for the move from a Final state back to Draft. A move no line names is open to anyone who may update the entity (EML511, info). Several lines naming one move merge, as `|` inside one line does. A user's access is the union of their roles: a role only adds access, there is no deny.",
+          notSysAccess: "A restriction on any operation other than read deliberately does not write sys_access. That is a grant table feeding sys_refresh_dictionary_scope(), where the first row added narrows a window to one role; a restriction on deleting must not become a restriction on looking. read is the one exception, and it is the exception on purpose - see functionalRoles.",
+          functionalRoles: "read is the operation that decides which functional role an entity belongs to, and the only one that changes what a role sees. An entity a role may not read is absent from that role's navigation entirely - no menu entry, no dashboard card, no lookup - because a menu full of entries that answer 403 is a worse application than a shorter one. A model is expected to name every entity on at least one `%%rbac ... .read` directive, so that every entity belongs to somebody. Declaring none leaves every entity visible to every signed-in caller, which is what every model did before this rule existed.",
+          seededAccounts: "Every role a directive names is created, and one account is seeded holding it, beside the administrator who bypasses everything and a role-less User. An application whose only account is the administrator cannot demonstrate its own access control, because the administrator is exempt from all of it. Both stacks derive the same list from rbac/roles.ts, and both sign-in screens print it with the number of entities each role can see.",
+          reportingRoles: "Deployed beside the Enterprise Reporting platform (app-and-report-with-ai-tanstack, ./start.sh), the same directive also shapes that platform's roles: one reporting role per declared role, permitted to read exactly the bus_ tables the role's `read` rules admit. It is a mirror, not a shared system. The two products have separate databases, separate user tables and separate sign-in screens, and a role name means different things on each side: in the application it decides what a user may do to a record, in the reporting platform which tables their queries may read. The accounts differ deliberately - sales.manager@<app>.example.com against sales.manager@<app>.reports.example.com - so neither is mistaken for the other, and the front door at / lists both pairs. Only `read` rules narrow a reporting role; create, update and delete restrictions mean nothing to a reader who cannot write through that product at all."
+        }
+      },
+      {
+        keyword: "%%trigger",
+        form: "%%trigger <source> -> <handler> on <Entity>",
+        status: "compiled",
+        consumedBy: [
+          "packages/generator/src/triggers/index.ts (compileTriggers)",
+          "backend modules/triggers (TriggersService: the scheduler; TriggersController: POST /api/hooks/:name)",
+          "language/cron.ts (the one reading of a schedule; copied into the backend as src/common/cron.ts)",
+          "language/checker.ts (EML230-EML233, EML680-EML682)"
+        ],
+        purpose: "A source outside the record's own writes that runs a handler. cron:<5 fields> runs on that schedule (local time, each firing run once however many backends run, recorded in sys_trigger_runs). webhook:<name> runs when POST /api/hooks/<name> arrives signed with X-Hook-Signature: sha256=<HMAC-SHA256 of the raw body> under WEBHOOK_SECRET_<NAME> or WEBHOOK_SECRET; with no secret the webhook accepts nothing. The handler is generated once in backend/src/modules/triggers/handlers/<Entity>.ts as a stub that starts the workflow named like the handler, so naming a %%workflow runs it with no code written. message:<topic> is validated only: nothing subscribes to a broker (EML682).",
+        examples: [
+          "%%trigger cron:0 0 * * * -> expireQuotes on Quote",
+          "%%trigger webhook:payment -> markPaid on Order"
+        ]
+      },
+      {
+        keyword: "%%jdm-graph",
+        form: "%%jdm-graph <json>",
+        status: "compiled",
+        consumedBy: [
+          "packages/generator/src/rules/index.ts (parseJdmGraphDirective, validateJdmGraph, normalizeGraphActions)",
+          "packages/editors (the graph editor writes it; model-sync writes an edited rule back)"
+        ],
+        purpose: "A whole GoRules decision graph on one line, inside a %%rule section, under a placeholder Start --> End flowchart: input, decision-table, expression, function and switch nodes, and the edges between them. It is what the rule decides. A function node runs only its source; one naming import, require, fetch, eval, process or globalThis is refused. The rule's final output row acts through action: prevent (or validation-error) refuses the write, trigger-workflow with workflowName starts a process, transform with transformData changes values. A workflowName in the graph counts as naming a trigger: rule saga (EML286).",
+        examples: [
+          '%%jdm-graph {"nodes":[{"id":"in","type":"inputNode","name":"Request"},{"id":"out","type":"outputNode","name":"Response"}],"edges":[{"id":"e1","sourceId":"in","targetId":"out"}]}'
+        ]
+      },
+      {
+        keyword: "%%workflow",
+        form: "%%workflow <name> entity: <Entity> kind: <hook|state|saga> [trigger: automatic operation: UPDATE status: <state>]   |   %%workflow name: <name>",
+        status: "compiled",
+        consumedBy: [
+          "packages/generator/src/workflows/index.ts (saga + state forms)",
+          "packages/web/src/lib/automation/model.ts (automation form)"
+        ],
+        purpose: "Name and classify a workflow section. A saga started by an update may carry status: <state> - it then runs when an action button moves a record into that state (stored as the operation ENTER:<STATE>; EML243-EML245). The positional form binds the entity itself. The `name:` form is what the automation builder writes (SHIPPED): it carries only the name and takes its entity binding from the accompanying %%hook line.",
+        examples: [
+          "%%workflow OrderFulfillment entity: Order kind: state",
+          "%%workflow name: Escalate critical deviations"
+        ]
+      },
+      {
+        keyword: "%%report",
+        form: "%%report <name> title: <Title> [entity: <Entity>] [chart: bar|line|pie|area x: <col> y: <col>] [mobile: true] [help: <why it is asked>] sql: <query>",
+        status: "compiled",
+        consumedBy: [
+          "packages/generator/src/reports/index.ts -> sys_report (NestJS) and model.json reports (browser)",
+          "language/cli/src/parser.ts -> model.reports",
+          "language/checker.ts (shape only: EML290-EML296)"
+        ],
+        purpose: "Declare a question the application's users actually ask, as the SQL that answers it. The reporting pack already derives a baseline from structure alone - a register per entity, a breakdown per %%enum-bound column, a lifecycle per state machine, children per oneToMany - and that baseline describes the shape of the data and nothing about the business running on it. Nothing in an ERD says that a dispatcher's first question every morning is which jobs have no engineer assigned. This directive is where that knowledge is written down, so it travels with the model rather than being rebuilt by hand in the reporting tool after every regeneration.",
+        examples: [
+          "%%report unassigned-jobs title: Jobs with no engineer help: The dispatcher's first question every morning. sql: SELECT reference, scheduled_for FROM bus_job WHERE engineer_id IS NULL AND status = 'scheduled' AND deleted_at IS NULL ORDER BY scheduled_for",
+          "%%report pipeline-by-owner title: Pipeline by owner entity: Opportunity chart: bar x: owner y: total help: What each rep is carrying, for the weekly review. sql: SELECT u.first_name AS owner, SUM(o.amount) AS total FROM bus_opportunity o JOIN bus_user u ON u.id = o.owner_id WHERE o.deleted_at IS NULL GROUP BY 1 ORDER BY total DESC"
+        ],
+        notes: {
+          sqlIsLast: "`sql:` takes the rest of the line, because a query contains spaces and colons and would otherwise be shredded by the key scan. Every other key is read from the head, ahead of it.",
+          readOnly: "A report may only read, and this is refused three times: by the checker at authoring time (EML293), by the compiler before the query can reach a seed file or model.json, and by each runtime before it executes - because sys_report is an ordinary table and model.json an ordinary file, so neither reader trusts what it is handed. A single trailing semicolon is allowed; a second statement behind it is not. Anything that writes belongs in a rule or a hook.",
+          foreignKeysAreUuid: "A foreign key and a primary key are both UUID, in both stacks, so a join is written plainly: ON c.account_id = p.id. Do not cast. `::text` was needed while the browser stack typed a foreign key as VARCHAR; it does not any more, and PostgreSQL has no implicit cast back, so a cast that is no longer needed is now the thing that breaks the query.",
+          mobile: "`mobile: true` puts the report, and the chart drawn from it, in the phone app: the starting position of the switch 'Mobile app' in the reporting platform's Reports and Charts lists (is_mobile), which its owner or an administrator changes there and which survives a reload of the pack. Off without it. It gives nobody a table: the report still runs as the person asking. EML166 refuses any value but true or false.",
+          chartNeedsAxes: "`chart:` without both `x:` and `y:` is an error (EML294) rather than a silent fall back to a table: a chart that cannot say what it plots renders empty, which reads as no data rather than as a missing declaration.",
+          namesAreKeys: "The name is the pack key, so a duplicate silently replaces the earlier report. Declared twice is an error (EML292). The title is what the platform upserts a query, report and chart by, so two reports with one title collapse into one row and the pack is refused: that is an error too (EML292).",
+          againstWhichSchema: "The query runs against the *generated application's* database, so it names `bus_` tables. It is not checked against a live schema at author time - the checker has no database - but `check-reporting-pack.ts in the orchestrator` executes every query in the pack against a real generated schema in CI.",
+          whereItIsCompiled: "Compiled twice, by two readers, and neither replaces the other. Here, packages/generator/src/reports/index.ts puts each report into the generated application itself: a sys_report row served at /sys/reports and shown under Admin > Analysis in the NestJS stack, and a model.json entry served at /api/reports and shown under Reports in the browser application. Separately, businessappwithai/app-and-report-with-ai-tanstack compiles the same directive with common/build/reporting-pack.ts into a saved query, a report definition and, where chart: is set, a chart, seeded into the Enterprise Reporting platform ahead of the derived baseline. The real platform runs beside a deployed application, under the orchestrator's docker-compose or as the report service of the deployable archive's own compose file, and the browser application previews the same pack; see generatorContract.reportingApplication."
+        }
+      },
+      {
+        keyword: "%%dashboard",
+        form: "%%dashboard <name> title: <Title> role: <role> reports: <report-name>, <report-name>, ... [mobile: true] [help: <who opens it and what they decide>]",
+        status: "compiled",
+        consumedBy: [
+          "packages/generator/src/reports/index.ts -> compileDashboards -> reporting pack dashboards",
+          "language/cli/src/parser.ts -> model.dashboards",
+          "language/checker.ts (shape: EML297; per-role minimums: EML298, EML299)"
+        ],
+        purpose: "Group a role's own %%report directives into a named dashboard. The reporting pack derives one overview dashboard from structure; that cannot say which questions belong together for the person who asks them. A dashboard belongs to the declared %%rbac role named by role:, shows the %%report directives named by reports: in that order (a charted report as a chart tile, an uncharted one as a table tile), and is served by the reporting platform and its browser preview beside the overview.",
+        examples: [
+          "%%dashboard sales-manager-pipeline-review title: Pipeline review role: sales_manager reports: sales-manager-pipeline-by-stage, sales-manager-pipeline-by-owner, sales-manager-slipped-deals help: The Monday forecast meeting."
+        ],
+        notes: {
+          roleIsRequired: "role: must name a role some %%rbac line declares; a dashboard with no role, or an unknown one, is an error (EML297). A dashboard that no role owns is nobody's.",
+          mobile: "`mobile: true` puts the dashboard in the phone app (the switch 'Mobile app' in the platform's Dashboards list). A tile whose report is not in the phone app is left out of it there, so mark the reports it lists as well: EML168 warns, naming those that are not.",
+          reportsMustExist: "Every name in reports: must be a %%report in the model (EML297). A dashboard may list a report another role also runs, but it should list reports its own role can run: every table the report names must be on that role's read list, or the tile answers 403.",
+          namesAreKeys: "The name is the pack key; declared twice is an error (EML297). The title is what the platform upserts by, so two dashboards with one title would collapse into one row and the pack is refused: that is an error too (EML297).",
+          coverageMinimums: "Reporting is mandatory and covers the whole domain. Every declared %%rbac role needs at least 50 charted %%report directives it can run - one charted report is a report and a chart - and at least 10 dashboards of its own, each listing at least 3 reports so that ten one-report dashboards cannot stand in for ten. The checker warns below either minimum (EML298 for reports, EML299 for dashboards) and audit-model.mjs fails while a warning stands. A role is counted over the %%report directives whose every bus_ table it may read: %%rbac read (or *) lines decide, an entity with no read line is open to every role, and a role called administrator reads everything and, inheriting every other role's reports and dashboards, owes no minimum of its own.",
+          whereItIsCompiled: "Compiled once, by buildReportingPack, into one reporting dashboard per %%dashboard beside the derived overview. Both the real platform (seeded from the pack) and the browser application's preview (model.json) read that pack."
+        }
+      }
+    ],
+    statusVocabulary: {
+      compiled: "A shipped compiler reads this directive and it changes the generated application. `consumedBy` names the file that reads it.",
+      validated: "No compiler reads it, but `language/checker.ts` enforces its syntax and cross-references, so a malformed one fails validation rather than being silently ignored.",
+      reserved: "Documented and renderer-safe, with no reader. Writing one is legal and inert; the keyword is held so a later meaning cannot collide with a plain comment."
+    }
+  },
+  grammar: {
+    notation: "EBNF-like; see language/grammar/appwithai.ebnf for the full grammar.",
+    topLevel: "document ::= ( comment | directive | erdSection | ruleSection | workflowSection | blankLine )*",
+    erdSection: "erdSection ::= 'erDiagram' NEWLINE ( entityBlock | relationship | comment )*",
+    entityBlock: "entityBlock ::= IDENT '{' NEWLINE attribute* '}' NEWLINE",
+    attribute: "attribute ::= TYPE ['(' NUMBER ')'] IDENT modifier* [ STRING ] NEWLINE",
+    relationship: "relationship ::= IDENT cardinality IDENT [ ':' STRING ] NEWLINE",
+    ruleSection: "ruleSection ::= ('flowchart'|'graph') direction NEWLINE ( node | edge | actionDirective | comment )*",
+    workflowSection: "workflowSection ::= (('flowchart'|'graph') direction | 'stateDiagram-v2') NEWLINE ( node | edge | transition | hookDirective | stepDirective | comment )*",
+    stepDirective: "stepDirective ::= '%%step' WS IDENT WS stepType ( WS IDENT ':' WS value )* NEWLINE",
+    actionDirective: "actionDirective ::= '%%action' WS IDENT WS actionType WS 'when:' WS expr ( WS IDENT ':' WS value )* NEWLINE"
+  },
+  generatorContract: {
+    description: "How each section feeds the generator pipeline.",
+    targets: {
+      description: "The `eml` CLI's --stack values. They differ in what they write, never in what they understand: all three consume the same parsed model, so a directive that changes meaning changes it for all of them. A target that does not compile a construct still validates it, because the model is one document and the other target does compile it.",
+      list: [
+        {
+          id: "node-rest",
+          default: true,
+          emits: "A dependency-free node:http application over a JSON-file datastore. Runnable with no install.",
+          generator: "common/language/cli/src/generate/app.ts",
+          standalone: true,
+          compiles: ["core", "rules (as GoRules JDM under rules/)"],
+          doesNotCompile: ["workflows", "access", "help"]
+        },
+        {
+          id: "tanstack-nestjs",
+          emits: "The whole application: a NestJS + Fastify + Kysely backend and a TanStack Start front end, with migrations, seeds, the Application Dictionary and manual.html. Around 356 files. Run locally with its own start.sh (migrate and seed, backend on :4001, front end on :4000, print the database it uses) and stop.sh; a variable set in the shell wins over backend/.env.",
+          generator: "common/language/cli/src/generate/tanstack.ts, which drives packages/generator/src/generators/orchestrator.ts",
+          standalone: true,
+          compiles: ["core", "rules", "workflows", "access", "help"],
+          doesNotCompile: []
+        },
+        {
+          id: "enterprise-reporting",
+          emits: "TanStack Start server functions, list and detail routes, a Kysely PostgreSQL migration and a Database-interface snippet, shaped to drop into the Enterprise Reporting platform (reporting/ in the AppWithAI repository).",
+          generator: "common/language/cli/src/generate/enterprise-reporting.ts",
+          standalone: false,
+          standaloneNote: "It generates less on purpose. That repository already holds auth, two-layer RBAC, the encrypted data-source connection manager, the NL-query pipeline, the Trigger.dev job runner and the UI shell; a generated copy of any of them would be a fork of a moving part. The target emits only what a new entity needs, and its README names the integration steps.",
+          compiles: [
+            "core",
+            "rules (as GoRules JDM under rules/, not wired up)",
+            "help (as field labels)"
+          ],
+          doesNotCompile: ["workflows", "access"],
+          accessNote: "Every generated handler calls requireAuth(), which establishes who is calling. It does not call requirePermission(), because %%rbac is not compiled here - deciding what a role may do is an explicit integration step, and a generated guess at it would be an access-control decision nobody made.",
+          conventions: {
+            inputValidator: "createServerFn(...).inputValidator(), never .validator(). The TanStack Start v1 Vite plugin preserves unknown method names verbatim in the client bundle, so .validator() type-checks, builds, and crashes at runtime.",
+            dataWrapper: "A client call passes { data: input } whenever the server function declares an input validator.",
+            pagination: "Every list applies LIMIT/OFFSET at the database. Server-side pagination is mandatory in that codebase.",
+            dialect: "PostgreSQL DDL with double-quoted identifiers: TIMESTAMPTZ, BOOLEAN, JSONB, NUMERIC(10,2), gen_random_uuid(). The config database is Postgres only, whatever the older files under that repository's docs/ still say about MariaDB or SQLite. Postgres has no ON UPDATE CURRENT_TIMESTAMP, so updated_at is set by the update handler rather than by the column.",
+            foreignKeys: "An attribute marked FK is emitted as UUID, matching the primary keys this target generates. Left as VARCHAR it accepts the value and then refuses the foreign-key constraint.",
+            routePaths: "_authed is a pathless layout route: createFileRoute is keyed by the file path (/_authed/orders/$id) while a Link addresses the URL (/orders/$id). Putting _authed in the link is the mistake to not make."
+          },
+          imports: {
+            db: "getDb from @/lib/db/config",
+            auth: "requireAuth from @/lib/auth/middleware",
+            permissions: "requirePermission from @/lib/permissions/permissions (yours to add)"
+          }
+        }
+      ]
+    },
+    reportingApplication: {
+      description: "One model generates two applications. The second is the Enterprise Reporting platform (reporting/ in businessappwithai/app-with-ai, the repository the generator lives in): its own server, database, users and sign-in, loaded with a reporting pack derived from the model. Nothing in the pack is written by hand. packages/generator/src/reporting/pack.ts (buildReportingPack) in app-with-ai-tanstack is the single derivation, and every surface that serves reports reads its output, so the surfaces cannot disagree about what reports a model has.",
+      derivation: "packages/generator/src/reporting/pack.ts -> buildReportingPack(parsedModel, { projectName, databaseName, ... }). Pure: no filesystem, no clock, no database.",
+      pack: {
+        dataSource: "The generated application's database, registered as a PostgreSQL data source.",
+        queries: "Saved SQL over the application's bus_ tables, each carrying the tables it reads.",
+        reports: "Report definitions over those queries.",
+        charts: "Chart definitions (bar, line, pie, area) over those queries.",
+        dashboards: "The overview dashboard - up to four authored charts first, then one tile for each of the six most central entities - plus one dashboard per %%dashboard, each carrying the role it is for.",
+        access: "One reporting role per declared %%rbac role, plus the administrator, each with the bus_ tables it may read.",
+        dictionary: "Per entity: label, description (the entity help), display columns, and per column the label, description (the field help), enum values (the %%enum, or the state machine's lifecycle values on the state field), section and order. Seeded into the platform's entity metadata without overwriting an administrator's edits."
+      },
+      derivedFrom: [
+        {
+          declares: "an entity",
+          yields: "a register: its display column, up to two enum columns and two numeric columns, newest first"
+        },
+        {
+          declares: "an %%enum-bound column",
+          yields: "a breakdown chart and report, pie at six values or fewer, bar above; at most two per entity, status/state first"
+        },
+        {
+          declares: "created_at",
+          yields: "volume per month over two years, as a line"
+        },
+        {
+          declares: "a kind: state workflow over a status or state column",
+          yields: "a lifecycle over the declared states, in the diagram's order, zeroes included"
+        },
+        {
+          declares: "integer and decimal columns",
+          yields: "measures: totals and averages, grouped by the entity's primary enum column"
+        },
+        {
+          declares: "a oneToMany relationship",
+          yields: "children per parent, ranked"
+        },
+        {
+          declares: "%%report",
+          yields: "the author's own query, report and (with chart:) chart, listed first and placed at the top of the dashboard; a derived item with the same name is dropped in its favour"
+        },
+        {
+          declares: "%%dashboard",
+          yields: "a dashboard of the named role's own reports, one tile per report in the order listed, beside the overview"
+        },
+        {
+          declares: "%%rbac ... .read",
+          yields: "the tables each reporting role may read"
+        },
+        {
+          declares: "%%entity help: / %%field help:",
+          yields: "the names and descriptions of every report, chart and query"
+        }
+      ],
+      surfaces: [
+        {
+          id: "orchestrator",
+          where: "businessappwithai/app-and-report-with-ai-tanstack: ./start.sh, common/build/reporting-pack.ts",
+          runs: "the real platform built from its own source, beside the deployed application, behind nginx at /report (the application at /app, both sets of accounts at /)"
+        },
+        {
+          id: "deployable-archive",
+          where: "the NestJS stack's reporting/ directory and the report and report-seeder services of its docker-compose.yml",
+          runs: "the real platform, built from its source copied into reporting/platform/ at generation (fetched from the repository's reporting/ at REPORT_REF when there is no copy) and seeded once from reporting/reporting-pack.json, on port 3100"
+        },
+        {
+          id: "browser-application",
+          where: "--standalone: model.json carries the pack; #/report in the running application",
+          runs: "a preview drawn in the platform's own layout and tokens, labelled as one on every screen; its Administration (users, roles, per-role table grants, data source, activity log) is real, and the screens that need the platform's servers say where the real ones are"
+        }
+      ],
+      signIn: "Two applications, two sign-ins, never merged. The application's account for a role is <role>@<app>.example.com and the reporting account is <role>@<app>.reports.example.com; the administrator is admin@admin.com on both sides, as two different accounts in two different user tables. Neither password works on the other side. A role in the application decides what a user may do to a record; a reporting role decides which tables their queries may read. Only read rules narrow a reporting role.",
+      verification: "The checker holds %%report to its shape (EML290-EML296), %%dashboard to its shape (EML297) and every declared role to the reporting minimums (EML298, EML299), and cannot see whether a column exists. common/scripts/check-reporting-pack.ts in app-and-report-with-ai-tanstack runs every derived and authored query against a schema the generator actually emitted."
+    },
+    generatedE2E: {
+      description: "Every generated application carries an end-to-end suite that is derived from the same model and runs on demand from its docker-compose.yml. Nothing in it is written by hand per application: the generator (packages/generator/src/generators/tests/bun-e2e.generator.ts) renders the tests/ project from the parsed model, and the reporting suites read the same reporting-pack.json the seeder loaded.",
+      command: "docker compose run --rm e2e",
+      browserCommand: "docker compose run --rm e2e-ui — the same suite's browser layer: Playwright and Chromium drive the front end, the rules and workflows editor, a record's action buttons and the reporting platform's dashboards.",
+      service: "An 'e2e' service behind the 'test' profile (so 'docker compose up' never starts it), built from tests/Dockerfile. It waits for the backend and the reporting platform to be healthy, the front end to have started and the report-seeder to have exited 0, then attaches over the compose network. Results are written to ./test-results. It is generated only when the tests/ project is.",
+      scripts: {
+        "test:attach": "every suite (the default)",
+        "test:crud": "the per-entity CRUD suites",
+        "test:rules": "the per-entity business-rule suites",
+        "test:workflows": "the workflow suites",
+        "test:status": "action buttons per role (suite 26)",
+        "test:reporting": "the reporting platform against the pack (suite 28)",
+        "test:together": "the application and the platform on one set of data (suite 29)",
+        "test:ui": "the browser layer (the e2e-ui service)"
+      },
+      derivedFrom: [
+        {
+          declares: "an entity",
+          yields: "CRUD, listing, filtering, sorting, pagination, optimistic locking and validation suites for it"
+        },
+        {
+          declares: "%%rule or %%action",
+          yields: "per-entity rule suites: a refusing rule refuses, a transform transforms, a trigger-workflow starts its process"
+        },
+        {
+          declares: "%%workflow or %%step",
+          yields: "workflow-run, multi-step and status-bound workflow suites (a failing ENTER:<state> workflow leaves the typed values saved and the status unmoved)"
+        },
+        {
+          declares: "a state diagram",
+          yields: "every drawn edge walked, every undrawn one refused, an end state locked, and the action buttons each role is offered"
+        },
+        {
+          declares: "%%rbac",
+          yields: "one sign-in per declared role, driven against every restricted operation and every move a role is given"
+        },
+        {
+          declares: "%%report and %%dashboard, and every derived report",
+          yields: "the reporting platform held to the pack: every report, chart and dashboard present by name, every widget, every report and chart run, and each role let in exactly when its tables admit the query"
+        }
+      ],
+      reportingTables: "In the pack, an empty 'tables' list means every table for the administrator only. For any other role it means %%rbac left that role no entity to read, and the platform correctly refuses it every report.",
+      needs: "A reporting pack (the reporting suites skip themselves loudly without one) and the tests/ project (--skip-tests omits both the project and the service)."
+    },
+    pipeline: [
+      "1. ERD section -> MermaidParser -> Entity[] + Relationship[] -> migrations, DTOs, services, controllers, forms, tables. The same pass reads %%index into entity.indexes and %%enum / %%field enum: into bound enums.",
+      "2. %%category directives -> category.parser -> resolveCategories -> Application Dictionary groups on the generated dashboard. A model declaring none gets a single 'General' category holding every entity.",
+      "3. Rules section -> flowchart-parser -> jdm-converter -> GoRules JDM graph -> seeded into sys_rule_definitions and evaluated by the rules engine.",
+      "4. Rules section carrying %%action directives -> compileRules -> a GoRules decision table whose rows carry action/message/ruleId/workflowName outputs, instead of a node graph. This is how a model-declared rule reaches a model-declared saga: the rule's `when` expression decides, and its trigger-workflow action names the workflow.",
+      "5. Workflow section, hook form -> compileHooks -> per-entity handler modules under src/modules/hooks/handlers plus a registry the bus service calls around every CRUD operation.",
+      "6. Workflow section, state form -> compileWorkflows -> BPMN seeded into sys_workflow_definitions; the trigger-workflow rules resolve it by name and the run puts a new record into the state machine's starting state. The same pass writes every edge the diagram draws into sys_workflow_transitions, which EntityAccessGuard reads to find the entity's state field and refuse any status write a person makes (stateForm.systemManaged), and which GET /api/workflows/transitions exposes so a screen can say where a record can go next. Saga UpdateEntity steps write the state through the executor, never through /bus.",
+      "7. Workflow section, saga form -> compileSagaWorkflows -> one bpmn:serviceTask per %%step, ordered by the flowchart edges, seeded into sys_workflow_definitions with source 'model'. A definition declared in the model is owned by the model: the generated Workflow Designer shows it read-only, and regeneration rewrites it. Definitions authored in the app carry source 'designer' and are never touched by regeneration.",
+      "8. The whole document -> language/rag.ts -> retrieval chunks (one per entity, rule, workflow and spec section) -> the pgvector model_context index the assistant searches.",
+      "9. %%rbac directives -> compileRbac -> sys_access_grant rows (kind: op for CRUD operations, kind: move for state transitions, kind: reopen), read per user through the sys_user_capability view (one JOIN query across sys_user, sys_role, sys_role_access_control, sys_access_control_entity, and sys_access_grant) and enforced on both sides: the backend's EntityAccessGuard and CapabilityService refuse with 403, and the frontend's useUserAccess hook hides or disables New, Edit and Delete buttons per entity. The admin UI exposes a 3-tier Access Control model: Access Controls (named groups) -> Entities (which bus_ tables the group covers) -> Roles (which roles are assigned to the group), with every change synced to sys_access_grant rows. Restrictive, not granting: a target no directive names stays open.",
+      "10. ERD section -> nestjs-backend.generator -> one default AnkaReport layout per entity seeded into sys_report_designs. The layout renders every non-audit, non-PK field as a two-column (label | value) report. Administrators can customise layouts at Admin → Report Designs. Records get a Print button on their detail view if a design exists for their table.",
+      "11. %%enum and %%workflow kind: state -> the generated test suite's harness/model.ts, which carries the declared values and edges into the suites as data. This is the one consumer that reads the model rather than the dictionary compiled from it, and the distinction is the point: a suite that asserts a running application against the dictionary the same generator wrote proves only that the application is self-consistent, and passes just as happily when a value or an edge was dropped on the way. Asserting against the model's own word is what makes a dropped %%enum value or a missing state-machine edge fail a test rather than ship. Read by suite 02c (references) and suite 06b (state machines)."
+    ],
+    referenceFiles: {
+      pipeline: "packages/generator/src/pipeline/generate-application.ts",
+      erdParser: "packages/generator/src/parsers/mermaid.parser.ts",
+      categoryParser: "packages/generator/src/parsers/category.parser.ts",
+      flowchartParser: "packages/generator/src/rules/flowchart-parser.ts",
+      jdmConverter: "packages/generator/src/rules/jdm-converter.ts",
+      ruleCompiler: "packages/generator/src/rules/index.ts",
+      hookCompiler: "packages/generator/src/hooks/index.ts",
+      workflowCompiler: "packages/generator/src/workflows/index.ts",
+      stepCompiler: "packages/generator/src/workflows/steps.ts",
+      composer: "language/composer.ts",
+      chunker: "language/rag.ts",
+      checker: "language/checker.ts",
+      orchestrator: "packages/generator/src/generators/orchestrator.ts",
+      rbacCompiler: "packages/generator/src/rbac/index.ts",
+      testHarnessModel: "packages/generator/templates/tanstack-start-nestjs/tests/harness/model.ts.hbs"
+    },
+    authoringSurface: {
+      description: "The web app keeps its own parsers for the editors, which run in the browser and cannot import the generator. They read the same syntax, but they do not decide what is generated - when the two disagree, the generator's copy is the language and the web copy is the bug.",
+      flowchartParser: "packages/web/src/lib/mermaid-flowchart-parser.ts",
+      jdmConverter: "packages/web/src/lib/jdm-converter.ts",
+      hookParser: "packages/web/src/lib/workflow/hook-parser.ts",
+      automationModel: "packages/web/src/lib/automation/model.ts",
+      ruleFlow: "packages/web/src/lib/eml/rule-flow.ts",
+      workflowFlow: "packages/web/src/lib/eml/workflow-flow.ts"
+    }
+  },
+  enhancement: {
+    description: "Changing a model somebody already has. The file they gave is the base, and the result is compared with it by the checker and the fixer (language/preservation.ts), not by eye.",
+    rules: [
+      "The uploaded file MUST be the base: its exact bytes are kept untouched, and every change is made in a copy of them.",
+      "An enhancement MUST only add. Nothing the base has may be deleted, renamed, changed or newly restricted unless the user asked for that change.",
+      "One exception: a line the checker faults in the base may change where the change clears that fault, and it is listed with its text before and after (EML704).",
+      "The result MUST be compared with the base in every check cycle. Every EML701, EML702 and EML703 is put back or answered with the user's own words.",
+      "Every rule of the language is mandatory for the whole file, whether the model is new or changed: a delivered model has zero errors and zero warnings, and an answer to every note.",
+      "Checking and fixing MUST go on until the model is clean, and for at least 20 cycles before giving up on one that is not."
+    ],
+    minimumCyclesBeforeGivingUp: 20,
+    comparison: "Both documents are read as facts: a column with its type and modifiers, one value of an enum, one role on one operation, one clause of one rule, step, report or dashboard, one arrow or transition. Order, indentation, plain comments and %%meta version are not facts, and lists are compared by member, so a new member is an addition. A %% keyword the comparison does not know is compared as a whole line.",
+    severity: "The differences are warnings kept apart from the document's own counts, and they do not change the exit code unless --strict is given: a removal the user asked for is not a fault of the model.",
+    tools: {
+      checker: "check(source, { baseline }) returns preservation; language/checker.ts --baseline <file>",
+      fixer: 'checkAndFix(source, { baseline, restore }) compares after its own repairs and, only when asked, puts back what the base has and the model lost; language/fixer.ts --baseline <file> --restore ["<item>"]',
+      runners: "check-model.mjs and audit-model.mjs take --baseline <original.mmd>; check-model.mjs also takes --restore"
+    }
+  },
+  conformance: {
+    levels: {
+      core: "erDiagram entities, attributes with PK/FK/UK/OPTIONAL/NULL/UNIQUE, and all 8 relationship cardinalities. Plus the directives the same parse pass reads: %%index (real DDL indexes), %%enum and %%field enum: (bound enums), and %%category (dashboard grouping). Fully compiled.",
+      rules: "flowchart decision flows converted to JDM by shape semantics, and %%action directives compiled to a GoRules decision table. Fully compiled.",
+      workflows: "%%hook directives in both forms (all 13 hook types), stateDiagram-v2 state machines, and %%workflow kind: saga with its %%step and %%loop directives. All three forms are compiled and seeded; the automation dialect is the same saga machinery authored through the builder.",
+      help: "%%field <Entity>.<column> help: and %%entity <Name> help: (or description:). Both are compiled: the parser hangs the text on the attribute and the entity, the dictionary generator writes it to sys_column.description and sys_table.description, and the generated application shows it under the field and beside the table. It has a second consumer: packages/generator/src/manual/index.ts renders manual.html from the same parsed model, where this text is the entire 'what it is for' column — a field with no help prints a dash there. Write help on every entity and every column, and write domain knowledge rather than the name again: EML151, EML152 and EML153 report the three ways a model fails to. See applicationDictionary.helpText. Fully compiled.",
+      validated: "%%rule and %%trigger, and the %%entity keys other than help:/description:. No compiler reads these yet, but language/checker.ts enforces their syntax and cross-references, so a malformed one fails validation instead of being silently dropped.",
+      reserved: "The %%field keys ui: and format:. Renderer-safe and documented, with no reader. Writing one is legal and inert.",
+      access: "%%rbac on CRUD operations. Compiled to sys_access_grant (kind: op) and enforced by the generated EntityAccessGuard (backend, 403) and useUserAccess hook (frontend, hides/disables buttons). The admin UI provides a 3-tier Access Control model for runtime management: Access Controls group entities, roles are assigned to groups, and changes sync to sys_access_grant. Read per user through the sys_user_capability view, cached by CapabilityService with TTL. A state transition is not a grantable operation: the state field is system-managed."
+    },
+    validationRules: [
+      "Every entity name must match ^[a-zA-Z][a-zA-Z0-9_]*$ and be unique within the document.",
+      "Every relationship endpoint should reference a declared entity.",
+      "A hook directive's entity should reference a declared entity; its type must be one of the 13 hook types.",
+      "A rules flow must have at least one input (stadium/start) and one output (stadium/end).",
+      "Enum references in %%field must resolve to a declared %%enum.",
+      "A %%step's nodeId must name a node that exists in the flowchart it annotates.",
+      "A %%step's stepType must be one of workflowConstructs.stepNodes.types.",
+      "A %%loop's loopId must be referenced by at least one %%step in: directive, and loops do not nest.",
+      "At most one %%category in a document may declare default: true.",
+      "A trigger-workflow action must name a workflow the document declares, or a workflow that already exists in the target application.",
+      "A %%rbac target must be a CRUD operation (create/read/update/delete/*), a move the entity's state machine draws, or reopen (EML214).",
+      "A state machine draws no state named final or error (EML509), and the state field is never placed in a %%section row (EML178); a rule or saga that only moves a record is retired (EML512)."
+    ],
+    note: "Levels describe what the shipped generator does, not an aspiration. A directive's own `status` field in `directives.reserved` is authoritative for that directive; these levels group them. When a compiler is added for a reserved directive, its status and this list move together."
+  },
+  diagnostics: {
+    description: "The checker (language/checker.ts) validates a document against this definition and writes a machine-readable <file>.mmd.error beside it. The fixer (language/fixer.ts) reads that file, applies the auto-fixable corrections to the source, and re-runs the checker.",
+    severities: {
+      error: "The document is wrong and the generator would produce something incorrect or nothing at all. Exit code 1.",
+      warning: "Legal, but almost certainly not what the author meant - a dropped modifier, a state with no enum. Exit code 1 only under --strict.",
+      info: "An observation worth reading once; never fails a run."
+    },
+    codeRanges: {
+      "EML001-EML099": "Document level: metadata, emptiness, section structure.",
+      "EML100-EML119": "Entities and attributes.",
+      "EML120-EML129": "Relationships.",
+      "EML130-EML199": "Directives attached to the ERD: %%enum, %%field, %%entity, %%index, %%category, %%section — including the line-item pair EML149 and EML150, an entity's icon (EML169, EML179), the form-layout codes EML170-EML177, and the computed-field codes EML180-EML197 (rollup:, calculated:).",
+      "EML200-EML299": "Hooks, guards, triggers, workflows and rules as declared by directives.",
+      "EML300-EML399": "Business-rule flowcharts.",
+      "EML400-EML449": "Workflow sections: hook, state and saga.",
+      "EML500-EML599": "Cross-section consistency.",
+      "EML600-EML699": "The rest of the Application Dictionary and the application's own settings: field properties (EML600-EML607), %%tab (EML620-EML639), enum labels and %%role (EML640-EML659), %%config (EML660-EML679), and the compiled %%trigger (EML680-EML699).",
+      "EML700-EML799": "What an enhancement kept of the model it was made from. Reported only when a base is given, and never counted with the document's own diagnostics."
+    },
+    codes: {
+      EML002: "warning - %%meta kind: other than erd, rules or workflow.",
+      EML003: "warning - %%meta stack: the generator does not know.",
+      EML004: "error - no entity, rule or workflow in the document.",
+      EML005: "error - a %%meta line that does not parse; a warning for a key nothing reads.",
+      EML100: "error - an entity name that is not letters, digits and _.",
+      EML101: "error - one entity declared twice.",
+      EML102: "warning - an entity with no attributes.",
+      EML110: "error - an attribute name that is not letters, digits and _.",
+      EML111: "info - an attribute name that is not snake_case.",
+      EML113: "error - two primary keys on one entity.",
+      EML116: "error - a primary key marked OPTIONAL.",
+      EML120: "error - a relationship whose left entity is not declared.",
+      EML121: "error - a relationship whose right entity is not declared.",
+      EML122: "error - a cardinality operator Mermaid does not have.",
+      EML124: "warning - the same relationship drawn twice.",
+      EML125: "info - a relationship with no FK column on its many side.",
+      EML130: "error - an enum name that is not letters, digits and _.",
+      EML131: "warning - one enum declared twice.",
+      EML132: "error - an enum with no values.",
+      EML133: "warning - a value listed twice in one enum.",
+      EML134: "warning - an enum value with special characters.",
+      EML140: "error - a %%field line that does not parse.",
+      EML141: "error - %%field on an entity the model does not declare.",
+      EML142: "error - %%field on a column the entity does not have.",
+      EML143: "warning - a %%field key nothing reads.",
+      EML145: "warning - a %%field number that is not a number.",
+      EML160: "error - a %%entity line that does not parse.",
+      EML161: "warning - %%entity on an entity the model does not declare.",
+      EML162: "warning - a %%entity key nothing reads.",
+      EML200: "error - a %%hook event that is not a hook type.",
+      EML201: "error - a hook handler name that is not an identifier.",
+      EML202: "warning - %%hook on an entity the model does not declare.",
+      EML203: "warning - %%hook on a column the entity does not have.",
+      EML204: "warning - the same hook declared twice.",
+      EML205: "error - an automation trigger on an unknown event.",
+      EML206: "warning - an automation trigger on an undeclared entity.",
+      EML210: "error - a %%rbac line that does not parse.",
+      EML211: "error - %%rbac with no role, which locks the operation for everyone.",
+      EML212: "warning - a %%rbac role list that is not role:<a>|<b>.",
+      EML213: "error - %%rbac on an entity the model does not declare.",
+      EML220: "warning - a role list on %%guard that does not parse.",
+      EML221: "warning - %%guard on an entity the model does not declare.",
+      EML222: "warning - %%guard with no roles.",
+      EML223: "warning - an access rule written as %%guard; it is %%rbac now.",
+      EML230: "error - a %%trigger source that is not cron:, webhook: or message:.",
+      EML232: "warning - %%trigger on an entity the model does not declare.",
+      EML233: "error - a %%trigger handler that is not an identifier.",
+      EML240: "error - a %%workflow line that does not parse.",
+      EML241: "error - a workflow kind other than hook, state or saga.",
+      EML242: "warning - %%workflow on an entity the model does not declare.",
+      EML250: "error - a %%rule line that does not parse.",
+      EML251: "warning - %%rule on an entity the model does not declare.",
+      EML252: "error - a rule event that is not a hook type.",
+      EML260: "error - a %%step line that does not parse.",
+      EML261: "error - a step type that does not exist.",
+      EML262: "error - a step missing a property its type requires.",
+      EML263: "warning - a step bound to a node the flowchart does not draw.",
+      EML264: "warning - a step reading a value no earlier step publishes.",
+      EML266: "warning - a step on an entity the model does not declare.",
+      EML267: "error - a CreateEntity step with no fields, or with fields that are not JSON.",
+      EML268: "warning - a step property its type does not read.",
+      EML269: "warning - %%step outside a saga or an automation.",
+      EML270: "error - two steps bound to one node.",
+      EML271: "error - a decision table with no rows, or that is not JSON.",
+      EML272: "error - a decision table row that leaves an output empty.",
+      EML273: "warning - a Decision step naming a rule the model does not declare.",
+      EML274: "error - a step with properties and no type:.",
+      EML280: "error - a %%action line that does not parse.",
+      EML281: "error - an action type that does not exist.",
+      EML282: "warning - an action with no when:, so it fires on every write.",
+      EML283: "error - an action missing a property its type requires.",
+      EML284: "warning - an action starting a workflow the model does not declare.",
+      EML285: "warning - an action property its type does not read.",
+      EML300: "error - a drawn rule with no start node.",
+      EML301: "warning - a drawn rule with several start nodes.",
+      EML302: "error - a drawn rule with no end node.",
+      EML303: "warning - a decision node with fewer than two ways out.",
+      EML304: "warning - an unlabelled way out of a decision node.",
+      EML305: "warning - a rule node the start never reaches.",
+      EML306: "warning - a drawn rule with no nodes.",
+      EML307: "warning - a drawn rule on an entity the model does not declare.",
+      EML400: "warning - a workflow section on an entity the model does not declare.",
+      EML410: "warning - a hook workflow with no %%hook.",
+      EML420: "warning - a state machine with no transitions.",
+      EML423: "warning - a state nothing leads to.",
+      EML424: "warning - a state with no way to an end.",
+      EML425: "warning - a transition event that is not an identifier.",
+      EML426: "warning - a state its enum does not list.",
+      EML427: "info - an enum value the state machine never uses.",
+      EML428: "warning - a state machine whose states no enum declares.",
+      EML430: "warning - a saga with no %%step.",
+      EML501: "warning - an attribute naming an enum that is not declared.",
+      EML502: "info - an FK column with no relationship line.",
+      EML503: "info - an entity with no relationships.",
+      EML504: "warning - two rules with one name.",
+      EML505: "warning - two workflows with one name.",
+      EML506: "info - a rule bound to no entity.",
+      EML700: "warning - the base is empty or has nothing in common with this model.",
+      EML701: "warning - something the base has is missing.",
+      EML702: "warning - something the base has says something else now.",
+      EML703: "warning - an addition restricts something that already worked.",
+      EML704: "info - a change that repairs a fault the checker reported on the base."
+    },
+    autoFixable: {
+      EML001: "Missing %%meta name - inserts one derived from the first entity.",
+      EML103: "Column is added by the generator anyway - deletes the declared line.",
+      EML112: "Duplicate attribute - deletes the later line, keeping the stronger constraints.",
+      EML114: "Foreign key not ending in _id - appends the suffix.",
+      EML117: "Entity has no primary key - prepends `string id PK`.",
+      EML169: "An entity with no icon - writes the one its name suggests.",
+      EML179: "An icon: lucide does not have - writes the nearest one it has.",
+      EML172: "Columns placed in no %%section row - appends them to the entity's last section, two per row.",
+      EML174: "A %%section row with more than two columns - splits it into rows of two.",
+      EML175: "A column placed in two %%section rows - removes the later placement.",
+      EML178: "The state field placed in a %%section row - removes it from the row (a section left empty is removed).",
+      EML288: "A %%jdm-graph cell holds its column check as quoted text - removes the quotes.",
+      EML287: "Rule condition names a camelCase identifier - rewrites it as the snake_case column.",
+      EML421: "State workflow has no initial transition - inserts `[*] --> <firstState>`.",
+      EML422: "State workflow has no terminal state - appends `<lastState> --> [*]`.",
+      EML512: "A move rule or saga an action button replaces - removes the section and rewrites the stock help on its <state>_at columns.",
+      EML603: "obscure: written as words or in the wrong case - rewrites it as the mask's code.",
+      EML604: "A field property declared twice for one column - deletes the earlier line, which the later already overrode.",
+      EML606: "%%field <E>.<c> unique: - rewrites it as %%index <E>(<c>) unique.",
+      EML661: "A secret in %%config - deletes the line; the value belongs in the deployment's environment.",
+      EML662: "A setting declared twice in %%config - deletes the earlier line, which the later already overrode."
+    },
+    note: "language/checker.ts AUTO_FIXABLE_CODES and the fixer's dispatch table must list the same codes; a code in one and not the other is either a fix that never runs or a promise the fixer cannot keep."
+  }
+};
 
 // common/language/browser/fixer.entry.ts
+init_checker();
+init_enhance();
+init_fixer();
 init_index();
 setLanguageDefinition(appwithai_language_default);
 var LANGUAGE_VERSION = appwithai_language_default.language.version;
@@ -8597,32 +9846,45 @@ function fix(source, issues) {
   const { newSource, results } = applyFixes(source, fixable);
   return { source: newSource, fixes: results };
 }
-function checkAndFix(source) {
-  const first = checkSource(source);
-  const { source: repairedSource, fixes } = fix(source, first.issues);
-  const applied = fixes.some((result) => result.applied);
-  const finalSource = applied ? repairedSource : source;
-  const final = applied ? checkSource(finalSource) : first;
+function checkAndFix(source, options = {}) {
+  const { baseline, restore } = options;
+  let settled = repairUntilSettled(source);
+  const fixes = [...settled.fixes];
+  let cycles = settled.cycles;
+  let restored;
+  if (baseline !== undefined && restore) {
+    const result = restoreBase(baseline, settled.source, restore);
+    restored = result.restored;
+    settled = repairUntilSettled(result.source);
+    fixes.push(...settled.fixes);
+    cycles += settled.cycles;
+  }
+  const final = checkSource(settled.source);
   return {
-    source: finalSource,
-    repaired: applied,
+    source: settled.source,
+    repaired: settled.source !== source,
     ok: final.errors === 0,
     counts: { errors: final.errors, warnings: final.warnings, infos: final.infos },
     fixes,
-    remaining: mark(final, finalSource),
-    languageVersion: LANGUAGE_VERSION
+    remaining: mark(final, settled.source),
+    cycles,
+    languageVersion: LANGUAGE_VERSION,
+    ...baseline === undefined ? {} : { preservation: compareWithBase(baseline, settled.source) },
+    ...restored ? { restored } : {}
   };
 }
 globalThis.EMLFixer = {
   fix,
   checkAndFix,
   applyFixes,
+  MAX_FIX_CYCLES,
   AUTO_FIXABLE,
   LANGUAGE_VERSION
 };
 export {
   AUTO_FIXABLE,
   LANGUAGE_VERSION,
+  MAX_FIX_CYCLES,
   applyFixes,
   checkAndFix,
   fix

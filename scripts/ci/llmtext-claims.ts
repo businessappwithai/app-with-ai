@@ -21,6 +21,7 @@ import { join, resolve } from "node:path";
 import definition from "../../common/language/appwithai-language.json";
 import { check } from "../../common/language/browser/checker.entry";
 import { AUTO_FIXABLE_CODES } from "../../common/language/checker";
+import { MAX_FIX_CYCLES } from "../../common/language/enhance";
 import { parseModel } from "../../packages/generator/src/pipeline/parse-model";
 
 /* The checker exports a Set; every assertion below wants a stable ordering. */
@@ -59,7 +60,11 @@ const DOCUMENTS = ["llms.txt (all chunks)"] as const;
 // The checker's diagnostics, including the ones it emits through a module it shares
 // with the generated application: rollupProblems (EML180-EML185) lives in
 // field-compute.ts so the Column window refuses what the checker refuses.
-const checkerSource = ["common/language/checker.ts", "common/language/field-compute.ts"]
+const checkerSource = [
+  "common/language/checker.ts",
+  "common/language/field-compute.ts",
+  "common/language/preservation.ts",
+]
   .map((file) => readFileSync(join(ROOT, file), "utf-8"))
   .join("\n");
 
@@ -418,6 +423,14 @@ for (const [pattern, label] of [
     "asks for the whole file back, not a patch",
   ],
   [/If this fell and nobody asked/, "carries the before-and-after regression table"],
+  [/\*\*The file you were given is the base\.\*\*/, "makes the uploaded file the base"],
+  [/\*\*An enhancement only adds\.\*\*/, "says an enhancement only adds"],
+  [/A rename is a removal\./, "counts a rename as a removal"],
+  [
+    /no `EML701`, `EML702` or `EML703` is ever left unexplained/,
+    "has every difference from the base put back or answered",
+  ],
+  [/\*\*Every rule of the language is mandatory\*\*/, "makes every language rule mandatory"],
   [/\*\*Walk me through it\*\*/, "offers the walkthrough pace"],
   [/\*\*Just build it\*\*/, "offers the one-pass pace"],
   [
@@ -599,6 +612,13 @@ held(
     );
 }
 
+/* The cycle count is said in several places and implemented in one. */
+for (const [, said] of ALL.matchAll(/at\s+least\s+(\d+)\s+cycles/g))
+  held(
+    Number(said) === MAX_FIX_CYCLES,
+    `"at least ${said} cycles" is the fixer's own ${MAX_FIX_CYCLES}`
+  );
+
 /* The controller is the part every run pays for, so it stays small, and it names
    every chunk by its full published URL — a chunk it does not name is one a
    reader never loads. */
@@ -622,6 +642,17 @@ for (const [pattern, label] of [
   [
     /Validation is mandatory: checker, fixer if needed, checker again, then audit/,
     "makes validation mandatory",
+  ],
+  [
+    /the attached file is the base and the only authoritative model/,
+    "makes the attached file the base",
+  ],
+  [/an enhancement only adds/, "says an enhancement only adds"],
+  [/every cycle also compares with the base/, "compares with the base in every cycle"],
+  [/Every rule of the language is mandatory/, "makes every language rule mandatory"],
+  [
+    /never give up before at least 20 cycles/,
+    `keeps fixing and checking for at least ${MAX_FIX_CYCLES} cycles`,
   ],
   [
     /research the domain widely, then attack your own plan/,

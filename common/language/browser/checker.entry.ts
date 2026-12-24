@@ -24,7 +24,9 @@ import {
   type Issue,
   type Severity,
 } from "../checker";
+import { compareWithBase, MAX_FIX_CYCLES } from "../enhance";
 import { type LanguageDefinition, setLanguageDefinition } from "../index";
+import { formatPreservation, type PreservationReport, preservationVerdict } from "../preservation";
 
 setLanguageDefinition(languageDefinition as unknown as LanguageDefinition);
 
@@ -33,7 +35,7 @@ export type { CheckResult, Issue, Severity };
 /** The EML version these diagnostics are written against. */
 export const LANGUAGE_VERSION: string = languageDefinition.language.version;
 
-/** The five codes `fixer.js` can repair without being told what to do. */
+/** The codes `fixer.js` can repair without being told what to do. */
 export const AUTO_FIXABLE: string[] = [...AUTO_FIXABLE_CODES].sort();
 
 /** One diagnostic, with the flag the fixer reads and the line it is about. */
@@ -62,6 +64,18 @@ export interface CheckReport {
   /** Worst first, then by line, so the first entry is the one to fix. */
   issues: CheckedIssue[];
   languageVersion: string;
+  /**
+   * What this model kept of the file it was made from, when `check` was given one.
+   * Apart from `counts`: those are the faults of this document, and something the
+   * user asked to have removed is not a fault of it.
+   */
+  preservation?: PreservationReport;
+}
+
+/** What else `check` is told. */
+export interface CheckOptions {
+  /** The model as the user uploaded it, when this one is an enhancement of it. */
+  baseline?: string;
 }
 
 const SEVERITY_ORDER = { error: 0, warning: 1, info: 2 } as const;
@@ -74,7 +88,7 @@ const SEVERITY_ORDER = { error: 0, warning: 1, info: 2 } as const;
  * generation, not an info about a naming convention that happens to sit on an
  * earlier line.
  */
-export function check(source: string): CheckReport {
+export function check(source: string, options: CheckOptions = {}): CheckReport {
   const result: CheckResult = checkSource(source);
   const lines = source.split("\n");
   return {
@@ -87,6 +101,9 @@ export function check(source: string): CheckReport {
       )
       .map((issue) => decorate(issue, lines)),
     languageVersion: LANGUAGE_VERSION,
+    ...(options.baseline === undefined
+      ? {}
+      : { preservation: compareWithBase(options.baseline, source) }),
   };
 }
 
@@ -213,7 +230,9 @@ export function formatNextSteps(report: CheckReport): string {
    */
   if (errors > 0) {
     steps.push(
-      `Repeat until the last line reads OK. The generator refuses this model while any error stands.`
+      `Repeat until the last line reads OK with 0 errors and 0 warnings. The generator refuses this ` +
+        `model while any error stands. Do not give up, and do not hand the model over, before at ` +
+        `least ${MAX_FIX_CYCLES} cycles of fixing and checking.`
     );
   } else if (dictionary.length > 0 || reporting.length > 0) {
     const required = [...dictionary, ...reporting];
@@ -243,13 +262,22 @@ export function formatNextSteps(report: CheckReport): string {
       );
     }
     if (other > 0) {
-      steps.push(`The remaining ${other} warning${other === 1 ? " is" : "s are"} advisory.`);
+      steps.push(
+        `Clear the remaining ${other} warning${other === 1 ? "" : "s"} too: the audit fails on any warning.`
+      );
     }
+    steps.push(KEEP_GOING);
+  } else if (warnings > 0) {
+    steps.push(
+      `The generator accepts this model, and it is not finished. Clear the ${warnings} warning${
+        warnings === 1 ? "" : "s"
+      } too: each one names something it accepts and quietly gets wrong, and the audit fails on any.`
+    );
+    steps.push(KEEP_GOING);
   } else {
     steps.push(
-      `The generator accepts this model now. Clearing the ${warnings} warning${
-        warnings === 1 ? "" : "s"
-      } is optional, but each one names something it accepts and quietly gets wrong.`
+      `The generator accepts this model. A note needs an answer rather than a repair: act on it, ` +
+        `or decide against it and say why.`
     );
   }
 
@@ -300,6 +328,11 @@ const DICTIONARY_COMPLETENESS = new Set([
  */
 const REPORTING_COVERAGE = new Set(["EML298", "EML299"]);
 
+/** Said wherever a model is not clean yet, because one tidy round reads like the end of the work. */
+const KEEP_GOING =
+  `Go round again until a run prints 0 errors and 0 warnings. Do not give up before at least ` +
+  `${MAX_FIX_CYCLES} cycles of fixing and checking.`;
+
 /** Wrap a step to a readable measure, indented under its own number. */
 function wrap(text: string, width = 74): string {
   const out: string[] = [];
@@ -347,12 +380,9 @@ export function formatReport(report: CheckReport): string {
    * A passing run that still printed something says so on the same line, so the
    * notes above it cannot be mistaken for the outcome.
    *
-   * "Advisory" is true of most warnings and false of the dictionary ones, and
-   * this is the line §8.2 tells a reader to read — so saying it flatly here
-   * undid what `formatNextSteps` had just said two lines above. A model that
-   * clears the checker and skips these fails `audit-model.mjs`, which the
-   * authoring protocol requires to exit 0, so the verdict names them rather
-   * than waving at them.
+   * This is the line §8.2 tells a reader to read, and it used to call warnings
+   * advisory. They are not: a delivered model clears every check, and
+   * `audit-model.mjs` fails on any warning. Only a note is advisory.
    */
   const dictionaryGaps = report.issues.filter((issue) =>
     DICTIONARY_COMPLETENESS.has(issue.code)
@@ -368,16 +398,21 @@ export function formatReport(report: CheckReport): string {
   ].filter(Boolean);
   const advisory = !report.ok
     ? ""
-    : gaps.length > 0
-      ? ` — the generator accepts this model, but ${gaps.join(" and ")} above must still be cleared (audit-model.mjs fails while they stand)`
+    : gaps.length > 0 || warnings > 0
+      ? ` — the generator accepts this model, but ${
+          gaps.length > 0 ? gaps.join(" and ") : count(warnings, "warning")
+        } above must still be cleared (audit-model.mjs fails while they stand)`
       : report.issues.length > 0
-        ? " — notes and warnings are advisory; the generator accepts this model"
+        ? " — notes are advisory; the generator accepts this model"
         : "";
+  // Only when a base was given; without one the verdict is what it always was.
+  const kept = report.preservation ? ` · ${preservationVerdict(report.preservation)}` : "";
   const verdict = report.ok
-    ? `OK — ${counted} (EML ${report.languageVersion})${advisory}`
-    : `FAILED — ${counted} (EML ${report.languageVersion})`;
+    ? `OK — ${counted} (EML ${report.languageVersion})${advisory}${kept}`
+    : `FAILED — ${counted} (EML ${report.languageVersion})${kept}`;
 
-  if (report.issues.length === 0) return verdict;
+  const comparison = report.preservation ? [formatPreservation(report.preservation)] : [];
+  if (report.issues.length === 0) return [...comparison, verdict].join("\n");
   /* Diagnostics, then what to do about them, then the verdict — and the verdict
      stays last. That ordering was arrived at once already and for a real
      reason: whoever reads a report reads its final line, so a run whose last
@@ -385,6 +420,7 @@ export function formatReport(report: CheckReport): string {
      steps after the verdict would have reintroduced exactly the bug that moving
      the verdict to the bottom fixed. */
   return [
+    ...comparison,
     ...report.issues.map((issue) => `${formatIssueDetail(issue)}\n`),
     formatNextSteps(report),
     "",
@@ -392,13 +428,16 @@ export function formatReport(report: CheckReport): string {
   ].join("\n");
 }
 
-export { checkSource };
+export { checkSource, compareWithBase, formatPreservation, MAX_FIX_CYCLES };
 
 // Also reachable without a bound import, so a page that loaded this with a
 // bare `import "./checker.js"` can still call it.
 (globalThis as Record<string, unknown>).EMLChecker = {
   check,
   checkSource,
+  compareWithBase,
+  formatPreservation,
+  MAX_FIX_CYCLES,
   formatIssue,
   formatIssueDetail,
   formatNextSteps,

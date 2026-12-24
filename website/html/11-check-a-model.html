@@ -220,6 +220,13 @@ console.log(formatReport(report));</code></pre>
         <b>Choose a file</b> instead of pasting
       </label>
 
+      <label class="dropzone" for="base-file">
+        <input type="file" id="base-file" accept=".mmd,.md,.txt,text/plain">
+        <b>Changed an existing model?</b> Choose the original here, and every run also compares the two
+      </label>
+      <p class="result__note"><span id="base-name" role="status"></span>
+        <button type="button" class="btn" id="base-clear" hidden>Stop comparing</button></p>
+
       <textarea id="model" class="model-editor" spellcheck="false" autocomplete="off"
                 aria-label="The EML model to check"></textarea>
 
@@ -311,16 +318,23 @@ console.log(formatReport(report));</code></pre>
     </p>
   </li>
   <li>
-    <h3>Validate — three runs, three repairs</h3>
+    <h3>Validate — until nothing is left to report</h3>
     <p>
       Run the checker <b>at least three times</b>. Not ceremony: a repair can uncover a problem the
       original error was masking, so a single clean pass immediately after an edit describes a document
       that no longer exists. The third pass over unchanged bytes is what makes “clean” mean clean.
     </p>
     <p>
-      If it fails, correct the cause in the model — not the symptom in the text — and re-run, up to
-      three correction attempts. Do not deliver a document that still has errors after three. Deliver
-      the best version you have, say plainly which diagnostics remain, and let the user decide.
+      If it reports anything, correct the cause in the model — not the symptom in the text — and re-run.
+      The finished file has no errors and no warnings. Keep going for <b>at least 20 cycles</b> before
+      giving up; only then deliver the best version you have, saying plainly which diagnostics remain and
+      what you tried.
+    </p>
+    <p>
+      <b>If you were given a model, compare the result with it in every cycle.</b> An enhancement only
+      adds: everything the uploaded file has is still there and still says the same thing, unless the user
+      asked for that change. Choose the original above, or pass it as <code>--baseline</code> on the
+      command line.
     </p>
   </li>
   <li>
@@ -337,7 +351,7 @@ console.log(formatReport(report));</code></pre>
 
 <div class="code">
   <div class="code-head"><span class="tag">javascript</span></div>
-<pre><code><span class="c-com">// Pass 1 — repair the five auto-fixable codes, then re-check what survived.</span>
+<pre><code><span class="c-com">// Pass 1 — repair the auto-fixable codes, then re-check what survived.</span>
 let report = checkAndFix(model);
 model = report.source;
 
@@ -351,7 +365,7 @@ for (let pass = 2; pass &lt;= 3 &amp;&amp; report.ok; pass++) {
   <div class="note-title">Never hand over a model you have not checked</div>
   <p>
     Silently shipping a model that fails validation is the one outcome worse than not finishing. If it
-    does not come clean in three attempts, say so, with the diagnostics that remain and what you tried.
+    does not come clean in at least 20 cycles, say so, with the diagnostics that remain and what you tried.
   </p>
 </div>
 
@@ -371,21 +385,24 @@ for (let pass = 2; pass &lt;= 3 &amp;&amp; report.ok; pass++) {
     <tr><td><code>EML3xx</code></td><td>Rule flowcharts.</td></tr>
     <tr><td><code>EML4xx</code></td><td>Workflow sections.</td></tr>
     <tr><td><code>EML5xx</code></td><td>Cross-section consistency — the two halves of the document disagreeing.</td></tr>
+    <tr><td><code>EML6xx</code></td><td>What an administrator could set later — field properties, tabs, roles, configuration, triggers.</td></tr>
+    <tr><td><code>EML7xx</code></td><td>What an enhancement kept of the model it was made from. Only when the original is given.</td></tr>
   </tbody>
 </table>
 </div>
 
 <p>
-  Five codes can be repaired without being told what was meant, and the fixer repairs exactly those:
-  <code>EML001</code>, <code>EML114</code>, <code>EML117</code>, <code>EML421</code> and
-  <code>EML422</code>. Everything else needs a decision, which is why <code>checkAndFix</code> reports
+  Some codes can be repaired without being told what was meant, and the fixer repairs exactly those —
+  a missing document name (<code>EML001</code>), a foreign key not ending <code>_id</code>
+  (<code>EML114</code>), a state machine with no beginning (<code>EML421</code>) and the rest of the
+  list in <a href="../checker-rules.txt">section 8.3 of the protocol</a>. Everything else needs a decision, which is why <code>checkAndFix</code> reports
   what it could not touch rather than guessing.
 </p>
 
 <p>
   <b>Warnings are not noise.</b> Most describe something the generator accepts and quietly gets wrong —
-  a dropped modifier, a state no enum backs, a rule that can decide but cannot act. Clear them, or be
-  able to say why you left one.
+  a dropped modifier, a state no enum backs, a rule that can decide but cannot act. A finished
+  model has none.
 </p>
 
 <h2 id="command-line">The same check, from a command line</h2>
@@ -400,7 +417,9 @@ bun check-model.mjs my-business.mmd</code></pre>
   downloaded together, otherwise from this site — runs <code>checkAndFix</code> and then two
   <code>check</code> passes over the repaired bytes, prints the report, and exits <code>0</code> when
   the model is clean and <code>1</code> when the generator would refuse it. <code>--write</code> saves
-  the repaired document back over the input. It is a runner, not a second checker: every diagnostic it
+  the repaired document back over the input. <code>--baseline original.mmd</code> compares the model with
+  the file it was made from and lists everything missing, changed or newly restricted, and
+  <code>--restore</code> puts it back. It is a runner, not a second checker: every diagnostic it
   prints comes from the published modules, which is the same reason this page has no validation logic
   of its own.
 </p>

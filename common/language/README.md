@@ -58,6 +58,8 @@ language/
 ├── rag.ts                        # EML → retrieval chunks; copied into generated apps verbatim
 ├── checker.ts                    # Validator — `bun language/checker.ts <file.mmd>`
 ├── fixer.ts                      # Applies the checker's auto-fixable codes
+├── preservation.ts               # Compares a changed model with the one it was made from (EML700-704)
+├── enhance.ts                    # That comparison joined to the checker and the fixer; the 20-cycle loop
 ├── grammar/
 │   └── appwithai.ebnf            # Formal EBNF grammar
 ├── spec/
@@ -195,3 +197,19 @@ machine-readable contract.
 For writing or changing a model — the whole language, the Application Dictionary
 and the procedure — see [`../website/llmtext/llms.txt`](../website/llmtext/llms.txt),
 which is the same material written as one context file for language models.
+
+## Changing an existing model
+
+The file being changed is the **base**. Keep it untouched, change a copy, and compare
+the two in every cycle:
+
+```bash
+bun common/language/checker.ts new.mmd --baseline original.mmd            # EML701-EML704, exit 0
+bun common/language/checker.ts new.mmd --baseline original.mmd --strict   # exit 1 when not preserved
+bun common/language/fixer.ts new.mmd --baseline original.mmd --restore    # put back everything lost
+```
+
+An enhancement only adds. `EML701` (missing), `EML702` (changed) and `EML703` (newly
+restricted) are warnings kept apart from the model's own counts, because a removal the
+user asked for is not a fault; `EML704` lists a change that repairs a fault the base had.
+The rules are in `enhancement` in `appwithai-language.json`.

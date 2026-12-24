@@ -386,13 +386,17 @@ My business, or what I want changed:
 
 Fill in the whole Application Dictionary, as llms.txt section 3.7 requires: every reference column marked FK so it becomes a lookup, every closed list bound to an enum so it becomes a dropdown, help text on every entity, column and section that says something a new employee needs to know, and every form laid out with %%section as headed sections of two-column rows.
 
+If I attached a .mmd, that file is the base: keep an untouched copy of it, make every change in another copy, and only add. Never delete, rename, change or restrict anything it already has unless I asked for that in the text above. Compare your result with the base every time you check it, put back whatever is missing or changed, and show me the comparison.
+
+Every rule of the language is mandatory. The file you deliver has zero errors and zero warnings: keep fixing and checking until it does, for at least 20 cycles before you give up, and if you do give up say what is left.
+
 Deliver exactly one file I can download: &lt;business-name&gt;.mmd. It must open on a %% line with %%meta name: before the first diagram, and every line in it must be Mermaid or an EML %% directive — no Markdown, no headings, no prose. A document that describes the model is not the model; the checker scores that EML004.
 
 Send no other file — no specification document, no report, no README. If you can only answer with a document, put the entire model in the first fenced mermaid block of that document, before any prose.
 
-Then, in your reply text: what you understood (or, for a change, what changed and the before-and-after counts), the checker result with its counts, the audit's last line, and anything you assumed. If the checker cannot be reached from where you are running, say which host failed and how, deliver the model anyway, and keep going — never invent counts, and never hold a phase open waiting for a network call.
+Then, in your reply text: what you understood (or, for a change, what changed and the checker's comparison with my original file), the checker result with its counts, the audit's last line, and anything you assumed. If the checker cannot be reached from where you are running, say which host failed and how, deliver the model anyway, and keep going — never invent counts, and never hold a phase open waiting for a network call.
 
-Read <span data-url="guide/check-model-standalone.mjs">https://www.appwithai.org/guide/check-model-standalone.mjs</span>, then run node check-model-standalone.mjs &lt;business-name&gt;.mmd and the same with --audit, and report the checker's verdict line (it starts OK — or FAILED —), the audit's last line, and both exit codes.</pre>
+Read <span data-url="guide/check-model-standalone.mjs">https://www.appwithai.org/guide/check-model-standalone.mjs</span>, then run node check-model-standalone.mjs &lt;business-name&gt;.mmd and the same with --audit (for a change, add --baseline and the untouched original to both), and report the checker's verdict line (it starts OK — or FAILED —), the audit's last line, and both exit codes.</pre>
             <button type="button" class="btn btn-primary" data-copy="research-prompt">Copy the prompt</button>
           </div>
           <div>

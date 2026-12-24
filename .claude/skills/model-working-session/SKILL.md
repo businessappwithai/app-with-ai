@@ -25,8 +25,10 @@ place of the model.
 ## 1. Decide the mode from what you were given
 
 Did the user give you an existing `.mmd` (attached, pasted, a path)? Then you are
-**enhancing** it — §1.1.2: check it, inventory it, change it in place, hand back
-the whole file, and prove nothing was lost. No file? You are building a **new**
+**enhancing** it — §1.1.2: copy its exact bytes to `<slug>.base.mmd` and never edit
+that copy, check it, inventory it, make every change in `<slug>.mmd`, hand back the
+whole file, and prove nothing was lost. An enhancement only adds: nothing in the base
+is deleted, renamed, changed or newly restricted unless the user asked for it. No file? You are building a **new**
 model — §1.1.3. If they ask to change "my model" without one, ask for it once;
 never reconstruct a model from memory.
 
@@ -68,21 +70,31 @@ the `.mmd` itself. Look for an unfinished session there first and offer to resum
 ```bash
 bun common/language/fixer.ts docs/eml-sessions/<slug>/<slug>.mmd     # auto-fixes, then re-checks
 bun common/language/checker.ts docs/eml-sessions/<slug>/<slug>.mmd   # the report; exit 0 = accepted
-bun ../businessappwithai.github.io/guide/audit-model.mjs docs/eml-sessions/<slug>/<slug>.mmd
+bun website/html/audit-model.mjs docs/eml-sessions/<slug>/<slug>.mmd
 #   or: curl -sO https://www.appwithai.org/guide/audit-model.mjs && bun audit-model.mjs <file>
 ```
 
 No gate closes over a document with errors. The model is finished when the
-checker reports 0 errors and 0 warnings, none of the nine dictionary codes stand
-(EML119, EML146, EML151–EML154, EML170, EML172, EML177), and the audit ends
-`24 passed, 0 failed`. The checker writes a `.error` file beside the model —
+checker reports 0 errors and 0 warnings, none of the eleven dictionary codes stand
+(EML119, EML146, EML151–EML154, EML169, EML170, EML172, EML177, EML179), and the audit ends
+`24 passed, 0 failed`. Keep fixing and checking until it is: never give up before at
+least 20 cycles (§1.3.1). Every rule of the language is mandatory, for the whole file.
+The checker writes a `.error` file beside the model —
 delete it unless it is tracked.
 
 `EML172` is auto-fixed by appending unplaced columns to the entity's last
 section. That keeps the field on the form; move it to the row it belongs in.
 
-For an enhancement, put the §1.1.2 inventory beside the same counts from the
-result (§1.3.3). Every number goes up or stays the same unless the user asked.
+For an enhancement, compare with the base in every cycle (§1.3.3):
+
+```bash
+bun website/html/check-model.mjs docs/eml-sessions/<slug>/<slug>.mmd \
+  --baseline docs/eml-sessions/<slug>/<slug>.base.mmd        # --restore --write puts losses back
+```
+
+Every `EML701` (missing), `EML702` (changed) and `EML703` (newly restricted) is put
+back, or answered by quoting the user asking for it. `EML704` is a repair of a fault the
+base had: keep it and list it.
 
 ## 5. Show the model
 
@@ -93,8 +105,8 @@ workflows, roles and forms, and attach the current `.mmd` at each gate.
 ## 5. Deliver
 
 One file, whole, under its name. In the reply: premises and roster (or, for a
-change, what changed and the before/after inventory), the checker counts, zero of
-the nine dictionary codes, the audit's last line, assumptions and open forks, and
+change, what changed and the comparison with the base, verbatim), the checker counts, zero of
+the eleven dictionary codes, the audit's last line, assumptions and open forks, and
 the next step — upload at `https://www.appwithai.org/guide/run-in-browser.html#upload`.
 End with the completion status: **DONE**, **DONE WITH CONCERNS** or **NEEDS
 CONTEXT** (§1.4).

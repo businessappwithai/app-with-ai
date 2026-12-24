@@ -74,6 +74,6741 @@ var init_language = __esm(() => {
   })();
 });
 
+// common/language/composer.ts
+function tidy(block) {
+  return block.split(`
+`).map((line) => line.replace(/\s+$/, "")).join(`
+`).replace(/\n{3,}/g, `
+
+`).trim();
+}
+function extractRuleSections(source) {
+  return extractSections(source, RULE_LEAD).map(({ directive, body, title }) => {
+    const match = directive.match(/^(\S+)\s+on\s+(\S+)\s+event:\s*(\S+)(?:\s+priority:\s*(-?\d+))?/);
+    return {
+      name: match?.[1] ?? "rule",
+      entity: match?.[2] ?? "",
+      event: match?.[3] ?? "beforeCreate",
+      priority: match?.[4] ? Number(match[4]) : undefined,
+      title,
+      flowchart: body
+    };
+  });
+}
+function extractWorkflowSections(source) {
+  return extractSections(source, WORKFLOW_LEAD).map(({ directive, body, title }) => {
+    const match = directive.match(/^(\S+)\s+entity:\s*(\S+)\s+kind:\s*(\S+)/);
+    const kind = match?.[3];
+    const trigger = directive.match(/\btrigger:\s*(\S+)/)?.[1];
+    const operation = directive.match(/\boperation:\s*(\S+)/)?.[1]?.toUpperCase();
+    const status = directive.match(/\bstatus:\s*(\S+)/)?.[1];
+    const resolvedKind = kind === "state" || kind === "saga" ? kind : "hook";
+    return {
+      name: match?.[1] ?? "workflow",
+      entity: match?.[2] ?? "",
+      kind: resolvedKind,
+      trigger: trigger === "rule" ? "rule" : trigger === "automatic" ? "automatic" : undefined,
+      operation: operation === "CREATE" || operation === "UPDATE" || operation === "DELETE" || operation === "ALL" ? operation : undefined,
+      status: status && resolvedKind !== "state" ? stateToken(status) : undefined,
+      title,
+      diagram: body
+    };
+  });
+}
+function stateToken(name) {
+  return name.trim().toLowerCase().replace(/[\s-]+/g, "_");
+}
+function extractSections(source, lead) {
+  const lines = source.split(`
+`);
+  const found = [];
+  let current = null;
+  let pendingTitle;
+  const close = () => {
+    if (!current)
+      return;
+    const body = tidy(current.body.join(`
+`));
+    if (body)
+      found.push({ directive: current.directive, title: current.title, body });
+    current = null;
+  };
+  for (const line of lines) {
+    const trimmed = line.trim();
+    if (/^%%\s*=+\s*$/.test(trimmed)) {
+      close();
+      continue;
+    }
+    const metaName = trimmed.match(/^%%meta\s+name:\s*(.+)$/);
+    if (metaName) {
+      close();
+      pendingTitle = metaName[1].trim();
+      continue;
+    }
+    if (trimmed.startsWith("%%meta "))
+      continue;
+    if (trimmed.startsWith(lead)) {
+      close();
+      current = { directive: trimmed.slice(lead.length).trim(), title: pendingTitle, body: [] };
+      pendingTitle = undefined;
+      continue;
+    }
+    if (trimmed.startsWith(RULE_LEAD) || trimmed.startsWith(WORKFLOW_LEAD)) {
+      close();
+      pendingTitle = undefined;
+      continue;
+    }
+    if (current)
+      current.body.push(line);
+  }
+  close();
+  return found;
+}
+var RULE_LEAD = "%%rule ", WORKFLOW_LEAD = "%%workflow ";
+
+// common/language/cron.ts
+function readNumber(text, spec) {
+  const lower = text.toLowerCase();
+  if (spec.names) {
+    const index = spec.names.indexOf(lower);
+    if (index >= 0)
+      return index + (spec.nameBase ?? 0);
+  }
+  if (!/^\d+$/.test(text))
+    return `"${text}" is not a number in the ${spec.name} field`;
+  const value = Number(text);
+  if (value < spec.min || value > spec.max) {
+    return `${value} is outside the ${spec.name} field (${spec.min}-${spec.max})`;
+  }
+  return value;
+}
+function readField(text, spec) {
+  const values = new Set;
+  for (const part of text.split(",")) {
+    if (!part)
+      return `an empty item in the ${spec.name} field`;
+    const [range, stepText, extra] = part.split("/");
+    if (extra !== undefined)
+      return `"${part}" has two steps in the ${spec.name} field`;
+    let step = 1;
+    if (stepText !== undefined) {
+      if (!/^\d+$/.test(stepText) || Number(stepText) < 1) {
+        return `"${stepText}" is not a step in the ${spec.name} field`;
+      }
+      step = Number(stepText);
+    }
+    let from;
+    let to;
+    if (range === "*") {
+      from = spec.min;
+      to = spec.max;
+    } else {
+      const bounds = (range ?? "").split("-");
+      if (bounds.length > 2)
+        return `"${range}" is not a range in the ${spec.name} field`;
+      const start = readNumber(bounds[0] ?? "", spec);
+      if (typeof start === "string")
+        return start;
+      from = start;
+      if (bounds.length === 2) {
+        const end = readNumber(bounds[1] ?? "", spec);
+        if (typeof end === "string")
+          return end;
+        if (end < start)
+          return `"${range}" runs backwards in the ${spec.name} field`;
+        to = end;
+      } else {
+        to = stepText !== undefined ? spec.max : start;
+      }
+    }
+    for (let value = from;value <= to; value += step)
+      values.add(value);
+  }
+  return values;
+}
+function parseCron(expression) {
+  const parts = (expression ?? "").trim().split(/\s+/).filter(Boolean);
+  if (parts.length !== 5) {
+    return {
+      ok: false,
+      error: `a schedule has five fields (minute hour day-of-month month day-of-week), not ${parts.length}`
+    };
+  }
+  const sets = [];
+  for (let i = 0;i < 5; i++) {
+    const read = readField(parts[i], FIELDS[i]);
+    if (typeof read === "string")
+      return { ok: false, error: read };
+    sets.push(read);
+  }
+  const daysOfWeek = new Set;
+  for (const day of sets[4])
+    daysOfWeek.add(day === 7 ? 0 : day);
+  return {
+    ok: true,
+    schedule: {
+      minutes: sets[0],
+      hours: sets[1],
+      daysOfMonth: sets[2],
+      months: sets[3],
+      daysOfWeek,
+      domRestricted: parts[2] !== "*",
+      dowRestricted: parts[4] !== "*"
+    }
+  };
+}
+var MONTH_NAMES, DAY_NAMES, FIELDS;
+var init_cron = __esm(() => {
+  MONTH_NAMES = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+  DAY_NAMES = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
+  FIELDS = [
+    { name: "minute", min: 0, max: 59 },
+    { name: "hour", min: 0, max: 23 },
+    { name: "day of month", min: 1, max: 31 },
+    { name: "month", min: 1, max: 12, names: MONTH_NAMES, nameBase: 1 },
+    { name: "day of week", min: 0, max: 7, names: DAY_NAMES, nameBase: 0 }
+  ];
+});
+
+// common/language/field-logic.ts
+function splitConditions(source) {
+  const parts = [];
+  const joins = [];
+  let current = "";
+  let quote = null;
+  let inVariable = false;
+  for (const ch of source) {
+    if (quote) {
+      current += ch;
+      if (ch === quote)
+        quote = null;
+      continue;
+    }
+    if (ch === "'" || ch === '"') {
+      quote = ch;
+      current += ch;
+      continue;
+    }
+    if (ch === "@")
+      inVariable = !inVariable;
+    if (!inVariable && (ch === "&" || ch === "|")) {
+      parts.push(current);
+      joins.push(ch);
+      current = "";
+      continue;
+    }
+    if (!inVariable && (ch === "(" || ch === ")")) {
+      return "Parentheses are not supported: conditions are evaluated left to right.";
+    }
+    current += ch;
+  }
+  if (quote)
+    return "A quoted value is not closed.";
+  if (inVariable)
+    return "A variable is not closed: write it as @column@.";
+  parts.push(current);
+  return { parts, joins };
+}
+function parseOperand(raw) {
+  const text = raw.trim();
+  if (text === "")
+    return { kind: "literal", value: "" };
+  if (text.startsWith("@")) {
+    if (!text.endsWith("@") || text.length < 3)
+      return `"${text}" is not a variable: write @column@.`;
+    const name = text.slice(1, -1).trim();
+    if (!VARIABLE_NAME.test(name))
+      return `"${text}" is not a column name.`;
+    return { kind: "variable", name };
+  }
+  const first = text[0];
+  if (first === "'" || first === '"') {
+    if (text.length < 2 || text[text.length - 1] !== first)
+      return `${text} is not closed.`;
+    return { kind: "literal", value: text.slice(1, -1) };
+  }
+  if (text.includes("@"))
+    return `"${text}" mixes a variable into a value.`;
+  return { kind: "literal", value: text };
+}
+function splitComparison(text) {
+  let quote = null;
+  let inVariable = false;
+  for (let i = 0;i < text.length; i++) {
+    const ch = text[i];
+    if (quote) {
+      if (ch === quote)
+        quote = null;
+      continue;
+    }
+    if (ch === "'" || ch === '"') {
+      quote = ch;
+      continue;
+    }
+    if (ch === "@") {
+      inVariable = !inVariable;
+      continue;
+    }
+    if (inVariable)
+      continue;
+    for (const token of OPERATOR_TOKENS) {
+      if (text.startsWith(token, i)) {
+        return [text.slice(0, i), token, text.slice(i + token.length)];
+      }
+    }
+  }
+  return null;
+}
+function parseLogic(source) {
+  const text = (source ?? "").trim();
+  if (!text)
+    return { ok: false, error: "The expression is empty." };
+  const split = splitConditions(text);
+  if (typeof split === "string")
+    return { ok: false, error: split };
+  const conditions = [];
+  const variables = [];
+  for (const part of split.parts) {
+    const trimmed = part.trim();
+    if (!trimmed)
+      return { ok: false, error: "A condition is missing beside & or |." };
+    const comparison = splitComparison(trimmed);
+    if (!comparison) {
+      return {
+        ok: false,
+        error: `"${trimmed}" has no comparison: write @column@=value, @column@!value, > or <.`
+      };
+    }
+    const [leftRaw, token, rightRaw] = comparison;
+    const left = parseOperand(leftRaw);
+    if (typeof left === "string")
+      return { ok: false, error: left };
+    const right = parseOperand(rightRaw);
+    if (typeof right === "string")
+      return { ok: false, error: right };
+    if (left.kind !== "variable" && right.kind !== "variable") {
+      return { ok: false, error: `"${trimmed}" compares two constants: one side must be @column@.` };
+    }
+    for (const operand of [left, right]) {
+      if (operand.kind === "variable" && !variables.includes(operand.name)) {
+        variables.push(operand.name);
+      }
+    }
+    conditions.push({ left, operator: OPERATOR_ALIASES[token], right });
+  }
+  return { ok: true, logic: { conditions, joins: split.joins, variables } };
+}
+var OPERATOR_ALIASES, OPERATOR_TOKENS, VARIABLE_NAME;
+var init_field_logic = __esm(() => {
+  OPERATOR_ALIASES = {
+    "=": "=",
+    "==": "=",
+    "!": "!",
+    "!=": "!",
+    "^": "!",
+    "<>": "!",
+    ">": ">",
+    "<": "<",
+    ">=": ">=",
+    "<=": "<="
+  };
+  OPERATOR_TOKENS = ["!=", "<>", ">=", "<=", "==", "=", "!", "^", ">", "<"];
+  VARIABLE_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
+});
+
+// common/language/field-compute.ts
+function parseRollup(source) {
+  const text = (source ?? "").trim();
+  if (!text)
+    return { ok: false, error: "The rollup is empty." };
+  const match = ROLLUP_PATTERN.exec(text);
+  if (!match) {
+    return {
+      ok: false,
+      error: "A rollup is <fn>(<Child>.<column>) — sum, avg, min, max or count — optionally " + "followed by `via <link_column>` inside the brackets and `where <logic>` after them."
+    };
+  }
+  const fn = match[1].toLowerCase();
+  if (!ROLLUP_FUNCTIONS.includes(fn)) {
+    return { ok: false, error: `"${match[1]}" is not a rollup: use ${ROLLUP_FUNCTIONS.join(", ")}.` };
+  }
+  const column = match[3];
+  if (!column && fn !== "count") {
+    return { ok: false, error: `${fn}() needs a column: write ${fn}(${match[2]}.<column>).` };
+  }
+  const rollup = { fn, child: match[2] };
+  if (column)
+    rollup.column = column;
+  if (match[4])
+    rollup.via = match[4];
+  const where = match[5] ? match[5].trim() : "";
+  if (where) {
+    const parsed = parseLogic(where);
+    if (!parsed.ok)
+      return { ok: false, error: `The where condition: ${parsed.error}` };
+    rollup.where = where;
+  }
+  return { ok: true, rollup };
+}
+
+class FormulaReader {
+  pos = 0;
+  variables = [];
+  text;
+  constructor(text) {
+    this.text = text;
+  }
+  fail(message) {
+    throw new Error(message);
+  }
+  skip() {
+    while (this.pos < this.text.length && /\s/.test(this.text[this.pos]))
+      this.pos++;
+  }
+  peek() {
+    this.skip();
+    return this.text[this.pos] ?? "";
+  }
+  expect(ch) {
+    if (this.peek() !== ch) {
+      this.fail(this.pos >= this.text.length ? `Expected "${ch}" at the end.` : `Expected "${ch}" at "${this.text.slice(this.pos, this.pos + 12)}".`);
+    }
+    this.pos++;
+  }
+  note(name) {
+    if (!this.variables.includes(name))
+      this.variables.push(name);
+  }
+  expression() {
+    let left = this.term();
+    for (;; ) {
+      const ch = this.peek();
+      if (ch !== "+" && ch !== "-")
+        return left;
+      this.pos++;
+      left = { kind: "binary", op: ch, left, right: this.term() };
+    }
+  }
+  term() {
+    let left = this.unary();
+    for (;; ) {
+      const ch = this.peek();
+      if (ch !== "*" && ch !== "/")
+        return left;
+      this.pos++;
+      left = { kind: "binary", op: ch, left, right: this.unary() };
+    }
+  }
+  unary() {
+    if (this.peek() === "-") {
+      this.pos++;
+      return { kind: "negate", operand: this.unary() };
+    }
+    if (this.peek() === "+") {
+      this.pos++;
+      return this.unary();
+    }
+    return this.primary();
+  }
+  primary() {
+    const ch = this.peek();
+    if (ch === "")
+      this.fail("The formula ends where a value was expected.");
+    if (ch === "(") {
+      this.pos++;
+      const inner = this.expression();
+      this.expect(")");
+      return inner;
+    }
+    if (ch === "@") {
+      const end = this.text.indexOf("@", this.pos + 1);
+      if (end < 0)
+        this.fail("A variable is not closed: write it as @column@.");
+      const name = this.text.slice(this.pos + 1, end).trim();
+      if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(name))
+        this.fail(`"@${name}@" is not a column name.`);
+      this.pos = end + 1;
+      this.note(name);
+      return { kind: "variable", name };
+    }
+    if (ch === "'" || ch === '"') {
+      const end = this.text.indexOf(ch, this.pos + 1);
+      if (end < 0)
+        this.fail("A quoted text is not closed.");
+      const value = this.text.slice(this.pos + 1, end);
+      this.pos = end + 1;
+      return { kind: "text", value };
+    }
+    const number = /^(\d+(?:\.\d+)?|\.\d+)/.exec(this.text.slice(this.pos));
+    if (number) {
+      this.pos += number[1].length;
+      return { kind: "number", value: Number(number[1]) };
+    }
+    const word = /^[A-Za-z_]\w*/.exec(this.text.slice(this.pos));
+    if (word) {
+      const fn = word[0].toLowerCase();
+      this.pos += word[0].length;
+      if (this.peek() !== "(") {
+        this.fail(`"${word[0]}" is not a value: write a column as @${word[0]}@, a text as '${word[0]}'.`);
+      }
+      this.pos++;
+      if (fn === "if")
+        return this.conditional();
+      const arity = ARITY[fn];
+      if (!arity)
+        this.fail(`"${word[0]}" is not a function: use ${FORMULA_FUNCTIONS.join(", ")}.`);
+      const args = [];
+      if (this.peek() !== ")") {
+        args.push(this.expression());
+        while (this.peek() === ",") {
+          this.pos++;
+          args.push(this.expression());
+        }
+      }
+      this.expect(")");
+      if (args.length < arity[0] || args.length > arity[1]) {
+        const wanted = arity[0] === arity[1] ? `${arity[0]}` : arity[1] === Infinity ? `at least ${arity[0]}` : `${arity[0]} or ${arity[1]}`;
+        this.fail(`${fn}() takes ${wanted} value${wanted === "1" ? "" : "s"}, not ${args.length}.`);
+      }
+      return { kind: "call", fn, args };
+    }
+    return this.fail(`Unexpected "${ch}" at "${this.text.slice(this.pos, this.pos + 12)}".`);
+  }
+  conditional() {
+    this.skip();
+    const start = this.pos;
+    let quote = null;
+    let inVariable = false;
+    let end = -1;
+    for (let i = start;i < this.text.length; i++) {
+      const c = this.text[i];
+      if (quote) {
+        if (c === quote)
+          quote = null;
+        continue;
+      }
+      if (c === "'" || c === '"')
+        quote = c;
+      else if (c === "@")
+        inVariable = !inVariable;
+      else if (!inVariable && c === ",") {
+        end = i;
+        break;
+      }
+    }
+    if (end < 0)
+      this.fail("if() takes a condition, a value and another value.");
+    const condition = this.text.slice(start, end).trim();
+    const parsed = parseLogic(condition);
+    if (!parsed.ok)
+      this.fail(`The if() condition: ${parsed.error}`);
+    for (const name of parsed.logic.variables)
+      this.note(name);
+    this.pos = end + 1;
+    const then = this.expression();
+    this.expect(",");
+    const otherwise = this.expression();
+    this.expect(")");
+    return { kind: "if", condition, then, otherwise };
+  }
+}
+function parseFormula(source) {
+  const text = (source ?? "").trim();
+  if (!text)
+    return { ok: false, error: "The formula is empty." };
+  const reader = new FormulaReader(text);
+  try {
+    const root = reader.expression();
+    if (reader.peek() !== "") {
+      return { ok: false, error: `Unexpected "${text.slice(reader.pos, reader.pos + 12)}" after the formula.` };
+    }
+    return { ok: true, formula: { root, variables: reader.variables } };
+  } catch (error) {
+    return { ok: false, error: error instanceof Error ? error.message : String(error) };
+  }
+}
+function formulaVariables(source) {
+  const parsed = parseFormula(source);
+  return parsed.ok ? parsed.formula.variables : [];
+}
+function formulaResultKind(node) {
+  switch (node.kind) {
+    case "number":
+    case "negate":
+    case "binary":
+      return "number";
+    case "text":
+      return "text";
+    case "variable":
+      return "unknown";
+    case "call":
+      if (node.fn === "concat")
+        return "text";
+      if (node.fn === "coalesce" || node.fn === "min" || node.fn === "max") {
+        const kinds = node.args.map(formulaResultKind);
+        return kinds.every((k) => k === kinds[0]) ? kinds[0] : "unknown";
+      }
+      return "number";
+    case "if": {
+      const a = formulaResultKind(node.then);
+      const b = formulaResultKind(node.otherwise);
+      return a === b ? a : "unknown";
+    }
+  }
+}
+function isComputed(field) {
+  return !!field && (field.computed_kind === "rollup" || field.computed_kind === "calculated");
+}
+function snakeCase2(name) {
+  return name.replace(/([a-z0-9])([A-Z])/g, "$1_$2").replace(/([A-Z]+)([A-Z][a-z])/g, "$1_$2").toLowerCase();
+}
+function rollupProblems(source, parent, child, childName) {
+  const parsed = parseRollup(source);
+  if (!parsed.ok) {
+    return [
+      {
+        code: "EML180",
+        message: `does not parse — ${parsed.error}`,
+        hint: "Write sum(Child.column), avg(…), min(…), max(…) or count(Child); add `via link_column` inside the brackets when the child has two keys to this entity, and `where @column@=value` after them."
+      }
+    ];
+  }
+  const rollup = parsed.rollup;
+  const name = childName ?? rollup.child;
+  const snake = snakeCase2(parent).replace(/^bus_/, "");
+  const links = child ? child.columns.filter((c) => c.reference && (c.name === `${snake}_id` || c.name.startsWith(`${snake}_`))) : [];
+  if (!child || !links.length && !rollup.via && !child.lineItem) {
+    return [
+      {
+        code: "EML181",
+        message: child ? `rolls up ${name}, which has no foreign key to ${parent}.` : `rolls up "${name}", which is not declared.`,
+        hint: `A rollup reads the child rows of the open ${parent}: name an entity with a \`${snake}_id FK\` column.`
+      }
+    ];
+  }
+  const problems = [];
+  if (rollup.via) {
+    const via = child.columns.find((c) => c.name === rollup.via);
+    if (!via || !via.reference) {
+      problems.push({
+        code: "EML183",
+        message: `links on ${name}.${rollup.via}, which is not a foreign key of ${name}.`,
+        hint: `Name one of ${name}'s FK columns to ${parent}${links.length ? `: ${links.map((l) => l.name).join(", ")}` : ""}.`
+      });
+    }
+  } else if (links.length > 1 && !child.lineItem) {
+    problems.push({
+      code: "EML183",
+      message: `cannot tell which of ${name}'s keys links it to ${parent}: ${links.map((l) => l.name).join(", ")}.`,
+      hint: `Name it inside the brackets: ${rollup.fn}(${name}${rollup.column ? `.${rollup.column}` : ""} via ${links[0]?.name}).`
+    });
+  }
+  const names = new Set(child.columns.map((c) => c.name));
+  if (rollup.column) {
+    const column = child.columns.find((c) => c.name === rollup.column);
+    if (!column) {
+      problems.push({
+        code: "EML182",
+        message: `aggregates ${name}.${rollup.column}, which ${name} does not declare.`,
+        hint: `Columns of ${name}: ${[...names].join(", ")}.`
+      });
+    } else if ((rollup.fn === "sum" || rollup.fn === "avg") && column.kind !== "number") {
+      problems.push({
+        code: "EML182",
+        message: `takes ${rollup.fn}() of ${name}.${rollup.column}, which is ${column.rawType ? `${column.rawType}, ` : ""}not a number.`,
+        hint: "sum and avg add numbers. count() counts any column; min and max also order dates."
+      });
+    } else if ((rollup.fn === "min" || rollup.fn === "max") && column.kind === "other") {
+      problems.push({
+        code: "EML182",
+        message: `takes ${rollup.fn}() of ${name}.${rollup.column}${column.rawType ? `, which is ${column.rawType}` : ""}: min and max order numbers and dates.`
+      });
+    } else if (column.computed === "rollup") {
+      problems.push({
+        code: "EML185",
+        message: `rolls up ${name}.${rollup.column}, which is itself a rollup.`,
+        hint: "A rollup reads the child rows the screen already lists; their own rollups are not loaded with them. A calculated child column is fine."
+      });
+    }
+  }
+  if (rollup.where) {
+    const logic = parseLogic(rollup.where);
+    const unknown = logic.ok ? logic.logic.variables.filter((v) => !names.has(v)) : [];
+    if (!logic.ok || unknown.length) {
+      problems.push({
+        code: "EML184",
+        message: `where: ${logic.ok ? `reads @${unknown[0]}@, which ${name} does not declare` : `does not parse — ${logic.error}`}.`,
+        hint: `The condition is field logic read against each ${name} row: @column@=value, joined by & and |.`
+      });
+    }
+  }
+  return problems;
+}
+function computeOrder(fields) {
+  const computed = fields.filter(isComputed);
+  const byName = new Map(computed.map((f) => [f.column_name, f]));
+  const order = computed.filter((f) => f.computed_kind === "rollup").map((f) => f.column_name);
+  const state = new Map;
+  for (const name of order)
+    state.set(name, "done");
+  let cycle = null;
+  const visit = (name, path) => {
+    if (cycle)
+      return;
+    const seen = state.get(name);
+    if (seen === "done")
+      return;
+    if (seen === "visiting") {
+      cycle = path.slice(path.indexOf(name)).concat(name);
+      return;
+    }
+    state.set(name, "visiting");
+    const field = byName.get(name);
+    for (const dep of formulaVariables(field ? field.computed_expression : null)) {
+      if (byName.has(dep))
+        visit(dep, path.concat(name));
+    }
+    state.set(name, "done");
+    order.push(name);
+  };
+  for (const field of computed) {
+    if (field.computed_kind === "calculated")
+      visit(field.column_name, []);
+  }
+  return { order, cycle };
+}
+var ROLLUP_FUNCTIONS, FORMULA_FUNCTIONS, ROLLUP_PATTERN, ARITY;
+var init_field_compute = __esm(() => {
+  init_field_logic();
+  ROLLUP_FUNCTIONS = ["sum", "avg", "min", "max", "count"];
+  FORMULA_FUNCTIONS = [
+    "round",
+    "abs",
+    "min",
+    "max",
+    "coalesce",
+    "concat",
+    "days",
+    "if"
+  ];
+  ROLLUP_PATTERN = /^([A-Za-z]+)\s*\(\s*([A-Za-z_]\w*)(?:\s*\.\s*([A-Za-z_]\w*))?(?:\s+via\s+([A-Za-z_]\w*))?\s*\)\s*(?:where\s+([\s\S]+))?$/i;
+  ARITY = {
+    round: [1, 2],
+    abs: [1, 1],
+    min: [1, Infinity],
+    max: [1, Infinity],
+    coalesce: [1, Infinity],
+    concat: [1, Infinity],
+    days: [2, 2]
+  };
+});
+
+// common/language/field-properties.ts
+function fieldPropertySpec(key) {
+  return BY_KEY.get(key);
+}
+function normalizeObscure(raw) {
+  const text = raw.trim();
+  const upper = text.toUpperCase();
+  if (OBSCURE_TYPES.includes(upper))
+    return upper;
+  return OBSCURE_ALIASES[text.toLowerCase()];
+}
+function readFieldProperty(key, raw) {
+  const spec = BY_KEY.get(key);
+  if (!spec)
+    return { ok: false, reason: `"${key}" is not a field property` };
+  const text = raw.trim();
+  if (text === "")
+    return { ok: false, reason: `${key}: needs a value` };
+  switch (spec.kind) {
+    case "boolean": {
+      const lower = text.toLowerCase();
+      if (TRUE_WORDS.has(lower))
+        return { ok: true, value: true };
+      if (FALSE_WORDS.has(lower))
+        return { ok: true, value: false };
+      return { ok: false, reason: `${key}: takes true or false, not "${text}"` };
+    }
+    case "positiveInteger": {
+      const n = Number(text);
+      if (Number.isInteger(n) && n > 0)
+        return { ok: true, value: n };
+      return { ok: false, reason: `${key}: takes a whole number above zero, not "${text}"` };
+    }
+    case "nonZeroInteger": {
+      const n = Number(text);
+      if (Number.isInteger(n) && n !== 0)
+        return { ok: true, value: n };
+      return {
+        ok: false,
+        reason: `${key}: takes a whole number other than zero (negative sorts descending), not "${text}"`
+      };
+    }
+    case "number": {
+      const n = Number(text);
+      if (Number.isFinite(n))
+        return { ok: true, value: n };
+      return { ok: false, reason: `${key}: takes a number, not "${text}"` };
+    }
+    case "obscure": {
+      const code = OBSCURE_TYPES.includes(text) ? text : undefined;
+      if (code)
+        return { ok: true, value: code };
+      return {
+        ok: false,
+        reason: `${key}: takes one of ${OBSCURE_TYPES.join(", ")}, not "${text}"`
+      };
+    }
+    case "grid": {
+      const lower = text.toLowerCase();
+      if (lower === "shown" || lower === "hidden")
+        return { ok: true, value: lower === "shown" };
+      return { ok: false, reason: `${key}: takes shown or hidden, not "${text}"` };
+    }
+    default:
+      return { ok: true, value: text };
+  }
+}
+function parseFieldPropertyLine(line) {
+  const match = line.match(FIELD_LINE);
+  if (!match?.[1] || !match[2] || !match[3] || !BY_KEY.has(match[3]))
+    return null;
+  return { entity: match[1], column: match[2], key: match[3], raw: (match[4] ?? "").trim() };
+}
+function collectFieldProperties(source) {
+  const out = new Map;
+  for (const line of source.split(`
+`)) {
+    const parsed = parseFieldPropertyLine(line);
+    if (!parsed)
+      continue;
+    const reading = readFieldProperty(parsed.key, parsed.raw);
+    if (!reading.ok)
+      continue;
+    const id = `${parsed.entity}.${parsed.column}`;
+    const props = out.get(id) ?? {};
+    props[parsed.key] = reading.value;
+    out.set(id, props);
+  }
+  return out;
+}
+function dictionaryValues(props) {
+  const column = {};
+  const field = {};
+  if (!props)
+    return { column, field };
+  if (props.default !== undefined)
+    column.default_value = String(props.default);
+  if (props.min !== undefined)
+    column.value_min = String(props.min);
+  if (props.max !== undefined)
+    column.value_max = String(props.max);
+  if (props.length !== undefined)
+    column.field_length = Number(props.length);
+  if (props.updatable === false)
+    column.is_updateable = false;
+  if (props.obscure !== undefined)
+    field.obscure_type = String(props.obscure);
+  if (props.encrypted !== undefined)
+    field.is_encrypted = props.encrypted === true;
+  if (props.lines !== undefined)
+    field.num_lines = Number(props.lines);
+  if (props.width !== undefined)
+    field.display_length = Number(props.width);
+  if (props.grid !== undefined)
+    field.is_displayed_grid = props.grid === true;
+  if (props.sort !== undefined)
+    field.sort_no = Number(props.sort);
+  if (props.heading !== undefined)
+    field.is_heading = props.heading === true;
+  if (props.labelless !== undefined)
+    field.is_field_only = props.labelless === true;
+  if (props.active !== undefined)
+    field.is_active = props.active === true;
+  return { column, field };
+}
+var FIELD_PROPERTIES, BY_KEY, FIELD_PROPERTY_KEYS, OBSCURE_TYPES, OBSCURE_ALIASES, TRUE_WORDS, FALSE_WORDS, FIELD_LINE;
+var init_field_properties = __esm(() => {
+  FIELD_PROPERTIES = [
+    {
+      key: "default",
+      layer: "column",
+      target: "sys_column.default_value",
+      kind: "text",
+      effect: "Filled in by the form on create and by the API when a create leaves the column out: a literal, Y/N, or @#Date@ for today."
+    },
+    {
+      key: "min",
+      layer: "column",
+      target: "sys_column.value_min",
+      kind: "number",
+      effect: "The smallest value the API accepts (400 below it); the form's input carries it as min."
+    },
+    {
+      key: "max",
+      layer: "column",
+      target: "sys_column.value_max",
+      kind: "number",
+      effect: "The largest value the API accepts (400 above it); the form's input carries it as max."
+    },
+    {
+      key: "length",
+      layer: "column",
+      target: "sys_column.field_length",
+      kind: "positiveInteger",
+      effect: "The longest text the API accepts (400 beyond it); the input stops typing there."
+    },
+    {
+      key: "updatable",
+      layer: "column",
+      target: "sys_column.is_updateable",
+      kind: "boolean",
+      effect: "false: the value is written on create and refused on every later change (the input is read-only once saved)."
+    },
+    {
+      key: "obscure",
+      layer: "field",
+      target: "sys_field.obscure_type",
+      kind: "obscure",
+      effect: "Masks the value in view mode and in the list, never while typing: 904, 944, A04 or A44, as iDempiere masks."
+    },
+    {
+      key: "encrypted",
+      layer: "field",
+      target: "sys_field.is_encrypted",
+      kind: "boolean",
+      effect: "true: a password input, masked in view and in the list."
+    },
+    {
+      key: "lines",
+      layer: "field",
+      target: "sys_field.num_lines",
+      kind: "positiveInteger",
+      effect: "A text field drawn that many lines tall."
+    },
+    {
+      key: "width",
+      layer: "field",
+      target: "sys_field.display_length",
+      kind: "positiveInteger",
+      effect: "The input's width, and the list column's, in characters."
+    },
+    {
+      key: "grid",
+      layer: "field",
+      target: "sys_field.is_displayed_grid",
+      kind: "grid",
+      effect: "shown or hidden: whether the column is a column of the entity's list."
+    },
+    {
+      key: "sort",
+      layer: "field",
+      target: "sys_field.sort_no",
+      kind: "nonZeroInteger",
+      effect: "The list's default order: the smallest magnitude sorts first, a negative number sorts descending."
+    },
+    {
+      key: "heading",
+      layer: "field",
+      target: "sys_field.is_heading",
+      kind: "boolean",
+      effect: "true: the field is drawn as a heading with no input."
+    },
+    {
+      key: "labelless",
+      layer: "field",
+      target: "sys_field.is_field_only",
+      kind: "boolean",
+      effect: "true: the input is drawn with no visible label (it is still read out)."
+    },
+    {
+      key: "active",
+      layer: "field",
+      target: "sys_field.is_active",
+      kind: "boolean",
+      effect: "false: the field is on no form and in no list; the column keeps its data."
+    }
+  ];
+  BY_KEY = new Map(FIELD_PROPERTIES.map((spec) => [spec.key, spec]));
+  FIELD_PROPERTY_KEYS = new Set(BY_KEY.keys());
+  OBSCURE_TYPES = ["904", "944", "A04", "A44"];
+  OBSCURE_ALIASES = {
+    "digits-last4": "904",
+    "digits-last-4": "904",
+    "digits-first-last4": "944",
+    "digits-first-last-4": "944",
+    "last4": "A04",
+    "last-4": "A04",
+    "all-last4": "A04",
+    "all-last-4": "A04",
+    "first-last4": "A44",
+    "first-last-4": "A44",
+    "all-first-last4": "A44",
+    "all-first-last-4": "A44"
+  };
+  TRUE_WORDS = new Set(["true", "yes", "y"]);
+  FALSE_WORDS = new Set(["false", "no", "n"]);
+  FIELD_LINE = /^\s*%%field\s+([A-Za-z_]\w*)\.([A-Za-z_]\w*)\s+([A-Za-z_]\w*)\s*:\s*(.*)$/;
+});
+
+// common/language/dictionary-directives.ts
+function parseTabLine(line) {
+  const match = line.match(TAB_LINE);
+  if (!match?.[1] || !match[2])
+    return null;
+  return { entity: match[1], key: match[2], raw: (match[3] ?? "").trim() };
+}
+function splitClauses(source) {
+  const out = [];
+  let current = "";
+  let quote = null;
+  for (const char of source) {
+    if (quote) {
+      if (char === quote)
+        quote = null;
+      current += char;
+      continue;
+    }
+    if (char === '"' || char === "'") {
+      quote = char;
+      current += char;
+      continue;
+    }
+    if (char === ",") {
+      out.push(current);
+      current = "";
+      continue;
+    }
+    current += char;
+  }
+  out.push(current);
+  return out.map((clause) => clause.trim()).filter((clause) => clause.length > 0);
+}
+function orderClauseProblems(clause, columns) {
+  const problems = [];
+  const terms = splitClauses(clause);
+  if (terms.length === 0)
+    problems.push("order: names no column");
+  for (const term of terms) {
+    const match = /^([A-Za-z_][A-Za-z0-9_]*)(?:\s+(ASC|DESC))?$/i.exec(term);
+    if (!match?.[1]) {
+      problems.push(`"${term}" is not a column and an optional ASC or DESC`);
+    } else if (!columns.has(match[1])) {
+      problems.push(`no column "${match[1]}"`);
+    }
+  }
+  if (terms.length > 1) {
+    problems.push("only the first term orders the list; the rest are dropped");
+  }
+  return problems;
+}
+function whereClauseProblems(clause, columns) {
+  const problems = [];
+  const terms = splitClauses(clause);
+  if (terms.length === 0)
+    problems.push("where: names no condition");
+  for (const term of terms) {
+    const eq = term.indexOf("=");
+    if (eq <= 0) {
+      problems.push(`"${term}" is not column=operator:value`);
+      continue;
+    }
+    const column = term.slice(0, eq).trim();
+    if (!columns.has(column)) {
+      problems.push(`no column "${column}"`);
+      continue;
+    }
+    const rest = term.slice(eq + 1).trim();
+    const colon = rest.indexOf(":");
+    const operator = (colon >= 0 ? rest.slice(0, colon) : rest).trim();
+    if (!OPERATOR_SET.has(operator.toLowerCase())) {
+      problems.push(`"${operator}" is not one of ${WHERE_OPERATORS.join(", ")}`);
+      continue;
+    }
+    const nullary = /^is(not)?null$/i.test(operator);
+    const value = colon >= 0 ? rest.slice(colon + 1).trim() : "";
+    if (!nullary && value === "")
+      problems.push(`"${term}" has no value`);
+  }
+  return problems;
+}
+function readTabValue(key, raw) {
+  if (key === "order" || key === "where") {
+    return raw ? { ok: true, value: raw } : { ok: false, reason: `${key}: needs a clause` };
+  }
+  if (key === "readOnly" || key === "insert") {
+    const bool = readBoolean(raw);
+    return bool === undefined ? { ok: false, reason: `${key}: takes true or false, not "${raw}"` } : { ok: true, value: bool };
+  }
+  return { ok: false, reason: `"${key}" is not a %%tab key (${TAB_KEYS.join(", ")})` };
+}
+function parseRoleLine(line) {
+  const match = line.match(ROLE_LINE);
+  if (!match?.[1] || !match[2])
+    return null;
+  return { role: match[1], key: match[2], raw: (match[3] ?? "").trim() };
+}
+function isSecretConfigKey(key) {
+  return SECRET_WORDS.test(key.toUpperCase());
+}
+function parseConfigLine(line) {
+  const match = line.match(CONFIG_LINE);
+  if (!match?.[1])
+    return null;
+  return { key: match[1], raw: (match[2] ?? "").trim() };
+}
+function readConfigValue(key, raw) {
+  const spec = CONFIG_KEYS[key];
+  if (!spec) {
+    return {
+      ok: false,
+      reason: `"${key}" is not a setting a model may state (${Object.keys(CONFIG_KEYS).join(", ")})`
+    };
+  }
+  const bool = readBoolean(raw);
+  return bool === undefined ? { ok: false, reason: `${key} takes true or false, not "${raw}"` } : { ok: true, value: String(bool) };
+}
+function parseEnumValues(raw) {
+  return raw.split(",").map((part) => part.trim()).filter(Boolean).map((part) => {
+    const eq = part.indexOf("=");
+    if (eq <= 0)
+      return { value: part };
+    const value = part.slice(0, eq).trim();
+    const label = part.slice(eq + 1).trim();
+    return label ? { value, label } : { value };
+  });
+}
+function parseEntityMobileLine(line) {
+  const match = line.match(ENTITY_MOBILE_LINE);
+  if (!match?.[1])
+    return null;
+  return { entity: match[1], raw: (match[2] ?? "").trim() };
+}
+function readMobileValue(raw) {
+  return readBoolean(raw);
+}
+function readApplicationDirectives(source) {
+  const tabs = new Map;
+  const roles = new Map;
+  const config = {};
+  const mobile = new Map;
+  for (const line of source.split(`
+`)) {
+    const onPhone = parseEntityMobileLine(line);
+    if (onPhone) {
+      const value = readMobileValue(onPhone.raw);
+      if (value !== undefined)
+        mobile.set(onPhone.entity, value);
+      continue;
+    }
+    const tab = parseTabLine(line);
+    if (tab) {
+      const reading = readTabValue(tab.key, tab.raw);
+      if (reading.ok) {
+        const settings = tabs.get(tab.entity) ?? {};
+        settings[tab.key] = reading.value;
+        tabs.set(tab.entity, settings);
+      }
+      continue;
+    }
+    const role = parseRoleLine(line);
+    if (role) {
+      const settings = roles.get(role.role.toLowerCase()) ?? {};
+      if (role.key === "help" && role.raw)
+        settings.help = role.raw;
+      if (role.key === "master") {
+        const bool = readBoolean(role.raw);
+        if (bool !== undefined)
+          settings.master = bool;
+      }
+      roles.set(role.role.toLowerCase(), settings);
+      continue;
+    }
+    const setting = parseConfigLine(line);
+    if (setting && !isSecretConfigKey(setting.key)) {
+      const reading = readConfigValue(setting.key, setting.raw);
+      if (reading.ok)
+        config[setting.key] = reading.value;
+    }
+  }
+  return { tabs, roles, config, mobile };
+}
+function readBoolean(raw) {
+  const lower = raw.trim().toLowerCase();
+  if (lower === "true" || lower === "yes" || lower === "y")
+    return true;
+  if (lower === "false" || lower === "no" || lower === "n")
+    return false;
+  return;
+}
+var TAB_KEYS, TAB_LINE, WHERE_OPERATORS, OPERATOR_SET, ROLE_KEYS, ROLE_LINE, CONFIG_KEYS, SECRET_WORDS, CONFIG_LINE, ENTITY_MOBILE_LINE;
+var init_dictionary_directives = __esm(() => {
+  TAB_KEYS = ["order", "where", "readOnly", "insert"];
+  TAB_LINE = /^\s*%%tab\s+([A-Za-z_]\w*)\s+([A-Za-z_]\w*)\s*:\s*(.*)$/;
+  WHERE_OPERATORS = [
+    "equals",
+    "notEquals",
+    "contains",
+    "startsWith",
+    "endsWith",
+    "gt",
+    "gte",
+    "lt",
+    "lte",
+    "isNull",
+    "isNotNull"
+  ];
+  OPERATOR_SET = new Set(WHERE_OPERATORS.map((op) => op.toLowerCase()));
+  ROLE_KEYS = ["help", "master"];
+  ROLE_LINE = /^\s*%%role\s+([A-Za-z][A-Za-z0-9_]*)\s+([A-Za-z_]\w*)\s*:\s*(.*)$/;
+  CONFIG_KEYS = {
+    CHAT_ENABLED: {
+      kind: "boolean",
+      effect: "Whether people may use the chat assistant deployed beside the application."
+    },
+    CHAT_ONLY_MODE: {
+      kind: "boolean",
+      effect: "Whether non-administrators may work only through the chat assistant."
+    },
+    AUDIT_READS: {
+      kind: "boolean",
+      effect: "Whether reads are written to the audit trail, as well as every write."
+    }
+  };
+  SECRET_WORDS = /(SECRET|PASSWORD|TOKEN|API_KEY|_KEY$|^KEY$|CREDENTIAL|PRIVATE)/;
+  CONFIG_LINE = /^\s*%%config\s+([A-Za-z_][A-Za-z0-9_]*)\s*:\s*(.*)$/;
+  ENTITY_MOBILE_LINE = /^\s*%%entity\s+([A-Za-z_]\w*)\s+mobile\s*:\s*(.*)$/;
+});
+
+// common/language/sections.ts
+function parseKeys(body) {
+  const keys = new Map;
+  let last;
+  for (const segment of body.split(";")) {
+    const match = segment.match(/^\s*([A-Za-z]+)\s*:(.*)$/);
+    const key = match?.[1]?.toLowerCase();
+    if (match && key && KEYS.has(key)) {
+      keys.set(key, (match[2] ?? "").trim());
+      last = key;
+    } else if (last && segment.trim()) {
+      keys.set(last, `${keys.get(last) ?? ""}; ${segment.trim()}`.trim());
+    }
+  }
+  return keys;
+}
+function parseRows(text) {
+  return text.split("|").map((row) => row.split(",").map((column) => column.trim()).filter(Boolean)).filter((row) => row.length > 0);
+}
+function formatRows(rows) {
+  return rows.map((row) => row.join(", ")).join(" | ");
+}
+function parseSectionDirectives(source) {
+  const found = [];
+  const lines = source.replace(/\r\n/g, `
+`).split(`
+`);
+  lines.forEach((text, index) => {
+    const match = text.match(DIRECTIVE3);
+    if (!match)
+      return;
+    const keys = parseKeys(match[1] ?? "");
+    const rowsText = keys.get("rows");
+    found.push({
+      line: index + 1,
+      entity: keys.get("entity") || undefined,
+      name: keys.get("name") || undefined,
+      help: keys.get("help") || undefined,
+      collapsed: /^(true|yes)$/i.test(keys.get("collapsed") ?? ""),
+      rows: rowsText === undefined ? undefined : parseRows(rowsText),
+      missing: REQUIRED.filter((key) => !keys.get(key))
+    });
+  });
+  return found;
+}
+function sectionsByEntity(directives) {
+  const byEntity = new Map;
+  for (const directive of directives) {
+    if (directive.missing.length > 0 || !directive.entity || !directive.name)
+      continue;
+    const sections = byEntity.get(directive.entity) ?? [];
+    const existing = sections.find((section) => section.name.toLowerCase() === directive.name?.toLowerCase());
+    if (existing) {
+      existing.rows.push(...directive.rows ?? []);
+      existing.lines.push(directive.line);
+      if (!existing.help && directive.help)
+        existing.help = directive.help;
+      existing.collapsed = existing.collapsed || directive.collapsed;
+    } else {
+      sections.push({
+        name: directive.name,
+        help: directive.help,
+        collapsed: directive.collapsed,
+        rows: [...directive.rows ?? []],
+        lines: [directive.line]
+      });
+    }
+    byEntity.set(directive.entity, sections);
+  }
+  return byEntity;
+}
+function placeFields(sections, declared) {
+  const placed = new Map;
+  let order = 0;
+  sections.forEach((section, sectionIndex) => {
+    let rowNo = 0;
+    for (const raw of section.rows) {
+      const row = raw.filter((column) => (!declared || declared.has(column)) && !placed.has(column));
+      if (row.length === 0)
+        continue;
+      rowNo++;
+      const pair = row.slice(0, 2);
+      pair.forEach((column, position) => {
+        placed.set(column, {
+          section: sectionIndex,
+          row: rowNo,
+          column: position === 0 ? 1 : 2,
+          sameLine: position === 1,
+          span: pair.length === 1 ? 2 : 1,
+          order: ++order
+        });
+      });
+      for (const column of row.slice(2)) {
+        rowNo++;
+        placed.set(column, {
+          section: sectionIndex,
+          row: rowNo,
+          column: 1,
+          sameLine: false,
+          span: 2,
+          order: ++order
+        });
+      }
+    }
+  });
+  return placed;
+}
+var KEYS, REQUIRED, DIRECTIVE3, UNPLACED_SECTION = "Other";
+var init_sections = __esm(() => {
+  KEYS = new Set(["entity", "name", "help", "rows", "collapsed"]);
+  REQUIRED = ["entity", "name", "rows"];
+  DIRECTIVE3 = /^\s*%%section\b\s*(.*)$/i;
+});
+
+// common/language/state-field.ts
+function stateFieldOf(columns) {
+  const names = new Set(columns);
+  return STATE_FIELD_CANDIDATES.find((candidate) => names.has(candidate));
+}
+function draftValueFor(machine) {
+  const own = machine?.states.find((state) => state.name.toLowerCase() === LIFECYCLE_DRAFT);
+  return own?.name ?? LIFECYCLE_DRAFT;
+}
+function lifecycleValuesFor(machine) {
+  if (!machine)
+    return [LIFECYCLE_DRAFT, LIFECYCLE_FINAL, LIFECYCLE_ERROR];
+  const values = [draftValueFor(machine)];
+  for (const state of machine.states) {
+    if (!values.includes(state.name))
+      values.push(state.name);
+  }
+  if (!values.includes(LIFECYCLE_ERROR))
+    values.push(LIFECYCLE_ERROR);
+  return values;
+}
+function normalizeEvent(event) {
+  return event.trim().toLowerCase().replace(/[\s-]+/g, "_");
+}
+function moveLabel(_event, to) {
+  const words = to.replace(/[_-]+/g, " ").replace(/\s+/g, " ").trim();
+  const text = words === words.toUpperCase() ? words.toLowerCase() : words;
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+var STATE_FIELD_CANDIDATES, LIFECYCLE_DRAFT = "draft", LIFECYCLE_FINAL = "final", LIFECYCLE_ERROR = "error", DOC_STATUS_COLUMN = "doc_status", REOPEN_EVENT = "reopen", RESERVED_STATE_NAMES;
+var init_state_field = __esm(() => {
+  STATE_FIELD_CANDIDATES = ["status", "state", "stage"];
+  RESERVED_STATE_NAMES = [LIFECYCLE_FINAL, LIFECYCLE_ERROR];
+});
+
+// common/language/cli/src/model.ts
+function emptyModel() {
+  return {
+    meta: {},
+    entities: [],
+    relationships: [],
+    enums: [],
+    indexes: [],
+    rules: [],
+    reports: [],
+    dashboards: [],
+    workflows: [],
+    hooks: [],
+    guards: [],
+    triggers: [],
+    diagnostics: []
+  };
+}
+
+// common/language/cli/src/util.ts
+function toSnakeCase(str) {
+  if (/^[A-Z0-9_]+$/.test(str))
+    return str.toLowerCase();
+  return str.replace(/([a-z0-9])([A-Z])/g, "$1_$2").replace(/([A-Z])/g, (m, _c, offset) => offset === 0 ? m : m).replace(/([A-Z]+)([A-Z][a-z])/g, "$1_$2").toLowerCase().replace(/^_/, "");
+}
+function foreignKeyName(targetEntity) {
+  const snake = toSnakeCase(targetEntity).replace(/^bus_/, "");
+  return `${snake}_id`;
+}
+function stripQuotes(str) {
+  return str.replace(/^["']|["']$/g, "").trim();
+}
+function caps(match, count) {
+  const out = [];
+  for (let i = 1;i <= count; i += 1)
+    out.push(match[i] ?? "");
+  return out;
+}
+function splitHead(text) {
+  const trimmed = text.trim();
+  const at = trimmed.search(/\s/);
+  if (at < 0)
+    return { head: trimmed, rest: "" };
+  return { head: trimmed.slice(0, at), rest: trimmed.slice(at).trim() };
+}
+
+// common/language/cli/src/parser.ts
+function parseEml(source) {
+  const model = emptyModel();
+  fieldEnumRefs.length = 0;
+  fieldHelp.length = 0;
+  const diags = model.diagnostics;
+  const normalized = source.replace(/\r\n/g, `
+`);
+  const rawLines = normalized.split(`
+`);
+  const sections = [];
+  let current = null;
+  const pending = {};
+  rawLines.forEach((raw, idx) => {
+    const line = raw.trim();
+    const n = idx + 1;
+    if (!line)
+      return;
+    if (line.startsWith("%%")) {
+      const dir = parseDirective(line, n, model);
+      if (dir?.metaKind)
+        pending.metaKind = dir.metaKind;
+      if (dir?.metaName)
+        pending.metaName = dir.metaName;
+      if (dir?.rule)
+        pending.rule = dir.rule;
+      if (dir?.workflow)
+        pending.workflow = dir.workflow;
+      return;
+    }
+    const opener = line.match(SECTION_OPENERS);
+    if (opener) {
+      const [kw] = caps(opener, 1);
+      const type = kw === "erDiagram" ? "erd" : kw.startsWith("stateDiagram") ? "state" : "flow";
+      current = {
+        type,
+        metaKind: pending.metaKind,
+        metaName: pending.metaName,
+        rule: pending.rule,
+        workflow: pending.workflow,
+        startLine: n,
+        lines: []
+      };
+      sections.push(current);
+      pending.metaKind = undefined;
+      pending.metaName = undefined;
+      pending.rule = undefined;
+      pending.workflow = undefined;
+      return;
+    }
+    if (current)
+      current.lines.push({ text: line, n });
+  });
+  for (const section of sections) {
+    if (section.type === "erd") {
+      parseErdSection(section, model, diags);
+    } else if (section.type === "state") {
+      parseStateSection(section, model);
+    } else {
+      parseFlowSection(section, model);
+    }
+  }
+  applyFieldEnumRefs(model);
+  return model;
+}
+function parseDirective(line, n, model) {
+  const body = line.replace(/^%%/, "").trim();
+  const { head: keyword, rest } = splitHead(body);
+  switch (keyword) {
+    case "meta": {
+      const m = rest.match(/^([A-Za-z_][\w]*)\s*:\s*(.+)$/);
+      if (!m)
+        return;
+      const [key, rawValue] = caps(m, 2);
+      const value = rawValue.trim();
+      if (key === "kind")
+        return { metaKind: value };
+      if (key === "name") {
+        if (!model.meta.name)
+          model.meta.name = value;
+        return { metaName: value };
+      }
+      model.meta[key] = value;
+      return;
+    }
+    case "hook": {
+      const m = rest.match(/^(\w+)\s+(\w+)\s+on\s+(\w+)\s*(\[[^\]]*\])?/);
+      if (!m) {
+        if (/^\w+\s+on\s+\w+\s*$/.test(rest))
+          return;
+        model.diagnostics.push({
+          severity: "error",
+          code: "EML201",
+          message: `Invalid %%hook syntax: "${line}"`,
+          line: n
+        });
+        return;
+      }
+      const [type, handler, entity, paramsRaw] = caps(m, 4);
+      const fields = paramsRaw ? parseHookFields(paramsRaw) : [];
+      if (!isHookType(type)) {
+        model.diagnostics.push({
+          severity: "error",
+          code: "EML202",
+          message: `Unknown hook type "${type}" in "${line}"`,
+          line: n
+        });
+        return;
+      }
+      model.hooks.push({ type, handler, entity, fields });
+      return;
+    }
+    case "entity": {
+      const m = rest.match(/^(\w+)\s+([A-Za-z_]\w*)\s*:\s*(.+)$/);
+      if (m) {
+        const [entity, key, value] = caps(m, 3);
+        applyEntityMeta(model, entity, key, value.trim());
+      }
+      return;
+    }
+    case "field": {
+      const m = rest.match(/^(\w+)\.(\w+)\s+([A-Za-z_]\w*)\s*:\s*(.+)$/);
+      if (m) {
+        const [entity, attr, key, value] = caps(m, 4);
+        if (key === "enum")
+          fieldEnumRefs.push({ entity, attr, enumName: value.trim() });
+        else if (key === "help" || key === "description")
+          fieldHelp.push({ entity, attr, text: value.trim() });
+      }
+      return;
+    }
+    case "report": {
+      const split = rest.match(/^(.*?)\bsql:\s*(.+)$/s);
+      if (!split) {
+        model.diagnostics.push({
+          severity: "error",
+          code: "EML290",
+          message: `%%report has no sql: clause: "${line}"`,
+          line: n
+        });
+        return;
+      }
+      const [head, sql] = caps(split, 2);
+      const nameMatch = head.match(/^([A-Za-z_][\w-]*)\s*/);
+      if (!nameMatch) {
+        model.diagnostics.push({
+          severity: "error",
+          code: "EML291",
+          message: `%%report has no name: "${line}"`,
+          line: n
+        });
+        return;
+      }
+      const [name] = caps(nameMatch, 1);
+      const keys = head.slice(nameMatch[0].length);
+      const read = (key) => {
+        const m2 = keys.match(new RegExp(`\\b${key}:\\s*(.*?)(?=\\s+(?:title|entity|chart|x|y|mobile|help):|$)`, "s"));
+        return m2?.[1]?.trim() || undefined;
+      };
+      const chartRaw = read("chart");
+      const chart = chartRaw === "bar" || chartRaw === "line" || chartRaw === "pie" || chartRaw === "area" ? chartRaw : undefined;
+      if (chartRaw && !chart) {
+        model.diagnostics.push({
+          severity: "error",
+          code: "EML296",
+          message: `%%report "${name}" has unknown chart type "${chartRaw}".`,
+          line: n
+        });
+      }
+      model.reports.push({
+        name,
+        title: read("title") ?? name.replace(/[_-]+/g, " "),
+        entity: read("entity"),
+        chart,
+        x: read("x"),
+        y: read("y"),
+        help: read("help"),
+        mobile: read("mobile"),
+        sql: sql.trim()
+      });
+      return;
+    }
+    case "dashboard": {
+      const nameMatch = rest.match(/^([A-Za-z_][\w-]*)\s*/);
+      if (!nameMatch) {
+        model.diagnostics.push({
+          severity: "error",
+          code: "EML297",
+          message: `%%dashboard has no name: "${line}"`,
+          line: n
+        });
+        return;
+      }
+      const [name] = caps(nameMatch, 1);
+      const keys = rest.slice(nameMatch[0].length);
+      const marks = [...keys.matchAll(/(?:^|\s)(title|role|reports|mobile|help):/g)];
+      const values = {};
+      marks.forEach((mark, i) => {
+        const key = mark[1];
+        if (key in values)
+          return;
+        const from = (mark.index ?? 0) + mark[0].length;
+        const value = keys.slice(from, marks[i + 1]?.index ?? keys.length).trim();
+        if (value)
+          values[key] = value;
+      });
+      const read = (key) => values[key];
+      model.dashboards.push({
+        name,
+        title: read("title") ?? name.replace(/[_-]+/g, " "),
+        role: read("role"),
+        reports: (read("reports") ?? "").split(",").map((r) => r.trim()).filter(Boolean),
+        help: read("help"),
+        mobile: read("mobile")
+      });
+      return;
+    }
+    case "enum": {
+      const m = rest.match(/^(\w+)\s*:\s*(.+)$/);
+      if (m) {
+        const [name, rawValues] = caps(m, 2);
+        const parsed = parseEnumValues(rawValues);
+        const values = parsed.map((v) => v.value);
+        const labels = Object.fromEntries(parsed.filter((v) => v.label).map((v) => [v.value, v.label]));
+        if (!model.enums.some((e) => e.name === name)) {
+          model.enums.push(Object.keys(labels).length ? { name, values, labels } : { name, values });
+        }
+      }
+      return;
+    }
+    case "index": {
+      const m = rest.match(/^(\w+)\s*\(([^)]*)\)\s*(unique)?/i);
+      if (m) {
+        const [entity, rawColumns, uniqueFlag] = caps(m, 3);
+        const columns = rawColumns.split(",").map((c) => c.trim()).filter(Boolean);
+        model.indexes.push({ entity, columns, unique: !!uniqueFlag });
+      }
+      return;
+    }
+    case "rule": {
+      const m = rest.match(/^(\w+)\s+on\s+(\w+)(?:\s+event:\s*(\w+))?(?:\s+priority:\s*(\d+))?/);
+      if (m) {
+        const [name, entity, event, priority] = caps(m, 4);
+        return {
+          rule: {
+            name,
+            entity,
+            event: event || undefined,
+            priority: priority ? Number(priority) : undefined
+          }
+        };
+      }
+      return;
+    }
+    case "workflow": {
+      const m = rest.match(/^(\w+)\s+entity:\s*(\w+)\s+kind:\s*(\w+)/);
+      if (m) {
+        const [name, entity, kind] = caps(m, 3);
+        return {
+          workflow: {
+            name,
+            entity,
+            kind: kind || "hook"
+          }
+        };
+      }
+      return;
+    }
+    case "guard": {
+      const m = rest.match(/^(\S+)\s+on\s+(\w+)\.(\w+)/);
+      if (m) {
+        const [roleExpr, entity, op] = caps(m, 3);
+        const roles = roleExpr.split("|").map((r) => r.replace(/^role:/, "").trim()).filter(Boolean);
+        model.guards.push({ roles, entity, op });
+      }
+      return;
+    }
+    case "trigger": {
+      const m = rest.match(/^(.+?)\s*->\s*(\w+)\s+on\s+(\w+)/);
+      if (m) {
+        const [source, handler, entity] = caps(m, 3);
+        model.triggers.push({ source: source.trim(), handler, entity });
+      }
+      return;
+    }
+    default:
+      return;
+  }
+}
+function parseHookFields(paramsRaw) {
+  const inner = paramsRaw.slice(1, -1);
+  return inner.split(",").map((p) => p.trim().replace(/^field:\s*/, "")).filter(Boolean);
+}
+function applyEntityMeta(model, name, key, value) {
+  const ensure = () => {
+    let e = model.entities.find((x) => x.name === name);
+    if (!e) {
+      e = {
+        name,
+        tableName: toSnakeCase(name),
+        attributes: [],
+        primaryKey: "id",
+        timestamps: true
+      };
+      model.entities.push(e);
+    }
+    return e;
+  };
+  const e = ensure();
+  if (key === "audited")
+    e.audited = value === "true";
+  else if (key === "softDelete")
+    e.softDelete = value === "true";
+  else if (key === "prefix")
+    e.prefix = value;
+  else if (key === "label")
+    e.label = value;
+  else if (key === "help" || key === "description")
+    e.help = value;
+}
+function parseErdSection(section, model, diags) {
+  let currentEntity = null;
+  let attrs = [];
+  const flush = () => {
+    if (currentEntity) {
+      mergeEntity(model, currentEntity, attrs);
+      currentEntity = null;
+      attrs = [];
+    }
+  };
+  for (const { text, n } of section.lines) {
+    const rel = parseRelationship(text);
+    if (rel) {
+      model.relationships.push(rel);
+      continue;
+    }
+    const start = text.match(/^([A-Za-z][\w]*)\s*\{$/);
+    if (start) {
+      flush();
+      const [entityName] = caps(start, 1);
+      currentEntity = {
+        name: entityName,
+        tableName: toSnakeCase(entityName),
+        attributes: [],
+        primaryKey: "id",
+        timestamps: true
+      };
+      continue;
+    }
+    if (text === "}") {
+      flush();
+      continue;
+    }
+    if (currentEntity) {
+      const attr = parseAttribute(text);
+      if (attr)
+        attrs.push(attr);
+      else
+        diags.push({
+          severity: "warning",
+          code: "EML110",
+          message: `Could not parse attribute: "${text}"`,
+          line: n
+        });
+    }
+  }
+  flush();
+}
+function mergeEntity(model, entity, attrs) {
+  const existing = model.entities.find((e) => e.name === entity.name);
+  const target = existing ?? entity;
+  if (existing) {
+    existing.tableName = toSnakeCase(entity.name);
+    existing.timestamps = entity.timestamps;
+  } else {
+    model.entities.push(entity);
+  }
+  target.attributes = attrs;
+  const hasId = attrs.some((a) => a.name === "id" || a.name.endsWith("_id"));
+  if (!hasId) {
+    attrs.unshift({
+      name: "id",
+      type: "string",
+      rawType: "string",
+      required: true,
+      unique: true,
+      isPrimaryKey: true,
+      isForeignKey: false
+    });
+  }
+  const pk = attrs.find((a) => a.isPrimaryKey) ?? attrs.find((a) => a.name === "id");
+  target.primaryKey = pk?.name ?? "id";
+}
+function parseAttribute(line) {
+  const descMatch = line.match(/"([^"]*)"\s*$/);
+  const description = descMatch ? caps(descMatch, 1)[0] : undefined;
+  const withoutDesc = descMatch ? line.slice(0, descMatch.index).trim() : line;
+  const parts = withoutDesc.split(/\s+/);
+  if (parts.length < 2)
+    return null;
+  const rawTypeToken = parts[0] ?? "";
+  const name = parts[1] ?? "";
+  if (!/^[A-Za-z][\w]*$/.test(name))
+    return null;
+  const lengthMatch = rawTypeToken.match(/\((\d+)\)/);
+  const maxLength = lengthMatch ? Number(caps(lengthMatch, 1)[0]) : undefined;
+  const rawType = rawTypeToken.replace(/\(\d+\)/, "");
+  const type = normalizeType(rawType);
+  const modifiers = parts.slice(2).map((m) => m.toUpperCase());
+  const isPrimaryKey = modifiers.includes("PK");
+  const isForeignKey = modifiers.includes("FK");
+  const isUnique = modifiers.includes("UK") || modifiers.includes("UNIQUE");
+  const isOptional = modifiers.includes("OPTIONAL") || modifiers.includes("NULL");
+  return {
+    name,
+    type,
+    rawType,
+    maxLength,
+    required: !isOptional && !isPrimaryKey,
+    unique: isUnique || isPrimaryKey,
+    isPrimaryKey,
+    isForeignKey,
+    description
+  };
+}
+function parseRelationship(line) {
+  const m = line.match(/^([A-Za-z_]\w*)\s+([|}][|o](?:--|\.\.)[|o][|{])\s+([A-Za-z_]\w*)\s*(?::\s*(.+))?$/);
+  if (!m)
+    return null;
+  const [source, opRaw, target, labelRaw] = caps(m, 4);
+  const op = opRaw.replace("..", "--");
+  const kind = cardinalityKind(op);
+  if (!kind)
+    return null;
+  const label = labelRaw ? stripQuotes(labelRaw) : `${source.toLowerCase()}_${target.toLowerCase()}`;
+  return {
+    name: label.replace(/\s+/g, "_").toLowerCase(),
+    source,
+    target,
+    cardinality: kind,
+    operator: op,
+    foreignKey: foreignKeyName(target)
+  };
+}
+function parseFlowSection(section, model) {
+  const { nodes, edges } = parseFlowGraph(section.lines.map((l) => l.text));
+  const rule = section.rule;
+  const workflow = section.workflow;
+  const isRules = section.metaKind === "rules" || !!rule && section.metaKind !== "workflow" && !workflow;
+  if (isRules) {
+    model.rules.push({
+      name: rule?.name ?? section.metaName ?? `rule_${model.rules.length + 1}`,
+      entity: rule?.entity,
+      event: rule?.event,
+      priority: rule?.priority,
+      nodes,
+      edges,
+      raw: `flowchart TD
+${section.lines.map((l) => `    ${l.text}`).join(`
+`)}
+`
+    });
+    return;
+  }
+  const wf = {
+    name: workflow?.name ?? section.metaName ?? `workflow_${model.workflows.length + 1}`,
+    entity: workflow?.entity,
+    kind: workflow?.kind ?? "hook",
+    hooks: workflow?.entity ? model.hooks.filter((h) => h.entity === workflow.entity) : [],
+    states: [],
+    transitions: [],
+    guards: workflow?.entity ? model.guards.filter((g) => g.entity === workflow.entity) : [],
+    triggers: workflow?.entity ? model.triggers.filter((t) => t.entity === workflow.entity) : []
+  };
+  model.workflows.push(wf);
+}
+function parseFlowGraph(lines) {
+  const nodesById = new Map;
+  const edges = [];
+  const nodeToken = "([A-Za-z_]\\w*)(\\(\\[[^\\]]*\\]\\)|\\(\\([^)]*\\)\\)|\\{[^}]*\\}|\\[[^\\]]*\\]|\\([^)]*\\))?";
+  const edgeRe = new RegExp(`^${nodeToken}\\s*(?:-->|---|-\\.->|==>)\\s*(?:\\|([^|]*)\\|)?\\s*${nodeToken}`);
+  const ensureNode = (id, suffix) => {
+    const existing = nodesById.get(id);
+    if (existing) {
+      if (suffix && existing.label === id) {
+        const parsed = parseNode(id, suffix);
+        if (parsed)
+          nodesById.set(id, parsed);
+      }
+      return;
+    }
+    nodesById.set(id, suffix ? parseNode(id, suffix) ?? bareNode(id) : bareNode(id));
+  };
+  for (const line of lines) {
+    const em = line.match(edgeRe);
+    if (em) {
+      const [srcId, srcSuffix, edgeLabel, tgtId, tgtSuffix] = caps(em, 5);
+      ensureNode(srcId, srcSuffix);
+      ensureNode(tgtId, tgtSuffix);
+      edges.push({ source: srcId, target: tgtId, label: edgeLabel?.trim() || undefined });
+      continue;
+    }
+    const nm = line.match(new RegExp(`^${nodeToken}\\s*$`));
+    if (nm?.[1] && nm[2])
+      ensureNode(nm[1], nm[2]);
+  }
+  const sources = new Set(edges.map((e) => e.source));
+  const targets = new Set(edges.map((e) => e.target));
+  for (const node of nodesById.values()) {
+    node.jdmType = resolveJdmType(node.shape, sources.has(node.id), targets.has(node.id));
+    if (node.shape === "diamond")
+      node.condition = parseCondition(node.label);
+  }
+  return { nodes: [...nodesById.values()], edges };
+}
+function bareNode(id) {
+  return { id, label: id, shape: "rect", jdmType: "expressionNode" };
+}
+function parseNode(id, suffix) {
+  const shapes = [
+    { re: /^\(\[(.+?)\]\)$/, shape: "stadium", jdmType: "inputNode" },
+    { re: /^\(\((.+?)\)\)$/, shape: "circle", jdmType: "functionNode" },
+    { re: /^\{(.+?)\}$/, shape: "diamond", jdmType: "switchNode" },
+    { re: /^\[(.+?)\]$/, shape: "rect", jdmType: "expressionNode" },
+    { re: /^\((.+?)\)$/, shape: "rounded", jdmType: "functionNode" }
+  ];
+  for (const { re, shape, jdmType } of shapes) {
+    const m = suffix.match(re);
+    if (m)
+      return { id, label: caps(m, 1)[0].trim(), shape, jdmType };
+  }
+  return null;
+}
+function resolveJdmType(shape, isSource, isTarget) {
+  if (shape === "stadium")
+    return isTarget && !isSource ? "outputNode" : "inputNode";
+  if (shape === "diamond")
+    return "switchNode";
+  if (shape === "circle" || shape === "rounded")
+    return "functionNode";
+  return "expressionNode";
+}
+function parseCondition(label) {
+  const cleaned = label.replace(/\?$/, "").trim();
+  const cmp = cleaned.match(/^(.+?)\s*(>=|<=|==|!=|>|<)\s*(.+)$/);
+  if (cmp) {
+    const [cmpField, cmpOp, cmpValue] = caps(cmp, 3);
+    const rawVal = stripQuotes(cmpValue).replace(/[$,]/g, "");
+    const num = Number(rawVal);
+    const value = Number.isNaN(num) ? rawVal === "true" ? true : rawVal === "false" ? false : rawVal : num;
+    return {
+      field: fieldSlug(cmpField),
+      op: cmpOp,
+      value,
+      raw: cleaned
+    };
+  }
+  const contains = cleaned.match(/^(.+?)\s+contains\s+(.+)$/i);
+  if (contains) {
+    const [containsField, containsValue] = caps(contains, 2);
+    return {
+      field: fieldSlug(containsField),
+      op: "contains",
+      value: stripQuotes(containsValue),
+      raw: cleaned
+    };
+  }
+  return;
+}
+function fieldSlug(text) {
+  return toSnakeCase(text.replace(/[^A-Za-z0-9_ ]/g, "").trim().replace(/\s+/g, "_"));
+}
+function parseStateSection(section, model) {
+  const states = new Set;
+  const transitions = [];
+  for (const { text } of section.lines) {
+    const m = text.match(/^(\[\*\]|\w+)\s*-->\s*(\[\*\]|\w+)\s*(?::\s*(.+))?$/);
+    if (!m)
+      continue;
+    const [from, to, rawEvent] = caps(m, 3);
+    const event = rawEvent.trim() || undefined;
+    if (from !== "[*]")
+      states.add(from);
+    if (to !== "[*]")
+      states.add(to);
+    transitions.push({ from, to, event });
+  }
+  const wf = section.workflow;
+  const entity = wf?.entity;
+  model.workflows.push({
+    name: wf?.name ?? section.metaName ?? `workflow_${model.workflows.length + 1}`,
+    entity,
+    kind: "state",
+    hooks: entity ? model.hooks.filter((h) => h.entity === entity) : [],
+    states: [...states],
+    transitions,
+    guards: entity ? model.guards.filter((g) => g.entity === entity) : [],
+    triggers: entity ? model.triggers.filter((t) => t.entity === entity) : []
+  });
+}
+function applyFieldEnumRefs(model) {
+  for (const ref of fieldEnumRefs) {
+    const entity = model.entities.find((e) => e.name === ref.entity);
+    const attr = entity?.attributes.find((a) => a.name === ref.attr);
+    if (attr)
+      attr.enumRef = ref.enumName;
+  }
+  fieldEnumRefs.length = 0;
+  for (const h of fieldHelp) {
+    const entity = model.entities.find((e) => e.name === h.entity);
+    const attr = entity?.attributes.find((a) => a.name === h.attr);
+    if (attr)
+      attr.description = h.text;
+  }
+  fieldHelp.length = 0;
+}
+var SECTION_OPENERS, fieldEnumRefs, fieldHelp;
+var init_parser = __esm(() => {
+  init_dictionary_directives();
+  init_language();
+  SECTION_OPENERS = /^(erDiagram|flowchart|graph|stateDiagram-v2|stateDiagram)\b/;
+  fieldEnumRefs = [];
+  fieldHelp = [];
+});
+
+// common/language/icons.ts
+function iconId(name) {
+  const trimmed = name.trim();
+  if (LUCIDE_ICONS.has(trimmed))
+    return trimmed;
+  return trimmed.replace(/[\s_]+/g, "-").replace(/([A-Z]+)([A-Z][a-z])/g, "$1-$2").replace(/([a-z\d])([A-Z])/g, "$1-$2").replace(/([A-Za-z])(\d)/g, "$1-$2").replace(/([A-Z])(?=[A-Z])/g, "$1-").toLowerCase().replace(/-+/g, "-");
+}
+function isKnownIcon(name) {
+  return /^data:image\//i.test(name.trim()) || LUCIDE_ICONS.has(iconId(name));
+}
+function wordsOf(entity) {
+  return entity.replace(/([a-z\d])([A-Z])/g, "$1 $2").replace(/([A-Z]+)([A-Z][a-z])/g, "$1 $2").toLowerCase().split(/[^a-z\d]+/).filter(Boolean).map((word) => DEPICTS[word] || WEAK[word] ? word : word.replace(/ies$/, "y").replace(/s$/, ""));
+}
+function suggestIcon(entity, taken = new Set) {
+  const words = wordsOf(entity).reverse();
+  const pairs = words.slice(1).map((word, index) => DEPICTS[`${word}${words[index]}`]);
+  const strong = words.filter((word) => DEPICTS[word] && !WEAK[word]).map((word) => DEPICTS[word]);
+  const weak = words.map((word) => WEAK[word]).filter((icons) => icons !== undefined);
+  const candidates = [...pairs.filter((icons) => icons !== undefined), ...strong, ...weak].flatMap((icons) => icons.split(" "));
+  if (candidates.length === 0)
+    candidates.push("box", "shapes", "square-stack", "component");
+  return candidates.find((icon) => !taken.has(icon)) ?? candidates[0];
+}
+function nearestIcon(name) {
+  const id = iconId(name);
+  if (id.length < 3)
+    return;
+  const near = (icon) => icon.startsWith(`${id}-`);
+  return SUGGESTED_ICONS.find(near) ?? [...LUCIDE_ICONS].find(near);
+}
+function iconLabel(id) {
+  return id.split("-").map((part) => part.charAt(0).toUpperCase() + part.slice(1)).join("");
+}
+var LUCIDE_ICONS, DEPICTS, WEAK, SUGGESTED_ICONS;
+var init_icons = __esm(() => {
+  LUCIDE_ICONS = new Set(`
+a-arrow-down a-arrow-up a-large-small accessibility activity activity-square ad air-vent
+airplay alarm-check alarm-clock alarm-clock-check alarm-clock-minus alarm-clock-off
+alarm-clock-plus alarm-minus alarm-plus alarm-smoke album alert-circle alert-octagon
+alert-triangle align-center align-center-horizontal align-center-vertical align-end-horizontal
+align-end-vertical align-horizontal-distribute-center align-horizontal-distribute-end
+align-horizontal-distribute-start align-horizontal-justify-center align-horizontal-justify-end
+align-horizontal-justify-start align-horizontal-space-around align-horizontal-space-between
+align-justify align-left align-right align-start-horizontal align-start-vertical
+align-vertical-distribute-center align-vertical-distribute-end align-vertical-distribute-start
+align-vertical-justify-center align-vertical-justify-end align-vertical-justify-start
+align-vertical-space-around align-vertical-space-between ambulance ampersand ampersands
+amphora anchor angry annoyed antenna anvil aperture app-window app-window-mac apple archive
+archive-restore archive-x area-chart armchair arrow-big-down arrow-big-down-dash
+arrow-big-left arrow-big-left-dash arrow-big-right arrow-big-right-dash arrow-big-up
+arrow-big-up-dash arrow-down arrow-down-0-1 arrow-down-01 arrow-down-1-0 arrow-down-10
+arrow-down-a-z arrow-down-az arrow-down-circle arrow-down-from-line arrow-down-left
+arrow-down-left-from-circle arrow-down-left-from-square arrow-down-left-square
+arrow-down-narrow-wide arrow-down-right arrow-down-right-from-circle
+arrow-down-right-from-square arrow-down-right-square arrow-down-square arrow-down-to-dot
+arrow-down-to-line arrow-down-up arrow-down-wide-narrow arrow-down-z-a arrow-down-za
+arrow-left arrow-left-circle arrow-left-from-line arrow-left-right arrow-left-square
+arrow-left-to-line arrow-right arrow-right-circle arrow-right-from-line arrow-right-left
+arrow-right-square arrow-right-to-line arrow-up arrow-up-0-1 arrow-up-01 arrow-up-1-0
+arrow-up-10 arrow-up-a-z arrow-up-az arrow-up-circle arrow-up-down arrow-up-from-dot
+arrow-up-from-line arrow-up-left arrow-up-left-from-circle arrow-up-left-from-square
+arrow-up-left-square arrow-up-narrow-wide arrow-up-right arrow-up-right-from-circle
+arrow-up-right-from-square arrow-up-right-square arrow-up-square arrow-up-to-line
+arrow-up-wide-narrow arrow-up-z-a arrow-up-za arrows-up-from-line asterisk asterisk-square
+astroid at-sign atom audio-lines audio-waveform award axe axis-3-d axis-3d baby backpack badge
+badge-alert badge-cent badge-check badge-dollar-sign badge-euro badge-help badge-indian-rupee
+badge-info badge-japanese-yen badge-minus badge-percent badge-plus badge-pound-sterling
+badge-question-mark badge-russian-ruble badge-swiss-franc badge-turkish-lira badge-x
+baggage-claim balloon ban banana bandage banknote banknote-arrow-down banknote-arrow-up
+banknote-check banknote-x bar-chart bar-chart-2 bar-chart-3 bar-chart-4 bar-chart-big
+bar-chart-horizontal bar-chart-horizontal-big barcode barrel baseline bath battery
+battery-charging battery-full battery-low battery-medium battery-plus battery-warning beaker
+bean bean-off bed bed-double bed-single beef beef-off beer beer-off bell bell-check bell-dot
+bell-electric bell-minus bell-off bell-plus bell-ring between-horizonal-end
+between-horizonal-start between-horizontal-end between-horizontal-start between-vertical-end
+between-vertical-start biceps-flexed bike binary binoculars biohazard bird birdhouse bitcoin
+blend blender blinds blocks bluetooth bluetooth-connected bluetooth-off bluetooth-searching
+bold bolt bomb bone bone-fracture book book-a book-alert book-audio book-check book-copy
+book-dashed book-down book-headphones book-heart book-image book-key book-lock book-marked
+book-minus book-open book-open-check book-open-text book-plus book-search book-template
+book-text book-type book-up book-up-2 book-user book-x bookmark bookmark-check bookmark-minus
+bookmark-off bookmark-plus bookmark-x boom-box bot bot-message-square bot-off bottle-wine
+bow-arrow box box-select boxes braces brackets brain brain-circuit brain-cog brick-wall
+brick-wall-fire brick-wall-shield briefcase briefcase-business briefcase-conveyor-belt
+briefcase-medical bring-to-front broccoli brush brush-cleaning bubbles bug bug-off bug-play
+building building-2 bus bus-front cable cable-car cake cake-slice calculator calendar
+calendar-1 calendar-arrow-down calendar-arrow-up calendar-check calendar-check-2
+calendar-clock calendar-cog calendar-days calendar-fold calendar-heart calendar-minus
+calendar-minus-2 calendar-off calendar-plus calendar-plus-2 calendar-range calendar-search
+calendar-sync calendar-x calendar-x-2 calendars camera camera-off candlestick-chart candy
+candy-cane candy-off cannabis cannabis-off captions captions-off car car-front car-taxi-front
+caravan card-sim carrot case-lower case-sensitive case-upper cassette-tape cast castle cat
+cctv cctv-off chart-area chart-bar chart-bar-big chart-bar-decreasing chart-bar-increasing
+chart-bar-stacked chart-candlestick chart-column chart-column-big chart-column-decreasing
+chart-column-increasing chart-column-stacked chart-gantt chart-line chart-network
+chart-no-axes-column chart-no-axes-column-decreasing chart-no-axes-column-increasing
+chart-no-axes-combined chart-no-axes-gantt chart-pie chart-scatter chart-spline check
+check-check check-circle check-circle-2 check-line check-square check-square-2 chef-hat cherry
+chess-bishop chess-king chess-knight chess-pawn chess-queen chess-rook chevron-down
+chevron-down-circle chevron-down-square chevron-first chevron-last chevron-left
+chevron-left-circle chevron-left-square chevron-right chevron-right-circle
+chevron-right-square chevron-up chevron-up-circle chevron-up-square chevrons-down
+chevrons-down-up chevrons-left chevrons-left-right chevrons-left-right-ellipsis chevrons-right
+chevrons-right-left chevrons-up chevrons-up-down church cigarette cigarette-off circle
+circle-alert circle-arrow-down circle-arrow-left circle-arrow-out-down-left
+circle-arrow-out-down-right circle-arrow-out-up-left circle-arrow-out-up-right
+circle-arrow-right circle-arrow-up circle-check circle-check-big circle-chevron-down
+circle-chevron-left circle-chevron-right circle-chevron-up circle-dashed circle-divide
+circle-dollar-sign circle-dot circle-dot-dashed circle-ellipsis circle-equal circle-euro
+circle-fading-arrow-up circle-fading-plus circle-gauge circle-help circle-minus circle-off
+circle-parking circle-parking-off circle-pause circle-percent circle-pile circle-play
+circle-plus circle-pound-sterling circle-power circle-question-mark circle-slash
+circle-slash-2 circle-slashed circle-small circle-star circle-stop circle-user
+circle-user-round circle-x circuit-board citrus clapperboard clipboard clipboard-check
+clipboard-clock clipboard-copy clipboard-edit clipboard-list clipboard-minus clipboard-paste
+clipboard-pen clipboard-pen-line clipboard-plus clipboard-signature clipboard-type clipboard-x
+clock clock-1 clock-10 clock-11 clock-12 clock-2 clock-3 clock-4 clock-5 clock-6 clock-7
+clock-8 clock-9 clock-alert clock-arrow-down clock-arrow-left clock-arrow-right clock-arrow-up
+clock-check clock-fading clock-plus closed-caption cloud cloud-alert cloud-backup cloud-check
+cloud-cog cloud-download cloud-drizzle cloud-fog cloud-hail cloud-lightning cloud-moon
+cloud-moon-rain cloud-off cloud-rain cloud-rain-wind cloud-snow cloud-sun cloud-sun-rain
+cloud-sync cloud-upload cloudy clover club code code-2 code-square code-xml coffee cog coins
+columns columns-2 columns-3 columns-3-cog columns-4 columns-settings combine command compass
+component computer concierge-bell cone construction contact contact-2 contact-round container
+contrast cookie cooking-pot copy copy-check copy-minus copy-plus copy-slash copy-x copyleft
+copyright corner-down-left corner-down-right corner-left-down corner-left-up corner-right-down
+corner-right-up corner-up-left corner-up-right cpu creative-commons credit-card croissant crop
+cross crosshair crown cuboid cup-soda curly-braces currency cylinder dam database
+database-arrow-down database-arrow-up database-backup database-check database-minus
+database-plus database-search database-x database-zap decimals-arrow-left decimals-arrow-right
+delete dessert diameter diamond diamond-minus diamond-percent diamond-plus dice-1 dice-2
+dice-3 dice-4 dice-5 dice-6 dices diff disc disc-2 disc-3 disc-album divide divide-circle
+divide-square dna dna-off dock dog dollar-sign donut door-closed door-closed-locked door-open
+dot dot-square download download-cloud drafting-compass drama drill drone droplet droplet-off
+droplets drum drumstick dumbbell ear ear-off earth earth-lock eclipse edit edit-2 edit-3 egg
+egg-fried egg-off ellipse ellipsis ellipsis-vertical equal equal-approximately equal-not
+equal-square eraser ethernet-port euro ev-charger expand external-link eye eye-closed
+eye-dashed eye-off factory fan fast-forward feather fence ferris-wheel file file-archive
+file-audio file-audio-2 file-axis-3-d file-axis-3d file-badge file-badge-2 file-bar-chart
+file-bar-chart-2 file-box file-braces file-braces-corner file-chart-column
+file-chart-column-increasing file-chart-line file-chart-pie file-check file-check-2
+file-check-corner file-clock file-code file-code-2 file-code-corner file-cog file-cog-2
+file-diff file-digit file-down file-edit file-exclamation-point file-headphone file-heart
+file-image file-input file-json file-json-2 file-key file-key-2 file-line-chart file-lock
+file-lock-2 file-minus file-minus-2 file-minus-corner file-music file-output file-pen
+file-pen-line file-pie-chart file-play file-plus file-plus-2 file-plus-corner file-question
+file-question-mark file-scan file-search file-search-2 file-search-corner file-signal
+file-signature file-sliders file-spreadsheet file-stack file-symlink file-terminal file-text
+file-type file-type-2 file-type-corner file-up file-user file-video file-video-2
+file-video-camera file-volume file-volume-2 file-warning file-x file-x-2 file-x-corner files
+film filter filter-x fingerprint fingerprint-pattern fire-extinguisher fish fish-off
+fish-symbol fishing-hook fishing-rod flag flag-off flag-triangle-left flag-triangle-right
+flame flame-kindling flashlight flashlight-off flask-conical flask-conical-off flask-round
+flip-horizontal flip-horizontal-2 flip-vertical flip-vertical-2 flower flower-2 focus
+fold-horizontal fold-vertical folder folder-archive folder-bookmark folder-check folder-clock
+folder-closed folder-code folder-cog folder-cog-2 folder-dot folder-down folder-edit
+folder-git folder-git-2 folder-heart folder-input folder-kanban folder-key folder-lock
+folder-minus folder-open folder-open-dot folder-output folder-pen folder-plus folder-root
+folder-search folder-search-2 folder-symlink folder-sync folder-tree folder-up folder-x
+folders footprints fork-knife fork-knife-crossed forklift form form-input forward frame frown
+fuel fullscreen function-square funnel funnel-plus funnel-x gallery-horizontal
+gallery-horizontal-end gallery-thumbnails gallery-vertical gallery-vertical-end gamepad
+gamepad-2 gamepad-directional gantt-chart gantt-chart-square gauge gauge-circle gavel gem
+georgian-lari ghost gift git-branch git-branch-minus git-branch-plus git-commit
+git-commit-horizontal git-commit-vertical git-compare git-compare-arrows git-fork git-graph
+git-merge git-merge-conflict git-pull-request git-pull-request-arrow git-pull-request-closed
+git-pull-request-create git-pull-request-create-arrow git-pull-request-draft glass-water
+glasses globe globe-2 globe-check globe-lock globe-off globe-x goal gpu grab graduation-cap
+grape grid grid-2-x-2 grid-2-x-2-check grid-2-x-2-plus grid-2-x-2-x grid-2x2 grid-2x2-check
+grid-2x2-plus grid-2x2-x grid-3-x-3 grid-3x2 grid-3x3 grip grip-horizontal grip-vertical group
+guitar ham hamburger hammer hand hand-coins hand-fist hand-grab hand-heart hand-helping
+hand-metal hand-platter handbag handshake hard-drive hard-drive-download hard-drive-upload
+hard-hat hash hat-glasses haze hd hdmi-port heading heading-1 heading-2 heading-3 heading-4
+heading-5 heading-6 headphone-off headphones headset heart heart-crack heart-handshake
+heart-minus heart-off heart-plus heart-pulse heart-x heater helicopter help-circle
+helping-hand hexagon highlighter history home hop hop-off hospital hotel hourglass house
+house-heart house-plug house-plus house-wifi ice-cream ice-cream-2 ice-cream-bowl
+ice-cream-cone id-card id-card-lanyard image image-down image-minus image-off image-play
+image-plus image-up image-upscale images import inbox indent indent-decrease indent-increase
+indian-rupee infinity info inspect inspection-panel italic iteration-ccw iteration-cw
+japanese-yen joystick kanban kanban-square kanban-square-dashed kayak key key-round key-square
+keyboard keyboard-music keyboard-off lamp lamp-ceiling lamp-desk lamp-floor lamp-wall-down
+lamp-wall-up land-plot landmark languages laptop laptop-2 laptop-minimal laptop-minimal-check
+lasso lasso-select laugh layers layers-2 layers-3 layers-minus layers-plus layout
+layout-dashboard layout-freeform layout-grid layout-list layout-panel-left layout-panel-top
+layout-template leaf leafy-green lectern lens-concave lens-convex letter-text library
+library-big library-square life-buoy ligature lightbulb lightbulb-off line-chart
+line-dot-right-horizontal line-squiggle line-style link link-2 link-2-off list list-check
+list-checks list-chevrons-down-up list-chevrons-up-down list-collapse list-end list-filter
+list-filter-plus list-indent-decrease list-indent-increase list-minus list-music list-ordered
+list-plus list-restart list-sort-ascending list-sort-descending list-start list-todo list-tree
+list-video list-x loader loader-2 loader-circle loader-pinwheel locate locate-fixed locate-off
+location-edit lock lock-keyhole lock-keyhole-open lock-open log-in log-out logs lollipop
+luggage m-square magnet mail mail-check mail-minus mail-open mail-plus mail-question
+mail-question-mark mail-search mail-warning mail-x mailbox mails map map-minus map-pin
+map-pin-check map-pin-check-inside map-pin-house map-pin-minus map-pin-minus-inside
+map-pin-off map-pin-pen map-pin-plus map-pin-plus-inside map-pin-search map-pin-x
+map-pin-x-inside map-pinned map-plus mars mars-stroke martini maximize maximize-2 medal
+megaphone megaphone-off meh memory-stick menu menu-square merge message-circle
+message-circle-check message-circle-code message-circle-dashed message-circle-heart
+message-circle-more message-circle-off message-circle-plus message-circle-question
+message-circle-question-mark message-circle-reply message-circle-warning message-circle-x
+message-square message-square-check message-square-code message-square-dashed
+message-square-diff message-square-dot message-square-heart message-square-lock
+message-square-more message-square-off message-square-plus message-square-quote
+message-square-reply message-square-share message-square-text message-square-warning
+message-square-x messages-square metronome mic mic-2 mic-audio-lines mic-off mic-signal
+mic-vocal microchip microscope microwave milestone milk milk-off minimize minimize-2 minus
+minus-circle minus-square mirror-rectangular mirror-round monitor monitor-check monitor-cloud
+monitor-cog monitor-dot monitor-down monitor-off monitor-pause monitor-play monitor-smartphone
+monitor-speaker monitor-stop monitor-up monitor-x moon moon-star more-horizontal more-vertical
+mosque motorbike mountain mountain-snow mouse mouse-left mouse-off mouse-pointer
+mouse-pointer-2 mouse-pointer-2-off mouse-pointer-ban mouse-pointer-click
+mouse-pointer-square-dashed mouse-right move move-3-d move-3d move-diagonal move-diagonal-2
+move-down move-down-left move-down-right move-horizontal move-left move-right move-up
+move-up-left move-up-right move-vertical music music-2 music-3 music-4 navigation navigation-2
+navigation-2-off navigation-off network newspaper nfc non-binary notebook notebook-pen
+notebook-tabs notebook-text notepad-text notepad-text-dashed nut nut-off octagon octagon-alert
+octagon-minus octagon-pause octagon-x omega option orbit origami outdent package package-2
+package-check package-minus package-open package-plus package-search package-x paint-bucket
+paint-roller paintbrush paintbrush-2 paintbrush-vertical palette palmtree panda panel-bottom
+panel-bottom-close panel-bottom-dashed panel-bottom-inactive panel-bottom-open panel-left
+panel-left-close panel-left-dashed panel-left-inactive panel-left-open panel-left-right-dashed
+panel-right panel-right-close panel-right-dashed panel-right-inactive panel-right-open
+panel-top panel-top-bottom-dashed panel-top-close panel-top-dashed panel-top-inactive
+panel-top-open panels-left-bottom panels-left-right panels-right-bottom panels-top-bottom
+panels-top-left paper-bag paperclip parasol parentheses parking-circle parking-circle-off
+parking-meter parking-square parking-square-off party-popper pause pause-circle pause-octagon
+paw-print pc-case pen pen-box pen-line pen-off pen-square pen-tool pencil pencil-line
+pencil-off pencil-ruler pencil-sparkles pentagon percent percent-circle percent-diamond
+percent-square person-standing phi philippine-peso phone phone-call phone-forwarded
+phone-incoming phone-missed phone-off phone-outgoing pi pi-square piano pickaxe
+picture-in-picture picture-in-picture-2 pie-chart piggy-bank pilcrow pilcrow-left
+pilcrow-right pilcrow-square pill pill-bottle pin pin-off pipette pizza plane plane-landing
+plane-takeoff play play-circle play-off play-square plug plug-2 plug-zap plug-zap-2 plus
+plus-circle plus-square pocket-knife podcast podium pointer pointer-off popcorn popsicle
+pound-sterling power power-circle power-off power-square presentation printer printer-check
+printer-x projector proportions puzzle pyramid qr-code quote rabbit radar radiation radical
+radio radio-off radio-receiver radio-tower radius rainbow rat ratio receipt receipt-cent
+receipt-euro receipt-indian-rupee receipt-japanese-yen receipt-pound-sterling
+receipt-russian-ruble receipt-swiss-franc receipt-text receipt-turkish-lira rectangle-circle
+rectangle-ellipsis rectangle-goggles rectangle-horizontal rectangle-vertical recycle redo
+redo-2 redo-dot refresh-ccw refresh-ccw-dot refresh-cw refresh-cw-off refrigerator regex
+remove-formatting repeat repeat-1 repeat-2 repeat-off replace replace-all reply reply-all
+rewind ribbon road rocket rocking-chair roller-coaster rose rotate-3-d rotate-3d rotate-ccw
+rotate-ccw-clock rotate-ccw-key rotate-ccw-square rotate-cw rotate-cw-fading-clock
+rotate-cw-square route route-off router rows rows-2 rows-3 rows-4 rss ruler
+ruler-dimension-line russian-ruble sailboat salad sandwich satellite satellite-dish
+saudi-riyal save save-all save-check save-off save-pen save-plus scale scale-3-d scale-3d
+scaling scan scan-barcode scan-box scan-eye scan-face scan-heart scan-line scan-qr-code
+scan-search scan-square scan-text scatter-chart school school-2 scissors scissors-line-dashed
+scissors-square scissors-square-dashed-bottom scooter screen-share screen-share-off scroll
+scroll-text search search-alert search-check search-code search-slash search-x section send
+send-horizonal send-horizontal send-to-back separator-horizontal separator-vertical server
+server-cog server-crash server-off server-plus settings settings-2 shapes share share-2 sheet
+shell shelving-unit shield shield-alert shield-ban shield-check shield-close shield-cog
+shield-cog-corner shield-ellipsis shield-half shield-keyhole shield-minus shield-off
+shield-plus shield-question shield-question-mark shield-user shield-x ship ship-wheel shirt
+shopping-bag shopping-basket shopping-cart shovel shower-head shredder shrimp shrink shrub
+shuffle sidebar sidebar-close sidebar-open sigma sigma-square signal signal-high signal-low
+signal-medium signal-zero signature signpost signpost-big siren skip-back skip-forward skull
+slash slash-square slice sliders sliders-horizontal sliders-vertical smartphone
+smartphone-charging smartphone-nfc smile smile-plus snail snowflake soap-dispenser-droplet
+sofa solar-panel sort-asc sort-desc soup space spade sparkle sparkles speaker speech
+spell-check spell-check-2 spline spline-pointer split split-square-horizontal
+split-square-vertical spool sport-shoe spotlight spray-can sprout square square-activity
+square-arrow-down square-arrow-down-left square-arrow-down-right square-arrow-left
+square-arrow-out-down-left square-arrow-out-down-right square-arrow-out-up-left
+square-arrow-out-up-right square-arrow-right square-arrow-right-enter square-arrow-right-exit
+square-arrow-up square-arrow-up-left square-arrow-up-right square-asterisk
+square-bottom-dashed-scissors square-centerline-dashed-horizontal
+square-centerline-dashed-vertical square-chart-gantt square-check square-check-big
+square-chevron-down square-chevron-left square-chevron-right square-chevron-up square-code
+square-dashed square-dashed-bottom square-dashed-bottom-code square-dashed-kanban
+square-dashed-mouse-pointer square-dashed-text square-dashed-top-solid square-divide
+square-dot square-equal square-function square-gantt-chart square-kanban square-library
+square-m square-menu square-minus square-mouse-pointer square-off square-parking
+square-parking-off square-pause square-pen square-percent square-pi square-pilcrow square-play
+square-plus square-power square-radical square-round-corner square-scissors square-sigma
+square-slash square-split-horizontal square-split-vertical square-square square-stack
+square-star square-stop square-terminal square-user square-user-round square-x squares-exclude
+squares-intersect squares-subtract squares-unite squircle squircle-dashed squirrel stamp star
+star-check star-half star-minus star-off star-plus star-x stars step-back step-forward
+stethoscope sticker sticky-note sticky-note-check sticky-note-minus sticky-note-off
+sticky-note-plus sticky-note-x sticky-notes stone stop-circle store stretch-horizontal
+stretch-vertical strikethrough subscript subtitles summary sun sun-dim sun-medium sun-moon
+sun-snow sunrise sunset superscript swatch-book swiss-franc switch-camera sword swords syringe
+table table-2 table-cells-merge table-cells-split table-columns-split table-config
+table-of-contents table-properties table-rows-split tablet tablet-smartphone tablets tag
+tag-plus tag-x tags tally-1 tally-2 tally-3 tally-4 tally-5 tangent target telescope tent
+tent-tree terminal terminal-square test-tube test-tube-2 test-tube-diagonal test-tubes text
+text-align-center text-align-end text-align-justify text-align-start text-cursor
+text-cursor-input text-initial text-quote text-search text-select text-selection text-wrap
+theater thermometer thermometer-snowflake thermometer-sun thumbs-down thumbs-up ticket
+ticket-check ticket-minus ticket-percent ticket-plus ticket-slash ticket-x tickets
+tickets-plane timeline timer timer-off timer-reset toggle-left toggle-right toilet tool-case
+toolbox tornado torus touchpad touchpad-off towel-rack tower-control toy-brick tractor
+traffic-cone train train-front train-front-tunnel train-track tram-front transgender trash
+trash-2 tree-deciduous tree-palm tree-pine trees trending-down trending-up trending-up-down
+triangle triangle-alert triangle-dashed triangle-right trophy truck truck-electric
+turkish-lira turntable turtle tv tv-2 tv-minimal tv-minimal-play type type-outline umbrella
+umbrella-off underline undo undo-2 undo-dot unfold-horizontal unfold-vertical ungroup
+university unlink unlink-2 unlock unlock-keyhole unplug upload upload-cloud usb user user-2
+user-check user-check-2 user-circle user-circle-2 user-cog user-cog-2 user-key user-lock
+user-minus user-minus-2 user-pen user-plus user-plus-2 user-round user-round-arrow-left
+user-round-check user-round-cog user-round-key user-round-minus user-round-pen user-round-plus
+user-round-search user-round-x user-search user-shield user-square user-square-2 user-star
+user-x user-x-2 users users-2 users-round utensils utensils-crossed utility-pole van variable
+vault vector-square vegan venetian-mask venus venus-and-mars verified vibrate vibrate-off
+video video-off videotape view voicemail volleyball volume volume-1 volume-2 volume-off
+volume-x vote wallet wallet-2 wallet-cards wallet-minimal wallpaper wand wand-2 wand-sparkles
+warehouse washing-machine watch waves waves-arrow-down waves-arrow-up waves-horizontal
+waves-ladder waves-vertical waypoints webcam webcam-off webhook webhook-off weight
+weight-tilde wheat wheat-off whole-word wifi wifi-cog wifi-high wifi-low wifi-off wifi-pen
+wifi-sync wifi-zero wind wind-arrow-down wine wine-off workflow worm wrap-text wrench
+wrench-off x x-circle x-line-top x-octagon x-square zap zap-off zodiac-aquarius zodiac-aries
+zodiac-cancer zodiac-capricorn zodiac-gemini zodiac-leo zodiac-libra zodiac-ophiuchus
+zodiac-pisces zodiac-sagittarius zodiac-scorpio zodiac-taurus zodiac-virgo zoom-in zoom-out
+`.trim().split(/\s+/));
+  DEPICTS = Object.fromEntries(`
+assetclass: gem
+bankaccount: landmark wallet-cards
+clinicalorder: clipboard-pen stethoscope
+fixedasset: hard-drive
+goodsreceipt: package-check package-open
+identitydocument patientidentifier: fingerprint id-card
+mealorder: utensils
+orderitem orderline: list-ordered rows-3 list
+purchaseorder salesorder: shopping-cart shopping-bag
+releaseorder: package-open
+safetycase: shield-check
+salarystructure salarycomponent: hand-coins blocks component
+servicerequest: hand-platter inbox
+serviceprovider: hand-helping
+servicecatalog: book-open
+supportcase: life-buoy headset
+taxlot: percent
+useraccount: circle-user
+workorder: wrench hammer clipboard-list
+access: key-round
+account: circle-user wallet-cards landmark
+accountteam: users-round
+accrual: hourglass timer
+acceptance: signature
+activity: activity
+address: map-pin-house map-pin
+adjustment: sliders-horizontal
+admission: door-open log-in
+adviser advisor consultant: user-star briefcase-business
+agent: headset bot
+agreement contract: file-signature handshake scroll-text
+ai model: brain-circuit bot sparkles
+aircraft flight airline voyageair: plane plane-takeoff tickets-plane
+airport: tower-control
+alert alarm: bell-ring siren
+allergy intolerance: flower-2
+allocation: chart-pie split
+alumni donor donation fundraising: hand-heart heart-handshake
+ambulance: ambulance
+announcement notification: megaphone bell
+applicant application: file-user file-pen
+appointment booking reservation: calendar-check calendar-clock calendar-heart
+approval authorization preauthorization: stamp badge-check
+article knowledge: book-open book-marked
+assay experiment: flask-conical flask-round test-tube-diagonal
+assessment evaluation exam: clipboard-check notebook-pen
+asset equipment: hard-drive package monitor-cog
+attachment: paperclip
+attendance: user-check calendar-check-2
+attribute: list-filter
+attribution: git-branch
+audit: file-search scroll-text
+author: pen-tool
+baggage luggage: luggage
+balance: scale
+bank: landmark
+batch lot: boxes layers
+bay: square-parking
+bed: bed bed-double
+benchmark: ruler
+beneficiary nominee beneficial: hand-heart user-round-check
+bid tender: gavel
+billing charge fee: receipt circle-dollar-sign hand-coins
+blood transfusion: droplets droplet
+bond: scroll
+branch: git-branch store
+breach breakglass: shield-alert siren
+budget: piggy-bank calculator
+bundle: package-plus
+building facility: building building-2
+bug problem: bug
+calculation: calculator
+call: phone-call phone
+campaign: megaphone target
+campus university school institution: school university
+capa corrective: wrench shield-check
+care nursing: heart-pulse hand-heart
+cargo container: container package-open
+case: briefcase folder-open
+cash: banknote coins
+catalog catalogue: book-open library
+category: folder-tree tags
+certificate certification: file-badge award
+change: git-compare-arrows replace
+channel: radio-tower message-square-share
+checklist check: list-checks clipboard-check
+chemical: flask-conical
+claim: file-warning shield-question-mark
+class classroom lesson: presentation shapes
+classification: network
+client customer: contact-round contact handshake
+clinical clinician: stethoscope
+clinic hospital: hospital
+comment: message-square-text message-circle-more
+commission commissioning: badge-percent
+communication message conversation: messages-square message-circle mail
+company organization organisation tenant: building-2 building
+competitor: swords
+complaint concern grievance: message-square-warning frown
+compliance: shield-check scale
+component: component
+compound: atom hexagon
+conflict: git-merge-conflict
+consent: file-check-2 shield-user
+consignment shipment: truck package-check ship
+contact: contact contact-round
+contingency: umbrella
+corporate: building-2
+correlation: chart-scatter
+cost expense: wallet hand-coins circle-dollar-sign
+counter count: hash list-checks
+country region territory: globe map
+coupon discount promotion offer: ticket-percent badge-percent tags
+course program programme curriculum: graduation-cap book-open-check
+coverage insurance: umbrella shield-plus
+credential qualification: badge-check id-card-lanyard
+credit card membership: credit-card id-card
+currency: badge-dollar-sign coins
+customs tariff: stamp percent
+damage: triangle-alert
+dance: music
+data dataset: database
+declaration: file-text
+defect: circle-alert
+delivery: truck package-check
+department ward division: building layers-2 network
+depreciation: trending-down
+design drawing: pencil-ruler drafting-compass
+deviation: triangle-alert
+device: smartphone monitor-smartphone cpu
+diagnosis diagnostic: scan-search stethoscope
+discharge: log-out door-open
+discipline: gavel
+dispense pharmacy: pill-bottle pill
+distribution: split
+document file: file-text files
+downtime outage: power-off
+driver: circle-user
+effluent waste: recycle trash-2 biohazard
+email: mail
+emergency: siren
+employee staff worker: id-card-lanyard id-card user-cog
+encounter visit: stethoscope map-pinned
+enrollment enrolment registration: user-plus clipboard-pen
+entitlement: ticket-check
+environmental: leaf
+equity: chart-candlestick trending-up
+estimate quote quotation proposal: file-pen-line file-text clipboard-pen
+event: calendar-days
+factory manufacturing plant: factory
+feedback survey: message-square-heart smile-plus
+field: text-cursor-input
+filing: folder-archive archive
+finding observation: eye search-check
+fiscal period: calendar-range calendar-days
+fleet car: car-front car
+folio: notebook-text
+forecast projection: chart-spline chart-line trending-up
+fund funding: piggy-bank hand-coins
+gain: trending-up
+gate: door-closed
+goal target milestone: target flag milestone
+goods: package-check package
+guardian parent: shield-user users-round
+handover: hand-platter
+health: heart-pulse
+hierarchy: network folder-tree
+history snapshot: history camera
+hold: hand lock
+holding: chart-pie gem
+hazard dangerous hazardous: triangle-alert biohazard
+household home residence: house house-heart
+housekeeping cleaning wash: spray-can brush-cleaning
+identifier identity: fingerprint id-card
+image photo: image images
+imaging: scan radiation
+immunization vaccination vaccine: syringe
+incident: siren shield-alert triangle-alert
+income revenue: circle-dollar-sign trending-up
+infection: bug biohazard
+information request: circle-question-mark
+inspection: scan-line search-check
+instruction: list-checks file-text
+instructor teacher faculty trainer: user-pen graduation-cap
+instrument: microscope gauge
+integration: plug-zap webhook
+interaction: messages-square
+interchange: arrow-left-right
+inventory stock: warehouse boxes package-search
+investment investor: trending-up chart-candlestick
+invoice bill: receipt-text receipt file-text
+issue: circle-alert
+item: package box
+journal ledger: book-text notebook-text
+kyc aml fatca crs: scan-face user-search shield-check file-search
+lab laboratory: microscope test-tubes
+lead prospect: user-plus user-search
+leave holiday vacation: tree-palm calendar-off
+leg route: route waypoints
+legal law attorney: scale gavel
+liability debt: weight trending-down
+library: library
+license licence permit: file-badge file-check
+loan: hand-coins
+location site place: map-pin map-pinned
+maintenance repair service: wrench hammer settings
+manufacturer: factory
+match reconciliation: git-compare-arrows equal-approximately scale
+material: layers
+meal food menu: utensils soup
+meeting: users
+medical: clipboard-plus heart-pulse
+medication medicine drug: pill syringe tablets
+member person user people: user-round users-round circle-user
+mutual scheme sip stp swp: repeat chart-no-axes-combined repeat-2 undo-2
+movement transfer transaction: arrow-left-right move-right arrow-right-left
+note: notebook-pen sticky-note
+offline: wifi-off
+onboarding: rocket user-round-plus
+operating surgery surgical theatre: scissors syringe slice
+opportunity deal: handshake trending-up
+order: shopping-cart clipboard-list
+packing pack: package-open package
+partner: handshake
+party: users-round
+pass visa: id-card ticket-check
+passenger: luggage
+patient: user-round heart-pulse bed
+payer: wallet-cards landmark
+payment payout: wallet banknote credit-card
+payroll payslip salary: banknote hand-coins receipt-text
+performance: gauge chart-no-axes-column-increasing
+permission: key-round
+plan planning: map clipboard-list route
+pms aif amc: chart-pie landmark building-2
+point stop port: map-pin anchor
+policy: shield-check scroll-text
+portfolio: briefcase-business chart-pie
+post blog: newspaper
+practitioner doctor physician: stethoscope briefcase-medical
+prescription: clipboard-pen pill
+price pricing: tag badge-dollar-sign
+procedure: list-checks activity
+procurement purchase purchasing: shopping-cart shopping-bag shopping-basket
+product: package box shopping-bag
+profile: circle-user user-cog
+project: folder-kanban hard-hat
+property estate: house-plus building
+protocol study trial: microscope notebook-pen
+provider: hand-helping
+quality: badge-check
+queue waitlist: list-ordered hourglass
+rating review: star star-half
+rebalance: scale
+rebate: badge-percent
+recall: undo-2
+receipt receiving: receipt package-check
+recommendation: lightbulb thumbs-up
+refund return: undo-2 rotate-ccw
+regulatory regulation: landmark scale
+relationship relation: link
+release: rocket
+report: chart-column file-chart-column
+request requisition ticket: ticket inbox clipboard-pen
+requirement: list-todo
+research: microscope telescope
+residency: map-pin-check
+resource: blocks users-round
+response: reply
+result: chart-column-increasing file-check
+retention: archive archive-restore
+revision version: file-diff history
+risk: shield-alert triangle-alert
+role: shield-user user-cog
+room: door-open door-closed
+routing: route
+safeguarding safety: shield-check hard-hat shield-plus
+sale sales: chart-line trending-up
+sample specimen: test-tube test-tubes pipette
+scenario assumption: git-fork lightbulb
+schedule roster shift session timetable: calendar-days calendar-range calendar-clock clock
+screening: scan-search
+section: panels-top-left
+security: shield lock
+series: layers
+settlement: handshake
+ship vessel shipping: ship ship-wheel anchor
+skill training: award graduation-cap
+sla deadline: timer alarm-clock
+source: git-branch
+stage pipeline: chart-no-axes-gantt filter
+statement: file-spreadsheet
+storage warehouse: warehouse archive
+store shop: store shopping-bag
+structure: network
+student learner: graduation-cap backpack
+subbroker broker: handshake user-star
+subscription: repeat
+suitability: clipboard-check badge-check
+supplier vendor: truck factory
+support: life-buoy headset
+tag label: tag tags
+task: list-todo square-check-big
+tax: percent calculator
+team crew group: users-round users
+template: layout-template
+terminal: tower-control
+term semester academic year: calendar-range calendar-days
+threshold: gauge
+touchpoint: mouse-pointer-click
+trade: arrow-left-right
+transport transportation trip: truck bus route
+turnaround: refresh-cw
+type kind: shapes
+usage use: gauge
+utility: plug
+valuation value: gem chart-line
+variant option: swatch-book
+vehicle: car-front car
+vgm weight: weight
+voyage: ship-wheel ship
+work job: hammer wrench clipboard-list
+`.trim().split(`
+`).flatMap((line) => {
+    const [words = "", icons = ""] = line.split(": ");
+    return words.split(" ").map((word) => [word, icons]);
+  }));
+  WEAK = {
+    assignment: "user-round-check pin",
+    call: "phone-call",
+    code: "hash",
+    detail: "list",
+    entry: "square-pen list-plus",
+    event: "calendar-days zap",
+    history: "history",
+    item: "list-ordered rows-3 package",
+    line: "rows-3 list-ordered list",
+    log: "scroll-text history",
+    profile: "circle-user",
+    record: "file-text clipboard-list",
+    status: "circle-dot",
+    type: "shapes tags",
+    unit: "building layers-2"
+  };
+  SUGGESTED_ICONS = [
+    ...new Set([...Object.values(DEPICTS), ...Object.values(WEAK)].flatMap((icons) => icons.split(" ")))
+  ];
+});
+
+// common/language/quoted-check.ts
+function unquoted(cell, field) {
+  if (typeof cell !== "string")
+    return null;
+  const inner = /^'([\s\S]*)'$/.exec(cell.trim())?.[1]?.replace(/\\'/g, "'");
+  if (!inner)
+    return null;
+  const named = /^([A-Za-z_]\w*)\s*(?:==|!=|>=|<=|>|<)\s*\S/.exec(inner)?.[1];
+  return named === field ? inner : null;
+}
+function repairQuotedChecks(line) {
+  const found = [];
+  const match = PREFIX.exec(line);
+  if (!match)
+    return { line, found };
+  let graph;
+  try {
+    graph = JSON.parse(match[2]);
+  } catch {
+    return { line, found };
+  }
+  for (const node of Array.isArray(graph?.nodes) ? graph.nodes : []) {
+    if (node?.type !== "decisionTableNode")
+      continue;
+    for (const input of node.content?.inputs ?? []) {
+      if (!input.id || !input.field)
+        continue;
+      for (const row of node.content?.rules ?? []) {
+        const check = unquoted(row[input.id], input.field);
+        if (check === null)
+          continue;
+        row[input.id] = check;
+        found.push({ table: node.name ?? "Decision table", field: input.field, check });
+      }
+    }
+  }
+  return found.length ? { line: match[1] + JSON.stringify(graph), found } : { line, found };
+}
+var PREFIX;
+var init_quoted_check = __esm(() => {
+  PREFIX = /^(\s*%%jdm-graph\s+)(\{.*\})\s*$/;
+});
+
+// common/language/move-facts.ts
+function propsOf(rest) {
+  const props = {};
+  for (const m of rest.matchAll(/(\w+):\s*(\S+)/g))
+    props[m[1]] = m[2];
+  return props;
+}
+function blockEnd(lines, index) {
+  let end = index + 1;
+  while (end < lines.length && !SECTION_START.test(lines[end].trim()))
+    end++;
+  return end;
+}
+function blockStart(lines, index) {
+  let start = index;
+  while (start > 0 && /^%%meta\s+(?:name|kind):/.test(lines[start - 1].trim()))
+    start--;
+  return start;
+}
+function findRetiredMoves(source, stateFieldOf) {
+  const lines = source.split(`
+`);
+  const sections = [];
+  const retiredSagas = new Set;
+  for (let i = 0;i < lines.length; i++) {
+    const trimmedLine = lines[i].trim();
+    const saga = SAGA.exec(trimmedLine);
+    if (!saga)
+      continue;
+    if (/\bstatus:\s*\S/.test(trimmedLine))
+      continue;
+    const [, name = "", entity = ""] = saga;
+    const field = stateFieldOf(entity);
+    if (!field)
+      continue;
+    const end = blockEnd(lines, i);
+    let writesState = 0;
+    let other = false;
+    for (let j = i + 1;j < end; j++) {
+      const step = STEP.exec(lines[j].trim());
+      if (!step)
+        continue;
+      const [, type = "", rest = ""] = step;
+      const props = propsOf(rest);
+      const ownEntity = !props.entity || props.entity === entity;
+      if (type === "UpdateEntity" && ownEntity && props.field === field && props.value) {
+        writesState++;
+      } else if (type === "UpdateEntity" && ownEntity && /_at$/.test(props.field ?? "") && props.value === "null") {} else {
+        other = true;
+      }
+    }
+    if (writesState === 1 && !other) {
+      retiredSagas.add(name);
+      sections.push({ kind: "saga", name, entity, line: i + 1, start: blockStart(lines, i), end });
+    }
+  }
+  for (let i = 0;i < lines.length; i++) {
+    const rule = RULE.exec(lines[i].trim());
+    if (!rule)
+      continue;
+    const [, name = "", entity = ""] = rule;
+    const end = blockEnd(lines, i);
+    let actions = 0;
+    let other = false;
+    for (let j = i + 1;j < end; j++) {
+      const text = lines[j].trim();
+      if (!text.startsWith("%%action"))
+        continue;
+      actions++;
+      const action = ACTION.exec(text);
+      if (!action || !retiredSagas.has(action[1]))
+        other = true;
+    }
+    if (actions > 0 && !other) {
+      sections.push({ kind: "rule", name, entity, line: i + 1, start: blockStart(lines, i), end });
+    } else if (actions > 0) {
+      for (let j = i + 1;j < end; j++) {
+        const action = ACTION.exec(lines[j].trim());
+        if (!action || !retiredSagas.has(action[1]))
+          continue;
+        const actionName = /^%%action\s+(\w+)/.exec(lines[j].trim())?.[1] ?? action[1];
+        sections.push({ kind: "action", name: actionName, entity, line: j + 1, start: j, end: j + 1 });
+      }
+    }
+  }
+  const rewrites = [];
+  lines.forEach((text, index) => {
+    const field = FIELD_HELP.exec(text);
+    if (field) {
+      const [, head = "", state = "", noun = ""] = field;
+      rewrites.push({
+        line: index + 1,
+        replacement: `${head}When this ${noun} moved to ${state}. Stamped by the application when the move is made; nobody types it.`
+      });
+      return;
+    }
+    const section = SECTION_HELP.exec(text);
+    if (section) {
+      rewrites.push({
+        line: index + 1,
+        replacement: text.replace(SECTION_HELP, `help: When this ${section[1]} reached each status, stamped by the application as the record moves; the status itself is shown in the header.`)
+      });
+      return;
+    }
+    const header = HEADER.indexOf(text.trim());
+    if (header >= 0) {
+      rewrites.push({
+        line: index + 1,
+        replacement: text.replace(HEADER[header], HEADER_NOW[header])
+      });
+    }
+  });
+  sections.sort((a, b) => a.start - b.start);
+  return { sections, rewrites };
+}
+function sectionSpan(lines, index) {
+  const text = lines[index]?.trim() ?? "";
+  if (ACTION.test(text))
+    return { start: index, end: index + 1 };
+  if (!SAGA.test(text) && !RULE.test(text))
+    return;
+  return { start: blockStart(lines, index), end: blockEnd(lines, index) };
+}
+function rewriteStockHelp(lines) {
+  const { rewrites } = findRetiredMoves(lines.join(`
+`), () => {
+    return;
+  });
+  for (const rewrite of rewrites)
+    lines[rewrite.line - 1] = rewrite.replacement;
+  return rewrites.length;
+}
+var SAGA, RULE, STEP, ACTION, SECTION_START, FIELD_HELP, SECTION_HELP, HEADER, HEADER_NOW;
+var init_move_facts = __esm(() => {
+  SAGA = /^%%workflow\s+(\w+)\s+entity:\s*(\w+)\s+kind:\s*saga\b.*\btrigger:\s*rule\b/;
+  RULE = /^%%rule\s+(\w+)\s+on\s+(\w+)\b/;
+  STEP = /^%%step\s+\w+\s+(\w+)\b(.*)$/;
+  ACTION = /^%%action\s+\w+\s+trigger-workflow\b.*\bworkflow:\s*(\w+)\s*$/;
+  SECTION_START = /^(?:%%(?:meta\s+name:|workflow\b|rule\b|field\b|section\b|rbac\b|report\b|entity\b|enum\b|category\b|index\b|hook\b|jdm-graph\b)|%% -{2,}|erDiagram\b|stateDiagram(?:-v2)?\b)/;
+  FIELD_HELP = /^(\s*%%field\s+\w+\.\w+_at\s+help:\s*)When the move to (.+?) was recorded on this (.+?)\. Recording it moves .+?: the workflows set the status, which nobody changes by hand\.\s*$/;
+  SECTION_HELP = /help: The times that move this (.+?) along its lifecycle\. Recording one is how its status changes; the status itself is shown in the header\./;
+  HEADER = [
+    "%% ---- The state field is system-managed: each move is a rule and a saga ----",
+    "%% Nobody changes a state by hand. Recording the time a move depends on starts",
+    "%% the saga that sets the state; generated by the state-rule migration."
+  ];
+  HEADER_NOW = [
+    "%% ---- When each status was reached: stamped by the application ----",
+    "%% A record moves by an action button, along an edge its state diagram draws,",
+    "%% and the application writes the <state>_at time when it does."
+  ];
+});
+
+// common/language/checker.ts
+function hasFlag(name) {
+  return typeof process !== "undefined" && (process.argv?.includes(name) ?? false);
+}
+
+class SourceIndex {
+  lines;
+  constructor(source) {
+    this.lines = source.split(`
+`);
+  }
+  text() {
+    return this.lines.join(`
+`);
+  }
+  findLine(pattern, startLine = 1) {
+    for (let i = startLine - 1;i < this.lines.length; i++) {
+      const line = this.lines[i];
+      if (typeof pattern === "string" ? line.includes(pattern) : pattern.test(line)) {
+        return i + 1;
+      }
+    }
+    return;
+  }
+  getLine(n) {
+    return this.lines[n - 1] ?? "";
+  }
+  findAll(pattern) {
+    const results = [];
+    for (let i = 0;i < this.lines.length; i++) {
+      const text = this.lines[i];
+      if (typeof pattern === "string" ? text.includes(pattern) : pattern.test(text)) {
+        results.push({ lineNo: i + 1, text });
+      }
+    }
+    return results;
+  }
+}
+function sagaPropsFromAutomation2(type, props) {
+  const out = { ...props };
+  const ref = (value) => value?.trim().match(/^\{\{\s*([^}]+?)\s*\}\}$/)?.[1] ?? null;
+  const move = (from, to) => {
+    const value = out[from];
+    if (value !== undefined && out[to] === undefined)
+      out[to] = value;
+    delete out[from];
+  };
+  if (type === "Decision") {
+    move("ruleTable", "rule");
+    move("table", "decisionTable");
+    delete out.inputs;
+  } else if (type === "CreateEntity") {
+    move("values", "fields");
+  } else if (type === "UpdateEntity" || type === "DeleteEntity") {
+    const target = ref(out.target);
+    if (target) {
+      out.targetSource = out.targetSource ?? target;
+      delete out.target;
+    } else
+      move("target", "targetField");
+    const value = ref(out.value);
+    if (value) {
+      out.source = out.source ?? value;
+      delete out.value;
+    }
+  } else if (type === "Formula") {
+    move("as", "target");
+    const left = ref(out.left);
+    if (left)
+      out.source = out.source ?? left;
+    else if (out.left !== undefined)
+      out.value = out.value ?? out.left;
+    delete out.left;
+    move("right", "operand");
+  } else if (type === "REST") {
+    move("body", "bodyTemplate");
+  }
+  return out;
+}
+function isPersonRoleColumn(columnName) {
+  return columnName.endsWith("_by") || columnName.endsWith("_by_id") || PERSON_ROLE_COLUMN_NAMES.has(columnName);
+}
+function escapeRe(literal) {
+  return literal.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+function isForeignKeyColumnName(columnName) {
+  return columnName.endsWith("_id") || columnName.endsWith("_by");
+}
+
+class CheckEngine {
+  model;
+  issues = [];
+  sagaWrites = new Set;
+  src;
+  def = loadLanguageDefinition();
+  validHookTypes;
+  validCardinalities;
+  validModifiers = new Set(["PK", "FK", "UK", "UNIQUE", "OPTIONAL", "NULL"]);
+  validEntityKeys = new Set([
+    "audited",
+    "softDelete",
+    "prefix",
+    "label",
+    "icon",
+    "help",
+    "description",
+    "parent",
+    "identifier",
+    "mobile"
+  ]);
+  validFieldKeys = new Set([
+    "enum",
+    "ui",
+    "default",
+    "min",
+    "max",
+    "help",
+    "format",
+    "display",
+    "readonly",
+    "mandatory",
+    "rollup",
+    "calculated",
+    ...FIELD_PROPERTY_KEYS,
+    "unique"
+  ]);
+  validMetaKeys = new Set(["name", "kind", "version", "entity", "stack", "description"]);
+  validWorkflowKinds = new Set(["hook", "state", "saga"]);
+  validTriggerSources = /^(cron:|webhook:|message:)/;
+  validRoleExpr = /^role:[A-Za-z][A-Za-z0-9_]*(\|(?:role:)?[A-Za-z][A-Za-z0-9_]*)*$/;
+  identRe = /^[A-Za-z][A-Za-z0-9_]*$/;
+  slugRe = /^[a-z][a-z0-9_]*$/;
+  constructor(model, source) {
+    this.model = model;
+    this.src = new SourceIndex(source);
+    this.validHookTypes = new Set(this.def.hooks.types.map((h) => h.type));
+    this.validCardinalities = new Set(this.def.cardinalities.map.map((c) => c.operator));
+  }
+  add(issue) {
+    this.issues.push(issue);
+  }
+  error(code, message, opts = {}) {
+    this.add({ severity: "error", code, message, ...opts });
+  }
+  boundLifecycleEnum(entityName) {
+    const entity = this.model.entities.find((e) => e.name === entityName);
+    const column = ["status", "state", "stage"].find((c) => entity?.attributes.some((a) => a.name === c));
+    if (!column)
+      return;
+    for (const { text } of this.src.findAll(/^\s*%%field\s+\w+\.\w+\s+enum\s*:/)) {
+      const m = text.trim().match(/^%%field\s+(\w+)\.(\w+)\s+enum\s*:\s*(\w+)/);
+      if (m?.[1] === entityName && m[2] === column)
+        return m[3];
+    }
+    return;
+  }
+  warn(code, message, opts = {}) {
+    this.add({ severity: "warning", code, message, ...opts });
+  }
+  info(code, message, opts = {}) {
+    this.add({ severity: "info", code, message, ...opts });
+  }
+  run() {
+    for (const d of this.model.diagnostics) {
+      this.add({
+        severity: d.severity === "info" ? "info" : d.severity,
+        code: d.code,
+        message: d.message,
+        line: d.line
+      });
+    }
+    this.checkDocument();
+    this.checkEntities();
+    this.checkRelationships();
+    this.checkEnums();
+    this.checkFieldDirectives();
+    this.checkIndexDirectives();
+    this.checkEntityDirectives();
+    this.checkDisplayValues();
+    this.checkCategoryDirectives();
+    this.checkLineItems();
+    this.checkHelpText();
+    this.checkIcons();
+    this.checkSectionDirectives();
+    this.checkHooks();
+    this.checkAutomationTriggers();
+    this.checkGuards();
+    this.checkRbac();
+    this.checkTriggers();
+    this.checkWorkflowDirectives();
+    this.checkStepDirectives();
+    this.checkActionDirectives();
+    this.checkGraphCells();
+    this.checkTabDirectives();
+    this.checkEnumLabels();
+    this.checkRoleDirectives();
+    this.checkConfigDirectives();
+    this.checkReportDirectives();
+    this.checkDashboardDirectives();
+    this.checkReportingCoverage();
+    this.checkRuleDirectives();
+    this.checkRules();
+    this.checkWorkflows();
+    this.checkCrossDocument();
+    const errors = this.issues.filter((i) => i.severity === "error").length;
+    const warnings = this.issues.filter((i) => i.severity === "warning").length;
+    const infos = this.issues.filter((i) => i.severity === "info").length;
+    return { issues: this.issues, errors, warnings, infos, ok: errors === 0 };
+  }
+  entityToFkName(entityName) {
+    const snake = entityName.replace(/([a-z0-9])([A-Z])/g, "$1_$2").replace(/([A-Z]+)([A-Z][a-z])/g, "$1_$2").toLowerCase().replace(/^bus_/, "");
+    return `${snake}_id`;
+  }
+  fkToEntityName(fkAttr) {
+    if (isPersonRoleColumn(fkAttr))
+      return this.personEntity();
+    const base = fkAttr.slice(0, -3);
+    return base.replace(/(^|_)([a-z])/g, (_, _sep, ch) => ch.toUpperCase());
+  }
+  personEntity() {
+    const names = new Set(this.model.entities.map((e) => e.name));
+    if (names.has("User"))
+      return "User";
+    if (names.has("Staff"))
+      return "Staff";
+    if (names.has("Employee"))
+      return "Employee";
+    return "User";
+  }
+  checkDocument() {
+    const { meta } = this.model;
+    if (!meta.name) {
+      this.warn("EML001", "Missing document name.", {
+        hint: "Add  %%meta name: <YourModelName>  before the first section."
+      });
+    }
+    if (meta.kind && !["erd", "rules", "workflow"].includes(meta.kind)) {
+      this.warn("EML002", `Unknown %%meta kind: "${meta.kind}".`, {
+        hint: "Valid values: erd, rules, workflow",
+        line: this.src.findLine(`%%meta kind: ${meta.kind}`)
+      });
+    }
+    if (meta.stack && !["tanstack-start-nestjs", "openui5-odatav4"].includes(meta.stack)) {
+      this.warn("EML003", `Unknown %%meta stack: "${meta.stack}".`, {
+        hint: "Valid values: tanstack-start-nestjs, openui5-odatav4",
+        line: this.src.findLine(`%%meta stack:`)
+      });
+    }
+    for (const { lineNo, text } of this.src.findAll(/^\s*%%meta\b/)) {
+      const m = text.trim().match(/^%%meta\s+([A-Za-z_]\w*)\s*:\s*(.*)$/);
+      if (!m) {
+        this.error("EML005", `Invalid %%meta syntax: "${text.trim()}"`, {
+          line: lineNo,
+          hint: "Syntax: %%meta <key>: <value>",
+          context: text.trim()
+        });
+        continue;
+      }
+      const [key] = caps(m, 2);
+      if (!this.validMetaKeys.has(key)) {
+        this.warn("EML005", `Unknown %%meta key "${key}".`, {
+          line: lineNo,
+          hint: `Known keys: ${[...this.validMetaKeys].join(", ")}.`
+        });
+      }
+    }
+    if (this.model.entities.length === 0 && this.model.rules.length === 0 && this.model.workflows.length === 0) {
+      this.error("EML004", "Empty document: no entities, rules, or workflows found.", {
+        hint: "Add an erDiagram section with at least one entity block."
+      });
+    }
+  }
+  checkEntities() {
+    const seenNames = new Map;
+    for (const entity of this.model.entities) {
+      const entityLine = this.src.findLine(new RegExp(`^\\s*${entity.name}\\s*\\{`));
+      if (!this.identRe.test(entity.name)) {
+        this.error("EML100", `Invalid entity name "${entity.name}": must match ^[A-Za-z][A-Za-z0-9_]*$.`, {
+          line: entityLine,
+          hint: "Use PascalCase for entity names (e.g. CustomerOrder)."
+        });
+      }
+      const prev = seenNames.get(entity.name);
+      if (prev !== undefined) {
+        this.error("EML101", `Duplicate entity declaration "${entity.name}".`, {
+          line: entityLine,
+          hint: `First declared on line ${prev}. Merge both blocks into one.`
+        });
+      } else {
+        seenNames.set(entity.name, entityLine ?? 0);
+      }
+      if (entity.attributes.length === 0) {
+        this.warn("EML102", `Entity "${entity.name}" has no attributes.`, {
+          line: entityLine,
+          hint: "The generator will auto-add  string id PK  if no id is present."
+        });
+      }
+      if (RESERVED_PAGE_NAMES.has(entity.name.toLowerCase())) {
+        this.warn("EML516", `Entity "${entity.name}" is named like a page of the generated application (/${entity.name.toLowerCase()}), and its list page would replace that page.`, {
+          line: entityLine,
+          hint: `Rename it (for example Institution${entity.name}) and the columns that point at it (institution_${entity.name.toLowerCase()}_id). The reserved names are ${[...RESERVED_PAGE_NAMES].join(", ")}.`
+        });
+      }
+      this.checkAttributes(entity, entityLine);
+    }
+  }
+  checkAttributes(entity, entityLine) {
+    const declaredEntityNames = new Set(this.model.entities.map((e) => e.name));
+    const seenAttrNames = new Map;
+    const lastLineByName = new Map;
+    let pkCount = 0;
+    for (const attr of entity.attributes) {
+      const searchFrom = lastLineByName.has(attr.name) ? lastLineByName.get(attr.name) + 1 : entityLine;
+      const attrLine = this.src.findLine(new RegExp(`\\b${attr.name}\\b`), searchFrom) ?? this.src.findLine(new RegExp(`\\b${attr.name}\\b`), entityLine);
+      if (attrLine !== undefined)
+        lastLineByName.set(attr.name, attrLine);
+      if (!this.identRe.test(attr.name)) {
+        this.error("EML110", `Invalid attribute name "${entity.name}.${attr.name}": must match ^[A-Za-z][A-Za-z0-9_]*$.`, {
+          line: attrLine,
+          hint: "Use snake_case for attribute names (e.g. first_name, order_id)."
+        });
+      }
+      if (this.identRe.test(attr.name) && !this.slugRe.test(attr.name) && attr.name !== attr.name.toUpperCase()) {
+        this.info("EML111", `Attribute "${entity.name}.${attr.name}" is not snake_case.`, {
+          line: attrLine,
+          hint: "snake_case is recommended for attribute names per the EML spec."
+        });
+      }
+      if (seenAttrNames.has(attr.name)) {
+        this.warn("EML112", `Duplicate attribute "${entity.name}.${attr.name}".`, {
+          line: attrLine,
+          hint: `First occurrence on line ${seenAttrNames.get(attr.name)}. Remove the duplicate.`
+        });
+      } else {
+        seenAttrNames.set(attr.name, attrLine ?? 0);
+      }
+      if (attr.isPrimaryKey) {
+        pkCount++;
+        if (pkCount > 1) {
+          this.error("EML113", `Entity "${entity.name}" declares more than one PK (found "${attr.name}").`, {
+            line: attrLine,
+            hint: "Each entity may have exactly one primary key. Remove the extra PK modifier."
+          });
+        }
+      }
+      if (attr.isPrimaryKey && attr.isForeignKey) {
+        this.warn("EML104", `"${entity.name}.${attr.name}" is the primary key and is also marked FK.`, {
+          line: attrLine,
+          hint: `A key references nothing. Declare  string id PK  — other entities still reach ${entity.name} through ${this.entityToFkName(entity.name)} FK and the relationship line.`
+        });
+      }
+      if (attr.isForeignKey && !attr.isPrimaryKey && attr.required && (attr.name === this.entityToFkName(entity.name) || attr.name === "parent_id")) {
+        this.warn("EML126", `"${entity.name}.${attr.name}" is a required reference to ${entity.name} itself, so the first ${entity.name} can never be saved.`, {
+          line: attrLine,
+          hint: `Mark it OPTIONAL — empty at the top of the hierarchy:  string ${attr.name} FK OPTIONAL`
+        });
+      }
+      if (attr.isForeignKey && !attr.name.endsWith("_id")) {
+        const isPersonRole = attr.name.endsWith("_by");
+        this.warn("EML114", `Foreign key "${entity.name}.${attr.name}" does not end with "_id".`, {
+          line: attrLine,
+          hint: isPersonRole ? `Rename to "${attr.name}_id" — a _by column names a person by role, so it resolves to the user entity. Run  bun language/fixer.ts  to apply this automatically.` : `Convention: rename to "${attr.name}_id" so the generator can derive the referenced table. Run  bun language/fixer.ts  to apply this automatically.`
+        });
+      }
+      if (!attr.isForeignKey && !attr.isPrimaryKey && isForeignKeyColumnName(attr.name)) {
+        const target = this.fkToEntityName(attr.name);
+        if (declaredEntityNames.has(target) && attr.name !== entity.primaryKey) {
+          this.warn("EML119", `Column "${entity.name}.${attr.name}" looks like a reference to "${target}" but is not marked FK.`, {
+            line: attrLine,
+            hint: `Add FK:  ${attr.rawType ?? "string"} ${attr.name} FK. Without it the Application Dictionary records the column as String and the form shows the raw id instead of a "${target}" lookup.`
+          });
+        }
+      }
+      if (MANAGED_COLUMN_NAMES.has(attr.name.toLowerCase()) && !attr.isPrimaryKey) {
+        this.warn("EML103", `Column "${entity.name}.${attr.name}" is added by the generator.`, {
+          line: attrLine,
+          hint: `Every table carries ${[...MANAGED_COLUMN_NAMES].join(", ")} already. Delete the line: the generator's own definition is used, and yours is ignored.`
+        });
+      }
+      const def = this.def;
+      const rawBase = attr.rawType?.replace(/\(\d+\)/, "").toLowerCase();
+      if (rawBase && rawBase !== "string" && !(rawBase in def.types.map)) {
+        this.warn("EML115", `Unknown type "${attr.rawType}" on "${entity.name}.${attr.name}"; mapped to "string".`, {
+          line: attrLine,
+          hint: `Valid types: ${def.types.canonical.join(", ")} (plus aliases listed in appwithai-language.json).`
+        });
+      }
+      if (attr.isPrimaryKey && attrLine) {
+        const rawLine = this.src.getLine(attrLine).toUpperCase();
+        if (rawLine.includes("OPTIONAL") || rawLine.includes(" NULL ") || rawLine.endsWith(" NULL")) {
+          this.error("EML116", `Primary key "${entity.name}.${attr.name}" is marked OPTIONAL.`, {
+            line: attrLine,
+            hint: "Remove OPTIONAL from the PK attribute — primary keys are always required."
+          });
+        }
+      }
+      if (attrLine !== undefined) {
+        const raw = this.src.getLine(attrLine).trim().replace(/"[^"]*"\s*$/, "");
+        for (const token of raw.split(/\s+/).slice(2)) {
+          const upper = token.toUpperCase();
+          if (!upper || this.validModifiers.has(upper))
+            continue;
+          this.warn("EML118", `Unknown modifier "${token}" on "${entity.name}.${attr.name}" — it will be ignored.`, {
+            line: attrLine,
+            hint: `Known modifiers: ${[...this.validModifiers].join(", ")}. Use a quoted string for a description.`,
+            context: raw
+          });
+        }
+      }
+    }
+    if (pkCount === 0 && entity.attributes.length > 0) {
+      this.warn("EML117", `Entity "${entity.name}" has no primary key (PK modifier).`, {
+        line: entityLine,
+        hint: "Add  string id PK  as the first attribute or mark one existing attribute with PK."
+      });
+    }
+  }
+  checkRelationships() {
+    const entityNames = new Set(this.model.entities.map((e) => e.name));
+    const seenRels = new Map;
+    for (const rel of this.model.relationships) {
+      const relLine = this.src.findLine(new RegExp(`\\b${rel.source}\\b.+\\b${rel.target}\\b`));
+      if (!entityNames.has(rel.source)) {
+        this.error("EML120", `Relationship references undeclared entity "${rel.source}".`, {
+          line: relLine,
+          hint: `Add an entity block for "${rel.source}" in the erDiagram section.`
+        });
+      }
+      if (!entityNames.has(rel.target)) {
+        this.error("EML121", `Relationship references undeclared entity "${rel.target}".`, {
+          line: relLine,
+          hint: `Add an entity block for "${rel.target}" in the erDiagram section.`
+        });
+      }
+      if (rel.operator && !this.validCardinalities.has(rel.operator)) {
+        this.error("EML122", `Unknown cardinality operator "${rel.operator}" between "${rel.source}" and "${rel.target}".`, {
+          line: relLine,
+          hint: `Valid operators: ${[...this.validCardinalities].join("  ")}.`
+        });
+      }
+      if (rel.source === rel.target) {
+        this.info("EML123", `Self-referential relationship on "${rel.source}".`, {
+          line: relLine,
+          hint: "Self-references are valid (e.g. Category ||--o{ Category). Ensure parent_id is modelled."
+        });
+      }
+      const key = `${rel.source}|${rel.operator}|${rel.target}`;
+      if (seenRels.has(key)) {
+        this.warn("EML124", `Duplicate relationship: "${rel.source}" ${rel.operator} "${rel.target}".`, {
+          line: relLine,
+          hint: `First declared on line ${seenRels.get(key)}. Remove the duplicate.`
+        });
+      } else {
+        seenRels.set(key, relLine ?? 0);
+      }
+      if ((rel.cardinality === "manyToOne" || rel.cardinality === "oneToMany") && entityNames.has(rel.source) && entityNames.has(rel.target)) {
+        const manySideName = rel.cardinality === "manyToOne" ? rel.source : rel.target;
+        const oneSideName = rel.cardinality === "manyToOne" ? rel.target : rel.source;
+        const manySide = this.model.entities.find((e) => e.name === manySideName);
+        if (manySide && manySide.attributes.length > 0) {
+          const expectedFk = this.entityToFkName(oneSideName);
+          const fkExists = manySide.attributes.some((a) => a.isForeignKey || a.name === expectedFk);
+          if (!fkExists) {
+            this.info("EML125", `No FK attribute found in "${manySideName}" for relationship to "${oneSideName}".`, {
+              line: relLine,
+              hint: `Add  string ${expectedFk} FK  to "${manySideName}".`
+            });
+          }
+        }
+      }
+    }
+  }
+  checkEnums() {
+    const seenEnumNames = new Map;
+    for (const em of this.model.enums) {
+      const enumLine = this.src.findLine(new RegExp(`%%enum\\s+${em.name}\\s*:`));
+      if (!this.identRe.test(em.name)) {
+        this.error("EML130", `Invalid enum name "${em.name}": must match ^[A-Za-z][A-Za-z0-9_]*$.`, {
+          line: enumLine,
+          hint: "Use PascalCase for enum names (e.g. OrderStatus)."
+        });
+      }
+      if (seenEnumNames.has(em.name)) {
+        this.warn("EML131", `Duplicate enum declaration "%%enum ${em.name}".`, {
+          line: enumLine,
+          hint: `First declared on line ${seenEnumNames.get(em.name)}. Merge values into one %%enum directive.`
+        });
+      } else {
+        seenEnumNames.set(em.name, enumLine ?? 0);
+      }
+      if (em.values.length === 0) {
+        this.error("EML132", `Enum "${em.name}" has no values.`, {
+          line: enumLine,
+          hint: `Syntax: %%enum ${em.name}: value1, value2, value3`
+        });
+      }
+      const seenValues = new Set;
+      for (const v of em.values) {
+        if (seenValues.has(v)) {
+          this.warn("EML133", `Duplicate value "${v}" in enum "${em.name}".`, {
+            line: enumLine,
+            hint: "Remove the duplicate value."
+          });
+        }
+        seenValues.add(v);
+      }
+      for (const v of em.values) {
+        if (!/^[A-Za-z0-9_-]+$/.test(v)) {
+          this.warn("EML134", `Enum "${em.name}" value "${v}" contains special characters.`, {
+            line: enumLine,
+            hint: "Use alphanumeric, underscore, or hyphen values for safe serialization."
+          });
+        }
+      }
+    }
+  }
+  checkFieldLogic(entityName, attrName, key, expression, lineNo) {
+    const parsed = parseLogic(expression);
+    if (!parsed.ok) {
+      this.error("EML156", `%%field ${entityName}.${attrName} ${key}: does not parse — ${parsed.error}`, {
+        line: lineNo,
+        hint: "Write Compiere logic: @column@=value, @column@!value (not equal), >, <, >=, <=, joined by & and | and read left to right. A Yes/No column is Y or N; an empty value is ''.",
+        context: expression
+      });
+      return;
+    }
+    const entity = this.model.entities.find((candidate) => candidate.name === entityName);
+    if (!entity)
+      return;
+    const columns = new Set(entity.attributes.map((attribute) => attribute.name));
+    for (const variable of parsed.logic.variables) {
+      if (!columns.has(variable)) {
+        this.error("EML157", `%%field ${entityName}.${attrName} ${key}: reads @${variable}@, which ${entityName} does not declare.`, {
+          line: lineNo,
+          hint: `Field logic reads the record being edited, so it can name only ${entityName}'s own columns: ${[...columns].join(", ")}.`
+        });
+      }
+    }
+    if (key === "display" && parsed.logic.variables.includes(attrName)) {
+      this.warn("EML158", `%%field ${entityName}.${attrName} display: depends on its own value.`, {
+        line: lineNo,
+        hint: "A field hidden by its own value can never be shown again from the form, because nobody can see it to change it. Make it depend on another column."
+      });
+    }
+  }
+  checkFieldLogicTargets(entityAttrMap) {
+    const stateFields = this.stateFields();
+    for (const { lineNo, text } of this.src.findAll(/^\s*%%field\b/)) {
+      const m = text.trim().match(/^%%field\s+(\w+)\.(\w+)\s+(display|readonly|mandatory)\s*:/);
+      if (!m)
+        continue;
+      const [entityName, attrName, key] = caps(m, 3);
+      if (!entityAttrMap.get(entityName)?.has(attrName))
+        continue;
+      const entity = this.model.entities.find((candidate) => candidate.name === entityName);
+      const isKey = entity?.primaryKey === attrName;
+      const isState = stateFields.get(entityName) === attrName;
+      if (!isKey && !isState)
+        continue;
+      this.warn("EML159", `%%field ${entityName}.${attrName} ${key}: is on ${isKey ? "the primary key" : "the state field"}, which is never an input.`, {
+        line: lineNo,
+        hint: isKey ? "The key is on no form. Put the logic on the column a person fills in." : "The state field is system-managed: shown read-only in the record header and written only by workflows. Logic may read it (@" + attrName + "@=…) on other fields, but cannot be placed on it."
+      });
+    }
+  }
+  checkComputedFields() {
+    const declared = [];
+    const otherKeys = new Map;
+    for (const { lineNo, text } of this.src.findAll(/^\s*%%field\b/)) {
+      const m = text.trim().match(/^%%field\s+(\w+)\.(\w+)\s+([A-Za-z_]\w*)\s*:\s*(.+)$/);
+      if (!m)
+        continue;
+      const [entity, column, key, value] = caps(m, 4);
+      if (key === "rollup" || key === "calculated") {
+        declared.push({ entity, column, kind: key, expression: value.trim(), lineNo });
+      } else {
+        const id = `${entity}.${column}`;
+        if (!otherKeys.has(id))
+          otherKeys.set(id, new Set);
+        otherKeys.get(id)?.add(key);
+      }
+    }
+    if (!declared.length)
+      return;
+    const entityByName = new Map(this.model.entities.map((e) => [e.name, e]));
+    const numeric = (a) => !!a && (a.type === "integer" || a.type === "decimal");
+    const dated = (a) => !!a && (a.type === "date" || a.type === "datetime");
+    const computed = new Map;
+    for (const d of declared) {
+      const id = `${d.entity}.${d.column}`;
+      const before = computed.get(id);
+      if (before) {
+        this.error("EML196", `%%field ${id} is computed twice (${before.kind}: and ${d.kind}:).`, {
+          line: d.lineNo,
+          hint: "A column is either a rollup of its child rows or a formula over its own record. Keep one line."
+        });
+        continue;
+      }
+      computed.set(id, d);
+    }
+    const parentOf = new Map;
+    for (const { text } of this.src.findAll(/^\s*%%entity\b/)) {
+      const m = text.trim().match(/^%%entity\s+(\w+)\s+parent\s*:\s*(\w+)\s*$/);
+      if (m)
+        parentOf.set(m[1], m[2]);
+    }
+    for (const d of computed.values()) {
+      const entity = entityByName.get(d.entity);
+      const attr = entity?.attributes.find((a) => a.name === d.column);
+      if (!entity || !attr)
+        continue;
+      const where = `%%field ${d.entity}.${d.column} ${d.kind}:`;
+      if (d.kind === "rollup") {
+        const parsed = parseRollup(d.expression);
+        const named = parsed.ok ? entityByName.get(parsed.rollup.child) : undefined;
+        const problems = rollupProblems(d.expression, d.entity, named ? {
+          lineItem: parsed.ok && parentOf.get(parsed.rollup.child) === d.entity,
+          columns: named.attributes.map((a) => ({
+            name: a.name,
+            kind: numeric(a) ? "number" : dated(a) ? "date" : "other",
+            reference: !!a.isForeignKey,
+            computed: computed.get(`${named.name}.${a.name}`)?.kind ?? null,
+            rawType: a.rawType
+          }))
+        } : null);
+        for (const problem of problems) {
+          this.error(problem.code, `${where} ${problem.message}`, {
+            line: d.lineNo,
+            ...problem.hint ? { hint: problem.hint } : {},
+            ...problem.code === "EML180" ? { context: d.expression } : {}
+          });
+        }
+        if (!parsed.ok || problems.some((p) => p.code === "EML181"))
+          continue;
+        const rollup = parsed.rollup;
+        const result = rollup.fn === "count" || rollup.fn === "sum" || rollup.fn === "avg" ? "number" : "any";
+        if (result === "number" && !numeric(attr) || result === "any" && !numeric(attr) && !dated(attr)) {
+          this.warn("EML186", `${where} answers a ${result === "number" ? "number" : "number or date"}, but ${d.entity}.${d.column} is ${attr.rawType}.`, {
+            line: d.lineNo,
+            hint: "Declare the column as the type the rollup answers (decimal for sum and avg, integer for count), so the screen formats it as one."
+          });
+        }
+      } else {
+        const parsed = parseFormula(d.expression);
+        if (!parsed.ok) {
+          this.error("EML190", `${where} does not parse — ${parsed.error}`, {
+            line: d.lineNo,
+            hint: "Write a formula over @column@ values: + - * / and brackets, numbers, 'text', and round, abs, min, max, coalesce, concat, days, if(<logic>, a, b).",
+            context: d.expression
+          });
+          continue;
+        }
+        const columns = new Set(entity.attributes.map((a) => a.name));
+        for (const variable of parsed.formula.variables) {
+          if (!columns.has(variable)) {
+            this.error("EML191", `${where} reads @${variable}@, which ${d.entity} does not declare.`, {
+              line: d.lineNo,
+              hint: `A calculated field reads its own record: ${[...columns].join(", ")}.`
+            });
+          }
+        }
+        const kind = formulaResultKind(parsed.formula.root);
+        const textColumn = attr.type === "string" || attr.type === "text";
+        if (kind === "number" && !numeric(attr) || kind === "text" && !textColumn) {
+          this.warn("EML193", `${where} answers ${kind === "number" ? "a number" : "text"}, but ${d.entity}.${d.column} is ${attr.rawType}.`, {
+            line: d.lineNo,
+            hint: "Declare the column as the type the formula answers, so the screen formats it as one."
+          });
+        }
+      }
+      const reasons = [];
+      if (attr.isPrimaryKey || entity.primaryKey === d.column)
+        reasons.push("it is the primary key");
+      if (attr.isForeignKey)
+        reasons.push("it is a foreign key");
+      if (attr.required)
+        reasons.push("it is required");
+      if (attr.unique)
+        reasons.push("it is unique");
+      if (this.stateFields().get(d.entity) === d.column)
+        reasons.push("it is the state field");
+      if (this.model.indexes.some((i) => i.entity === d.entity && i.columns.includes(d.column)))
+        reasons.push("an %%index names it");
+      for (const { text } of this.src.findAll(/^\s*%%entity\b/)) {
+        const m = text.trim().match(/^%%entity\s+(\w+)\s+identifier\s*:\s*(.+)$/);
+        if (m && m[1] === d.entity && m[2].split(",").map((c) => c.trim()).includes(d.column)) {
+          reasons.push("it is the record's identifier");
+        }
+      }
+      for (const key of otherKeys.get(`${d.entity}.${d.column}`) ?? []) {
+        if (["enum", "default", "mandatory", "readonly", "min", "max"].includes(key))
+          reasons.push(`it has ${key}:`);
+      }
+      if (reasons.length) {
+        this.error("EML195", `${where} makes ${d.column} a column with no storage, but ${reasons.join(", ")}.`, {
+          line: d.lineNo,
+          hint: "A computed field is drawn by the screen and never stored or written. Remove what needs a stored value, or compute a different column."
+        });
+      }
+      const pattern = new RegExp(`\\b${d.column}\\b`);
+      for (const rule of this.model.rules) {
+        if (rule.entity === d.entity && pattern.test(rule.raw ?? rule.nodes.map((n) => n.label).join(`
+`))) {
+          this.error("EML197", `%%rule ${rule.name} on ${d.entity} reads ${d.column}, a computed field the server never sees.`, {
+            line: d.lineNo,
+            hint: "Rules run in the API, where a computed field has no value. Test the stored columns it is computed from."
+          });
+        }
+      }
+      for (const report of this.model.reports) {
+        if (new RegExp(`\\b(bus_)?${entity.tableName}\\b`).test(report.sql) && pattern.test(report.sql)) {
+          this.error("EML197", `%%report ${report.name} reads ${d.column}, a computed field with no database column.`, {
+            line: d.lineNo,
+            hint: "A report runs SQL against the database, where the column does not exist. Aggregate the stored columns in the query instead."
+          });
+        }
+      }
+    }
+    const byEntity = new Map;
+    for (const d of computed.values()) {
+      if (!byEntity.has(d.entity))
+        byEntity.set(d.entity, []);
+      byEntity.get(d.entity)?.push(d);
+    }
+    for (const [entityName, list] of byEntity) {
+      const { cycle } = computeOrder(list.map((d) => ({
+        column_name: d.column,
+        computed_kind: d.kind,
+        computed_expression: d.expression
+      })));
+      if (cycle) {
+        const first = list.find((d) => d.column === cycle[0]);
+        this.error("EML192", `Calculated fields of ${entityName} read each other in a circle: ${cycle.join(" → ")}.`, {
+          line: first?.lineNo,
+          hint: "A formula can read another computed field only if that one does not, in the end, read it back."
+        });
+      }
+    }
+  }
+  checkFieldDirectives() {
+    const entityNames = new Set(this.model.entities.map((e) => e.name));
+    const enumNames = new Set(this.model.enums.map((e) => e.name));
+    const entityAttrMap = new Map;
+    for (const e of this.model.entities) {
+      entityAttrMap.set(e.name, new Set(e.attributes.map((a) => a.name)));
+    }
+    const fieldLines = this.src.findAll(/^\s*%%field\b/);
+    for (const { lineNo, text } of fieldLines) {
+      const m = text.trim().match(/^%%field\s+(\w+)\.(\w+)\s+([A-Za-z_]\w*)\s*:\s*(.+)$/);
+      if (!m) {
+        this.error("EML140", `Invalid %%field syntax: "${text.trim()}"`, {
+          line: lineNo,
+          hint: "Syntax: %%field <Entity>.<attr> <key>: <value>",
+          context: text.trim()
+        });
+        continue;
+      }
+      const [entityName, attrName, key, value] = caps(m, 4);
+      if (!entityNames.has(entityName)) {
+        this.error("EML141", `%%field references undeclared entity "${entityName}".`, {
+          line: lineNo,
+          hint: `Declare "${entityName}" in the erDiagram section first.`
+        });
+        continue;
+      }
+      const attrs = entityAttrMap.get(entityName);
+      if (attrs && !attrs.has(attrName)) {
+        this.error("EML142", `%%field references undeclared attribute "${entityName}.${attrName}".`, {
+          line: lineNo,
+          hint: `Add "${attrName}" to the "${entityName}" entity block, or check for a typo.`
+        });
+      }
+      if (!this.validFieldKeys.has(key)) {
+        this.warn("EML143", `Unknown %%field key "${key}" on "${entityName}.${attrName}".`, {
+          line: lineNo,
+          hint: `Known keys: ${[...this.validFieldKeys].join(", ")}.`
+        });
+      }
+      if (key === "enum" && !enumNames.has(value.trim())) {
+        this.error("EML144", `%%field "${entityName}.${attrName}" references undeclared enum "${value.trim()}".`, {
+          line: lineNo,
+          hint: `Add  %%enum ${value.trim()}: value1, value2  before the erDiagram block.`
+        });
+      }
+      if (key === "enum" && enumNames.has(value.trim())) {
+        const entity = this.model.entities.find((e) => e.name === entityName);
+        const attr = entity?.attributes.find((a) => a.name === attrName);
+        const declared = this.model.enums.find((e) => e.name === value.trim());
+        const wordsOnly = declared?.values.some((v) => !/^-?\d+(\.\d+)?$/.test(v.trim()));
+        if (attr && wordsOnly && !["string", "text", "uuid"].includes(String(attr.type).toLowerCase())) {
+          this.warn("EML515", `Column "${entityName}.${attrName}" is ${attr.rawType} but is bound to enum "${value.trim()}", whose values are words — choosing one is refused (400).`, {
+            line: lineNo,
+            hint: `Declare the column as string, or bind an enum of numbers. If ${attrName} is a ranking, keep it string and let the enum order it.`
+          });
+        }
+      }
+      if ((key === "min" || key === "max") && Number.isNaN(Number(value.trim()))) {
+        this.warn("EML145", `%%field "${entityName}.${attrName}" has non-numeric ${key}: "${value.trim()}".`, {
+          line: lineNo,
+          hint: `${key}: should be a number, e.g.  ${key}: 0`
+        });
+      }
+      if (key === "display" || key === "readonly" || key === "mandatory") {
+        this.checkFieldLogic(entityName, attrName, key, value.trim(), lineNo);
+      }
+    }
+    this.checkFieldLogicTargets(entityAttrMap);
+    this.checkComputedFields();
+    this.checkFieldProperties();
+    const boundFields = new Set(this.src.findAll(/^\s*%%field\s+\w+\.\w+\s+enum\s*:/).map(({ text }) => {
+      const m = text.trim().match(/^%%field\s+(\w+)\.(\w+)/);
+      return m ? `${m[1]}.${m[2]}` : "";
+    }).filter(Boolean));
+    const entitiesWithMachines = new Set(this.model.workflows.filter((w) => w.kind === "state" && w.entity).map((w) => w.entity));
+    for (const entity of this.model.entities) {
+      for (const attr of entity.attributes) {
+        if (!LIFECYCLE_COLUMN_NAMES.has(attr.name))
+          continue;
+        if (attr.name !== "status" && !entitiesWithMachines.has(entity.name))
+          continue;
+        if (boundFields.has(`${entity.name}.${attr.name}`))
+          continue;
+        this.warn("EML146", `Column "${entity.name}.${attr.name}" has no %%field enum binding.`, {
+          line: this.src.findLine(new RegExp(`^\\s+\\w+\\s+${attr.name}\\b`)),
+          hint: `Declare  %%enum ${entity.name}Status: ...  and bind it with  %%field ${entity.name}.${attr.name} enum: ${entity.name}Status. Unbound, the Application Dictionary records free text and the form accepts values the state machine cannot act on.`
+        });
+      }
+    }
+  }
+  checkFieldProperties() {
+    const NUMERIC = new Set(["integer", "decimal"]);
+    const TEXTUAL = new Set(["string", "text"]);
+    const enumValues = new Map(this.model.enums.map((e) => [e.name, e.values]));
+    const enumOf = new Map;
+    for (const { text } of this.src.findAll(/^\s*%%field\s+\w+\.\w+\s+enum\s*:/)) {
+      const m = text.trim().match(/^%%field\s+(\w+)\.(\w+)\s+enum\s*:\s*(\w+)/);
+      if (m?.[1] && m[2] && m[3])
+        enumOf.set(`${m[1]}.${m[2]}`, m[3]);
+    }
+    const attrOf = (entity, column) => this.model.entities.find((e) => e.name === entity)?.attributes.find((a) => a.name === column);
+    const declared = new Map;
+    const values = new Map;
+    for (const { lineNo, text } of this.src.findAll(/^\s*%%field\b/)) {
+      const uniqueMatch = text.trim().match(/^%%field\s+(\w+)\.(\w+)\s+unique\s*:\s*(\S+)/);
+      if (uniqueMatch?.[1] && uniqueMatch[2]) {
+        this.warn("EML606", `%%field ${uniqueMatch[1]}.${uniqueMatch[2]} unique: is not read; a unique column is a unique index.`, {
+          line: lineNo,
+          hint: `Write  %%index ${uniqueMatch[1]}(${uniqueMatch[2]}) unique  instead (auto-fixed).`
+        });
+        continue;
+      }
+      const parsed = parseFieldPropertyLine(text);
+      if (!parsed)
+        continue;
+      const { entity, column, key, raw } = parsed;
+      const attr = attrOf(entity, column);
+      if (!attr)
+        continue;
+      const id = `${entity}.${column}.${key}`;
+      const earlier = declared.get(id);
+      if (earlier) {
+        this.warn("EML604", `%%field ${entity}.${column} ${key}: is declared twice; the later one (line ${lineNo}) wins.`, {
+          line: earlier.lineNo,
+          hint: "Delete the earlier line (auto-fixed)."
+        });
+      }
+      declared.set(id, { lineNo, raw });
+      if (key === "min" || key === "max") {
+        const n = Number(raw);
+        if (Number.isFinite(n))
+          this.remember(values, entity, column, key, n, lineNo);
+        if (!NUMERIC.has(String(attr.type))) {
+          this.warn("EML607", `%%field ${entity}.${column} ${key}: applies to a number, and ${column} is ${attr.rawType}.`, { line: lineNo, hint: `Remove the line, or declare ${column} as int or decimal.` });
+        }
+        continue;
+      }
+      const reading = readFieldProperty(key, raw);
+      if (!reading.ok) {
+        const code = key === "obscure" ? normalizeObscure(raw) : undefined;
+        if (code) {
+          this.warn("EML603", `%%field ${entity}.${column} obscure: "${raw}" is written ${code}.`, {
+            line: lineNo,
+            hint: `Write  obscure: ${code}  (auto-fixed).`
+          });
+        } else {
+          this.error("EML600", `%%field ${entity}.${column}: ${reading.reason}.`, {
+            line: lineNo,
+            hint: fieldPropertySpec(key)?.effect
+          });
+        }
+        continue;
+      }
+      this.remember(values, entity, column, key, reading.value, lineNo);
+      if (attr.isPrimaryKey && fieldPropertySpec(key)?.layer === "field") {
+        this.warn("EML605", `%%field ${entity}.${column} ${key}: sets a field the key never has.`, {
+          line: lineNo,
+          hint: "The primary key is on no form and in no list. Remove the line."
+        });
+      }
+      if ((key === "obscure" || key === "encrypted" || key === "lines" || key === "length") && !TEXTUAL.has(String(attr.type))) {
+        this.warn("EML607", `%%field ${entity}.${column} ${key}: applies to text, and ${column} is ${attr.rawType}.`, { line: lineNo, hint: `Remove the line, or declare ${column} as string or text.` });
+      }
+    }
+    for (const [col, props] of values) {
+      const [entity = "", column = ""] = col.split(".");
+      const attr = attrOf(entity, column);
+      const min = props.get("min");
+      const max = props.get("max");
+      if (min && max && Number(min.value) > Number(max.value)) {
+        this.warn("EML601", `%%field ${col}: min ${min.value} is above max ${max.value}.`, {
+          line: max.lineNo,
+          hint: "No value would be accepted. Swap them, or correct one."
+        });
+      }
+      const def = props.get("default");
+      if (!def || !attr)
+        continue;
+      const text = String(def.value);
+      if (text.startsWith("@"))
+        continue;
+      const bound = enumOf.get(col);
+      const allowed = bound ? enumValues.get(bound) : undefined;
+      let fault;
+      if (allowed && !allowed.includes(text)) {
+        fault = `is not one of ${bound}'s values (${allowed.join(", ")})`;
+      } else if (NUMERIC.has(String(attr.type))) {
+        const n = Number(text);
+        if (!Number.isFinite(n))
+          fault = `is not a number, and ${column} is ${attr.rawType}`;
+        else if (min && n < Number(min.value))
+          fault = `is below min ${min.value}`;
+        else if (max && n > Number(max.value))
+          fault = `is above max ${max.value}`;
+      } else if (String(attr.type) === "boolean" && !/^(Y|N|true|false)$/i.test(text)) {
+        fault = "is not Y or N";
+      }
+      if (fault) {
+        this.warn("EML602", `%%field ${col} default: "${text}" ${fault}.`, {
+          line: def.lineNo,
+          hint: "A default the column refuses fails every create that relies on it."
+        });
+      }
+    }
+  }
+  remember(values, entity, column, key, value, lineNo) {
+    const id = `${entity}.${column}`;
+    const props = values.get(id) ?? new Map;
+    props.set(key, { value, lineNo });
+    values.set(id, props);
+  }
+  checkIndexDirectives() {
+    const entityNames = new Set(this.model.entities.map((e) => e.name));
+    const entityAttrMap = new Map;
+    for (const e of this.model.entities) {
+      entityAttrMap.set(e.name, new Set(e.attributes.map((a) => a.name)));
+    }
+    for (const idx of this.model.indexes) {
+      const idxLine = this.src.findLine(new RegExp(`%%index\\s+${idx.entity}\\s*\\(`));
+      if (!entityNames.has(idx.entity)) {
+        this.error("EML150", `%%index references undeclared entity "${idx.entity}".`, {
+          line: idxLine,
+          hint: `Declare "${idx.entity}" in the erDiagram section.`
+        });
+        continue;
+      }
+      const attrs = entityAttrMap.get(idx.entity);
+      for (const col of idx.columns) {
+        if (attrs && !attrs.has(col)) {
+          this.error("EML151", `%%index on "${idx.entity}" references undeclared column "${col}".`, {
+            line: idxLine,
+            hint: `Add "${col}" to the "${idx.entity}" entity, or check for a typo.`
+          });
+        }
+      }
+      if (idx.columns.length === 0) {
+        this.error("EML152", `%%index on "${idx.entity}" has no columns.`, {
+          line: idxLine,
+          hint: "Syntax: %%index Entity(col1, col2) [unique]"
+        });
+      }
+    }
+  }
+  checkEntityDirectives() {
+    const entityNames = new Set(this.model.entities.map((e) => e.name));
+    const entityLines = this.src.findAll(/^\s*%%entity\b/);
+    const parents = this.declaredParents();
+    for (const { lineNo, text } of entityLines) {
+      const m = text.trim().match(/^%%entity\s+(\w+)\s+([A-Za-z_]\w*)\s*:\s*(.+)$/);
+      if (!m) {
+        this.error("EML160", `Invalid %%entity syntax: "${text.trim()}"`, {
+          line: lineNo,
+          hint: "Syntax: %%entity <EntityName> <key>: <value>"
+        });
+        continue;
+      }
+      const [entityName, key] = caps(m, 2);
+      if (!entityNames.has(entityName)) {
+        this.warn("EML161", `%%entity references undeclared entity "${entityName}".`, {
+          line: lineNo,
+          hint: `Declare "${entityName}" in the erDiagram section, or check the spelling.`
+        });
+      }
+      if (!this.validEntityKeys.has(key)) {
+        this.warn("EML162", `Unknown %%entity key "${key}" on "${entityName}".`, {
+          line: lineNo,
+          hint: `Known keys: ${[...this.validEntityKeys].join(", ")}.`
+        });
+      }
+      if (key === "mobile") {
+        const raw = (m[3] ?? "").trim();
+        if (readMobileValue(raw) === undefined) {
+          this.error("EML166", `%%entity ${entityName} mobile: "${raw}" is neither true nor false.`, {
+            line: lineNo,
+            hint: "Write `mobile: true` to offer these records in the phone app; leave the line out to keep them off it."
+          });
+        } else if (parents.has(entityName)) {
+          this.warn("EML167", `%%entity ${entityName} mobile: has no effect: ${entityName} is a line item of ${parents.get(entityName)}.`, {
+            line: lineNo,
+            hint: `A line item is shown inside its parent's window and follows its switch. Set \`%%entity ${parents.get(entityName)} mobile:\` instead and remove this line.`
+          });
+        }
+      }
+      if (key === "parent") {
+        const parentName = (m[3] ?? "").trim();
+        const parent = this.model.entities.find((candidate) => candidate.name === parentName);
+        const child = this.model.entities.find((candidate) => candidate.name === entityName);
+        if (!parent) {
+          this.error("EML147", `%%entity ${entityName} parent: "${parentName}" is not declared.`, {
+            line: lineNo,
+            hint: `Declare "${parentName}" in the erDiagram section, or name the entity that owns ${entityName}.`
+          });
+        } else if (parentName === entityName) {
+          this.error("EML147", `%%entity ${entityName} cannot be its own parent.`, {
+            line: lineNo,
+            hint: "A line item belongs to a different entity. Remove the directive if it has no owner."
+          });
+        } else if (child) {
+          const link = this.linkColumnTo(child, parentName);
+          if (!link) {
+            this.error("EML148", `%%entity ${entityName} parent: ${parentName}, but ${entityName} has no foreign key to it.`, {
+              line: lineNo,
+              hint: `Add \`string ${this.entityToFkName(parentName)} FK\` to ${entityName}. The tab links its rows to the open ${parentName} on that column.`
+            });
+          }
+        }
+      }
+    }
+  }
+  checkDisplayValues() {
+    const declared = new Map;
+    for (const { lineNo, text } of this.src.findAll(/^\s*%%entity\s+\w+\s+identifier\s*:/)) {
+      const m = text.trim().match(/^%%entity\s+(\w+)\s+identifier\s*:\s*(.*)$/);
+      if (!m?.[1])
+        continue;
+      const columns = (m[2] ?? "").split(",").map((column) => column.trim()).filter(Boolean);
+      declared.set(m[1], { columns, lineNo });
+    }
+    const boundToEnum = new Set(this.src.findAll(/^\s*%%field\s+\w+\.\w+\s+enum\s*:/).map(({ text }) => {
+      const m = text.trim().match(/^%%field\s+(\w+)\.(\w+)/);
+      return m ? `${m[1]}.${m[2]}` : "";
+    }).filter(Boolean));
+    for (const entity of this.model.entities) {
+      const statement = declared.get(entity.name);
+      if (statement) {
+        const byName = new Map(entity.attributes.map((attribute) => [attribute.name, attribute]));
+        if (statement.columns.length === 0) {
+          this.error("EML163", `%%entity ${entity.name} identifier: names no column.`, {
+            line: statement.lineNo,
+            hint: `List the columns a ${entity.name} is called by, e.g. \`%%entity ${entity.name} identifier: name\`.`
+          });
+          continue;
+        }
+        for (const column of statement.columns) {
+          const attribute = byName.get(column);
+          if (!attribute) {
+            this.error("EML163", `%%entity ${entity.name} identifier: names "${column}", which ${entity.name} does not declare.`, {
+              line: statement.lineNo,
+              hint: `Name one of ${entity.name}'s own columns: ${entity.attributes.filter((a) => !a.isPrimaryKey).map((a) => a.name).join(", ")}.`
+            });
+          } else if (attribute.isPrimaryKey || column === entity.primaryKey) {
+            this.warn("EML164", `%%entity ${entity.name} identifier: names the primary key "${column}".`, {
+              line: statement.lineNo,
+              hint: "The key is a uuid, which is exactly what a display value exists to hide. Name the columns a person would quote."
+            });
+          }
+        }
+        const named = statement.columns.map((column) => byName.get(column)).filter((attribute) => !!attribute && !attribute.isPrimaryKey);
+        if (named.length > 0 && named.every((a) => boundToEnum.has(`${entity.name}.${a.name}`))) {
+          this.warn("EML164", `%%entity ${entity.name} identifier: names only columns bound to an enum.`, {
+            line: statement.lineNo,
+            hint: "Every row would read the same few words. Add the column, or the parent, that tells one record from another."
+          });
+        }
+        const own = named.filter((a) => !a.isForeignKey);
+        if (own.length > 0 && own.every((a) => !a.required)) {
+          this.warn("EML164", `%%entity ${entity.name} identifier: names only optional columns of its own (${own.map((a) => a.name).join(", ")}).`, {
+            line: statement.lineNo,
+            hint: "A record with them empty has no name of its own. Name a column that is always filled, or make one required."
+          });
+        }
+        continue;
+      }
+      const guess = this.derivedDisplayValue(entity, boundToEnum);
+      if (!guess)
+        continue;
+      this.info("EML165", `"${entity.name}" has no column that names it, so its records will be called by ${guess.describe}.`, {
+        line: this.src.findLine(new RegExp(`^\\s*${entity.name}\\s*\\{`)),
+        hint: `That is what each ${entity.name} shows in every dropdown and in place of every reference to it. ` + `If it is how people tell one ${entity.name} from another, declare it so it stays that way: ` + `\`%%entity ${entity.name} identifier: ${guess.columns.join(", ") || "<column>, <column>"}\`. ` + `Otherwise name the columns they would quote instead.`
+      });
+    }
+  }
+  derivedDisplayValue(entity, boundToEnum) {
+    const byName = new Map(entity.attributes.map((attribute) => [attribute.name, attribute]));
+    const has = (name) => byName.has(name);
+    const isEnum = (name) => boundToEnum.has(`${entity.name}.${name}`);
+    const primaryKey = entity.primaryKey;
+    const isOwnKey = (attribute) => (attribute.isPrimaryKey || attribute.name === primaryKey) && !attribute.isForeignKey;
+    const prefixes = [
+      primaryKey?.endsWith("_id") ? primaryKey.slice(0, -3) : undefined,
+      entity.name.replace(/([a-z0-9])([A-Z])/g, "$1_$2").toLowerCase()
+    ].filter((prefix, i, all) => !!prefix && all.indexOf(prefix) === i);
+    const prefixed = (...suffixes) => prefixes.some((prefix) => suffixes.some((suffix) => {
+      const attribute = byName.get(`${prefix}_${suffix}`);
+      return !!attribute && !attribute.isForeignKey && !isEnum(attribute.name);
+    }));
+    if (["name", "full_name", "display_name", "title", "label", "subject"].some(has))
+      return;
+    if (prefixed("name", "title", "label"))
+      return;
+    if (has("first_name") && has("last_name"))
+      return;
+    if (["code", "reference", "number"].some(has))
+      return;
+    if (prefixed("code", "reference", "number"))
+      return;
+    const references = entity.attributes.filter((attribute) => !isOwnKey(attribute) && attribute.isForeignKey && isForeignKeyColumnName(attribute.name));
+    if (references.length >= 2) {
+      const pair = references.slice(0, 2).map((attribute) => attribute.name);
+      return { columns: pair, describe: `its first two references, ${pair.join(" and ")}` };
+    }
+    const readable = entity.attributes.find((attribute) => !isOwnKey(attribute) && !attribute.isForeignKey && !isEnum(attribute.name) && !attribute.name.endsWith("_id") && (attribute.type === "string" || attribute.type === "text"));
+    if (readable) {
+      return { columns: [readable.name], describe: `its first text column, ${readable.name}` };
+    }
+    const parent = references[0];
+    const when = entity.attributes.find((attribute) => attribute.type === "date" || attribute.type === "datetime");
+    if (parent && when) {
+      return {
+        columns: [parent.name, when.name],
+        describe: `its parent and a date, ${parent.name} and ${when.name}`
+      };
+    }
+    return { columns: [], describe: "its id, because it has no column a person could read" };
+  }
+  declaredParents() {
+    const parents = new Map;
+    for (const { text } of this.src.findAll(/^\s*%%entity\b/)) {
+      const m = text.trim().match(/^%%entity\s+(\w+)\s+parent\s*:\s*(\S+)\s*$/);
+      if (m?.[1] && m[2])
+        parents.set(m[1], m[2]);
+    }
+    return parents;
+  }
+  categorisedEntities() {
+    const named = new Map;
+    for (const { lineNo, text } of this.src.findAll(/^\s*%%category\b/)) {
+      const m = text.match(/entities\s*:\s*([^;]*)/);
+      if (!m?.[1])
+        continue;
+      for (const raw of m[1].split(",")) {
+        const name = raw.trim();
+        if (name && !named.has(name))
+          named.set(name, lineNo);
+      }
+    }
+    return named;
+  }
+  linkColumnTo(entity, parentName) {
+    const snake = parentName.replace(/([a-z0-9])([A-Z])/g, "$1_$2").replace(/([A-Z]+)([A-Z][a-z])/g, "$1_$2").toLowerCase();
+    return entity.attributes.find((attribute) => attribute.isForeignKey && (attribute.name === `${snake}_id` || attribute.name.startsWith(`${snake}_`)));
+  }
+  checkCategoryDirectives() {
+    for (const { lineNo, text } of this.src.findAll(/^\s*%%category\b/)) {
+      const body = text.trim().replace(/^%%\s*category\b\s*/i, "");
+      if (!body)
+        continue;
+      const keys = body.split(";").map((segment) => segment.trim()).filter(Boolean).map((segment) => segment.slice(0, segment.indexOf(":")).trim().toLowerCase());
+      if (!keys.includes("name")) {
+        const shorthand = body.match(/^([^:;]+):\s*(.+)$/);
+        this.warn("EML154", "%%category has no `name:` key, so nothing is declared.", {
+          line: lineNo,
+          hint: shorthand ? `Write it as \`%%category name: ${shorthand[1]?.trim()}; entities: ${shorthand[2]?.trim()}\`. Without \`name:\` the parser skips the line and every entity in it falls into the default General category.` : "Syntax: %%category name: <Name>; description: …; icon: …; entities: <A>, <B>. `name` is the only required key, and a directive without it is dropped."
+        });
+      }
+    }
+  }
+  checkLineItems() {
+    const parents = this.declaredParents();
+    const categorised = this.categorisedEntities();
+    const declared = new Map(this.model.entities.map((e) => [e.name, e]));
+    for (const [child, parent] of parents) {
+      const line = categorised.get(child);
+      if (line === undefined || !declared.has(child))
+        continue;
+      this.warn("EML150", `"${child}" is a line item of "${parent}" but is named in a %%category.`, {
+        line,
+        hint: `A category lists what the dashboard shows, and a child has no card — it is reached by opening a ${parent}. Remove "${child}" from the entities: list.`
+      });
+    }
+    const effective = new Map;
+    for (const [child, parent] of parents) {
+      const entity = declared.get(child);
+      if (!entity || parent === child || !declared.has(parent))
+        continue;
+      if (this.linkColumnTo(entity, parent))
+        effective.set(child, parent);
+    }
+    const depth = (name) => {
+      let levels = 0;
+      const seen = new Set;
+      for (let current = effective.get(name);current !== undefined && !seen.has(current); current = effective.get(current)) {
+        seen.add(current);
+        levels++;
+      }
+      return levels;
+    };
+    const children = new Map(effective);
+    for (const child of [...effective.keys()].sort((a, b) => depth(a) - depth(b))) {
+      const parent = effective.get(child);
+      const grandparent = children.get(parent);
+      if (!grandparent)
+        continue;
+      children.delete(child);
+      const link = this.linkColumnTo(declared.get(child), parent);
+      this.info("EML155", `"${child}" is a line item of "${parent}", which is itself a line item of "${grandparent}", so "${child}" is generated as a top-level entity.`, {
+        line: this.src.findLine(new RegExp(`^\\s*%%entity\\s+${child}\\s+parent\\s*:`)),
+        hint: `A line item's tab sits one level inside a top-level entity's window; there is no third level. ` + `"${child}" keeps its foreign key ${link?.name} but gets a window and a dashboard card of its own, and the ${parent} page does not list it. ` + `If that is what you want, remove the \`parent:\` directive and the note goes; ` + `to list it under "${grandparent}" instead, give it a foreign key to "${grandparent}" and declare \`parent: ${grandparent}\`.`
+      });
+    }
+    const LINE_ITEM_NOUNS = /(Line|LineItem|Item|Detail|Entry|Row)s?$/;
+    for (const entity of this.model.entities) {
+      if (parents.has(entity.name))
+        continue;
+      let candidate;
+      for (const other of declared.keys()) {
+        if (other === entity.name || other.length < 3)
+          continue;
+        if (!entity.name.startsWith(other) || entity.name.length <= other.length)
+          continue;
+        if (!this.linkColumnTo(entity, other))
+          continue;
+        if (!candidate || other.length > candidate.length)
+          candidate = other;
+      }
+      if (!candidate && LINE_ITEM_NOUNS.test(entity.name)) {
+        for (const attribute of entity.attributes) {
+          if (!attribute.isForeignKey || attribute.isPrimaryKey)
+            continue;
+          if (!isForeignKeyColumnName(attribute.name))
+            continue;
+          if (isPersonRoleColumn(attribute.name))
+            continue;
+          const target = this.fkToEntityName(attribute.name);
+          const match = [...declared.keys()].find((name) => name !== entity.name && (name === target || name.endsWith(target)));
+          if (match && this.linkColumnTo(entity, match)) {
+            candidate = match;
+            break;
+          }
+        }
+      }
+      if (!candidate)
+        continue;
+      const link = this.linkColumnTo(entity, candidate);
+      this.info("EML149", `"${entity.name}" looks like a line item of "${candidate}" but declares no parent.`, {
+        line: this.src.findLine(new RegExp(`^\\s*${entity.name}\\s*\\{`)),
+        hint: `If a list of every ${entity.name} away from its ${candidate} is not a screen anyone opens, ` + `declare \`%%entity ${entity.name} parent: ${candidate}\` — the dictionary then drops its dashboard ` + `card and gives it a tab inside the ${candidate} window, linked on ${link?.name}. ` + `If it is a thing in its own right, leave it: a reference is the opposite on all three questions (§3.5.1).`
+      });
+    }
+  }
+  checkIcons() {
+    const own = new Map;
+    for (const { text, lineNo } of this.src.findAll(/^\s*%%entity\s+\w+\s/)) {
+      const match = /^\s*%%entity\s+(\w+)\s+(?:.*;\s*)?icon:\s*([^;]+)/.exec(text);
+      if (!match)
+        continue;
+      const [, entity = "", name = ""] = match;
+      own.set(entity, name.trim());
+      if (!isKnownIcon(name))
+        this.unknownIcon(`%%entity ${entity}`, name, lineNo, entity);
+    }
+    for (const { text, lineNo } of this.src.findAll(/^\s*%%category\b/)) {
+      const name = /\bicon:\s*([^;]+)/.exec(text)?.[1];
+      const category = /\bname:\s*([^;]+)/.exec(text)?.[1]?.trim() ?? "";
+      if (name && !isKnownIcon(name))
+        this.unknownIcon(`%%category ${category}`, name, lineNo, category);
+    }
+    const taken = new Set([...own.values()].map(iconId));
+    for (const entity of this.model.entities) {
+      if (own.has(entity.name))
+        continue;
+      const icon = suggestIcon(entity.name, taken);
+      taken.add(icon);
+      this.warn("EML169", `Entity "${entity.name}" has no %%entity icon:.`, {
+        line: this.src.findLine(new RegExp(`^\\s*%%entity\\s+${entity.name}\\s`)) ?? this.src.findLine(new RegExp(`^\\s*${entity.name}\\s*\\{`)),
+        context: `${entity.name}=${iconLabel(icon)}`,
+        hint: `Add \`%%entity ${entity.name} icon: ${iconLabel(icon)}\`, or another name from https://lucide.dev/icons that depicts it better. It is what the dashboard card, the window heading and the navigation draw: the first thing that tells a person what this is.`
+      });
+    }
+  }
+  unknownIcon(where, name, line, subject) {
+    const icon = iconLabel(nearestIcon(name) ?? suggestIcon(subject));
+    this.warn("EML179", `${where} icon: "${name.trim()}" is not an icon lucide has.`, {
+      line,
+      context: `${name.trim()}=${icon}`,
+      hint: `Nothing would be drawn for it. Write \`${icon}\`, or look one up at https://lucide.dev/icons.`
+    });
+  }
+  nameAsWords(name) {
+    return name.replace(/[_.]+/g, " ").trim().toLowerCase();
+  }
+  restatedHelp(subject, text) {
+    const [entity = "", column = ""] = subject.split(".");
+    const body = text.trim().replace(/\.+$/, "").trim().toLowerCase();
+    const own = this.nameAsWords(column || entity);
+    const of = entity.toLowerCase();
+    if (/^unique identifier( for \w+)?$/.test(body))
+      return "restates the key";
+    if (new RegExp(`^(the )?${escapeRe(own)}( for ${escapeRe(of)})?$`).test(body)) {
+      return "is the name again, in prose";
+    }
+    if (new RegExp(`^${escapeRe(of)} is an? [\\w -]*(record|entity|table|object)\\b`).test(body)) {
+      return "is a template sentence, not a description";
+    }
+    return;
+  }
+  checkHelpText() {
+    const entityHelp = new Map;
+    const fieldHelp = new Map;
+    for (const { lineNo, text } of this.src.findAll(/^\s*%%entity\b/)) {
+      const m = text.trim().match(/^%%entity\s+(\w+)\s+(?:help|description)\s*:\s*(.+)$/);
+      if (m?.[1] && m[2])
+        entityHelp.set(m[1], { text: m[2], line: lineNo });
+    }
+    for (const { lineNo, text } of this.src.findAll(/^\s*%%field\b/)) {
+      const m = text.trim().match(/^%%field\s+([\w.]+)\s+help\s*:\s*(.+)$/);
+      if (m?.[1] && m[2])
+        fieldHelp.set(m[1], { text: m[2], line: lineNo });
+    }
+    for (const entity of this.model.entities) {
+      const entityLine = this.src.findLine(new RegExp(`^\\s*${entity.name}\\s*\\{`));
+      const help = entityHelp.get(entity.name);
+      if (!help) {
+        this.warn("EML152", `Entity "${entity.name}" has no %%entity help:.`, {
+          line: entityLine,
+          hint: `Add \`%%entity ${entity.name} help: …\` — what this record is for in the business, when one is created, and what distinguishes it from the entities it sounds like. It becomes sys_table.description and opens the entity's section of the manual.`
+        });
+      } else {
+        const why = this.restatedHelp(entity.name, help.text);
+        if (why) {
+          this.warn("EML151", `%%entity ${entity.name} help: ${why}.`, {
+            line: help.line,
+            hint: `"${help.text.trim().slice(0, 60)}" tells a reader nothing the entity name did not. Say what the business does with these records — the domain knowledge behind the name is the whole reason this line exists.`
+          });
+        }
+      }
+      const undocumented = entity.attributes.filter((attribute) => !MANAGED_COLUMN_NAMES.has(attribute.name.toLowerCase())).filter((attribute) => !attribute.isPrimaryKey).filter((attribute) => !fieldHelp.has(`${entity.name}.${attribute.name}`)).map((attribute) => attribute.name);
+      if (undocumented.length > 0) {
+        const shown = undocumented.slice(0, 6).join(", ");
+        const rest = undocumented.length > 6 ? `, and ${undocumented.length - 6} more` : "";
+        this.warn("EML153", `${entity.name} has ${undocumented.length} column${undocumented.length === 1 ? "" : "s"} with no %%field help:.`, {
+          line: entityLine,
+          hint: `Add \`%%field ${entity.name}.<column> help: …\` for ${shown}${rest}. Each becomes sys_column.description — the hint under the control and the column's row in the manual — and a column without one prints a dash.`
+        });
+      }
+      for (const attribute of entity.attributes) {
+        const field = fieldHelp.get(`${entity.name}.${attribute.name}`);
+        if (!field)
+          continue;
+        const why = this.restatedHelp(`${entity.name}.${attribute.name}`, field.text);
+        if (why) {
+          this.warn("EML151", `%%field ${entity.name}.${attribute.name} help: ${why}.`, {
+            line: field.line,
+            hint: `"${field.text.trim().slice(0, 60)}" repeats the column name. Say why the value matters, what is expected in it, and what happens downstream — a reference column should say what the reference is *for*, not that it is one.`
+          });
+        }
+      }
+    }
+  }
+  restatedSectionHelp(name, text) {
+    const own = this.nameAsWords(name);
+    const body = text.trim().replace(/\.+$/, "").trim().toLowerCase().replace(/^(the|all)\s+/, "").replace(/\s+(fields?|information|info|details|data|section|columns?)$/, "").trim();
+    return body === own || body === "";
+  }
+  checkSectionDirectives() {
+    const directives = parseSectionDirectives(this.src.text());
+    const declared = new Map(this.model.entities.map((entity) => [entity.name, entity]));
+    for (const directive of directives) {
+      if (directive.missing.length > 0) {
+        this.error("EML171", `%%section is missing ${directive.missing.map((key) => `\`${key}:\``).join(", ")}.`, {
+          line: directive.line,
+          hint: "Syntax: %%section entity: <Entity>; name: <Label>; help: <what this section is for>; rows: <column>, <column> | <column>. Rows are separated by `|`, the one or two columns of a row by `,`."
+        });
+        continue;
+      }
+      if (directive.entity && !declared.has(directive.entity)) {
+        this.error("EML173", `%%section names entity "${directive.entity}", which is not declared.`, {
+          line: directive.line,
+          hint: "Use the entity's name exactly as the erDiagram declares it — it is case-sensitive, like every other directive's."
+        });
+      }
+    }
+    const byEntity = sectionsByEntity(directives);
+    const stateFieldsByEntity = this.stateFields();
+    for (const entity of this.model.entities) {
+      const entityLine = this.src.findLine(new RegExp(`^\\s*${entity.name}\\s*\\{`));
+      const sections = byEntity.get(entity.name);
+      const stateField = stateFieldsByEntity.get(entity.name);
+      const columns = entity.attributes.filter((attribute) => !attribute.isPrimaryKey && attribute.name !== stateField);
+      if (!sections || sections.length === 0) {
+        if (columns.length === 0)
+          continue;
+        this.warn("EML170", `Entity "${entity.name}" declares no %%section, so its form is one flat list.`, {
+          line: entityLine,
+          hint: `Add \`%%section entity: ${entity.name}; name: <Label>; help: …; rows: <a>, <b> | <c>\` lines placing every column but the key — two per row, a row of one for text that needs the width. The sections are the form a person uses all day, and the model is the only place they are decided.`
+        });
+        continue;
+      }
+      const known = new Set(entity.attributes.map((attribute) => attribute.name));
+      const key = entity.attributes.find((attribute) => attribute.isPrimaryKey)?.name;
+      const placed = new Set;
+      for (const section of sections) {
+        if (!section.help) {
+          this.warn("EML177", `%%section "${entity.name}.${section.name}" has no help:.`, {
+            line: section.lines[0],
+            hint: "Add `help: …` — what this part of the form is for, and what has to be true before it is complete. It is printed under the section's heading."
+          });
+        } else if (this.restatedSectionHelp(section.name, section.help)) {
+          this.warn("EML177", `%%section "${entity.name}.${section.name}" help: restates its name.`, {
+            line: section.lines[0],
+            hint: `"${section.help.trim().slice(0, 60)}" repeats the heading. Say what the person filling it in is doing there.`
+          });
+        }
+      }
+      for (const directive of directives) {
+        if (directive.entity !== entity.name || !directive.rows)
+          continue;
+        for (const row of directive.rows) {
+          if (row.length > 2) {
+            this.error("EML174", `%%section row "${row.join(", ")}" of ${entity.name} has ${row.length} columns; a row holds one or two.`, {
+              line: directive.line,
+              hint: "The form is a two-column grid. Split the row with `|` — pair what is filled in together, and give a long column a row of its own."
+            });
+          }
+          for (const column of row) {
+            if (column === key) {
+              this.error("EML176", `%%section places "${entity.name}.${column}", the primary key.`, {
+                line: directive.line,
+                hint: "The key is a generated uuid that no form shows. Leave it out of every row."
+              });
+              continue;
+            }
+            if (!known.has(column)) {
+              const near = [...known].find((name) => name.toLowerCase() === column.toLowerCase().replace(/\s+/g, "_"));
+              this.error("EML176", `%%section places "${entity.name}.${column}", which ${entity.name} does not declare.`, {
+                line: directive.line,
+                hint: near ? `Did you mean \`${near}\`? Rows name columns exactly as the erDiagram declares them.` : `Rows name columns of ${entity.name} exactly as the erDiagram declares them: ${[...known].filter((name) => name !== key).join(", ")}.`
+              });
+              continue;
+            }
+            if (column === stateField) {
+              this.warn("EML178", `%%section places "${entity.name}.${column}", the state field, in the form body.`, {
+                line: directive.line,
+                hint: `Remove ${column} from the row. The state is shown read-only in the header of ${entity.name}'s form and as a column of its list, and only background workflows change it — a field in the body would offer a change nobody may make.`
+              });
+              continue;
+            }
+            if (placed.has(column)) {
+              this.warn("EML175", `"${entity.name}.${column}" is placed in two %%section rows.`, {
+                line: directive.line,
+                hint: "A field appears once on a form. The first placement is used; remove this one."
+              });
+              continue;
+            }
+            placed.add(column);
+          }
+        }
+      }
+      const unplaced = columns.map((attribute) => attribute.name).filter((name) => !placed.has(name));
+      if (unplaced.length > 0) {
+        const last = sections[sections.length - 1];
+        this.warn("EML172", `${entity.name} leaves ${unplaced.length} column${unplaced.length === 1 ? "" : "s"} out of every %%section: ${unplaced.join(", ")}.`, {
+          line: last?.lines[last.lines.length - 1],
+          hint: `Place ${unplaced.join(", ")} in the row ${unplaced.length === 1 ? "it belongs" : "they belong"} to. Unplaced columns are generated into a collapsed "${UNPLACED_SECTION}" section at the end of the form, which nobody designed.`
+        });
+      }
+    }
+  }
+  checkHooks() {
+    const entityNames = new Set(this.model.entities.map((e) => e.name));
+    const entityAttrMap = new Map;
+    for (const e of this.model.entities) {
+      entityAttrMap.set(e.name, new Set(e.attributes.map((a) => a.name)));
+    }
+    const seenHooks = new Map;
+    for (const hook of this.model.hooks) {
+      const hookLine = this.src.findLine(new RegExp(`%%hook\\s+${hook.type}\\s+${hook.handler}\\s+on\\s+${hook.entity}`));
+      if (!this.validHookTypes.has(hook.type)) {
+        this.error("EML200", `Unknown hook type "${hook.type}" in %%hook.`, {
+          line: hookLine,
+          hint: `Valid hook types: ${[...this.validHookTypes].join(", ")}.`
+        });
+      }
+      if (!this.identRe.test(hook.handler)) {
+        this.error("EML201", `Invalid hook handler name "${hook.handler}".`, {
+          line: hookLine,
+          hint: "Handler names must match ^[A-Za-z_][A-Za-z0-9_]*$ (camelCase recommended)."
+        });
+      }
+      if (!entityNames.has(hook.entity)) {
+        this.warn("EML202", `%%hook "${hook.handler}" references undeclared entity "${hook.entity}".`, {
+          line: hookLine,
+          hint: `Declare "${hook.entity}" in the erDiagram section.`
+        });
+      }
+      if (hook.fields.length > 0 && entityNames.has(hook.entity)) {
+        const attrs = entityAttrMap.get(hook.entity);
+        for (const field of hook.fields) {
+          if (attrs && !attrs.has(field)) {
+            this.warn("EML203", `%%hook "${hook.handler}" references undeclared field "${hook.entity}.${field}".`, {
+              line: hookLine,
+              hint: `Add "${field}" to "${hook.entity}", or check for a typo.`
+            });
+          }
+        }
+      }
+      const hookKey = `${hook.entity}|${hook.type}|${hook.handler}`;
+      if (seenHooks.has(hookKey)) {
+        this.warn("EML204", `Duplicate hook: "${hook.type} ${hook.handler} on ${hook.entity}".`, {
+          line: hookLine,
+          hint: `Already declared on line ${seenHooks.get(hookKey)}. Remove the duplicate.`
+        });
+      } else {
+        seenHooks.set(hookKey, hookLine ?? 0);
+      }
+    }
+  }
+  stateFields() {
+    const fields = new Map;
+    for (const wf of this.model.workflows) {
+      if (wf.kind !== "state" || !wf.entity)
+        continue;
+      const entity = this.model.entities.find((candidate) => candidate.name === wf.entity);
+      const field = entity && stateFieldOf(entity.attributes.map((attribute) => attribute.name));
+      if (field)
+        fields.set(wf.entity, field);
+    }
+    return fields;
+  }
+  finalStates(entity) {
+    return this.model.workflows.filter((wf) => wf.entity === entity && wf.kind === "state").flatMap((wf) => wf.transitions.filter((t) => t.to === "[*]").map((t) => t.from));
+  }
+  checkRbac() {
+    const entityNames = new Set(this.model.entities.map((e) => e.name));
+    const crudOps = new Set([
+      "create",
+      "insert",
+      "add",
+      "read",
+      "view",
+      "select",
+      "list",
+      "update",
+      "edit",
+      "write",
+      "modify",
+      "delete",
+      "remove",
+      "destroy",
+      "*",
+      "all",
+      "any"
+    ]);
+    const movesOf = (entity) => {
+      const moves = [];
+      for (const wf of this.model.workflows) {
+        if (wf.entity !== entity || wf.kind !== "state")
+          continue;
+        for (const t of wf.transitions) {
+          if (t.from === "[*]" || t.to === "[*]")
+            continue;
+          moves.push({ workflow: wf.name, from: t.from, to: t.to, event: t.event });
+        }
+      }
+      return moves;
+    };
+    const guarded = new Set;
+    for (const { lineNo, text } of this.src.findAll(/^\s*%%rbac\b/)) {
+      const m = text.trim().match(/^%%rbac\s+(\S+)\s+on\s+([A-Za-z_]\w*)\.([A-Za-z_*][\w-]*(?:->[A-Za-z_]\w*)?)\s*$/);
+      if (!m) {
+        this.error("EML210", `Invalid %%rbac syntax: "${text.trim()}"`, {
+          line: lineNo,
+          hint: "Syntax: %%rbac <roleExpr> on <Entity>.<op>   e.g.  %%rbac role:admin on Order.delete",
+          context: text.trim()
+        });
+        continue;
+      }
+      const [roleExpr, entity, target] = caps(m, 3);
+      const roles = roleExpr.split("|").map((part) => part.trim().replace(/^role:/i, "").trim()).filter(Boolean);
+      if (roles.length === 0) {
+        this.error("EML211", `%%rbac on ${entity}.${target} names no role.`, {
+          line: lineNo,
+          hint: "A rule with no roles can never be satisfied, so it locks the operation for everyone."
+        });
+        continue;
+      }
+      if (!this.validRoleExpr.test(roleExpr) && !/^[A-Za-z][\w|:]*$/.test(roleExpr)) {
+        this.warn("EML212", `%%rbac role expression "${roleExpr}" may be malformed.`, {
+          line: lineNo,
+          hint: "Format: role:<name> or role:<a>|<b> or role:<a>|role:<b>"
+        });
+      }
+      if (!entityNames.has(entity)) {
+        this.error("EML213", `%%rbac references undeclared entity "${entity}".`, {
+          line: lineNo,
+          hint: `Declare "${entity}" in the erDiagram section, or check the spelling.`
+        });
+        continue;
+      }
+      const lower = target.toLowerCase();
+      if (crudOps.has(lower))
+        continue;
+      const moves = movesOf(entity);
+      const arrow = /^(\w+)->(\w+)$/.exec(target);
+      const named = arrow ? moves.filter((move) => move.from === arrow[1] && move.to === arrow[2]) : moves.filter((move) => move.event && normalizeEvent(move.event) === normalizeEvent(target));
+      if (named.length > 0) {
+        for (const move of named)
+          guarded.add(`${entity}:${move.from}->${move.to}`);
+        continue;
+      }
+      const finals = this.finalStates(entity);
+      if (arrow && finals.includes(arrow[1]) && arrow[2].toLowerCase() === LIFECYCLE_DRAFT)
+        continue;
+      if (!arrow && normalizeEvent(target) === REOPEN_EVENT && finals.length > 0)
+        continue;
+      const offered = [
+        ...new Set(moves.map((move) => move.event ? normalizeEvent(move.event) : `${move.from}->${move.to}`))
+      ];
+      this.error("EML214", `%%rbac on ${entity}.${target} names neither a CRUD operation nor a move of ${entity}.`, {
+        line: lineNo,
+        hint: offered.length ? `Use one of create, read, update, delete, * — or a move of ${entity}: ${offered.join(", ")}, ${REOPEN_EVENT}.` : `Use one of create, read, update, delete, * — ${entity} declares no state machine to move along.`
+      });
+    }
+    for (const wf of this.model.workflows) {
+      if (wf.kind !== "state" || !wf.entity || !entityNames.has(wf.entity))
+        continue;
+      const open = movesOf(wf.entity).filter((move) => move.workflow === wf.name && !guarded.has(`${wf.entity}:${move.from}->${move.to}`));
+      if (open.length === 0)
+        continue;
+      const names = open.map((move) => move.event ? normalizeEvent(move.event) : `${move.from}->${move.to}`);
+      this.info("EML511", `${open.length} move${open.length === 1 ? "" : "s"} of "${wf.name}" ${open.length === 1 ? "is" : "are"} open to anyone who may update ${wf.entity}: ${[...new Set(names)].join(", ")}.`, {
+        line: this.src.findLine(new RegExp(`^%%workflow\\s+${wf.name}\\b`)),
+        hint: `To limit a button to the roles that own it, add  %%rbac role:<role> on ${wf.entity}.<move>  — the move is its event, or from->to for an edge with no label.`
+      });
+    }
+  }
+  checkTabDirectives() {
+    const columnsOf = new Map(this.model.entities.map((e) => [
+      e.name,
+      new Set([
+        ...e.attributes.map((a) => a.name),
+        "created_at",
+        "updated_at",
+        "created_by",
+        "updated_by",
+        "doc_status"
+      ])
+    ]));
+    for (const { lineNo, text } of this.src.findAll(/^\s*%%tab\b/)) {
+      const parsed = parseTabLine(text);
+      if (!parsed) {
+        this.error("EML621", `Invalid %%tab syntax: "${text.trim()}"`, {
+          line: lineNo,
+          hint: "Syntax: %%tab <Entity> <order|where|readOnly|insert>: <value>"
+        });
+        continue;
+      }
+      const columns = columnsOf.get(parsed.entity);
+      if (!columns) {
+        this.error("EML620", `%%tab names undeclared entity "${parsed.entity}".`, {
+          line: lineNo,
+          hint: `Declare "${parsed.entity}" in the erDiagram, or check the spelling.`
+        });
+        continue;
+      }
+      const reading = readTabValue(parsed.key, parsed.raw);
+      if (!reading.ok) {
+        this.error("EML621", `%%tab ${parsed.entity}: ${reading.reason}.`, { line: lineNo });
+        continue;
+      }
+      if (parsed.key === "order" || parsed.key === "where") {
+        const problems = parsed.key === "order" ? orderClauseProblems(parsed.raw, columns) : whereClauseProblems(parsed.raw, columns);
+        const onlyFirst = problems.filter((p) => p.startsWith("only the first term"));
+        const faults = problems.filter((p) => !p.startsWith("only the first term"));
+        if (faults.length > 0) {
+          this.error("EML622", `%%tab ${parsed.entity} ${parsed.key}: ${faults.join("; ")}.`, {
+            line: lineNo,
+            hint: parsed.key === "order" ? "order: is `column [ASC|DESC]`, naming a column of the entity." : "where: is `column=operator:value`, comma-separated; operators: equals, notEquals, contains, startsWith, endsWith, gt, gte, lt, lte, isNull, isNotNull."
+          });
+        } else if (onlyFirst.length > 0 && splitClauses(parsed.raw).length > 1) {
+          this.warn("EML623", `%%tab ${parsed.entity} order: only its first term orders the list.`, {
+            line: lineNo,
+            hint: "A list is ordered by one column; keep the one that matters."
+          });
+        }
+      }
+    }
+    const locked = new Map;
+    for (const { lineNo, text } of this.src.findAll(/^\s*%%tab\b/)) {
+      const parsed = parseTabLine(text);
+      if (!parsed)
+        continue;
+      const v = parsed.raw.toLowerCase();
+      const locks = parsed.key === "readOnly" && /^(true|yes|y)$/.test(v) || parsed.key === "insert" && /^(false|no|n)$/.test(v);
+      if (locks)
+        locked.set(parsed.entity, lineNo);
+    }
+    for (const [name, lineNo] of locked) {
+      const children = this.model.relationships.filter((r) => r.source === name && r.target !== name).map((r) => r.target);
+      if (children.length > 0) {
+        this.warn("EML625", `%%tab ${name} is locked, and ${[...new Set(children)].join(", ")} reference it.`, {
+          line: lineNo,
+          hint: `No ${name} can be created through the application, so a record that must point at one can only use those already seeded or imported. Lock a tab only on an entity nothing else needs a new one of.`
+        });
+      }
+    }
+    for (const { lineNo, text } of this.src.findAll(/^\s*%%entity\s+\w+\s+label\s*:/)) {
+      const label = text.replace(/^\s*%%entity\s+\w+\s+label\s*:/, "").trim();
+      if (!label || /['"<>&`\\]/.test(label)) {
+        this.warn("EML624", `%%entity label: "${label}" is empty or holds a quote, an angle bracket, an ampersand or a backslash.`, {
+          line: lineNo,
+          hint: "A label is the words on a window and a tab; write them plainly."
+        });
+      }
+    }
+  }
+  checkEnumLabels() {
+    for (const { lineNo, text } of this.src.findAll(/^\s*%%enum\s+\w+\s*:/)) {
+      const raw = text.replace(/^\s*%%enum\s+\w+\s*:/, "");
+      if (!raw.includes("="))
+        continue;
+      const values = parseEnumValues(raw);
+      const seen = new Map;
+      for (const v of values) {
+        const label = (v.label ?? v.value).toLowerCase();
+        const other = seen.get(label);
+        if (other !== undefined && other !== v.value) {
+          this.warn("EML640", `%%enum values "${other}" and "${v.value}" are both shown as "${v.label ?? v.value}".`, {
+            line: lineNo,
+            hint: "Two values a person cannot tell apart in the dropdown are one choice too many. Give each its own label."
+          });
+        }
+        seen.set(label, v.value);
+      }
+    }
+  }
+  checkRoleDirectives() {
+    const declared = new Set;
+    for (const { text } of this.src.findAll(/^\s*%%rbac\b/)) {
+      const m = text.trim().match(/^%%rbac\s+(\S+)/);
+      for (const part of (m?.[1] ?? "").split("|")) {
+        const name = part.replace(/^role:/, "").trim().toLowerCase();
+        if (name)
+          declared.add(name);
+      }
+    }
+    for (const { lineNo, text } of this.src.findAll(/^\s*%%role\b/)) {
+      const parsed = parseRoleLine(text);
+      if (!parsed || !ROLE_KEYS.includes(parsed.key)) {
+        this.error("EML642", `Invalid %%role line: "${text.trim()}"`, {
+          line: lineNo,
+          hint: "Syntax: %%role <role> help: <sentence>   |   %%role <role> master: true|false"
+        });
+        continue;
+      }
+      if (parsed.key === "help" && !parsed.raw) {
+        this.error("EML642", `%%role ${parsed.role} help: needs a sentence.`, { line: lineNo });
+        continue;
+      }
+      if (parsed.key === "master" && !/^(true|false|yes|no|y|n)$/i.test(parsed.raw)) {
+        this.error("EML642", `%%role ${parsed.role} master: takes true or false, not "${parsed.raw}".`, {
+          line: lineNo
+        });
+        continue;
+      }
+      if (!declared.has(parsed.role.toLowerCase())) {
+        this.warn("EML641", `%%role ${parsed.role} describes a role no %%rbac line names.`, {
+          line: lineNo,
+          hint: "Roles are created by %%rbac; %%role only describes them. Name the role on an %%rbac line, or check the spelling."
+        });
+      }
+      if (parsed.key === "master" && /^(true|yes|y)$/i.test(parsed.raw)) {
+        this.info("EML643", `%%role ${parsed.role} master: true — every account holding it bypasses every %%rbac restriction.`, {
+          line: lineNo,
+          hint: "That is the administrator's power. Keep it for a role that genuinely needs it."
+        });
+      }
+    }
+  }
+  checkConfigDirectives() {
+    const seen = new Map;
+    for (const { lineNo, text } of this.src.findAll(/^\s*%%config\b/)) {
+      const parsed = parseConfigLine(text);
+      if (!parsed) {
+        this.error("EML660", `Invalid %%config syntax: "${text.trim()}"`, {
+          line: lineNo,
+          hint: "Syntax: %%config <SETTING>: <value>"
+        });
+        continue;
+      }
+      if (isSecretConfigKey(parsed.key)) {
+        this.error("EML661", `%%config ${parsed.key} names a secret; a model is committed, shared and published.`, {
+          line: lineNo,
+          hint: "Set it in the deployment's environment or in Admin → System Config. The line is removed (auto-fixed)."
+        });
+        continue;
+      }
+      const reading = readConfigValue(parsed.key, parsed.raw);
+      if (!reading.ok) {
+        this.error("EML660", `%%config: ${reading.reason}.`, { line: lineNo });
+        continue;
+      }
+      const earlier = seen.get(parsed.key);
+      if (earlier !== undefined) {
+        this.warn("EML662", `%%config ${parsed.key} is set twice; the later one (line ${lineNo}) wins.`, {
+          line: earlier,
+          hint: "Delete the earlier line (auto-fixed)."
+        });
+      }
+      seen.set(parsed.key, lineNo);
+    }
+  }
+  checkReportDirectives() {
+    const entityNames = new Set(this.model.entities.map((e) => e.name));
+    const seen = new Map;
+    const byTitle = new Map;
+    for (const report of this.model.reports) {
+      const lineNo = this.src.findLine(new RegExp(`%%report\\s+${report.name}\\b`));
+      const previous = seen.get(report.name);
+      if (previous !== undefined) {
+        this.error("EML292", `%%report "${report.name}" is declared more than once.`, {
+          line: lineNo,
+          hint: "Report names are keys. Give the second one its own name."
+        });
+      }
+      seen.set(report.name, lineNo ?? 0);
+      const titleKey = report.title.trim().toLowerCase();
+      const sameTitle = byTitle.get(titleKey);
+      if (sameTitle !== undefined && sameTitle !== report.name) {
+        this.error("EML292", `%%report "${report.name}" has the same title as "${sameTitle}" ("${report.title}").`, {
+          line: lineNo,
+          hint: "The reporting platform keeps one report per title, so these would collapse into one. Retitle one of them."
+        });
+      } else if (sameTitle === undefined) {
+        byTitle.set(titleKey, report.name);
+      }
+      if (!/^\s*(select|with)\b/i.test(report.sql)) {
+        this.error("EML293", `%%report "${report.name}" does not begin with SELECT or WITH.`, {
+          line: lineNo,
+          hint: "A report reads. Anything that writes belongs in a rule or a hook, not in a report the platform will run on a schedule."
+        });
+      }
+      if (report.chart && (!report.x || !report.y)) {
+        this.error("EML294", `%%report "${report.name}" declares chart: ${report.chart} but not both x: and y:.`, {
+          line: lineNo,
+          hint: "A chart needs the two result columns it draws: x: <column> y: <column>. Drop chart: to keep it as a table."
+        });
+      }
+      this.checkMobileValue("report", report.name, report.mobile, lineNo);
+      if (report.entity && !entityNames.has(report.entity)) {
+        this.warn("EML295", `%%report "${report.name}" names entity "${report.entity}", which this model does not declare.`, {
+          line: lineNo,
+          hint: "entity: is used to group the report with its entity. Correct the name, or drop the key if the report spans several."
+        });
+      }
+    }
+  }
+  static roleKey(role) {
+    return role.trim().toLowerCase().replace(/[\s-]+/g, "_");
+  }
+  static tableOf(entity) {
+    const isUpper = (ch) => ch !== undefined && ch >= "A" && ch <= "Z";
+    const isLower = (ch) => ch !== undefined && ch >= "a" && ch <= "z";
+    const isDigit = (ch) => ch !== undefined && ch >= "0" && ch <= "9";
+    let out = "";
+    for (let i = 0;i < entity.length; i++) {
+      const ch = entity[i];
+      const prev = entity[i - 1];
+      const next = entity[i + 1];
+      if (isUpper(ch) && i > 0 && (isLower(prev) || isDigit(prev) || isUpper(prev) && isLower(next))) {
+        out += "_";
+      }
+      out += ch;
+    }
+    return "bus_" + out.replace(/[\s-]+/g, "_").toLowerCase();
+  }
+  rbacReaders() {
+    const roles = new Map;
+    const readers = new Map;
+    for (const { text } of this.src.findAll(/^\s*%%rbac\b/)) {
+      const m = text.trim().match(/^%%rbac\s+(\S+)\s+on\s+([A-Za-z_]\w*)\.([A-Za-z_*][\w-]*(?:->[A-Za-z_]\w*)?)\s*$/);
+      if (!m)
+        continue;
+      const [roleExpr, entity, target] = caps(m, 3);
+      const named = roleExpr.split("|").map((part) => part.trim().replace(/^role:/i, "").trim()).filter(Boolean);
+      for (const role of named)
+        roles.set(CheckEngine.roleKey(role), role);
+      if (["read", "*", "all", "any"].includes(target.toLowerCase())) {
+        const set = readers.get(entity) ?? new Set;
+        for (const role of named)
+          set.add(CheckEngine.roleKey(role));
+        readers.set(entity, set);
+      }
+    }
+    return { roles, readers };
+  }
+  checkDashboardDirectives() {
+    const { roles } = this.rbacReaders();
+    const reportNames = new Set(this.model.reports.map((r) => r.name));
+    const seen = new Set;
+    const byTitle = new Map;
+    for (const dashboard of this.model.dashboards) {
+      const lineNo = this.src.findLine(new RegExp(`%%dashboard\\s+${dashboard.name}\\b`));
+      const at = lineNo === undefined ? {} : { line: lineNo };
+      if (seen.has(dashboard.name)) {
+        this.error("EML297", `%%dashboard "${dashboard.name}" is declared more than once.`, {
+          ...at,
+          hint: "Dashboard names are keys, as report names are. Give the second one its own name."
+        });
+      }
+      seen.add(dashboard.name);
+      const titleKey = dashboard.title.trim().toLowerCase();
+      const sameTitle = byTitle.get(titleKey);
+      if (sameTitle !== undefined && sameTitle !== dashboard.name) {
+        this.error("EML297", `%%dashboard "${dashboard.name}" has the same title as "${sameTitle}" ("${dashboard.title}").`, {
+          ...at,
+          hint: "The reporting platform keeps one dashboard per title, so these would collapse into one. Retitle one of them."
+        });
+      } else if (sameTitle === undefined) {
+        byTitle.set(titleKey, dashboard.name);
+      }
+      if (dashboard.reports.length === 0) {
+        this.error("EML297", `%%dashboard "${dashboard.name}" names no reports.`, {
+          ...at,
+          hint: "Add reports: <report-name>, <report-name>, … — the %%report directives it shows."
+        });
+      }
+      for (const name of dashboard.reports) {
+        if (!reportNames.has(name)) {
+          this.error("EML297", `%%dashboard "${dashboard.name}" lists "${name}", which is not a %%report.`, {
+            ...at,
+            hint: "Correct the name, or declare the %%report before listing it."
+          });
+        }
+      }
+      this.checkMobileValue("dashboard", dashboard.name, dashboard.mobile, lineNo);
+      if (dashboard.mobile !== undefined && readMobileValue(dashboard.mobile) === true) {
+        const hidden = dashboard.reports.filter((name) => {
+          const report = this.model.reports.find((r) => r.name === name);
+          return report !== undefined && readMobileValue(report.mobile ?? "") !== true;
+        });
+        if (hidden.length > 0) {
+          this.warn("EML168", `%%dashboard "${dashboard.name}" is in the phone app, but ${hidden.length} of its ${dashboard.reports.length} reports are not: ${hidden.join(", ")}.`, {
+            ...at,
+            hint: "The phone leaves those tiles off. Add `mobile: true` to each %%report it should show there, or drop it from the dashboard."
+          });
+        }
+      }
+      if (!dashboard.role) {
+        this.error("EML297", `%%dashboard "${dashboard.name}" names no role.`, {
+          ...at,
+          hint: "Add role: <role> — a role declared by a %%rbac line. A dashboard belongs to the role that opens it."
+        });
+      } else if (roles.size > 0 && !roles.has(CheckEngine.roleKey(dashboard.role))) {
+        this.error("EML297", `%%dashboard "${dashboard.name}" is for role "${dashboard.role}", which no %%rbac line names.`, {
+          ...at,
+          hint: `Declared roles: ${[...roles.values()].join(", ")}.`
+        });
+      }
+    }
+  }
+  checkMobileValue(kind, name, raw, line) {
+    if (raw === undefined || readMobileValue(raw) !== undefined)
+      return;
+    this.error("EML166", `%%${kind} "${name}" mobile: "${raw}" is neither true nor false.`, {
+      ...line === undefined ? {} : { line },
+      hint: "Write `mobile: true` to offer it in the phone app; leave the key out to keep it off."
+    });
+  }
+  checkReportingCoverage() {
+    const { roles, readers } = this.rbacReaders();
+    if (roles.size === 0)
+      return;
+    const entityOfTable = new Map;
+    for (const e of this.model.entities)
+      entityOfTable.set(CheckEngine.tableOf(e.name), e.name);
+    const canRun = (roleKey, sql) => {
+      if (roleKey === "administrator")
+        return true;
+      for (const table of sql.toLowerCase().match(/\bbus_[a-z0-9_]+/g) ?? []) {
+        const entity = entityOfTable.get(table);
+        if (!entity)
+          continue;
+        const allowed = readers.get(entity);
+        if (allowed && allowed.size > 0 && !allowed.has(roleKey))
+          return false;
+      }
+      return true;
+    };
+    for (const [roleKey, role] of roles) {
+      if (roleKey === "administrator")
+        continue;
+      const charted = this.model.reports.filter((r) => r.chart && canRun(roleKey, r.sql)).length;
+      if (charted < REPORTS_PER_ROLE) {
+        this.warn("EML298", `Role "${role}" can run ${charted} charted %%report directives; the minimum is ${REPORTS_PER_ROLE} reports and ${REPORTS_PER_ROLE} charts per role.`, {
+          hint: `Write ${REPORTS_PER_ROLE - charted} more %%report … chart: … lines over tables ${role} may read — distinct business questions across the whole domain, not variants of one query (reporting section 7.2).`
+        });
+      }
+      const dashboards = this.model.dashboards.filter((d) => d.role && CheckEngine.roleKey(d.role) === roleKey && d.reports.length >= DASHBOARD_MIN_REPORTS).length;
+      if (dashboards < DASHBOARDS_PER_ROLE) {
+        this.warn("EML299", `Role "${role}" has ${dashboards} dashboards of at least ${DASHBOARD_MIN_REPORTS} reports; the minimum is ${DASHBOARDS_PER_ROLE} per role.`, {
+          hint: `Add ${DASHBOARDS_PER_ROLE - dashboards} more %%dashboard <name> title: <T> role: ${role} reports: <report>, <report>, <report> lines — one per job ${role} does (reporting section 7.2).`
+        });
+      }
+    }
+  }
+  checkGuards() {
+    const entityNames = new Set(this.model.entities.map((e) => e.name));
+    for (const guard of this.model.guards) {
+      const guardLine = this.src.findLine(new RegExp(`%%guard.+on\\s+${guard.entity}\\.${guard.op}`));
+      const guardText = guardLine ? this.src.getLine(guardLine).trim() : "";
+      if (/^%%guard\s+role\s*:/.test(guardText)) {
+        this.warn("EML223", `%%guard on "${guard.entity}.${guard.op}" is written as an access rule, which %%guard no longer means.`, {
+          line: guardLine,
+          hint: `Rewrite it as  %%rbac ${guardText.replace(/^%%guard\s+/, "")}. As a %%guard it is skipped, so the operation is open to any authenticated caller.`
+        });
+        continue;
+      }
+      const roleExprMatch = guardText.match(/^%%guard\s+(\S+)\s+on/);
+      const roleExpr = roleExprMatch ? caps(roleExprMatch, 2)[0] : "";
+      if (roleExpr && !this.validRoleExpr.test(roleExpr)) {
+        this.warn("EML220", `%%guard role expression "${roleExpr}" may be malformed.`, {
+          line: guardLine,
+          hint: "Format: role:<name> or role:<name>|role:<name>  (e.g. role:admin|role:manager)"
+        });
+      }
+      if (!entityNames.has(guard.entity)) {
+        this.warn("EML221", `%%guard references undeclared entity "${guard.entity}".`, {
+          line: guardLine,
+          hint: `Declare "${guard.entity}" in the erDiagram section.`
+        });
+      }
+      if (guard.roles.length === 0) {
+        this.warn("EML222", `%%guard on "${guard.entity}.${guard.op}" has no roles.`, {
+          line: guardLine,
+          hint: "Add at least one role, e.g. %%guard role:admin on Entity.op"
+        });
+      }
+    }
+  }
+  checkTriggers() {
+    const entityNames = new Set(this.model.entities.map((e) => e.name));
+    const webhookNames = new Set;
+    for (const trigger of this.model.triggers) {
+      const triggerLine = this.src.findLine(new RegExp(`^\\s*%%trigger.+->\\s*${trigger.handler}\\s+on\\s+${trigger.entity}\\b`)) ?? this.src.findLine(new RegExp(`%%trigger.+on\\s+${trigger.entity}`));
+      if (!this.validTriggerSources.test(trigger.source)) {
+        this.error("EML230", `%%trigger source "${trigger.source}" is not a valid format.`, {
+          line: triggerLine,
+          hint: "Valid formats: cron:<expr>  webhook:<name>  message:<topic>"
+        });
+      }
+      if (trigger.source.startsWith("cron:")) {
+        const expr = trigger.source.slice(5).trim();
+        const parts = expr.split(/\s+/).filter(Boolean);
+        if (parts.length !== 5) {
+          this.warn("EML231", `%%trigger cron expression "${expr}" has ${parts.length} field(s); the scheduler reads 5.`, {
+            line: triggerLine,
+            hint: "Standard cron: minute hour day-of-month month day-of-week  (e.g. 0 9 * * *). " + "A sixth (seconds) field is not run: the scheduler wakes once a minute."
+          });
+        } else {
+          const parsed = parseCron(expr);
+          if (!parsed.ok) {
+            this.error("EML680", `%%trigger cron expression "${expr}" does not read: ${parsed.error}.`, {
+              line: triggerLine,
+              hint: "Each field is *, a number, a range a-b, a step */n or a-b/n, or a comma list " + "of those. Minute 0-59, hour 0-23, day 1-31, month 1-12 or jan-dec, " + "weekday 0-7 or sun-sat."
+            });
+          }
+        }
+      }
+      if (trigger.source.startsWith("webhook:")) {
+        const name = trigger.source.slice(8).trim();
+        if (!/^[a-z][a-z0-9-]*$/.test(name)) {
+          this.error("EML681", `%%trigger webhook name "${name}" cannot be a URL segment.`, {
+            line: triggerLine,
+            hint: "Write it in lower case: letters, digits and hyphens (webhook:payment-received)."
+          });
+        } else if (webhookNames.has(name)) {
+          this.error("EML681", `%%trigger webhook "${name}" is declared twice; it is one address, POST /api/hooks/${name}.`, {
+            line: triggerLine,
+            hint: `Keep one line for webhook:${name}, or give the second its own name.`
+          });
+        }
+        webhookNames.add(name);
+      }
+      if (trigger.source.startsWith("message:")) {
+        this.info("EML682", `%%trigger ${trigger.source} -> ${trigger.handler} is not run: the generated application subscribes to no message broker.`, {
+          line: triggerLine,
+          hint: "cron: and webhook: triggers are compiled. A message: trigger documents the intent; " + "deliver the message to a webhook: trigger to run it."
+        });
+      }
+      if (!entityNames.has(trigger.entity)) {
+        this.warn("EML232", `%%trigger references undeclared entity "${trigger.entity}".`, {
+          line: triggerLine,
+          hint: `Declare "${trigger.entity}" in the erDiagram section.`
+        });
+      }
+      if (!this.identRe.test(trigger.handler)) {
+        this.error("EML233", `%%trigger handler "${trigger.handler}" is not a valid identifier.`, {
+          line: triggerLine,
+          hint: "Handler names must match ^[A-Za-z][A-Za-z0-9_]*$ (camelCase recommended)."
+        });
+      }
+    }
+  }
+  checkAutomationTriggers() {
+    const entityNames = new Set(this.model.entities.map((e) => e.name));
+    for (const { lineNo, text } of this.src.findAll(/^\s*%%hook\b/)) {
+      const m = text.trim().match(/^%%hook\s+(\w+)\s+on\s+(\w+)\s*$/);
+      if (!m)
+        continue;
+      const [event, entity] = caps(m, 2);
+      if (!this.validHookTypes.has(event)) {
+        this.error("EML205", `Automation trigger uses unknown event "${event}".`, {
+          line: lineNo,
+          hint: `Valid events: ${[...this.validHookTypes].join(", ")}.`
+        });
+      }
+      if (!entityNames.has(entity)) {
+        this.warn("EML206", `Automation trigger references undeclared entity "${entity}".`, {
+          line: lineNo,
+          hint: `Declare "${entity}" in the erDiagram section.`
+        });
+      }
+    }
+  }
+  checkWorkflowDirectives() {
+    const entityNames = new Set(this.model.entities.map((e) => e.name));
+    const workflowLines = this.src.findAll(/^%%workflow\b/);
+    for (const { lineNo, text } of workflowLines) {
+      if (AUTOMATION_WORKFLOW.test(text.trim()))
+        continue;
+      const m = text.trim().match(/^%%workflow\s+(\w+)\s+entity:\s*(\w+)\s+kind:\s*(\w+)/);
+      if (!m) {
+        this.error("EML240", `Invalid %%workflow syntax: "${text.trim()}"`, {
+          line: lineNo,
+          hint: "Syntax: %%workflow <name> entity: <Entity> kind: <hook|state|saga>, or %%workflow name: <name> for an automation"
+        });
+        continue;
+      }
+      const [name, entityName, kind] = caps(m, 3);
+      if (!this.validWorkflowKinds.has(kind)) {
+        this.error("EML241", `%%workflow "${name}" has unknown kind "${kind}".`, {
+          line: lineNo,
+          hint: "Valid kinds: hook, state, saga"
+        });
+      }
+      if (!entityNames.has(entityName)) {
+        this.warn("EML242", `%%workflow "${name}" references undeclared entity "${entityName}".`, {
+          line: lineNo,
+          hint: `Declare "${entityName}" in the erDiagram section.`
+        });
+      }
+      this.checkWorkflowStatus(text.trim(), lineNo, name, entityName, kind);
+    }
+  }
+  checkWorkflowStatus(text, lineNo, name, entityName, kind) {
+    const raw = text.match(/\bstatus:\s*(\S+)/)?.[1];
+    if (raw === undefined)
+      return;
+    const status = stateToken(raw);
+    const machines = this.model.workflows.filter((wf) => wf.entity === entityName && wf.kind === "state");
+    const edges = machines.flatMap((wf) => wf.transitions);
+    const states = new Set(edges.flatMap((t) => [t.from, t.to]).filter((state) => state !== "[*]"));
+    const known = [...states].map((state) => [stateToken(state), state]);
+    if (machines.length === 0 || !known.some(([token]) => token === status)) {
+      this.error("EML243", machines.length === 0 ? `%%workflow "${name}" is bound to status "${raw}", but ${entityName} has no status machine.` : `%%workflow "${name}" is bound to status "${raw}", which ${entityName}'s status machine does not draw.`, {
+        line: lineNo,
+        hint: machines.length === 0 ? `An entity with no status machine has Draft and Final only, and its workflows already run on the way to Final. Remove "status:", or draw a kind: state workflow for ${entityName}.` : `States drawn: ${known.map(([, state]) => state).join(", ")}.`,
+        context: text
+      });
+      return;
+    }
+    const updateStarted = kind === "hook" ? this.model.workflows.filter((wf) => wf.name === name && wf.kind === "hook").every((wf) => wf.hooks.every((hook) => /update/i.test(hook.type))) : kind === "saga" && /\boperation:\s*UPDATE\b/i.test(text) && !/\btrigger:\s*rule\b/.test(text);
+    if (!updateStarted) {
+      this.error("EML244", `%%workflow "${name}" is bound to status "${raw}" but is not started by an update.`, {
+        line: lineNo,
+        hint: kind === "saga" ? "A status-bound saga needs  trigger: automatic operation: UPDATE  — a move is an update." : "A status-bound hook workflow may carry beforeUpdate and afterUpdate hooks only.",
+        context: text
+      });
+    }
+    const entered = edges.some((t) => t.from !== "[*]" && stateToken(t.to) === status);
+    if (!entered) {
+      this.warn("EML245", `%%workflow "${name}" is bound to status "${raw}", which no button moves a record into.`, {
+        line: lineNo,
+        hint: `Only an arrow  <state> --> ${raw}  makes a move; the first state is entered by creating the record.`,
+        context: text
+      });
+    }
+  }
+  checkActionDirectives() {
+    const actionTypes = new Map((this.def.ruleNodes.actions?.types ?? []).map((action) => [action.name, action]));
+    const workflowNames = new Set(this.model.workflows.map((wf) => wf.name));
+    for (const { lineNo, text } of this.src.findAll(/^\s*%%action\b/)) {
+      const match = text.trim().match(/^%%action\s+([A-Za-z_][\w-]*)\s+([A-Za-z][\w-]*)\s*(.*)$/);
+      if (!match) {
+        this.error("EML280", `Invalid %%action syntax: "${text.trim()}"`, {
+          line: lineNo,
+          hint: "Syntax: %%action <name> <actionType> when: <expr> <key>: <value> ..."
+        });
+        continue;
+      }
+      const [, name, typeName, rest] = match;
+      const contract = actionTypes.get(typeName);
+      if (!contract) {
+        this.error("EML281", `%%action "${name}" has unknown type "${typeName}".`, {
+          line: lineNo,
+          hint: `Valid action types: ${[...actionTypes.keys()].join(", ")}.`
+        });
+        continue;
+      }
+      const props = this.parseStepProps(rest ?? "");
+      const has = (key) => (props[key] ?? "").trim().length > 0;
+      if (!has("when")) {
+        this.warn("EML282", `%%action "${name}" has no "when" — it fires on every write.`, {
+          line: lineNo,
+          hint: 'Add a condition, e.g. when: severity == "critical". Use when: true to say "always" on purpose.'
+        });
+      }
+      const missing = contract.required.filter((key) => !has(key));
+      if (missing.length > 0) {
+        this.error("EML283", `%%action "${name}" (${typeName}) is missing: ${missing.join(", ")}.`, {
+          line: lineNo,
+          hint: `${typeName} requires ${contract.required.join(", ")}.`
+        });
+      }
+      const workflow = props.workflow?.trim();
+      if (typeName === "trigger-workflow" && workflow && !workflowNames.has(workflow)) {
+        this.warn("EML284", `%%action "${name}" triggers workflow "${workflow}", which this document does not declare.`, {
+          line: lineNo,
+          hint: `Declare it with %%workflow ${workflow} entity: <Entity> kind: saga trigger: rule, or correct the name.`
+        });
+      }
+      const condition = props.when?.trim();
+      if (condition) {
+        const camel = [
+          ...new Set((condition.match(/\b[a-z][A-Za-z0-9]*\b/g) ?? []).filter((identifier) => /[a-z][A-Z]/.test(identifier)))
+        ];
+        if (camel.length > 0) {
+          const snake = (identifier) => identifier.replace(/([a-z0-9])([A-Z])/g, "$1_$2").toLowerCase();
+          const tested = camel.map((c) => `"${c}"`).join(", ");
+          const meant = camel.map(snake).join(", ");
+          this.error("EML287", `%%action "${name}" tests ${tested}, which no column is named.`, {
+            line: lineNo,
+            hint: `A rule reads the record being written, and every column is snake_case. ` + `Write ${meant}. A camelCase name is undefined at evaluation: the rule ` + `never fires, or — against == null — fires on every write and the entity ` + `cannot be created.`
+          });
+        }
+      }
+      const known = new Set(["when", ...contract.required, ...contract.optional ?? []]);
+      for (const key of Object.keys(props)) {
+        if (!known.has(key)) {
+          this.warn("EML285", `%%action "${name}" has unknown property "${key}".`, {
+            line: lineNo,
+            hint: `${typeName} understands: ${[...known].sort().join(", ")}.`
+          });
+        }
+      }
+    }
+    const triggered = new Set(this.src.findAll(/^\s*%%action\b/).map(({ text }) => text.match(/\bworkflow:\s*(\S+)/)?.[1]).filter((name) => !!name));
+    const drawnRules = this.src.findAll(/^\s*%%(?:jdm-graph|decision-table)\s/).map(({ text }) => text);
+    for (const { lineNo, text } of this.src.findAll(/^%%workflow\b/)) {
+      const m = text.match(/^%%workflow\s+(\w+)[^\n]*kind:\s*saga/);
+      if (!m || !/\btrigger:\s*rule\b/.test(text))
+        continue;
+      if (triggered.has(m[1]))
+        continue;
+      if (drawnRules.some((line) => new RegExp(`\\b${m[1]}\\b`).test(line)))
+        continue;
+      this.warn("EML286", `Saga "${m[1]}" is rule-triggered but no %%action names it.`, {
+        line: lineNo,
+        hint: `Add %%action <name> trigger-workflow when: <condition> workflow: ${m[1]} to a %%rule section, or change it to trigger: automatic.`
+      });
+    }
+  }
+  checkGraphCells() {
+    for (const { lineNo, text } of this.src.findAll(/^\s*%%jdm-graph\s/)) {
+      for (const { table, field, check } of repairQuotedChecks(text).found) {
+        this.error("EML288", `"${table}" holds the check \`${check}\` on ${field} as quoted text, so its row never fires.`, {
+          line: lineNo,
+          hint: `Remove the quotes around the cell: ${check}. The fixer does this.`
+        });
+      }
+    }
+  }
+  checkStepDirectives() {
+    const stepTypes = new Map(stepNodeTypes().map((step) => [step.name, step]));
+    const entitySpellings = this.entitySpellings();
+    const ruleNames = new Set([
+      ...this.model.rules.map((rule) => rule.name),
+      ...this.src.findAll(/^%%rule\b/).map(({ text }) => text.match(/^%%rule\s+(\w+)/)?.[1]).filter((name) => !!name)
+    ]);
+    for (const section of this.sagaSections()) {
+      const published = new Set;
+      const trigger = this.model.entities.find((candidate) => candidate.name.toLowerCase() === section.entity.toLowerCase());
+      for (const attribute of trigger?.attributes ?? [])
+        published.add(attribute.name);
+      const bound = new Set;
+      for (const { lineNo, nodeId, typeName, props, automation } of this.stepEntries(section.steps)) {
+        const contract = stepTypes.get(typeName);
+        if (!contract) {
+          this.error("EML261", `%%step on node ${nodeId} has unknown type "${typeName}".`, {
+            line: lineNo,
+            hint: `Valid step types: ${[...stepTypes.keys()].join(", ")}.`
+          });
+          continue;
+        }
+        if (!automation && bound.has(nodeId)) {
+          this.error("EML270", `Node "${nodeId}" has more than one %%step.`, {
+            line: lineNo,
+            hint: "Only the first binding runs. Give the second step its own node."
+          });
+          continue;
+        }
+        bound.add(nodeId);
+        if (!section.nodeIds.has(nodeId)) {
+          this.warn("EML263", `%%step binds node "${nodeId}", which is not in the flowchart.`, {
+            line: lineNo,
+            hint: `Add a node "${nodeId}" to the flowchart, or bind the step to an existing one.`
+          });
+        }
+        const has = (key) => (props[key] ?? "").trim().length > 0;
+        if (typeName === "UpdateEntity" && has("field") && has("value")) {
+          const target = (props.entity ?? section.entity).trim();
+          this.sagaWrites.add(`${target}.${props.field.trim()}=${props.value.trim()}`);
+        }
+        const missing = [];
+        for (const key of contract.required ?? []) {
+          if (!has(key))
+            missing.push(key);
+        }
+        for (const group of contract.oneOf ?? []) {
+          if (!group.some((key) => has(key)))
+            missing.push(`one of ${group.join(" / ")}`);
+        }
+        if (typeName === "Formula" && has("operation")) {
+          const extra = contract.perOperation?.[props.operation.trim()]?.required ?? [];
+          for (const key of extra) {
+            if (!has(key))
+              missing.push(key);
+          }
+        }
+        if (missing.length > 0) {
+          this.error("EML262", `%%step ${nodeId} (${typeName}) is missing: ${missing.join(", ")}.`, {
+            line: lineNo,
+            hint: `${typeName} requires ${(contract.required ?? []).join(", ") || "no fixed properties"}. See spec/03-workflows.md.`
+          });
+        }
+        const known = new Set([
+          ...contract.required ?? [],
+          ...contract.optional ?? [],
+          ...(contract.oneOf ?? []).flat(),
+          ...typeName === "Formula" ? ["source", "operand", "value"] : [],
+          "in",
+          ...automation ? ["as"] : []
+        ]);
+        for (const key of Object.keys(props)) {
+          if (!known.has(key)) {
+            this.warn("EML268", `%%step ${nodeId} (${typeName}) has unknown property "${key}".`, {
+              line: lineNo,
+              hint: `${typeName} understands: ${[...known].sort().join(", ")}.`
+            });
+          }
+        }
+        const entityProp = props.entity?.trim();
+        if (entityProp && !entitySpellings.has(entityProp.toLowerCase())) {
+          this.warn("EML266", `%%step ${nodeId} targets entity "${entityProp}", which the model does not declare.`, {
+            line: lineNo,
+            hint: "Use the entity name from the erDiagram, or its bus_ table name."
+          });
+        }
+        if (typeName === "CreateEntity" && has("fields")) {
+          try {
+            const parsed = JSON.parse(props.fields);
+            if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+              throw new Error("not an object");
+            }
+            if (Object.keys(parsed).length === 0) {
+              this.error("EML267", `%%step ${nodeId} (CreateEntity) sets no fields.`, {
+                line: lineNo,
+                hint: 'Give at least one column, e.g. fields: {"status":"open"}.'
+              });
+            }
+          } catch {
+            this.error("EML267", `%%step ${nodeId} (CreateEntity) has an invalid "fields" map.`, {
+              line: lineNo,
+              hint: '`fields` must be a JSON object and the last key on the line, e.g. fields: {"status":"open"}.'
+            });
+          }
+        }
+        if (typeName === "CreateEntity" && has("fields") && entityProp) {
+          let named;
+          try {
+            const parsed = JSON.parse(props.fields);
+            if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+              named = new Set(Object.keys(parsed).map((key) => key.trim()));
+            }
+          } catch {
+            named = undefined;
+          }
+          const wanted = entityProp.toLowerCase().replace(/^bus_/, "");
+          const target = this.model.entities.find((entity) => {
+            const snake = entity.name.replace(/([a-z0-9])([A-Z])/g, "$1_$2").replace(/-/g, "_").toLowerCase();
+            return entity.name.toLowerCase() === wanted || snake === wanted;
+          });
+          if (named && target) {
+            const missing = target.attributes.filter((attribute) => attribute.required && attribute.isForeignKey && !attribute.isPrimaryKey && !named.has(attribute.name)).map((attribute) => attribute.name);
+            if (missing.length > 0) {
+              this.warn("EML514", `%%step ${nodeId} (CreateEntity ${target.name}) leaves required reference${missing.length > 1 ? "s" : ""} ${missing.join(", ")} unset, so the insert is refused.`, {
+                line: lineNo,
+                hint: `Add ${missing.map((name) => `"${name}"`).join(", ")} to fields (a column of the triggering record, or a variable an earlier CreateEntity published with as:), or mark the column OPTIONAL in the erDiagram.`
+              });
+            }
+          }
+        }
+        if (typeName === "Decision" && has("decisionTable")) {
+          try {
+            const table = JSON.parse(props.decisionTable);
+            if (!table || typeof table !== "object" || Array.isArray(table)) {
+              throw new Error("not an object");
+            }
+            if (!Array.isArray(table.rules) || table.rules.length === 0) {
+              this.error("EML271", `%%step ${nodeId} (Decision) has a table with no rows.`, {
+                line: lineNo,
+                hint: "A table with no rows matches nothing and publishes nothing. Add a row, or drop the step."
+              });
+            } else if (Array.isArray(table.outputs)) {
+              const columns = table.outputs.map((output) => output?.id).filter((id) => Boolean(id));
+              const incomplete = table.rules.filter((row) => columns.some((column) => row?.[column] === undefined));
+              if (incomplete.length > 0) {
+                this.error("EML272", `%%step ${nodeId} (Decision) has ${incomplete.length} row(s) that do not set every output column.`, {
+                  line: lineNo,
+                  hint: `Give every row a value for each of ${columns.join(", ")} — use "''" for the ones it deliberately leaves blank. The engine discards an incomplete row silently.`
+                });
+              }
+            }
+          } catch {
+            this.error("EML271", `%%step ${nodeId} (Decision) has an invalid "decisionTable".`, {
+              line: lineNo,
+              hint: '`decisionTable` must be a JSON object and the last key on the line, e.g. decisionTable: {"hitPolicy":"collect","inputs":[…],"outputs":[…],"rules":[…]}.'
+            });
+          }
+        }
+        if (typeName === "Decision" && has("rule") && !ruleNames.has(props.rule.trim())) {
+          this.warn("EML273", `%%step ${nodeId} (Decision) names rule "${props.rule.trim()}", which the model does not declare.`, {
+            line: lineNo,
+            hint: "Declare it in a `kind: rules` flowchart, or author the table inline with decisionTable. A rule seeded outside the model still resolves at runtime."
+          });
+        }
+        if ((typeName === "UpdateEntity" || typeName === "DeleteEntity") && entityProp && !has("targetSource") && (props.targetField ?? "id").trim() === "id") {
+          this.error("EML265", `%%step ${nodeId} (${typeName}) targets "${entityProp}" without saying which row.`, {
+            line: lineNo,
+            hint: "Set targetSource to a context key holding the row id, or targetField to a foreign key column. The executor refuses this rather than guessing a row."
+          });
+        }
+        if ((typeName === "UpdateEntity" || typeName === "DeleteEntity") && entityProp && !has("targetSource") && has("targetField") && props.targetField.trim() !== "id") {
+          const wanted = entityProp.toLowerCase().replace(/^bus_/, "");
+          const target = this.model.entities.find((candidate) => candidate.name.toLowerCase() === wanted || candidate.name.replace(/([a-z0-9])([A-Z])/g, "$1_$2").toLowerCase() === wanted);
+          const column = props.targetField.trim();
+          if (target && !target.attributes.some((attribute) => attribute.name === column)) {
+            const ownColumn = trigger?.attributes.some((attribute) => attribute.name === column);
+            this.error("EML275", `%%step ${nodeId} (${typeName}) matches ${target.name}.${column}, which ${target.name} does not declare.`, {
+              line: lineNo,
+              hint: ownColumn ? `${column} is a column of the record that started the workflow. To reach the ${target.name} it names, write  targetSource: ${column}  (and drop targetField, which defaults to id).` : `targetField is a column of ${target.name} matched against the triggering record's id — a foreign key on ${target.name} pointing back at it. To reach a ${target.name} the triggering record names, use targetSource with that column.`
+            });
+          }
+        }
+        const reference = props.targetSource?.trim();
+        if (reference && !published.has(reference)) {
+          this.warn("EML264", `%%step ${nodeId} reads "${reference}", which no earlier step publishes.`, {
+            line: lineNo,
+            hint: `Publish it with \`as: ${reference}\` on a CreateEntity step or \`target: ${reference}\` on a Formula step — unless it is a column of the triggering record.`
+          });
+        }
+        for (const name of this.stepPublishes(typeName, props, entityProp))
+          published.add(name);
+      }
+    }
+    for (const { lineNo, text } of this.src.findAll(/^\s*%%step\b/)) {
+      if (this.sagaStepLines.has(lineNo))
+        continue;
+      this.warn("EML269", `%%step is only read inside a saga or automation workflow: "${text.trim()}"`, {
+        line: lineNo,
+        hint: "Move it into a %%workflow ... kind: saga or %%workflow name: ... section, or delete it."
+      });
+    }
+  }
+  sagaStepLines = new Set;
+  stepEntries(steps) {
+    const order = [];
+    const auto = new Map;
+    const entryFor = (nodeId, lineNo, text) => {
+      const existing = auto.get(nodeId);
+      if (existing)
+        return existing;
+      const created = {
+        lineNo,
+        text,
+        nodeId,
+        typeName: "",
+        props: {},
+        automation: true
+      };
+      auto.set(nodeId, created);
+      order.push(created);
+      return created;
+    };
+    for (const { lineNo, text } of steps) {
+      const line = text.trim();
+      const typeLine = line.match(AUTO_TYPE_DIRECTIVE2);
+      if (typeLine) {
+        const [, nodeId = "", typeName = "", rest = ""] = typeLine;
+        const entry = entryFor(nodeId, lineNo, text);
+        entry.typeName = typeName;
+        entry.lineNo = lineNo;
+        entry.text = text;
+        Object.assign(entry.props, this.parseStepProps(rest));
+        continue;
+      }
+      const propLine = line.match(AUTO_PROP_DIRECTIVE2);
+      if (propLine && propLine[2] !== "type") {
+        const [, nodeId = "", key = "", value = ""] = propLine;
+        entryFor(nodeId, lineNo, text).props[key] = value.trim();
+        continue;
+      }
+      const match = line.match(/^%%step\s+([A-Za-z_]\w*)\s+([A-Za-z]\w*)\s*(.*)$/);
+      if (!match) {
+        this.error("EML260", `Invalid %%step syntax: "${line}"`, {
+          line: lineNo,
+          hint: "Syntax: %%step <nodeId> <StepType> <key>: <value> ..., or %%step <nodeId> type: <StepType> for an automation"
+        });
+        continue;
+      }
+      const [, nodeId = "", typeName = "", rest = ""] = match;
+      order.push({
+        lineNo,
+        text,
+        nodeId,
+        typeName,
+        props: this.parseStepProps(rest),
+        automation: false
+      });
+    }
+    for (const entry of order) {
+      if (!entry.automation)
+        continue;
+      if (!entry.typeName) {
+        this.error("EML274", `%%step node "${entry.nodeId}" has no "type:" line.`, {
+          line: entry.lineNo,
+          hint: `Add %%step ${entry.nodeId} type: <StepType>. Without it the step compiles as a Formula.`
+        });
+        continue;
+      }
+      entry.props = sagaPropsFromAutomation2(entry.typeName, entry.props);
+    }
+    return order.filter((entry) => entry.typeName);
+  }
+  sagaSections() {
+    const sections = [];
+    let current = null;
+    const nodeRef = /([A-Za-z_]\w*)\s*(?:\(\[[^\]]*\]\)|\(\([^)]*\)\)|\[[^\]]*\]|\{[^}]*\}|\([^)]*\))?/g;
+    const edge = /(?:-->|---|-\.->|==>)/;
+    const all = this.src.findAll(/.*/);
+    for (const { lineNo, text } of all) {
+      const trimmed = text.trim();
+      const automation = trimmed.match(/^%%workflow\s+name:\s*(.+?)\s*$/);
+      if (automation) {
+        if (current)
+          sections.push(current);
+        current = { name: automation[1], entity: "", nodeIds: new Set, steps: [] };
+        continue;
+      }
+      const workflow = trimmed.match(/^%%workflow\s+(\w+)\s+entity:\s*(\w+)\s+kind:\s*(\w+)/);
+      if (workflow) {
+        if (current)
+          sections.push(current);
+        current = workflow[3] === "saga" ? { name: workflow[1], entity: workflow[2], nodeIds: new Set, steps: [] } : null;
+        continue;
+      }
+      if (trimmed.startsWith("%%rule ")) {
+        if (current)
+          sections.push(current);
+        current = null;
+        continue;
+      }
+      if (!current)
+        continue;
+      const trigger = trimmed.match(/^%%hook\s+\w+\s+on\s+(\w+)\s*$/);
+      if (trigger && !current.entity) {
+        current.entity = trigger[1];
+        continue;
+      }
+      if (trimmed.startsWith("%%step")) {
+        current.steps.push({ lineNo, text });
+        this.sagaStepLines.add(lineNo);
+        continue;
+      }
+      if (!trimmed || trimmed.startsWith("%%"))
+        continue;
+      if (edge.test(trimmed) || /[[({]/.test(trimmed)) {
+        nodeRef.lastIndex = 0;
+        let m;
+        while ((m = nodeRef.exec(trimmed)) !== null) {
+          if (m[0].trim())
+            current.nodeIds.add(m[1]);
+          if (m.index === nodeRef.lastIndex)
+            nodeRef.lastIndex++;
+        }
+      }
+    }
+    if (current)
+      sections.push(current);
+    return sections;
+  }
+  entitySpellings() {
+    const spellings = new Set;
+    for (const entity of this.model.entities) {
+      const snake = entity.name.replace(/([a-z0-9])([A-Z])/g, "$1_$2").replace(/-/g, "_").toLowerCase();
+      const bare = snake.replace(/^bus_/, "");
+      spellings.add(entity.name.toLowerCase());
+      spellings.add(snake);
+      spellings.add(bare);
+      spellings.add(`bus_${bare}`);
+    }
+    return spellings;
+  }
+  stepPublishes(typeName, props, entityProp) {
+    if (typeName === "CreateEntity") {
+      const explicit = props.as?.trim();
+      if (explicit)
+        return [explicit];
+      return entityProp ? [`${entityProp.replace(/^bus_/, "")}Id`] : [];
+    }
+    if (typeName === "Formula") {
+      const target = props.target?.trim();
+      return target ? [target] : [];
+    }
+    if (typeName === "Decision") {
+      const allowed = (props.publish ?? "").split(",").map((name) => name.trim()).filter(Boolean);
+      if (allowed.length > 0)
+        return allowed;
+      const inline = props.decisionTable?.trim();
+      if (!inline)
+        return [];
+      try {
+        const table = JSON.parse(inline);
+        return (table.outputs ?? []).map((output) => output?.field?.trim()).filter((field) => Boolean(field));
+      } catch {
+        return [];
+      }
+    }
+    return [];
+  }
+  parseStepProps(rest) {
+    const props = {};
+    const trimmed = rest.trim();
+    if (!trimmed)
+      return props;
+    for (const chunk of trimmed.split(/\s+(?=[A-Za-z_]\w*:(?!\/\/))/)) {
+      const at = chunk.indexOf(":");
+      if (at <= 0)
+        continue;
+      const key = chunk.slice(0, at).trim();
+      if (key)
+        props[key] = chunk.slice(at + 1).trim();
+    }
+    return props;
+  }
+  checkRuleDirectives() {
+    const entityNames = new Set(this.model.entities.map((e) => e.name));
+    const ruleLines = this.src.findAll(/^%%rule\b/);
+    for (const { lineNo, text } of ruleLines) {
+      const m = text.trim().match(/^%%rule\s+(\w+)\s+on\s+(\w+)(?:\s+event:\s*(\w+))?(?:\s+priority:\s*(\d+))?/);
+      if (!m) {
+        this.error("EML250", `Invalid %%rule syntax: "${text.trim()}"`, {
+          line: lineNo,
+          hint: "Syntax: %%rule <name> on <Entity> event: <hookType> priority: <n>"
+        });
+        continue;
+      }
+      const [name, entityName, event] = caps(m, 3);
+      if (!entityNames.has(entityName)) {
+        this.warn("EML251", `%%rule "${name}" references undeclared entity "${entityName}".`, {
+          line: lineNo,
+          hint: `Declare "${entityName}" in the erDiagram section.`
+        });
+      }
+      if (event && !this.validHookTypes.has(event)) {
+        this.error("EML252", `%%rule "${name}" has unknown event "${event}".`, {
+          line: lineNo,
+          hint: `Valid event values: ${[...this.validHookTypes].join(", ")}.`
+        });
+      }
+    }
+  }
+  checkRules() {
+    const entityNames = new Set(this.model.entities.map((e) => e.name));
+    for (const rule of this.model.rules) {
+      const inputs = rule.nodes.filter((n) => n.jdmType === "inputNode");
+      if (inputs.length === 0) {
+        this.error("EML300", `Rule "${rule.name}" has no start (input) node.`, {
+          hint: "Add a stadium node as the start:  A([Start: description]) --> ...  as the first step."
+        });
+      } else if (inputs.length > 1) {
+        this.warn("EML301", `Rule "${rule.name}" has ${inputs.length} input nodes; expected 1.`, {
+          hint: "A well-formed rule has exactly one start stadium. Merge extra start nodes."
+        });
+      }
+      const outputs = rule.nodes.filter((n) => n.jdmType === "outputNode");
+      if (outputs.length === 0) {
+        this.error("EML302", `Rule "${rule.name}" has no end (output) node.`, {
+          hint: "Add a terminal stadium node with only incoming edges:  ... --> Z([End: description])"
+        });
+      }
+      const edgeSources = new Map;
+      for (const e of rule.edges) {
+        edgeSources.set(e.source, (edgeSources.get(e.source) ?? 0) + 1);
+      }
+      for (const node of rule.nodes) {
+        if (node.shape === "diamond") {
+          const outCount = edgeSources.get(node.id) ?? 0;
+          if (outCount < 2) {
+            this.warn("EML303", `Rule "${rule.name}": decision node "${node.id}" (${node.label}) has only ${outCount} outgoing edge(s).`, {
+              hint: "Decision (diamond) nodes should branch at least Yes/No — add a second outgoing edge."
+            });
+          }
+        }
+      }
+      for (const edge of rule.edges) {
+        const srcNode = rule.nodes.find((n) => n.id === edge.source);
+        if (srcNode?.shape === "diamond" && !edge.label) {
+          this.warn("EML304", `Rule "${rule.name}": unlabeled edge from decision node "${srcNode.id}".`, {
+            hint: `Add a condition label:  ${edge.source} -->|Yes| ${edge.target}  or  ${edge.source} -->|condition| ${edge.target}`
+          });
+        }
+      }
+      if (rule.nodes.length > 0 && rule.edges.length > 0) {
+        const reachable = this.reachableNodes(rule);
+        for (const node of rule.nodes) {
+          if (!reachable.has(node.id) && node.jdmType !== "inputNode") {
+            this.warn("EML305", `Rule "${rule.name}": node "${node.id}" (${node.label}) is unreachable from the start node.`, {
+              hint: "Add an edge from the start or another reachable node to this node."
+            });
+          }
+        }
+      }
+      if (rule.nodes.length === 0) {
+        this.warn("EML306", `Rule "${rule.name}" has no nodes.`, {
+          hint: "Add flowchart nodes using the shapes documented in spec/02-business-rules.md."
+        });
+      }
+      if (rule.entity && !entityNames.has(rule.entity)) {
+        this.warn("EML307", `Rule "${rule.name}" bound to undeclared entity "${rule.entity}".`, {
+          hint: `Declare "${rule.entity}" in the erDiagram section or check the %%rule directive.`
+        });
+      }
+    }
+  }
+  reachableNodes(rule) {
+    const startNode = rule.nodes.find((n) => n.jdmType === "inputNode");
+    if (!startNode)
+      return new Set;
+    const visited = new Set;
+    const queue = [startNode.id];
+    while (queue.length > 0) {
+      const id = queue.shift();
+      if (visited.has(id))
+        continue;
+      visited.add(id);
+      for (const e of rule.edges) {
+        if (e.source === id && !visited.has(e.target))
+          queue.push(e.target);
+      }
+    }
+    return visited;
+  }
+  checkWorkflows() {
+    const entityNames = new Set(this.model.entities.map((e) => e.name));
+    for (const wf of this.model.workflows) {
+      if (wf.entity && !entityNames.has(wf.entity)) {
+        this.warn("EML400", `Workflow "${wf.name}" bound to undeclared entity "${wf.entity}".`, {
+          hint: `Declare "${wf.entity}" in the erDiagram section.`
+        });
+      }
+      if (wf.kind === "hook") {
+        this.checkHookWorkflow(wf);
+      } else if (wf.kind === "state") {
+        this.checkStateWorkflow(wf);
+      } else if (wf.kind === "saga") {
+        this.checkSagaWorkflow(wf);
+      }
+    }
+  }
+  checkHookWorkflow(wf) {
+    if (wf.hooks.length === 0 && wf.entity) {
+      this.warn("EML410", `Hook workflow "${wf.name}" (entity: ${wf.entity}) has no %%hook directives.`, {
+        hint: `Add  %%hook <type> <handler> on ${wf.entity}  inside or before the flowchart section.`
+      });
+    }
+  }
+  checkStateWorkflow(wf) {
+    if (wf.transitions.length === 0) {
+      this.warn("EML420", `State workflow "${wf.name}" has no transitions.`, {
+        hint: "Add state transitions:  StateA --> StateB : eventName"
+      });
+      return;
+    }
+    const hasInitial = wf.transitions.some((t) => t.from === "[*]");
+    if (!hasInitial) {
+      this.error("EML421", `State workflow "${wf.name}" has no initial transition ([*] --> FirstState).`, {
+        hint: "Add  [*] --> <firstStateName>  as the first transition."
+      });
+    }
+    const hasFinal = wf.transitions.some((t) => t.to === "[*]");
+    if (!hasFinal) {
+      this.warn("EML422", `State workflow "${wf.name}" has no final state (no transition to [*]).`, {
+        hint: "Add  <TerminalState> --> [*]  to mark a terminal state."
+      });
+    }
+    const reachableStates = this.reachableStates(wf);
+    for (const state of wf.states) {
+      if (!reachableStates.has(state) && state !== "[*]") {
+        this.warn("EML423", `State workflow "${wf.name}": state "${state}" is not reachable from [*].`, {
+          hint: `Add a transition to "${state}" from a reachable state, or remove it.`
+        });
+      }
+    }
+    const canReachFinal = this.statesReachingFinal(wf);
+    for (const state of wf.states) {
+      if (!canReachFinal.has(state)) {
+        this.warn("EML424", `State workflow "${wf.name}": state "${state}" has no path to a terminal state ([*]).`, {
+          hint: `Add a transition from "${state}" to [*] or to a state that eventually reaches [*].`
+        });
+      }
+    }
+    for (const t of wf.transitions) {
+      if (t.event && !this.identRe.test(t.event.replace(/[- ]/g, "_"))) {
+        this.warn("EML425", `State workflow "${wf.name}": transition event "${t.event}" may not be a valid identifier.`, {
+          hint: "Use snake_case or camelCase event names (e.g. submit, mark_paid, close_won)."
+        });
+      }
+    }
+    const namedStates = wf.states.filter((state) => state !== "[*]");
+    if (wf.entity && namedStates.length > 0) {
+      const stateSet = new Set(namedStates);
+      let candidate;
+      const boundName = this.boundLifecycleEnum(wf.entity);
+      const bound = boundName ? this.model.enums.find((em) => em.name === boundName) : undefined;
+      if (bound) {
+        const enumSet = new Set(bound.values);
+        const overlap = namedStates.filter((state) => enumSet.has(state)).length;
+        candidate = { name: bound.name, values: bound.values, overlap };
+      }
+      for (const em of bound ? [] : this.model.enums) {
+        const enumSet = new Set(em.values);
+        const overlap = namedStates.filter((state) => enumSet.has(state)).length;
+        if (overlap > 0 && (!candidate || overlap > candidate.overlap)) {
+          candidate = { name: em.name, values: em.values, overlap };
+        }
+      }
+      if (!candidate) {
+        this.warn("EML428", `State workflow "${wf.name}" has no matching %%enum; its states are not a declared vocabulary.`, {
+          hint: `Add  %%enum ${wf.entity}Status: ${namedStates.join(", ")}  and bind it with  %%field ${wf.entity}.status enum: ${wf.entity}Status`
+        });
+      } else {
+        const enumSet = new Set(candidate.values);
+        const missingInEnum = namedStates.filter((state) => !enumSet.has(state));
+        const extraInEnum = candidate.values.filter((value) => !stateSet.has(value));
+        if (missingInEnum.length > 0) {
+          this.warn("EML426", `State workflow "${wf.name}": states [${missingInEnum.join(", ")}] are not in enum "${candidate.name}".`, {
+            hint: `Add these values to  %%enum ${candidate.name}: ...`
+          });
+        }
+        if (extraInEnum.length > 0) {
+          this.info("EML427", `Enum "${candidate.name}" has values [${extraInEnum.join(", ")}] not present as states in workflow "${wf.name}".`, {
+            hint: "These may be future states or unreachable values — remove if not needed."
+          });
+        }
+      }
+    }
+  }
+  reachableStates(wf) {
+    const visited = new Set;
+    const queue = wf.transitions.filter((t) => t.from === "[*]").map((t) => t.to);
+    while (queue.length > 0) {
+      const s = queue.shift();
+      if (visited.has(s) || s === "[*]")
+        continue;
+      visited.add(s);
+      for (const t of wf.transitions) {
+        if (t.from === s && !visited.has(t.to))
+          queue.push(t.to);
+      }
+    }
+    return visited;
+  }
+  statesReachingFinal(wf) {
+    const canReach = new Set;
+    for (const t of wf.transitions) {
+      if (t.to === "[*]")
+        canReach.add(t.from);
+    }
+    let changed = true;
+    while (changed) {
+      changed = false;
+      for (const t of wf.transitions) {
+        if (canReach.has(t.to) && !canReach.has(t.from) && t.from !== "[*]") {
+          canReach.add(t.from);
+          changed = true;
+        }
+      }
+    }
+    return canReach;
+  }
+  checkSagaWorkflow(wf) {
+    const declared = this.sagaSections().find((section) => section.name === wf.name);
+    if (declared && declared.steps.length === 0 && wf.hooks.length === 0) {
+      this.warn("EML430", `Saga workflow "${wf.name}" declares no steps.`, {
+        hint: "Bind its flowchart nodes with %%step directives, e.g. %%step B UpdateEntity field: status value: escalated."
+      });
+    }
+  }
+  checkCrossDocument() {
+    const entityNames = new Set(this.model.entities.map((e) => e.name));
+    const enumNames = new Set(this.model.enums.map((e) => e.name));
+    const entityAttrMap = new Map;
+    for (const e of this.model.entities) {
+      const m = new Map;
+      for (const a of e.attributes)
+        m.set(a.name, a);
+      entityAttrMap.set(e.name, m);
+    }
+    for (const wf of this.model.workflows) {
+      if (wf.kind === "state" && wf.entity && entityNames.has(wf.entity)) {
+        const attrs = entityAttrMap.get(wf.entity);
+        const hasStatusField = attrs && (attrs.has("status") || attrs.has("state") || attrs.has("stage"));
+        if (!hasStatusField) {
+          this.warn("EML500", `State workflow "${wf.name}" is bound to "${wf.entity}" which has no "status", "state", or "stage" field.`, {
+            hint: `Add  string status  to "${wf.entity}" — the state machine needs a field to track the current state.`
+          });
+        }
+      }
+    }
+    const stateFields = this.stateFields();
+    for (const wf of this.model.workflows) {
+      if (wf.kind !== "state" || !wf.entity)
+        continue;
+      for (const state of new Set([
+        ...wf.states,
+        ...wf.transitions.flatMap((t) => [t.from, t.to])
+      ])) {
+        if (!RESERVED_STATE_NAMES.includes(state))
+          continue;
+        this.error("EML509", `State workflow "${wf.name}" draws a state named "${state}", which the record lifecycle reserves.`, {
+          line: this.src.findLine(new RegExp(`^\\s*(?:\\w+\\s*-->\\s*)?${state}\\b`)),
+          hint: `Rename it (e.g. ${state === "final" ? "completed" : "failed"}). Every state that ends the diagram (x --> [*]) is already Final, and Error is where a record whose workflows failed goes.`
+        });
+      }
+    }
+    for (const wf of this.model.workflows) {
+      if (wf.kind !== "state" || !wf.entity)
+        continue;
+      const initial = new Set(wf.transitions.filter((t) => t.from === "[*]").map((t) => t.to));
+      for (const state of initial) {
+        if (!wf.transitions.some((t) => t.from === state && t.to === "[*]"))
+          continue;
+        this.warn("EML513", `State workflow "${wf.name}" ends the diagram at its first state "${state}" (${state} --> [*]): every ${wf.entity} is Final and locked as soon as it is saved.`, {
+          line: this.src.findLine(new RegExp(`^\\s*${state}\\s*-->\\s*\\[\\*\\]`)),
+          hint: `Remove  ${state} --> [*] . A start state a record may leave is not an end state; if a record can be discarded from it, say so with a move to a state that ends the diagram (e.g. ${state} --> discarded).`
+        });
+      }
+    }
+    for (const section of findRetiredMoves(this.src.text(), (entity) => stateFields.get(entity)).sections) {
+      this.warn("EML512", section.kind === "saga" ? `Saga "${section.name}" only moves ${section.entity} to a state; an action button makes that move now.` : section.kind === "action" ? `Action "${section.name}" only starts a move saga for ${section.entity}; an action button makes that move now.` : `Rule "${section.name}" only starts move sagas for ${section.entity}; an action button makes those moves now.`, {
+        line: section.line,
+        hint: "Remove it — the fixer does. The <state>_at columns stay: the application stamps them when the record reaches the state."
+      });
+    }
+    for (const write of this.sagaWrites) {
+      const match = write.match(/^(\w+)\.(\w+)=(.+)$/);
+      if (!match)
+        continue;
+      const [, entity = "", field = "", value = ""] = match;
+      if (stateFields.get(entity) !== field)
+        continue;
+      const drawn = new Set;
+      for (const wf of this.model.workflows) {
+        if (wf.kind !== "state" || wf.entity !== entity)
+          continue;
+        for (const state of wf.states)
+          drawn.add(state);
+        for (const t of wf.transitions) {
+          drawn.add(t.from);
+          drawn.add(t.to);
+        }
+      }
+      if (!drawn.has(value)) {
+        this.warn("EML508", `A saga writes ${entity}.${field} = ${value}, a state ${entity}'s state machine does not draw.`, {
+          line: this.src.findLine(new RegExp(`UpdateEntity\\b.*\\bfield:\\s*${field}\\b.*\\bvalue:\\s*${value}\\b`)),
+          hint: `Draw ${value} in ${entity}'s stateDiagram-v2 with an edge into it, or write one of its states.`
+        });
+      }
+    }
+    for (const entity of this.model.entities) {
+      for (const attr of entity.attributes) {
+        if (attr.enumRef && !enumNames.has(attr.enumRef)) {
+          this.warn("EML501", `Attribute "${entity.name}.${attr.name}" has enum reference "${attr.enumRef}" but no matching %%enum is declared.`, {
+            hint: `Add  %%enum ${attr.enumRef}: value1, value2  to the document.`
+          });
+        }
+      }
+    }
+    const declaredNames = new Set(this.model.entities.map((candidate) => candidate.name));
+    for (const entity of this.model.entities) {
+      const claimed = new Set(entity.attributes.filter((candidate) => candidate.isForeignKey && candidate.name.endsWith("_id")).map((candidate) => this.fkToEntityName(candidate.name)).filter((name) => declaredNames.has(name)));
+      const spareParents = this.model.relationships.filter((r) => r.target === entity.name && r.source !== entity.name).map((r) => r.source).filter((name) => declaredNames.has(name) && !claimed.has(name));
+      for (const attr of entity.attributes) {
+        if (attr.isForeignKey && attr.name.endsWith("_id")) {
+          const parentEntityName = this.fkToEntityName(attr.name);
+          const hasRelationship = this.model.relationships.some((r) => (r.source === entity.name || r.target === entity.name) && (r.source === parentEntityName || r.target === parentEntityName));
+          const resolvedByRelationship = !declaredNames.has(parentEntityName) && spareParents.length > 0;
+          if (resolvedByRelationship)
+            spareParents.shift();
+          if (!hasRelationship && !resolvedByRelationship) {
+            this.info("EML502", `FK attribute "${entity.name}.${attr.name}" has no relationship to "${parentEntityName}".`, {
+              hint: `Add:  ${parentEntityName} ||--o{ ${entity.name} : "..."  (or reverse for manyToOne).`
+            });
+          }
+        }
+      }
+    }
+    if (this.model.entities.length > 1) {
+      const connectedEntities = new Set;
+      for (const r of this.model.relationships) {
+        connectedEntities.add(r.source);
+        connectedEntities.add(r.target);
+      }
+      for (const e of this.model.entities) {
+        if (!connectedEntities.has(e.name)) {
+          this.info("EML503", `Entity "${e.name}" has no relationships to other entities.`, {
+            hint: "Is this intentional? Isolated entities are valid but may indicate a missing relationship."
+          });
+        }
+      }
+    }
+    const ruleNames = new Set;
+    for (const rule of this.model.rules) {
+      if (ruleNames.has(rule.name)) {
+        this.warn("EML504", `Duplicate rule name "${rule.name}".`, {
+          hint: "Give each business rule a unique name in its %%rule directive."
+        });
+      }
+      ruleNames.add(rule.name);
+    }
+    const workflowNames = new Set;
+    for (const wf of this.model.workflows) {
+      if (workflowNames.has(wf.name)) {
+        this.warn("EML505", `Duplicate workflow name "${wf.name}".`, {
+          hint: "Give each workflow a unique name in its %%workflow directive."
+        });
+      }
+      workflowNames.add(wf.name);
+    }
+    for (const rule of this.model.rules) {
+      if (!rule.entity) {
+        this.info("EML506", `Rule "${rule.name}" has no entity binding.`, {
+          hint: `Add  %%rule ${rule.name} on <Entity> event: <hookType>  to bind this rule to an entity lifecycle.`
+        });
+      }
+    }
+  }
+}
+function checkSource(source) {
+  return new CheckEngine(parseEml(source), source).run();
+}
+var useColor, LIFECYCLE_COLUMN_NAMES, MANAGED_COLUMN_NAMES, AUTOMATION_WORKFLOW, AUTO_TYPE_DIRECTIVE2, AUTO_PROP_DIRECTIVE2, RESERVED_PAGE_NAMES, PERSON_ROLE_COLUMN_NAMES, REPORTS_PER_ROLE = 50, DASHBOARDS_PER_ROLE = 10, DASHBOARD_MIN_REPORTS = 3, AUTO_FIXABLE_CODES;
+var init_checker = __esm(() => {
+  init_node_fs();
+  init_node_path();
+  init_parser();
+  init_language();
+  init_cron();
+  init_icons();
+  init_field_logic();
+  init_field_properties();
+  init_dictionary_directives();
+  init_field_compute();
+  init_quoted_check();
+  init_sections();
+  init_move_facts();
+  init_state_field();
+  useColor = typeof process !== "undefined" && !process.env?.NO_COLOR && Boolean(process.stdout?.isTTY) && !hasFlag("--no-color");
+  LIFECYCLE_COLUMN_NAMES = new Set(["status", "state", "stage"]);
+  MANAGED_COLUMN_NAMES = new Set([
+    "version",
+    "created_at",
+    "updated_at",
+    "created_by",
+    "updated_by",
+    "deleted_at",
+    "deleted_by"
+  ]);
+  AUTOMATION_WORKFLOW = /^%%workflow\s+name:\s*\S/;
+  AUTO_TYPE_DIRECTIVE2 = /^%%step\s+([A-Za-z_]\w*)\s+type:\s*([A-Za-z]\w*)\s*(.*)$/;
+  AUTO_PROP_DIRECTIVE2 = /^%%step\s+([A-Za-z_]\w*)\s+([A-Za-z_]\w*):\s*(.*)$/;
+  RESERVED_PAGE_NAMES = new Set(["admin", "api", "auth", "dashboard", "index", "login"]);
+  PERSON_ROLE_COLUMN_NAMES = new Set([
+    "assigned_to",
+    "author_id",
+    "lab_manager_id",
+    "manager_id",
+    "owner_id",
+    "pi_id",
+    "remediation_owner",
+    "remediation_owner_id",
+    "user_id"
+  ]);
+  AUTO_FIXABLE_CODES = new Set([
+    "EML603",
+    "EML604",
+    "EML606",
+    "EML661",
+    "EML662",
+    "EML117",
+    "EML421",
+    "EML422",
+    "EML001",
+    "EML114",
+    "EML112",
+    "EML103",
+    "EML288",
+    "EML287",
+    "EML169",
+    "EML179",
+    "EML172",
+    "EML174",
+    "EML175",
+    "EML178",
+    "EML512"
+  ]);
+  if (false) {}
+});
+
+// common/language/fixer.ts
+function hasFlag2(name) {
+  return typeof process !== "undefined" && (process.argv?.includes(name) ?? false);
+}
+function applyFixes(source, issues) {
+  const lines = source.split(`
+`);
+  const results = [];
+  const fixableIssues = issues.filter((i) => i.autoFixable);
+  if (fixableIssues.length === 0) {
+    return { newSource: source, results };
+  }
+  const sorted = [...fixableIssues].sort((a, b) => (b.line ?? 0) - (a.line ?? 0));
+  for (const issue of sorted) {
+    const result = applyFix(lines, issue);
+    results.push(result);
+  }
+  return { newSource: lines.join(`
+`), results };
+}
+function applyFix(lines, issue) {
+  const base = { code: issue.code, applied: false, description: "", changes: [] };
+  switch (issue.code) {
+    case "EML001":
+      return fixMissingMetaName(lines, issue, base);
+    case "EML114":
+      return fixForeignKeyNaming(lines, issue, base);
+    case "EML112":
+      return fixDuplicateAttribute(lines, issue, base);
+    case "EML103":
+      return fixManagedColumn(lines, issue, base);
+    case "EML117":
+      return fixMissingPrimaryKey(lines, issue, base);
+    case "EML421":
+      return fixMissingInitialTransition(lines, issue, base);
+    case "EML422":
+      return fixMissingTerminalTransition(lines, issue, base);
+    case "EML287":
+      return fixCamelCaseRuleCondition(lines, issue, base);
+    case "EML288":
+      return fixQuotedCheck(lines, issue, base);
+    case "EML169":
+      return fixMissingIcon(lines, issue, base);
+    case "EML179":
+      return fixUnknownIcon(lines, issue, base);
+    case "EML172":
+      return fixUnplacedColumns(lines, issue, base);
+    case "EML174":
+      return fixWideRow(lines, issue, base);
+    case "EML175":
+      return fixDoublePlacement(lines, issue, base);
+    case "EML178":
+      return fixPlacedStateField(lines, issue, base);
+    case "EML512":
+      return fixRetiredMove(lines, issue, base);
+    case "EML603":
+      return fixObscureSpelling(lines, issue, base);
+    case "EML604":
+      return fixDuplicateFieldProperty(lines, issue, base);
+    case "EML606":
+      return fixUniqueField(lines, issue, base);
+    case "EML661":
+      return deleteDirectiveLine(lines, issue, base, "config", "Removed the secret; set it in the environment instead.");
+    case "EML662":
+      return deleteDirectiveLine(lines, issue, base, "config", "Deleted the earlier setting; the later one already won.");
+    default:
+      base.description = `No auto-fix strategy for ${issue.code}.`;
+      return base;
+  }
+}
+function fieldLineAt(lines, issue, base) {
+  const index = issue.line ? issue.line - 1 : -1;
+  if (index < 0 || index >= lines.length || !/^\s*%%field\b/.test(lines[index] ?? "")) {
+    base.description = `${issue.code}: line ${issue.line ?? "?"} is not a %%field directive.`;
+    return -1;
+  }
+  return index;
+}
+function deleteDirectiveLine(lines, issue, base, keyword, description) {
+  const index = issue.line ? issue.line - 1 : -1;
+  if (index < 0 || index >= lines.length || !new RegExp(`^\\s*%%${keyword}\\b`).test(lines[index] ?? "")) {
+    base.description = `${issue.code}: line ${issue.line ?? "?"} is not a %%${keyword} directive.`;
+    return base;
+  }
+  const before = lines[index] ?? "";
+  lines.splice(index, 1);
+  base.applied = true;
+  base.description = description;
+  base.changes.push({ lineNo: index + 1, before, after: "", action: "delete" });
+  return base;
+}
+function fixObscureSpelling(lines, issue, base) {
+  const index = fieldLineAt(lines, issue, base);
+  if (index < 0)
+    return base;
+  const before = lines[index] ?? "";
+  const match = before.match(/^(\s*%%field\s+\w+\.\w+\s+obscure\s*:\s*)(.+?)\s*$/);
+  const code = match?.[2] ? normalizeObscure(match[2]) : undefined;
+  if (!match?.[1] || !code) {
+    base.description = "EML603: the mask is not one this fixer recognises.";
+    return base;
+  }
+  const after = `${match[1]}${code}`;
+  lines[index] = after;
+  base.applied = true;
+  base.description = `obscure: written as its code, ${code}.`;
+  base.changes.push({ lineNo: index + 1, before, after, action: "replace" });
+  return base;
+}
+function fixDuplicateFieldProperty(lines, issue, base) {
+  const index = fieldLineAt(lines, issue, base);
+  if (index < 0)
+    return base;
+  const before = lines[index] ?? "";
+  lines.splice(index, 1);
+  base.applied = true;
+  base.description = "Deleted the earlier declaration; the later one already won.";
+  base.changes.push({ lineNo: index + 1, before, after: "", action: "delete" });
+  return base;
+}
+function fixUniqueField(lines, issue, base) {
+  const index = fieldLineAt(lines, issue, base);
+  if (index < 0)
+    return base;
+  const before = lines[index] ?? "";
+  const match = before.match(/^(\s*)%%field\s+(\w+)\.(\w+)\s+unique\s*:\s*(\S+)/);
+  if (!match?.[2] || !match[3]) {
+    base.description = "EML606: could not read the line.";
+    return base;
+  }
+  const wanted = /^(true|yes|y)$/i.test(match[4] ?? "");
+  const indexLine = `${match[1] ?? ""}%%index ${match[2]}(${match[3]}) unique`;
+  const exists = lines.some((line) => line.trim() === indexLine.trim());
+  if (wanted && !exists) {
+    lines[index] = indexLine;
+    base.changes.push({ lineNo: index + 1, before, after: indexLine, action: "replace" });
+    base.description = `Rewritten as ${indexLine.trim()}.`;
+  } else {
+    lines.splice(index, 1);
+    base.changes.push({ lineNo: index + 1, before, after: "", action: "delete" });
+    base.description = wanted ? "The unique index is already declared; deleted the line." : "unique: false says nothing; deleted the line.";
+  }
+  base.applied = true;
+  return base;
+}
+function fixMissingIcon(lines, issue, base) {
+  const [entity, icon] = (issue.context ?? "").split("=");
+  const index = (issue.line ?? 0) - 1;
+  const anchor = lines[index];
+  if (!entity || !icon || anchor === undefined) {
+    base.description = "Could not read the entity and its icon from the issue.";
+    return base;
+  }
+  const after = `${/^\s*/.exec(anchor)?.[0] ?? ""}%%entity ${entity} icon: ${icon}`;
+  const at = /^\s*%%entity\b/.test(anchor) ? index + 1 : index;
+  lines.splice(at, 0, after);
+  base.applied = true;
+  base.description = `Gave "${entity}" the icon ${icon}.`;
+  base.changes = [{ lineNo: at + 1, before: "", after, action: "insert" }];
+  return base;
+}
+function fixUnknownIcon(lines, issue, base) {
+  const [name, icon] = (issue.context ?? "").split("=");
+  const index = (issue.line ?? 0) - 1;
+  const before = lines[index];
+  if (!name || !icon || !before?.includes(name)) {
+    base.description = `Line ${issue.line ?? "?"} does not name that icon; left alone.`;
+    return base;
+  }
+  const after = before.replace(/(\bicon:\s*)([^;]+?)(?=\s*(;|$))/, (_, key) => key + icon);
+  lines[index] = after;
+  base.applied = true;
+  base.description = `Wrote ${icon} for "${name}".`;
+  base.changes = [{ lineNo: index + 1, before, after, action: "replace" }];
+  return base;
+}
+function rowsSpan(text) {
+  if (!/^\s*%%section\b/i.test(text))
+    return;
+  const open = text.match(/(^|;)\s*rows\s*:/i);
+  if (open?.index === undefined)
+    return;
+  const start = open.index + open[0].length;
+  const rest = text.slice(start);
+  const close = rest.match(/;\s*(entity|name|help|collapsed)\s*:/i);
+  return { start, end: close?.index === undefined ? text.length : start + close.index };
+}
+function rewriteRows(lines, issue, base, change, description) {
+  const index = (issue.line ?? 0) - 1;
+  const before = lines[index];
+  const span = before === undefined ? undefined : rowsSpan(before);
+  if (before === undefined || !span) {
+    base.description = `Line ${issue.line ?? "?"} is not a %%section with rows:; left alone.`;
+    return base;
+  }
+  const rows = change(parseRows(before.slice(span.start, span.end)));
+  if (!rows) {
+    base.description = `Nothing to change on line ${issue.line}.`;
+    return base;
+  }
+  const after = `${before.slice(0, span.start)} ${formatRows(rows)}${before.slice(span.end)}`;
+  lines[index] = after;
+  base.applied = true;
+  base.description = description;
+  base.changes = [{ lineNo: index + 1, before, after, action: "replace" }];
+  return base;
+}
+function fixUnplacedColumns(lines, issue, base) {
+  const match = issue.message.match(/^(\w+) leaves \d+ columns? out of every %%section: (.+)\.$/);
+  if (!match?.[2]) {
+    base.description = "Could not read the unplaced columns from the issue message.";
+    return base;
+  }
+  const columns = match[2].split(",").map((column) => column.trim()).filter(Boolean);
+  const added = [];
+  for (let i = 0;i < columns.length; i += 2)
+    added.push(columns.slice(i, i + 2));
+  return rewriteRows(lines, issue, base, (rows) => [...rows, ...added], `Placed ${columns.join(", ")} in ${match[1]}'s last section, two per row — move them to where they belong.`);
+}
+function fixWideRow(lines, issue, base) {
+  return rewriteRows(lines, issue, base, (rows) => {
+    if (!rows.some((row) => row.length > 2))
+      return;
+    return rows.flatMap((row) => {
+      const pairs = [];
+      for (let i = 0;i < row.length; i += 2)
+        pairs.push(row.slice(i, i + 2));
+      return pairs;
+    });
+  }, "Split a row of more than two columns into rows of two.");
+}
+function fixDoublePlacement(lines, issue, base) {
+  const match = issue.message.match(/^"\w+\.(\w+)" is placed in two %%section rows\.$/);
+  const column = match?.[1];
+  if (!column) {
+    base.description = "Could not read the column from the issue message.";
+    return base;
+  }
+  return rewriteRows(lines, issue, base, (rows) => {
+    let rowIndex = -1;
+    let colIndex = -1;
+    rows.forEach((row, r) => row.forEach((name, c) => {
+      if (name === column) {
+        rowIndex = r;
+        colIndex = c;
+      }
+    }));
+    if (rowIndex < 0)
+      return;
+    const next = rows.map((row) => [...row]);
+    next[rowIndex]?.splice(colIndex, 1);
+    return next.filter((row) => row.length > 0);
+  }, `Removed the second placement of "${column}".`);
+}
+function fixPlacedStateField(lines, issue, base) {
+  const match = issue.message.match(/^%%section places "\w+\.(\w+)", the state field/);
+  const column = match?.[1];
+  if (!column) {
+    base.description = "Could not read the state field from the issue message.";
+    return base;
+  }
+  const index = (issue.line ?? 0) - 1;
+  const before = lines[index];
+  const span = before === undefined ? undefined : rowsSpan(before);
+  if (before === undefined || !span) {
+    base.description = `Line ${issue.line ?? "?"} is not a %%section with rows:; left alone.`;
+    return base;
+  }
+  const rows = parseRows(before.slice(span.start, span.end)).map((row) => row.filter((name) => name !== column)).filter((row) => row.length > 0);
+  if (rows.length === 0) {
+    lines.splice(index, 1);
+    base.applied = true;
+    base.description = `Removed the section that placed only "${column}"; the state is shown in the form's header.`;
+    base.changes = [{ lineNo: index + 1, before, after: "", action: "delete" }];
+    return base;
+  }
+  return rewriteRows(lines, issue, base, () => rows, `Removed "${column}" from the section; the state is shown read-only in the form's header.`);
+}
+function fixRetiredMove(lines, issue, base) {
+  const index = (issue.line ?? 0) - 1;
+  const span = sectionSpan(lines, index);
+  if (!span) {
+    base.description = `Line ${issue.line ?? "?"} is not a move rule or saga; left alone.`;
+    return base;
+  }
+  const name = lines[index].trim().split(/\s+/)[1];
+  const removed = lines.splice(span.start, span.end - span.start);
+  const rewritten = rewriteStockHelp(lines);
+  base.applied = true;
+  base.description = `Removed ${name} (${removed.length} lines); an action button makes this move now.` + (rewritten ? ` Rewrote ${rewritten} help line${rewritten === 1 ? "" : "s"} on the <state>_at columns.` : "");
+  base.changes = removed.map((before, offset) => ({
+    lineNo: span.start + offset + 1,
+    before,
+    after: "",
+    action: "delete"
+  }));
+  return base;
+}
+function fixQuotedCheck(lines, issue, base) {
+  const index = (issue.line ?? 0) - 1;
+  const before = lines[index] ?? "";
+  const { line, found } = repairQuotedChecks(before);
+  if (!found.length) {
+    base.description = `Line ${issue.line ?? "?"} holds no quoted check.`;
+    return base;
+  }
+  lines[index] = line;
+  base.applied = true;
+  base.description = `Removed the quotes around ${found.length} check${found.length === 1 ? "" : "s"}.`;
+  base.changes = [{ lineNo: index + 1, before, after: line, action: "replace" }];
+  return base;
+}
+function fixMissingMetaName(lines, _issue, base) {
+  let name = "EML Model";
+  for (const line of lines) {
+    const m = line.trim().match(/^([A-Za-z][A-Za-z0-9_]*)\s*\{$/);
+    if (m && m[1] !== "erDiagram") {
+      name = `${m[1]} App`;
+      break;
+    }
+  }
+  let insertAt = 0;
+  for (let i = 0;i < lines.length; i++) {
+    const trimmed = lines[i].trim();
+    if (trimmed && !trimmed.startsWith("%%") && !trimmed.startsWith("%")) {
+      insertAt = i;
+      break;
+    }
+    if (trimmed.startsWith("%%meta name:")) {
+      base.description = "%%meta name already present.";
+      return base;
+    }
+  }
+  const newLine = `%%meta name: ${name}`;
+  lines.splice(insertAt, 0, newLine);
+  base.applied = true;
+  base.description = `Inserted  ${newLine}  at line ${insertAt + 1}.`;
+  base.changes.push({ lineNo: insertAt + 1, before: "", after: newLine, action: "insert" });
+  return base;
+}
+function fixCamelCaseRuleCondition(lines, issue, base) {
+  const lineNo = issue.line ? issue.line - 1 : -1;
+  if (lineNo < 0 || lineNo >= lines.length) {
+    base.description = "EML287 carries no line to repair.";
+    return base;
+  }
+  const original = lines[lineNo] ?? "";
+  if (!/^\s*%%action\b/.test(original)) {
+    base.description = `Line ${issue.line} is not a %%action directive.`;
+    return base;
+  }
+  const WHEN = /^(.*?\bwhen:\s*)(.*?)(\s+(?:message|field|value|workflow|to|target):\s.*)?$/;
+  const match = original.match(WHEN);
+  if (!match) {
+    base.description = "Could not isolate the when: condition.";
+    return base;
+  }
+  const [, head, condition, tail] = match;
+  const renamed = [];
+  const repaired = condition.replace(/'[^']*'|"[^"]*"|\b[a-z][A-Za-z0-9]*\b/g, (token) => {
+    if (token.startsWith("'") || token.startsWith('"'))
+      return token;
+    if (!/[a-z][A-Z]/.test(token))
+      return token;
+    const snake = token.replace(/([a-z0-9])([A-Z])/g, "$1_$2").toLowerCase();
+    renamed.push(`${token} → ${snake}`);
+    return snake;
+  });
+  if (renamed.length === 0) {
+    base.description = "No camelCase identifier found in the condition.";
+    return base;
+  }
+  lines[lineNo] = `${head}${repaired}${tail ?? ""}`;
+  base.applied = true;
+  base.description = `Rewrote ${renamed.join(", ")} in the rule condition.`;
+  base.changes = [
+    {
+      lineNo: issue.line ?? lineNo + 1,
+      before: original,
+      after: lines[lineNo] ?? "",
+      action: "replace"
+    }
+  ];
+  return base;
+}
+function fixForeignKeyNaming(lines, issue, base) {
+  const match = issue.message.match(/Foreign key "([^".]+)\.([^"]+)"/);
+  if (!match) {
+    base.description = "Could not extract entity and column from issue message.";
+    return base;
+  }
+  const [, entityName, columnName] = match;
+  if (columnName.endsWith("_id")) {
+    base.description = `"${columnName}" already ends with "_id".`;
+    return base;
+  }
+  const lineNo = issue.line ? issue.line - 1 : findAttributeLine(lines, entityName, columnName);
+  if (lineNo < 0 || lineNo >= lines.length) {
+    base.description = `Could not locate "${entityName}.${columnName}" in the source.`;
+    return base;
+  }
+  const before = lines[lineNo];
+  const attrRe = new RegExp(`^(\\s*[A-Za-z][A-Za-z0-9_()]*\\s+)${escapeRe2(columnName)}\\b`);
+  if (!attrRe.test(before)) {
+    base.description = `Line ${lineNo + 1} does not look like the "${columnName}" attribute; left alone.`;
+    return base;
+  }
+  const after = before.replace(attrRe, `$1${columnName}_id`);
+  if (after === before) {
+    base.description = `Rewrite of "${columnName}" produced no change.`;
+    return base;
+  }
+  lines[lineNo] = after;
+  base.applied = true;
+  const target = isPersonRoleColumn(columnName) ? "bus_user" : `bus_${columnName}`;
+  base.description = `Renamed "${entityName}.${columnName}" to "${columnName}_id" — now resolves to ${target}.`;
+  base.changes.push({ lineNo: lineNo + 1, before, after, action: "replace" });
+  return base;
+}
+function escapeRe2(s) {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+function findAttributeLine(lines, entityName, columnName) {
+  const openRe = new RegExp(`^\\s*${escapeRe2(entityName)}\\s*\\{`);
+  let inEntity = false;
+  for (let i = 0;i < lines.length; i++) {
+    const line = lines[i];
+    if (!inEntity) {
+      if (openRe.test(line))
+        inEntity = true;
+      continue;
+    }
+    if (/^\s*\}/.test(line))
+      return -1;
+    if (new RegExp(`\\b${escapeRe2(columnName)}\\b`).test(line))
+      return i;
+  }
+  return -1;
+}
+function fixDuplicateAttribute(lines, issue, base) {
+  const match = issue.message.match(/Duplicate attribute "([^".]+)\.([^"]+)"/);
+  if (!match) {
+    base.description = "Could not extract entity and column from issue message.";
+    return base;
+  }
+  const [, entityName, columnName] = match;
+  const duplicateNo = issue.line ? issue.line - 1 : -1;
+  const firstMatch = issue.hint?.match(/First occurrence on line (\d+)/);
+  const firstNo = firstMatch?.[1] ? Number(firstMatch[1]) - 1 : -1;
+  if (duplicateNo < 0 || duplicateNo >= lines.length || firstNo < 0 || firstNo >= lines.length) {
+    base.description = `Could not locate both declarations of "${entityName}.${columnName}".`;
+    return base;
+  }
+  const duplicate = lines[duplicateNo];
+  const first = lines[firstNo];
+  const nameRe = new RegExp(`^\\s*[A-Za-z][A-Za-z0-9_()]*\\s+${escapeRe2(columnName)}\\b`);
+  if (!nameRe.test(duplicate) || !nameRe.test(first)) {
+    base.description = `Lines ${firstNo + 1} and ${duplicateNo + 1} do not both declare "${columnName}"; left alone.`;
+    return base;
+  }
+  const modifiersOf = (line) => line.trim().split(/\s+/).slice(2).map((word) => word.toUpperCase());
+  const optional = (line) => modifiersOf(line).some((word) => word === "OPTIONAL" || word === "NULL");
+  let kept = first;
+  if (optional(first) && !optional(duplicate)) {
+    kept = kept.replace(/\s+(OPTIONAL|NULL)\b/gi, "");
+  }
+  for (const modifier of ["UK", "UNIQUE", "FK"]) {
+    if (modifiersOf(duplicate).includes(modifier) && !modifiersOf(kept).includes(modifier)) {
+      kept = `${kept.trimEnd()} ${modifier}`;
+    }
+  }
+  base.changes = [];
+  if (kept !== first) {
+    lines[firstNo] = kept;
+    base.changes.push({ lineNo: firstNo + 1, before: first, after: kept, action: "replace" });
+  }
+  lines.splice(duplicateNo, 1);
+  base.changes.push({ lineNo: duplicateNo + 1, before: duplicate, after: "", action: "delete" });
+  base.applied = true;
+  base.description = kept === first ? `Removed the second declaration of "${entityName}.${columnName}".` : `Removed the second declaration of "${entityName}.${columnName}", keeping its stronger constraints.`;
+  return base;
+}
+function fixManagedColumn(lines, issue, base) {
+  const match = issue.message.match(/Column "([^".]+)\.([^"]+)" is added by the generator/);
+  if (!match) {
+    base.description = "Could not extract entity and column from issue message.";
+    return base;
+  }
+  const [, entityName, columnName] = match;
+  const lineNo = issue.line ? issue.line - 1 : findAttributeLine(lines, entityName, columnName);
+  if (lineNo < 0 || lineNo >= lines.length) {
+    base.description = `Could not locate "${entityName}.${columnName}" in the source.`;
+    return base;
+  }
+  const nameRe = new RegExp(`^\\s*[A-Za-z][A-Za-z0-9_()]*\\s+${escapeRe2(columnName)}\\b`);
+  if (!nameRe.test(lines[lineNo])) {
+    base.description = `Line ${lineNo + 1} does not declare "${columnName}"; left alone.`;
+    return base;
+  }
+  const before = lines[lineNo];
+  lines.splice(lineNo, 1);
+  base.applied = true;
+  base.description = `Removed "${entityName}.${columnName}" — the generator adds it.`;
+  base.changes = [{ lineNo: lineNo + 1, before, after: "", action: "delete" }];
+  return base;
+}
+function fixMissingPrimaryKey(lines, issue, base) {
+  const entityMatch = issue.message.match(/Entity "([^"]+)"/);
+  if (!entityMatch) {
+    base.description = "Could not extract entity name from issue message.";
+    return base;
+  }
+  const entityName = entityMatch[1];
+  const openBraceRe = new RegExp(`^\\s*${entityName}\\s*\\{`);
+  let openBraceLine = issue.line ? issue.line - 1 : -1;
+  if (openBraceLine < 0) {
+    for (let i = 0;i < lines.length; i++) {
+      if (openBraceRe.test(lines[i])) {
+        openBraceLine = i;
+        break;
+      }
+    }
+  }
+  if (openBraceLine < 0) {
+    base.description = `Could not find entity block for "${entityName}".`;
+    return base;
+  }
+  const insertAt = openBraceLine + 1;
+  const indent = lines[insertAt]?.match(/^(\s*)/)?.[1] ?? "    ";
+  const newLine = `${indent}string id PK`;
+  lines.splice(insertAt, 0, newLine);
+  base.applied = true;
+  base.description = `Prepended  string id PK  to entity "${entityName}" at line ${insertAt + 1}.`;
+  base.changes.push({ lineNo: insertAt + 1, before: "", after: newLine, action: "insert" });
+  return base;
+}
+function fixMissingInitialTransition(lines, issue, base) {
+  const wfMatch = issue.message.match(/workflow "([^"]+)"/);
+  const wfName = wfMatch?.[1];
+  let stateDiagramLine = -1;
+  let searchFrom = 0;
+  if (wfName) {
+    for (let i = 0;i < lines.length; i++) {
+      if (lines[i].includes(`%%workflow ${wfName}`)) {
+        searchFrom = i;
+        break;
+      }
+    }
+  }
+  for (let i = searchFrom;i < lines.length; i++) {
+    if (/^\s*stateDiagram(-v2)?\s*$/.test(lines[i])) {
+      stateDiagramLine = i;
+      break;
+    }
+  }
+  if (stateDiagramLine < 0) {
+    base.description = `Could not find stateDiagram section for workflow "${wfName ?? "unknown"}".`;
+    return base;
+  }
+  let firstState;
+  for (let i = stateDiagramLine + 1;i < lines.length; i++) {
+    const t = lines[i].trim();
+    if (!t || t.startsWith("%%"))
+      continue;
+    if (/^\[\*\]/.test(t)) {
+      base.description = "Initial transition [*] --> already present.";
+      return base;
+    }
+    const m = t.match(/^(\w+)\s*-->/);
+    if (m) {
+      firstState = m[1];
+      break;
+    }
+    const m2 = t.match(/^(\w+)\s*$/);
+    if (m2) {
+      firstState = m2[1];
+      break;
+    }
+  }
+  if (!firstState) {
+    base.description = "Could not determine first state.";
+    return base;
+  }
+  const insertAt = stateDiagramLine + 1;
+  const indent = lines[insertAt]?.match(/^(\s*)/)?.[1] ?? "    ";
+  const newLine = `${indent}[*] --> ${firstState}`;
+  lines.splice(insertAt, 0, newLine);
+  base.applied = true;
+  base.description = `Inserted  [*] --> ${firstState}  at line ${insertAt + 1}.`;
+  base.changes.push({ lineNo: insertAt + 1, before: "", after: newLine, action: "insert" });
+  return base;
+}
+function fixMissingTerminalTransition(lines, issue, base) {
+  const wfMatch = issue.message.match(/workflow "([^"]+)"/);
+  const wfName = wfMatch?.[1];
+  let stateDiagramLine = -1;
+  let searchFrom = 0;
+  if (wfName) {
+    for (let i = 0;i < lines.length; i++) {
+      if (lines[i].includes(`%%workflow ${wfName}`)) {
+        searchFrom = i;
+        break;
+      }
+    }
+  }
+  for (let i = searchFrom;i < lines.length; i++) {
+    if (/^\s*stateDiagram(-v2)?\s*$/.test(lines[i])) {
+      stateDiagramLine = i;
+      break;
+    }
+  }
+  if (stateDiagramLine < 0) {
+    base.description = `Could not find stateDiagram section.`;
+    return base;
+  }
+  let diagramEnd = stateDiagramLine + 1;
+  let lastState;
+  const seenTargets = new Set;
+  const seenSources = new Set;
+  for (let i = stateDiagramLine + 1;i < lines.length; i++) {
+    const t = lines[i].trim();
+    if (!t || t.startsWith("%%")) {
+      if (!t) {
+        diagramEnd = i;
+        break;
+      }
+      continue;
+    }
+    if (/^(erDiagram|flowchart|graph|stateDiagram)/.test(t)) {
+      diagramEnd = i;
+      break;
+    }
+    const m = t.match(/^(\[\*\]|\w+)\s*-->\s*(\[\*\]|\w+)/);
+    if (m) {
+      if (m[1] !== "[*]")
+        seenSources.add(m[1]);
+      if (m[2] !== "[*]")
+        seenTargets.add(m[2]);
+      if (m[2] === "[*]") {
+        base.description = "Terminal transition already present.";
+        return base;
+      }
+      lastState = m[1];
+      diagramEnd = i + 1;
+    }
+  }
+  const candidates = [...seenSources].filter((s) => !seenTargets.has(s));
+  const terminal = candidates[0] ?? lastState;
+  if (!terminal) {
+    base.description = "Could not determine terminal state.";
+    return base;
+  }
+  const indent = lines[stateDiagramLine + 1]?.match(/^(\s*)/)?.[1] ?? "    ";
+  const newLine = `${indent}${terminal} --> [*]`;
+  lines.splice(diagramEnd, 0, newLine);
+  base.applied = true;
+  base.description = `Inserted  ${terminal} --> [*]  at line ${diagramEnd + 1}.`;
+  base.changes.push({ lineNo: diagramEnd + 1, before: "", after: newLine, action: "insert" });
+  return base;
+}
+var useColor2;
+var init_fixer = __esm(() => {
+  init_quoted_check();
+  init_node_fs();
+  init_node_path();
+  init_checker();
+  init_move_facts();
+  init_field_properties();
+  init_sections();
+  useColor2 = typeof process !== "undefined" && !process.env?.NO_COLOR && Boolean(process.stdout?.isTTY) && !hasFlag2("--no-color");
+  if (false) {}
+});
+
 // packages/generator/src/browser/index.ts
 init_language();
 // common/language/appwithai-language.json
@@ -645,7 +7380,7 @@ var appwithai_language_default = {
         EML177: "help: on every %%section that says what the section is for — it is the sentence under the heading",
         EML179: "an icon: lucide has — a name it does not have draws a placeholder"
       },
-      required: "A delivered model carries none of these eleven. They are warnings by severity and gaps by consequence: audit-model.mjs fails a model carrying any of them, and formatReport's verdict names them apart from the advisory warnings (DICTIONARY_COMPLETENESS in language/browser/checker.entry.ts).",
+      required: "A delivered model carries none of these eleven. They are warnings by severity and gaps by consequence: audit-model.mjs fails a model carrying any of them, and formatReport's verdict names them apart from the other warnings, which a delivered model does not have either (DICTIONARY_COMPLETENESS in language/browser/checker.entry.ts).",
       planFirst: "Decide every value before writing the document — per entity its help, category and parent; per column its type, modifiers, FK target, enum binding and help; per cross-entity step the row it aims at (targetSource or targetField, else EML265). A value improvised while typing the ERD is the one that comes out as a restatement.",
       reviewUntilClean: "A clean checker run starts the review rather than ending it: re-read the file against the plan, confirm none of the eleven codes and a clean audit, read every help line as the person on the generated screen would, and after any fix re-run the checker and the audit from zero. The review ends when a full pass finds nothing to change, not when a cycle count runs out."
     },
@@ -1955,6 +8690,25 @@ var appwithai_language_default = {
       workflowFlow: "packages/web/src/lib/eml/workflow-flow.ts"
     }
   },
+  enhancement: {
+    description: "Changing a model somebody already has. The file they gave is the base, and the result is compared with it by the checker and the fixer (language/preservation.ts), not by eye.",
+    rules: [
+      "The uploaded file MUST be the base: its exact bytes are kept untouched, and every change is made in a copy of them.",
+      "An enhancement MUST only add. Nothing the base has may be deleted, renamed, changed or newly restricted unless the user asked for that change.",
+      "One exception: a line the checker faults in the base may change where the change clears that fault, and it is listed with its text before and after (EML704).",
+      "The result MUST be compared with the base in every check cycle. Every EML701, EML702 and EML703 is put back or answered with the user's own words.",
+      "Every rule of the language is mandatory for the whole file, whether the model is new or changed: a delivered model has zero errors and zero warnings, and an answer to every note.",
+      "Checking and fixing MUST go on until the model is clean, and for at least 20 cycles before giving up on one that is not."
+    ],
+    minimumCyclesBeforeGivingUp: 20,
+    comparison: "Both documents are read as facts: a column with its type and modifiers, one value of an enum, one role on one operation, one clause of one rule, step, report or dashboard, one arrow or transition. Order, indentation, plain comments and %%meta version are not facts, and lists are compared by member, so a new member is an addition. A %% keyword the comparison does not know is compared as a whole line.",
+    severity: "The differences are warnings kept apart from the document's own counts, and they do not change the exit code unless --strict is given: a removal the user asked for is not a fault of the model.",
+    tools: {
+      checker: "check(source, { baseline }) returns preservation; language/checker.ts --baseline <file>",
+      fixer: 'checkAndFix(source, { baseline, restore }) compares after its own repairs and, only when asked, puts back what the base has and the model lost; language/fixer.ts --baseline <file> --restore ["<item>"]',
+      runners: "check-model.mjs and audit-model.mjs take --baseline <original.mmd>; check-model.mjs also takes --restore"
+    }
+  },
   conformance: {
     levels: {
       core: "erDiagram entities, attributes with PK/FK/UK/OPTIONAL/NULL/UNIQUE, and all 8 relationship cardinalities. Plus the directives the same parse pass reads: %%index (real DDL indexes), %%enum and %%field enum: (bound enums), and %%category (dashboard grouping). Fully compiled.",
@@ -1997,7 +8751,8 @@ var appwithai_language_default = {
       "EML300-EML399": "Business-rule flowcharts.",
       "EML400-EML449": "Workflow sections: hook, state and saga.",
       "EML500-EML599": "Cross-section consistency.",
-      "EML600-EML699": "The rest of the Application Dictionary and the application's own settings: field properties (EML600-EML607), %%tab (EML620-EML639), enum labels and %%role (EML640-EML659), %%config (EML660-EML679), and the compiled %%trigger (EML680-EML699)."
+      "EML600-EML699": "The rest of the Application Dictionary and the application's own settings: field properties (EML600-EML607), %%tab (EML620-EML639), enum labels and %%role (EML640-EML659), %%config (EML660-EML679), and the compiled %%trigger (EML680-EML699).",
+      "EML700-EML799": "What an enhancement kept of the model it was made from. Reported only when a base is given, and never counted with the document's own diagnostics."
     },
     codes: {
       EML002: "warning - %%meta kind: other than erd, rules or workflow.",
@@ -2096,7 +8851,12 @@ var appwithai_language_default = {
       EML503: "info - an entity with no relationships.",
       EML504: "warning - two rules with one name.",
       EML505: "warning - two workflows with one name.",
-      EML506: "info - a rule bound to no entity."
+      EML506: "info - a rule bound to no entity.",
+      EML700: "warning - the base is empty or has nothing in common with this model.",
+      EML701: "warning - something the base has is missing.",
+      EML702: "warning - something the base has says something else now.",
+      EML703: "warning - an addition restricts something that already worked.",
+      EML704: "info - a change that repairs a fault the checker reported on the base."
     },
     autoFixable: {
       EML001: "Missing %%meta name - inserts one derived from the first entity.",
@@ -2232,99 +8992,6 @@ function getCardinalityKind(operator) {
   const map = def?.cardinalities?.map?.length ? def.cardinalities.map : FALLBACK_CARDINALITY_MAP;
   return map.find((c) => c.operator === operator)?.kind ?? null;
 }
-
-// common/language/composer.ts
-var RULE_LEAD = "%%rule ";
-var WORKFLOW_LEAD = "%%workflow ";
-function tidy(block) {
-  return block.split(`
-`).map((line) => line.replace(/\s+$/, "")).join(`
-`).replace(/\n{3,}/g, `
-
-`).trim();
-}
-function extractRuleSections(source) {
-  return extractSections(source, RULE_LEAD).map(({ directive, body, title }) => {
-    const match = directive.match(/^(\S+)\s+on\s+(\S+)\s+event:\s*(\S+)(?:\s+priority:\s*(-?\d+))?/);
-    return {
-      name: match?.[1] ?? "rule",
-      entity: match?.[2] ?? "",
-      event: match?.[3] ?? "beforeCreate",
-      priority: match?.[4] ? Number(match[4]) : undefined,
-      title,
-      flowchart: body
-    };
-  });
-}
-function extractWorkflowSections(source) {
-  return extractSections(source, WORKFLOW_LEAD).map(({ directive, body, title }) => {
-    const match = directive.match(/^(\S+)\s+entity:\s*(\S+)\s+kind:\s*(\S+)/);
-    const kind = match?.[3];
-    const trigger = directive.match(/\btrigger:\s*(\S+)/)?.[1];
-    const operation = directive.match(/\boperation:\s*(\S+)/)?.[1]?.toUpperCase();
-    const status = directive.match(/\bstatus:\s*(\S+)/)?.[1];
-    const resolvedKind = kind === "state" || kind === "saga" ? kind : "hook";
-    return {
-      name: match?.[1] ?? "workflow",
-      entity: match?.[2] ?? "",
-      kind: resolvedKind,
-      trigger: trigger === "rule" ? "rule" : trigger === "automatic" ? "automatic" : undefined,
-      operation: operation === "CREATE" || operation === "UPDATE" || operation === "DELETE" || operation === "ALL" ? operation : undefined,
-      status: status && resolvedKind !== "state" ? stateToken(status) : undefined,
-      title,
-      diagram: body
-    };
-  });
-}
-function stateToken(name) {
-  return name.trim().toLowerCase().replace(/[\s-]+/g, "_");
-}
-function extractSections(source, lead) {
-  const lines = source.split(`
-`);
-  const found = [];
-  let current = null;
-  let pendingTitle;
-  const close = () => {
-    if (!current)
-      return;
-    const body = tidy(current.body.join(`
-`));
-    if (body)
-      found.push({ directive: current.directive, title: current.title, body });
-    current = null;
-  };
-  for (const line of lines) {
-    const trimmed = line.trim();
-    if (/^%%\s*=+\s*$/.test(trimmed)) {
-      close();
-      continue;
-    }
-    const metaName = trimmed.match(/^%%meta\s+name:\s*(.+)$/);
-    if (metaName) {
-      close();
-      pendingTitle = metaName[1].trim();
-      continue;
-    }
-    if (trimmed.startsWith("%%meta "))
-      continue;
-    if (trimmed.startsWith(lead)) {
-      close();
-      current = { directive: trimmed.slice(lead.length).trim(), title: pendingTitle, body: [] };
-      pendingTitle = undefined;
-      continue;
-    }
-    if (trimmed.startsWith(RULE_LEAD) || trimmed.startsWith(WORKFLOW_LEAD)) {
-      close();
-      pendingTitle = undefined;
-      continue;
-    }
-    if (current)
-      current.body.push(line);
-  }
-  close();
-  return found;
-}
 // packages/generator/src/hooks/index.ts
 var HOOK_TYPES = [
   "beforeCreate",
@@ -2412,108 +9079,8 @@ function compileHooks(source, knownEntities = [], onWarn = () => {}) {
   return kept;
 }
 
-// common/language/cron.ts
-var MONTH_NAMES = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
-var DAY_NAMES = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
-var FIELDS = [
-  { name: "minute", min: 0, max: 59 },
-  { name: "hour", min: 0, max: 23 },
-  { name: "day of month", min: 1, max: 31 },
-  { name: "month", min: 1, max: 12, names: MONTH_NAMES, nameBase: 1 },
-  { name: "day of week", min: 0, max: 7, names: DAY_NAMES, nameBase: 0 }
-];
-function readNumber(text, spec) {
-  const lower = text.toLowerCase();
-  if (spec.names) {
-    const index = spec.names.indexOf(lower);
-    if (index >= 0)
-      return index + (spec.nameBase ?? 0);
-  }
-  if (!/^\d+$/.test(text))
-    return `"${text}" is not a number in the ${spec.name} field`;
-  const value = Number(text);
-  if (value < spec.min || value > spec.max) {
-    return `${value} is outside the ${spec.name} field (${spec.min}-${spec.max})`;
-  }
-  return value;
-}
-function readField(text, spec) {
-  const values = new Set;
-  for (const part of text.split(",")) {
-    if (!part)
-      return `an empty item in the ${spec.name} field`;
-    const [range, stepText, extra] = part.split("/");
-    if (extra !== undefined)
-      return `"${part}" has two steps in the ${spec.name} field`;
-    let step = 1;
-    if (stepText !== undefined) {
-      if (!/^\d+$/.test(stepText) || Number(stepText) < 1) {
-        return `"${stepText}" is not a step in the ${spec.name} field`;
-      }
-      step = Number(stepText);
-    }
-    let from;
-    let to;
-    if (range === "*") {
-      from = spec.min;
-      to = spec.max;
-    } else {
-      const bounds = (range ?? "").split("-");
-      if (bounds.length > 2)
-        return `"${range}" is not a range in the ${spec.name} field`;
-      const start = readNumber(bounds[0] ?? "", spec);
-      if (typeof start === "string")
-        return start;
-      from = start;
-      if (bounds.length === 2) {
-        const end = readNumber(bounds[1] ?? "", spec);
-        if (typeof end === "string")
-          return end;
-        if (end < start)
-          return `"${range}" runs backwards in the ${spec.name} field`;
-        to = end;
-      } else {
-        to = stepText !== undefined ? spec.max : start;
-      }
-    }
-    for (let value = from;value <= to; value += step)
-      values.add(value);
-  }
-  return values;
-}
-function parseCron(expression) {
-  const parts = (expression ?? "").trim().split(/\s+/).filter(Boolean);
-  if (parts.length !== 5) {
-    return {
-      ok: false,
-      error: `a schedule has five fields (minute hour day-of-month month day-of-week), not ${parts.length}`
-    };
-  }
-  const sets = [];
-  for (let i = 0;i < 5; i++) {
-    const read = readField(parts[i], FIELDS[i]);
-    if (typeof read === "string")
-      return { ok: false, error: read };
-    sets.push(read);
-  }
-  const daysOfWeek = new Set;
-  for (const day of sets[4])
-    daysOfWeek.add(day === 7 ? 0 : day);
-  return {
-    ok: true,
-    schedule: {
-      minutes: sets[0],
-      hours: sets[1],
-      daysOfMonth: sets[2],
-      months: sets[3],
-      daysOfWeek,
-      domRestricted: parts[2] !== "*",
-      dowRestricted: parts[4] !== "*"
-    }
-  };
-}
-
 // packages/generator/src/triggers/index.ts
+init_cron();
 var DIRECTIVE_LINE2 = /^\s*%%+trigger\b/;
 var DIRECTIVE2 = /^\s*%%+trigger\s+(.+?)\s*->\s*([A-Za-z_]\w*)\s+on\s+([A-Za-z_]\w*)\s*$/;
 var WEBHOOK_NAME = /^[a-z][a-z0-9-]*$/;
@@ -6727,1005 +13294,10 @@ var SysReferenceSchema = objectType({
   created_at: dateType(),
   updated_at: dateType()
 });
-// common/language/field-logic.ts
-var OPERATOR_ALIASES = {
-  "=": "=",
-  "==": "=",
-  "!": "!",
-  "!=": "!",
-  "^": "!",
-  "<>": "!",
-  ">": ">",
-  "<": "<",
-  ">=": ">=",
-  "<=": "<="
-};
-var OPERATOR_TOKENS = ["!=", "<>", ">=", "<=", "==", "=", "!", "^", ">", "<"];
-var VARIABLE_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
-function splitConditions(source) {
-  const parts = [];
-  const joins = [];
-  let current = "";
-  let quote = null;
-  let inVariable = false;
-  for (const ch of source) {
-    if (quote) {
-      current += ch;
-      if (ch === quote)
-        quote = null;
-      continue;
-    }
-    if (ch === "'" || ch === '"') {
-      quote = ch;
-      current += ch;
-      continue;
-    }
-    if (ch === "@")
-      inVariable = !inVariable;
-    if (!inVariable && (ch === "&" || ch === "|")) {
-      parts.push(current);
-      joins.push(ch);
-      current = "";
-      continue;
-    }
-    if (!inVariable && (ch === "(" || ch === ")")) {
-      return "Parentheses are not supported: conditions are evaluated left to right.";
-    }
-    current += ch;
-  }
-  if (quote)
-    return "A quoted value is not closed.";
-  if (inVariable)
-    return "A variable is not closed: write it as @column@.";
-  parts.push(current);
-  return { parts, joins };
-}
-function parseOperand(raw) {
-  const text = raw.trim();
-  if (text === "")
-    return { kind: "literal", value: "" };
-  if (text.startsWith("@")) {
-    if (!text.endsWith("@") || text.length < 3)
-      return `"${text}" is not a variable: write @column@.`;
-    const name = text.slice(1, -1).trim();
-    if (!VARIABLE_NAME.test(name))
-      return `"${text}" is not a column name.`;
-    return { kind: "variable", name };
-  }
-  const first = text[0];
-  if (first === "'" || first === '"') {
-    if (text.length < 2 || text[text.length - 1] !== first)
-      return `${text} is not closed.`;
-    return { kind: "literal", value: text.slice(1, -1) };
-  }
-  if (text.includes("@"))
-    return `"${text}" mixes a variable into a value.`;
-  return { kind: "literal", value: text };
-}
-function splitComparison(text) {
-  let quote = null;
-  let inVariable = false;
-  for (let i = 0;i < text.length; i++) {
-    const ch = text[i];
-    if (quote) {
-      if (ch === quote)
-        quote = null;
-      continue;
-    }
-    if (ch === "'" || ch === '"') {
-      quote = ch;
-      continue;
-    }
-    if (ch === "@") {
-      inVariable = !inVariable;
-      continue;
-    }
-    if (inVariable)
-      continue;
-    for (const token of OPERATOR_TOKENS) {
-      if (text.startsWith(token, i)) {
-        return [text.slice(0, i), token, text.slice(i + token.length)];
-      }
-    }
-  }
-  return null;
-}
-function parseLogic(source) {
-  const text = (source ?? "").trim();
-  if (!text)
-    return { ok: false, error: "The expression is empty." };
-  const split = splitConditions(text);
-  if (typeof split === "string")
-    return { ok: false, error: split };
-  const conditions = [];
-  const variables = [];
-  for (const part of split.parts) {
-    const trimmed = part.trim();
-    if (!trimmed)
-      return { ok: false, error: "A condition is missing beside & or |." };
-    const comparison = splitComparison(trimmed);
-    if (!comparison) {
-      return {
-        ok: false,
-        error: `"${trimmed}" has no comparison: write @column@=value, @column@!value, > or <.`
-      };
-    }
-    const [leftRaw, token, rightRaw] = comparison;
-    const left = parseOperand(leftRaw);
-    if (typeof left === "string")
-      return { ok: false, error: left };
-    const right = parseOperand(rightRaw);
-    if (typeof right === "string")
-      return { ok: false, error: right };
-    if (left.kind !== "variable" && right.kind !== "variable") {
-      return { ok: false, error: `"${trimmed}" compares two constants: one side must be @column@.` };
-    }
-    for (const operand of [left, right]) {
-      if (operand.kind === "variable" && !variables.includes(operand.name)) {
-        variables.push(operand.name);
-      }
-    }
-    conditions.push({ left, operator: OPERATOR_ALIASES[token], right });
-  }
-  return { ok: true, logic: { conditions, joins: split.joins, variables } };
-}
-
-// common/language/field-compute.ts
-var ROLLUP_FUNCTIONS = ["sum", "avg", "min", "max", "count"];
-var FORMULA_FUNCTIONS = [
-  "round",
-  "abs",
-  "min",
-  "max",
-  "coalesce",
-  "concat",
-  "days",
-  "if"
-];
-var ROLLUP_PATTERN = /^([A-Za-z]+)\s*\(\s*([A-Za-z_]\w*)(?:\s*\.\s*([A-Za-z_]\w*))?(?:\s+via\s+([A-Za-z_]\w*))?\s*\)\s*(?:where\s+([\s\S]+))?$/i;
-function parseRollup(source) {
-  const text = (source ?? "").trim();
-  if (!text)
-    return { ok: false, error: "The rollup is empty." };
-  const match = ROLLUP_PATTERN.exec(text);
-  if (!match) {
-    return {
-      ok: false,
-      error: "A rollup is <fn>(<Child>.<column>) — sum, avg, min, max or count — optionally " + "followed by `via <link_column>` inside the brackets and `where <logic>` after them."
-    };
-  }
-  const fn = match[1].toLowerCase();
-  if (!ROLLUP_FUNCTIONS.includes(fn)) {
-    return { ok: false, error: `"${match[1]}" is not a rollup: use ${ROLLUP_FUNCTIONS.join(", ")}.` };
-  }
-  const column = match[3];
-  if (!column && fn !== "count") {
-    return { ok: false, error: `${fn}() needs a column: write ${fn}(${match[2]}.<column>).` };
-  }
-  const rollup = { fn, child: match[2] };
-  if (column)
-    rollup.column = column;
-  if (match[4])
-    rollup.via = match[4];
-  const where = match[5] ? match[5].trim() : "";
-  if (where) {
-    const parsed = parseLogic(where);
-    if (!parsed.ok)
-      return { ok: false, error: `The where condition: ${parsed.error}` };
-    rollup.where = where;
-  }
-  return { ok: true, rollup };
-}
-var ARITY = {
-  round: [1, 2],
-  abs: [1, 1],
-  min: [1, Infinity],
-  max: [1, Infinity],
-  coalesce: [1, Infinity],
-  concat: [1, Infinity],
-  days: [2, 2]
-};
-
-class FormulaReader {
-  pos = 0;
-  variables = [];
-  text;
-  constructor(text) {
-    this.text = text;
-  }
-  fail(message) {
-    throw new Error(message);
-  }
-  skip() {
-    while (this.pos < this.text.length && /\s/.test(this.text[this.pos]))
-      this.pos++;
-  }
-  peek() {
-    this.skip();
-    return this.text[this.pos] ?? "";
-  }
-  expect(ch) {
-    if (this.peek() !== ch) {
-      this.fail(this.pos >= this.text.length ? `Expected "${ch}" at the end.` : `Expected "${ch}" at "${this.text.slice(this.pos, this.pos + 12)}".`);
-    }
-    this.pos++;
-  }
-  note(name) {
-    if (!this.variables.includes(name))
-      this.variables.push(name);
-  }
-  expression() {
-    let left = this.term();
-    for (;; ) {
-      const ch = this.peek();
-      if (ch !== "+" && ch !== "-")
-        return left;
-      this.pos++;
-      left = { kind: "binary", op: ch, left, right: this.term() };
-    }
-  }
-  term() {
-    let left = this.unary();
-    for (;; ) {
-      const ch = this.peek();
-      if (ch !== "*" && ch !== "/")
-        return left;
-      this.pos++;
-      left = { kind: "binary", op: ch, left, right: this.unary() };
-    }
-  }
-  unary() {
-    if (this.peek() === "-") {
-      this.pos++;
-      return { kind: "negate", operand: this.unary() };
-    }
-    if (this.peek() === "+") {
-      this.pos++;
-      return this.unary();
-    }
-    return this.primary();
-  }
-  primary() {
-    const ch = this.peek();
-    if (ch === "")
-      this.fail("The formula ends where a value was expected.");
-    if (ch === "(") {
-      this.pos++;
-      const inner = this.expression();
-      this.expect(")");
-      return inner;
-    }
-    if (ch === "@") {
-      const end = this.text.indexOf("@", this.pos + 1);
-      if (end < 0)
-        this.fail("A variable is not closed: write it as @column@.");
-      const name = this.text.slice(this.pos + 1, end).trim();
-      if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(name))
-        this.fail(`"@${name}@" is not a column name.`);
-      this.pos = end + 1;
-      this.note(name);
-      return { kind: "variable", name };
-    }
-    if (ch === "'" || ch === '"') {
-      const end = this.text.indexOf(ch, this.pos + 1);
-      if (end < 0)
-        this.fail("A quoted text is not closed.");
-      const value = this.text.slice(this.pos + 1, end);
-      this.pos = end + 1;
-      return { kind: "text", value };
-    }
-    const number = /^(\d+(?:\.\d+)?|\.\d+)/.exec(this.text.slice(this.pos));
-    if (number) {
-      this.pos += number[1].length;
-      return { kind: "number", value: Number(number[1]) };
-    }
-    const word = /^[A-Za-z_]\w*/.exec(this.text.slice(this.pos));
-    if (word) {
-      const fn = word[0].toLowerCase();
-      this.pos += word[0].length;
-      if (this.peek() !== "(") {
-        this.fail(`"${word[0]}" is not a value: write a column as @${word[0]}@, a text as '${word[0]}'.`);
-      }
-      this.pos++;
-      if (fn === "if")
-        return this.conditional();
-      const arity = ARITY[fn];
-      if (!arity)
-        this.fail(`"${word[0]}" is not a function: use ${FORMULA_FUNCTIONS.join(", ")}.`);
-      const args = [];
-      if (this.peek() !== ")") {
-        args.push(this.expression());
-        while (this.peek() === ",") {
-          this.pos++;
-          args.push(this.expression());
-        }
-      }
-      this.expect(")");
-      if (args.length < arity[0] || args.length > arity[1]) {
-        const wanted = arity[0] === arity[1] ? `${arity[0]}` : arity[1] === Infinity ? `at least ${arity[0]}` : `${arity[0]} or ${arity[1]}`;
-        this.fail(`${fn}() takes ${wanted} value${wanted === "1" ? "" : "s"}, not ${args.length}.`);
-      }
-      return { kind: "call", fn, args };
-    }
-    return this.fail(`Unexpected "${ch}" at "${this.text.slice(this.pos, this.pos + 12)}".`);
-  }
-  conditional() {
-    this.skip();
-    const start = this.pos;
-    let quote = null;
-    let inVariable = false;
-    let end = -1;
-    for (let i = start;i < this.text.length; i++) {
-      const c = this.text[i];
-      if (quote) {
-        if (c === quote)
-          quote = null;
-        continue;
-      }
-      if (c === "'" || c === '"')
-        quote = c;
-      else if (c === "@")
-        inVariable = !inVariable;
-      else if (!inVariable && c === ",") {
-        end = i;
-        break;
-      }
-    }
-    if (end < 0)
-      this.fail("if() takes a condition, a value and another value.");
-    const condition = this.text.slice(start, end).trim();
-    const parsed = parseLogic(condition);
-    if (!parsed.ok)
-      this.fail(`The if() condition: ${parsed.error}`);
-    for (const name of parsed.logic.variables)
-      this.note(name);
-    this.pos = end + 1;
-    const then = this.expression();
-    this.expect(",");
-    const otherwise = this.expression();
-    this.expect(")");
-    return { kind: "if", condition, then, otherwise };
-  }
-}
-function parseFormula(source) {
-  const text = (source ?? "").trim();
-  if (!text)
-    return { ok: false, error: "The formula is empty." };
-  const reader = new FormulaReader(text);
-  try {
-    const root = reader.expression();
-    if (reader.peek() !== "") {
-      return { ok: false, error: `Unexpected "${text.slice(reader.pos, reader.pos + 12)}" after the formula.` };
-    }
-    return { ok: true, formula: { root, variables: reader.variables } };
-  } catch (error) {
-    return { ok: false, error: error instanceof Error ? error.message : String(error) };
-  }
-}
-function formulaVariables(source) {
-  const parsed = parseFormula(source);
-  return parsed.ok ? parsed.formula.variables : [];
-}
-function formulaResultKind(node) {
-  switch (node.kind) {
-    case "number":
-    case "negate":
-    case "binary":
-      return "number";
-    case "text":
-      return "text";
-    case "variable":
-      return "unknown";
-    case "call":
-      if (node.fn === "concat")
-        return "text";
-      if (node.fn === "coalesce" || node.fn === "min" || node.fn === "max") {
-        const kinds = node.args.map(formulaResultKind);
-        return kinds.every((k) => k === kinds[0]) ? kinds[0] : "unknown";
-      }
-      return "number";
-    case "if": {
-      const a = formulaResultKind(node.then);
-      const b = formulaResultKind(node.otherwise);
-      return a === b ? a : "unknown";
-    }
-  }
-}
-function isComputed(field) {
-  return !!field && (field.computed_kind === "rollup" || field.computed_kind === "calculated");
-}
-function snakeCase2(name) {
-  return name.replace(/([a-z0-9])([A-Z])/g, "$1_$2").replace(/([A-Z]+)([A-Z][a-z])/g, "$1_$2").toLowerCase();
-}
-function rollupProblems(source, parent, child, childName) {
-  const parsed = parseRollup(source);
-  if (!parsed.ok) {
-    return [
-      {
-        code: "EML180",
-        message: `does not parse — ${parsed.error}`,
-        hint: "Write sum(Child.column), avg(…), min(…), max(…) or count(Child); add `via link_column` inside the brackets when the child has two keys to this entity, and `where @column@=value` after them."
-      }
-    ];
-  }
-  const rollup = parsed.rollup;
-  const name = childName ?? rollup.child;
-  const snake = snakeCase2(parent).replace(/^bus_/, "");
-  const links = child ? child.columns.filter((c) => c.reference && (c.name === `${snake}_id` || c.name.startsWith(`${snake}_`))) : [];
-  if (!child || !links.length && !rollup.via && !child.lineItem) {
-    return [
-      {
-        code: "EML181",
-        message: child ? `rolls up ${name}, which has no foreign key to ${parent}.` : `rolls up "${name}", which is not declared.`,
-        hint: `A rollup reads the child rows of the open ${parent}: name an entity with a \`${snake}_id FK\` column.`
-      }
-    ];
-  }
-  const problems = [];
-  if (rollup.via) {
-    const via = child.columns.find((c) => c.name === rollup.via);
-    if (!via || !via.reference) {
-      problems.push({
-        code: "EML183",
-        message: `links on ${name}.${rollup.via}, which is not a foreign key of ${name}.`,
-        hint: `Name one of ${name}'s FK columns to ${parent}${links.length ? `: ${links.map((l) => l.name).join(", ")}` : ""}.`
-      });
-    }
-  } else if (links.length > 1 && !child.lineItem) {
-    problems.push({
-      code: "EML183",
-      message: `cannot tell which of ${name}'s keys links it to ${parent}: ${links.map((l) => l.name).join(", ")}.`,
-      hint: `Name it inside the brackets: ${rollup.fn}(${name}${rollup.column ? `.${rollup.column}` : ""} via ${links[0]?.name}).`
-    });
-  }
-  const names = new Set(child.columns.map((c) => c.name));
-  if (rollup.column) {
-    const column = child.columns.find((c) => c.name === rollup.column);
-    if (!column) {
-      problems.push({
-        code: "EML182",
-        message: `aggregates ${name}.${rollup.column}, which ${name} does not declare.`,
-        hint: `Columns of ${name}: ${[...names].join(", ")}.`
-      });
-    } else if ((rollup.fn === "sum" || rollup.fn === "avg") && column.kind !== "number") {
-      problems.push({
-        code: "EML182",
-        message: `takes ${rollup.fn}() of ${name}.${rollup.column}, which is ${column.rawType ? `${column.rawType}, ` : ""}not a number.`,
-        hint: "sum and avg add numbers. count() counts any column; min and max also order dates."
-      });
-    } else if ((rollup.fn === "min" || rollup.fn === "max") && column.kind === "other") {
-      problems.push({
-        code: "EML182",
-        message: `takes ${rollup.fn}() of ${name}.${rollup.column}${column.rawType ? `, which is ${column.rawType}` : ""}: min and max order numbers and dates.`
-      });
-    } else if (column.computed === "rollup") {
-      problems.push({
-        code: "EML185",
-        message: `rolls up ${name}.${rollup.column}, which is itself a rollup.`,
-        hint: "A rollup reads the child rows the screen already lists; their own rollups are not loaded with them. A calculated child column is fine."
-      });
-    }
-  }
-  if (rollup.where) {
-    const logic = parseLogic(rollup.where);
-    const unknown = logic.ok ? logic.logic.variables.filter((v) => !names.has(v)) : [];
-    if (!logic.ok || unknown.length) {
-      problems.push({
-        code: "EML184",
-        message: `where: ${logic.ok ? `reads @${unknown[0]}@, which ${name} does not declare` : `does not parse — ${logic.error}`}.`,
-        hint: `The condition is field logic read against each ${name} row: @column@=value, joined by & and |.`
-      });
-    }
-  }
-  return problems;
-}
-function computeOrder(fields) {
-  const computed = fields.filter(isComputed);
-  const byName = new Map(computed.map((f) => [f.column_name, f]));
-  const order = computed.filter((f) => f.computed_kind === "rollup").map((f) => f.column_name);
-  const state = new Map;
-  for (const name of order)
-    state.set(name, "done");
-  let cycle = null;
-  const visit = (name, path) => {
-    if (cycle)
-      return;
-    const seen = state.get(name);
-    if (seen === "done")
-      return;
-    if (seen === "visiting") {
-      cycle = path.slice(path.indexOf(name)).concat(name);
-      return;
-    }
-    state.set(name, "visiting");
-    const field = byName.get(name);
-    for (const dep of formulaVariables(field ? field.computed_expression : null)) {
-      if (byName.has(dep))
-        visit(dep, path.concat(name));
-    }
-    state.set(name, "done");
-    order.push(name);
-  };
-  for (const field of computed) {
-    if (field.computed_kind === "calculated")
-      visit(field.column_name, []);
-  }
-  return { order, cycle };
-}
-
-// common/language/field-properties.ts
-var FIELD_PROPERTIES = [
-  {
-    key: "default",
-    layer: "column",
-    target: "sys_column.default_value",
-    kind: "text",
-    effect: "Filled in by the form on create and by the API when a create leaves the column out: a literal, Y/N, or @#Date@ for today."
-  },
-  {
-    key: "min",
-    layer: "column",
-    target: "sys_column.value_min",
-    kind: "number",
-    effect: "The smallest value the API accepts (400 below it); the form's input carries it as min."
-  },
-  {
-    key: "max",
-    layer: "column",
-    target: "sys_column.value_max",
-    kind: "number",
-    effect: "The largest value the API accepts (400 above it); the form's input carries it as max."
-  },
-  {
-    key: "length",
-    layer: "column",
-    target: "sys_column.field_length",
-    kind: "positiveInteger",
-    effect: "The longest text the API accepts (400 beyond it); the input stops typing there."
-  },
-  {
-    key: "updatable",
-    layer: "column",
-    target: "sys_column.is_updateable",
-    kind: "boolean",
-    effect: "false: the value is written on create and refused on every later change (the input is read-only once saved)."
-  },
-  {
-    key: "obscure",
-    layer: "field",
-    target: "sys_field.obscure_type",
-    kind: "obscure",
-    effect: "Masks the value in view mode and in the list, never while typing: 904, 944, A04 or A44, as iDempiere masks."
-  },
-  {
-    key: "encrypted",
-    layer: "field",
-    target: "sys_field.is_encrypted",
-    kind: "boolean",
-    effect: "true: a password input, masked in view and in the list."
-  },
-  {
-    key: "lines",
-    layer: "field",
-    target: "sys_field.num_lines",
-    kind: "positiveInteger",
-    effect: "A text field drawn that many lines tall."
-  },
-  {
-    key: "width",
-    layer: "field",
-    target: "sys_field.display_length",
-    kind: "positiveInteger",
-    effect: "The input's width, and the list column's, in characters."
-  },
-  {
-    key: "grid",
-    layer: "field",
-    target: "sys_field.is_displayed_grid",
-    kind: "grid",
-    effect: "shown or hidden: whether the column is a column of the entity's list."
-  },
-  {
-    key: "sort",
-    layer: "field",
-    target: "sys_field.sort_no",
-    kind: "nonZeroInteger",
-    effect: "The list's default order: the smallest magnitude sorts first, a negative number sorts descending."
-  },
-  {
-    key: "heading",
-    layer: "field",
-    target: "sys_field.is_heading",
-    kind: "boolean",
-    effect: "true: the field is drawn as a heading with no input."
-  },
-  {
-    key: "labelless",
-    layer: "field",
-    target: "sys_field.is_field_only",
-    kind: "boolean",
-    effect: "true: the input is drawn with no visible label (it is still read out)."
-  },
-  {
-    key: "active",
-    layer: "field",
-    target: "sys_field.is_active",
-    kind: "boolean",
-    effect: "false: the field is on no form and in no list; the column keeps its data."
-  }
-];
-var BY_KEY = new Map(FIELD_PROPERTIES.map((spec) => [spec.key, spec]));
-var FIELD_PROPERTY_KEYS = new Set(BY_KEY.keys());
-function fieldPropertySpec(key) {
-  return BY_KEY.get(key);
-}
-var OBSCURE_TYPES = ["904", "944", "A04", "A44"];
-var OBSCURE_ALIASES = {
-  "digits-last4": "904",
-  "digits-last-4": "904",
-  "digits-first-last4": "944",
-  "digits-first-last-4": "944",
-  "last4": "A04",
-  "last-4": "A04",
-  "all-last4": "A04",
-  "all-last-4": "A04",
-  "first-last4": "A44",
-  "first-last-4": "A44",
-  "all-first-last4": "A44",
-  "all-first-last-4": "A44"
-};
-function normalizeObscure(raw) {
-  const text = raw.trim();
-  const upper = text.toUpperCase();
-  if (OBSCURE_TYPES.includes(upper))
-    return upper;
-  return OBSCURE_ALIASES[text.toLowerCase()];
-}
-var TRUE_WORDS = new Set(["true", "yes", "y"]);
-var FALSE_WORDS = new Set(["false", "no", "n"]);
-function readFieldProperty(key, raw) {
-  const spec = BY_KEY.get(key);
-  if (!spec)
-    return { ok: false, reason: `"${key}" is not a field property` };
-  const text = raw.trim();
-  if (text === "")
-    return { ok: false, reason: `${key}: needs a value` };
-  switch (spec.kind) {
-    case "boolean": {
-      const lower = text.toLowerCase();
-      if (TRUE_WORDS.has(lower))
-        return { ok: true, value: true };
-      if (FALSE_WORDS.has(lower))
-        return { ok: true, value: false };
-      return { ok: false, reason: `${key}: takes true or false, not "${text}"` };
-    }
-    case "positiveInteger": {
-      const n = Number(text);
-      if (Number.isInteger(n) && n > 0)
-        return { ok: true, value: n };
-      return { ok: false, reason: `${key}: takes a whole number above zero, not "${text}"` };
-    }
-    case "nonZeroInteger": {
-      const n = Number(text);
-      if (Number.isInteger(n) && n !== 0)
-        return { ok: true, value: n };
-      return {
-        ok: false,
-        reason: `${key}: takes a whole number other than zero (negative sorts descending), not "${text}"`
-      };
-    }
-    case "number": {
-      const n = Number(text);
-      if (Number.isFinite(n))
-        return { ok: true, value: n };
-      return { ok: false, reason: `${key}: takes a number, not "${text}"` };
-    }
-    case "obscure": {
-      const code = OBSCURE_TYPES.includes(text) ? text : undefined;
-      if (code)
-        return { ok: true, value: code };
-      return {
-        ok: false,
-        reason: `${key}: takes one of ${OBSCURE_TYPES.join(", ")}, not "${text}"`
-      };
-    }
-    case "grid": {
-      const lower = text.toLowerCase();
-      if (lower === "shown" || lower === "hidden")
-        return { ok: true, value: lower === "shown" };
-      return { ok: false, reason: `${key}: takes shown or hidden, not "${text}"` };
-    }
-    default:
-      return { ok: true, value: text };
-  }
-}
-var FIELD_LINE = /^\s*%%field\s+([A-Za-z_]\w*)\.([A-Za-z_]\w*)\s+([A-Za-z_]\w*)\s*:\s*(.*)$/;
-function parseFieldPropertyLine(line) {
-  const match = line.match(FIELD_LINE);
-  if (!match?.[1] || !match[2] || !match[3] || !BY_KEY.has(match[3]))
-    return null;
-  return { entity: match[1], column: match[2], key: match[3], raw: (match[4] ?? "").trim() };
-}
-function collectFieldProperties(source) {
-  const out = new Map;
-  for (const line of source.split(`
-`)) {
-    const parsed = parseFieldPropertyLine(line);
-    if (!parsed)
-      continue;
-    const reading = readFieldProperty(parsed.key, parsed.raw);
-    if (!reading.ok)
-      continue;
-    const id = `${parsed.entity}.${parsed.column}`;
-    const props = out.get(id) ?? {};
-    props[parsed.key] = reading.value;
-    out.set(id, props);
-  }
-  return out;
-}
-function dictionaryValues(props) {
-  const column = {};
-  const field = {};
-  if (!props)
-    return { column, field };
-  if (props.default !== undefined)
-    column.default_value = String(props.default);
-  if (props.min !== undefined)
-    column.value_min = String(props.min);
-  if (props.max !== undefined)
-    column.value_max = String(props.max);
-  if (props.length !== undefined)
-    column.field_length = Number(props.length);
-  if (props.updatable === false)
-    column.is_updateable = false;
-  if (props.obscure !== undefined)
-    field.obscure_type = String(props.obscure);
-  if (props.encrypted !== undefined)
-    field.is_encrypted = props.encrypted === true;
-  if (props.lines !== undefined)
-    field.num_lines = Number(props.lines);
-  if (props.width !== undefined)
-    field.display_length = Number(props.width);
-  if (props.grid !== undefined)
-    field.is_displayed_grid = props.grid === true;
-  if (props.sort !== undefined)
-    field.sort_no = Number(props.sort);
-  if (props.heading !== undefined)
-    field.is_heading = props.heading === true;
-  if (props.labelless !== undefined)
-    field.is_field_only = props.labelless === true;
-  if (props.active !== undefined)
-    field.is_active = props.active === true;
-  return { column, field };
-}
-
-// common/language/dictionary-directives.ts
-var TAB_KEYS = ["order", "where", "readOnly", "insert"];
-var TAB_LINE = /^\s*%%tab\s+([A-Za-z_]\w*)\s+([A-Za-z_]\w*)\s*:\s*(.*)$/;
-function parseTabLine(line) {
-  const match = line.match(TAB_LINE);
-  if (!match?.[1] || !match[2])
-    return null;
-  return { entity: match[1], key: match[2], raw: (match[3] ?? "").trim() };
-}
-var WHERE_OPERATORS = [
-  "equals",
-  "notEquals",
-  "contains",
-  "startsWith",
-  "endsWith",
-  "gt",
-  "gte",
-  "lt",
-  "lte",
-  "isNull",
-  "isNotNull"
-];
-var OPERATOR_SET = new Set(WHERE_OPERATORS.map((op) => op.toLowerCase()));
-function splitClauses(source) {
-  const out = [];
-  let current = "";
-  let quote = null;
-  for (const char of source) {
-    if (quote) {
-      if (char === quote)
-        quote = null;
-      current += char;
-      continue;
-    }
-    if (char === '"' || char === "'") {
-      quote = char;
-      current += char;
-      continue;
-    }
-    if (char === ",") {
-      out.push(current);
-      current = "";
-      continue;
-    }
-    current += char;
-  }
-  out.push(current);
-  return out.map((clause) => clause.trim()).filter((clause) => clause.length > 0);
-}
-function orderClauseProblems(clause, columns) {
-  const problems = [];
-  const terms = splitClauses(clause);
-  if (terms.length === 0)
-    problems.push("order: names no column");
-  for (const term of terms) {
-    const match = /^([A-Za-z_][A-Za-z0-9_]*)(?:\s+(ASC|DESC))?$/i.exec(term);
-    if (!match?.[1]) {
-      problems.push(`"${term}" is not a column and an optional ASC or DESC`);
-    } else if (!columns.has(match[1])) {
-      problems.push(`no column "${match[1]}"`);
-    }
-  }
-  if (terms.length > 1) {
-    problems.push("only the first term orders the list; the rest are dropped");
-  }
-  return problems;
-}
-function whereClauseProblems(clause, columns) {
-  const problems = [];
-  const terms = splitClauses(clause);
-  if (terms.length === 0)
-    problems.push("where: names no condition");
-  for (const term of terms) {
-    const eq = term.indexOf("=");
-    if (eq <= 0) {
-      problems.push(`"${term}" is not column=operator:value`);
-      continue;
-    }
-    const column = term.slice(0, eq).trim();
-    if (!columns.has(column)) {
-      problems.push(`no column "${column}"`);
-      continue;
-    }
-    const rest = term.slice(eq + 1).trim();
-    const colon = rest.indexOf(":");
-    const operator = (colon >= 0 ? rest.slice(0, colon) : rest).trim();
-    if (!OPERATOR_SET.has(operator.toLowerCase())) {
-      problems.push(`"${operator}" is not one of ${WHERE_OPERATORS.join(", ")}`);
-      continue;
-    }
-    const nullary = /^is(not)?null$/i.test(operator);
-    const value = colon >= 0 ? rest.slice(colon + 1).trim() : "";
-    if (!nullary && value === "")
-      problems.push(`"${term}" has no value`);
-  }
-  return problems;
-}
-function readTabValue(key, raw) {
-  if (key === "order" || key === "where") {
-    return raw ? { ok: true, value: raw } : { ok: false, reason: `${key}: needs a clause` };
-  }
-  if (key === "readOnly" || key === "insert") {
-    const bool = readBoolean(raw);
-    return bool === undefined ? { ok: false, reason: `${key}: takes true or false, not "${raw}"` } : { ok: true, value: bool };
-  }
-  return { ok: false, reason: `"${key}" is not a %%tab key (${TAB_KEYS.join(", ")})` };
-}
-var ROLE_KEYS = ["help", "master"];
-var ROLE_LINE = /^\s*%%role\s+([A-Za-z][A-Za-z0-9_]*)\s+([A-Za-z_]\w*)\s*:\s*(.*)$/;
-function parseRoleLine(line) {
-  const match = line.match(ROLE_LINE);
-  if (!match?.[1] || !match[2])
-    return null;
-  return { role: match[1], key: match[2], raw: (match[3] ?? "").trim() };
-}
-var CONFIG_KEYS = {
-  CHAT_ENABLED: {
-    kind: "boolean",
-    effect: "Whether people may use the chat assistant deployed beside the application."
-  },
-  CHAT_ONLY_MODE: {
-    kind: "boolean",
-    effect: "Whether non-administrators may work only through the chat assistant."
-  },
-  AUDIT_READS: {
-    kind: "boolean",
-    effect: "Whether reads are written to the audit trail, as well as every write."
-  }
-};
-var SECRET_WORDS = /(SECRET|PASSWORD|TOKEN|API_KEY|_KEY$|^KEY$|CREDENTIAL|PRIVATE)/;
-function isSecretConfigKey(key) {
-  return SECRET_WORDS.test(key.toUpperCase());
-}
-var CONFIG_LINE = /^\s*%%config\s+([A-Za-z_][A-Za-z0-9_]*)\s*:\s*(.*)$/;
-function parseConfigLine(line) {
-  const match = line.match(CONFIG_LINE);
-  if (!match?.[1])
-    return null;
-  return { key: match[1], raw: (match[2] ?? "").trim() };
-}
-function readConfigValue(key, raw) {
-  const spec = CONFIG_KEYS[key];
-  if (!spec) {
-    return {
-      ok: false,
-      reason: `"${key}" is not a setting a model may state (${Object.keys(CONFIG_KEYS).join(", ")})`
-    };
-  }
-  const bool = readBoolean(raw);
-  return bool === undefined ? { ok: false, reason: `${key} takes true or false, not "${raw}"` } : { ok: true, value: String(bool) };
-}
-function parseEnumValues(raw) {
-  return raw.split(",").map((part) => part.trim()).filter(Boolean).map((part) => {
-    const eq = part.indexOf("=");
-    if (eq <= 0)
-      return { value: part };
-    const value = part.slice(0, eq).trim();
-    const label = part.slice(eq + 1).trim();
-    return label ? { value, label } : { value };
-  });
-}
-var ENTITY_MOBILE_LINE = /^\s*%%entity\s+([A-Za-z_]\w*)\s+mobile\s*:\s*(.*)$/;
-function parseEntityMobileLine(line) {
-  const match = line.match(ENTITY_MOBILE_LINE);
-  if (!match?.[1])
-    return null;
-  return { entity: match[1], raw: (match[2] ?? "").trim() };
-}
-function readMobileValue(raw) {
-  return readBoolean(raw);
-}
-function readApplicationDirectives(source) {
-  const tabs = new Map;
-  const roles = new Map;
-  const config = {};
-  const mobile = new Map;
-  for (const line of source.split(`
-`)) {
-    const onPhone = parseEntityMobileLine(line);
-    if (onPhone) {
-      const value = readMobileValue(onPhone.raw);
-      if (value !== undefined)
-        mobile.set(onPhone.entity, value);
-      continue;
-    }
-    const tab = parseTabLine(line);
-    if (tab) {
-      const reading = readTabValue(tab.key, tab.raw);
-      if (reading.ok) {
-        const settings = tabs.get(tab.entity) ?? {};
-        settings[tab.key] = reading.value;
-        tabs.set(tab.entity, settings);
-      }
-      continue;
-    }
-    const role = parseRoleLine(line);
-    if (role) {
-      const settings = roles.get(role.role.toLowerCase()) ?? {};
-      if (role.key === "help" && role.raw)
-        settings.help = role.raw;
-      if (role.key === "master") {
-        const bool = readBoolean(role.raw);
-        if (bool !== undefined)
-          settings.master = bool;
-      }
-      roles.set(role.role.toLowerCase(), settings);
-      continue;
-    }
-    const setting = parseConfigLine(line);
-    if (setting && !isSecretConfigKey(setting.key)) {
-      const reading = readConfigValue(setting.key, setting.raw);
-      if (reading.ok)
-        config[setting.key] = reading.value;
-    }
-  }
-  return { tabs, roles, config, mobile };
-}
-function readBoolean(raw) {
-  const lower = raw.trim().toLowerCase();
-  if (lower === "true" || lower === "yes" || lower === "y")
-    return true;
-  if (lower === "false" || lower === "no" || lower === "n")
-    return false;
-  return;
-}
-
 // packages/generator/src/parsers/mermaid.parser.ts
+init_field_compute();
+init_field_properties();
+init_dictionary_directives();
 var TYPE_MAP = getTypeMap();
 var SEMANTIC_TYPES = new Set(["email", "url", "phone", "password", "color"]);
 function mergeDuplicateAttributes(attributes) {
@@ -8256,119 +13828,8 @@ class MermaidParser {
   }
 }
 
-// common/language/sections.ts
-var KEYS = new Set(["entity", "name", "help", "rows", "collapsed"]);
-var REQUIRED = ["entity", "name", "rows"];
-var DIRECTIVE3 = /^\s*%%section\b\s*(.*)$/i;
-function parseKeys(body) {
-  const keys = new Map;
-  let last;
-  for (const segment of body.split(";")) {
-    const match = segment.match(/^\s*([A-Za-z]+)\s*:(.*)$/);
-    const key = match?.[1]?.toLowerCase();
-    if (match && key && KEYS.has(key)) {
-      keys.set(key, (match[2] ?? "").trim());
-      last = key;
-    } else if (last && segment.trim()) {
-      keys.set(last, `${keys.get(last) ?? ""}; ${segment.trim()}`.trim());
-    }
-  }
-  return keys;
-}
-function parseRows(text) {
-  return text.split("|").map((row) => row.split(",").map((column) => column.trim()).filter(Boolean)).filter((row) => row.length > 0);
-}
-function formatRows(rows) {
-  return rows.map((row) => row.join(", ")).join(" | ");
-}
-function parseSectionDirectives(source) {
-  const found = [];
-  const lines = source.replace(/\r\n/g, `
-`).split(`
-`);
-  lines.forEach((text, index) => {
-    const match = text.match(DIRECTIVE3);
-    if (!match)
-      return;
-    const keys = parseKeys(match[1] ?? "");
-    const rowsText = keys.get("rows");
-    found.push({
-      line: index + 1,
-      entity: keys.get("entity") || undefined,
-      name: keys.get("name") || undefined,
-      help: keys.get("help") || undefined,
-      collapsed: /^(true|yes)$/i.test(keys.get("collapsed") ?? ""),
-      rows: rowsText === undefined ? undefined : parseRows(rowsText),
-      missing: REQUIRED.filter((key) => !keys.get(key))
-    });
-  });
-  return found;
-}
-function sectionsByEntity(directives) {
-  const byEntity = new Map;
-  for (const directive of directives) {
-    if (directive.missing.length > 0 || !directive.entity || !directive.name)
-      continue;
-    const sections = byEntity.get(directive.entity) ?? [];
-    const existing = sections.find((section) => section.name.toLowerCase() === directive.name?.toLowerCase());
-    if (existing) {
-      existing.rows.push(...directive.rows ?? []);
-      existing.lines.push(directive.line);
-      if (!existing.help && directive.help)
-        existing.help = directive.help;
-      existing.collapsed = existing.collapsed || directive.collapsed;
-    } else {
-      sections.push({
-        name: directive.name,
-        help: directive.help,
-        collapsed: directive.collapsed,
-        rows: [...directive.rows ?? []],
-        lines: [directive.line]
-      });
-    }
-    byEntity.set(directive.entity, sections);
-  }
-  return byEntity;
-}
-function placeFields(sections, declared) {
-  const placed = new Map;
-  let order = 0;
-  sections.forEach((section, sectionIndex) => {
-    let rowNo = 0;
-    for (const raw of section.rows) {
-      const row = raw.filter((column) => (!declared || declared.has(column)) && !placed.has(column));
-      if (row.length === 0)
-        continue;
-      rowNo++;
-      const pair = row.slice(0, 2);
-      pair.forEach((column, position) => {
-        placed.set(column, {
-          section: sectionIndex,
-          row: rowNo,
-          column: position === 0 ? 1 : 2,
-          sameLine: position === 1,
-          span: pair.length === 1 ? 2 : 1,
-          order: ++order
-        });
-      });
-      for (const column of row.slice(2)) {
-        rowNo++;
-        placed.set(column, {
-          section: sectionIndex,
-          row: rowNo,
-          column: 1,
-          sameLine: false,
-          span: 2,
-          order: ++order
-        });
-      }
-    }
-  });
-  return placed;
-}
-var UNPLACED_SECTION = "Other";
-
 // packages/generator/src/parsers/section.parser.ts
+init_sections();
 function attachFormSections(source, entities) {
   const byEntity = sectionsByEntity(parseSectionDirectives(source));
   for (const entity of entities) {
@@ -8434,44 +13895,8 @@ function formLayoutFor(entity) {
   return { groups, fields };
 }
 
-// common/language/state-field.ts
-var STATE_FIELD_CANDIDATES = ["status", "state", "stage"];
-function stateFieldOf(columns) {
-  const names = new Set(columns);
-  return STATE_FIELD_CANDIDATES.find((candidate) => names.has(candidate));
-}
-var LIFECYCLE_DRAFT = "draft";
-var LIFECYCLE_FINAL = "final";
-var LIFECYCLE_ERROR = "error";
-var DOC_STATUS_COLUMN = "doc_status";
-var REOPEN_EVENT = "reopen";
-var RESERVED_STATE_NAMES = [LIFECYCLE_FINAL, LIFECYCLE_ERROR];
-function draftValueFor(machine) {
-  const own = machine?.states.find((state) => state.name.toLowerCase() === LIFECYCLE_DRAFT);
-  return own?.name ?? LIFECYCLE_DRAFT;
-}
-function lifecycleValuesFor(machine) {
-  if (!machine)
-    return [LIFECYCLE_DRAFT, LIFECYCLE_FINAL, LIFECYCLE_ERROR];
-  const values = [draftValueFor(machine)];
-  for (const state of machine.states) {
-    if (!values.includes(state.name))
-      values.push(state.name);
-  }
-  if (!values.includes(LIFECYCLE_ERROR))
-    values.push(LIFECYCLE_ERROR);
-  return values;
-}
-function normalizeEvent(event) {
-  return event.trim().toLowerCase().replace(/[\s-]+/g, "_");
-}
-function moveLabel(_event, to) {
-  const words = to.replace(/[_-]+/g, " ").replace(/\s+/g, " ").trim();
-  const text = words === words.toUpperCase() ? words.toLowerCase() : words;
-  return text.charAt(0).toUpperCase() + text.slice(1);
-}
-
 // packages/generator/src/rbac/index.ts
+init_state_field();
 var RBAC_OPERATIONS = ["create", "read", "update", "delete"];
 var OPERATION_ALIASES = {
   "*": "*",
@@ -8604,6 +14029,7 @@ function compileRbac(source, knownEntities = [], stateMachines = [], onWarn = ()
 }
 
 // packages/generator/src/reports/index.ts
+init_dictionary_directives();
 var REPORT_CHART_TYPES = ["bar", "line", "pie", "area"];
 var CHART_TYPE_SET = new Set(REPORT_CHART_TYPES);
 var KEYS2 = ["title", "entity", "chart", "x", "y", "mobile", "help"];
@@ -9252,6 +14678,9 @@ function compileRules(sections, onWarn = () => {}) {
   return compiled;
 }
 
+// packages/generator/src/workflows/index.ts
+init_state_field();
+
 // packages/generator/src/workflows/steps.ts
 var STEP_TYPES = [
   "UpdateEntity",
@@ -9635,6 +15064,7 @@ function compileWorkflows(source, knownEntities = [], onWarn = () => {}) {
 }
 
 // packages/generator/src/pipeline/parse-model.ts
+init_dictionary_directives();
 function parseModel(sources) {
   const list = (Array.isArray(sources) ? sources : [sources]).filter(Boolean);
   const parser = new MermaidParser;
@@ -9680,5360 +15110,9 @@ function parseModel(sources) {
   };
 }
 
-// common/language/checker.ts
-init_node_fs();
-init_node_path();
-
-// common/language/cli/src/parser.ts
-init_language();
-
-// common/language/cli/src/model.ts
-function emptyModel() {
-  return {
-    meta: {},
-    entities: [],
-    relationships: [],
-    enums: [],
-    indexes: [],
-    rules: [],
-    reports: [],
-    dashboards: [],
-    workflows: [],
-    hooks: [],
-    guards: [],
-    triggers: [],
-    diagnostics: []
-  };
-}
-
-// common/language/cli/src/util.ts
-function toSnakeCase(str) {
-  if (/^[A-Z0-9_]+$/.test(str))
-    return str.toLowerCase();
-  return str.replace(/([a-z0-9])([A-Z])/g, "$1_$2").replace(/([A-Z])/g, (m, _c, offset) => offset === 0 ? m : m).replace(/([A-Z]+)([A-Z][a-z])/g, "$1_$2").toLowerCase().replace(/^_/, "");
-}
-function foreignKeyName(targetEntity) {
-  const snake = toSnakeCase(targetEntity).replace(/^bus_/, "");
-  return `${snake}_id`;
-}
-function stripQuotes(str) {
-  return str.replace(/^["']|["']$/g, "").trim();
-}
-function caps(match, count) {
-  const out = [];
-  for (let i = 1;i <= count; i += 1)
-    out.push(match[i] ?? "");
-  return out;
-}
-function splitHead(text) {
-  const trimmed = text.trim();
-  const at = trimmed.search(/\s/);
-  if (at < 0)
-    return { head: trimmed, rest: "" };
-  return { head: trimmed.slice(0, at), rest: trimmed.slice(at).trim() };
-}
-
-// common/language/cli/src/parser.ts
-var SECTION_OPENERS = /^(erDiagram|flowchart|graph|stateDiagram-v2|stateDiagram)\b/;
-function parseEml(source) {
-  const model = emptyModel();
-  fieldEnumRefs.length = 0;
-  fieldHelp.length = 0;
-  const diags = model.diagnostics;
-  const normalized = source.replace(/\r\n/g, `
-`);
-  const rawLines = normalized.split(`
-`);
-  const sections = [];
-  let current = null;
-  const pending = {};
-  rawLines.forEach((raw, idx) => {
-    const line = raw.trim();
-    const n = idx + 1;
-    if (!line)
-      return;
-    if (line.startsWith("%%")) {
-      const dir = parseDirective(line, n, model);
-      if (dir?.metaKind)
-        pending.metaKind = dir.metaKind;
-      if (dir?.metaName)
-        pending.metaName = dir.metaName;
-      if (dir?.rule)
-        pending.rule = dir.rule;
-      if (dir?.workflow)
-        pending.workflow = dir.workflow;
-      return;
-    }
-    const opener = line.match(SECTION_OPENERS);
-    if (opener) {
-      const [kw] = caps(opener, 1);
-      const type = kw === "erDiagram" ? "erd" : kw.startsWith("stateDiagram") ? "state" : "flow";
-      current = {
-        type,
-        metaKind: pending.metaKind,
-        metaName: pending.metaName,
-        rule: pending.rule,
-        workflow: pending.workflow,
-        startLine: n,
-        lines: []
-      };
-      sections.push(current);
-      pending.metaKind = undefined;
-      pending.metaName = undefined;
-      pending.rule = undefined;
-      pending.workflow = undefined;
-      return;
-    }
-    if (current)
-      current.lines.push({ text: line, n });
-  });
-  for (const section of sections) {
-    if (section.type === "erd") {
-      parseErdSection(section, model, diags);
-    } else if (section.type === "state") {
-      parseStateSection(section, model);
-    } else {
-      parseFlowSection(section, model);
-    }
-  }
-  applyFieldEnumRefs(model);
-  return model;
-}
-var fieldEnumRefs = [];
-var fieldHelp = [];
-function parseDirective(line, n, model) {
-  const body = line.replace(/^%%/, "").trim();
-  const { head: keyword, rest } = splitHead(body);
-  switch (keyword) {
-    case "meta": {
-      const m = rest.match(/^([A-Za-z_][\w]*)\s*:\s*(.+)$/);
-      if (!m)
-        return;
-      const [key, rawValue] = caps(m, 2);
-      const value = rawValue.trim();
-      if (key === "kind")
-        return { metaKind: value };
-      if (key === "name") {
-        if (!model.meta.name)
-          model.meta.name = value;
-        return { metaName: value };
-      }
-      model.meta[key] = value;
-      return;
-    }
-    case "hook": {
-      const m = rest.match(/^(\w+)\s+(\w+)\s+on\s+(\w+)\s*(\[[^\]]*\])?/);
-      if (!m) {
-        if (/^\w+\s+on\s+\w+\s*$/.test(rest))
-          return;
-        model.diagnostics.push({
-          severity: "error",
-          code: "EML201",
-          message: `Invalid %%hook syntax: "${line}"`,
-          line: n
-        });
-        return;
-      }
-      const [type, handler, entity, paramsRaw] = caps(m, 4);
-      const fields = paramsRaw ? parseHookFields(paramsRaw) : [];
-      if (!isHookType(type)) {
-        model.diagnostics.push({
-          severity: "error",
-          code: "EML202",
-          message: `Unknown hook type "${type}" in "${line}"`,
-          line: n
-        });
-        return;
-      }
-      model.hooks.push({ type, handler, entity, fields });
-      return;
-    }
-    case "entity": {
-      const m = rest.match(/^(\w+)\s+([A-Za-z_]\w*)\s*:\s*(.+)$/);
-      if (m) {
-        const [entity, key, value] = caps(m, 3);
-        applyEntityMeta(model, entity, key, value.trim());
-      }
-      return;
-    }
-    case "field": {
-      const m = rest.match(/^(\w+)\.(\w+)\s+([A-Za-z_]\w*)\s*:\s*(.+)$/);
-      if (m) {
-        const [entity, attr, key, value] = caps(m, 4);
-        if (key === "enum")
-          fieldEnumRefs.push({ entity, attr, enumName: value.trim() });
-        else if (key === "help" || key === "description")
-          fieldHelp.push({ entity, attr, text: value.trim() });
-      }
-      return;
-    }
-    case "report": {
-      const split = rest.match(/^(.*?)\bsql:\s*(.+)$/s);
-      if (!split) {
-        model.diagnostics.push({
-          severity: "error",
-          code: "EML290",
-          message: `%%report has no sql: clause: "${line}"`,
-          line: n
-        });
-        return;
-      }
-      const [head, sql] = caps(split, 2);
-      const nameMatch = head.match(/^([A-Za-z_][\w-]*)\s*/);
-      if (!nameMatch) {
-        model.diagnostics.push({
-          severity: "error",
-          code: "EML291",
-          message: `%%report has no name: "${line}"`,
-          line: n
-        });
-        return;
-      }
-      const [name] = caps(nameMatch, 1);
-      const keys = head.slice(nameMatch[0].length);
-      const read = (key) => {
-        const m2 = keys.match(new RegExp(`\\b${key}:\\s*(.*?)(?=\\s+(?:title|entity|chart|x|y|mobile|help):|$)`, "s"));
-        return m2?.[1]?.trim() || undefined;
-      };
-      const chartRaw = read("chart");
-      const chart = chartRaw === "bar" || chartRaw === "line" || chartRaw === "pie" || chartRaw === "area" ? chartRaw : undefined;
-      if (chartRaw && !chart) {
-        model.diagnostics.push({
-          severity: "error",
-          code: "EML296",
-          message: `%%report "${name}" has unknown chart type "${chartRaw}".`,
-          line: n
-        });
-      }
-      model.reports.push({
-        name,
-        title: read("title") ?? name.replace(/[_-]+/g, " "),
-        entity: read("entity"),
-        chart,
-        x: read("x"),
-        y: read("y"),
-        help: read("help"),
-        mobile: read("mobile"),
-        sql: sql.trim()
-      });
-      return;
-    }
-    case "dashboard": {
-      const nameMatch = rest.match(/^([A-Za-z_][\w-]*)\s*/);
-      if (!nameMatch) {
-        model.diagnostics.push({
-          severity: "error",
-          code: "EML297",
-          message: `%%dashboard has no name: "${line}"`,
-          line: n
-        });
-        return;
-      }
-      const [name] = caps(nameMatch, 1);
-      const keys = rest.slice(nameMatch[0].length);
-      const marks = [...keys.matchAll(/(?:^|\s)(title|role|reports|mobile|help):/g)];
-      const values = {};
-      marks.forEach((mark, i) => {
-        const key = mark[1];
-        if (key in values)
-          return;
-        const from = (mark.index ?? 0) + mark[0].length;
-        const value = keys.slice(from, marks[i + 1]?.index ?? keys.length).trim();
-        if (value)
-          values[key] = value;
-      });
-      const read = (key) => values[key];
-      model.dashboards.push({
-        name,
-        title: read("title") ?? name.replace(/[_-]+/g, " "),
-        role: read("role"),
-        reports: (read("reports") ?? "").split(",").map((r) => r.trim()).filter(Boolean),
-        help: read("help"),
-        mobile: read("mobile")
-      });
-      return;
-    }
-    case "enum": {
-      const m = rest.match(/^(\w+)\s*:\s*(.+)$/);
-      if (m) {
-        const [name, rawValues] = caps(m, 2);
-        const parsed = parseEnumValues(rawValues);
-        const values = parsed.map((v) => v.value);
-        const labels = Object.fromEntries(parsed.filter((v) => v.label).map((v) => [v.value, v.label]));
-        if (!model.enums.some((e) => e.name === name)) {
-          model.enums.push(Object.keys(labels).length ? { name, values, labels } : { name, values });
-        }
-      }
-      return;
-    }
-    case "index": {
-      const m = rest.match(/^(\w+)\s*\(([^)]*)\)\s*(unique)?/i);
-      if (m) {
-        const [entity, rawColumns, uniqueFlag] = caps(m, 3);
-        const columns = rawColumns.split(",").map((c) => c.trim()).filter(Boolean);
-        model.indexes.push({ entity, columns, unique: !!uniqueFlag });
-      }
-      return;
-    }
-    case "rule": {
-      const m = rest.match(/^(\w+)\s+on\s+(\w+)(?:\s+event:\s*(\w+))?(?:\s+priority:\s*(\d+))?/);
-      if (m) {
-        const [name, entity, event, priority] = caps(m, 4);
-        return {
-          rule: {
-            name,
-            entity,
-            event: event || undefined,
-            priority: priority ? Number(priority) : undefined
-          }
-        };
-      }
-      return;
-    }
-    case "workflow": {
-      const m = rest.match(/^(\w+)\s+entity:\s*(\w+)\s+kind:\s*(\w+)/);
-      if (m) {
-        const [name, entity, kind] = caps(m, 3);
-        return {
-          workflow: {
-            name,
-            entity,
-            kind: kind || "hook"
-          }
-        };
-      }
-      return;
-    }
-    case "guard": {
-      const m = rest.match(/^(\S+)\s+on\s+(\w+)\.(\w+)/);
-      if (m) {
-        const [roleExpr, entity, op] = caps(m, 3);
-        const roles = roleExpr.split("|").map((r) => r.replace(/^role:/, "").trim()).filter(Boolean);
-        model.guards.push({ roles, entity, op });
-      }
-      return;
-    }
-    case "trigger": {
-      const m = rest.match(/^(.+?)\s*->\s*(\w+)\s+on\s+(\w+)/);
-      if (m) {
-        const [source, handler, entity] = caps(m, 3);
-        model.triggers.push({ source: source.trim(), handler, entity });
-      }
-      return;
-    }
-    default:
-      return;
-  }
-}
-function parseHookFields(paramsRaw) {
-  const inner = paramsRaw.slice(1, -1);
-  return inner.split(",").map((p) => p.trim().replace(/^field:\s*/, "")).filter(Boolean);
-}
-function applyEntityMeta(model, name, key, value) {
-  const ensure = () => {
-    let e = model.entities.find((x) => x.name === name);
-    if (!e) {
-      e = {
-        name,
-        tableName: toSnakeCase(name),
-        attributes: [],
-        primaryKey: "id",
-        timestamps: true
-      };
-      model.entities.push(e);
-    }
-    return e;
-  };
-  const e = ensure();
-  if (key === "audited")
-    e.audited = value === "true";
-  else if (key === "softDelete")
-    e.softDelete = value === "true";
-  else if (key === "prefix")
-    e.prefix = value;
-  else if (key === "label")
-    e.label = value;
-  else if (key === "help" || key === "description")
-    e.help = value;
-}
-function parseErdSection(section, model, diags) {
-  let currentEntity = null;
-  let attrs = [];
-  const flush = () => {
-    if (currentEntity) {
-      mergeEntity(model, currentEntity, attrs);
-      currentEntity = null;
-      attrs = [];
-    }
-  };
-  for (const { text, n } of section.lines) {
-    const rel = parseRelationship(text);
-    if (rel) {
-      model.relationships.push(rel);
-      continue;
-    }
-    const start = text.match(/^([A-Za-z][\w]*)\s*\{$/);
-    if (start) {
-      flush();
-      const [entityName] = caps(start, 1);
-      currentEntity = {
-        name: entityName,
-        tableName: toSnakeCase(entityName),
-        attributes: [],
-        primaryKey: "id",
-        timestamps: true
-      };
-      continue;
-    }
-    if (text === "}") {
-      flush();
-      continue;
-    }
-    if (currentEntity) {
-      const attr = parseAttribute(text);
-      if (attr)
-        attrs.push(attr);
-      else
-        diags.push({
-          severity: "warning",
-          code: "EML110",
-          message: `Could not parse attribute: "${text}"`,
-          line: n
-        });
-    }
-  }
-  flush();
-}
-function mergeEntity(model, entity, attrs) {
-  const existing = model.entities.find((e) => e.name === entity.name);
-  const target = existing ?? entity;
-  if (existing) {
-    existing.tableName = toSnakeCase(entity.name);
-    existing.timestamps = entity.timestamps;
-  } else {
-    model.entities.push(entity);
-  }
-  target.attributes = attrs;
-  const hasId = attrs.some((a) => a.name === "id" || a.name.endsWith("_id"));
-  if (!hasId) {
-    attrs.unshift({
-      name: "id",
-      type: "string",
-      rawType: "string",
-      required: true,
-      unique: true,
-      isPrimaryKey: true,
-      isForeignKey: false
-    });
-  }
-  const pk = attrs.find((a) => a.isPrimaryKey) ?? attrs.find((a) => a.name === "id");
-  target.primaryKey = pk?.name ?? "id";
-}
-function parseAttribute(line) {
-  const descMatch = line.match(/"([^"]*)"\s*$/);
-  const description = descMatch ? caps(descMatch, 1)[0] : undefined;
-  const withoutDesc = descMatch ? line.slice(0, descMatch.index).trim() : line;
-  const parts = withoutDesc.split(/\s+/);
-  if (parts.length < 2)
-    return null;
-  const rawTypeToken = parts[0] ?? "";
-  const name = parts[1] ?? "";
-  if (!/^[A-Za-z][\w]*$/.test(name))
-    return null;
-  const lengthMatch = rawTypeToken.match(/\((\d+)\)/);
-  const maxLength = lengthMatch ? Number(caps(lengthMatch, 1)[0]) : undefined;
-  const rawType = rawTypeToken.replace(/\(\d+\)/, "");
-  const type = normalizeType(rawType);
-  const modifiers = parts.slice(2).map((m) => m.toUpperCase());
-  const isPrimaryKey = modifiers.includes("PK");
-  const isForeignKey = modifiers.includes("FK");
-  const isUnique = modifiers.includes("UK") || modifiers.includes("UNIQUE");
-  const isOptional = modifiers.includes("OPTIONAL") || modifiers.includes("NULL");
-  return {
-    name,
-    type,
-    rawType,
-    maxLength,
-    required: !isOptional && !isPrimaryKey,
-    unique: isUnique || isPrimaryKey,
-    isPrimaryKey,
-    isForeignKey,
-    description
-  };
-}
-function parseRelationship(line) {
-  const m = line.match(/^([A-Za-z_]\w*)\s+([|}][|o](?:--|\.\.)[|o][|{])\s+([A-Za-z_]\w*)\s*(?::\s*(.+))?$/);
-  if (!m)
-    return null;
-  const [source, opRaw, target, labelRaw] = caps(m, 4);
-  const op = opRaw.replace("..", "--");
-  const kind = cardinalityKind(op);
-  if (!kind)
-    return null;
-  const label = labelRaw ? stripQuotes(labelRaw) : `${source.toLowerCase()}_${target.toLowerCase()}`;
-  return {
-    name: label.replace(/\s+/g, "_").toLowerCase(),
-    source,
-    target,
-    cardinality: kind,
-    operator: op,
-    foreignKey: foreignKeyName(target)
-  };
-}
-function parseFlowSection(section, model) {
-  const { nodes, edges } = parseFlowGraph(section.lines.map((l) => l.text));
-  const rule = section.rule;
-  const workflow = section.workflow;
-  const isRules = section.metaKind === "rules" || !!rule && section.metaKind !== "workflow" && !workflow;
-  if (isRules) {
-    model.rules.push({
-      name: rule?.name ?? section.metaName ?? `rule_${model.rules.length + 1}`,
-      entity: rule?.entity,
-      event: rule?.event,
-      priority: rule?.priority,
-      nodes,
-      edges,
-      raw: `flowchart TD
-${section.lines.map((l) => `    ${l.text}`).join(`
-`)}
-`
-    });
-    return;
-  }
-  const wf = {
-    name: workflow?.name ?? section.metaName ?? `workflow_${model.workflows.length + 1}`,
-    entity: workflow?.entity,
-    kind: workflow?.kind ?? "hook",
-    hooks: workflow?.entity ? model.hooks.filter((h) => h.entity === workflow.entity) : [],
-    states: [],
-    transitions: [],
-    guards: workflow?.entity ? model.guards.filter((g) => g.entity === workflow.entity) : [],
-    triggers: workflow?.entity ? model.triggers.filter((t) => t.entity === workflow.entity) : []
-  };
-  model.workflows.push(wf);
-}
-function parseFlowGraph(lines) {
-  const nodesById = new Map;
-  const edges = [];
-  const nodeToken = "([A-Za-z_]\\w*)(\\(\\[[^\\]]*\\]\\)|\\(\\([^)]*\\)\\)|\\{[^}]*\\}|\\[[^\\]]*\\]|\\([^)]*\\))?";
-  const edgeRe = new RegExp(`^${nodeToken}\\s*(?:-->|---|-\\.->|==>)\\s*(?:\\|([^|]*)\\|)?\\s*${nodeToken}`);
-  const ensureNode = (id, suffix) => {
-    const existing = nodesById.get(id);
-    if (existing) {
-      if (suffix && existing.label === id) {
-        const parsed = parseNode(id, suffix);
-        if (parsed)
-          nodesById.set(id, parsed);
-      }
-      return;
-    }
-    nodesById.set(id, suffix ? parseNode(id, suffix) ?? bareNode(id) : bareNode(id));
-  };
-  for (const line of lines) {
-    const em = line.match(edgeRe);
-    if (em) {
-      const [srcId, srcSuffix, edgeLabel, tgtId, tgtSuffix] = caps(em, 5);
-      ensureNode(srcId, srcSuffix);
-      ensureNode(tgtId, tgtSuffix);
-      edges.push({ source: srcId, target: tgtId, label: edgeLabel?.trim() || undefined });
-      continue;
-    }
-    const nm = line.match(new RegExp(`^${nodeToken}\\s*$`));
-    if (nm?.[1] && nm[2])
-      ensureNode(nm[1], nm[2]);
-  }
-  const sources = new Set(edges.map((e) => e.source));
-  const targets = new Set(edges.map((e) => e.target));
-  for (const node of nodesById.values()) {
-    node.jdmType = resolveJdmType(node.shape, sources.has(node.id), targets.has(node.id));
-    if (node.shape === "diamond")
-      node.condition = parseCondition(node.label);
-  }
-  return { nodes: [...nodesById.values()], edges };
-}
-function bareNode(id) {
-  return { id, label: id, shape: "rect", jdmType: "expressionNode" };
-}
-function parseNode(id, suffix) {
-  const shapes = [
-    { re: /^\(\[(.+?)\]\)$/, shape: "stadium", jdmType: "inputNode" },
-    { re: /^\(\((.+?)\)\)$/, shape: "circle", jdmType: "functionNode" },
-    { re: /^\{(.+?)\}$/, shape: "diamond", jdmType: "switchNode" },
-    { re: /^\[(.+?)\]$/, shape: "rect", jdmType: "expressionNode" },
-    { re: /^\((.+?)\)$/, shape: "rounded", jdmType: "functionNode" }
-  ];
-  for (const { re, shape, jdmType } of shapes) {
-    const m = suffix.match(re);
-    if (m)
-      return { id, label: caps(m, 1)[0].trim(), shape, jdmType };
-  }
-  return null;
-}
-function resolveJdmType(shape, isSource, isTarget) {
-  if (shape === "stadium")
-    return isTarget && !isSource ? "outputNode" : "inputNode";
-  if (shape === "diamond")
-    return "switchNode";
-  if (shape === "circle" || shape === "rounded")
-    return "functionNode";
-  return "expressionNode";
-}
-function parseCondition(label) {
-  const cleaned = label.replace(/\?$/, "").trim();
-  const cmp = cleaned.match(/^(.+?)\s*(>=|<=|==|!=|>|<)\s*(.+)$/);
-  if (cmp) {
-    const [cmpField, cmpOp, cmpValue] = caps(cmp, 3);
-    const rawVal = stripQuotes(cmpValue).replace(/[$,]/g, "");
-    const num = Number(rawVal);
-    const value = Number.isNaN(num) ? rawVal === "true" ? true : rawVal === "false" ? false : rawVal : num;
-    return {
-      field: fieldSlug(cmpField),
-      op: cmpOp,
-      value,
-      raw: cleaned
-    };
-  }
-  const contains = cleaned.match(/^(.+?)\s+contains\s+(.+)$/i);
-  if (contains) {
-    const [containsField, containsValue] = caps(contains, 2);
-    return {
-      field: fieldSlug(containsField),
-      op: "contains",
-      value: stripQuotes(containsValue),
-      raw: cleaned
-    };
-  }
-  return;
-}
-function fieldSlug(text) {
-  return toSnakeCase(text.replace(/[^A-Za-z0-9_ ]/g, "").trim().replace(/\s+/g, "_"));
-}
-function parseStateSection(section, model) {
-  const states = new Set;
-  const transitions = [];
-  for (const { text } of section.lines) {
-    const m = text.match(/^(\[\*\]|\w+)\s*-->\s*(\[\*\]|\w+)\s*(?::\s*(.+))?$/);
-    if (!m)
-      continue;
-    const [from, to, rawEvent] = caps(m, 3);
-    const event = rawEvent.trim() || undefined;
-    if (from !== "[*]")
-      states.add(from);
-    if (to !== "[*]")
-      states.add(to);
-    transitions.push({ from, to, event });
-  }
-  const wf = section.workflow;
-  const entity = wf?.entity;
-  model.workflows.push({
-    name: wf?.name ?? section.metaName ?? `workflow_${model.workflows.length + 1}`,
-    entity,
-    kind: "state",
-    hooks: entity ? model.hooks.filter((h) => h.entity === entity) : [],
-    states: [...states],
-    transitions,
-    guards: entity ? model.guards.filter((g) => g.entity === entity) : [],
-    triggers: entity ? model.triggers.filter((t) => t.entity === entity) : []
-  });
-}
-function applyFieldEnumRefs(model) {
-  for (const ref of fieldEnumRefs) {
-    const entity = model.entities.find((e) => e.name === ref.entity);
-    const attr = entity?.attributes.find((a) => a.name === ref.attr);
-    if (attr)
-      attr.enumRef = ref.enumName;
-  }
-  fieldEnumRefs.length = 0;
-  for (const h of fieldHelp) {
-    const entity = model.entities.find((e) => e.name === h.entity);
-    const attr = entity?.attributes.find((a) => a.name === h.attr);
-    if (attr)
-      attr.description = h.text;
-  }
-  fieldHelp.length = 0;
-}
-
-// common/language/checker.ts
-init_language();
-
-// common/language/icons.ts
-var LUCIDE_ICONS = new Set(`
-a-arrow-down a-arrow-up a-large-small accessibility activity activity-square ad air-vent
-airplay alarm-check alarm-clock alarm-clock-check alarm-clock-minus alarm-clock-off
-alarm-clock-plus alarm-minus alarm-plus alarm-smoke album alert-circle alert-octagon
-alert-triangle align-center align-center-horizontal align-center-vertical align-end-horizontal
-align-end-vertical align-horizontal-distribute-center align-horizontal-distribute-end
-align-horizontal-distribute-start align-horizontal-justify-center align-horizontal-justify-end
-align-horizontal-justify-start align-horizontal-space-around align-horizontal-space-between
-align-justify align-left align-right align-start-horizontal align-start-vertical
-align-vertical-distribute-center align-vertical-distribute-end align-vertical-distribute-start
-align-vertical-justify-center align-vertical-justify-end align-vertical-justify-start
-align-vertical-space-around align-vertical-space-between ambulance ampersand ampersands
-amphora anchor angry annoyed antenna anvil aperture app-window app-window-mac apple archive
-archive-restore archive-x area-chart armchair arrow-big-down arrow-big-down-dash
-arrow-big-left arrow-big-left-dash arrow-big-right arrow-big-right-dash arrow-big-up
-arrow-big-up-dash arrow-down arrow-down-0-1 arrow-down-01 arrow-down-1-0 arrow-down-10
-arrow-down-a-z arrow-down-az arrow-down-circle arrow-down-from-line arrow-down-left
-arrow-down-left-from-circle arrow-down-left-from-square arrow-down-left-square
-arrow-down-narrow-wide arrow-down-right arrow-down-right-from-circle
-arrow-down-right-from-square arrow-down-right-square arrow-down-square arrow-down-to-dot
-arrow-down-to-line arrow-down-up arrow-down-wide-narrow arrow-down-z-a arrow-down-za
-arrow-left arrow-left-circle arrow-left-from-line arrow-left-right arrow-left-square
-arrow-left-to-line arrow-right arrow-right-circle arrow-right-from-line arrow-right-left
-arrow-right-square arrow-right-to-line arrow-up arrow-up-0-1 arrow-up-01 arrow-up-1-0
-arrow-up-10 arrow-up-a-z arrow-up-az arrow-up-circle arrow-up-down arrow-up-from-dot
-arrow-up-from-line arrow-up-left arrow-up-left-from-circle arrow-up-left-from-square
-arrow-up-left-square arrow-up-narrow-wide arrow-up-right arrow-up-right-from-circle
-arrow-up-right-from-square arrow-up-right-square arrow-up-square arrow-up-to-line
-arrow-up-wide-narrow arrow-up-z-a arrow-up-za arrows-up-from-line asterisk asterisk-square
-astroid at-sign atom audio-lines audio-waveform award axe axis-3-d axis-3d baby backpack badge
-badge-alert badge-cent badge-check badge-dollar-sign badge-euro badge-help badge-indian-rupee
-badge-info badge-japanese-yen badge-minus badge-percent badge-plus badge-pound-sterling
-badge-question-mark badge-russian-ruble badge-swiss-franc badge-turkish-lira badge-x
-baggage-claim balloon ban banana bandage banknote banknote-arrow-down banknote-arrow-up
-banknote-check banknote-x bar-chart bar-chart-2 bar-chart-3 bar-chart-4 bar-chart-big
-bar-chart-horizontal bar-chart-horizontal-big barcode barrel baseline bath battery
-battery-charging battery-full battery-low battery-medium battery-plus battery-warning beaker
-bean bean-off bed bed-double bed-single beef beef-off beer beer-off bell bell-check bell-dot
-bell-electric bell-minus bell-off bell-plus bell-ring between-horizonal-end
-between-horizonal-start between-horizontal-end between-horizontal-start between-vertical-end
-between-vertical-start biceps-flexed bike binary binoculars biohazard bird birdhouse bitcoin
-blend blender blinds blocks bluetooth bluetooth-connected bluetooth-off bluetooth-searching
-bold bolt bomb bone bone-fracture book book-a book-alert book-audio book-check book-copy
-book-dashed book-down book-headphones book-heart book-image book-key book-lock book-marked
-book-minus book-open book-open-check book-open-text book-plus book-search book-template
-book-text book-type book-up book-up-2 book-user book-x bookmark bookmark-check bookmark-minus
-bookmark-off bookmark-plus bookmark-x boom-box bot bot-message-square bot-off bottle-wine
-bow-arrow box box-select boxes braces brackets brain brain-circuit brain-cog brick-wall
-brick-wall-fire brick-wall-shield briefcase briefcase-business briefcase-conveyor-belt
-briefcase-medical bring-to-front broccoli brush brush-cleaning bubbles bug bug-off bug-play
-building building-2 bus bus-front cable cable-car cake cake-slice calculator calendar
-calendar-1 calendar-arrow-down calendar-arrow-up calendar-check calendar-check-2
-calendar-clock calendar-cog calendar-days calendar-fold calendar-heart calendar-minus
-calendar-minus-2 calendar-off calendar-plus calendar-plus-2 calendar-range calendar-search
-calendar-sync calendar-x calendar-x-2 calendars camera camera-off candlestick-chart candy
-candy-cane candy-off cannabis cannabis-off captions captions-off car car-front car-taxi-front
-caravan card-sim carrot case-lower case-sensitive case-upper cassette-tape cast castle cat
-cctv cctv-off chart-area chart-bar chart-bar-big chart-bar-decreasing chart-bar-increasing
-chart-bar-stacked chart-candlestick chart-column chart-column-big chart-column-decreasing
-chart-column-increasing chart-column-stacked chart-gantt chart-line chart-network
-chart-no-axes-column chart-no-axes-column-decreasing chart-no-axes-column-increasing
-chart-no-axes-combined chart-no-axes-gantt chart-pie chart-scatter chart-spline check
-check-check check-circle check-circle-2 check-line check-square check-square-2 chef-hat cherry
-chess-bishop chess-king chess-knight chess-pawn chess-queen chess-rook chevron-down
-chevron-down-circle chevron-down-square chevron-first chevron-last chevron-left
-chevron-left-circle chevron-left-square chevron-right chevron-right-circle
-chevron-right-square chevron-up chevron-up-circle chevron-up-square chevrons-down
-chevrons-down-up chevrons-left chevrons-left-right chevrons-left-right-ellipsis chevrons-right
-chevrons-right-left chevrons-up chevrons-up-down church cigarette cigarette-off circle
-circle-alert circle-arrow-down circle-arrow-left circle-arrow-out-down-left
-circle-arrow-out-down-right circle-arrow-out-up-left circle-arrow-out-up-right
-circle-arrow-right circle-arrow-up circle-check circle-check-big circle-chevron-down
-circle-chevron-left circle-chevron-right circle-chevron-up circle-dashed circle-divide
-circle-dollar-sign circle-dot circle-dot-dashed circle-ellipsis circle-equal circle-euro
-circle-fading-arrow-up circle-fading-plus circle-gauge circle-help circle-minus circle-off
-circle-parking circle-parking-off circle-pause circle-percent circle-pile circle-play
-circle-plus circle-pound-sterling circle-power circle-question-mark circle-slash
-circle-slash-2 circle-slashed circle-small circle-star circle-stop circle-user
-circle-user-round circle-x circuit-board citrus clapperboard clipboard clipboard-check
-clipboard-clock clipboard-copy clipboard-edit clipboard-list clipboard-minus clipboard-paste
-clipboard-pen clipboard-pen-line clipboard-plus clipboard-signature clipboard-type clipboard-x
-clock clock-1 clock-10 clock-11 clock-12 clock-2 clock-3 clock-4 clock-5 clock-6 clock-7
-clock-8 clock-9 clock-alert clock-arrow-down clock-arrow-left clock-arrow-right clock-arrow-up
-clock-check clock-fading clock-plus closed-caption cloud cloud-alert cloud-backup cloud-check
-cloud-cog cloud-download cloud-drizzle cloud-fog cloud-hail cloud-lightning cloud-moon
-cloud-moon-rain cloud-off cloud-rain cloud-rain-wind cloud-snow cloud-sun cloud-sun-rain
-cloud-sync cloud-upload cloudy clover club code code-2 code-square code-xml coffee cog coins
-columns columns-2 columns-3 columns-3-cog columns-4 columns-settings combine command compass
-component computer concierge-bell cone construction contact contact-2 contact-round container
-contrast cookie cooking-pot copy copy-check copy-minus copy-plus copy-slash copy-x copyleft
-copyright corner-down-left corner-down-right corner-left-down corner-left-up corner-right-down
-corner-right-up corner-up-left corner-up-right cpu creative-commons credit-card croissant crop
-cross crosshair crown cuboid cup-soda curly-braces currency cylinder dam database
-database-arrow-down database-arrow-up database-backup database-check database-minus
-database-plus database-search database-x database-zap decimals-arrow-left decimals-arrow-right
-delete dessert diameter diamond diamond-minus diamond-percent diamond-plus dice-1 dice-2
-dice-3 dice-4 dice-5 dice-6 dices diff disc disc-2 disc-3 disc-album divide divide-circle
-divide-square dna dna-off dock dog dollar-sign donut door-closed door-closed-locked door-open
-dot dot-square download download-cloud drafting-compass drama drill drone droplet droplet-off
-droplets drum drumstick dumbbell ear ear-off earth earth-lock eclipse edit edit-2 edit-3 egg
-egg-fried egg-off ellipse ellipsis ellipsis-vertical equal equal-approximately equal-not
-equal-square eraser ethernet-port euro ev-charger expand external-link eye eye-closed
-eye-dashed eye-off factory fan fast-forward feather fence ferris-wheel file file-archive
-file-audio file-audio-2 file-axis-3-d file-axis-3d file-badge file-badge-2 file-bar-chart
-file-bar-chart-2 file-box file-braces file-braces-corner file-chart-column
-file-chart-column-increasing file-chart-line file-chart-pie file-check file-check-2
-file-check-corner file-clock file-code file-code-2 file-code-corner file-cog file-cog-2
-file-diff file-digit file-down file-edit file-exclamation-point file-headphone file-heart
-file-image file-input file-json file-json-2 file-key file-key-2 file-line-chart file-lock
-file-lock-2 file-minus file-minus-2 file-minus-corner file-music file-output file-pen
-file-pen-line file-pie-chart file-play file-plus file-plus-2 file-plus-corner file-question
-file-question-mark file-scan file-search file-search-2 file-search-corner file-signal
-file-signature file-sliders file-spreadsheet file-stack file-symlink file-terminal file-text
-file-type file-type-2 file-type-corner file-up file-user file-video file-video-2
-file-video-camera file-volume file-volume-2 file-warning file-x file-x-2 file-x-corner files
-film filter filter-x fingerprint fingerprint-pattern fire-extinguisher fish fish-off
-fish-symbol fishing-hook fishing-rod flag flag-off flag-triangle-left flag-triangle-right
-flame flame-kindling flashlight flashlight-off flask-conical flask-conical-off flask-round
-flip-horizontal flip-horizontal-2 flip-vertical flip-vertical-2 flower flower-2 focus
-fold-horizontal fold-vertical folder folder-archive folder-bookmark folder-check folder-clock
-folder-closed folder-code folder-cog folder-cog-2 folder-dot folder-down folder-edit
-folder-git folder-git-2 folder-heart folder-input folder-kanban folder-key folder-lock
-folder-minus folder-open folder-open-dot folder-output folder-pen folder-plus folder-root
-folder-search folder-search-2 folder-symlink folder-sync folder-tree folder-up folder-x
-folders footprints fork-knife fork-knife-crossed forklift form form-input forward frame frown
-fuel fullscreen function-square funnel funnel-plus funnel-x gallery-horizontal
-gallery-horizontal-end gallery-thumbnails gallery-vertical gallery-vertical-end gamepad
-gamepad-2 gamepad-directional gantt-chart gantt-chart-square gauge gauge-circle gavel gem
-georgian-lari ghost gift git-branch git-branch-minus git-branch-plus git-commit
-git-commit-horizontal git-commit-vertical git-compare git-compare-arrows git-fork git-graph
-git-merge git-merge-conflict git-pull-request git-pull-request-arrow git-pull-request-closed
-git-pull-request-create git-pull-request-create-arrow git-pull-request-draft glass-water
-glasses globe globe-2 globe-check globe-lock globe-off globe-x goal gpu grab graduation-cap
-grape grid grid-2-x-2 grid-2-x-2-check grid-2-x-2-plus grid-2-x-2-x grid-2x2 grid-2x2-check
-grid-2x2-plus grid-2x2-x grid-3-x-3 grid-3x2 grid-3x3 grip grip-horizontal grip-vertical group
-guitar ham hamburger hammer hand hand-coins hand-fist hand-grab hand-heart hand-helping
-hand-metal hand-platter handbag handshake hard-drive hard-drive-download hard-drive-upload
-hard-hat hash hat-glasses haze hd hdmi-port heading heading-1 heading-2 heading-3 heading-4
-heading-5 heading-6 headphone-off headphones headset heart heart-crack heart-handshake
-heart-minus heart-off heart-plus heart-pulse heart-x heater helicopter help-circle
-helping-hand hexagon highlighter history home hop hop-off hospital hotel hourglass house
-house-heart house-plug house-plus house-wifi ice-cream ice-cream-2 ice-cream-bowl
-ice-cream-cone id-card id-card-lanyard image image-down image-minus image-off image-play
-image-plus image-up image-upscale images import inbox indent indent-decrease indent-increase
-indian-rupee infinity info inspect inspection-panel italic iteration-ccw iteration-cw
-japanese-yen joystick kanban kanban-square kanban-square-dashed kayak key key-round key-square
-keyboard keyboard-music keyboard-off lamp lamp-ceiling lamp-desk lamp-floor lamp-wall-down
-lamp-wall-up land-plot landmark languages laptop laptop-2 laptop-minimal laptop-minimal-check
-lasso lasso-select laugh layers layers-2 layers-3 layers-minus layers-plus layout
-layout-dashboard layout-freeform layout-grid layout-list layout-panel-left layout-panel-top
-layout-template leaf leafy-green lectern lens-concave lens-convex letter-text library
-library-big library-square life-buoy ligature lightbulb lightbulb-off line-chart
-line-dot-right-horizontal line-squiggle line-style link link-2 link-2-off list list-check
-list-checks list-chevrons-down-up list-chevrons-up-down list-collapse list-end list-filter
-list-filter-plus list-indent-decrease list-indent-increase list-minus list-music list-ordered
-list-plus list-restart list-sort-ascending list-sort-descending list-start list-todo list-tree
-list-video list-x loader loader-2 loader-circle loader-pinwheel locate locate-fixed locate-off
-location-edit lock lock-keyhole lock-keyhole-open lock-open log-in log-out logs lollipop
-luggage m-square magnet mail mail-check mail-minus mail-open mail-plus mail-question
-mail-question-mark mail-search mail-warning mail-x mailbox mails map map-minus map-pin
-map-pin-check map-pin-check-inside map-pin-house map-pin-minus map-pin-minus-inside
-map-pin-off map-pin-pen map-pin-plus map-pin-plus-inside map-pin-search map-pin-x
-map-pin-x-inside map-pinned map-plus mars mars-stroke martini maximize maximize-2 medal
-megaphone megaphone-off meh memory-stick menu menu-square merge message-circle
-message-circle-check message-circle-code message-circle-dashed message-circle-heart
-message-circle-more message-circle-off message-circle-plus message-circle-question
-message-circle-question-mark message-circle-reply message-circle-warning message-circle-x
-message-square message-square-check message-square-code message-square-dashed
-message-square-diff message-square-dot message-square-heart message-square-lock
-message-square-more message-square-off message-square-plus message-square-quote
-message-square-reply message-square-share message-square-text message-square-warning
-message-square-x messages-square metronome mic mic-2 mic-audio-lines mic-off mic-signal
-mic-vocal microchip microscope microwave milestone milk milk-off minimize minimize-2 minus
-minus-circle minus-square mirror-rectangular mirror-round monitor monitor-check monitor-cloud
-monitor-cog monitor-dot monitor-down monitor-off monitor-pause monitor-play monitor-smartphone
-monitor-speaker monitor-stop monitor-up monitor-x moon moon-star more-horizontal more-vertical
-mosque motorbike mountain mountain-snow mouse mouse-left mouse-off mouse-pointer
-mouse-pointer-2 mouse-pointer-2-off mouse-pointer-ban mouse-pointer-click
-mouse-pointer-square-dashed mouse-right move move-3-d move-3d move-diagonal move-diagonal-2
-move-down move-down-left move-down-right move-horizontal move-left move-right move-up
-move-up-left move-up-right move-vertical music music-2 music-3 music-4 navigation navigation-2
-navigation-2-off navigation-off network newspaper nfc non-binary notebook notebook-pen
-notebook-tabs notebook-text notepad-text notepad-text-dashed nut nut-off octagon octagon-alert
-octagon-minus octagon-pause octagon-x omega option orbit origami outdent package package-2
-package-check package-minus package-open package-plus package-search package-x paint-bucket
-paint-roller paintbrush paintbrush-2 paintbrush-vertical palette palmtree panda panel-bottom
-panel-bottom-close panel-bottom-dashed panel-bottom-inactive panel-bottom-open panel-left
-panel-left-close panel-left-dashed panel-left-inactive panel-left-open panel-left-right-dashed
-panel-right panel-right-close panel-right-dashed panel-right-inactive panel-right-open
-panel-top panel-top-bottom-dashed panel-top-close panel-top-dashed panel-top-inactive
-panel-top-open panels-left-bottom panels-left-right panels-right-bottom panels-top-bottom
-panels-top-left paper-bag paperclip parasol parentheses parking-circle parking-circle-off
-parking-meter parking-square parking-square-off party-popper pause pause-circle pause-octagon
-paw-print pc-case pen pen-box pen-line pen-off pen-square pen-tool pencil pencil-line
-pencil-off pencil-ruler pencil-sparkles pentagon percent percent-circle percent-diamond
-percent-square person-standing phi philippine-peso phone phone-call phone-forwarded
-phone-incoming phone-missed phone-off phone-outgoing pi pi-square piano pickaxe
-picture-in-picture picture-in-picture-2 pie-chart piggy-bank pilcrow pilcrow-left
-pilcrow-right pilcrow-square pill pill-bottle pin pin-off pipette pizza plane plane-landing
-plane-takeoff play play-circle play-off play-square plug plug-2 plug-zap plug-zap-2 plus
-plus-circle plus-square pocket-knife podcast podium pointer pointer-off popcorn popsicle
-pound-sterling power power-circle power-off power-square presentation printer printer-check
-printer-x projector proportions puzzle pyramid qr-code quote rabbit radar radiation radical
-radio radio-off radio-receiver radio-tower radius rainbow rat ratio receipt receipt-cent
-receipt-euro receipt-indian-rupee receipt-japanese-yen receipt-pound-sterling
-receipt-russian-ruble receipt-swiss-franc receipt-text receipt-turkish-lira rectangle-circle
-rectangle-ellipsis rectangle-goggles rectangle-horizontal rectangle-vertical recycle redo
-redo-2 redo-dot refresh-ccw refresh-ccw-dot refresh-cw refresh-cw-off refrigerator regex
-remove-formatting repeat repeat-1 repeat-2 repeat-off replace replace-all reply reply-all
-rewind ribbon road rocket rocking-chair roller-coaster rose rotate-3-d rotate-3d rotate-ccw
-rotate-ccw-clock rotate-ccw-key rotate-ccw-square rotate-cw rotate-cw-fading-clock
-rotate-cw-square route route-off router rows rows-2 rows-3 rows-4 rss ruler
-ruler-dimension-line russian-ruble sailboat salad sandwich satellite satellite-dish
-saudi-riyal save save-all save-check save-off save-pen save-plus scale scale-3-d scale-3d
-scaling scan scan-barcode scan-box scan-eye scan-face scan-heart scan-line scan-qr-code
-scan-search scan-square scan-text scatter-chart school school-2 scissors scissors-line-dashed
-scissors-square scissors-square-dashed-bottom scooter screen-share screen-share-off scroll
-scroll-text search search-alert search-check search-code search-slash search-x section send
-send-horizonal send-horizontal send-to-back separator-horizontal separator-vertical server
-server-cog server-crash server-off server-plus settings settings-2 shapes share share-2 sheet
-shell shelving-unit shield shield-alert shield-ban shield-check shield-close shield-cog
-shield-cog-corner shield-ellipsis shield-half shield-keyhole shield-minus shield-off
-shield-plus shield-question shield-question-mark shield-user shield-x ship ship-wheel shirt
-shopping-bag shopping-basket shopping-cart shovel shower-head shredder shrimp shrink shrub
-shuffle sidebar sidebar-close sidebar-open sigma sigma-square signal signal-high signal-low
-signal-medium signal-zero signature signpost signpost-big siren skip-back skip-forward skull
-slash slash-square slice sliders sliders-horizontal sliders-vertical smartphone
-smartphone-charging smartphone-nfc smile smile-plus snail snowflake soap-dispenser-droplet
-sofa solar-panel sort-asc sort-desc soup space spade sparkle sparkles speaker speech
-spell-check spell-check-2 spline spline-pointer split split-square-horizontal
-split-square-vertical spool sport-shoe spotlight spray-can sprout square square-activity
-square-arrow-down square-arrow-down-left square-arrow-down-right square-arrow-left
-square-arrow-out-down-left square-arrow-out-down-right square-arrow-out-up-left
-square-arrow-out-up-right square-arrow-right square-arrow-right-enter square-arrow-right-exit
-square-arrow-up square-arrow-up-left square-arrow-up-right square-asterisk
-square-bottom-dashed-scissors square-centerline-dashed-horizontal
-square-centerline-dashed-vertical square-chart-gantt square-check square-check-big
-square-chevron-down square-chevron-left square-chevron-right square-chevron-up square-code
-square-dashed square-dashed-bottom square-dashed-bottom-code square-dashed-kanban
-square-dashed-mouse-pointer square-dashed-text square-dashed-top-solid square-divide
-square-dot square-equal square-function square-gantt-chart square-kanban square-library
-square-m square-menu square-minus square-mouse-pointer square-off square-parking
-square-parking-off square-pause square-pen square-percent square-pi square-pilcrow square-play
-square-plus square-power square-radical square-round-corner square-scissors square-sigma
-square-slash square-split-horizontal square-split-vertical square-square square-stack
-square-star square-stop square-terminal square-user square-user-round square-x squares-exclude
-squares-intersect squares-subtract squares-unite squircle squircle-dashed squirrel stamp star
-star-check star-half star-minus star-off star-plus star-x stars step-back step-forward
-stethoscope sticker sticky-note sticky-note-check sticky-note-minus sticky-note-off
-sticky-note-plus sticky-note-x sticky-notes stone stop-circle store stretch-horizontal
-stretch-vertical strikethrough subscript subtitles summary sun sun-dim sun-medium sun-moon
-sun-snow sunrise sunset superscript swatch-book swiss-franc switch-camera sword swords syringe
-table table-2 table-cells-merge table-cells-split table-columns-split table-config
-table-of-contents table-properties table-rows-split tablet tablet-smartphone tablets tag
-tag-plus tag-x tags tally-1 tally-2 tally-3 tally-4 tally-5 tangent target telescope tent
-tent-tree terminal terminal-square test-tube test-tube-2 test-tube-diagonal test-tubes text
-text-align-center text-align-end text-align-justify text-align-start text-cursor
-text-cursor-input text-initial text-quote text-search text-select text-selection text-wrap
-theater thermometer thermometer-snowflake thermometer-sun thumbs-down thumbs-up ticket
-ticket-check ticket-minus ticket-percent ticket-plus ticket-slash ticket-x tickets
-tickets-plane timeline timer timer-off timer-reset toggle-left toggle-right toilet tool-case
-toolbox tornado torus touchpad touchpad-off towel-rack tower-control toy-brick tractor
-traffic-cone train train-front train-front-tunnel train-track tram-front transgender trash
-trash-2 tree-deciduous tree-palm tree-pine trees trending-down trending-up trending-up-down
-triangle triangle-alert triangle-dashed triangle-right trophy truck truck-electric
-turkish-lira turntable turtle tv tv-2 tv-minimal tv-minimal-play type type-outline umbrella
-umbrella-off underline undo undo-2 undo-dot unfold-horizontal unfold-vertical ungroup
-university unlink unlink-2 unlock unlock-keyhole unplug upload upload-cloud usb user user-2
-user-check user-check-2 user-circle user-circle-2 user-cog user-cog-2 user-key user-lock
-user-minus user-minus-2 user-pen user-plus user-plus-2 user-round user-round-arrow-left
-user-round-check user-round-cog user-round-key user-round-minus user-round-pen user-round-plus
-user-round-search user-round-x user-search user-shield user-square user-square-2 user-star
-user-x user-x-2 users users-2 users-round utensils utensils-crossed utility-pole van variable
-vault vector-square vegan venetian-mask venus venus-and-mars verified vibrate vibrate-off
-video video-off videotape view voicemail volleyball volume volume-1 volume-2 volume-off
-volume-x vote wallet wallet-2 wallet-cards wallet-minimal wallpaper wand wand-2 wand-sparkles
-warehouse washing-machine watch waves waves-arrow-down waves-arrow-up waves-horizontal
-waves-ladder waves-vertical waypoints webcam webcam-off webhook webhook-off weight
-weight-tilde wheat wheat-off whole-word wifi wifi-cog wifi-high wifi-low wifi-off wifi-pen
-wifi-sync wifi-zero wind wind-arrow-down wine wine-off workflow worm wrap-text wrench
-wrench-off x x-circle x-line-top x-octagon x-square zap zap-off zodiac-aquarius zodiac-aries
-zodiac-cancer zodiac-capricorn zodiac-gemini zodiac-leo zodiac-libra zodiac-ophiuchus
-zodiac-pisces zodiac-sagittarius zodiac-scorpio zodiac-taurus zodiac-virgo zoom-in zoom-out
-`.trim().split(/\s+/));
-function iconId(name) {
-  const trimmed = name.trim();
-  if (LUCIDE_ICONS.has(trimmed))
-    return trimmed;
-  return trimmed.replace(/[\s_]+/g, "-").replace(/([A-Z]+)([A-Z][a-z])/g, "$1-$2").replace(/([a-z\d])([A-Z])/g, "$1-$2").replace(/([A-Za-z])(\d)/g, "$1-$2").replace(/([A-Z])(?=[A-Z])/g, "$1-").toLowerCase().replace(/-+/g, "-");
-}
-function isKnownIcon(name) {
-  return /^data:image\//i.test(name.trim()) || LUCIDE_ICONS.has(iconId(name));
-}
-var DEPICTS = Object.fromEntries(`
-assetclass: gem
-bankaccount: landmark wallet-cards
-clinicalorder: clipboard-pen stethoscope
-fixedasset: hard-drive
-goodsreceipt: package-check package-open
-identitydocument patientidentifier: fingerprint id-card
-mealorder: utensils
-orderitem orderline: list-ordered rows-3 list
-purchaseorder salesorder: shopping-cart shopping-bag
-releaseorder: package-open
-safetycase: shield-check
-salarystructure salarycomponent: hand-coins blocks component
-servicerequest: hand-platter inbox
-serviceprovider: hand-helping
-servicecatalog: book-open
-supportcase: life-buoy headset
-taxlot: percent
-useraccount: circle-user
-workorder: wrench hammer clipboard-list
-access: key-round
-account: circle-user wallet-cards landmark
-accountteam: users-round
-accrual: hourglass timer
-acceptance: signature
-activity: activity
-address: map-pin-house map-pin
-adjustment: sliders-horizontal
-admission: door-open log-in
-adviser advisor consultant: user-star briefcase-business
-agent: headset bot
-agreement contract: file-signature handshake scroll-text
-ai model: brain-circuit bot sparkles
-aircraft flight airline voyageair: plane plane-takeoff tickets-plane
-airport: tower-control
-alert alarm: bell-ring siren
-allergy intolerance: flower-2
-allocation: chart-pie split
-alumni donor donation fundraising: hand-heart heart-handshake
-ambulance: ambulance
-announcement notification: megaphone bell
-applicant application: file-user file-pen
-appointment booking reservation: calendar-check calendar-clock calendar-heart
-approval authorization preauthorization: stamp badge-check
-article knowledge: book-open book-marked
-assay experiment: flask-conical flask-round test-tube-diagonal
-assessment evaluation exam: clipboard-check notebook-pen
-asset equipment: hard-drive package monitor-cog
-attachment: paperclip
-attendance: user-check calendar-check-2
-attribute: list-filter
-attribution: git-branch
-audit: file-search scroll-text
-author: pen-tool
-baggage luggage: luggage
-balance: scale
-bank: landmark
-batch lot: boxes layers
-bay: square-parking
-bed: bed bed-double
-benchmark: ruler
-beneficiary nominee beneficial: hand-heart user-round-check
-bid tender: gavel
-billing charge fee: receipt circle-dollar-sign hand-coins
-blood transfusion: droplets droplet
-bond: scroll
-branch: git-branch store
-breach breakglass: shield-alert siren
-budget: piggy-bank calculator
-bundle: package-plus
-building facility: building building-2
-bug problem: bug
-calculation: calculator
-call: phone-call phone
-campaign: megaphone target
-campus university school institution: school university
-capa corrective: wrench shield-check
-care nursing: heart-pulse hand-heart
-cargo container: container package-open
-case: briefcase folder-open
-cash: banknote coins
-catalog catalogue: book-open library
-category: folder-tree tags
-certificate certification: file-badge award
-change: git-compare-arrows replace
-channel: radio-tower message-square-share
-checklist check: list-checks clipboard-check
-chemical: flask-conical
-claim: file-warning shield-question-mark
-class classroom lesson: presentation shapes
-classification: network
-client customer: contact-round contact handshake
-clinical clinician: stethoscope
-clinic hospital: hospital
-comment: message-square-text message-circle-more
-commission commissioning: badge-percent
-communication message conversation: messages-square message-circle mail
-company organization organisation tenant: building-2 building
-competitor: swords
-complaint concern grievance: message-square-warning frown
-compliance: shield-check scale
-component: component
-compound: atom hexagon
-conflict: git-merge-conflict
-consent: file-check-2 shield-user
-consignment shipment: truck package-check ship
-contact: contact contact-round
-contingency: umbrella
-corporate: building-2
-correlation: chart-scatter
-cost expense: wallet hand-coins circle-dollar-sign
-counter count: hash list-checks
-country region territory: globe map
-coupon discount promotion offer: ticket-percent badge-percent tags
-course program programme curriculum: graduation-cap book-open-check
-coverage insurance: umbrella shield-plus
-credential qualification: badge-check id-card-lanyard
-credit card membership: credit-card id-card
-currency: badge-dollar-sign coins
-customs tariff: stamp percent
-damage: triangle-alert
-dance: music
-data dataset: database
-declaration: file-text
-defect: circle-alert
-delivery: truck package-check
-department ward division: building layers-2 network
-depreciation: trending-down
-design drawing: pencil-ruler drafting-compass
-deviation: triangle-alert
-device: smartphone monitor-smartphone cpu
-diagnosis diagnostic: scan-search stethoscope
-discharge: log-out door-open
-discipline: gavel
-dispense pharmacy: pill-bottle pill
-distribution: split
-document file: file-text files
-downtime outage: power-off
-driver: circle-user
-effluent waste: recycle trash-2 biohazard
-email: mail
-emergency: siren
-employee staff worker: id-card-lanyard id-card user-cog
-encounter visit: stethoscope map-pinned
-enrollment enrolment registration: user-plus clipboard-pen
-entitlement: ticket-check
-environmental: leaf
-equity: chart-candlestick trending-up
-estimate quote quotation proposal: file-pen-line file-text clipboard-pen
-event: calendar-days
-factory manufacturing plant: factory
-feedback survey: message-square-heart smile-plus
-field: text-cursor-input
-filing: folder-archive archive
-finding observation: eye search-check
-fiscal period: calendar-range calendar-days
-fleet car: car-front car
-folio: notebook-text
-forecast projection: chart-spline chart-line trending-up
-fund funding: piggy-bank hand-coins
-gain: trending-up
-gate: door-closed
-goal target milestone: target flag milestone
-goods: package-check package
-guardian parent: shield-user users-round
-handover: hand-platter
-health: heart-pulse
-hierarchy: network folder-tree
-history snapshot: history camera
-hold: hand lock
-holding: chart-pie gem
-hazard dangerous hazardous: triangle-alert biohazard
-household home residence: house house-heart
-housekeeping cleaning wash: spray-can brush-cleaning
-identifier identity: fingerprint id-card
-image photo: image images
-imaging: scan radiation
-immunization vaccination vaccine: syringe
-incident: siren shield-alert triangle-alert
-income revenue: circle-dollar-sign trending-up
-infection: bug biohazard
-information request: circle-question-mark
-inspection: scan-line search-check
-instruction: list-checks file-text
-instructor teacher faculty trainer: user-pen graduation-cap
-instrument: microscope gauge
-integration: plug-zap webhook
-interaction: messages-square
-interchange: arrow-left-right
-inventory stock: warehouse boxes package-search
-investment investor: trending-up chart-candlestick
-invoice bill: receipt-text receipt file-text
-issue: circle-alert
-item: package box
-journal ledger: book-text notebook-text
-kyc aml fatca crs: scan-face user-search shield-check file-search
-lab laboratory: microscope test-tubes
-lead prospect: user-plus user-search
-leave holiday vacation: tree-palm calendar-off
-leg route: route waypoints
-legal law attorney: scale gavel
-liability debt: weight trending-down
-library: library
-license licence permit: file-badge file-check
-loan: hand-coins
-location site place: map-pin map-pinned
-maintenance repair service: wrench hammer settings
-manufacturer: factory
-match reconciliation: git-compare-arrows equal-approximately scale
-material: layers
-meal food menu: utensils soup
-meeting: users
-medical: clipboard-plus heart-pulse
-medication medicine drug: pill syringe tablets
-member person user people: user-round users-round circle-user
-mutual scheme sip stp swp: repeat chart-no-axes-combined repeat-2 undo-2
-movement transfer transaction: arrow-left-right move-right arrow-right-left
-note: notebook-pen sticky-note
-offline: wifi-off
-onboarding: rocket user-round-plus
-operating surgery surgical theatre: scissors syringe slice
-opportunity deal: handshake trending-up
-order: shopping-cart clipboard-list
-packing pack: package-open package
-partner: handshake
-party: users-round
-pass visa: id-card ticket-check
-passenger: luggage
-patient: user-round heart-pulse bed
-payer: wallet-cards landmark
-payment payout: wallet banknote credit-card
-payroll payslip salary: banknote hand-coins receipt-text
-performance: gauge chart-no-axes-column-increasing
-permission: key-round
-plan planning: map clipboard-list route
-pms aif amc: chart-pie landmark building-2
-point stop port: map-pin anchor
-policy: shield-check scroll-text
-portfolio: briefcase-business chart-pie
-post blog: newspaper
-practitioner doctor physician: stethoscope briefcase-medical
-prescription: clipboard-pen pill
-price pricing: tag badge-dollar-sign
-procedure: list-checks activity
-procurement purchase purchasing: shopping-cart shopping-bag shopping-basket
-product: package box shopping-bag
-profile: circle-user user-cog
-project: folder-kanban hard-hat
-property estate: house-plus building
-protocol study trial: microscope notebook-pen
-provider: hand-helping
-quality: badge-check
-queue waitlist: list-ordered hourglass
-rating review: star star-half
-rebalance: scale
-rebate: badge-percent
-recall: undo-2
-receipt receiving: receipt package-check
-recommendation: lightbulb thumbs-up
-refund return: undo-2 rotate-ccw
-regulatory regulation: landmark scale
-relationship relation: link
-release: rocket
-report: chart-column file-chart-column
-request requisition ticket: ticket inbox clipboard-pen
-requirement: list-todo
-research: microscope telescope
-residency: map-pin-check
-resource: blocks users-round
-response: reply
-result: chart-column-increasing file-check
-retention: archive archive-restore
-revision version: file-diff history
-risk: shield-alert triangle-alert
-role: shield-user user-cog
-room: door-open door-closed
-routing: route
-safeguarding safety: shield-check hard-hat shield-plus
-sale sales: chart-line trending-up
-sample specimen: test-tube test-tubes pipette
-scenario assumption: git-fork lightbulb
-schedule roster shift session timetable: calendar-days calendar-range calendar-clock clock
-screening: scan-search
-section: panels-top-left
-security: shield lock
-series: layers
-settlement: handshake
-ship vessel shipping: ship ship-wheel anchor
-skill training: award graduation-cap
-sla deadline: timer alarm-clock
-source: git-branch
-stage pipeline: chart-no-axes-gantt filter
-statement: file-spreadsheet
-storage warehouse: warehouse archive
-store shop: store shopping-bag
-structure: network
-student learner: graduation-cap backpack
-subbroker broker: handshake user-star
-subscription: repeat
-suitability: clipboard-check badge-check
-supplier vendor: truck factory
-support: life-buoy headset
-tag label: tag tags
-task: list-todo square-check-big
-tax: percent calculator
-team crew group: users-round users
-template: layout-template
-terminal: tower-control
-term semester academic year: calendar-range calendar-days
-threshold: gauge
-touchpoint: mouse-pointer-click
-trade: arrow-left-right
-transport transportation trip: truck bus route
-turnaround: refresh-cw
-type kind: shapes
-usage use: gauge
-utility: plug
-valuation value: gem chart-line
-variant option: swatch-book
-vehicle: car-front car
-vgm weight: weight
-voyage: ship-wheel ship
-work job: hammer wrench clipboard-list
-`.trim().split(`
-`).flatMap((line) => {
-  const [words = "", icons = ""] = line.split(": ");
-  return words.split(" ").map((word) => [word, icons]);
-}));
-var WEAK = {
-  assignment: "user-round-check pin",
-  call: "phone-call",
-  code: "hash",
-  detail: "list",
-  entry: "square-pen list-plus",
-  event: "calendar-days zap",
-  history: "history",
-  item: "list-ordered rows-3 package",
-  line: "rows-3 list-ordered list",
-  log: "scroll-text history",
-  profile: "circle-user",
-  record: "file-text clipboard-list",
-  status: "circle-dot",
-  type: "shapes tags",
-  unit: "building layers-2"
-};
-function wordsOf(entity) {
-  return entity.replace(/([a-z\d])([A-Z])/g, "$1 $2").replace(/([A-Z]+)([A-Z][a-z])/g, "$1 $2").toLowerCase().split(/[^a-z\d]+/).filter(Boolean).map((word) => DEPICTS[word] || WEAK[word] ? word : word.replace(/ies$/, "y").replace(/s$/, ""));
-}
-function suggestIcon(entity, taken = new Set) {
-  const words = wordsOf(entity).reverse();
-  const pairs = words.slice(1).map((word, index) => DEPICTS[`${word}${words[index]}`]);
-  const strong = words.filter((word) => DEPICTS[word] && !WEAK[word]).map((word) => DEPICTS[word]);
-  const weak = words.map((word) => WEAK[word]).filter((icons) => icons !== undefined);
-  const candidates = [...pairs.filter((icons) => icons !== undefined), ...strong, ...weak].flatMap((icons) => icons.split(" "));
-  if (candidates.length === 0)
-    candidates.push("box", "shapes", "square-stack", "component");
-  return candidates.find((icon) => !taken.has(icon)) ?? candidates[0];
-}
-var SUGGESTED_ICONS = [
-  ...new Set([...Object.values(DEPICTS), ...Object.values(WEAK)].flatMap((icons) => icons.split(" ")))
-];
-function nearestIcon(name) {
-  const id = iconId(name);
-  if (id.length < 3)
-    return;
-  const near = (icon) => icon.startsWith(`${id}-`);
-  return SUGGESTED_ICONS.find(near) ?? [...LUCIDE_ICONS].find(near);
-}
-function iconLabel(id) {
-  return id.split("-").map((part) => part.charAt(0).toUpperCase() + part.slice(1)).join("");
-}
-
-// common/language/quoted-check.ts
-var PREFIX = /^(\s*%%jdm-graph\s+)(\{.*\})\s*$/;
-function unquoted(cell, field) {
-  if (typeof cell !== "string")
-    return null;
-  const inner = /^'([\s\S]*)'$/.exec(cell.trim())?.[1]?.replace(/\\'/g, "'");
-  if (!inner)
-    return null;
-  const named = /^([A-Za-z_]\w*)\s*(?:==|!=|>=|<=|>|<)\s*\S/.exec(inner)?.[1];
-  return named === field ? inner : null;
-}
-function repairQuotedChecks(line) {
-  const found = [];
-  const match = PREFIX.exec(line);
-  if (!match)
-    return { line, found };
-  let graph;
-  try {
-    graph = JSON.parse(match[2]);
-  } catch {
-    return { line, found };
-  }
-  for (const node of Array.isArray(graph?.nodes) ? graph.nodes : []) {
-    if (node?.type !== "decisionTableNode")
-      continue;
-    for (const input of node.content?.inputs ?? []) {
-      if (!input.id || !input.field)
-        continue;
-      for (const row of node.content?.rules ?? []) {
-        const check = unquoted(row[input.id], input.field);
-        if (check === null)
-          continue;
-        row[input.id] = check;
-        found.push({ table: node.name ?? "Decision table", field: input.field, check });
-      }
-    }
-  }
-  return found.length ? { line: match[1] + JSON.stringify(graph), found } : { line, found };
-}
-
-// common/language/move-facts.ts
-var SAGA = /^%%workflow\s+(\w+)\s+entity:\s*(\w+)\s+kind:\s*saga\b.*\btrigger:\s*rule\b/;
-var RULE = /^%%rule\s+(\w+)\s+on\s+(\w+)\b/;
-var STEP = /^%%step\s+\w+\s+(\w+)\b(.*)$/;
-var ACTION = /^%%action\s+\w+\s+trigger-workflow\b.*\bworkflow:\s*(\w+)\s*$/;
-var SECTION_START = /^(?:%%(?:meta\s+name:|workflow\b|rule\b|field\b|section\b|rbac\b|report\b|entity\b|enum\b|category\b|index\b|hook\b|jdm-graph\b)|%% -{2,}|erDiagram\b|stateDiagram(?:-v2)?\b)/;
-var FIELD_HELP = /^(\s*%%field\s+\w+\.\w+_at\s+help:\s*)When the move to (.+?) was recorded on this (.+?)\. Recording it moves .+?: the workflows set the status, which nobody changes by hand\.\s*$/;
-var SECTION_HELP = /help: The times that move this (.+?) along its lifecycle\. Recording one is how its status changes; the status itself is shown in the header\./;
-var HEADER = [
-  "%% ---- The state field is system-managed: each move is a rule and a saga ----",
-  "%% Nobody changes a state by hand. Recording the time a move depends on starts",
-  "%% the saga that sets the state; generated by the state-rule migration."
-];
-var HEADER_NOW = [
-  "%% ---- When each status was reached: stamped by the application ----",
-  "%% A record moves by an action button, along an edge its state diagram draws,",
-  "%% and the application writes the <state>_at time when it does."
-];
-function propsOf(rest) {
-  const props = {};
-  for (const m of rest.matchAll(/(\w+):\s*(\S+)/g))
-    props[m[1]] = m[2];
-  return props;
-}
-function blockEnd(lines, index) {
-  let end = index + 1;
-  while (end < lines.length && !SECTION_START.test(lines[end].trim()))
-    end++;
-  return end;
-}
-function blockStart(lines, index) {
-  let start = index;
-  while (start > 0 && /^%%meta\s+(?:name|kind):/.test(lines[start - 1].trim()))
-    start--;
-  return start;
-}
-function findRetiredMoves(source, stateFieldOf) {
-  const lines = source.split(`
-`);
-  const sections = [];
-  const retiredSagas = new Set;
-  for (let i = 0;i < lines.length; i++) {
-    const trimmedLine = lines[i].trim();
-    const saga = SAGA.exec(trimmedLine);
-    if (!saga)
-      continue;
-    if (/\bstatus:\s*\S/.test(trimmedLine))
-      continue;
-    const [, name = "", entity = ""] = saga;
-    const field = stateFieldOf(entity);
-    if (!field)
-      continue;
-    const end = blockEnd(lines, i);
-    let writesState = 0;
-    let other = false;
-    for (let j = i + 1;j < end; j++) {
-      const step = STEP.exec(lines[j].trim());
-      if (!step)
-        continue;
-      const [, type = "", rest = ""] = step;
-      const props = propsOf(rest);
-      const ownEntity = !props.entity || props.entity === entity;
-      if (type === "UpdateEntity" && ownEntity && props.field === field && props.value) {
-        writesState++;
-      } else if (type === "UpdateEntity" && ownEntity && /_at$/.test(props.field ?? "") && props.value === "null") {} else {
-        other = true;
-      }
-    }
-    if (writesState === 1 && !other) {
-      retiredSagas.add(name);
-      sections.push({ kind: "saga", name, entity, line: i + 1, start: blockStart(lines, i), end });
-    }
-  }
-  for (let i = 0;i < lines.length; i++) {
-    const rule = RULE.exec(lines[i].trim());
-    if (!rule)
-      continue;
-    const [, name = "", entity = ""] = rule;
-    const end = blockEnd(lines, i);
-    let actions = 0;
-    let other = false;
-    for (let j = i + 1;j < end; j++) {
-      const text = lines[j].trim();
-      if (!text.startsWith("%%action"))
-        continue;
-      actions++;
-      const action = ACTION.exec(text);
-      if (!action || !retiredSagas.has(action[1]))
-        other = true;
-    }
-    if (actions > 0 && !other) {
-      sections.push({ kind: "rule", name, entity, line: i + 1, start: blockStart(lines, i), end });
-    } else if (actions > 0) {
-      for (let j = i + 1;j < end; j++) {
-        const action = ACTION.exec(lines[j].trim());
-        if (!action || !retiredSagas.has(action[1]))
-          continue;
-        const actionName = /^%%action\s+(\w+)/.exec(lines[j].trim())?.[1] ?? action[1];
-        sections.push({ kind: "action", name: actionName, entity, line: j + 1, start: j, end: j + 1 });
-      }
-    }
-  }
-  const rewrites = [];
-  lines.forEach((text, index) => {
-    const field = FIELD_HELP.exec(text);
-    if (field) {
-      const [, head = "", state = "", noun = ""] = field;
-      rewrites.push({
-        line: index + 1,
-        replacement: `${head}When this ${noun} moved to ${state}. Stamped by the application when the move is made; nobody types it.`
-      });
-      return;
-    }
-    const section = SECTION_HELP.exec(text);
-    if (section) {
-      rewrites.push({
-        line: index + 1,
-        replacement: text.replace(SECTION_HELP, `help: When this ${section[1]} reached each status, stamped by the application as the record moves; the status itself is shown in the header.`)
-      });
-      return;
-    }
-    const header = HEADER.indexOf(text.trim());
-    if (header >= 0) {
-      rewrites.push({
-        line: index + 1,
-        replacement: text.replace(HEADER[header], HEADER_NOW[header])
-      });
-    }
-  });
-  sections.sort((a, b) => a.start - b.start);
-  return { sections, rewrites };
-}
-function sectionSpan(lines, index) {
-  const text = lines[index]?.trim() ?? "";
-  if (ACTION.test(text))
-    return { start: index, end: index + 1 };
-  if (!SAGA.test(text) && !RULE.test(text))
-    return;
-  return { start: blockStart(lines, index), end: blockEnd(lines, index) };
-}
-function rewriteStockHelp(lines) {
-  const { rewrites } = findRetiredMoves(lines.join(`
-`), () => {
-    return;
-  });
-  for (const rewrite of rewrites)
-    lines[rewrite.line - 1] = rewrite.replacement;
-  return rewrites.length;
-}
-
-// common/language/checker.ts
-var useColor = typeof process !== "undefined" && !process.env?.NO_COLOR && Boolean(process.stdout?.isTTY) && !hasFlag("--no-color");
-function hasFlag(name) {
-  return typeof process !== "undefined" && (process.argv?.includes(name) ?? false);
-}
-
-class SourceIndex {
-  lines;
-  constructor(source) {
-    this.lines = source.split(`
-`);
-  }
-  text() {
-    return this.lines.join(`
-`);
-  }
-  findLine(pattern, startLine = 1) {
-    for (let i = startLine - 1;i < this.lines.length; i++) {
-      const line = this.lines[i];
-      if (typeof pattern === "string" ? line.includes(pattern) : pattern.test(line)) {
-        return i + 1;
-      }
-    }
-    return;
-  }
-  getLine(n) {
-    return this.lines[n - 1] ?? "";
-  }
-  findAll(pattern) {
-    const results = [];
-    for (let i = 0;i < this.lines.length; i++) {
-      const text = this.lines[i];
-      if (typeof pattern === "string" ? text.includes(pattern) : pattern.test(text)) {
-        results.push({ lineNo: i + 1, text });
-      }
-    }
-    return results;
-  }
-}
-var LIFECYCLE_COLUMN_NAMES = new Set(["status", "state", "stage"]);
-var MANAGED_COLUMN_NAMES = new Set([
-  "version",
-  "created_at",
-  "updated_at",
-  "created_by",
-  "updated_by",
-  "deleted_at",
-  "deleted_by"
-]);
-var AUTOMATION_WORKFLOW = /^%%workflow\s+name:\s*\S/;
-var AUTO_TYPE_DIRECTIVE2 = /^%%step\s+([A-Za-z_]\w*)\s+type:\s*([A-Za-z]\w*)\s*(.*)$/;
-var AUTO_PROP_DIRECTIVE2 = /^%%step\s+([A-Za-z_]\w*)\s+([A-Za-z_]\w*):\s*(.*)$/;
-function sagaPropsFromAutomation2(type, props) {
-  const out = { ...props };
-  const ref = (value) => value?.trim().match(/^\{\{\s*([^}]+?)\s*\}\}$/)?.[1] ?? null;
-  const move = (from, to) => {
-    const value = out[from];
-    if (value !== undefined && out[to] === undefined)
-      out[to] = value;
-    delete out[from];
-  };
-  if (type === "Decision") {
-    move("ruleTable", "rule");
-    move("table", "decisionTable");
-    delete out.inputs;
-  } else if (type === "CreateEntity") {
-    move("values", "fields");
-  } else if (type === "UpdateEntity" || type === "DeleteEntity") {
-    const target = ref(out.target);
-    if (target) {
-      out.targetSource = out.targetSource ?? target;
-      delete out.target;
-    } else
-      move("target", "targetField");
-    const value = ref(out.value);
-    if (value) {
-      out.source = out.source ?? value;
-      delete out.value;
-    }
-  } else if (type === "Formula") {
-    move("as", "target");
-    const left = ref(out.left);
-    if (left)
-      out.source = out.source ?? left;
-    else if (out.left !== undefined)
-      out.value = out.value ?? out.left;
-    delete out.left;
-    move("right", "operand");
-  } else if (type === "REST") {
-    move("body", "bodyTemplate");
-  }
-  return out;
-}
-var RESERVED_PAGE_NAMES = new Set(["admin", "api", "auth", "dashboard", "index", "login"]);
-var PERSON_ROLE_COLUMN_NAMES = new Set([
-  "assigned_to",
-  "author_id",
-  "lab_manager_id",
-  "manager_id",
-  "owner_id",
-  "pi_id",
-  "remediation_owner",
-  "remediation_owner_id",
-  "user_id"
-]);
-function isPersonRoleColumn(columnName) {
-  return columnName.endsWith("_by") || columnName.endsWith("_by_id") || PERSON_ROLE_COLUMN_NAMES.has(columnName);
-}
-function escapeRe(literal) {
-  return literal.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
-function isForeignKeyColumnName(columnName) {
-  return columnName.endsWith("_id") || columnName.endsWith("_by");
-}
-var REPORTS_PER_ROLE = 50;
-var DASHBOARDS_PER_ROLE = 10;
-var DASHBOARD_MIN_REPORTS = 3;
-
-class CheckEngine {
-  model;
-  issues = [];
-  sagaWrites = new Set;
-  src;
-  def = loadLanguageDefinition();
-  validHookTypes;
-  validCardinalities;
-  validModifiers = new Set(["PK", "FK", "UK", "UNIQUE", "OPTIONAL", "NULL"]);
-  validEntityKeys = new Set([
-    "audited",
-    "softDelete",
-    "prefix",
-    "label",
-    "icon",
-    "help",
-    "description",
-    "parent",
-    "identifier",
-    "mobile"
-  ]);
-  validFieldKeys = new Set([
-    "enum",
-    "ui",
-    "default",
-    "min",
-    "max",
-    "help",
-    "format",
-    "display",
-    "readonly",
-    "mandatory",
-    "rollup",
-    "calculated",
-    ...FIELD_PROPERTY_KEYS,
-    "unique"
-  ]);
-  validMetaKeys = new Set(["name", "kind", "version", "entity", "stack", "description"]);
-  validWorkflowKinds = new Set(["hook", "state", "saga"]);
-  validTriggerSources = /^(cron:|webhook:|message:)/;
-  validRoleExpr = /^role:[A-Za-z][A-Za-z0-9_]*(\|(?:role:)?[A-Za-z][A-Za-z0-9_]*)*$/;
-  identRe = /^[A-Za-z][A-Za-z0-9_]*$/;
-  slugRe = /^[a-z][a-z0-9_]*$/;
-  constructor(model, source) {
-    this.model = model;
-    this.src = new SourceIndex(source);
-    this.validHookTypes = new Set(this.def.hooks.types.map((h) => h.type));
-    this.validCardinalities = new Set(this.def.cardinalities.map.map((c) => c.operator));
-  }
-  add(issue) {
-    this.issues.push(issue);
-  }
-  error(code, message, opts = {}) {
-    this.add({ severity: "error", code, message, ...opts });
-  }
-  boundLifecycleEnum(entityName) {
-    const entity = this.model.entities.find((e) => e.name === entityName);
-    const column = ["status", "state", "stage"].find((c) => entity?.attributes.some((a) => a.name === c));
-    if (!column)
-      return;
-    for (const { text } of this.src.findAll(/^\s*%%field\s+\w+\.\w+\s+enum\s*:/)) {
-      const m = text.trim().match(/^%%field\s+(\w+)\.(\w+)\s+enum\s*:\s*(\w+)/);
-      if (m?.[1] === entityName && m[2] === column)
-        return m[3];
-    }
-    return;
-  }
-  warn(code, message, opts = {}) {
-    this.add({ severity: "warning", code, message, ...opts });
-  }
-  info(code, message, opts = {}) {
-    this.add({ severity: "info", code, message, ...opts });
-  }
-  run() {
-    for (const d of this.model.diagnostics) {
-      this.add({
-        severity: d.severity === "info" ? "info" : d.severity,
-        code: d.code,
-        message: d.message,
-        line: d.line
-      });
-    }
-    this.checkDocument();
-    this.checkEntities();
-    this.checkRelationships();
-    this.checkEnums();
-    this.checkFieldDirectives();
-    this.checkIndexDirectives();
-    this.checkEntityDirectives();
-    this.checkDisplayValues();
-    this.checkCategoryDirectives();
-    this.checkLineItems();
-    this.checkHelpText();
-    this.checkIcons();
-    this.checkSectionDirectives();
-    this.checkHooks();
-    this.checkAutomationTriggers();
-    this.checkGuards();
-    this.checkRbac();
-    this.checkTriggers();
-    this.checkWorkflowDirectives();
-    this.checkStepDirectives();
-    this.checkActionDirectives();
-    this.checkGraphCells();
-    this.checkTabDirectives();
-    this.checkEnumLabels();
-    this.checkRoleDirectives();
-    this.checkConfigDirectives();
-    this.checkReportDirectives();
-    this.checkDashboardDirectives();
-    this.checkReportingCoverage();
-    this.checkRuleDirectives();
-    this.checkRules();
-    this.checkWorkflows();
-    this.checkCrossDocument();
-    const errors = this.issues.filter((i) => i.severity === "error").length;
-    const warnings = this.issues.filter((i) => i.severity === "warning").length;
-    const infos = this.issues.filter((i) => i.severity === "info").length;
-    return { issues: this.issues, errors, warnings, infos, ok: errors === 0 };
-  }
-  entityToFkName(entityName) {
-    const snake = entityName.replace(/([a-z0-9])([A-Z])/g, "$1_$2").replace(/([A-Z]+)([A-Z][a-z])/g, "$1_$2").toLowerCase().replace(/^bus_/, "");
-    return `${snake}_id`;
-  }
-  fkToEntityName(fkAttr) {
-    if (isPersonRoleColumn(fkAttr))
-      return this.personEntity();
-    const base = fkAttr.slice(0, -3);
-    return base.replace(/(^|_)([a-z])/g, (_, _sep, ch) => ch.toUpperCase());
-  }
-  personEntity() {
-    const names = new Set(this.model.entities.map((e) => e.name));
-    if (names.has("User"))
-      return "User";
-    if (names.has("Staff"))
-      return "Staff";
-    if (names.has("Employee"))
-      return "Employee";
-    return "User";
-  }
-  checkDocument() {
-    const { meta } = this.model;
-    if (!meta.name) {
-      this.warn("EML001", "Missing document name.", {
-        hint: "Add  %%meta name: <YourModelName>  before the first section."
-      });
-    }
-    if (meta.kind && !["erd", "rules", "workflow"].includes(meta.kind)) {
-      this.warn("EML002", `Unknown %%meta kind: "${meta.kind}".`, {
-        hint: "Valid values: erd, rules, workflow",
-        line: this.src.findLine(`%%meta kind: ${meta.kind}`)
-      });
-    }
-    if (meta.stack && !["tanstack-start-nestjs", "openui5-odatav4"].includes(meta.stack)) {
-      this.warn("EML003", `Unknown %%meta stack: "${meta.stack}".`, {
-        hint: "Valid values: tanstack-start-nestjs, openui5-odatav4",
-        line: this.src.findLine(`%%meta stack:`)
-      });
-    }
-    for (const { lineNo, text } of this.src.findAll(/^\s*%%meta\b/)) {
-      const m = text.trim().match(/^%%meta\s+([A-Za-z_]\w*)\s*:\s*(.*)$/);
-      if (!m) {
-        this.error("EML005", `Invalid %%meta syntax: "${text.trim()}"`, {
-          line: lineNo,
-          hint: "Syntax: %%meta <key>: <value>",
-          context: text.trim()
-        });
-        continue;
-      }
-      const [key] = caps(m, 2);
-      if (!this.validMetaKeys.has(key)) {
-        this.warn("EML005", `Unknown %%meta key "${key}".`, {
-          line: lineNo,
-          hint: `Known keys: ${[...this.validMetaKeys].join(", ")}.`
-        });
-      }
-    }
-    if (this.model.entities.length === 0 && this.model.rules.length === 0 && this.model.workflows.length === 0) {
-      this.error("EML004", "Empty document: no entities, rules, or workflows found.", {
-        hint: "Add an erDiagram section with at least one entity block."
-      });
-    }
-  }
-  checkEntities() {
-    const seenNames = new Map;
-    for (const entity of this.model.entities) {
-      const entityLine = this.src.findLine(new RegExp(`^\\s*${entity.name}\\s*\\{`));
-      if (!this.identRe.test(entity.name)) {
-        this.error("EML100", `Invalid entity name "${entity.name}": must match ^[A-Za-z][A-Za-z0-9_]*$.`, {
-          line: entityLine,
-          hint: "Use PascalCase for entity names (e.g. CustomerOrder)."
-        });
-      }
-      const prev = seenNames.get(entity.name);
-      if (prev !== undefined) {
-        this.error("EML101", `Duplicate entity declaration "${entity.name}".`, {
-          line: entityLine,
-          hint: `First declared on line ${prev}. Merge both blocks into one.`
-        });
-      } else {
-        seenNames.set(entity.name, entityLine ?? 0);
-      }
-      if (entity.attributes.length === 0) {
-        this.warn("EML102", `Entity "${entity.name}" has no attributes.`, {
-          line: entityLine,
-          hint: "The generator will auto-add  string id PK  if no id is present."
-        });
-      }
-      if (RESERVED_PAGE_NAMES.has(entity.name.toLowerCase())) {
-        this.warn("EML516", `Entity "${entity.name}" is named like a page of the generated application (/${entity.name.toLowerCase()}), and its list page would replace that page.`, {
-          line: entityLine,
-          hint: `Rename it (for example Institution${entity.name}) and the columns that point at it (institution_${entity.name.toLowerCase()}_id). The reserved names are ${[...RESERVED_PAGE_NAMES].join(", ")}.`
-        });
-      }
-      this.checkAttributes(entity, entityLine);
-    }
-  }
-  checkAttributes(entity, entityLine) {
-    const declaredEntityNames = new Set(this.model.entities.map((e) => e.name));
-    const seenAttrNames = new Map;
-    const lastLineByName = new Map;
-    let pkCount = 0;
-    for (const attr of entity.attributes) {
-      const searchFrom = lastLineByName.has(attr.name) ? lastLineByName.get(attr.name) + 1 : entityLine;
-      const attrLine = this.src.findLine(new RegExp(`\\b${attr.name}\\b`), searchFrom) ?? this.src.findLine(new RegExp(`\\b${attr.name}\\b`), entityLine);
-      if (attrLine !== undefined)
-        lastLineByName.set(attr.name, attrLine);
-      if (!this.identRe.test(attr.name)) {
-        this.error("EML110", `Invalid attribute name "${entity.name}.${attr.name}": must match ^[A-Za-z][A-Za-z0-9_]*$.`, {
-          line: attrLine,
-          hint: "Use snake_case for attribute names (e.g. first_name, order_id)."
-        });
-      }
-      if (this.identRe.test(attr.name) && !this.slugRe.test(attr.name) && attr.name !== attr.name.toUpperCase()) {
-        this.info("EML111", `Attribute "${entity.name}.${attr.name}" is not snake_case.`, {
-          line: attrLine,
-          hint: "snake_case is recommended for attribute names per the EML spec."
-        });
-      }
-      if (seenAttrNames.has(attr.name)) {
-        this.warn("EML112", `Duplicate attribute "${entity.name}.${attr.name}".`, {
-          line: attrLine,
-          hint: `First occurrence on line ${seenAttrNames.get(attr.name)}. Remove the duplicate.`
-        });
-      } else {
-        seenAttrNames.set(attr.name, attrLine ?? 0);
-      }
-      if (attr.isPrimaryKey) {
-        pkCount++;
-        if (pkCount > 1) {
-          this.error("EML113", `Entity "${entity.name}" declares more than one PK (found "${attr.name}").`, {
-            line: attrLine,
-            hint: "Each entity may have exactly one primary key. Remove the extra PK modifier."
-          });
-        }
-      }
-      if (attr.isPrimaryKey && attr.isForeignKey) {
-        this.warn("EML104", `"${entity.name}.${attr.name}" is the primary key and is also marked FK.`, {
-          line: attrLine,
-          hint: `A key references nothing. Declare  string id PK  — other entities still reach ${entity.name} through ${this.entityToFkName(entity.name)} FK and the relationship line.`
-        });
-      }
-      if (attr.isForeignKey && !attr.isPrimaryKey && attr.required && (attr.name === this.entityToFkName(entity.name) || attr.name === "parent_id")) {
-        this.warn("EML126", `"${entity.name}.${attr.name}" is a required reference to ${entity.name} itself, so the first ${entity.name} can never be saved.`, {
-          line: attrLine,
-          hint: `Mark it OPTIONAL — empty at the top of the hierarchy:  string ${attr.name} FK OPTIONAL`
-        });
-      }
-      if (attr.isForeignKey && !attr.name.endsWith("_id")) {
-        const isPersonRole = attr.name.endsWith("_by");
-        this.warn("EML114", `Foreign key "${entity.name}.${attr.name}" does not end with "_id".`, {
-          line: attrLine,
-          hint: isPersonRole ? `Rename to "${attr.name}_id" — a _by column names a person by role, so it resolves to the user entity. Run  bun language/fixer.ts  to apply this automatically.` : `Convention: rename to "${attr.name}_id" so the generator can derive the referenced table. Run  bun language/fixer.ts  to apply this automatically.`
-        });
-      }
-      if (!attr.isForeignKey && !attr.isPrimaryKey && isForeignKeyColumnName(attr.name)) {
-        const target = this.fkToEntityName(attr.name);
-        if (declaredEntityNames.has(target) && attr.name !== entity.primaryKey) {
-          this.warn("EML119", `Column "${entity.name}.${attr.name}" looks like a reference to "${target}" but is not marked FK.`, {
-            line: attrLine,
-            hint: `Add FK:  ${attr.rawType ?? "string"} ${attr.name} FK. Without it the Application Dictionary records the column as String and the form shows the raw id instead of a "${target}" lookup.`
-          });
-        }
-      }
-      if (MANAGED_COLUMN_NAMES.has(attr.name.toLowerCase()) && !attr.isPrimaryKey) {
-        this.warn("EML103", `Column "${entity.name}.${attr.name}" is added by the generator.`, {
-          line: attrLine,
-          hint: `Every table carries ${[...MANAGED_COLUMN_NAMES].join(", ")} already. Delete the line: the generator's own definition is used, and yours is ignored.`
-        });
-      }
-      const def = this.def;
-      const rawBase = attr.rawType?.replace(/\(\d+\)/, "").toLowerCase();
-      if (rawBase && rawBase !== "string" && !(rawBase in def.types.map)) {
-        this.warn("EML115", `Unknown type "${attr.rawType}" on "${entity.name}.${attr.name}"; mapped to "string".`, {
-          line: attrLine,
-          hint: `Valid types: ${def.types.canonical.join(", ")} (plus aliases listed in appwithai-language.json).`
-        });
-      }
-      if (attr.isPrimaryKey && attrLine) {
-        const rawLine = this.src.getLine(attrLine).toUpperCase();
-        if (rawLine.includes("OPTIONAL") || rawLine.includes(" NULL ") || rawLine.endsWith(" NULL")) {
-          this.error("EML116", `Primary key "${entity.name}.${attr.name}" is marked OPTIONAL.`, {
-            line: attrLine,
-            hint: "Remove OPTIONAL from the PK attribute — primary keys are always required."
-          });
-        }
-      }
-      if (attrLine !== undefined) {
-        const raw = this.src.getLine(attrLine).trim().replace(/"[^"]*"\s*$/, "");
-        for (const token of raw.split(/\s+/).slice(2)) {
-          const upper = token.toUpperCase();
-          if (!upper || this.validModifiers.has(upper))
-            continue;
-          this.warn("EML118", `Unknown modifier "${token}" on "${entity.name}.${attr.name}" — it will be ignored.`, {
-            line: attrLine,
-            hint: `Known modifiers: ${[...this.validModifiers].join(", ")}. Use a quoted string for a description.`,
-            context: raw
-          });
-        }
-      }
-    }
-    if (pkCount === 0 && entity.attributes.length > 0) {
-      this.warn("EML117", `Entity "${entity.name}" has no primary key (PK modifier).`, {
-        line: entityLine,
-        hint: "Add  string id PK  as the first attribute or mark one existing attribute with PK."
-      });
-    }
-  }
-  checkRelationships() {
-    const entityNames = new Set(this.model.entities.map((e) => e.name));
-    const seenRels = new Map;
-    for (const rel of this.model.relationships) {
-      const relLine = this.src.findLine(new RegExp(`\\b${rel.source}\\b.+\\b${rel.target}\\b`));
-      if (!entityNames.has(rel.source)) {
-        this.error("EML120", `Relationship references undeclared entity "${rel.source}".`, {
-          line: relLine,
-          hint: `Add an entity block for "${rel.source}" in the erDiagram section.`
-        });
-      }
-      if (!entityNames.has(rel.target)) {
-        this.error("EML121", `Relationship references undeclared entity "${rel.target}".`, {
-          line: relLine,
-          hint: `Add an entity block for "${rel.target}" in the erDiagram section.`
-        });
-      }
-      if (rel.operator && !this.validCardinalities.has(rel.operator)) {
-        this.error("EML122", `Unknown cardinality operator "${rel.operator}" between "${rel.source}" and "${rel.target}".`, {
-          line: relLine,
-          hint: `Valid operators: ${[...this.validCardinalities].join("  ")}.`
-        });
-      }
-      if (rel.source === rel.target) {
-        this.info("EML123", `Self-referential relationship on "${rel.source}".`, {
-          line: relLine,
-          hint: "Self-references are valid (e.g. Category ||--o{ Category). Ensure parent_id is modelled."
-        });
-      }
-      const key = `${rel.source}|${rel.operator}|${rel.target}`;
-      if (seenRels.has(key)) {
-        this.warn("EML124", `Duplicate relationship: "${rel.source}" ${rel.operator} "${rel.target}".`, {
-          line: relLine,
-          hint: `First declared on line ${seenRels.get(key)}. Remove the duplicate.`
-        });
-      } else {
-        seenRels.set(key, relLine ?? 0);
-      }
-      if ((rel.cardinality === "manyToOne" || rel.cardinality === "oneToMany") && entityNames.has(rel.source) && entityNames.has(rel.target)) {
-        const manySideName = rel.cardinality === "manyToOne" ? rel.source : rel.target;
-        const oneSideName = rel.cardinality === "manyToOne" ? rel.target : rel.source;
-        const manySide = this.model.entities.find((e) => e.name === manySideName);
-        if (manySide && manySide.attributes.length > 0) {
-          const expectedFk = this.entityToFkName(oneSideName);
-          const fkExists = manySide.attributes.some((a) => a.isForeignKey || a.name === expectedFk);
-          if (!fkExists) {
-            this.info("EML125", `No FK attribute found in "${manySideName}" for relationship to "${oneSideName}".`, {
-              line: relLine,
-              hint: `Add  string ${expectedFk} FK  to "${manySideName}".`
-            });
-          }
-        }
-      }
-    }
-  }
-  checkEnums() {
-    const seenEnumNames = new Map;
-    for (const em of this.model.enums) {
-      const enumLine = this.src.findLine(new RegExp(`%%enum\\s+${em.name}\\s*:`));
-      if (!this.identRe.test(em.name)) {
-        this.error("EML130", `Invalid enum name "${em.name}": must match ^[A-Za-z][A-Za-z0-9_]*$.`, {
-          line: enumLine,
-          hint: "Use PascalCase for enum names (e.g. OrderStatus)."
-        });
-      }
-      if (seenEnumNames.has(em.name)) {
-        this.warn("EML131", `Duplicate enum declaration "%%enum ${em.name}".`, {
-          line: enumLine,
-          hint: `First declared on line ${seenEnumNames.get(em.name)}. Merge values into one %%enum directive.`
-        });
-      } else {
-        seenEnumNames.set(em.name, enumLine ?? 0);
-      }
-      if (em.values.length === 0) {
-        this.error("EML132", `Enum "${em.name}" has no values.`, {
-          line: enumLine,
-          hint: `Syntax: %%enum ${em.name}: value1, value2, value3`
-        });
-      }
-      const seenValues = new Set;
-      for (const v of em.values) {
-        if (seenValues.has(v)) {
-          this.warn("EML133", `Duplicate value "${v}" in enum "${em.name}".`, {
-            line: enumLine,
-            hint: "Remove the duplicate value."
-          });
-        }
-        seenValues.add(v);
-      }
-      for (const v of em.values) {
-        if (!/^[A-Za-z0-9_-]+$/.test(v)) {
-          this.warn("EML134", `Enum "${em.name}" value "${v}" contains special characters.`, {
-            line: enumLine,
-            hint: "Use alphanumeric, underscore, or hyphen values for safe serialization."
-          });
-        }
-      }
-    }
-  }
-  checkFieldLogic(entityName, attrName, key, expression, lineNo) {
-    const parsed = parseLogic(expression);
-    if (!parsed.ok) {
-      this.error("EML156", `%%field ${entityName}.${attrName} ${key}: does not parse — ${parsed.error}`, {
-        line: lineNo,
-        hint: "Write Compiere logic: @column@=value, @column@!value (not equal), >, <, >=, <=, joined by & and | and read left to right. A Yes/No column is Y or N; an empty value is ''.",
-        context: expression
-      });
-      return;
-    }
-    const entity = this.model.entities.find((candidate) => candidate.name === entityName);
-    if (!entity)
-      return;
-    const columns = new Set(entity.attributes.map((attribute) => attribute.name));
-    for (const variable of parsed.logic.variables) {
-      if (!columns.has(variable)) {
-        this.error("EML157", `%%field ${entityName}.${attrName} ${key}: reads @${variable}@, which ${entityName} does not declare.`, {
-          line: lineNo,
-          hint: `Field logic reads the record being edited, so it can name only ${entityName}'s own columns: ${[...columns].join(", ")}.`
-        });
-      }
-    }
-    if (key === "display" && parsed.logic.variables.includes(attrName)) {
-      this.warn("EML158", `%%field ${entityName}.${attrName} display: depends on its own value.`, {
-        line: lineNo,
-        hint: "A field hidden by its own value can never be shown again from the form, because nobody can see it to change it. Make it depend on another column."
-      });
-    }
-  }
-  checkFieldLogicTargets(entityAttrMap) {
-    const stateFields = this.stateFields();
-    for (const { lineNo, text } of this.src.findAll(/^\s*%%field\b/)) {
-      const m = text.trim().match(/^%%field\s+(\w+)\.(\w+)\s+(display|readonly|mandatory)\s*:/);
-      if (!m)
-        continue;
-      const [entityName, attrName, key] = caps(m, 3);
-      if (!entityAttrMap.get(entityName)?.has(attrName))
-        continue;
-      const entity = this.model.entities.find((candidate) => candidate.name === entityName);
-      const isKey = entity?.primaryKey === attrName;
-      const isState = stateFields.get(entityName) === attrName;
-      if (!isKey && !isState)
-        continue;
-      this.warn("EML159", `%%field ${entityName}.${attrName} ${key}: is on ${isKey ? "the primary key" : "the state field"}, which is never an input.`, {
-        line: lineNo,
-        hint: isKey ? "The key is on no form. Put the logic on the column a person fills in." : "The state field is system-managed: shown read-only in the record header and written only by workflows. Logic may read it (@" + attrName + "@=…) on other fields, but cannot be placed on it."
-      });
-    }
-  }
-  checkComputedFields() {
-    const declared = [];
-    const otherKeys = new Map;
-    for (const { lineNo, text } of this.src.findAll(/^\s*%%field\b/)) {
-      const m = text.trim().match(/^%%field\s+(\w+)\.(\w+)\s+([A-Za-z_]\w*)\s*:\s*(.+)$/);
-      if (!m)
-        continue;
-      const [entity, column, key, value] = caps(m, 4);
-      if (key === "rollup" || key === "calculated") {
-        declared.push({ entity, column, kind: key, expression: value.trim(), lineNo });
-      } else {
-        const id = `${entity}.${column}`;
-        if (!otherKeys.has(id))
-          otherKeys.set(id, new Set);
-        otherKeys.get(id)?.add(key);
-      }
-    }
-    if (!declared.length)
-      return;
-    const entityByName = new Map(this.model.entities.map((e) => [e.name, e]));
-    const numeric = (a) => !!a && (a.type === "integer" || a.type === "decimal");
-    const dated = (a) => !!a && (a.type === "date" || a.type === "datetime");
-    const computed = new Map;
-    for (const d of declared) {
-      const id = `${d.entity}.${d.column}`;
-      const before = computed.get(id);
-      if (before) {
-        this.error("EML196", `%%field ${id} is computed twice (${before.kind}: and ${d.kind}:).`, {
-          line: d.lineNo,
-          hint: "A column is either a rollup of its child rows or a formula over its own record. Keep one line."
-        });
-        continue;
-      }
-      computed.set(id, d);
-    }
-    const parentOf = new Map;
-    for (const { text } of this.src.findAll(/^\s*%%entity\b/)) {
-      const m = text.trim().match(/^%%entity\s+(\w+)\s+parent\s*:\s*(\w+)\s*$/);
-      if (m)
-        parentOf.set(m[1], m[2]);
-    }
-    for (const d of computed.values()) {
-      const entity = entityByName.get(d.entity);
-      const attr = entity?.attributes.find((a) => a.name === d.column);
-      if (!entity || !attr)
-        continue;
-      const where = `%%field ${d.entity}.${d.column} ${d.kind}:`;
-      if (d.kind === "rollup") {
-        const parsed = parseRollup(d.expression);
-        const named = parsed.ok ? entityByName.get(parsed.rollup.child) : undefined;
-        const problems = rollupProblems(d.expression, d.entity, named ? {
-          lineItem: parsed.ok && parentOf.get(parsed.rollup.child) === d.entity,
-          columns: named.attributes.map((a) => ({
-            name: a.name,
-            kind: numeric(a) ? "number" : dated(a) ? "date" : "other",
-            reference: !!a.isForeignKey,
-            computed: computed.get(`${named.name}.${a.name}`)?.kind ?? null,
-            rawType: a.rawType
-          }))
-        } : null);
-        for (const problem of problems) {
-          this.error(problem.code, `${where} ${problem.message}`, {
-            line: d.lineNo,
-            ...problem.hint ? { hint: problem.hint } : {},
-            ...problem.code === "EML180" ? { context: d.expression } : {}
-          });
-        }
-        if (!parsed.ok || problems.some((p) => p.code === "EML181"))
-          continue;
-        const rollup = parsed.rollup;
-        const result = rollup.fn === "count" || rollup.fn === "sum" || rollup.fn === "avg" ? "number" : "any";
-        if (result === "number" && !numeric(attr) || result === "any" && !numeric(attr) && !dated(attr)) {
-          this.warn("EML186", `${where} answers a ${result === "number" ? "number" : "number or date"}, but ${d.entity}.${d.column} is ${attr.rawType}.`, {
-            line: d.lineNo,
-            hint: "Declare the column as the type the rollup answers (decimal for sum and avg, integer for count), so the screen formats it as one."
-          });
-        }
-      } else {
-        const parsed = parseFormula(d.expression);
-        if (!parsed.ok) {
-          this.error("EML190", `${where} does not parse — ${parsed.error}`, {
-            line: d.lineNo,
-            hint: "Write a formula over @column@ values: + - * / and brackets, numbers, 'text', and round, abs, min, max, coalesce, concat, days, if(<logic>, a, b).",
-            context: d.expression
-          });
-          continue;
-        }
-        const columns = new Set(entity.attributes.map((a) => a.name));
-        for (const variable of parsed.formula.variables) {
-          if (!columns.has(variable)) {
-            this.error("EML191", `${where} reads @${variable}@, which ${d.entity} does not declare.`, {
-              line: d.lineNo,
-              hint: `A calculated field reads its own record: ${[...columns].join(", ")}.`
-            });
-          }
-        }
-        const kind = formulaResultKind(parsed.formula.root);
-        const textColumn = attr.type === "string" || attr.type === "text";
-        if (kind === "number" && !numeric(attr) || kind === "text" && !textColumn) {
-          this.warn("EML193", `${where} answers ${kind === "number" ? "a number" : "text"}, but ${d.entity}.${d.column} is ${attr.rawType}.`, {
-            line: d.lineNo,
-            hint: "Declare the column as the type the formula answers, so the screen formats it as one."
-          });
-        }
-      }
-      const reasons = [];
-      if (attr.isPrimaryKey || entity.primaryKey === d.column)
-        reasons.push("it is the primary key");
-      if (attr.isForeignKey)
-        reasons.push("it is a foreign key");
-      if (attr.required)
-        reasons.push("it is required");
-      if (attr.unique)
-        reasons.push("it is unique");
-      if (this.stateFields().get(d.entity) === d.column)
-        reasons.push("it is the state field");
-      if (this.model.indexes.some((i) => i.entity === d.entity && i.columns.includes(d.column)))
-        reasons.push("an %%index names it");
-      for (const { text } of this.src.findAll(/^\s*%%entity\b/)) {
-        const m = text.trim().match(/^%%entity\s+(\w+)\s+identifier\s*:\s*(.+)$/);
-        if (m && m[1] === d.entity && m[2].split(",").map((c) => c.trim()).includes(d.column)) {
-          reasons.push("it is the record's identifier");
-        }
-      }
-      for (const key of otherKeys.get(`${d.entity}.${d.column}`) ?? []) {
-        if (["enum", "default", "mandatory", "readonly", "min", "max"].includes(key))
-          reasons.push(`it has ${key}:`);
-      }
-      if (reasons.length) {
-        this.error("EML195", `${where} makes ${d.column} a column with no storage, but ${reasons.join(", ")}.`, {
-          line: d.lineNo,
-          hint: "A computed field is drawn by the screen and never stored or written. Remove what needs a stored value, or compute a different column."
-        });
-      }
-      const pattern = new RegExp(`\\b${d.column}\\b`);
-      for (const rule of this.model.rules) {
-        if (rule.entity === d.entity && pattern.test(rule.raw ?? rule.nodes.map((n) => n.label).join(`
-`))) {
-          this.error("EML197", `%%rule ${rule.name} on ${d.entity} reads ${d.column}, a computed field the server never sees.`, {
-            line: d.lineNo,
-            hint: "Rules run in the API, where a computed field has no value. Test the stored columns it is computed from."
-          });
-        }
-      }
-      for (const report of this.model.reports) {
-        if (new RegExp(`\\b(bus_)?${entity.tableName}\\b`).test(report.sql) && pattern.test(report.sql)) {
-          this.error("EML197", `%%report ${report.name} reads ${d.column}, a computed field with no database column.`, {
-            line: d.lineNo,
-            hint: "A report runs SQL against the database, where the column does not exist. Aggregate the stored columns in the query instead."
-          });
-        }
-      }
-    }
-    const byEntity = new Map;
-    for (const d of computed.values()) {
-      if (!byEntity.has(d.entity))
-        byEntity.set(d.entity, []);
-      byEntity.get(d.entity)?.push(d);
-    }
-    for (const [entityName, list] of byEntity) {
-      const { cycle } = computeOrder(list.map((d) => ({
-        column_name: d.column,
-        computed_kind: d.kind,
-        computed_expression: d.expression
-      })));
-      if (cycle) {
-        const first = list.find((d) => d.column === cycle[0]);
-        this.error("EML192", `Calculated fields of ${entityName} read each other in a circle: ${cycle.join(" → ")}.`, {
-          line: first?.lineNo,
-          hint: "A formula can read another computed field only if that one does not, in the end, read it back."
-        });
-      }
-    }
-  }
-  checkFieldDirectives() {
-    const entityNames = new Set(this.model.entities.map((e) => e.name));
-    const enumNames = new Set(this.model.enums.map((e) => e.name));
-    const entityAttrMap = new Map;
-    for (const e of this.model.entities) {
-      entityAttrMap.set(e.name, new Set(e.attributes.map((a) => a.name)));
-    }
-    const fieldLines = this.src.findAll(/^\s*%%field\b/);
-    for (const { lineNo, text } of fieldLines) {
-      const m = text.trim().match(/^%%field\s+(\w+)\.(\w+)\s+([A-Za-z_]\w*)\s*:\s*(.+)$/);
-      if (!m) {
-        this.error("EML140", `Invalid %%field syntax: "${text.trim()}"`, {
-          line: lineNo,
-          hint: "Syntax: %%field <Entity>.<attr> <key>: <value>",
-          context: text.trim()
-        });
-        continue;
-      }
-      const [entityName, attrName, key, value] = caps(m, 4);
-      if (!entityNames.has(entityName)) {
-        this.error("EML141", `%%field references undeclared entity "${entityName}".`, {
-          line: lineNo,
-          hint: `Declare "${entityName}" in the erDiagram section first.`
-        });
-        continue;
-      }
-      const attrs = entityAttrMap.get(entityName);
-      if (attrs && !attrs.has(attrName)) {
-        this.error("EML142", `%%field references undeclared attribute "${entityName}.${attrName}".`, {
-          line: lineNo,
-          hint: `Add "${attrName}" to the "${entityName}" entity block, or check for a typo.`
-        });
-      }
-      if (!this.validFieldKeys.has(key)) {
-        this.warn("EML143", `Unknown %%field key "${key}" on "${entityName}.${attrName}".`, {
-          line: lineNo,
-          hint: `Known keys: ${[...this.validFieldKeys].join(", ")}.`
-        });
-      }
-      if (key === "enum" && !enumNames.has(value.trim())) {
-        this.error("EML144", `%%field "${entityName}.${attrName}" references undeclared enum "${value.trim()}".`, {
-          line: lineNo,
-          hint: `Add  %%enum ${value.trim()}: value1, value2  before the erDiagram block.`
-        });
-      }
-      if (key === "enum" && enumNames.has(value.trim())) {
-        const entity = this.model.entities.find((e) => e.name === entityName);
-        const attr = entity?.attributes.find((a) => a.name === attrName);
-        const declared = this.model.enums.find((e) => e.name === value.trim());
-        const wordsOnly = declared?.values.some((v) => !/^-?\d+(\.\d+)?$/.test(v.trim()));
-        if (attr && wordsOnly && !["string", "text", "uuid"].includes(String(attr.type).toLowerCase())) {
-          this.warn("EML515", `Column "${entityName}.${attrName}" is ${attr.rawType} but is bound to enum "${value.trim()}", whose values are words — choosing one is refused (400).`, {
-            line: lineNo,
-            hint: `Declare the column as string, or bind an enum of numbers. If ${attrName} is a ranking, keep it string and let the enum order it.`
-          });
-        }
-      }
-      if ((key === "min" || key === "max") && Number.isNaN(Number(value.trim()))) {
-        this.warn("EML145", `%%field "${entityName}.${attrName}" has non-numeric ${key}: "${value.trim()}".`, {
-          line: lineNo,
-          hint: `${key}: should be a number, e.g.  ${key}: 0`
-        });
-      }
-      if (key === "display" || key === "readonly" || key === "mandatory") {
-        this.checkFieldLogic(entityName, attrName, key, value.trim(), lineNo);
-      }
-    }
-    this.checkFieldLogicTargets(entityAttrMap);
-    this.checkComputedFields();
-    this.checkFieldProperties();
-    const boundFields = new Set(this.src.findAll(/^\s*%%field\s+\w+\.\w+\s+enum\s*:/).map(({ text }) => {
-      const m = text.trim().match(/^%%field\s+(\w+)\.(\w+)/);
-      return m ? `${m[1]}.${m[2]}` : "";
-    }).filter(Boolean));
-    const entitiesWithMachines = new Set(this.model.workflows.filter((w) => w.kind === "state" && w.entity).map((w) => w.entity));
-    for (const entity of this.model.entities) {
-      for (const attr of entity.attributes) {
-        if (!LIFECYCLE_COLUMN_NAMES.has(attr.name))
-          continue;
-        if (attr.name !== "status" && !entitiesWithMachines.has(entity.name))
-          continue;
-        if (boundFields.has(`${entity.name}.${attr.name}`))
-          continue;
-        this.warn("EML146", `Column "${entity.name}.${attr.name}" has no %%field enum binding.`, {
-          line: this.src.findLine(new RegExp(`^\\s+\\w+\\s+${attr.name}\\b`)),
-          hint: `Declare  %%enum ${entity.name}Status: ...  and bind it with  %%field ${entity.name}.${attr.name} enum: ${entity.name}Status. Unbound, the Application Dictionary records free text and the form accepts values the state machine cannot act on.`
-        });
-      }
-    }
-  }
-  checkFieldProperties() {
-    const NUMERIC = new Set(["integer", "decimal"]);
-    const TEXTUAL = new Set(["string", "text"]);
-    const enumValues = new Map(this.model.enums.map((e) => [e.name, e.values]));
-    const enumOf = new Map;
-    for (const { text } of this.src.findAll(/^\s*%%field\s+\w+\.\w+\s+enum\s*:/)) {
-      const m = text.trim().match(/^%%field\s+(\w+)\.(\w+)\s+enum\s*:\s*(\w+)/);
-      if (m?.[1] && m[2] && m[3])
-        enumOf.set(`${m[1]}.${m[2]}`, m[3]);
-    }
-    const attrOf = (entity, column) => this.model.entities.find((e) => e.name === entity)?.attributes.find((a) => a.name === column);
-    const declared = new Map;
-    const values = new Map;
-    for (const { lineNo, text } of this.src.findAll(/^\s*%%field\b/)) {
-      const uniqueMatch = text.trim().match(/^%%field\s+(\w+)\.(\w+)\s+unique\s*:\s*(\S+)/);
-      if (uniqueMatch?.[1] && uniqueMatch[2]) {
-        this.warn("EML606", `%%field ${uniqueMatch[1]}.${uniqueMatch[2]} unique: is not read; a unique column is a unique index.`, {
-          line: lineNo,
-          hint: `Write  %%index ${uniqueMatch[1]}(${uniqueMatch[2]}) unique  instead (auto-fixed).`
-        });
-        continue;
-      }
-      const parsed = parseFieldPropertyLine(text);
-      if (!parsed)
-        continue;
-      const { entity, column, key, raw } = parsed;
-      const attr = attrOf(entity, column);
-      if (!attr)
-        continue;
-      const id = `${entity}.${column}.${key}`;
-      const earlier = declared.get(id);
-      if (earlier) {
-        this.warn("EML604", `%%field ${entity}.${column} ${key}: is declared twice; the later one (line ${lineNo}) wins.`, {
-          line: earlier.lineNo,
-          hint: "Delete the earlier line (auto-fixed)."
-        });
-      }
-      declared.set(id, { lineNo, raw });
-      if (key === "min" || key === "max") {
-        const n = Number(raw);
-        if (Number.isFinite(n))
-          this.remember(values, entity, column, key, n, lineNo);
-        if (!NUMERIC.has(String(attr.type))) {
-          this.warn("EML607", `%%field ${entity}.${column} ${key}: applies to a number, and ${column} is ${attr.rawType}.`, { line: lineNo, hint: `Remove the line, or declare ${column} as int or decimal.` });
-        }
-        continue;
-      }
-      const reading = readFieldProperty(key, raw);
-      if (!reading.ok) {
-        const code = key === "obscure" ? normalizeObscure(raw) : undefined;
-        if (code) {
-          this.warn("EML603", `%%field ${entity}.${column} obscure: "${raw}" is written ${code}.`, {
-            line: lineNo,
-            hint: `Write  obscure: ${code}  (auto-fixed).`
-          });
-        } else {
-          this.error("EML600", `%%field ${entity}.${column}: ${reading.reason}.`, {
-            line: lineNo,
-            hint: fieldPropertySpec(key)?.effect
-          });
-        }
-        continue;
-      }
-      this.remember(values, entity, column, key, reading.value, lineNo);
-      if (attr.isPrimaryKey && fieldPropertySpec(key)?.layer === "field") {
-        this.warn("EML605", `%%field ${entity}.${column} ${key}: sets a field the key never has.`, {
-          line: lineNo,
-          hint: "The primary key is on no form and in no list. Remove the line."
-        });
-      }
-      if ((key === "obscure" || key === "encrypted" || key === "lines" || key === "length") && !TEXTUAL.has(String(attr.type))) {
-        this.warn("EML607", `%%field ${entity}.${column} ${key}: applies to text, and ${column} is ${attr.rawType}.`, { line: lineNo, hint: `Remove the line, or declare ${column} as string or text.` });
-      }
-    }
-    for (const [col, props] of values) {
-      const [entity = "", column = ""] = col.split(".");
-      const attr = attrOf(entity, column);
-      const min = props.get("min");
-      const max = props.get("max");
-      if (min && max && Number(min.value) > Number(max.value)) {
-        this.warn("EML601", `%%field ${col}: min ${min.value} is above max ${max.value}.`, {
-          line: max.lineNo,
-          hint: "No value would be accepted. Swap them, or correct one."
-        });
-      }
-      const def = props.get("default");
-      if (!def || !attr)
-        continue;
-      const text = String(def.value);
-      if (text.startsWith("@"))
-        continue;
-      const bound = enumOf.get(col);
-      const allowed = bound ? enumValues.get(bound) : undefined;
-      let fault;
-      if (allowed && !allowed.includes(text)) {
-        fault = `is not one of ${bound}'s values (${allowed.join(", ")})`;
-      } else if (NUMERIC.has(String(attr.type))) {
-        const n = Number(text);
-        if (!Number.isFinite(n))
-          fault = `is not a number, and ${column} is ${attr.rawType}`;
-        else if (min && n < Number(min.value))
-          fault = `is below min ${min.value}`;
-        else if (max && n > Number(max.value))
-          fault = `is above max ${max.value}`;
-      } else if (String(attr.type) === "boolean" && !/^(Y|N|true|false)$/i.test(text)) {
-        fault = "is not Y or N";
-      }
-      if (fault) {
-        this.warn("EML602", `%%field ${col} default: "${text}" ${fault}.`, {
-          line: def.lineNo,
-          hint: "A default the column refuses fails every create that relies on it."
-        });
-      }
-    }
-  }
-  remember(values, entity, column, key, value, lineNo) {
-    const id = `${entity}.${column}`;
-    const props = values.get(id) ?? new Map;
-    props.set(key, { value, lineNo });
-    values.set(id, props);
-  }
-  checkIndexDirectives() {
-    const entityNames = new Set(this.model.entities.map((e) => e.name));
-    const entityAttrMap = new Map;
-    for (const e of this.model.entities) {
-      entityAttrMap.set(e.name, new Set(e.attributes.map((a) => a.name)));
-    }
-    for (const idx of this.model.indexes) {
-      const idxLine = this.src.findLine(new RegExp(`%%index\\s+${idx.entity}\\s*\\(`));
-      if (!entityNames.has(idx.entity)) {
-        this.error("EML150", `%%index references undeclared entity "${idx.entity}".`, {
-          line: idxLine,
-          hint: `Declare "${idx.entity}" in the erDiagram section.`
-        });
-        continue;
-      }
-      const attrs = entityAttrMap.get(idx.entity);
-      for (const col of idx.columns) {
-        if (attrs && !attrs.has(col)) {
-          this.error("EML151", `%%index on "${idx.entity}" references undeclared column "${col}".`, {
-            line: idxLine,
-            hint: `Add "${col}" to the "${idx.entity}" entity, or check for a typo.`
-          });
-        }
-      }
-      if (idx.columns.length === 0) {
-        this.error("EML152", `%%index on "${idx.entity}" has no columns.`, {
-          line: idxLine,
-          hint: "Syntax: %%index Entity(col1, col2) [unique]"
-        });
-      }
-    }
-  }
-  checkEntityDirectives() {
-    const entityNames = new Set(this.model.entities.map((e) => e.name));
-    const entityLines = this.src.findAll(/^\s*%%entity\b/);
-    const parents = this.declaredParents();
-    for (const { lineNo, text } of entityLines) {
-      const m = text.trim().match(/^%%entity\s+(\w+)\s+([A-Za-z_]\w*)\s*:\s*(.+)$/);
-      if (!m) {
-        this.error("EML160", `Invalid %%entity syntax: "${text.trim()}"`, {
-          line: lineNo,
-          hint: "Syntax: %%entity <EntityName> <key>: <value>"
-        });
-        continue;
-      }
-      const [entityName, key] = caps(m, 2);
-      if (!entityNames.has(entityName)) {
-        this.warn("EML161", `%%entity references undeclared entity "${entityName}".`, {
-          line: lineNo,
-          hint: `Declare "${entityName}" in the erDiagram section, or check the spelling.`
-        });
-      }
-      if (!this.validEntityKeys.has(key)) {
-        this.warn("EML162", `Unknown %%entity key "${key}" on "${entityName}".`, {
-          line: lineNo,
-          hint: `Known keys: ${[...this.validEntityKeys].join(", ")}.`
-        });
-      }
-      if (key === "mobile") {
-        const raw = (m[3] ?? "").trim();
-        if (readMobileValue(raw) === undefined) {
-          this.error("EML166", `%%entity ${entityName} mobile: "${raw}" is neither true nor false.`, {
-            line: lineNo,
-            hint: "Write `mobile: true` to offer these records in the phone app; leave the line out to keep them off it."
-          });
-        } else if (parents.has(entityName)) {
-          this.warn("EML167", `%%entity ${entityName} mobile: has no effect: ${entityName} is a line item of ${parents.get(entityName)}.`, {
-            line: lineNo,
-            hint: `A line item is shown inside its parent's window and follows its switch. Set \`%%entity ${parents.get(entityName)} mobile:\` instead and remove this line.`
-          });
-        }
-      }
-      if (key === "parent") {
-        const parentName = (m[3] ?? "").trim();
-        const parent = this.model.entities.find((candidate) => candidate.name === parentName);
-        const child = this.model.entities.find((candidate) => candidate.name === entityName);
-        if (!parent) {
-          this.error("EML147", `%%entity ${entityName} parent: "${parentName}" is not declared.`, {
-            line: lineNo,
-            hint: `Declare "${parentName}" in the erDiagram section, or name the entity that owns ${entityName}.`
-          });
-        } else if (parentName === entityName) {
-          this.error("EML147", `%%entity ${entityName} cannot be its own parent.`, {
-            line: lineNo,
-            hint: "A line item belongs to a different entity. Remove the directive if it has no owner."
-          });
-        } else if (child) {
-          const link = this.linkColumnTo(child, parentName);
-          if (!link) {
-            this.error("EML148", `%%entity ${entityName} parent: ${parentName}, but ${entityName} has no foreign key to it.`, {
-              line: lineNo,
-              hint: `Add \`string ${this.entityToFkName(parentName)} FK\` to ${entityName}. The tab links its rows to the open ${parentName} on that column.`
-            });
-          }
-        }
-      }
-    }
-  }
-  checkDisplayValues() {
-    const declared = new Map;
-    for (const { lineNo, text } of this.src.findAll(/^\s*%%entity\s+\w+\s+identifier\s*:/)) {
-      const m = text.trim().match(/^%%entity\s+(\w+)\s+identifier\s*:\s*(.*)$/);
-      if (!m?.[1])
-        continue;
-      const columns = (m[2] ?? "").split(",").map((column) => column.trim()).filter(Boolean);
-      declared.set(m[1], { columns, lineNo });
-    }
-    const boundToEnum = new Set(this.src.findAll(/^\s*%%field\s+\w+\.\w+\s+enum\s*:/).map(({ text }) => {
-      const m = text.trim().match(/^%%field\s+(\w+)\.(\w+)/);
-      return m ? `${m[1]}.${m[2]}` : "";
-    }).filter(Boolean));
-    for (const entity of this.model.entities) {
-      const statement = declared.get(entity.name);
-      if (statement) {
-        const byName = new Map(entity.attributes.map((attribute) => [attribute.name, attribute]));
-        if (statement.columns.length === 0) {
-          this.error("EML163", `%%entity ${entity.name} identifier: names no column.`, {
-            line: statement.lineNo,
-            hint: `List the columns a ${entity.name} is called by, e.g. \`%%entity ${entity.name} identifier: name\`.`
-          });
-          continue;
-        }
-        for (const column of statement.columns) {
-          const attribute = byName.get(column);
-          if (!attribute) {
-            this.error("EML163", `%%entity ${entity.name} identifier: names "${column}", which ${entity.name} does not declare.`, {
-              line: statement.lineNo,
-              hint: `Name one of ${entity.name}'s own columns: ${entity.attributes.filter((a) => !a.isPrimaryKey).map((a) => a.name).join(", ")}.`
-            });
-          } else if (attribute.isPrimaryKey || column === entity.primaryKey) {
-            this.warn("EML164", `%%entity ${entity.name} identifier: names the primary key "${column}".`, {
-              line: statement.lineNo,
-              hint: "The key is a uuid, which is exactly what a display value exists to hide. Name the columns a person would quote."
-            });
-          }
-        }
-        const named = statement.columns.map((column) => byName.get(column)).filter((attribute) => !!attribute && !attribute.isPrimaryKey);
-        if (named.length > 0 && named.every((a) => boundToEnum.has(`${entity.name}.${a.name}`))) {
-          this.warn("EML164", `%%entity ${entity.name} identifier: names only columns bound to an enum.`, {
-            line: statement.lineNo,
-            hint: "Every row would read the same few words. Add the column, or the parent, that tells one record from another."
-          });
-        }
-        const own = named.filter((a) => !a.isForeignKey);
-        if (own.length > 0 && own.every((a) => !a.required)) {
-          this.warn("EML164", `%%entity ${entity.name} identifier: names only optional columns of its own (${own.map((a) => a.name).join(", ")}).`, {
-            line: statement.lineNo,
-            hint: "A record with them empty has no name of its own. Name a column that is always filled, or make one required."
-          });
-        }
-        continue;
-      }
-      const guess = this.derivedDisplayValue(entity, boundToEnum);
-      if (!guess)
-        continue;
-      this.info("EML165", `"${entity.name}" has no column that names it, so its records will be called by ${guess.describe}.`, {
-        line: this.src.findLine(new RegExp(`^\\s*${entity.name}\\s*\\{`)),
-        hint: `That is what each ${entity.name} shows in every dropdown and in place of every reference to it. ` + `If it is how people tell one ${entity.name} from another, declare it so it stays that way: ` + `\`%%entity ${entity.name} identifier: ${guess.columns.join(", ") || "<column>, <column>"}\`. ` + `Otherwise name the columns they would quote instead.`
-      });
-    }
-  }
-  derivedDisplayValue(entity, boundToEnum) {
-    const byName = new Map(entity.attributes.map((attribute) => [attribute.name, attribute]));
-    const has = (name) => byName.has(name);
-    const isEnum = (name) => boundToEnum.has(`${entity.name}.${name}`);
-    const primaryKey = entity.primaryKey;
-    const isOwnKey = (attribute) => (attribute.isPrimaryKey || attribute.name === primaryKey) && !attribute.isForeignKey;
-    const prefixes = [
-      primaryKey?.endsWith("_id") ? primaryKey.slice(0, -3) : undefined,
-      entity.name.replace(/([a-z0-9])([A-Z])/g, "$1_$2").toLowerCase()
-    ].filter((prefix, i, all) => !!prefix && all.indexOf(prefix) === i);
-    const prefixed = (...suffixes) => prefixes.some((prefix) => suffixes.some((suffix) => {
-      const attribute = byName.get(`${prefix}_${suffix}`);
-      return !!attribute && !attribute.isForeignKey && !isEnum(attribute.name);
-    }));
-    if (["name", "full_name", "display_name", "title", "label", "subject"].some(has))
-      return;
-    if (prefixed("name", "title", "label"))
-      return;
-    if (has("first_name") && has("last_name"))
-      return;
-    if (["code", "reference", "number"].some(has))
-      return;
-    if (prefixed("code", "reference", "number"))
-      return;
-    const references = entity.attributes.filter((attribute) => !isOwnKey(attribute) && attribute.isForeignKey && isForeignKeyColumnName(attribute.name));
-    if (references.length >= 2) {
-      const pair = references.slice(0, 2).map((attribute) => attribute.name);
-      return { columns: pair, describe: `its first two references, ${pair.join(" and ")}` };
-    }
-    const readable = entity.attributes.find((attribute) => !isOwnKey(attribute) && !attribute.isForeignKey && !isEnum(attribute.name) && !attribute.name.endsWith("_id") && (attribute.type === "string" || attribute.type === "text"));
-    if (readable) {
-      return { columns: [readable.name], describe: `its first text column, ${readable.name}` };
-    }
-    const parent = references[0];
-    const when = entity.attributes.find((attribute) => attribute.type === "date" || attribute.type === "datetime");
-    if (parent && when) {
-      return {
-        columns: [parent.name, when.name],
-        describe: `its parent and a date, ${parent.name} and ${when.name}`
-      };
-    }
-    return { columns: [], describe: "its id, because it has no column a person could read" };
-  }
-  declaredParents() {
-    const parents = new Map;
-    for (const { text } of this.src.findAll(/^\s*%%entity\b/)) {
-      const m = text.trim().match(/^%%entity\s+(\w+)\s+parent\s*:\s*(\S+)\s*$/);
-      if (m?.[1] && m[2])
-        parents.set(m[1], m[2]);
-    }
-    return parents;
-  }
-  categorisedEntities() {
-    const named = new Map;
-    for (const { lineNo, text } of this.src.findAll(/^\s*%%category\b/)) {
-      const m = text.match(/entities\s*:\s*([^;]*)/);
-      if (!m?.[1])
-        continue;
-      for (const raw of m[1].split(",")) {
-        const name = raw.trim();
-        if (name && !named.has(name))
-          named.set(name, lineNo);
-      }
-    }
-    return named;
-  }
-  linkColumnTo(entity, parentName) {
-    const snake = parentName.replace(/([a-z0-9])([A-Z])/g, "$1_$2").replace(/([A-Z]+)([A-Z][a-z])/g, "$1_$2").toLowerCase();
-    return entity.attributes.find((attribute) => attribute.isForeignKey && (attribute.name === `${snake}_id` || attribute.name.startsWith(`${snake}_`)));
-  }
-  checkCategoryDirectives() {
-    for (const { lineNo, text } of this.src.findAll(/^\s*%%category\b/)) {
-      const body = text.trim().replace(/^%%\s*category\b\s*/i, "");
-      if (!body)
-        continue;
-      const keys = body.split(";").map((segment) => segment.trim()).filter(Boolean).map((segment) => segment.slice(0, segment.indexOf(":")).trim().toLowerCase());
-      if (!keys.includes("name")) {
-        const shorthand = body.match(/^([^:;]+):\s*(.+)$/);
-        this.warn("EML154", "%%category has no `name:` key, so nothing is declared.", {
-          line: lineNo,
-          hint: shorthand ? `Write it as \`%%category name: ${shorthand[1]?.trim()}; entities: ${shorthand[2]?.trim()}\`. Without \`name:\` the parser skips the line and every entity in it falls into the default General category.` : "Syntax: %%category name: <Name>; description: …; icon: …; entities: <A>, <B>. `name` is the only required key, and a directive without it is dropped."
-        });
-      }
-    }
-  }
-  checkLineItems() {
-    const parents = this.declaredParents();
-    const categorised = this.categorisedEntities();
-    const declared = new Map(this.model.entities.map((e) => [e.name, e]));
-    for (const [child, parent] of parents) {
-      const line = categorised.get(child);
-      if (line === undefined || !declared.has(child))
-        continue;
-      this.warn("EML150", `"${child}" is a line item of "${parent}" but is named in a %%category.`, {
-        line,
-        hint: `A category lists what the dashboard shows, and a child has no card — it is reached by opening a ${parent}. Remove "${child}" from the entities: list.`
-      });
-    }
-    const effective = new Map;
-    for (const [child, parent] of parents) {
-      const entity = declared.get(child);
-      if (!entity || parent === child || !declared.has(parent))
-        continue;
-      if (this.linkColumnTo(entity, parent))
-        effective.set(child, parent);
-    }
-    const depth = (name) => {
-      let levels = 0;
-      const seen = new Set;
-      for (let current = effective.get(name);current !== undefined && !seen.has(current); current = effective.get(current)) {
-        seen.add(current);
-        levels++;
-      }
-      return levels;
-    };
-    const children = new Map(effective);
-    for (const child of [...effective.keys()].sort((a, b) => depth(a) - depth(b))) {
-      const parent = effective.get(child);
-      const grandparent = children.get(parent);
-      if (!grandparent)
-        continue;
-      children.delete(child);
-      const link = this.linkColumnTo(declared.get(child), parent);
-      this.info("EML155", `"${child}" is a line item of "${parent}", which is itself a line item of "${grandparent}", so "${child}" is generated as a top-level entity.`, {
-        line: this.src.findLine(new RegExp(`^\\s*%%entity\\s+${child}\\s+parent\\s*:`)),
-        hint: `A line item's tab sits one level inside a top-level entity's window; there is no third level. ` + `"${child}" keeps its foreign key ${link?.name} but gets a window and a dashboard card of its own, and the ${parent} page does not list it. ` + `If that is what you want, remove the \`parent:\` directive and the note goes; ` + `to list it under "${grandparent}" instead, give it a foreign key to "${grandparent}" and declare \`parent: ${grandparent}\`.`
-      });
-    }
-    const LINE_ITEM_NOUNS = /(Line|LineItem|Item|Detail|Entry|Row)s?$/;
-    for (const entity of this.model.entities) {
-      if (parents.has(entity.name))
-        continue;
-      let candidate;
-      for (const other of declared.keys()) {
-        if (other === entity.name || other.length < 3)
-          continue;
-        if (!entity.name.startsWith(other) || entity.name.length <= other.length)
-          continue;
-        if (!this.linkColumnTo(entity, other))
-          continue;
-        if (!candidate || other.length > candidate.length)
-          candidate = other;
-      }
-      if (!candidate && LINE_ITEM_NOUNS.test(entity.name)) {
-        for (const attribute of entity.attributes) {
-          if (!attribute.isForeignKey || attribute.isPrimaryKey)
-            continue;
-          if (!isForeignKeyColumnName(attribute.name))
-            continue;
-          if (isPersonRoleColumn(attribute.name))
-            continue;
-          const target = this.fkToEntityName(attribute.name);
-          const match = [...declared.keys()].find((name) => name !== entity.name && (name === target || name.endsWith(target)));
-          if (match && this.linkColumnTo(entity, match)) {
-            candidate = match;
-            break;
-          }
-        }
-      }
-      if (!candidate)
-        continue;
-      const link = this.linkColumnTo(entity, candidate);
-      this.info("EML149", `"${entity.name}" looks like a line item of "${candidate}" but declares no parent.`, {
-        line: this.src.findLine(new RegExp(`^\\s*${entity.name}\\s*\\{`)),
-        hint: `If a list of every ${entity.name} away from its ${candidate} is not a screen anyone opens, ` + `declare \`%%entity ${entity.name} parent: ${candidate}\` — the dictionary then drops its dashboard ` + `card and gives it a tab inside the ${candidate} window, linked on ${link?.name}. ` + `If it is a thing in its own right, leave it: a reference is the opposite on all three questions (§3.5.1).`
-      });
-    }
-  }
-  checkIcons() {
-    const own = new Map;
-    for (const { text, lineNo } of this.src.findAll(/^\s*%%entity\s+\w+\s/)) {
-      const match = /^\s*%%entity\s+(\w+)\s+(?:.*;\s*)?icon:\s*([^;]+)/.exec(text);
-      if (!match)
-        continue;
-      const [, entity = "", name = ""] = match;
-      own.set(entity, name.trim());
-      if (!isKnownIcon(name))
-        this.unknownIcon(`%%entity ${entity}`, name, lineNo, entity);
-    }
-    for (const { text, lineNo } of this.src.findAll(/^\s*%%category\b/)) {
-      const name = /\bicon:\s*([^;]+)/.exec(text)?.[1];
-      const category = /\bname:\s*([^;]+)/.exec(text)?.[1]?.trim() ?? "";
-      if (name && !isKnownIcon(name))
-        this.unknownIcon(`%%category ${category}`, name, lineNo, category);
-    }
-    const taken = new Set([...own.values()].map(iconId));
-    for (const entity of this.model.entities) {
-      if (own.has(entity.name))
-        continue;
-      const icon = suggestIcon(entity.name, taken);
-      taken.add(icon);
-      this.warn("EML169", `Entity "${entity.name}" has no %%entity icon:.`, {
-        line: this.src.findLine(new RegExp(`^\\s*%%entity\\s+${entity.name}\\s`)) ?? this.src.findLine(new RegExp(`^\\s*${entity.name}\\s*\\{`)),
-        context: `${entity.name}=${iconLabel(icon)}`,
-        hint: `Add \`%%entity ${entity.name} icon: ${iconLabel(icon)}\`, or another name from https://lucide.dev/icons that depicts it better. It is what the dashboard card, the window heading and the navigation draw: the first thing that tells a person what this is.`
-      });
-    }
-  }
-  unknownIcon(where, name, line, subject) {
-    const icon = iconLabel(nearestIcon(name) ?? suggestIcon(subject));
-    this.warn("EML179", `${where} icon: "${name.trim()}" is not an icon lucide has.`, {
-      line,
-      context: `${name.trim()}=${icon}`,
-      hint: `Nothing would be drawn for it. Write \`${icon}\`, or look one up at https://lucide.dev/icons.`
-    });
-  }
-  nameAsWords(name) {
-    return name.replace(/[_.]+/g, " ").trim().toLowerCase();
-  }
-  restatedHelp(subject, text) {
-    const [entity = "", column = ""] = subject.split(".");
-    const body = text.trim().replace(/\.+$/, "").trim().toLowerCase();
-    const own = this.nameAsWords(column || entity);
-    const of = entity.toLowerCase();
-    if (/^unique identifier( for \w+)?$/.test(body))
-      return "restates the key";
-    if (new RegExp(`^(the )?${escapeRe(own)}( for ${escapeRe(of)})?$`).test(body)) {
-      return "is the name again, in prose";
-    }
-    if (new RegExp(`^${escapeRe(of)} is an? [\\w -]*(record|entity|table|object)\\b`).test(body)) {
-      return "is a template sentence, not a description";
-    }
-    return;
-  }
-  checkHelpText() {
-    const entityHelp = new Map;
-    const fieldHelp = new Map;
-    for (const { lineNo, text } of this.src.findAll(/^\s*%%entity\b/)) {
-      const m = text.trim().match(/^%%entity\s+(\w+)\s+(?:help|description)\s*:\s*(.+)$/);
-      if (m?.[1] && m[2])
-        entityHelp.set(m[1], { text: m[2], line: lineNo });
-    }
-    for (const { lineNo, text } of this.src.findAll(/^\s*%%field\b/)) {
-      const m = text.trim().match(/^%%field\s+([\w.]+)\s+help\s*:\s*(.+)$/);
-      if (m?.[1] && m[2])
-        fieldHelp.set(m[1], { text: m[2], line: lineNo });
-    }
-    for (const entity of this.model.entities) {
-      const entityLine = this.src.findLine(new RegExp(`^\\s*${entity.name}\\s*\\{`));
-      const help = entityHelp.get(entity.name);
-      if (!help) {
-        this.warn("EML152", `Entity "${entity.name}" has no %%entity help:.`, {
-          line: entityLine,
-          hint: `Add \`%%entity ${entity.name} help: …\` — what this record is for in the business, when one is created, and what distinguishes it from the entities it sounds like. It becomes sys_table.description and opens the entity's section of the manual.`
-        });
-      } else {
-        const why = this.restatedHelp(entity.name, help.text);
-        if (why) {
-          this.warn("EML151", `%%entity ${entity.name} help: ${why}.`, {
-            line: help.line,
-            hint: `"${help.text.trim().slice(0, 60)}" tells a reader nothing the entity name did not. Say what the business does with these records — the domain knowledge behind the name is the whole reason this line exists.`
-          });
-        }
-      }
-      const undocumented = entity.attributes.filter((attribute) => !MANAGED_COLUMN_NAMES.has(attribute.name.toLowerCase())).filter((attribute) => !attribute.isPrimaryKey).filter((attribute) => !fieldHelp.has(`${entity.name}.${attribute.name}`)).map((attribute) => attribute.name);
-      if (undocumented.length > 0) {
-        const shown = undocumented.slice(0, 6).join(", ");
-        const rest = undocumented.length > 6 ? `, and ${undocumented.length - 6} more` : "";
-        this.warn("EML153", `${entity.name} has ${undocumented.length} column${undocumented.length === 1 ? "" : "s"} with no %%field help:.`, {
-          line: entityLine,
-          hint: `Add \`%%field ${entity.name}.<column> help: …\` for ${shown}${rest}. Each becomes sys_column.description — the hint under the control and the column's row in the manual — and a column without one prints a dash.`
-        });
-      }
-      for (const attribute of entity.attributes) {
-        const field = fieldHelp.get(`${entity.name}.${attribute.name}`);
-        if (!field)
-          continue;
-        const why = this.restatedHelp(`${entity.name}.${attribute.name}`, field.text);
-        if (why) {
-          this.warn("EML151", `%%field ${entity.name}.${attribute.name} help: ${why}.`, {
-            line: field.line,
-            hint: `"${field.text.trim().slice(0, 60)}" repeats the column name. Say why the value matters, what is expected in it, and what happens downstream — a reference column should say what the reference is *for*, not that it is one.`
-          });
-        }
-      }
-    }
-  }
-  restatedSectionHelp(name, text) {
-    const own = this.nameAsWords(name);
-    const body = text.trim().replace(/\.+$/, "").trim().toLowerCase().replace(/^(the|all)\s+/, "").replace(/\s+(fields?|information|info|details|data|section|columns?)$/, "").trim();
-    return body === own || body === "";
-  }
-  checkSectionDirectives() {
-    const directives = parseSectionDirectives(this.src.text());
-    const declared = new Map(this.model.entities.map((entity) => [entity.name, entity]));
-    for (const directive of directives) {
-      if (directive.missing.length > 0) {
-        this.error("EML171", `%%section is missing ${directive.missing.map((key) => `\`${key}:\``).join(", ")}.`, {
-          line: directive.line,
-          hint: "Syntax: %%section entity: <Entity>; name: <Label>; help: <what this section is for>; rows: <column>, <column> | <column>. Rows are separated by `|`, the one or two columns of a row by `,`."
-        });
-        continue;
-      }
-      if (directive.entity && !declared.has(directive.entity)) {
-        this.error("EML173", `%%section names entity "${directive.entity}", which is not declared.`, {
-          line: directive.line,
-          hint: "Use the entity's name exactly as the erDiagram declares it — it is case-sensitive, like every other directive's."
-        });
-      }
-    }
-    const byEntity = sectionsByEntity(directives);
-    const stateFieldsByEntity = this.stateFields();
-    for (const entity of this.model.entities) {
-      const entityLine = this.src.findLine(new RegExp(`^\\s*${entity.name}\\s*\\{`));
-      const sections = byEntity.get(entity.name);
-      const stateField = stateFieldsByEntity.get(entity.name);
-      const columns = entity.attributes.filter((attribute) => !attribute.isPrimaryKey && attribute.name !== stateField);
-      if (!sections || sections.length === 0) {
-        if (columns.length === 0)
-          continue;
-        this.warn("EML170", `Entity "${entity.name}" declares no %%section, so its form is one flat list.`, {
-          line: entityLine,
-          hint: `Add \`%%section entity: ${entity.name}; name: <Label>; help: …; rows: <a>, <b> | <c>\` lines placing every column but the key — two per row, a row of one for text that needs the width. The sections are the form a person uses all day, and the model is the only place they are decided.`
-        });
-        continue;
-      }
-      const known = new Set(entity.attributes.map((attribute) => attribute.name));
-      const key = entity.attributes.find((attribute) => attribute.isPrimaryKey)?.name;
-      const placed = new Set;
-      for (const section of sections) {
-        if (!section.help) {
-          this.warn("EML177", `%%section "${entity.name}.${section.name}" has no help:.`, {
-            line: section.lines[0],
-            hint: "Add `help: …` — what this part of the form is for, and what has to be true before it is complete. It is printed under the section's heading."
-          });
-        } else if (this.restatedSectionHelp(section.name, section.help)) {
-          this.warn("EML177", `%%section "${entity.name}.${section.name}" help: restates its name.`, {
-            line: section.lines[0],
-            hint: `"${section.help.trim().slice(0, 60)}" repeats the heading. Say what the person filling it in is doing there.`
-          });
-        }
-      }
-      for (const directive of directives) {
-        if (directive.entity !== entity.name || !directive.rows)
-          continue;
-        for (const row of directive.rows) {
-          if (row.length > 2) {
-            this.error("EML174", `%%section row "${row.join(", ")}" of ${entity.name} has ${row.length} columns; a row holds one or two.`, {
-              line: directive.line,
-              hint: "The form is a two-column grid. Split the row with `|` — pair what is filled in together, and give a long column a row of its own."
-            });
-          }
-          for (const column of row) {
-            if (column === key) {
-              this.error("EML176", `%%section places "${entity.name}.${column}", the primary key.`, {
-                line: directive.line,
-                hint: "The key is a generated uuid that no form shows. Leave it out of every row."
-              });
-              continue;
-            }
-            if (!known.has(column)) {
-              const near = [...known].find((name) => name.toLowerCase() === column.toLowerCase().replace(/\s+/g, "_"));
-              this.error("EML176", `%%section places "${entity.name}.${column}", which ${entity.name} does not declare.`, {
-                line: directive.line,
-                hint: near ? `Did you mean \`${near}\`? Rows name columns exactly as the erDiagram declares them.` : `Rows name columns of ${entity.name} exactly as the erDiagram declares them: ${[...known].filter((name) => name !== key).join(", ")}.`
-              });
-              continue;
-            }
-            if (column === stateField) {
-              this.warn("EML178", `%%section places "${entity.name}.${column}", the state field, in the form body.`, {
-                line: directive.line,
-                hint: `Remove ${column} from the row. The state is shown read-only in the header of ${entity.name}'s form and as a column of its list, and only background workflows change it — a field in the body would offer a change nobody may make.`
-              });
-              continue;
-            }
-            if (placed.has(column)) {
-              this.warn("EML175", `"${entity.name}.${column}" is placed in two %%section rows.`, {
-                line: directive.line,
-                hint: "A field appears once on a form. The first placement is used; remove this one."
-              });
-              continue;
-            }
-            placed.add(column);
-          }
-        }
-      }
-      const unplaced = columns.map((attribute) => attribute.name).filter((name) => !placed.has(name));
-      if (unplaced.length > 0) {
-        const last = sections[sections.length - 1];
-        this.warn("EML172", `${entity.name} leaves ${unplaced.length} column${unplaced.length === 1 ? "" : "s"} out of every %%section: ${unplaced.join(", ")}.`, {
-          line: last?.lines[last.lines.length - 1],
-          hint: `Place ${unplaced.join(", ")} in the row ${unplaced.length === 1 ? "it belongs" : "they belong"} to. Unplaced columns are generated into a collapsed "${UNPLACED_SECTION}" section at the end of the form, which nobody designed.`
-        });
-      }
-    }
-  }
-  checkHooks() {
-    const entityNames = new Set(this.model.entities.map((e) => e.name));
-    const entityAttrMap = new Map;
-    for (const e of this.model.entities) {
-      entityAttrMap.set(e.name, new Set(e.attributes.map((a) => a.name)));
-    }
-    const seenHooks = new Map;
-    for (const hook of this.model.hooks) {
-      const hookLine = this.src.findLine(new RegExp(`%%hook\\s+${hook.type}\\s+${hook.handler}\\s+on\\s+${hook.entity}`));
-      if (!this.validHookTypes.has(hook.type)) {
-        this.error("EML200", `Unknown hook type "${hook.type}" in %%hook.`, {
-          line: hookLine,
-          hint: `Valid hook types: ${[...this.validHookTypes].join(", ")}.`
-        });
-      }
-      if (!this.identRe.test(hook.handler)) {
-        this.error("EML201", `Invalid hook handler name "${hook.handler}".`, {
-          line: hookLine,
-          hint: "Handler names must match ^[A-Za-z_][A-Za-z0-9_]*$ (camelCase recommended)."
-        });
-      }
-      if (!entityNames.has(hook.entity)) {
-        this.warn("EML202", `%%hook "${hook.handler}" references undeclared entity "${hook.entity}".`, {
-          line: hookLine,
-          hint: `Declare "${hook.entity}" in the erDiagram section.`
-        });
-      }
-      if (hook.fields.length > 0 && entityNames.has(hook.entity)) {
-        const attrs = entityAttrMap.get(hook.entity);
-        for (const field of hook.fields) {
-          if (attrs && !attrs.has(field)) {
-            this.warn("EML203", `%%hook "${hook.handler}" references undeclared field "${hook.entity}.${field}".`, {
-              line: hookLine,
-              hint: `Add "${field}" to "${hook.entity}", or check for a typo.`
-            });
-          }
-        }
-      }
-      const hookKey = `${hook.entity}|${hook.type}|${hook.handler}`;
-      if (seenHooks.has(hookKey)) {
-        this.warn("EML204", `Duplicate hook: "${hook.type} ${hook.handler} on ${hook.entity}".`, {
-          line: hookLine,
-          hint: `Already declared on line ${seenHooks.get(hookKey)}. Remove the duplicate.`
-        });
-      } else {
-        seenHooks.set(hookKey, hookLine ?? 0);
-      }
-    }
-  }
-  stateFields() {
-    const fields = new Map;
-    for (const wf of this.model.workflows) {
-      if (wf.kind !== "state" || !wf.entity)
-        continue;
-      const entity = this.model.entities.find((candidate) => candidate.name === wf.entity);
-      const field = entity && stateFieldOf(entity.attributes.map((attribute) => attribute.name));
-      if (field)
-        fields.set(wf.entity, field);
-    }
-    return fields;
-  }
-  finalStates(entity) {
-    return this.model.workflows.filter((wf) => wf.entity === entity && wf.kind === "state").flatMap((wf) => wf.transitions.filter((t) => t.to === "[*]").map((t) => t.from));
-  }
-  checkRbac() {
-    const entityNames = new Set(this.model.entities.map((e) => e.name));
-    const crudOps = new Set([
-      "create",
-      "insert",
-      "add",
-      "read",
-      "view",
-      "select",
-      "list",
-      "update",
-      "edit",
-      "write",
-      "modify",
-      "delete",
-      "remove",
-      "destroy",
-      "*",
-      "all",
-      "any"
-    ]);
-    const movesOf = (entity) => {
-      const moves = [];
-      for (const wf of this.model.workflows) {
-        if (wf.entity !== entity || wf.kind !== "state")
-          continue;
-        for (const t of wf.transitions) {
-          if (t.from === "[*]" || t.to === "[*]")
-            continue;
-          moves.push({ workflow: wf.name, from: t.from, to: t.to, event: t.event });
-        }
-      }
-      return moves;
-    };
-    const guarded = new Set;
-    for (const { lineNo, text } of this.src.findAll(/^\s*%%rbac\b/)) {
-      const m = text.trim().match(/^%%rbac\s+(\S+)\s+on\s+([A-Za-z_]\w*)\.([A-Za-z_*][\w-]*(?:->[A-Za-z_]\w*)?)\s*$/);
-      if (!m) {
-        this.error("EML210", `Invalid %%rbac syntax: "${text.trim()}"`, {
-          line: lineNo,
-          hint: "Syntax: %%rbac <roleExpr> on <Entity>.<op>   e.g.  %%rbac role:admin on Order.delete",
-          context: text.trim()
-        });
-        continue;
-      }
-      const [roleExpr, entity, target] = caps(m, 3);
-      const roles = roleExpr.split("|").map((part) => part.trim().replace(/^role:/i, "").trim()).filter(Boolean);
-      if (roles.length === 0) {
-        this.error("EML211", `%%rbac on ${entity}.${target} names no role.`, {
-          line: lineNo,
-          hint: "A rule with no roles can never be satisfied, so it locks the operation for everyone."
-        });
-        continue;
-      }
-      if (!this.validRoleExpr.test(roleExpr) && !/^[A-Za-z][\w|:]*$/.test(roleExpr)) {
-        this.warn("EML212", `%%rbac role expression "${roleExpr}" may be malformed.`, {
-          line: lineNo,
-          hint: "Format: role:<name> or role:<a>|<b> or role:<a>|role:<b>"
-        });
-      }
-      if (!entityNames.has(entity)) {
-        this.error("EML213", `%%rbac references undeclared entity "${entity}".`, {
-          line: lineNo,
-          hint: `Declare "${entity}" in the erDiagram section, or check the spelling.`
-        });
-        continue;
-      }
-      const lower = target.toLowerCase();
-      if (crudOps.has(lower))
-        continue;
-      const moves = movesOf(entity);
-      const arrow = /^(\w+)->(\w+)$/.exec(target);
-      const named = arrow ? moves.filter((move) => move.from === arrow[1] && move.to === arrow[2]) : moves.filter((move) => move.event && normalizeEvent(move.event) === normalizeEvent(target));
-      if (named.length > 0) {
-        for (const move of named)
-          guarded.add(`${entity}:${move.from}->${move.to}`);
-        continue;
-      }
-      const finals = this.finalStates(entity);
-      if (arrow && finals.includes(arrow[1]) && arrow[2].toLowerCase() === LIFECYCLE_DRAFT)
-        continue;
-      if (!arrow && normalizeEvent(target) === REOPEN_EVENT && finals.length > 0)
-        continue;
-      const offered = [
-        ...new Set(moves.map((move) => move.event ? normalizeEvent(move.event) : `${move.from}->${move.to}`))
-      ];
-      this.error("EML214", `%%rbac on ${entity}.${target} names neither a CRUD operation nor a move of ${entity}.`, {
-        line: lineNo,
-        hint: offered.length ? `Use one of create, read, update, delete, * — or a move of ${entity}: ${offered.join(", ")}, ${REOPEN_EVENT}.` : `Use one of create, read, update, delete, * — ${entity} declares no state machine to move along.`
-      });
-    }
-    for (const wf of this.model.workflows) {
-      if (wf.kind !== "state" || !wf.entity || !entityNames.has(wf.entity))
-        continue;
-      const open = movesOf(wf.entity).filter((move) => move.workflow === wf.name && !guarded.has(`${wf.entity}:${move.from}->${move.to}`));
-      if (open.length === 0)
-        continue;
-      const names = open.map((move) => move.event ? normalizeEvent(move.event) : `${move.from}->${move.to}`);
-      this.info("EML511", `${open.length} move${open.length === 1 ? "" : "s"} of "${wf.name}" ${open.length === 1 ? "is" : "are"} open to anyone who may update ${wf.entity}: ${[...new Set(names)].join(", ")}.`, {
-        line: this.src.findLine(new RegExp(`^%%workflow\\s+${wf.name}\\b`)),
-        hint: `To limit a button to the roles that own it, add  %%rbac role:<role> on ${wf.entity}.<move>  — the move is its event, or from->to for an edge with no label.`
-      });
-    }
-  }
-  checkTabDirectives() {
-    const columnsOf = new Map(this.model.entities.map((e) => [
-      e.name,
-      new Set([
-        ...e.attributes.map((a) => a.name),
-        "created_at",
-        "updated_at",
-        "created_by",
-        "updated_by",
-        "doc_status"
-      ])
-    ]));
-    for (const { lineNo, text } of this.src.findAll(/^\s*%%tab\b/)) {
-      const parsed = parseTabLine(text);
-      if (!parsed) {
-        this.error("EML621", `Invalid %%tab syntax: "${text.trim()}"`, {
-          line: lineNo,
-          hint: "Syntax: %%tab <Entity> <order|where|readOnly|insert>: <value>"
-        });
-        continue;
-      }
-      const columns = columnsOf.get(parsed.entity);
-      if (!columns) {
-        this.error("EML620", `%%tab names undeclared entity "${parsed.entity}".`, {
-          line: lineNo,
-          hint: `Declare "${parsed.entity}" in the erDiagram, or check the spelling.`
-        });
-        continue;
-      }
-      const reading = readTabValue(parsed.key, parsed.raw);
-      if (!reading.ok) {
-        this.error("EML621", `%%tab ${parsed.entity}: ${reading.reason}.`, { line: lineNo });
-        continue;
-      }
-      if (parsed.key === "order" || parsed.key === "where") {
-        const problems = parsed.key === "order" ? orderClauseProblems(parsed.raw, columns) : whereClauseProblems(parsed.raw, columns);
-        const onlyFirst = problems.filter((p) => p.startsWith("only the first term"));
-        const faults = problems.filter((p) => !p.startsWith("only the first term"));
-        if (faults.length > 0) {
-          this.error("EML622", `%%tab ${parsed.entity} ${parsed.key}: ${faults.join("; ")}.`, {
-            line: lineNo,
-            hint: parsed.key === "order" ? "order: is `column [ASC|DESC]`, naming a column of the entity." : "where: is `column=operator:value`, comma-separated; operators: equals, notEquals, contains, startsWith, endsWith, gt, gte, lt, lte, isNull, isNotNull."
-          });
-        } else if (onlyFirst.length > 0 && splitClauses(parsed.raw).length > 1) {
-          this.warn("EML623", `%%tab ${parsed.entity} order: only its first term orders the list.`, {
-            line: lineNo,
-            hint: "A list is ordered by one column; keep the one that matters."
-          });
-        }
-      }
-    }
-    const locked = new Map;
-    for (const { lineNo, text } of this.src.findAll(/^\s*%%tab\b/)) {
-      const parsed = parseTabLine(text);
-      if (!parsed)
-        continue;
-      const v = parsed.raw.toLowerCase();
-      const locks = parsed.key === "readOnly" && /^(true|yes|y)$/.test(v) || parsed.key === "insert" && /^(false|no|n)$/.test(v);
-      if (locks)
-        locked.set(parsed.entity, lineNo);
-    }
-    for (const [name, lineNo] of locked) {
-      const children = this.model.relationships.filter((r) => r.source === name && r.target !== name).map((r) => r.target);
-      if (children.length > 0) {
-        this.warn("EML625", `%%tab ${name} is locked, and ${[...new Set(children)].join(", ")} reference it.`, {
-          line: lineNo,
-          hint: `No ${name} can be created through the application, so a record that must point at one can only use those already seeded or imported. Lock a tab only on an entity nothing else needs a new one of.`
-        });
-      }
-    }
-    for (const { lineNo, text } of this.src.findAll(/^\s*%%entity\s+\w+\s+label\s*:/)) {
-      const label = text.replace(/^\s*%%entity\s+\w+\s+label\s*:/, "").trim();
-      if (!label || /['"<>&`\\]/.test(label)) {
-        this.warn("EML624", `%%entity label: "${label}" is empty or holds a quote, an angle bracket, an ampersand or a backslash.`, {
-          line: lineNo,
-          hint: "A label is the words on a window and a tab; write them plainly."
-        });
-      }
-    }
-  }
-  checkEnumLabels() {
-    for (const { lineNo, text } of this.src.findAll(/^\s*%%enum\s+\w+\s*:/)) {
-      const raw = text.replace(/^\s*%%enum\s+\w+\s*:/, "");
-      if (!raw.includes("="))
-        continue;
-      const values = parseEnumValues(raw);
-      const seen = new Map;
-      for (const v of values) {
-        const label = (v.label ?? v.value).toLowerCase();
-        const other = seen.get(label);
-        if (other !== undefined && other !== v.value) {
-          this.warn("EML640", `%%enum values "${other}" and "${v.value}" are both shown as "${v.label ?? v.value}".`, {
-            line: lineNo,
-            hint: "Two values a person cannot tell apart in the dropdown are one choice too many. Give each its own label."
-          });
-        }
-        seen.set(label, v.value);
-      }
-    }
-  }
-  checkRoleDirectives() {
-    const declared = new Set;
-    for (const { text } of this.src.findAll(/^\s*%%rbac\b/)) {
-      const m = text.trim().match(/^%%rbac\s+(\S+)/);
-      for (const part of (m?.[1] ?? "").split("|")) {
-        const name = part.replace(/^role:/, "").trim().toLowerCase();
-        if (name)
-          declared.add(name);
-      }
-    }
-    for (const { lineNo, text } of this.src.findAll(/^\s*%%role\b/)) {
-      const parsed = parseRoleLine(text);
-      if (!parsed || !ROLE_KEYS.includes(parsed.key)) {
-        this.error("EML642", `Invalid %%role line: "${text.trim()}"`, {
-          line: lineNo,
-          hint: "Syntax: %%role <role> help: <sentence>   |   %%role <role> master: true|false"
-        });
-        continue;
-      }
-      if (parsed.key === "help" && !parsed.raw) {
-        this.error("EML642", `%%role ${parsed.role} help: needs a sentence.`, { line: lineNo });
-        continue;
-      }
-      if (parsed.key === "master" && !/^(true|false|yes|no|y|n)$/i.test(parsed.raw)) {
-        this.error("EML642", `%%role ${parsed.role} master: takes true or false, not "${parsed.raw}".`, {
-          line: lineNo
-        });
-        continue;
-      }
-      if (!declared.has(parsed.role.toLowerCase())) {
-        this.warn("EML641", `%%role ${parsed.role} describes a role no %%rbac line names.`, {
-          line: lineNo,
-          hint: "Roles are created by %%rbac; %%role only describes them. Name the role on an %%rbac line, or check the spelling."
-        });
-      }
-      if (parsed.key === "master" && /^(true|yes|y)$/i.test(parsed.raw)) {
-        this.info("EML643", `%%role ${parsed.role} master: true — every account holding it bypasses every %%rbac restriction.`, {
-          line: lineNo,
-          hint: "That is the administrator's power. Keep it for a role that genuinely needs it."
-        });
-      }
-    }
-  }
-  checkConfigDirectives() {
-    const seen = new Map;
-    for (const { lineNo, text } of this.src.findAll(/^\s*%%config\b/)) {
-      const parsed = parseConfigLine(text);
-      if (!parsed) {
-        this.error("EML660", `Invalid %%config syntax: "${text.trim()}"`, {
-          line: lineNo,
-          hint: "Syntax: %%config <SETTING>: <value>"
-        });
-        continue;
-      }
-      if (isSecretConfigKey(parsed.key)) {
-        this.error("EML661", `%%config ${parsed.key} names a secret; a model is committed, shared and published.`, {
-          line: lineNo,
-          hint: "Set it in the deployment's environment or in Admin → System Config. The line is removed (auto-fixed)."
-        });
-        continue;
-      }
-      const reading = readConfigValue(parsed.key, parsed.raw);
-      if (!reading.ok) {
-        this.error("EML660", `%%config: ${reading.reason}.`, { line: lineNo });
-        continue;
-      }
-      const earlier = seen.get(parsed.key);
-      if (earlier !== undefined) {
-        this.warn("EML662", `%%config ${parsed.key} is set twice; the later one (line ${lineNo}) wins.`, {
-          line: earlier,
-          hint: "Delete the earlier line (auto-fixed)."
-        });
-      }
-      seen.set(parsed.key, lineNo);
-    }
-  }
-  checkReportDirectives() {
-    const entityNames = new Set(this.model.entities.map((e) => e.name));
-    const seen = new Map;
-    const byTitle = new Map;
-    for (const report of this.model.reports) {
-      const lineNo = this.src.findLine(new RegExp(`%%report\\s+${report.name}\\b`));
-      const previous = seen.get(report.name);
-      if (previous !== undefined) {
-        this.error("EML292", `%%report "${report.name}" is declared more than once.`, {
-          line: lineNo,
-          hint: "Report names are keys. Give the second one its own name."
-        });
-      }
-      seen.set(report.name, lineNo ?? 0);
-      const titleKey = report.title.trim().toLowerCase();
-      const sameTitle = byTitle.get(titleKey);
-      if (sameTitle !== undefined && sameTitle !== report.name) {
-        this.error("EML292", `%%report "${report.name}" has the same title as "${sameTitle}" ("${report.title}").`, {
-          line: lineNo,
-          hint: "The reporting platform keeps one report per title, so these would collapse into one. Retitle one of them."
-        });
-      } else if (sameTitle === undefined) {
-        byTitle.set(titleKey, report.name);
-      }
-      if (!/^\s*(select|with)\b/i.test(report.sql)) {
-        this.error("EML293", `%%report "${report.name}" does not begin with SELECT or WITH.`, {
-          line: lineNo,
-          hint: "A report reads. Anything that writes belongs in a rule or a hook, not in a report the platform will run on a schedule."
-        });
-      }
-      if (report.chart && (!report.x || !report.y)) {
-        this.error("EML294", `%%report "${report.name}" declares chart: ${report.chart} but not both x: and y:.`, {
-          line: lineNo,
-          hint: "A chart needs the two result columns it draws: x: <column> y: <column>. Drop chart: to keep it as a table."
-        });
-      }
-      this.checkMobileValue("report", report.name, report.mobile, lineNo);
-      if (report.entity && !entityNames.has(report.entity)) {
-        this.warn("EML295", `%%report "${report.name}" names entity "${report.entity}", which this model does not declare.`, {
-          line: lineNo,
-          hint: "entity: is used to group the report with its entity. Correct the name, or drop the key if the report spans several."
-        });
-      }
-    }
-  }
-  static roleKey(role) {
-    return role.trim().toLowerCase().replace(/[\s-]+/g, "_");
-  }
-  static tableOf(entity) {
-    const isUpper = (ch) => ch !== undefined && ch >= "A" && ch <= "Z";
-    const isLower = (ch) => ch !== undefined && ch >= "a" && ch <= "z";
-    const isDigit = (ch) => ch !== undefined && ch >= "0" && ch <= "9";
-    let out = "";
-    for (let i = 0;i < entity.length; i++) {
-      const ch = entity[i];
-      const prev = entity[i - 1];
-      const next = entity[i + 1];
-      if (isUpper(ch) && i > 0 && (isLower(prev) || isDigit(prev) || isUpper(prev) && isLower(next))) {
-        out += "_";
-      }
-      out += ch;
-    }
-    return "bus_" + out.replace(/[\s-]+/g, "_").toLowerCase();
-  }
-  rbacReaders() {
-    const roles = new Map;
-    const readers = new Map;
-    for (const { text } of this.src.findAll(/^\s*%%rbac\b/)) {
-      const m = text.trim().match(/^%%rbac\s+(\S+)\s+on\s+([A-Za-z_]\w*)\.([A-Za-z_*][\w-]*(?:->[A-Za-z_]\w*)?)\s*$/);
-      if (!m)
-        continue;
-      const [roleExpr, entity, target] = caps(m, 3);
-      const named = roleExpr.split("|").map((part) => part.trim().replace(/^role:/i, "").trim()).filter(Boolean);
-      for (const role of named)
-        roles.set(CheckEngine.roleKey(role), role);
-      if (["read", "*", "all", "any"].includes(target.toLowerCase())) {
-        const set = readers.get(entity) ?? new Set;
-        for (const role of named)
-          set.add(CheckEngine.roleKey(role));
-        readers.set(entity, set);
-      }
-    }
-    return { roles, readers };
-  }
-  checkDashboardDirectives() {
-    const { roles } = this.rbacReaders();
-    const reportNames = new Set(this.model.reports.map((r) => r.name));
-    const seen = new Set;
-    const byTitle = new Map;
-    for (const dashboard of this.model.dashboards) {
-      const lineNo = this.src.findLine(new RegExp(`%%dashboard\\s+${dashboard.name}\\b`));
-      const at = lineNo === undefined ? {} : { line: lineNo };
-      if (seen.has(dashboard.name)) {
-        this.error("EML297", `%%dashboard "${dashboard.name}" is declared more than once.`, {
-          ...at,
-          hint: "Dashboard names are keys, as report names are. Give the second one its own name."
-        });
-      }
-      seen.add(dashboard.name);
-      const titleKey = dashboard.title.trim().toLowerCase();
-      const sameTitle = byTitle.get(titleKey);
-      if (sameTitle !== undefined && sameTitle !== dashboard.name) {
-        this.error("EML297", `%%dashboard "${dashboard.name}" has the same title as "${sameTitle}" ("${dashboard.title}").`, {
-          ...at,
-          hint: "The reporting platform keeps one dashboard per title, so these would collapse into one. Retitle one of them."
-        });
-      } else if (sameTitle === undefined) {
-        byTitle.set(titleKey, dashboard.name);
-      }
-      if (dashboard.reports.length === 0) {
-        this.error("EML297", `%%dashboard "${dashboard.name}" names no reports.`, {
-          ...at,
-          hint: "Add reports: <report-name>, <report-name>, … — the %%report directives it shows."
-        });
-      }
-      for (const name of dashboard.reports) {
-        if (!reportNames.has(name)) {
-          this.error("EML297", `%%dashboard "${dashboard.name}" lists "${name}", which is not a %%report.`, {
-            ...at,
-            hint: "Correct the name, or declare the %%report before listing it."
-          });
-        }
-      }
-      this.checkMobileValue("dashboard", dashboard.name, dashboard.mobile, lineNo);
-      if (dashboard.mobile !== undefined && readMobileValue(dashboard.mobile) === true) {
-        const hidden = dashboard.reports.filter((name) => {
-          const report = this.model.reports.find((r) => r.name === name);
-          return report !== undefined && readMobileValue(report.mobile ?? "") !== true;
-        });
-        if (hidden.length > 0) {
-          this.warn("EML168", `%%dashboard "${dashboard.name}" is in the phone app, but ${hidden.length} of its ${dashboard.reports.length} reports are not: ${hidden.join(", ")}.`, {
-            ...at,
-            hint: "The phone leaves those tiles off. Add `mobile: true` to each %%report it should show there, or drop it from the dashboard."
-          });
-        }
-      }
-      if (!dashboard.role) {
-        this.error("EML297", `%%dashboard "${dashboard.name}" names no role.`, {
-          ...at,
-          hint: "Add role: <role> — a role declared by a %%rbac line. A dashboard belongs to the role that opens it."
-        });
-      } else if (roles.size > 0 && !roles.has(CheckEngine.roleKey(dashboard.role))) {
-        this.error("EML297", `%%dashboard "${dashboard.name}" is for role "${dashboard.role}", which no %%rbac line names.`, {
-          ...at,
-          hint: `Declared roles: ${[...roles.values()].join(", ")}.`
-        });
-      }
-    }
-  }
-  checkMobileValue(kind, name, raw, line) {
-    if (raw === undefined || readMobileValue(raw) !== undefined)
-      return;
-    this.error("EML166", `%%${kind} "${name}" mobile: "${raw}" is neither true nor false.`, {
-      ...line === undefined ? {} : { line },
-      hint: "Write `mobile: true` to offer it in the phone app; leave the key out to keep it off."
-    });
-  }
-  checkReportingCoverage() {
-    const { roles, readers } = this.rbacReaders();
-    if (roles.size === 0)
-      return;
-    const entityOfTable = new Map;
-    for (const e of this.model.entities)
-      entityOfTable.set(CheckEngine.tableOf(e.name), e.name);
-    const canRun = (roleKey, sql) => {
-      if (roleKey === "administrator")
-        return true;
-      for (const table of sql.toLowerCase().match(/\bbus_[a-z0-9_]+/g) ?? []) {
-        const entity = entityOfTable.get(table);
-        if (!entity)
-          continue;
-        const allowed = readers.get(entity);
-        if (allowed && allowed.size > 0 && !allowed.has(roleKey))
-          return false;
-      }
-      return true;
-    };
-    for (const [roleKey, role] of roles) {
-      if (roleKey === "administrator")
-        continue;
-      const charted = this.model.reports.filter((r) => r.chart && canRun(roleKey, r.sql)).length;
-      if (charted < REPORTS_PER_ROLE) {
-        this.warn("EML298", `Role "${role}" can run ${charted} charted %%report directives; the minimum is ${REPORTS_PER_ROLE} reports and ${REPORTS_PER_ROLE} charts per role.`, {
-          hint: `Write ${REPORTS_PER_ROLE - charted} more %%report … chart: … lines over tables ${role} may read — distinct business questions across the whole domain, not variants of one query (reporting section 7.2).`
-        });
-      }
-      const dashboards = this.model.dashboards.filter((d) => d.role && CheckEngine.roleKey(d.role) === roleKey && d.reports.length >= DASHBOARD_MIN_REPORTS).length;
-      if (dashboards < DASHBOARDS_PER_ROLE) {
-        this.warn("EML299", `Role "${role}" has ${dashboards} dashboards of at least ${DASHBOARD_MIN_REPORTS} reports; the minimum is ${DASHBOARDS_PER_ROLE} per role.`, {
-          hint: `Add ${DASHBOARDS_PER_ROLE - dashboards} more %%dashboard <name> title: <T> role: ${role} reports: <report>, <report>, <report> lines — one per job ${role} does (reporting section 7.2).`
-        });
-      }
-    }
-  }
-  checkGuards() {
-    const entityNames = new Set(this.model.entities.map((e) => e.name));
-    for (const guard of this.model.guards) {
-      const guardLine = this.src.findLine(new RegExp(`%%guard.+on\\s+${guard.entity}\\.${guard.op}`));
-      const guardText = guardLine ? this.src.getLine(guardLine).trim() : "";
-      if (/^%%guard\s+role\s*:/.test(guardText)) {
-        this.warn("EML223", `%%guard on "${guard.entity}.${guard.op}" is written as an access rule, which %%guard no longer means.`, {
-          line: guardLine,
-          hint: `Rewrite it as  %%rbac ${guardText.replace(/^%%guard\s+/, "")}. As a %%guard it is skipped, so the operation is open to any authenticated caller.`
-        });
-        continue;
-      }
-      const roleExprMatch = guardText.match(/^%%guard\s+(\S+)\s+on/);
-      const roleExpr = roleExprMatch ? caps(roleExprMatch, 2)[0] : "";
-      if (roleExpr && !this.validRoleExpr.test(roleExpr)) {
-        this.warn("EML220", `%%guard role expression "${roleExpr}" may be malformed.`, {
-          line: guardLine,
-          hint: "Format: role:<name> or role:<name>|role:<name>  (e.g. role:admin|role:manager)"
-        });
-      }
-      if (!entityNames.has(guard.entity)) {
-        this.warn("EML221", `%%guard references undeclared entity "${guard.entity}".`, {
-          line: guardLine,
-          hint: `Declare "${guard.entity}" in the erDiagram section.`
-        });
-      }
-      if (guard.roles.length === 0) {
-        this.warn("EML222", `%%guard on "${guard.entity}.${guard.op}" has no roles.`, {
-          line: guardLine,
-          hint: "Add at least one role, e.g. %%guard role:admin on Entity.op"
-        });
-      }
-    }
-  }
-  checkTriggers() {
-    const entityNames = new Set(this.model.entities.map((e) => e.name));
-    const webhookNames = new Set;
-    for (const trigger of this.model.triggers) {
-      const triggerLine = this.src.findLine(new RegExp(`^\\s*%%trigger.+->\\s*${trigger.handler}\\s+on\\s+${trigger.entity}\\b`)) ?? this.src.findLine(new RegExp(`%%trigger.+on\\s+${trigger.entity}`));
-      if (!this.validTriggerSources.test(trigger.source)) {
-        this.error("EML230", `%%trigger source "${trigger.source}" is not a valid format.`, {
-          line: triggerLine,
-          hint: "Valid formats: cron:<expr>  webhook:<name>  message:<topic>"
-        });
-      }
-      if (trigger.source.startsWith("cron:")) {
-        const expr = trigger.source.slice(5).trim();
-        const parts = expr.split(/\s+/).filter(Boolean);
-        if (parts.length !== 5) {
-          this.warn("EML231", `%%trigger cron expression "${expr}" has ${parts.length} field(s); the scheduler reads 5.`, {
-            line: triggerLine,
-            hint: "Standard cron: minute hour day-of-month month day-of-week  (e.g. 0 9 * * *). " + "A sixth (seconds) field is not run: the scheduler wakes once a minute."
-          });
-        } else {
-          const parsed = parseCron(expr);
-          if (!parsed.ok) {
-            this.error("EML680", `%%trigger cron expression "${expr}" does not read: ${parsed.error}.`, {
-              line: triggerLine,
-              hint: "Each field is *, a number, a range a-b, a step */n or a-b/n, or a comma list " + "of those. Minute 0-59, hour 0-23, day 1-31, month 1-12 or jan-dec, " + "weekday 0-7 or sun-sat."
-            });
-          }
-        }
-      }
-      if (trigger.source.startsWith("webhook:")) {
-        const name = trigger.source.slice(8).trim();
-        if (!/^[a-z][a-z0-9-]*$/.test(name)) {
-          this.error("EML681", `%%trigger webhook name "${name}" cannot be a URL segment.`, {
-            line: triggerLine,
-            hint: "Write it in lower case: letters, digits and hyphens (webhook:payment-received)."
-          });
-        } else if (webhookNames.has(name)) {
-          this.error("EML681", `%%trigger webhook "${name}" is declared twice; it is one address, POST /api/hooks/${name}.`, {
-            line: triggerLine,
-            hint: `Keep one line for webhook:${name}, or give the second its own name.`
-          });
-        }
-        webhookNames.add(name);
-      }
-      if (trigger.source.startsWith("message:")) {
-        this.info("EML682", `%%trigger ${trigger.source} -> ${trigger.handler} is not run: the generated application subscribes to no message broker.`, {
-          line: triggerLine,
-          hint: "cron: and webhook: triggers are compiled. A message: trigger documents the intent; " + "deliver the message to a webhook: trigger to run it."
-        });
-      }
-      if (!entityNames.has(trigger.entity)) {
-        this.warn("EML232", `%%trigger references undeclared entity "${trigger.entity}".`, {
-          line: triggerLine,
-          hint: `Declare "${trigger.entity}" in the erDiagram section.`
-        });
-      }
-      if (!this.identRe.test(trigger.handler)) {
-        this.error("EML233", `%%trigger handler "${trigger.handler}" is not a valid identifier.`, {
-          line: triggerLine,
-          hint: "Handler names must match ^[A-Za-z][A-Za-z0-9_]*$ (camelCase recommended)."
-        });
-      }
-    }
-  }
-  checkAutomationTriggers() {
-    const entityNames = new Set(this.model.entities.map((e) => e.name));
-    for (const { lineNo, text } of this.src.findAll(/^\s*%%hook\b/)) {
-      const m = text.trim().match(/^%%hook\s+(\w+)\s+on\s+(\w+)\s*$/);
-      if (!m)
-        continue;
-      const [event, entity] = caps(m, 2);
-      if (!this.validHookTypes.has(event)) {
-        this.error("EML205", `Automation trigger uses unknown event "${event}".`, {
-          line: lineNo,
-          hint: `Valid events: ${[...this.validHookTypes].join(", ")}.`
-        });
-      }
-      if (!entityNames.has(entity)) {
-        this.warn("EML206", `Automation trigger references undeclared entity "${entity}".`, {
-          line: lineNo,
-          hint: `Declare "${entity}" in the erDiagram section.`
-        });
-      }
-    }
-  }
-  checkWorkflowDirectives() {
-    const entityNames = new Set(this.model.entities.map((e) => e.name));
-    const workflowLines = this.src.findAll(/^%%workflow\b/);
-    for (const { lineNo, text } of workflowLines) {
-      if (AUTOMATION_WORKFLOW.test(text.trim()))
-        continue;
-      const m = text.trim().match(/^%%workflow\s+(\w+)\s+entity:\s*(\w+)\s+kind:\s*(\w+)/);
-      if (!m) {
-        this.error("EML240", `Invalid %%workflow syntax: "${text.trim()}"`, {
-          line: lineNo,
-          hint: "Syntax: %%workflow <name> entity: <Entity> kind: <hook|state|saga>, or %%workflow name: <name> for an automation"
-        });
-        continue;
-      }
-      const [name, entityName, kind] = caps(m, 3);
-      if (!this.validWorkflowKinds.has(kind)) {
-        this.error("EML241", `%%workflow "${name}" has unknown kind "${kind}".`, {
-          line: lineNo,
-          hint: "Valid kinds: hook, state, saga"
-        });
-      }
-      if (!entityNames.has(entityName)) {
-        this.warn("EML242", `%%workflow "${name}" references undeclared entity "${entityName}".`, {
-          line: lineNo,
-          hint: `Declare "${entityName}" in the erDiagram section.`
-        });
-      }
-      this.checkWorkflowStatus(text.trim(), lineNo, name, entityName, kind);
-    }
-  }
-  checkWorkflowStatus(text, lineNo, name, entityName, kind) {
-    const raw = text.match(/\bstatus:\s*(\S+)/)?.[1];
-    if (raw === undefined)
-      return;
-    const status = stateToken(raw);
-    const machines = this.model.workflows.filter((wf) => wf.entity === entityName && wf.kind === "state");
-    const edges = machines.flatMap((wf) => wf.transitions);
-    const states = new Set(edges.flatMap((t) => [t.from, t.to]).filter((state) => state !== "[*]"));
-    const known = [...states].map((state) => [stateToken(state), state]);
-    if (machines.length === 0 || !known.some(([token]) => token === status)) {
-      this.error("EML243", machines.length === 0 ? `%%workflow "${name}" is bound to status "${raw}", but ${entityName} has no status machine.` : `%%workflow "${name}" is bound to status "${raw}", which ${entityName}'s status machine does not draw.`, {
-        line: lineNo,
-        hint: machines.length === 0 ? `An entity with no status machine has Draft and Final only, and its workflows already run on the way to Final. Remove "status:", or draw a kind: state workflow for ${entityName}.` : `States drawn: ${known.map(([, state]) => state).join(", ")}.`,
-        context: text
-      });
-      return;
-    }
-    const updateStarted = kind === "hook" ? this.model.workflows.filter((wf) => wf.name === name && wf.kind === "hook").every((wf) => wf.hooks.every((hook) => /update/i.test(hook.type))) : kind === "saga" && /\boperation:\s*UPDATE\b/i.test(text) && !/\btrigger:\s*rule\b/.test(text);
-    if (!updateStarted) {
-      this.error("EML244", `%%workflow "${name}" is bound to status "${raw}" but is not started by an update.`, {
-        line: lineNo,
-        hint: kind === "saga" ? "A status-bound saga needs  trigger: automatic operation: UPDATE  — a move is an update." : "A status-bound hook workflow may carry beforeUpdate and afterUpdate hooks only.",
-        context: text
-      });
-    }
-    const entered = edges.some((t) => t.from !== "[*]" && stateToken(t.to) === status);
-    if (!entered) {
-      this.warn("EML245", `%%workflow "${name}" is bound to status "${raw}", which no button moves a record into.`, {
-        line: lineNo,
-        hint: `Only an arrow  <state> --> ${raw}  makes a move; the first state is entered by creating the record.`,
-        context: text
-      });
-    }
-  }
-  checkActionDirectives() {
-    const actionTypes = new Map((this.def.ruleNodes.actions?.types ?? []).map((action) => [action.name, action]));
-    const workflowNames = new Set(this.model.workflows.map((wf) => wf.name));
-    for (const { lineNo, text } of this.src.findAll(/^\s*%%action\b/)) {
-      const match = text.trim().match(/^%%action\s+([A-Za-z_][\w-]*)\s+([A-Za-z][\w-]*)\s*(.*)$/);
-      if (!match) {
-        this.error("EML280", `Invalid %%action syntax: "${text.trim()}"`, {
-          line: lineNo,
-          hint: "Syntax: %%action <name> <actionType> when: <expr> <key>: <value> ..."
-        });
-        continue;
-      }
-      const [, name, typeName, rest] = match;
-      const contract = actionTypes.get(typeName);
-      if (!contract) {
-        this.error("EML281", `%%action "${name}" has unknown type "${typeName}".`, {
-          line: lineNo,
-          hint: `Valid action types: ${[...actionTypes.keys()].join(", ")}.`
-        });
-        continue;
-      }
-      const props = this.parseStepProps(rest ?? "");
-      const has = (key) => (props[key] ?? "").trim().length > 0;
-      if (!has("when")) {
-        this.warn("EML282", `%%action "${name}" has no "when" — it fires on every write.`, {
-          line: lineNo,
-          hint: 'Add a condition, e.g. when: severity == "critical". Use when: true to say "always" on purpose.'
-        });
-      }
-      const missing = contract.required.filter((key) => !has(key));
-      if (missing.length > 0) {
-        this.error("EML283", `%%action "${name}" (${typeName}) is missing: ${missing.join(", ")}.`, {
-          line: lineNo,
-          hint: `${typeName} requires ${contract.required.join(", ")}.`
-        });
-      }
-      const workflow = props.workflow?.trim();
-      if (typeName === "trigger-workflow" && workflow && !workflowNames.has(workflow)) {
-        this.warn("EML284", `%%action "${name}" triggers workflow "${workflow}", which this document does not declare.`, {
-          line: lineNo,
-          hint: `Declare it with %%workflow ${workflow} entity: <Entity> kind: saga trigger: rule, or correct the name.`
-        });
-      }
-      const condition = props.when?.trim();
-      if (condition) {
-        const camel = [
-          ...new Set((condition.match(/\b[a-z][A-Za-z0-9]*\b/g) ?? []).filter((identifier) => /[a-z][A-Z]/.test(identifier)))
-        ];
-        if (camel.length > 0) {
-          const snake = (identifier) => identifier.replace(/([a-z0-9])([A-Z])/g, "$1_$2").toLowerCase();
-          const tested = camel.map((c) => `"${c}"`).join(", ");
-          const meant = camel.map(snake).join(", ");
-          this.error("EML287", `%%action "${name}" tests ${tested}, which no column is named.`, {
-            line: lineNo,
-            hint: `A rule reads the record being written, and every column is snake_case. ` + `Write ${meant}. A camelCase name is undefined at evaluation: the rule ` + `never fires, or — against == null — fires on every write and the entity ` + `cannot be created.`
-          });
-        }
-      }
-      const known = new Set(["when", ...contract.required, ...contract.optional ?? []]);
-      for (const key of Object.keys(props)) {
-        if (!known.has(key)) {
-          this.warn("EML285", `%%action "${name}" has unknown property "${key}".`, {
-            line: lineNo,
-            hint: `${typeName} understands: ${[...known].sort().join(", ")}.`
-          });
-        }
-      }
-    }
-    const triggered = new Set(this.src.findAll(/^\s*%%action\b/).map(({ text }) => text.match(/\bworkflow:\s*(\S+)/)?.[1]).filter((name) => !!name));
-    const drawnRules = this.src.findAll(/^\s*%%(?:jdm-graph|decision-table)\s/).map(({ text }) => text);
-    for (const { lineNo, text } of this.src.findAll(/^%%workflow\b/)) {
-      const m = text.match(/^%%workflow\s+(\w+)[^\n]*kind:\s*saga/);
-      if (!m || !/\btrigger:\s*rule\b/.test(text))
-        continue;
-      if (triggered.has(m[1]))
-        continue;
-      if (drawnRules.some((line) => new RegExp(`\\b${m[1]}\\b`).test(line)))
-        continue;
-      this.warn("EML286", `Saga "${m[1]}" is rule-triggered but no %%action names it.`, {
-        line: lineNo,
-        hint: `Add %%action <name> trigger-workflow when: <condition> workflow: ${m[1]} to a %%rule section, or change it to trigger: automatic.`
-      });
-    }
-  }
-  checkGraphCells() {
-    for (const { lineNo, text } of this.src.findAll(/^\s*%%jdm-graph\s/)) {
-      for (const { table, field, check } of repairQuotedChecks(text).found) {
-        this.error("EML288", `"${table}" holds the check \`${check}\` on ${field} as quoted text, so its row never fires.`, {
-          line: lineNo,
-          hint: `Remove the quotes around the cell: ${check}. The fixer does this.`
-        });
-      }
-    }
-  }
-  checkStepDirectives() {
-    const stepTypes = new Map(stepNodeTypes().map((step) => [step.name, step]));
-    const entitySpellings = this.entitySpellings();
-    const ruleNames = new Set([
-      ...this.model.rules.map((rule) => rule.name),
-      ...this.src.findAll(/^%%rule\b/).map(({ text }) => text.match(/^%%rule\s+(\w+)/)?.[1]).filter((name) => !!name)
-    ]);
-    for (const section of this.sagaSections()) {
-      const published = new Set;
-      const trigger = this.model.entities.find((candidate) => candidate.name.toLowerCase() === section.entity.toLowerCase());
-      for (const attribute of trigger?.attributes ?? [])
-        published.add(attribute.name);
-      const bound = new Set;
-      for (const { lineNo, nodeId, typeName, props, automation } of this.stepEntries(section.steps)) {
-        const contract = stepTypes.get(typeName);
-        if (!contract) {
-          this.error("EML261", `%%step on node ${nodeId} has unknown type "${typeName}".`, {
-            line: lineNo,
-            hint: `Valid step types: ${[...stepTypes.keys()].join(", ")}.`
-          });
-          continue;
-        }
-        if (!automation && bound.has(nodeId)) {
-          this.error("EML270", `Node "${nodeId}" has more than one %%step.`, {
-            line: lineNo,
-            hint: "Only the first binding runs. Give the second step its own node."
-          });
-          continue;
-        }
-        bound.add(nodeId);
-        if (!section.nodeIds.has(nodeId)) {
-          this.warn("EML263", `%%step binds node "${nodeId}", which is not in the flowchart.`, {
-            line: lineNo,
-            hint: `Add a node "${nodeId}" to the flowchart, or bind the step to an existing one.`
-          });
-        }
-        const has = (key) => (props[key] ?? "").trim().length > 0;
-        if (typeName === "UpdateEntity" && has("field") && has("value")) {
-          const target = (props.entity ?? section.entity).trim();
-          this.sagaWrites.add(`${target}.${props.field.trim()}=${props.value.trim()}`);
-        }
-        const missing = [];
-        for (const key of contract.required ?? []) {
-          if (!has(key))
-            missing.push(key);
-        }
-        for (const group of contract.oneOf ?? []) {
-          if (!group.some((key) => has(key)))
-            missing.push(`one of ${group.join(" / ")}`);
-        }
-        if (typeName === "Formula" && has("operation")) {
-          const extra = contract.perOperation?.[props.operation.trim()]?.required ?? [];
-          for (const key of extra) {
-            if (!has(key))
-              missing.push(key);
-          }
-        }
-        if (missing.length > 0) {
-          this.error("EML262", `%%step ${nodeId} (${typeName}) is missing: ${missing.join(", ")}.`, {
-            line: lineNo,
-            hint: `${typeName} requires ${(contract.required ?? []).join(", ") || "no fixed properties"}. See spec/03-workflows.md.`
-          });
-        }
-        const known = new Set([
-          ...contract.required ?? [],
-          ...contract.optional ?? [],
-          ...(contract.oneOf ?? []).flat(),
-          ...typeName === "Formula" ? ["source", "operand", "value"] : [],
-          "in",
-          ...automation ? ["as"] : []
-        ]);
-        for (const key of Object.keys(props)) {
-          if (!known.has(key)) {
-            this.warn("EML268", `%%step ${nodeId} (${typeName}) has unknown property "${key}".`, {
-              line: lineNo,
-              hint: `${typeName} understands: ${[...known].sort().join(", ")}.`
-            });
-          }
-        }
-        const entityProp = props.entity?.trim();
-        if (entityProp && !entitySpellings.has(entityProp.toLowerCase())) {
-          this.warn("EML266", `%%step ${nodeId} targets entity "${entityProp}", which the model does not declare.`, {
-            line: lineNo,
-            hint: "Use the entity name from the erDiagram, or its bus_ table name."
-          });
-        }
-        if (typeName === "CreateEntity" && has("fields")) {
-          try {
-            const parsed = JSON.parse(props.fields);
-            if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
-              throw new Error("not an object");
-            }
-            if (Object.keys(parsed).length === 0) {
-              this.error("EML267", `%%step ${nodeId} (CreateEntity) sets no fields.`, {
-                line: lineNo,
-                hint: 'Give at least one column, e.g. fields: {"status":"open"}.'
-              });
-            }
-          } catch {
-            this.error("EML267", `%%step ${nodeId} (CreateEntity) has an invalid "fields" map.`, {
-              line: lineNo,
-              hint: '`fields` must be a JSON object and the last key on the line, e.g. fields: {"status":"open"}.'
-            });
-          }
-        }
-        if (typeName === "CreateEntity" && has("fields") && entityProp) {
-          let named;
-          try {
-            const parsed = JSON.parse(props.fields);
-            if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
-              named = new Set(Object.keys(parsed).map((key) => key.trim()));
-            }
-          } catch {
-            named = undefined;
-          }
-          const wanted = entityProp.toLowerCase().replace(/^bus_/, "");
-          const target = this.model.entities.find((entity) => {
-            const snake = entity.name.replace(/([a-z0-9])([A-Z])/g, "$1_$2").replace(/-/g, "_").toLowerCase();
-            return entity.name.toLowerCase() === wanted || snake === wanted;
-          });
-          if (named && target) {
-            const missing = target.attributes.filter((attribute) => attribute.required && attribute.isForeignKey && !attribute.isPrimaryKey && !named.has(attribute.name)).map((attribute) => attribute.name);
-            if (missing.length > 0) {
-              this.warn("EML514", `%%step ${nodeId} (CreateEntity ${target.name}) leaves required reference${missing.length > 1 ? "s" : ""} ${missing.join(", ")} unset, so the insert is refused.`, {
-                line: lineNo,
-                hint: `Add ${missing.map((name) => `"${name}"`).join(", ")} to fields (a column of the triggering record, or a variable an earlier CreateEntity published with as:), or mark the column OPTIONAL in the erDiagram.`
-              });
-            }
-          }
-        }
-        if (typeName === "Decision" && has("decisionTable")) {
-          try {
-            const table = JSON.parse(props.decisionTable);
-            if (!table || typeof table !== "object" || Array.isArray(table)) {
-              throw new Error("not an object");
-            }
-            if (!Array.isArray(table.rules) || table.rules.length === 0) {
-              this.error("EML271", `%%step ${nodeId} (Decision) has a table with no rows.`, {
-                line: lineNo,
-                hint: "A table with no rows matches nothing and publishes nothing. Add a row, or drop the step."
-              });
-            } else if (Array.isArray(table.outputs)) {
-              const columns = table.outputs.map((output) => output?.id).filter((id) => Boolean(id));
-              const incomplete = table.rules.filter((row) => columns.some((column) => row?.[column] === undefined));
-              if (incomplete.length > 0) {
-                this.error("EML272", `%%step ${nodeId} (Decision) has ${incomplete.length} row(s) that do not set every output column.`, {
-                  line: lineNo,
-                  hint: `Give every row a value for each of ${columns.join(", ")} — use "''" for the ones it deliberately leaves blank. The engine discards an incomplete row silently.`
-                });
-              }
-            }
-          } catch {
-            this.error("EML271", `%%step ${nodeId} (Decision) has an invalid "decisionTable".`, {
-              line: lineNo,
-              hint: '`decisionTable` must be a JSON object and the last key on the line, e.g. decisionTable: {"hitPolicy":"collect","inputs":[…],"outputs":[…],"rules":[…]}.'
-            });
-          }
-        }
-        if (typeName === "Decision" && has("rule") && !ruleNames.has(props.rule.trim())) {
-          this.warn("EML273", `%%step ${nodeId} (Decision) names rule "${props.rule.trim()}", which the model does not declare.`, {
-            line: lineNo,
-            hint: "Declare it in a `kind: rules` flowchart, or author the table inline with decisionTable. A rule seeded outside the model still resolves at runtime."
-          });
-        }
-        if ((typeName === "UpdateEntity" || typeName === "DeleteEntity") && entityProp && !has("targetSource") && (props.targetField ?? "id").trim() === "id") {
-          this.error("EML265", `%%step ${nodeId} (${typeName}) targets "${entityProp}" without saying which row.`, {
-            line: lineNo,
-            hint: "Set targetSource to a context key holding the row id, or targetField to a foreign key column. The executor refuses this rather than guessing a row."
-          });
-        }
-        if ((typeName === "UpdateEntity" || typeName === "DeleteEntity") && entityProp && !has("targetSource") && has("targetField") && props.targetField.trim() !== "id") {
-          const wanted = entityProp.toLowerCase().replace(/^bus_/, "");
-          const target = this.model.entities.find((candidate) => candidate.name.toLowerCase() === wanted || candidate.name.replace(/([a-z0-9])([A-Z])/g, "$1_$2").toLowerCase() === wanted);
-          const column = props.targetField.trim();
-          if (target && !target.attributes.some((attribute) => attribute.name === column)) {
-            const ownColumn = trigger?.attributes.some((attribute) => attribute.name === column);
-            this.error("EML275", `%%step ${nodeId} (${typeName}) matches ${target.name}.${column}, which ${target.name} does not declare.`, {
-              line: lineNo,
-              hint: ownColumn ? `${column} is a column of the record that started the workflow. To reach the ${target.name} it names, write  targetSource: ${column}  (and drop targetField, which defaults to id).` : `targetField is a column of ${target.name} matched against the triggering record's id — a foreign key on ${target.name} pointing back at it. To reach a ${target.name} the triggering record names, use targetSource with that column.`
-            });
-          }
-        }
-        const reference = props.targetSource?.trim();
-        if (reference && !published.has(reference)) {
-          this.warn("EML264", `%%step ${nodeId} reads "${reference}", which no earlier step publishes.`, {
-            line: lineNo,
-            hint: `Publish it with \`as: ${reference}\` on a CreateEntity step or \`target: ${reference}\` on a Formula step — unless it is a column of the triggering record.`
-          });
-        }
-        for (const name of this.stepPublishes(typeName, props, entityProp))
-          published.add(name);
-      }
-    }
-    for (const { lineNo, text } of this.src.findAll(/^\s*%%step\b/)) {
-      if (this.sagaStepLines.has(lineNo))
-        continue;
-      this.warn("EML269", `%%step is only read inside a saga or automation workflow: "${text.trim()}"`, {
-        line: lineNo,
-        hint: "Move it into a %%workflow ... kind: saga or %%workflow name: ... section, or delete it."
-      });
-    }
-  }
-  sagaStepLines = new Set;
-  stepEntries(steps) {
-    const order = [];
-    const auto = new Map;
-    const entryFor = (nodeId, lineNo, text) => {
-      const existing = auto.get(nodeId);
-      if (existing)
-        return existing;
-      const created = {
-        lineNo,
-        text,
-        nodeId,
-        typeName: "",
-        props: {},
-        automation: true
-      };
-      auto.set(nodeId, created);
-      order.push(created);
-      return created;
-    };
-    for (const { lineNo, text } of steps) {
-      const line = text.trim();
-      const typeLine = line.match(AUTO_TYPE_DIRECTIVE2);
-      if (typeLine) {
-        const [, nodeId = "", typeName = "", rest = ""] = typeLine;
-        const entry = entryFor(nodeId, lineNo, text);
-        entry.typeName = typeName;
-        entry.lineNo = lineNo;
-        entry.text = text;
-        Object.assign(entry.props, this.parseStepProps(rest));
-        continue;
-      }
-      const propLine = line.match(AUTO_PROP_DIRECTIVE2);
-      if (propLine && propLine[2] !== "type") {
-        const [, nodeId = "", key = "", value = ""] = propLine;
-        entryFor(nodeId, lineNo, text).props[key] = value.trim();
-        continue;
-      }
-      const match = line.match(/^%%step\s+([A-Za-z_]\w*)\s+([A-Za-z]\w*)\s*(.*)$/);
-      if (!match) {
-        this.error("EML260", `Invalid %%step syntax: "${line}"`, {
-          line: lineNo,
-          hint: "Syntax: %%step <nodeId> <StepType> <key>: <value> ..., or %%step <nodeId> type: <StepType> for an automation"
-        });
-        continue;
-      }
-      const [, nodeId = "", typeName = "", rest = ""] = match;
-      order.push({
-        lineNo,
-        text,
-        nodeId,
-        typeName,
-        props: this.parseStepProps(rest),
-        automation: false
-      });
-    }
-    for (const entry of order) {
-      if (!entry.automation)
-        continue;
-      if (!entry.typeName) {
-        this.error("EML274", `%%step node "${entry.nodeId}" has no "type:" line.`, {
-          line: entry.lineNo,
-          hint: `Add %%step ${entry.nodeId} type: <StepType>. Without it the step compiles as a Formula.`
-        });
-        continue;
-      }
-      entry.props = sagaPropsFromAutomation2(entry.typeName, entry.props);
-    }
-    return order.filter((entry) => entry.typeName);
-  }
-  sagaSections() {
-    const sections = [];
-    let current = null;
-    const nodeRef = /([A-Za-z_]\w*)\s*(?:\(\[[^\]]*\]\)|\(\([^)]*\)\)|\[[^\]]*\]|\{[^}]*\}|\([^)]*\))?/g;
-    const edge = /(?:-->|---|-\.->|==>)/;
-    const all = this.src.findAll(/.*/);
-    for (const { lineNo, text } of all) {
-      const trimmed = text.trim();
-      const automation = trimmed.match(/^%%workflow\s+name:\s*(.+?)\s*$/);
-      if (automation) {
-        if (current)
-          sections.push(current);
-        current = { name: automation[1], entity: "", nodeIds: new Set, steps: [] };
-        continue;
-      }
-      const workflow = trimmed.match(/^%%workflow\s+(\w+)\s+entity:\s*(\w+)\s+kind:\s*(\w+)/);
-      if (workflow) {
-        if (current)
-          sections.push(current);
-        current = workflow[3] === "saga" ? { name: workflow[1], entity: workflow[2], nodeIds: new Set, steps: [] } : null;
-        continue;
-      }
-      if (trimmed.startsWith("%%rule ")) {
-        if (current)
-          sections.push(current);
-        current = null;
-        continue;
-      }
-      if (!current)
-        continue;
-      const trigger = trimmed.match(/^%%hook\s+\w+\s+on\s+(\w+)\s*$/);
-      if (trigger && !current.entity) {
-        current.entity = trigger[1];
-        continue;
-      }
-      if (trimmed.startsWith("%%step")) {
-        current.steps.push({ lineNo, text });
-        this.sagaStepLines.add(lineNo);
-        continue;
-      }
-      if (!trimmed || trimmed.startsWith("%%"))
-        continue;
-      if (edge.test(trimmed) || /[[({]/.test(trimmed)) {
-        nodeRef.lastIndex = 0;
-        let m;
-        while ((m = nodeRef.exec(trimmed)) !== null) {
-          if (m[0].trim())
-            current.nodeIds.add(m[1]);
-          if (m.index === nodeRef.lastIndex)
-            nodeRef.lastIndex++;
-        }
-      }
-    }
-    if (current)
-      sections.push(current);
-    return sections;
-  }
-  entitySpellings() {
-    const spellings = new Set;
-    for (const entity of this.model.entities) {
-      const snake = entity.name.replace(/([a-z0-9])([A-Z])/g, "$1_$2").replace(/-/g, "_").toLowerCase();
-      const bare = snake.replace(/^bus_/, "");
-      spellings.add(entity.name.toLowerCase());
-      spellings.add(snake);
-      spellings.add(bare);
-      spellings.add(`bus_${bare}`);
-    }
-    return spellings;
-  }
-  stepPublishes(typeName, props, entityProp) {
-    if (typeName === "CreateEntity") {
-      const explicit = props.as?.trim();
-      if (explicit)
-        return [explicit];
-      return entityProp ? [`${entityProp.replace(/^bus_/, "")}Id`] : [];
-    }
-    if (typeName === "Formula") {
-      const target = props.target?.trim();
-      return target ? [target] : [];
-    }
-    if (typeName === "Decision") {
-      const allowed = (props.publish ?? "").split(",").map((name) => name.trim()).filter(Boolean);
-      if (allowed.length > 0)
-        return allowed;
-      const inline = props.decisionTable?.trim();
-      if (!inline)
-        return [];
-      try {
-        const table = JSON.parse(inline);
-        return (table.outputs ?? []).map((output) => output?.field?.trim()).filter((field) => Boolean(field));
-      } catch {
-        return [];
-      }
-    }
-    return [];
-  }
-  parseStepProps(rest) {
-    const props = {};
-    const trimmed = rest.trim();
-    if (!trimmed)
-      return props;
-    for (const chunk of trimmed.split(/\s+(?=[A-Za-z_]\w*:(?!\/\/))/)) {
-      const at = chunk.indexOf(":");
-      if (at <= 0)
-        continue;
-      const key = chunk.slice(0, at).trim();
-      if (key)
-        props[key] = chunk.slice(at + 1).trim();
-    }
-    return props;
-  }
-  checkRuleDirectives() {
-    const entityNames = new Set(this.model.entities.map((e) => e.name));
-    const ruleLines = this.src.findAll(/^%%rule\b/);
-    for (const { lineNo, text } of ruleLines) {
-      const m = text.trim().match(/^%%rule\s+(\w+)\s+on\s+(\w+)(?:\s+event:\s*(\w+))?(?:\s+priority:\s*(\d+))?/);
-      if (!m) {
-        this.error("EML250", `Invalid %%rule syntax: "${text.trim()}"`, {
-          line: lineNo,
-          hint: "Syntax: %%rule <name> on <Entity> event: <hookType> priority: <n>"
-        });
-        continue;
-      }
-      const [name, entityName, event] = caps(m, 3);
-      if (!entityNames.has(entityName)) {
-        this.warn("EML251", `%%rule "${name}" references undeclared entity "${entityName}".`, {
-          line: lineNo,
-          hint: `Declare "${entityName}" in the erDiagram section.`
-        });
-      }
-      if (event && !this.validHookTypes.has(event)) {
-        this.error("EML252", `%%rule "${name}" has unknown event "${event}".`, {
-          line: lineNo,
-          hint: `Valid event values: ${[...this.validHookTypes].join(", ")}.`
-        });
-      }
-    }
-  }
-  checkRules() {
-    const entityNames = new Set(this.model.entities.map((e) => e.name));
-    for (const rule of this.model.rules) {
-      const inputs = rule.nodes.filter((n) => n.jdmType === "inputNode");
-      if (inputs.length === 0) {
-        this.error("EML300", `Rule "${rule.name}" has no start (input) node.`, {
-          hint: "Add a stadium node as the start:  A([Start: description]) --> ...  as the first step."
-        });
-      } else if (inputs.length > 1) {
-        this.warn("EML301", `Rule "${rule.name}" has ${inputs.length} input nodes; expected 1.`, {
-          hint: "A well-formed rule has exactly one start stadium. Merge extra start nodes."
-        });
-      }
-      const outputs = rule.nodes.filter((n) => n.jdmType === "outputNode");
-      if (outputs.length === 0) {
-        this.error("EML302", `Rule "${rule.name}" has no end (output) node.`, {
-          hint: "Add a terminal stadium node with only incoming edges:  ... --> Z([End: description])"
-        });
-      }
-      const edgeSources = new Map;
-      for (const e of rule.edges) {
-        edgeSources.set(e.source, (edgeSources.get(e.source) ?? 0) + 1);
-      }
-      for (const node of rule.nodes) {
-        if (node.shape === "diamond") {
-          const outCount = edgeSources.get(node.id) ?? 0;
-          if (outCount < 2) {
-            this.warn("EML303", `Rule "${rule.name}": decision node "${node.id}" (${node.label}) has only ${outCount} outgoing edge(s).`, {
-              hint: "Decision (diamond) nodes should branch at least Yes/No — add a second outgoing edge."
-            });
-          }
-        }
-      }
-      for (const edge of rule.edges) {
-        const srcNode = rule.nodes.find((n) => n.id === edge.source);
-        if (srcNode?.shape === "diamond" && !edge.label) {
-          this.warn("EML304", `Rule "${rule.name}": unlabeled edge from decision node "${srcNode.id}".`, {
-            hint: `Add a condition label:  ${edge.source} -->|Yes| ${edge.target}  or  ${edge.source} -->|condition| ${edge.target}`
-          });
-        }
-      }
-      if (rule.nodes.length > 0 && rule.edges.length > 0) {
-        const reachable = this.reachableNodes(rule);
-        for (const node of rule.nodes) {
-          if (!reachable.has(node.id) && node.jdmType !== "inputNode") {
-            this.warn("EML305", `Rule "${rule.name}": node "${node.id}" (${node.label}) is unreachable from the start node.`, {
-              hint: "Add an edge from the start or another reachable node to this node."
-            });
-          }
-        }
-      }
-      if (rule.nodes.length === 0) {
-        this.warn("EML306", `Rule "${rule.name}" has no nodes.`, {
-          hint: "Add flowchart nodes using the shapes documented in spec/02-business-rules.md."
-        });
-      }
-      if (rule.entity && !entityNames.has(rule.entity)) {
-        this.warn("EML307", `Rule "${rule.name}" bound to undeclared entity "${rule.entity}".`, {
-          hint: `Declare "${rule.entity}" in the erDiagram section or check the %%rule directive.`
-        });
-      }
-    }
-  }
-  reachableNodes(rule) {
-    const startNode = rule.nodes.find((n) => n.jdmType === "inputNode");
-    if (!startNode)
-      return new Set;
-    const visited = new Set;
-    const queue = [startNode.id];
-    while (queue.length > 0) {
-      const id = queue.shift();
-      if (visited.has(id))
-        continue;
-      visited.add(id);
-      for (const e of rule.edges) {
-        if (e.source === id && !visited.has(e.target))
-          queue.push(e.target);
-      }
-    }
-    return visited;
-  }
-  checkWorkflows() {
-    const entityNames = new Set(this.model.entities.map((e) => e.name));
-    for (const wf of this.model.workflows) {
-      if (wf.entity && !entityNames.has(wf.entity)) {
-        this.warn("EML400", `Workflow "${wf.name}" bound to undeclared entity "${wf.entity}".`, {
-          hint: `Declare "${wf.entity}" in the erDiagram section.`
-        });
-      }
-      if (wf.kind === "hook") {
-        this.checkHookWorkflow(wf);
-      } else if (wf.kind === "state") {
-        this.checkStateWorkflow(wf);
-      } else if (wf.kind === "saga") {
-        this.checkSagaWorkflow(wf);
-      }
-    }
-  }
-  checkHookWorkflow(wf) {
-    if (wf.hooks.length === 0 && wf.entity) {
-      this.warn("EML410", `Hook workflow "${wf.name}" (entity: ${wf.entity}) has no %%hook directives.`, {
-        hint: `Add  %%hook <type> <handler> on ${wf.entity}  inside or before the flowchart section.`
-      });
-    }
-  }
-  checkStateWorkflow(wf) {
-    if (wf.transitions.length === 0) {
-      this.warn("EML420", `State workflow "${wf.name}" has no transitions.`, {
-        hint: "Add state transitions:  StateA --> StateB : eventName"
-      });
-      return;
-    }
-    const hasInitial = wf.transitions.some((t) => t.from === "[*]");
-    if (!hasInitial) {
-      this.error("EML421", `State workflow "${wf.name}" has no initial transition ([*] --> FirstState).`, {
-        hint: "Add  [*] --> <firstStateName>  as the first transition."
-      });
-    }
-    const hasFinal = wf.transitions.some((t) => t.to === "[*]");
-    if (!hasFinal) {
-      this.warn("EML422", `State workflow "${wf.name}" has no final state (no transition to [*]).`, {
-        hint: "Add  <TerminalState> --> [*]  to mark a terminal state."
-      });
-    }
-    const reachableStates = this.reachableStates(wf);
-    for (const state of wf.states) {
-      if (!reachableStates.has(state) && state !== "[*]") {
-        this.warn("EML423", `State workflow "${wf.name}": state "${state}" is not reachable from [*].`, {
-          hint: `Add a transition to "${state}" from a reachable state, or remove it.`
-        });
-      }
-    }
-    const canReachFinal = this.statesReachingFinal(wf);
-    for (const state of wf.states) {
-      if (!canReachFinal.has(state)) {
-        this.warn("EML424", `State workflow "${wf.name}": state "${state}" has no path to a terminal state ([*]).`, {
-          hint: `Add a transition from "${state}" to [*] or to a state that eventually reaches [*].`
-        });
-      }
-    }
-    for (const t of wf.transitions) {
-      if (t.event && !this.identRe.test(t.event.replace(/[- ]/g, "_"))) {
-        this.warn("EML425", `State workflow "${wf.name}": transition event "${t.event}" may not be a valid identifier.`, {
-          hint: "Use snake_case or camelCase event names (e.g. submit, mark_paid, close_won)."
-        });
-      }
-    }
-    const namedStates = wf.states.filter((state) => state !== "[*]");
-    if (wf.entity && namedStates.length > 0) {
-      const stateSet = new Set(namedStates);
-      let candidate;
-      const boundName = this.boundLifecycleEnum(wf.entity);
-      const bound = boundName ? this.model.enums.find((em) => em.name === boundName) : undefined;
-      if (bound) {
-        const enumSet = new Set(bound.values);
-        const overlap = namedStates.filter((state) => enumSet.has(state)).length;
-        candidate = { name: bound.name, values: bound.values, overlap };
-      }
-      for (const em of bound ? [] : this.model.enums) {
-        const enumSet = new Set(em.values);
-        const overlap = namedStates.filter((state) => enumSet.has(state)).length;
-        if (overlap > 0 && (!candidate || overlap > candidate.overlap)) {
-          candidate = { name: em.name, values: em.values, overlap };
-        }
-      }
-      if (!candidate) {
-        this.warn("EML428", `State workflow "${wf.name}" has no matching %%enum; its states are not a declared vocabulary.`, {
-          hint: `Add  %%enum ${wf.entity}Status: ${namedStates.join(", ")}  and bind it with  %%field ${wf.entity}.status enum: ${wf.entity}Status`
-        });
-      } else {
-        const enumSet = new Set(candidate.values);
-        const missingInEnum = namedStates.filter((state) => !enumSet.has(state));
-        const extraInEnum = candidate.values.filter((value) => !stateSet.has(value));
-        if (missingInEnum.length > 0) {
-          this.warn("EML426", `State workflow "${wf.name}": states [${missingInEnum.join(", ")}] are not in enum "${candidate.name}".`, {
-            hint: `Add these values to  %%enum ${candidate.name}: ...`
-          });
-        }
-        if (extraInEnum.length > 0) {
-          this.info("EML427", `Enum "${candidate.name}" has values [${extraInEnum.join(", ")}] not present as states in workflow "${wf.name}".`, {
-            hint: "These may be future states or unreachable values — remove if not needed."
-          });
-        }
-      }
-    }
-  }
-  reachableStates(wf) {
-    const visited = new Set;
-    const queue = wf.transitions.filter((t) => t.from === "[*]").map((t) => t.to);
-    while (queue.length > 0) {
-      const s = queue.shift();
-      if (visited.has(s) || s === "[*]")
-        continue;
-      visited.add(s);
-      for (const t of wf.transitions) {
-        if (t.from === s && !visited.has(t.to))
-          queue.push(t.to);
-      }
-    }
-    return visited;
-  }
-  statesReachingFinal(wf) {
-    const canReach = new Set;
-    for (const t of wf.transitions) {
-      if (t.to === "[*]")
-        canReach.add(t.from);
-    }
-    let changed = true;
-    while (changed) {
-      changed = false;
-      for (const t of wf.transitions) {
-        if (canReach.has(t.to) && !canReach.has(t.from) && t.from !== "[*]") {
-          canReach.add(t.from);
-          changed = true;
-        }
-      }
-    }
-    return canReach;
-  }
-  checkSagaWorkflow(wf) {
-    const declared = this.sagaSections().find((section) => section.name === wf.name);
-    if (declared && declared.steps.length === 0 && wf.hooks.length === 0) {
-      this.warn("EML430", `Saga workflow "${wf.name}" declares no steps.`, {
-        hint: "Bind its flowchart nodes with %%step directives, e.g. %%step B UpdateEntity field: status value: escalated."
-      });
-    }
-  }
-  checkCrossDocument() {
-    const entityNames = new Set(this.model.entities.map((e) => e.name));
-    const enumNames = new Set(this.model.enums.map((e) => e.name));
-    const entityAttrMap = new Map;
-    for (const e of this.model.entities) {
-      const m = new Map;
-      for (const a of e.attributes)
-        m.set(a.name, a);
-      entityAttrMap.set(e.name, m);
-    }
-    for (const wf of this.model.workflows) {
-      if (wf.kind === "state" && wf.entity && entityNames.has(wf.entity)) {
-        const attrs = entityAttrMap.get(wf.entity);
-        const hasStatusField = attrs && (attrs.has("status") || attrs.has("state") || attrs.has("stage"));
-        if (!hasStatusField) {
-          this.warn("EML500", `State workflow "${wf.name}" is bound to "${wf.entity}" which has no "status", "state", or "stage" field.`, {
-            hint: `Add  string status  to "${wf.entity}" — the state machine needs a field to track the current state.`
-          });
-        }
-      }
-    }
-    const stateFields = this.stateFields();
-    for (const wf of this.model.workflows) {
-      if (wf.kind !== "state" || !wf.entity)
-        continue;
-      for (const state of new Set([
-        ...wf.states,
-        ...wf.transitions.flatMap((t) => [t.from, t.to])
-      ])) {
-        if (!RESERVED_STATE_NAMES.includes(state))
-          continue;
-        this.error("EML509", `State workflow "${wf.name}" draws a state named "${state}", which the record lifecycle reserves.`, {
-          line: this.src.findLine(new RegExp(`^\\s*(?:\\w+\\s*-->\\s*)?${state}\\b`)),
-          hint: `Rename it (e.g. ${state === "final" ? "completed" : "failed"}). Every state that ends the diagram (x --> [*]) is already Final, and Error is where a record whose workflows failed goes.`
-        });
-      }
-    }
-    for (const wf of this.model.workflows) {
-      if (wf.kind !== "state" || !wf.entity)
-        continue;
-      const initial = new Set(wf.transitions.filter((t) => t.from === "[*]").map((t) => t.to));
-      for (const state of initial) {
-        if (!wf.transitions.some((t) => t.from === state && t.to === "[*]"))
-          continue;
-        this.warn("EML513", `State workflow "${wf.name}" ends the diagram at its first state "${state}" (${state} --> [*]): every ${wf.entity} is Final and locked as soon as it is saved.`, {
-          line: this.src.findLine(new RegExp(`^\\s*${state}\\s*-->\\s*\\[\\*\\]`)),
-          hint: `Remove  ${state} --> [*] . A start state a record may leave is not an end state; if a record can be discarded from it, say so with a move to a state that ends the diagram (e.g. ${state} --> discarded).`
-        });
-      }
-    }
-    for (const section of findRetiredMoves(this.src.text(), (entity) => stateFields.get(entity)).sections) {
-      this.warn("EML512", section.kind === "saga" ? `Saga "${section.name}" only moves ${section.entity} to a state; an action button makes that move now.` : section.kind === "action" ? `Action "${section.name}" only starts a move saga for ${section.entity}; an action button makes that move now.` : `Rule "${section.name}" only starts move sagas for ${section.entity}; an action button makes those moves now.`, {
-        line: section.line,
-        hint: "Remove it — the fixer does. The <state>_at columns stay: the application stamps them when the record reaches the state."
-      });
-    }
-    for (const write of this.sagaWrites) {
-      const match = write.match(/^(\w+)\.(\w+)=(.+)$/);
-      if (!match)
-        continue;
-      const [, entity = "", field = "", value = ""] = match;
-      if (stateFields.get(entity) !== field)
-        continue;
-      const drawn = new Set;
-      for (const wf of this.model.workflows) {
-        if (wf.kind !== "state" || wf.entity !== entity)
-          continue;
-        for (const state of wf.states)
-          drawn.add(state);
-        for (const t of wf.transitions) {
-          drawn.add(t.from);
-          drawn.add(t.to);
-        }
-      }
-      if (!drawn.has(value)) {
-        this.warn("EML508", `A saga writes ${entity}.${field} = ${value}, a state ${entity}'s state machine does not draw.`, {
-          line: this.src.findLine(new RegExp(`UpdateEntity\\b.*\\bfield:\\s*${field}\\b.*\\bvalue:\\s*${value}\\b`)),
-          hint: `Draw ${value} in ${entity}'s stateDiagram-v2 with an edge into it, or write one of its states.`
-        });
-      }
-    }
-    for (const entity of this.model.entities) {
-      for (const attr of entity.attributes) {
-        if (attr.enumRef && !enumNames.has(attr.enumRef)) {
-          this.warn("EML501", `Attribute "${entity.name}.${attr.name}" has enum reference "${attr.enumRef}" but no matching %%enum is declared.`, {
-            hint: `Add  %%enum ${attr.enumRef}: value1, value2  to the document.`
-          });
-        }
-      }
-    }
-    const declaredNames = new Set(this.model.entities.map((candidate) => candidate.name));
-    for (const entity of this.model.entities) {
-      const claimed = new Set(entity.attributes.filter((candidate) => candidate.isForeignKey && candidate.name.endsWith("_id")).map((candidate) => this.fkToEntityName(candidate.name)).filter((name) => declaredNames.has(name)));
-      const spareParents = this.model.relationships.filter((r) => r.target === entity.name && r.source !== entity.name).map((r) => r.source).filter((name) => declaredNames.has(name) && !claimed.has(name));
-      for (const attr of entity.attributes) {
-        if (attr.isForeignKey && attr.name.endsWith("_id")) {
-          const parentEntityName = this.fkToEntityName(attr.name);
-          const hasRelationship = this.model.relationships.some((r) => (r.source === entity.name || r.target === entity.name) && (r.source === parentEntityName || r.target === parentEntityName));
-          const resolvedByRelationship = !declaredNames.has(parentEntityName) && spareParents.length > 0;
-          if (resolvedByRelationship)
-            spareParents.shift();
-          if (!hasRelationship && !resolvedByRelationship) {
-            this.info("EML502", `FK attribute "${entity.name}.${attr.name}" has no relationship to "${parentEntityName}".`, {
-              hint: `Add:  ${parentEntityName} ||--o{ ${entity.name} : "..."  (or reverse for manyToOne).`
-            });
-          }
-        }
-      }
-    }
-    if (this.model.entities.length > 1) {
-      const connectedEntities = new Set;
-      for (const r of this.model.relationships) {
-        connectedEntities.add(r.source);
-        connectedEntities.add(r.target);
-      }
-      for (const e of this.model.entities) {
-        if (!connectedEntities.has(e.name)) {
-          this.info("EML503", `Entity "${e.name}" has no relationships to other entities.`, {
-            hint: "Is this intentional? Isolated entities are valid but may indicate a missing relationship."
-          });
-        }
-      }
-    }
-    const ruleNames = new Set;
-    for (const rule of this.model.rules) {
-      if (ruleNames.has(rule.name)) {
-        this.warn("EML504", `Duplicate rule name "${rule.name}".`, {
-          hint: "Give each business rule a unique name in its %%rule directive."
-        });
-      }
-      ruleNames.add(rule.name);
-    }
-    const workflowNames = new Set;
-    for (const wf of this.model.workflows) {
-      if (workflowNames.has(wf.name)) {
-        this.warn("EML505", `Duplicate workflow name "${wf.name}".`, {
-          hint: "Give each workflow a unique name in its %%workflow directive."
-        });
-      }
-      workflowNames.add(wf.name);
-    }
-    for (const rule of this.model.rules) {
-      if (!rule.entity) {
-        this.info("EML506", `Rule "${rule.name}" has no entity binding.`, {
-          hint: `Add  %%rule ${rule.name} on <Entity> event: <hookType>  to bind this rule to an entity lifecycle.`
-        });
-      }
-    }
-  }
-}
-function checkSource(source) {
-  return new CheckEngine(parseEml(source), source).run();
-}
-var AUTO_FIXABLE_CODES = new Set([
-  "EML603",
-  "EML604",
-  "EML606",
-  "EML661",
-  "EML662",
-  "EML117",
-  "EML421",
-  "EML422",
-  "EML001",
-  "EML114",
-  "EML112",
-  "EML103",
-  "EML288",
-  "EML287",
-  "EML169",
-  "EML179",
-  "EML172",
-  "EML174",
-  "EML175",
-  "EML178",
-  "EML512"
-]);
-if (false) {}
-
-// common/language/fixer.ts
-init_node_fs();
-init_node_path();
-var useColor2 = typeof process !== "undefined" && !process.env?.NO_COLOR && Boolean(process.stdout?.isTTY) && !hasFlag2("--no-color");
-function hasFlag2(name) {
-  return typeof process !== "undefined" && (process.argv?.includes(name) ?? false);
-}
-function applyFixes(source, issues) {
-  const lines = source.split(`
-`);
-  const results = [];
-  const fixableIssues = issues.filter((i) => i.autoFixable);
-  if (fixableIssues.length === 0) {
-    return { newSource: source, results };
-  }
-  const sorted = [...fixableIssues].sort((a, b) => (b.line ?? 0) - (a.line ?? 0));
-  for (const issue of sorted) {
-    const result = applyFix(lines, issue);
-    results.push(result);
-  }
-  return { newSource: lines.join(`
-`), results };
-}
-function applyFix(lines, issue) {
-  const base = { code: issue.code, applied: false, description: "", changes: [] };
-  switch (issue.code) {
-    case "EML001":
-      return fixMissingMetaName(lines, issue, base);
-    case "EML114":
-      return fixForeignKeyNaming(lines, issue, base);
-    case "EML112":
-      return fixDuplicateAttribute(lines, issue, base);
-    case "EML103":
-      return fixManagedColumn(lines, issue, base);
-    case "EML117":
-      return fixMissingPrimaryKey(lines, issue, base);
-    case "EML421":
-      return fixMissingInitialTransition(lines, issue, base);
-    case "EML422":
-      return fixMissingTerminalTransition(lines, issue, base);
-    case "EML287":
-      return fixCamelCaseRuleCondition(lines, issue, base);
-    case "EML288":
-      return fixQuotedCheck(lines, issue, base);
-    case "EML169":
-      return fixMissingIcon(lines, issue, base);
-    case "EML179":
-      return fixUnknownIcon(lines, issue, base);
-    case "EML172":
-      return fixUnplacedColumns(lines, issue, base);
-    case "EML174":
-      return fixWideRow(lines, issue, base);
-    case "EML175":
-      return fixDoublePlacement(lines, issue, base);
-    case "EML178":
-      return fixPlacedStateField(lines, issue, base);
-    case "EML512":
-      return fixRetiredMove(lines, issue, base);
-    case "EML603":
-      return fixObscureSpelling(lines, issue, base);
-    case "EML604":
-      return fixDuplicateFieldProperty(lines, issue, base);
-    case "EML606":
-      return fixUniqueField(lines, issue, base);
-    case "EML661":
-      return deleteDirectiveLine(lines, issue, base, "config", "Removed the secret; set it in the environment instead.");
-    case "EML662":
-      return deleteDirectiveLine(lines, issue, base, "config", "Deleted the earlier setting; the later one already won.");
-    default:
-      base.description = `No auto-fix strategy for ${issue.code}.`;
-      return base;
-  }
-}
-function fieldLineAt(lines, issue, base) {
-  const index = issue.line ? issue.line - 1 : -1;
-  if (index < 0 || index >= lines.length || !/^\s*%%field\b/.test(lines[index] ?? "")) {
-    base.description = `${issue.code}: line ${issue.line ?? "?"} is not a %%field directive.`;
-    return -1;
-  }
-  return index;
-}
-function deleteDirectiveLine(lines, issue, base, keyword, description) {
-  const index = issue.line ? issue.line - 1 : -1;
-  if (index < 0 || index >= lines.length || !new RegExp(`^\\s*%%${keyword}\\b`).test(lines[index] ?? "")) {
-    base.description = `${issue.code}: line ${issue.line ?? "?"} is not a %%${keyword} directive.`;
-    return base;
-  }
-  const before = lines[index] ?? "";
-  lines.splice(index, 1);
-  base.applied = true;
-  base.description = description;
-  base.changes.push({ lineNo: index + 1, before, after: "", action: "delete" });
-  return base;
-}
-function fixObscureSpelling(lines, issue, base) {
-  const index = fieldLineAt(lines, issue, base);
-  if (index < 0)
-    return base;
-  const before = lines[index] ?? "";
-  const match = before.match(/^(\s*%%field\s+\w+\.\w+\s+obscure\s*:\s*)(.+?)\s*$/);
-  const code = match?.[2] ? normalizeObscure(match[2]) : undefined;
-  if (!match?.[1] || !code) {
-    base.description = "EML603: the mask is not one this fixer recognises.";
-    return base;
-  }
-  const after = `${match[1]}${code}`;
-  lines[index] = after;
-  base.applied = true;
-  base.description = `obscure: written as its code, ${code}.`;
-  base.changes.push({ lineNo: index + 1, before, after, action: "replace" });
-  return base;
-}
-function fixDuplicateFieldProperty(lines, issue, base) {
-  const index = fieldLineAt(lines, issue, base);
-  if (index < 0)
-    return base;
-  const before = lines[index] ?? "";
-  lines.splice(index, 1);
-  base.applied = true;
-  base.description = "Deleted the earlier declaration; the later one already won.";
-  base.changes.push({ lineNo: index + 1, before, after: "", action: "delete" });
-  return base;
-}
-function fixUniqueField(lines, issue, base) {
-  const index = fieldLineAt(lines, issue, base);
-  if (index < 0)
-    return base;
-  const before = lines[index] ?? "";
-  const match = before.match(/^(\s*)%%field\s+(\w+)\.(\w+)\s+unique\s*:\s*(\S+)/);
-  if (!match?.[2] || !match[3]) {
-    base.description = "EML606: could not read the line.";
-    return base;
-  }
-  const wanted = /^(true|yes|y)$/i.test(match[4] ?? "");
-  const indexLine = `${match[1] ?? ""}%%index ${match[2]}(${match[3]}) unique`;
-  const exists = lines.some((line) => line.trim() === indexLine.trim());
-  if (wanted && !exists) {
-    lines[index] = indexLine;
-    base.changes.push({ lineNo: index + 1, before, after: indexLine, action: "replace" });
-    base.description = `Rewritten as ${indexLine.trim()}.`;
-  } else {
-    lines.splice(index, 1);
-    base.changes.push({ lineNo: index + 1, before, after: "", action: "delete" });
-    base.description = wanted ? "The unique index is already declared; deleted the line." : "unique: false says nothing; deleted the line.";
-  }
-  base.applied = true;
-  return base;
-}
-function fixMissingIcon(lines, issue, base) {
-  const [entity, icon] = (issue.context ?? "").split("=");
-  const index = (issue.line ?? 0) - 1;
-  const anchor = lines[index];
-  if (!entity || !icon || anchor === undefined) {
-    base.description = "Could not read the entity and its icon from the issue.";
-    return base;
-  }
-  const after = `${/^\s*/.exec(anchor)?.[0] ?? ""}%%entity ${entity} icon: ${icon}`;
-  const at = /^\s*%%entity\b/.test(anchor) ? index + 1 : index;
-  lines.splice(at, 0, after);
-  base.applied = true;
-  base.description = `Gave "${entity}" the icon ${icon}.`;
-  base.changes = [{ lineNo: at + 1, before: "", after, action: "insert" }];
-  return base;
-}
-function fixUnknownIcon(lines, issue, base) {
-  const [name, icon] = (issue.context ?? "").split("=");
-  const index = (issue.line ?? 0) - 1;
-  const before = lines[index];
-  if (!name || !icon || !before?.includes(name)) {
-    base.description = `Line ${issue.line ?? "?"} does not name that icon; left alone.`;
-    return base;
-  }
-  const after = before.replace(/(\bicon:\s*)([^;]+?)(?=\s*(;|$))/, (_, key) => key + icon);
-  lines[index] = after;
-  base.applied = true;
-  base.description = `Wrote ${icon} for "${name}".`;
-  base.changes = [{ lineNo: index + 1, before, after, action: "replace" }];
-  return base;
-}
-function rowsSpan(text) {
-  if (!/^\s*%%section\b/i.test(text))
-    return;
-  const open = text.match(/(^|;)\s*rows\s*:/i);
-  if (open?.index === undefined)
-    return;
-  const start = open.index + open[0].length;
-  const rest = text.slice(start);
-  const close = rest.match(/;\s*(entity|name|help|collapsed)\s*:/i);
-  return { start, end: close?.index === undefined ? text.length : start + close.index };
-}
-function rewriteRows(lines, issue, base, change, description) {
-  const index = (issue.line ?? 0) - 1;
-  const before = lines[index];
-  const span = before === undefined ? undefined : rowsSpan(before);
-  if (before === undefined || !span) {
-    base.description = `Line ${issue.line ?? "?"} is not a %%section with rows:; left alone.`;
-    return base;
-  }
-  const rows = change(parseRows(before.slice(span.start, span.end)));
-  if (!rows) {
-    base.description = `Nothing to change on line ${issue.line}.`;
-    return base;
-  }
-  const after = `${before.slice(0, span.start)} ${formatRows(rows)}${before.slice(span.end)}`;
-  lines[index] = after;
-  base.applied = true;
-  base.description = description;
-  base.changes = [{ lineNo: index + 1, before, after, action: "replace" }];
-  return base;
-}
-function fixUnplacedColumns(lines, issue, base) {
-  const match = issue.message.match(/^(\w+) leaves \d+ columns? out of every %%section: (.+)\.$/);
-  if (!match?.[2]) {
-    base.description = "Could not read the unplaced columns from the issue message.";
-    return base;
-  }
-  const columns = match[2].split(",").map((column) => column.trim()).filter(Boolean);
-  const added = [];
-  for (let i = 0;i < columns.length; i += 2)
-    added.push(columns.slice(i, i + 2));
-  return rewriteRows(lines, issue, base, (rows) => [...rows, ...added], `Placed ${columns.join(", ")} in ${match[1]}'s last section, two per row — move them to where they belong.`);
-}
-function fixWideRow(lines, issue, base) {
-  return rewriteRows(lines, issue, base, (rows) => {
-    if (!rows.some((row) => row.length > 2))
-      return;
-    return rows.flatMap((row) => {
-      const pairs = [];
-      for (let i = 0;i < row.length; i += 2)
-        pairs.push(row.slice(i, i + 2));
-      return pairs;
-    });
-  }, "Split a row of more than two columns into rows of two.");
-}
-function fixDoublePlacement(lines, issue, base) {
-  const match = issue.message.match(/^"\w+\.(\w+)" is placed in two %%section rows\.$/);
-  const column = match?.[1];
-  if (!column) {
-    base.description = "Could not read the column from the issue message.";
-    return base;
-  }
-  return rewriteRows(lines, issue, base, (rows) => {
-    let rowIndex = -1;
-    let colIndex = -1;
-    rows.forEach((row, r) => row.forEach((name, c) => {
-      if (name === column) {
-        rowIndex = r;
-        colIndex = c;
-      }
-    }));
-    if (rowIndex < 0)
-      return;
-    const next = rows.map((row) => [...row]);
-    next[rowIndex]?.splice(colIndex, 1);
-    return next.filter((row) => row.length > 0);
-  }, `Removed the second placement of "${column}".`);
-}
-function fixPlacedStateField(lines, issue, base) {
-  const match = issue.message.match(/^%%section places "\w+\.(\w+)", the state field/);
-  const column = match?.[1];
-  if (!column) {
-    base.description = "Could not read the state field from the issue message.";
-    return base;
-  }
-  const index = (issue.line ?? 0) - 1;
-  const before = lines[index];
-  const span = before === undefined ? undefined : rowsSpan(before);
-  if (before === undefined || !span) {
-    base.description = `Line ${issue.line ?? "?"} is not a %%section with rows:; left alone.`;
-    return base;
-  }
-  const rows = parseRows(before.slice(span.start, span.end)).map((row) => row.filter((name) => name !== column)).filter((row) => row.length > 0);
-  if (rows.length === 0) {
-    lines.splice(index, 1);
-    base.applied = true;
-    base.description = `Removed the section that placed only "${column}"; the state is shown in the form's header.`;
-    base.changes = [{ lineNo: index + 1, before, after: "", action: "delete" }];
-    return base;
-  }
-  return rewriteRows(lines, issue, base, () => rows, `Removed "${column}" from the section; the state is shown read-only in the form's header.`);
-}
-function fixRetiredMove(lines, issue, base) {
-  const index = (issue.line ?? 0) - 1;
-  const span = sectionSpan(lines, index);
-  if (!span) {
-    base.description = `Line ${issue.line ?? "?"} is not a move rule or saga; left alone.`;
-    return base;
-  }
-  const name = lines[index].trim().split(/\s+/)[1];
-  const removed = lines.splice(span.start, span.end - span.start);
-  const rewritten = rewriteStockHelp(lines);
-  base.applied = true;
-  base.description = `Removed ${name} (${removed.length} lines); an action button makes this move now.` + (rewritten ? ` Rewrote ${rewritten} help line${rewritten === 1 ? "" : "s"} on the <state>_at columns.` : "");
-  base.changes = removed.map((before, offset) => ({
-    lineNo: span.start + offset + 1,
-    before,
-    after: "",
-    action: "delete"
-  }));
-  return base;
-}
-function fixQuotedCheck(lines, issue, base) {
-  const index = (issue.line ?? 0) - 1;
-  const before = lines[index] ?? "";
-  const { line, found } = repairQuotedChecks(before);
-  if (!found.length) {
-    base.description = `Line ${issue.line ?? "?"} holds no quoted check.`;
-    return base;
-  }
-  lines[index] = line;
-  base.applied = true;
-  base.description = `Removed the quotes around ${found.length} check${found.length === 1 ? "" : "s"}.`;
-  base.changes = [{ lineNo: index + 1, before, after: line, action: "replace" }];
-  return base;
-}
-function fixMissingMetaName(lines, _issue, base) {
-  let name = "EML Model";
-  for (const line of lines) {
-    const m = line.trim().match(/^([A-Za-z][A-Za-z0-9_]*)\s*\{$/);
-    if (m && m[1] !== "erDiagram") {
-      name = `${m[1]} App`;
-      break;
-    }
-  }
-  let insertAt = 0;
-  for (let i = 0;i < lines.length; i++) {
-    const trimmed = lines[i].trim();
-    if (trimmed && !trimmed.startsWith("%%") && !trimmed.startsWith("%")) {
-      insertAt = i;
-      break;
-    }
-    if (trimmed.startsWith("%%meta name:")) {
-      base.description = "%%meta name already present.";
-      return base;
-    }
-  }
-  const newLine = `%%meta name: ${name}`;
-  lines.splice(insertAt, 0, newLine);
-  base.applied = true;
-  base.description = `Inserted  ${newLine}  at line ${insertAt + 1}.`;
-  base.changes.push({ lineNo: insertAt + 1, before: "", after: newLine, action: "insert" });
-  return base;
-}
-function fixCamelCaseRuleCondition(lines, issue, base) {
-  const lineNo = issue.line ? issue.line - 1 : -1;
-  if (lineNo < 0 || lineNo >= lines.length) {
-    base.description = "EML287 carries no line to repair.";
-    return base;
-  }
-  const original = lines[lineNo] ?? "";
-  if (!/^\s*%%action\b/.test(original)) {
-    base.description = `Line ${issue.line} is not a %%action directive.`;
-    return base;
-  }
-  const WHEN = /^(.*?\bwhen:\s*)(.*?)(\s+(?:message|field|value|workflow|to|target):\s.*)?$/;
-  const match = original.match(WHEN);
-  if (!match) {
-    base.description = "Could not isolate the when: condition.";
-    return base;
-  }
-  const [, head, condition, tail] = match;
-  const renamed = [];
-  const repaired = condition.replace(/'[^']*'|"[^"]*"|\b[a-z][A-Za-z0-9]*\b/g, (token) => {
-    if (token.startsWith("'") || token.startsWith('"'))
-      return token;
-    if (!/[a-z][A-Z]/.test(token))
-      return token;
-    const snake = token.replace(/([a-z0-9])([A-Z])/g, "$1_$2").toLowerCase();
-    renamed.push(`${token} → ${snake}`);
-    return snake;
-  });
-  if (renamed.length === 0) {
-    base.description = "No camelCase identifier found in the condition.";
-    return base;
-  }
-  lines[lineNo] = `${head}${repaired}${tail ?? ""}`;
-  base.applied = true;
-  base.description = `Rewrote ${renamed.join(", ")} in the rule condition.`;
-  base.changes = [
-    {
-      lineNo: issue.line ?? lineNo + 1,
-      before: original,
-      after: lines[lineNo] ?? "",
-      action: "replace"
-    }
-  ];
-  return base;
-}
-function fixForeignKeyNaming(lines, issue, base) {
-  const match = issue.message.match(/Foreign key "([^".]+)\.([^"]+)"/);
-  if (!match) {
-    base.description = "Could not extract entity and column from issue message.";
-    return base;
-  }
-  const [, entityName, columnName] = match;
-  if (columnName.endsWith("_id")) {
-    base.description = `"${columnName}" already ends with "_id".`;
-    return base;
-  }
-  const lineNo = issue.line ? issue.line - 1 : findAttributeLine(lines, entityName, columnName);
-  if (lineNo < 0 || lineNo >= lines.length) {
-    base.description = `Could not locate "${entityName}.${columnName}" in the source.`;
-    return base;
-  }
-  const before = lines[lineNo];
-  const attrRe = new RegExp(`^(\\s*[A-Za-z][A-Za-z0-9_()]*\\s+)${escapeRe2(columnName)}\\b`);
-  if (!attrRe.test(before)) {
-    base.description = `Line ${lineNo + 1} does not look like the "${columnName}" attribute; left alone.`;
-    return base;
-  }
-  const after = before.replace(attrRe, `$1${columnName}_id`);
-  if (after === before) {
-    base.description = `Rewrite of "${columnName}" produced no change.`;
-    return base;
-  }
-  lines[lineNo] = after;
-  base.applied = true;
-  const target = isPersonRoleColumn(columnName) ? "bus_user" : `bus_${columnName}`;
-  base.description = `Renamed "${entityName}.${columnName}" to "${columnName}_id" — now resolves to ${target}.`;
-  base.changes.push({ lineNo: lineNo + 1, before, after, action: "replace" });
-  return base;
-}
-function escapeRe2(s) {
-  return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
-function findAttributeLine(lines, entityName, columnName) {
-  const openRe = new RegExp(`^\\s*${escapeRe2(entityName)}\\s*\\{`);
-  let inEntity = false;
-  for (let i = 0;i < lines.length; i++) {
-    const line = lines[i];
-    if (!inEntity) {
-      if (openRe.test(line))
-        inEntity = true;
-      continue;
-    }
-    if (/^\s*\}/.test(line))
-      return -1;
-    if (new RegExp(`\\b${escapeRe2(columnName)}\\b`).test(line))
-      return i;
-  }
-  return -1;
-}
-function fixDuplicateAttribute(lines, issue, base) {
-  const match = issue.message.match(/Duplicate attribute "([^".]+)\.([^"]+)"/);
-  if (!match) {
-    base.description = "Could not extract entity and column from issue message.";
-    return base;
-  }
-  const [, entityName, columnName] = match;
-  const duplicateNo = issue.line ? issue.line - 1 : -1;
-  const firstMatch = issue.hint?.match(/First occurrence on line (\d+)/);
-  const firstNo = firstMatch?.[1] ? Number(firstMatch[1]) - 1 : -1;
-  if (duplicateNo < 0 || duplicateNo >= lines.length || firstNo < 0 || firstNo >= lines.length) {
-    base.description = `Could not locate both declarations of "${entityName}.${columnName}".`;
-    return base;
-  }
-  const duplicate = lines[duplicateNo];
-  const first = lines[firstNo];
-  const nameRe = new RegExp(`^\\s*[A-Za-z][A-Za-z0-9_()]*\\s+${escapeRe2(columnName)}\\b`);
-  if (!nameRe.test(duplicate) || !nameRe.test(first)) {
-    base.description = `Lines ${firstNo + 1} and ${duplicateNo + 1} do not both declare "${columnName}"; left alone.`;
-    return base;
-  }
-  const modifiersOf = (line) => line.trim().split(/\s+/).slice(2).map((word) => word.toUpperCase());
-  const optional = (line) => modifiersOf(line).some((word) => word === "OPTIONAL" || word === "NULL");
-  let kept = first;
-  if (optional(first) && !optional(duplicate)) {
-    kept = kept.replace(/\s+(OPTIONAL|NULL)\b/gi, "");
-  }
-  for (const modifier of ["UK", "UNIQUE", "FK"]) {
-    if (modifiersOf(duplicate).includes(modifier) && !modifiersOf(kept).includes(modifier)) {
-      kept = `${kept.trimEnd()} ${modifier}`;
-    }
-  }
-  base.changes = [];
-  if (kept !== first) {
-    lines[firstNo] = kept;
-    base.changes.push({ lineNo: firstNo + 1, before: first, after: kept, action: "replace" });
-  }
-  lines.splice(duplicateNo, 1);
-  base.changes.push({ lineNo: duplicateNo + 1, before: duplicate, after: "", action: "delete" });
-  base.applied = true;
-  base.description = kept === first ? `Removed the second declaration of "${entityName}.${columnName}".` : `Removed the second declaration of "${entityName}.${columnName}", keeping its stronger constraints.`;
-  return base;
-}
-function fixManagedColumn(lines, issue, base) {
-  const match = issue.message.match(/Column "([^".]+)\.([^"]+)" is added by the generator/);
-  if (!match) {
-    base.description = "Could not extract entity and column from issue message.";
-    return base;
-  }
-  const [, entityName, columnName] = match;
-  const lineNo = issue.line ? issue.line - 1 : findAttributeLine(lines, entityName, columnName);
-  if (lineNo < 0 || lineNo >= lines.length) {
-    base.description = `Could not locate "${entityName}.${columnName}" in the source.`;
-    return base;
-  }
-  const nameRe = new RegExp(`^\\s*[A-Za-z][A-Za-z0-9_()]*\\s+${escapeRe2(columnName)}\\b`);
-  if (!nameRe.test(lines[lineNo])) {
-    base.description = `Line ${lineNo + 1} does not declare "${columnName}"; left alone.`;
-    return base;
-  }
-  const before = lines[lineNo];
-  lines.splice(lineNo, 1);
-  base.applied = true;
-  base.description = `Removed "${entityName}.${columnName}" — the generator adds it.`;
-  base.changes = [{ lineNo: lineNo + 1, before, after: "", action: "delete" }];
-  return base;
-}
-function fixMissingPrimaryKey(lines, issue, base) {
-  const entityMatch = issue.message.match(/Entity "([^"]+)"/);
-  if (!entityMatch) {
-    base.description = "Could not extract entity name from issue message.";
-    return base;
-  }
-  const entityName = entityMatch[1];
-  const openBraceRe = new RegExp(`^\\s*${entityName}\\s*\\{`);
-  let openBraceLine = issue.line ? issue.line - 1 : -1;
-  if (openBraceLine < 0) {
-    for (let i = 0;i < lines.length; i++) {
-      if (openBraceRe.test(lines[i])) {
-        openBraceLine = i;
-        break;
-      }
-    }
-  }
-  if (openBraceLine < 0) {
-    base.description = `Could not find entity block for "${entityName}".`;
-    return base;
-  }
-  const insertAt = openBraceLine + 1;
-  const indent = lines[insertAt]?.match(/^(\s*)/)?.[1] ?? "    ";
-  const newLine = `${indent}string id PK`;
-  lines.splice(insertAt, 0, newLine);
-  base.applied = true;
-  base.description = `Prepended  string id PK  to entity "${entityName}" at line ${insertAt + 1}.`;
-  base.changes.push({ lineNo: insertAt + 1, before: "", after: newLine, action: "insert" });
-  return base;
-}
-function fixMissingInitialTransition(lines, issue, base) {
-  const wfMatch = issue.message.match(/workflow "([^"]+)"/);
-  const wfName = wfMatch?.[1];
-  let stateDiagramLine = -1;
-  let searchFrom = 0;
-  if (wfName) {
-    for (let i = 0;i < lines.length; i++) {
-      if (lines[i].includes(`%%workflow ${wfName}`)) {
-        searchFrom = i;
-        break;
-      }
-    }
-  }
-  for (let i = searchFrom;i < lines.length; i++) {
-    if (/^\s*stateDiagram(-v2)?\s*$/.test(lines[i])) {
-      stateDiagramLine = i;
-      break;
-    }
-  }
-  if (stateDiagramLine < 0) {
-    base.description = `Could not find stateDiagram section for workflow "${wfName ?? "unknown"}".`;
-    return base;
-  }
-  let firstState;
-  for (let i = stateDiagramLine + 1;i < lines.length; i++) {
-    const t = lines[i].trim();
-    if (!t || t.startsWith("%%"))
-      continue;
-    if (/^\[\*\]/.test(t)) {
-      base.description = "Initial transition [*] --> already present.";
-      return base;
-    }
-    const m = t.match(/^(\w+)\s*-->/);
-    if (m) {
-      firstState = m[1];
-      break;
-    }
-    const m2 = t.match(/^(\w+)\s*$/);
-    if (m2) {
-      firstState = m2[1];
-      break;
-    }
-  }
-  if (!firstState) {
-    base.description = "Could not determine first state.";
-    return base;
-  }
-  const insertAt = stateDiagramLine + 1;
-  const indent = lines[insertAt]?.match(/^(\s*)/)?.[1] ?? "    ";
-  const newLine = `${indent}[*] --> ${firstState}`;
-  lines.splice(insertAt, 0, newLine);
-  base.applied = true;
-  base.description = `Inserted  [*] --> ${firstState}  at line ${insertAt + 1}.`;
-  base.changes.push({ lineNo: insertAt + 1, before: "", after: newLine, action: "insert" });
-  return base;
-}
-function fixMissingTerminalTransition(lines, issue, base) {
-  const wfMatch = issue.message.match(/workflow "([^"]+)"/);
-  const wfName = wfMatch?.[1];
-  let stateDiagramLine = -1;
-  let searchFrom = 0;
-  if (wfName) {
-    for (let i = 0;i < lines.length; i++) {
-      if (lines[i].includes(`%%workflow ${wfName}`)) {
-        searchFrom = i;
-        break;
-      }
-    }
-  }
-  for (let i = searchFrom;i < lines.length; i++) {
-    if (/^\s*stateDiagram(-v2)?\s*$/.test(lines[i])) {
-      stateDiagramLine = i;
-      break;
-    }
-  }
-  if (stateDiagramLine < 0) {
-    base.description = `Could not find stateDiagram section.`;
-    return base;
-  }
-  let diagramEnd = stateDiagramLine + 1;
-  let lastState;
-  const seenTargets = new Set;
-  const seenSources = new Set;
-  for (let i = stateDiagramLine + 1;i < lines.length; i++) {
-    const t = lines[i].trim();
-    if (!t || t.startsWith("%%")) {
-      if (!t) {
-        diagramEnd = i;
-        break;
-      }
-      continue;
-    }
-    if (/^(erDiagram|flowchart|graph|stateDiagram)/.test(t)) {
-      diagramEnd = i;
-      break;
-    }
-    const m = t.match(/^(\[\*\]|\w+)\s*-->\s*(\[\*\]|\w+)/);
-    if (m) {
-      if (m[1] !== "[*]")
-        seenSources.add(m[1]);
-      if (m[2] !== "[*]")
-        seenTargets.add(m[2]);
-      if (m[2] === "[*]") {
-        base.description = "Terminal transition already present.";
-        return base;
-      }
-      lastState = m[1];
-      diagramEnd = i + 1;
-    }
-  }
-  const candidates = [...seenSources].filter((s) => !seenTargets.has(s));
-  const terminal = candidates[0] ?? lastState;
-  if (!terminal) {
-    base.description = "Could not determine terminal state.";
-    return base;
-  }
-  const indent = lines[stateDiagramLine + 1]?.match(/^(\s*)/)?.[1] ?? "    ";
-  const newLine = `${indent}${terminal} --> [*]`;
-  lines.splice(diagramEnd, 0, newLine);
-  base.applied = true;
-  base.description = `Inserted  ${terminal} --> [*]  at line ${diagramEnd + 1}.`;
-  base.changes.push({ lineNo: diagramEnd + 1, before: "", after: newLine, action: "insert" });
-  return base;
-}
-if (false) {}
-
 // packages/generator/src/pipeline/review-model.ts
+init_checker();
+init_fixer();
 var SEVERITY_ORDER = { error: 0, warning: 1, info: 2 };
 function summarize(source, result, fixes) {
   return {
@@ -35681,6 +35760,8 @@ var EntitySchema = objectType({
   icon: stringType().optional()
 });
 // packages/generator/src/generators/dictionary.generator.ts
+init_field_properties();
+
 class DictionaryGenerator {
   config;
   constructor(options) {
@@ -35947,6 +36028,7 @@ class DictionaryGenerator {
 }
 
 // packages/generator/src/generators/tanstack-start-nestjs/lifecycle-module.ts
+init_state_field();
 var LIFECYCLE_MODULE_TAIL = `
 };
 
@@ -36488,6 +36570,7 @@ function deriveAccess(compiled, options) {
 }
 
 // packages/generator/src/reporting/pack.ts
+init_state_field();
 var APP_PASSWORD = "admin123";
 var REPORT_PASSWORD = "admin";
 function titleOf(e) {

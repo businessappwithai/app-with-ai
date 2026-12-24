@@ -919,6 +919,11 @@ pass — failed with a message that reads as the site being unreachable while th
 files sat in the next directory. Anything without a scheme is resolved to a
 `file:` URL now, in both runners, and `check-spec.mjs` asserts it for each.
 
+**The page compares a changed model with its original.** Choose the original in the second picker and
+Check, Check and repair and Audit all pass it as `baseline`; *Put back what was lost* calls the fixer's
+`restore`. `assistant.html` does the same with the model it sent. The comparison is the published
+checker's (`EML700`–`EML704`); neither controller decides what counts as a loss.
+
 Two behaviours in the page's front end are deliberate, and both are presentation of what the published
 modules already returned — not decisions of their own:
 

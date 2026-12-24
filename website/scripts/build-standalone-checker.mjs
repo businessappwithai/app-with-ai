@@ -7,7 +7,7 @@
  * this file is pointless. The case it is for is the one that kept recurring: an
  * assistant whose shell cannot resolve any host, whose only channel into that
  * shell is text it can paste, and whose model file is already sitting there.
- * Four files of 433KB do not go through that channel; one file of ~140KB does.
+ * Four files of about 1MB do not go through that channel; one file of ~330KB does.
  *
  * What it is. `checker.js`, `fixer.js`, `check-model.mjs` and
  * `audit-model.mjs` are embedded brotli-compressed and base64-encoded —
@@ -52,6 +52,8 @@ const body = `#!/usr/bin/env node
  *   rebuild: bun scripts/build-standalone-checker.mjs
  *
  * usage: node check-model-standalone.mjs <model.mmd> [--write] [--quiet]
+ *        node check-model-standalone.mjs <model.mmd> --baseline <original.mmd>
+ *             [--restore ["<item>"]] [--write]
  *        node check-model-standalone.mjs <model.mmd> --audit [--quiet]
  * exit:  0 clean · 1 the checker found errors, or the audit failed a check
  *        2 could not run
@@ -112,7 +114,7 @@ process.exitCode = code;
 /* The lite edition: checker.js alone, about half the size to move.
  *
  * The full file is for a shell whose only way in is text, and it is still
- * ~150KB of base64 for a model to carry across. Most of that is fixer.js and the
+ * ~330KB of base64 for a model to carry across. Most of that is fixer.js and the
  * audit, which a bare "does the generator accept this" does not need. This one
  * carries checker.js and runs `check()` on the model's own bytes -- one pass,
  * no repairs -- so its output is the checker's verdict and nothing of its own.
@@ -125,7 +127,7 @@ const liteBody = `#!/usr/bin/env node
  * The AppWithAI EML checker, lite: checker.js alone, in one file. Generated.
  *   rebuild: bun scripts/build-standalone-checker.mjs
  *
- * usage: node check-model-lite.mjs <model.mmd> [--quiet]
+ * usage: node check-model-lite.mjs <model.mmd> [--baseline <original.mmd>] [--quiet]
  * exit:  0 no errors . 1 the checker found errors . 2 could not run
  *
  * No network, no install. It inflates the published checker.js -- byte for
@@ -143,17 +145,30 @@ import { pathToFileURL } from "node:url";
 
 const CHECKER = "${checkerPayload.base64}";
 
-const file = process.argv.slice(2).find((arg) => !arg.startsWith("--"));
+const args = process.argv.slice(2);
+const at = args.indexOf("--baseline");
+const file = args.find((arg, i) => !arg.startsWith("--") && (at < 0 || i !== at + 1));
 if (!file) {
-  console.error("usage: node check-model-lite.mjs <model.mmd> [--quiet]");
+  console.error("usage: node check-model-lite.mjs <model.mmd> [--baseline <original.mmd>] [--quiet]");
   process.exit(2);
 }
 let source;
+let baseline;
 try {
   source = readFileSync(resolve(file), "utf8");
 } catch (error) {
   console.error("could not read " + resolve(file) + ": " + (error.code === "ENOENT" ? "no such file" : error.message));
   process.exit(2);
+}
+if (at >= 0) {
+  const path = resolve(args[at + 1] ?? "");
+  try {
+    if (path === resolve(file)) throw new Error("it is the model itself");
+    baseline = readFileSync(path, "utf8");
+  } catch (error) {
+    console.error("could not use the base " + path + ": " + (error.code === "ENOENT" ? "no such file" : error.message));
+    process.exit(2);
+  }
 }
 
 const dir = mkdtempSync(join(tmpdir(), "eml-checker-lite-"));
@@ -161,8 +176,9 @@ let code = 2;
 try {
   writeFileSync(join(dir, "checker.js"), brotliDecompressSync(Buffer.from(CHECKER, "base64")));
   const { check, formatReport } = await import(pathToFileURL(join(dir, "checker.js")).href);
-  const result = check(source);
-  console.log(formatReport(result));
+  const result = check(source, { baseline });
+  const text = formatReport(result);
+  console.log(args.includes("--quiet") ? text.split("\\n").at(-1) : text);
   code = result.counts.errors === 0 ? 0 : 1;
 } catch (error) {
   console.error("could not run the embedded checker: " + (error?.message ?? error));

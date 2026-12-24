@@ -22,13 +22,24 @@
  *                  works too, which is how to run this with no network at all
  *                  (default: this file's own directory, the working directory,
  *                  ./guide/, then https://www.appwithai.org/guide/)
+ *   --baseline <original.mmd>
+ *                  the model exactly as the user uploaded it, when this one is an
+ *                  enhancement of it. Prints what is missing (EML701), changed
+ *                  (EML702) or newly restricted (EML703), and which changes repair
+ *                  an old fault (EML704). They are warnings: the exit code is the
+ *                  checker's own, and every one has to be put back or answered with
+ *                  the user's words
+ *   --restore ["<item>"]
+ *                  with --baseline: put back everything missing or changed, or only
+ *                  the items named, e.g. --restore "column Customer.fax"
  *   --write        save the repaired document back over the input file when
- *                  `checkAndFix` repaired something
+ *                  `checkAndFix` repaired or restored something
  *   --quiet        print only the verdict line
  *
  * Exit codes: 0 clean · 1 the checker found errors · 2 the script could not run.
  */
 
+import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync, mkdtempSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, dirname, resolve } from "node:path";
@@ -63,10 +74,24 @@ const option = (name) => {
   const at = args.indexOf(name);
   return at === -1 ? undefined : args[at + 1];
 };
-const file = args.find((arg) => !arg.startsWith("--") && arg !== option("--base"));
+/* An item is named as the comparison prints it, and every such name has a space in it,
+   which is what tells `--restore "column Customer.fax"` from `--restore model.mmd`. */
+const items = args.filter((arg, at) => args[at - 1] === "--restore" && /\s/.test(arg));
+const restore = flag("--restore") && (items.length > 0 ? items : true);
+const file = args.find(
+  (arg, at) =>
+    !arg.startsWith("--") && !["--base", "--baseline"].includes(args[at - 1]) && !items.includes(arg)
+);
 
 if (!file) {
-  console.error("usage: node check-model.mjs <model.mmd> [--base <url>] [--write] [--quiet]");
+  console.error(
+    "usage: node check-model.mjs <model.mmd> [--baseline <original.mmd> [--restore [\"<item>\"]]]" +
+      " [--base <url>] [--write] [--quiet]"
+  );
+  process.exit(2);
+}
+if (restore && !flag("--baseline")) {
+  console.error("--restore needs --baseline <original.mmd>: there is nothing to restore from.");
   process.exit(2);
 }
 
@@ -192,8 +217,27 @@ try {
   process.exit(2);
 }
 
-/* §1.3, exactly: repair what is repairable, then check the repaired bytes twice. */
-let report = checkAndFix(original);
+/* The uploaded file. A comparison with the wrong bytes is worse than none, so anything
+   that is not plainly a second file stops the run. */
+let baseline;
+const basePath = flag("--baseline") ? resolve(option("--baseline") ?? "") : undefined;
+if (basePath !== undefined) {
+  if (basePath === path) {
+    console.error("the base and the model are the same file: keep the upload untouched and edit a copy of it");
+    process.exit(2);
+  }
+  try {
+    baseline = readFileSync(basePath, "utf8");
+  } catch (error) {
+    console.error(`could not read the base ${basePath}: ${error.code === "ENOENT" ? "no such file" : error.message}`);
+    process.exit(2);
+  }
+}
+
+/* §1.3, exactly: repair until nothing more can be repaired (at most 20 cycles, inside
+   checkAndFix), then check the repaired bytes twice. */
+let report = checkAndFix(original, { baseline, restore });
+const { cycles, restored, fixes } = report;
 let model = report.source;
 const passes = [{ label: "checkAndFix", counts: report.counts, repaired: report.repaired }];
 for (let pass = 2; pass <= 3 && report.ok; pass++) {
@@ -201,25 +245,35 @@ for (let pass = 2; pass <= 3 && report.ok; pass++) {
   passes.push({ label: "check", counts: report.counts });
 }
 
-const final = check(model);
+const final = check(model, { baseline });
 const quiet = flag("--quiet");
 
 if (!quiet) {
   console.log(`model    ${path}`);
+  if (baseline !== undefined) {
+    const sha = createHash("sha256").update(readFileSync(basePath)).digest("hex");
+    const lines = baseline.split("\n").length - (baseline.endsWith("\n") ? 1 : 0);
+    console.log(`base     ${basePath} · ${lines} lines · sha256 ${sha}`);
+  }
   console.log(`checker  ${where}checker.js · EML ${LANGUAGE_VERSION}`);
   for (const [index, pass] of passes.entries()) {
     const { errors, warnings, infos } = pass.counts;
-    const repaired = pass.repaired === undefined ? "" : ` · repaired: ${pass.repaired}`;
+    const repaired = pass.repaired === undefined ? "" : ` · repaired: ${pass.repaired} · ${cycles} cycle${cycles === 1 ? "" : "s"}`;
     console.log(`pass ${index + 1}   ${pass.label.padEnd(11)} ${errors}e ${warnings}w ${infos}i${repaired}`);
   }
-  if (report.fixes?.length) {
+  if (fixes.length) {
     console.log("\nrepairs");
-    for (const fix of report.fixes) console.log(`  ${fix.code} ${fix.message ?? fix.description ?? ""}`);
+    for (const fix of fixes) console.log(`  ${fix.code} ${fix.message ?? fix.description ?? ""}`);
+  }
+  if (restored?.length) {
+    console.log("\nput back from the base");
+    for (const item of restored) console.log(`  ${item}`);
   }
   console.log();
 }
 
-console.log(formatReport(final));
+const text = formatReport(final);
+console.log(quiet ? text.split("\n").at(-1) : text);
 
 if (model !== original) {
   if (flag("--write")) {

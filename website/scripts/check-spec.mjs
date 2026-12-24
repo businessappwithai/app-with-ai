@@ -439,6 +439,34 @@ expect(/OK — 0 errors/.test(cleanRun.stdout), "check-model.mjs prints the chec
 expect(brokenRun.status === 1, "check-model.mjs exits 1 when the generator would refuse the model");
 expect(spawnSync(process.execPath, [runner], { encoding: "utf8" }).status === 2, "check-model.mjs exits 2 when it cannot run");
 
+/* The comparison with the uploaded file, through both runners: §1.3.3 tells a reader
+   what is reported, that it never changes the exit code, and that --restore undoes it. */
+{
+  const base = join(scratch, "enhance.base.mmd");
+  const next = join(scratch, "enhance.mmd");
+  const original = readFileSync(clean, "utf8").replace("        string name\n", "        string name\n        string note OPTIONAL\n");
+  const enhanced = original.replace("        string note OPTIONAL\n", "        string colour OPTIONAL\n");
+  writeFileSync(base, original);
+  writeFileSync(next, enhanced);
+  const compare = (...extra) =>
+    spawnSync(process.execPath, [runner, next, "--base", root + "html/", ...extra], { encoding: "utf8" });
+  const lossy = compare("--baseline", base);
+  expect(/\[EML701\] The column Thing\.note/.test(lossy.stdout) && / existing model: 1 missing$/m.test(lossy.stdout),
+    "check-model.mjs --baseline names what the model lost, and says so on its last line");
+  expect(lossy.status === 0, "…and still exits 0, as §1.3.3 says");
+  expect(/sha256 [0-9a-f]{64}/.test(lossy.stdout), "…and prints which base it compared with");
+  const audited = spawnSync(process.execPath, [root + "html/audit-model.mjs", next, "--base", root + "html/", "--baseline", base], { encoding: "utf8" });
+  expect(/EML701/.test(audited.stdout) && /^\d+ passed, \d+ failed$/m.test(audited.stdout.trim().split("\n").at(-1)),
+    "audit-model.mjs --baseline prints the comparison and leaves its score last");
+  const put = compare("--baseline", base, "--restore", "--write");
+  const restored = readFileSync(next, "utf8");
+  expect(put.status === 0 && restored.includes("string note OPTIONAL") && restored.includes("string colour OPTIONAL"),
+    "--restore --write puts back what was lost and keeps what was added");
+  expect(/existing model: preserved/.test(compare("--baseline", base).stdout), "…after which the model is preserved");
+  expect(compare("--baseline", next).status === 2, "a base that is the model itself exits 2");
+  expect(compare("--baseline", join(scratch, "missing.mmd")).status === 2, "a base that cannot be read exits 2");
+}
+
 /* ------------------------------- 5b. the checklist audit §8.5 publishes -----
  *
  * The audit answers the question a clean report does not: is the model
@@ -554,7 +582,7 @@ held(AUTO_FIXABLE.every((code) => new RegExp(`\\| \`${code}\` \\|`).test(detaile
 // exists to prevent recurring.
 held(/curl -sO https:\/\/www\.appwithai\.org\/guide\/check-model\.mjs/.test(detailed),
   "llms.txt carries the one-line way to run the checker without a checkout");
-for (const flag of ["--write", "--base"])
+for (const flag of ["--write", "--base", "--baseline", "--restore"])
   held(detailed.includes(flag) && runnerSource.includes(flag),
     `llms.txt's \`${flag}\` is a flag check-model.mjs actually has`);
 held(/exits? `?0`?[\s\S]{0,160}`1`[\s\S]{0,160}`2`/.test(detailed) || /exit 0[\s\S]{0,120}exit 1[\s\S]{0,120}exit 2/.test(detailed),
@@ -665,6 +693,11 @@ for (const [pattern, label] of [
   [/You were given the whole file\. Give the whole file back\./, "says the deliverable is the whole model, not a patch"],
   [/Inventory it\./, "inventories the model before it is edited"],
   [/If this fell and nobody asked/, "compares the result against the inventory to prove nothing was lost"],
+  [/The file you were given is the base/, "makes the uploaded file the base"],
+  [/An enhancement only adds/, "says an enhancement only adds"],
+  [/check-model\.mjs my-business\.mmd --baseline my-business\.base\.mmd/, "compares the result with the base through the published runner"],
+  [/Do not give up before at least 20 cycles/, "keeps fixing and checking for at least 20 cycles"],
+  [/Every rule of the language is mandatory/, "makes every language rule mandatory"],
   [/\*\*Walk me through it\*\*/, "offers the walkthrough pace"],
   [/\*\*Just build it\*\*/, "offers the one-pass pace"],
   [/Gate A/, "keeps Gate A"],

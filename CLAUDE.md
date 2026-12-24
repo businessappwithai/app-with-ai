@@ -2053,12 +2053,36 @@ optional, and fail the audit the same protocol required it to pass.
 
 The reader is usually a language model and the report is the last thing it
 reads, so a blanket "optional" is the sentence it acts on. Both lines now say
-which warnings are gaps and which are genuinely advisory; a model with none of
-the eleven gets the old wording unchanged.
+which warnings are gaps, and that **every** warning is cleared before a model is
+delivered; only notes are called advisory.
 
 **Keep the two in step.** They read the same set, and the verdict is the line
 §8.2 tells a reader to read — softening one while tightening the other puts the
 contradiction back one line down, which is exactly how it arose.
+
+### Changing an existing model: the upload is the base, and the tools compare with it
+
+An enhancement only adds. `common/language/preservation.ts` reads two documents as facts (a
+column with its type, one enum value, one role on one operation, one clause of a rule, step or
+report) and reports what the second lost; `enhance.ts` joins it to the checker and the fixer.
+Without a baseline nothing changes: no report mentions it.
+
+| Code | Meaning |
+|---|---|
+| `EML700` | The base is empty or shares nothing with the model |
+| `EML701` / `EML702` / `EML703` | Missing / changed / newly restricted by an addition |
+| `EML704` (info) | A change that repairs a fault the checker reported on the base |
+
+- **Where:** `check(source, { baseline })`, `checkAndFix(source, { baseline, restore })`, `--baseline`
+  on both CLIs and both published runners, `--restore ["<item>"]` on the fixer and `check-model.mjs`,
+  the Model Assistant, and chapter 11.
+- **Warnings kept out of `counts`**, so a removal the user asked for blocks neither the loop nor the
+  audit; `checker.ts --strict` exits 1. The protocol makes a model answer every one (§1.3.3).
+- **Restoring is opt-in**: done by itself it would undo a removal that was asked for.
+- **`MAX_FIX_CYCLES` (20) is stated in `enhance.ts`** and `test:llmtext` holds the documents to it.
+- **A new directive needs no work here to be covered** (its whole line is compared), but teach
+  `preservation.ts` its clauses so that adding to one is not reported as a change. Held by
+  `generators/__tests__/model-preservation.test.ts`, which deletes the lines of two models in turn.
 
 ## The manual documents the screen, not only the storage
 

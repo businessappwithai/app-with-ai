@@ -18,7 +18,8 @@
  *
  *   1. the published protocol document becomes the system prompt
  *   2. the visitor's current .mmd and their instruction become the user turn
- *   3. the reply is stripped to its Mermaid and checked with `guide/checker.js`
+ *   3. the reply is stripped to its Mermaid and checked with `guide/checker.js`,
+ *      which also compares it with the model that was sent, the base
  *   4. a download is offered only when that check finds no errors
  *
  * Step 4 is the point. Any chat window can hand back a model; the thing this
@@ -149,6 +150,9 @@ const state = {
   source: "",
   label: "your model",
   result: "",
+  /* The exact text that was sent. The box can be edited while a reply is on its way,
+     and the result has to be compared with what the change was made to. */
+  base: "",
   protocol: null,
   busy: false,
   abort: null,
@@ -360,6 +364,7 @@ async function run() {
   if (!state.source.trim()) return report("Load or paste the .mmd model you want changed.");
   if (!instruction) return report("Say what you want changed.");
 
+  state.base = state.source;
   setBusy(true, "Reading the enhancement protocol…");
 
   try {
@@ -373,7 +378,7 @@ async function run() {
       `this is a single request and nobody can answer a question, so run every ` +
       `phase yourself in one pass and list your assumptions.\n\n` +
       `## The change I want\n\n${instruction}\n\n` +
-      `## My current model\n\n\`\`\`mermaid\n${state.source}\n\`\`\``;
+      `## My current model\n\n\`\`\`mermaid\n${state.base}\n\`\`\``;
 
     const started = Date.now();
     const { text, usage, stop } = await streamCompletion(
@@ -403,7 +408,7 @@ async function run() {
     /* The reason this page exists rather than a chat window: the result is put
        through the real checker before anybody is offered it. */
     setBusy(true, "Checking the result…");
-    const verdict = check(state.result);
+    const verdict = check(state.result, { baseline: state.base });
     renderVerdict(verdict, usage, Date.now() - started);
 
   } catch (error) {
@@ -427,6 +432,22 @@ function renderVerdict(verdict, usage, ms) {
       `${errors === 0 ? "No errors" : `${errors} error${errors === 1 ? "" : "s"}`} · ` +
       `${warnings} warning${warnings === 1 ? "" : "s"} · EML ${LANGUAGE_VERSION}</p>`
   );
+
+  /* What the reply did to what was already there. It does not hold the download back:
+     a removal may be the change that was asked for, and only the reader knows. */
+  const kept = verdict.preservation;
+  if (kept) {
+    const { missing, changed, restricted } = kept.counts;
+    lines.push(
+      kept.preserved
+        ? `<p class="aia-verdict aia-verdict-ok">Everything in your model is still there, unchanged.</p>`
+        : `<p class="aia-verdict aia-verdict-bad">Your model is not as you sent it: ` +
+            `${missing} missing · ${changed} changed · ${restricted} newly restricted</p>` +
+            `<p class="text-sm">Each one is listed in the report with your own line beside it. ` +
+            `If you did not ask for it, <strong>Put back what was lost</strong> restores your ` +
+            `text and keeps what was added.</p>`
+    );
+  }
 
   if (!clean) {
     lines.push(
@@ -454,6 +475,7 @@ function renderVerdict(verdict, usage, ms) {
   $("aia-verdict-box").hidden = false;
   $("aia-download").hidden = !clean;
   $("aia-repair").hidden = clean;
+  $("aia-restore").hidden = !kept || kept.counts.missing + kept.counts.changed === 0;
 }
 
 /* Chapter 11's rule, applied here: a download is offered only for a model the
@@ -480,7 +502,15 @@ function repair() {
   const fixed = checkAndFix(state.result);
   state.result = fixed.source;
   $("aia-output").textContent = state.result;
-  renderVerdict(check(state.result), null, 0);
+  renderVerdict(check(state.result, { baseline: state.base }), null, 0);
+}
+
+/* Only on the button: restoring by itself would undo a removal that was asked for. */
+function restore() {
+  const fixed = checkAndFix(state.result, { baseline: state.base, restore: true });
+  state.result = fixed.source;
+  $("aia-output").textContent = state.result;
+  renderVerdict(check(state.result, { baseline: state.base }), null, 0);
 }
 
 /* ------------------------------------------------------------------ *
@@ -596,6 +626,7 @@ export function init() {
   $("aia-stop").addEventListener("click", () => state.abort?.abort());
   $("aia-download").addEventListener("click", download);
   $("aia-repair").addEventListener("click", repair);
+  $("aia-restore").addEventListener("click", restore);
 }
 
 if (document.readyState === "loading") {

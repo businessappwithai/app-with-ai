@@ -429,13 +429,17 @@ My business, or what I want changed:
 
 Fill in the whole Application Dictionary, as llms.txt section 3.7 requires: every reference column marked FK so it becomes a lookup, every closed list bound to an enum so it becomes a dropdown, help text on every entity, column and section that says something a new employee needs to know, and every form laid out with %%section as headed sections of two-column rows.
 
+If I attached a .mmd, that file is the base: keep an untouched copy of it, make every change in another copy, and only add. Never delete, rename, change or restrict anything it already has unless I asked for that in the text above. Compare your result with the base every time you check it, put back whatever is missing or changed, and show me the comparison.
+
+Every rule of the language is mandatory. The file you deliver has zero errors and zero warnings: keep fixing and checking until it does, for at least 20 cycles before you give up, and if you do give up say what is left.
+
 Deliver exactly one file I can download: &lt;business-name&gt;.mmd. It must open on a %% line with %%meta name: before the first diagram, and every line in it must be Mermaid or an EML %% directive — no Markdown, no headings, no prose. A document that describes the model is not the model; the checker scores that EML004.
 
 Send no other file — no specification document, no report, no README. If you can only answer with a document, put the entire model in the first fenced mermaid block of that document, before any prose.
 
-Then, in your reply text: what you understood (or, for a change, what changed and the before-and-after counts), the checker result with its counts, the audit's last line, and anything you assumed. If the checker cannot be reached from where you are running, say which host failed and how, deliver the model anyway, and keep going — never invent counts, and never hold a phase open waiting for a network call.
+Then, in your reply text: what you understood (or, for a change, what changed and the checker's comparison with my original file), the checker result with its counts, the audit's last line, and anything you assumed. If the checker cannot be reached from where you are running, say which host failed and how, deliver the model anyway, and keep going — never invent counts, and never hold a phase open waiting for a network call.
 
-Read <span data-url="guide/check-model-standalone.mjs">https://www.appwithai.org/guide/check-model-standalone.mjs</span>, then run node check-model-standalone.mjs &lt;business-name&gt;.mmd and the same with --audit, and report the checker's verdict line (it starts OK — or FAILED —), the audit's last line, and both exit codes.</pre>
+Read <span data-url="guide/check-model-standalone.mjs">https://www.appwithai.org/guide/check-model-standalone.mjs</span>, then run node check-model-standalone.mjs &lt;business-name&gt;.mmd and the same with --audit (for a change, add --baseline and the untouched original to both), and report the checker's verdict line (it starts OK — or FAILED —), the audit's last line, and both exit codes.</pre>
             <button type="button" class="btn btn-primary" data-copy="research-prompt">Copy the prompt</button>
           </div>
           <div>
@@ -531,13 +535,17 @@ erDiagram
     Customer ||--o{ Job : "raises"
     Engineer ||--o{ Job : "works"
 
+%%entity Customer icon: House
 %%entity Customer help: A household or business we service, and who pays for each visit.
 %%field Customer.name help: The name on the invoice and on every job card the engineer carries.
 %%field Customer.email help: Where booking confirmations and invoices go; one customer per address.
 %%field Customer.phone help: Rung by the engineer when running late or unable to get in.
+%%entity Engineer icon: HardHat
 %%entity Engineer help: A field engineer who can be sent to a job.
 %%field Engineer.first_name help: How customers are told who is coming.
 %%field Engineer.last_name help: Used with the first name on job cards and in the dispatch board.
+%%entity Job icon: Wrench
+%%entity Job identifier: customer_id, scheduled_for
 %%entity Job help: A visit an engineer makes to a customer site.
 %%field Job.customer_id help: Who the visit is for, and who is invoiced for it.
 %%field Job.engineer_id help: Who is sent; empty until dispatch assigns someone.
@@ -550,6 +558,7 @@ erDiagram
 %%section entity: Job; name: Visit; help: Whose job it is, who is going, and when they are due.; rows: customer_id, engineer_id | status, scheduled_for
 %%section entity: Job; name: Price; help: What the customer has been quoted for the visit.; rows: quoted_total
 %%rbac role:dispatcher on Job.update</pre>
+        <p class="text-muted text-sm mt-3">This example is cut short to fit a page. A finished model also gives every role it names at least 50 reports and 10 dashboards, and the checker says so here (<code>EML298</code>, <code>EML299</code>); everything else in it is clean.</p>
 
         <div class="grid grid-2 mt-5">
           <div class="card">
@@ -560,6 +569,7 @@ erDiagram
               <li><code>PK</code> <code>FK</code> <code>UK</code> <code>OPTIONAL</code> — the four modifiers that matter.</li>
               <li><code>%%enum</code> + <code>%%field … enum:</code> — a closed vocabulary, bound to a column.</li>
               <li><code>%%entity … help:</code> and <code>%%field … help:</code> — the help a user reads on screen, and the whole of the manual the generator writes.</li>
+              <li><code>%%entity … icon:</code> and <code>identifier:</code> — what stands for the entity in the menu, and what one of its records is called in a list.</li>
               <li><code>%%section</code> — the form: headed sections of two-column rows, the fields people fill in together side by side.</li>
               <li><code>%%rbac</code> — who may do what.</li>
               <li><code>stateDiagram-v2</code> — the lifecycle a record moves through.</li>
@@ -596,7 +606,7 @@ erDiagram
           <h3>In a terminal — two lines</h3>
           <pre style="background: var(--gray-900); color: var(--gray-100); padding: var(--spacing-lg); border-radius: var(--radius-lg); font-size: var(--text-sm); line-height: 1.7; overflow-x: auto;">curl -sO <span data-url="guide/check-model.mjs">https://www.appwithai.org/guide/check-model.mjs</span>
 bun check-model.mjs my-business.mmd</pre>
-          <p class="text-muted text-sm">It runs the three passes the protocol asks for, prints the checker's own report, and exits <code>0</code> when the file is clean, <code>1</code> when the generator would refuse it.</p>
+          <p class="text-muted text-sm">It runs the three passes the protocol asks for, prints the checker's own report, and exits <code>0</code> when the file is clean, <code>1</code> when the generator would refuse it. Changed a model you already had? Add <code>--baseline original.mmd</code> and it lists everything the new file lost, changed or newly restricts.</p>
         </div>
         <div class="card">
           <div class="card-icon">&#128269;</div>

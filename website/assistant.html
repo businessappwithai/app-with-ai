@@ -160,6 +160,7 @@
             <div class="aia-actions">
               <button type="button" class="btn btn-primary" id="aia-download" hidden>Download as .mmd</button>
               <button type="button" class="btn btn-outline" id="aia-repair" hidden>Repair what can be repaired</button>
+              <button type="button" class="btn btn-outline" id="aia-restore" hidden>Put back what was lost</button>
             </div>
 
             <div id="aia-output-wrap" hidden style="margin-top: var(--spacing-md);">
@@ -174,6 +175,7 @@
               <li>That protocol — the whole language reference, byte for byte the same as the one you would paste into a chat window — becomes the system prompt.</li>
               <li>Your model and your instruction become the message.</li>
               <li>The reply is stripped to its Mermaid and put through <a href="guide/11-check-a-model.html">the published checker</a>.</li>
+              <li>The result is compared with the model you sent, item by item. Anything missing, changed or newly restricted is listed, and one button puts your own text back.</li>
               <li>A download appears <strong>only</strong> if that check finds no errors.</li>
             </ol>
             <p class="text-sm">Step four is the reason this page exists rather than a chat window. Any assistant will hand you back a model; what this site has that they do not is the validator the generator itself runs, so a file that would be refused is caught here instead of three steps later.</p>

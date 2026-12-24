@@ -37,6 +37,11 @@
  *                  works too, which is how to run this with no network at all
  *                  (default: this file's own directory, the working directory,
  *                  ./guide/, then https://www.appwithai.org/guide/)
+ *   --baseline <original.mmd>
+ *                  the model exactly as the user uploaded it. What this one is
+ *                  missing, changed or newly restricts is printed as notes: the
+ *                  score is about the file delivered, and only the user can say
+ *                  whether something of theirs was meant to go
  *   --quiet        print only the score line
  *
  * Exit codes: 0 every check passed · 1 one or more failed · 2 could not run.
@@ -50,8 +55,10 @@
  * in rather than imported, because where they come from is the runner's
  * business (local copies, --base, or the published site). `file` is the name
  * the model would be delivered under; two of the checks are about that name.
+ * `baseline` is the text the user uploaded, when there was one: the comparison
+ * with it is returned as `preservation` and never scored.
  */
-export function audit(src, { check, checkAndFix, file = "model.mmd" }) {
+export function audit(src, { check, checkAndFix, file = "model.mmd", baseline }) {
   const lines = src.split("\n");
   const ok = [], bad = [], notes = [];
   const say = (cond, label) => (cond ? ok : bad).push(label);
@@ -188,7 +195,8 @@ export function audit(src, { check, checkAndFix, file = "model.mmd" }) {
   say(model === src, "the repaired bytes are the delivered bytes (no repairs were needed)");
 
 
-  return { passed: ok, failed: bad, notes, ok: bad.length === 0, score: `${ok.length} passed, ${bad.length} failed` };
+  const preservation = baseline === undefined ? undefined : check(src, { baseline }).preservation;
+  return { passed: ok, failed: bad, notes, preservation, ok: bad.length === 0, score: `${ok.length} passed, ${bad.length} failed` };
 }
 
 /* The command line. It runs only when this file is executed, never when it is
@@ -210,10 +218,10 @@ const option = (name) => {
   const at = args.indexOf(name);
   return at === -1 ? undefined : args[at + 1];
 };
-const file = args.find((arg) => !arg.startsWith("--") && arg !== option("--base"));
+const file = args.find((arg, at) => !arg.startsWith("--") && !["--base", "--baseline"].includes(args[at - 1]));
 
 if (!file) {
-  console.error("usage: node audit-model.mjs <model.mmd> [--base <url>] [--quiet]");
+  console.error("usage: node audit-model.mjs <model.mmd> [--baseline <original.mmd>] [--base <url>] [--quiet]");
   process.exit(2);
 }
 
@@ -299,7 +307,7 @@ async function importFrom(base, { fatal = true } = {}) {
 }
 
 const { where, checker, fixer } = await loadModules();
-const { check, LANGUAGE_VERSION } = checker;
+const { check, formatPreservation, LANGUAGE_VERSION } = checker;
 const { checkAndFix } = fixer;
 
 const path = resolve(file);
@@ -312,7 +320,18 @@ try {
 }
 
 const src = raw.toString("utf8");
-const { passed: ok, failed: bad, notes } = audit(src, { check, checkAndFix, file });
+let baseline;
+if (flag("--baseline")) {
+  const basePath = resolve(option("--baseline") ?? "");
+  try {
+    if (basePath === path) throw new Error("it is the model itself: keep the upload untouched and edit a copy of it");
+    baseline = readFileSync(basePath, "utf8");
+  } catch (error) {
+    console.error(`could not use the base ${basePath}: ${error.code === "ENOENT" ? "no such file" : error.message}`);
+    process.exit(2);
+  }
+}
+const { passed: ok, failed: bad, notes, preservation } = audit(src, { check, checkAndFix, file, baseline });
 
 const quiet = flag("--quiet");
 
@@ -332,6 +351,7 @@ if (!quiet) {
     console.log("  Walk each one and either declare it or decide against it (§3.5.1):");
     notes.forEach((n) => console.log("    " + n));
   }
+  if (preservation) console.log("\n" + formatPreservation(preservation).trimEnd());
   console.log();
 }
 
