@@ -14,6 +14,7 @@
  */
 
 import { say } from '../../../common/say';
+import { hasStatementBreak } from '../../../common/statement-break';
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { sql } from 'kysely';
 import { DatabaseService } from '../../../database/database.service';
@@ -69,22 +70,9 @@ function assertReadOnly(text: string): void {
   if (!/^\s*(?:with|select)\b/i.test(body)) {
     throw new BadRequestException(say('sys.reportQueryMustSelectQuery'));
   }
-  // A semicolon outside quotes means a second statement is hiding behind the
-  // first: `SELECT 1; DROP TABLE bus_account` passes the test above.
-  let quote: string | null = null;
-  for (let i = 0; i < body.length; i++) {
-    const ch = body[i];
-    if (quote) {
-      if (ch === quote) {
-        if (body[i + 1] === quote) i += 1;
-        else quote = null;
-      }
-      continue;
-    }
-    if (ch === "'" || ch === '"') quote = ch;
-    else if (ch === ';') {
-      throw new BadRequestException(say('sys.reportQueryMustSingleStatement'));
-    }
+  // `SELECT 1; DROP TABLE bus_account` passes the test above.
+  if (hasStatementBreak(body)) {
+    throw new BadRequestException(say('sys.reportQueryMustSingleStatement'));
   }
 }
 

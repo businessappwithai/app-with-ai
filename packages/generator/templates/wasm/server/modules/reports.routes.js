@@ -34,6 +34,7 @@ import { Router } from "../lib/router.js";
 import { badRequest, json, noContent, notFound, readJson } from "../lib/http.js";
 import { requireAdmin, requireUser } from "../lib/guards.js";
 import { say } from "../lib/say.js";
+import { hasStatementBreak } from "../lib/statement-break.js";
 
 /**
  * The most rows one report returns.
@@ -58,20 +59,8 @@ function assertReadOnly(sql) {
   if (!/^\s*(?:with|select)\b/i.test(body)) {
     throw badRequest(say("reports.readOnly"));
   }
-  // A semicolon outside quotes is a second statement hiding behind the first.
-  let quote = null;
-  for (let i = 0; i < body.length; i++) {
-    const ch = body[i];
-    if (quote) {
-      if (ch === quote) {
-        if (body[i + 1] === quote) i += 1;
-        else quote = null;
-      }
-      continue;
-    }
-    if (ch === "'" || ch === '"') quote = ch;
-    else if (ch === ";") throw badRequest(say("reports.oneStatement"));
-  }
+  // `SELECT 1; DROP TABLE bus_account` passes the test above.
+  if (hasStatementBreak(body)) throw badRequest(say("reports.oneStatement"));
   return body;
 }
 

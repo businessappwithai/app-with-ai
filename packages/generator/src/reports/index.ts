@@ -22,6 +22,7 @@
  */
 
 import { readMobileValue } from "../../../../common/language/dictionary-directives";
+import { hasStatementBreak } from "./statement-break";
 
 /** The chart types `%%report chart:` may name. Mirrors `appwithai-language.json`. */
 export const REPORT_CHART_TYPES = ["bar", "line", "pie", "area"] as const;
@@ -75,33 +76,6 @@ const KEYS = ["title", "entity", "chart", "x", "y", "mobile", "help"] as const;
  * first of the two, not the only one.
  */
 const READ_ONLY = /^\s*(?:with|select)\b/i;
-
-/**
- * A statement separator outside of quotes — the way a `SELECT` smuggles a write.
- *
- * `SELECT 1; DROP TABLE bus_account` passes `READ_ONLY` and is not one query.
- * Semicolons *inside* string literals are ordinary characters, so the scan
- * tracks quoting rather than searching for the byte, and a single trailing
- * semicolon is allowed because it is how most people end a statement.
- */
-function hasStatementBreak(sql: string): boolean {
-  const body = sql.replace(/;\s*$/, "");
-  let quote: "'" | '"' | null = null;
-  for (let i = 0; i < body.length; i++) {
-    const ch = body[i];
-    if (quote) {
-      // Doubling is how both SQL quote styles escape themselves.
-      if (ch === quote) {
-        if (body[i + 1] === quote) i += 1;
-        else quote = null;
-      }
-      continue;
-    }
-    if (ch === "'" || ch === '"') quote = ch;
-    else if (ch === ";") return true;
-  }
-  return false;
-}
 
 /**
  * Read one `%%report` line.

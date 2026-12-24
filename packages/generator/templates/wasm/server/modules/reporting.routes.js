@@ -32,6 +32,7 @@
 import { Router } from "../lib/router.js";
 import { badRequest, forbidden, json, notFound, unauthorized } from "../lib/http.js";
 import { logReportActivity } from "../lib/report-log.js";
+import { hasStatementBreak } from "../lib/statement-break.js";
 
 /**
  * The most rows one report returns.
@@ -56,20 +57,8 @@ function assertReadOnly(sql) {
   if (!/^\s*(?:with|select)\b/i.test(body)) {
     throw badRequest("A report query must be a SELECT or a WITH query.");
   }
-  // A semicolon outside quotes is a second statement hiding behind the first.
-  let quote = null;
-  for (let index = 0; index < body.length; index++) {
-    const ch = body[index];
-    if (quote) {
-      if (ch === quote) {
-        if (body[index + 1] === quote) index += 1;
-        else quote = null;
-      }
-      continue;
-    }
-    if (ch === "'" || ch === '"') quote = ch;
-    else if (ch === ";") throw badRequest("A report query must be a single statement.");
-  }
+  // `SELECT 1; DROP TABLE bus_account` passes the test above.
+  if (hasStatementBreak(body)) throw badRequest("A report query must be a single statement.");
   return body;
 }
 

@@ -15025,31 +15025,71 @@ function compileRbac(source, knownEntities = [], stateMachines = [], onWarn = ()
 
 // packages/generator/src/reports/index.ts
 init_dictionary_directives();
+
+// packages/generator/src/reports/statement-break.ts
+function hasStatementBreak(sql) {
+  const body = sql.replace(/;\s*$/, "");
+  return (maskCertain(body) ?? body).includes(";");
+}
+function maskCertain(sql) {
+  let out = "";
+  let i = 0;
+  while (i < sql.length) {
+    const ch = sql[i];
+    if (ch === "'" || ch === '"') {
+      const end = closingQuote(sql, i);
+      if (end === -1)
+        return null;
+      out += ch + " ".repeat(end - i - 1) + ch;
+      i = end + 1;
+      continue;
+    }
+    if (sql.startsWith("--", i)) {
+      const newline = sql.indexOf(`
+`, i);
+      const end = newline === -1 ? sql.length : newline;
+      out += sql.slice(i, end);
+      i = end;
+      continue;
+    }
+    if (sql.startsWith("/*", i)) {
+      const close = sql.indexOf("*/", i + 2);
+      if (close === -1)
+        return null;
+      if (sql.slice(i + 2, close).includes("/*"))
+        return null;
+      out += sql.slice(i, close + 2);
+      i = close + 2;
+      continue;
+    }
+    if (ch === "#" || ch === "$" && /^\$(?:[A-Za-z_]\w*)?\$/.test(sql.slice(i, i + 65))) {
+      return null;
+    }
+    out += ch;
+    i += 1;
+  }
+  return out;
+}
+function closingQuote(sql, start) {
+  const quote = sql[start];
+  for (let i = start + 1;i < sql.length; i++) {
+    if (sql[i] !== quote)
+      continue;
+    if (sql[i - 1] === "\\")
+      return -1;
+    if (sql[i + 1] === quote)
+      i += 1;
+    else
+      return i;
+  }
+  return -1;
+}
+
+// packages/generator/src/reports/index.ts
 var REPORT_CHART_TYPES = ["bar", "line", "pie", "area"];
 var CHART_TYPE_SET = new Set(REPORT_CHART_TYPES);
 var KEYS2 = ["title", "entity", "chart", "x", "y", "mobile", "help"];
 var READ_ONLY = /^\s*(?:with|select)\b/i;
-function hasStatementBreak(sql) {
-  const body = sql.replace(/;\s*$/, "");
-  let quote = null;
-  for (let i = 0;i < body.length; i++) {
-    const ch = body[i];
-    if (quote) {
-      if (ch === quote) {
-        if (body[i + 1] === quote)
-          i += 1;
-        else
-          quote = null;
-      }
-      continue;
-    }
-    if (ch === "'" || ch === '"')
-      quote = ch;
-    else if (ch === ";")
-      return true;
-  }
-  return false;
-}
 function parseReportDirective(line) {
   const directive = line.trim().match(/^%%+report\s+(.+)$/is);
   if (!directive?.[1])

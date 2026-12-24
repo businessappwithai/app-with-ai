@@ -14030,31 +14030,71 @@ function compileRbac(source, knownEntities = [], stateMachines = [], onWarn = ()
 
 // packages/generator/src/reports/index.ts
 init_dictionary_directives();
+
+// packages/generator/src/reports/statement-break.ts
+function hasStatementBreak(sql) {
+  const body = sql.replace(/;\s*$/, "");
+  return (maskCertain(body) ?? body).includes(";");
+}
+function maskCertain(sql) {
+  let out = "";
+  let i = 0;
+  while (i < sql.length) {
+    const ch = sql[i];
+    if (ch === "'" || ch === '"') {
+      const end = closingQuote(sql, i);
+      if (end === -1)
+        return null;
+      out += ch + " ".repeat(end - i - 1) + ch;
+      i = end + 1;
+      continue;
+    }
+    if (sql.startsWith("--", i)) {
+      const newline = sql.indexOf(`
+`, i);
+      const end = newline === -1 ? sql.length : newline;
+      out += sql.slice(i, end);
+      i = end;
+      continue;
+    }
+    if (sql.startsWith("/*", i)) {
+      const close = sql.indexOf("*/", i + 2);
+      if (close === -1)
+        return null;
+      if (sql.slice(i + 2, close).includes("/*"))
+        return null;
+      out += sql.slice(i, close + 2);
+      i = close + 2;
+      continue;
+    }
+    if (ch === "#" || ch === "$" && /^\$(?:[A-Za-z_]\w*)?\$/.test(sql.slice(i, i + 65))) {
+      return null;
+    }
+    out += ch;
+    i += 1;
+  }
+  return out;
+}
+function closingQuote(sql, start) {
+  const quote = sql[start];
+  for (let i = start + 1;i < sql.length; i++) {
+    if (sql[i] !== quote)
+      continue;
+    if (sql[i - 1] === "\\")
+      return -1;
+    if (sql[i + 1] === quote)
+      i += 1;
+    else
+      return i;
+  }
+  return -1;
+}
+
+// packages/generator/src/reports/index.ts
 var REPORT_CHART_TYPES = ["bar", "line", "pie", "area"];
 var CHART_TYPE_SET = new Set(REPORT_CHART_TYPES);
 var KEYS2 = ["title", "entity", "chart", "x", "y", "mobile", "help"];
 var READ_ONLY = /^\s*(?:with|select)\b/i;
-function hasStatementBreak(sql) {
-  const body = sql.replace(/;\s*$/, "");
-  let quote = null;
-  for (let i = 0;i < body.length; i++) {
-    const ch = body[i];
-    if (quote) {
-      if (ch === quote) {
-        if (body[i + 1] === quote)
-          i += 1;
-        else
-          quote = null;
-      }
-      continue;
-    }
-    if (ch === "'" || ch === '"')
-      quote = ch;
-    else if (ch === ";")
-      return true;
-  }
-  return false;
-}
 function parseReportDirective(line) {
   const directive = line.trim().match(/^%%+report\s+(.+)$/is);
   if (!directive?.[1])
@@ -20439,6 +20479,77 @@ export function placeholders(text) {
   return [...new Set([...text.matchAll(/\\{(\\w+)\\}/g)].map((match) => match[1]))];
 }
 `,
+  "server/lib/statement-break.js": `/**
+ * Is there a second statement in a report's SQL?
+ *
+ * The JavaScript twin of packages/generator/src/reports/statement-break.ts, which says why it
+ * reads comments as well as quotes. \`reports/__tests__/statement-break.test.ts\` runs the same cases
+ * through both. Change the TypeScript first, then this.
+ */
+export function hasStatementBreak(sql) {
+  const body = sql.replace(/;\\s*$/, "");
+  return (maskCertain(body) ?? body).includes(";");
+}
+
+/**
+ * The statement with quoted text blanked, or null where a quote's end is not certain: an
+ * unterminated quote, a backslash before one, a dollar-quoted string, a \`#\`, a nested comment.
+ */
+function maskCertain(sql) {
+  let out = "";
+  let i = 0;
+  while (i < sql.length) {
+    const ch = sql[i];
+
+    if (ch === "'" || ch === '"') {
+      const end = closingQuote(sql, i);
+      if (end === -1) return null;
+      out += ch + " ".repeat(end - i - 1) + ch;
+      i = end + 1;
+      continue;
+    }
+
+    if (sql.startsWith("--", i)) {
+      const newline = sql.indexOf("\\n", i);
+      const end = newline === -1 ? sql.length : newline;
+      out += sql.slice(i, end);
+      i = end;
+      continue;
+    }
+
+    if (sql.startsWith("/*", i)) {
+      const close = sql.indexOf("*/", i + 2);
+      if (close === -1) return null;
+      if (sql.slice(i + 2, close).includes("/*")) return null;
+      out += sql.slice(i, close + 2);
+      i = close + 2;
+      continue;
+    }
+
+    if (ch === "#" || (ch === "$" && /^\\$(?:[A-Za-z_]\\w*)?\\$/.test(sql.slice(i, i + 65)))) {
+      return null;
+    }
+
+    out += ch;
+    i += 1;
+  }
+  return out;
+}
+
+/** Where the quote opened at \`start\` closes, or -1 when that is not certain. */
+function closingQuote(sql, start) {
+  const quote = sql[start];
+  for (let i = start + 1; i < sql.length; i++) {
+    if (sql[i] !== quote) continue;
+    // An escape in MySQL and in E'' strings, an ordinary character elsewhere.
+    if (sql[i - 1] === "\\\\") return -1;
+    // Doubling is how both quote styles escape themselves.
+    if (sql[i + 1] === quote) i += 1;
+    else return i;
+  }
+  return -1;
+}
+`,
   "server/lib/workflows.js": `/**
  * Where a workflow is read from — the table, not the model.
  *
@@ -23560,6 +23671,7 @@ export function reportAuthRoutes(model) {
 import { Router } from "../lib/router.js";
 import { badRequest, forbidden, json, notFound, unauthorized } from "../lib/http.js";
 import { logReportActivity } from "../lib/report-log.js";
+import { hasStatementBreak } from "../lib/statement-break.js";
 
 /**
  * The most rows one report returns.
@@ -23584,20 +23696,8 @@ function assertReadOnly(sql) {
   if (!/^\\s*(?:with|select)\\b/i.test(body)) {
     throw badRequest("A report query must be a SELECT or a WITH query.");
   }
-  // A semicolon outside quotes is a second statement hiding behind the first.
-  let quote = null;
-  for (let index = 0; index < body.length; index++) {
-    const ch = body[index];
-    if (quote) {
-      if (ch === quote) {
-        if (body[index + 1] === quote) index += 1;
-        else quote = null;
-      }
-      continue;
-    }
-    if (ch === "'" || ch === '"') quote = ch;
-    else if (ch === ";") throw badRequest("A report query must be a single statement.");
-  }
+  // \`SELECT 1; DROP TABLE bus_account\` passes the test above.
+  if (hasStatementBreak(body)) throw badRequest("A report query must be a single statement.");
   return body;
 }
 
@@ -23856,6 +23956,7 @@ import { Router } from "../lib/router.js";
 import { badRequest, json, noContent, notFound, readJson } from "../lib/http.js";
 import { requireAdmin, requireUser } from "../lib/guards.js";
 import { say } from "../lib/say.js";
+import { hasStatementBreak } from "../lib/statement-break.js";
 
 /**
  * The most rows one report returns.
@@ -23880,20 +23981,8 @@ function assertReadOnly(sql) {
   if (!/^\\s*(?:with|select)\\b/i.test(body)) {
     throw badRequest(say("reports.readOnly"));
   }
-  // A semicolon outside quotes is a second statement hiding behind the first.
-  let quote = null;
-  for (let i = 0; i < body.length; i++) {
-    const ch = body[i];
-    if (quote) {
-      if (ch === quote) {
-        if (body[i + 1] === quote) i += 1;
-        else quote = null;
-      }
-      continue;
-    }
-    if (ch === "'" || ch === '"') quote = ch;
-    else if (ch === ";") throw badRequest(say("reports.oneStatement"));
-  }
+  // \`SELECT 1; DROP TABLE bus_account\` passes the test above.
+  if (hasStatementBreak(body)) throw badRequest(say("reports.oneStatement"));
   return body;
 }
 
@@ -35300,7 +35389,7 @@ export default {
 };
 `
 });
-var RUNTIME_BYTES = 817989;
+var RUNTIME_BYTES = 819588;
 
 // packages/core/src/types/bus-entity.types.ts
 function attributeTypeToReferenceId(type) {

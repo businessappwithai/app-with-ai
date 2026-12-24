@@ -2277,6 +2277,10 @@ Three things to keep true when touching it:
   and each runtime before it executes. `sys_report` is an ordinary table and
   `model.json` an ordinary file; neither reader trusts what it is handed. A
   trailing semicolon is fine, a second statement behind it is not.
+  `hasStatementBreak` (`reports/statement-break.ts`) decides that for all of them: a byte copy in the
+  backend template's `src/common/`, a JS twin in `templates/wasm/server/lib/`, held by
+  `reports/__tests__/statement-break.test.ts`. It reads comments too, because a quote inside one used
+  to hide the statement after it, and the NestJS application ran it.
 - **Do not add `::text` to a join.** A foreign key is `UUID` in both stacks —
   see below. A cast that used to be needed is now the thing that breaks it.
 - The checker still owns the shape: `EML290`-`EML296` — a query that exists and

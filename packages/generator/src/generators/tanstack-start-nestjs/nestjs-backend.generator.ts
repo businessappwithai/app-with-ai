@@ -2062,6 +2062,11 @@ export async function executeCustomValidateHooks(
       path.join(this.resolvedTemplateDir, "src/common/chat-bridge.ts"),
       path.join(outputDir, "src/common/chat-bridge.ts")
     );
+    // Whether a report's SQL hides a second statement, which SysReportService asks before running one.
+    await fs.copyFile(
+      path.join(this.resolvedTemplateDir, "src/common/statement-break.ts"),
+      path.join(outputDir, "src/common/statement-break.ts")
+    );
     // A mobile agent's delegated sign-in, which DelegateController calls.
     // Copied by name like the two above: nothing scans src/common/.
     await fs.copyFile(
