@@ -564,8 +564,8 @@ stateDiagram-v2
 
     %%rbac role:receptionist|manager on Member.lapse
     %%rbac role:receptionist|manager on Member.rejoin
-    %%rbac role:manager on Member.suspend
-    %%rbac role:manager on Member.reinstate
+    %%rbac role:manager|receptionist on Member.suspend
+    %%rbac role:manager|receptionist on Member.reinstate
 
 %%meta name: Waitlist Entry Lifecycle
 %%meta kind: workflow
@@ -580,8 +580,8 @@ stateDiagram-v2
     promoted --> [*]
     expired --> [*]
 
-    %%rbac role:receptionist|manager on WaitlistEntry.promote
-    %%rbac role:receptionist|manager on WaitlistEntry.expire
+    %%rbac role:receptionist|manager|member|instructor on WaitlistEntry.promote
+    %%rbac role:receptionist|manager|member|instructor on WaitlistEntry.expire
 
 %%meta name: Class Pack Lifecycle
 %%meta kind: workflow
@@ -597,6 +597,6 @@ stateDiagram-v2
     exhausted --> [*]
     expired --> [*]
 
-    %%rbac role:receptionist|manager on ClassPack.use_up
-    %%rbac role:receptionist|manager on ClassPack.expire
-    %%rbac role:receptionist|manager on ClassPack.return_credit
+    %%rbac role:receptionist|manager|member|instructor on ClassPack.use_up
+    %%rbac role:receptionist|manager|member|instructor on ClassPack.expire
+    %%rbac role:receptionist|manager|member|instructor on ClassPack.return_credit

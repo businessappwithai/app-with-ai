@@ -228,13 +228,13 @@ t("rbac on CRUD", erd(`    Thing {\n        string id PK\n    }`) + "\n%%rbac ro
 t("rbac on an unknown target raises EML214", state("    [*] --> draft\n    draft --> live : publish\n    live --> done : finish\n    done --> [*]", "\n    %%rbac role:editor on Thing.teleport\n"), "EML214");
 
 // --- 11. §3.6 directives -----------------------------------------------------
-t("enum, field, index, category", `%%meta name: Audit\n%%meta kind: erd\n%%enum ThingStatus: draft, live\n%%category name: Core; description: The things; icon: Box; entities: Thing\nerDiagram\n    Thing {\n        string id PK\n        string status\n        string code\n    }\n%%field Thing.status enum: ThingStatus\n%%index Thing(status)\n%%index Thing(code) unique\n`);
+t("enum, field, index, category", `%%meta name: Audit\n%%meta kind: erd\n%%enum ThingKind: small, large\n%%category name: Core; description: The things; icon: Box; entities: Thing\nerDiagram\n    Thing {\n        string id PK\n        string size\n        string code\n    }\n%%field Thing.size enum: ThingKind\n%%index Thing(size)\n%%index Thing(code) unique\n`);
 t("%%field naming a missing enum raises EML501", `%%meta name: Audit\n%%meta kind: erd\nerDiagram\n    Thing {\n        string id PK\n        string status\n    }\n%%field Thing.status enum: Nowhere\n`, "EML501");
 
 /* --------------------------------- 3. the traps the spec now warns about ---- */
 
 // §5.2 — the machine tracks a column called status / state / stage (EML500).
-const machine = (entity, extra = "") => `%%meta name: Audit\n%%meta kind: erd\n%%enum ThingStatus: draft, live, done\nerDiagram\n    Thing {\n        string id PK\n        string ${entity}\n    }\n${extra}\n%%meta name: Audit Lifecycle\n%%meta kind: workflow\n%%workflow ThingLifecycle entity: Thing kind: state\nstateDiagram-v2\n    [*] --> draft\n    draft --> live : publish\n    live --> done : finish\n    done --> [*]\n${entity === "status" ? writers("--> live --> done") : ""}`;
+const machine = (entity, extra = "") => `%%meta name: Audit\n%%meta kind: erd\n%%enum ThingStatus: draft, live, done\nerDiagram\n    Thing {\n        string id PK\n        string ${entity}\n    }\n${extra}\n%%meta name: Audit Lifecycle\n%%meta kind: workflow\n%%workflow ThingLifecycle entity: Thing kind: state\nstateDiagram-v2\n    [*] --> draft\n    draft --> live : publish\n    live --> done : finish\n    done --> [*]\n`;
 t("a lifecycle column called status is accepted", machine("status", "%%field Thing.status enum: ThingStatus"));
 t("a lifecycle column called approval_status raises EML500", machine("approval_status", "%%field Thing.approval_status enum: ThingStatus"), "EML500");
 
@@ -348,7 +348,9 @@ for (const column of ["created_at", "updated_at", "version", "deleted_by"])
 t("a column the generator does not manage stays quiet",
   `%%meta name: Managed Probe\n%%meta kind: erd\nerDiagram\n    Thing {\n        string id PK\n        datetime started_at\n    }\n`);
 
-t("a state column that no machine tracks stays quiet", `%%meta name: Address Probe\n%%meta kind: erd\nerDiagram\n    Address {\n        string id PK\n        string state\n        string city\n    }\n`);
+const address = `%%meta name: Address Probe\n%%meta kind: erd\nerDiagram\n    Address {\n        string id PK\n        string state\n        string city\n    }\n`;
+t("a state column that no machine tracks raises EML246", address, "EML246");
+t("one that only records something says so and stays quiet", `${address}%%entity Address stateless: the province of a postal address\n`);
 
 /* §3.7: what a reference shows in place of its uuid — the dictionary's
    identifier columns, in declared order. Asserted against the generator rather
@@ -409,8 +411,8 @@ say(helpColumn?.description === "The name on the invoice, not the trading name."
 
 const silent = check(dictionaryDiagnostics);
 const silentWarnings = substantive(silent).filter((i) => i.severity === "warning");
-say(silent.counts.errors === 0 && silentWarnings.length === 2,
-  `both downgrades are warnings, not errors — the generator still runs (${silent.counts.errors}e/${silentWarnings.length}w)`);
+say(silent.counts.errors === 0 && silentWarnings.length === 3 && silentWarnings.some((i) => i.code === "EML246"),
+  `both downgrades, and the undrawn flow, are warnings, not errors — the generator still runs (${silent.counts.errors}e/${silentWarnings.length}w)`);
 
 console.log(`${pass - claimsBefore} dictionary derivations verified, ${fail - failuresBefore} contradicted`);
 

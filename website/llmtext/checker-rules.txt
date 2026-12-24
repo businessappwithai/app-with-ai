@@ -79,7 +79,7 @@ severity of the warning says:
 | `EML154` | `name:` on a `%%category` — without it the grouping is dropped |
 | `EML169` | `%%entity <Name> icon:` on an entity — the lucide icon that depicts it |
 | `EML170` | `%%section` on an entity — without it the form is one flat, unheaded column of fields |
-| `EML172` | a `%%section` row for every column but the key — an unplaced column falls into a trailing `Other` section |
+| `EML172` | a `%%section` row for every column but the key and the state field — an unplaced column falls into a trailing `Other` section |
 | `EML177` | `help:` on a `%%section`, saying what that part of the form is for |
 | `EML179` | a real icon: an `icon:` that lucide does not have draws a placeholder |
 
@@ -238,7 +238,7 @@ prose, an empty file, a path instead of its contents. Go back to §1.2.
 
 The loop:
 
-1. Run the checker (and the fixer on auto-fixable codes), then run the checker again on the repaired bytes — for a change, with `--baseline` (§1.3.3). That is one cycle.
+1. Run the checker (and the fixer on auto-fixable codes), then run the checker again on the repaired bytes — for a change, with `--baseline` (§1.3.3). That is one cycle, and one run of `check-model.mjs` is exactly that.
 2. If this cycle returned zero errors **and** zero warnings — and, for a change, no unanswered difference from the base — increment a consecutive-clean counter.
 3. **If the counter reaches 3, stop — the model is stable.** Three clean passes in a row mean no repair is uncovering a hidden problem. Proceed directly to §1.3.2.
 4. Otherwise, fix every remaining diagnostic (you for the non-auto-fixable codes), reset the counter to zero, and go back to step 1.
@@ -277,8 +277,8 @@ node check-model.mjs my-business.mmd --baseline my-business.base.mmd
 It reads both files as facts — every column with its type, every enum value, every
 role on every operation, every clause of every rule, step and report — and prints
 the inventory before and after, then each difference with the base's own line.
-Order, indentation and comments are not differences, and a new member of a list is
-an addition. The last line says `existing model: preserved`, or says how many items
+Order, indentation and comments are not differences. A new member of a list is
+an addition, and so is a sentence added to a help text that keeps the base's words. The last line says `existing model: preserved`, or says how many items
 are missing, changed or newly restricted.
 
 | Code | Severity | What it found | What you do |
@@ -286,7 +286,7 @@ are missing, changed or newly restricted.
 | `EML700` | warning | the base is empty, or has nothing in common with this model | You gave the wrong file, or rebuilt the model instead of changing it. Start again from a copy of the base |
 | `EML701` | warning | something the base has is missing | Put it back — or quote the user asking for it to go |
 | `EML702` | warning | something the base has says something else now | Put the base's text back and add beside it — or quote the user asking for the change |
-| `EML703` | warning | an addition restricts something that already worked | Remove it — or quote the user asking for the restriction |
+| `EML703` | warning | an addition restricts something that already worked: a first `%%rbac` line, a limit, or a move of a new flow that leaves out a role which could change the record before | Remove it, or add the roles it names to that `%%rbac` line — or quote the user asking for the restriction |
 | `EML704` | info | a change that repairs a fault the checker reported on the base | Keep it, and list it with its text before and after |
 
 They are not counted with the errors and warnings, and they do not change the exit
@@ -926,7 +926,7 @@ What it holds a model to, and what a clean checker run would not have told you:
 | Every `status`/`state`/`stage` column is bound by `%%field … enum:` | The control is a List rather than free text the state machine cannot act on (§3.7) |
 | At least one `kind: state` workflow, each with an initial transition and a terminal state | The records have a lifecycle at all (§5.2) |
 | `%%action`, `kind: saga`, `%%hook` and `%%rbac` are all present | The model decides, runs and restricts something — rather than being an ERD with diagrams beside it |
-| Every entity laid out in `%%section` rows, every column but the key placed, every section with help | The form is headed sections of two-column rows someone designed, not one flat list (`EML170`, `EML172`, `EML177`) |
+| Every entity laid out in `%%section` rows, every column but the key and the state field placed, every section with help | The form is headed sections of two-column rows someone designed, not one flat list (`EML170`, `EML172`, `EML177`) |
 | An icon that depicts it on every entity, from the names lucide has | The dashboard card, the window and the menu say what an entity is before its name is read (`EML169`, `EML179`) |
 | Help on every entity and every column, **none of it restating its own name** | The application and its generated manual say something. `Status for Client.` is complete coverage and worthless (`EML151`, `EML152`, `EML153`) |
 | Every declared line item is out of every `%%category`, and every candidate is reported | The dashboard does not carry a card listing every invoice line ever written (§3.5.1, `EML149`, `EML150`) |
@@ -999,8 +999,8 @@ the model matches the business — and for the reasoning behind the ones it can.
    nothing. Clear every `EML151` (help that restates its subject), `EML152` (an
    entity with none) and `EML153` (columns with none).
 11. **Every entity's form is laid out** in `%%section` rows — headed sections
-   of one or two columns per row, every column but the primary key placed
-   exactly once, each section with `help:` saying what that part of the form is
+   of one or two columns per row, every column but the primary key and the state
+   field placed exactly once, each section with `help:` saying what that part of the form is
    for, named for what the person is doing rather than the kind of column it
    holds (§3.7.6). Clear every `EML170`, `EML172` and `EML177`.
    **And every entity carries `%%entity <E> icon:`** — a lucide name that depicts
@@ -1041,7 +1041,9 @@ the model matches the business — and for the reasoning behind the ones it can.
    no line names is open to whoever may update the record (`EML511` lists them).
    What the phone app may show was asked, not assumed, and each answer is a
    `mobile: true` (§3.7.15); clear any `EML166`, `EML167` and `EML168`.
-18. Every entity is named by at least one `%%rbac … .read` directive, so it
+18. Every entity you added, and in a new model every entity, is named by at least one
+   `%%rbac … .read` directive (a first one on an entity the base left open to everyone would
+   close it: `EML703`), so it
    belongs to a functional role — and every role that may act on an entity can
    also read it (§6). A model where one role sees all forty tables is the same
    application once, not four times.
@@ -1058,11 +1060,9 @@ the model matches the business — and for the reasoning behind the ones it can.
 
 20. Exactly one file is being handed over, and it ends `.mmd` — no companion
     specification document, report or README (§1.0).
-21. `check(source)` returns `ok: true`, run three times over the file's exact
-    bytes, the last two over unchanged bytes — `node check-model.mjs <file>.mmd`
-    is those three passes and exits `0` — and you reached that state by looping
-    check → fix → check until 3 consecutive cycles came back clean, and did not give
-    up before at least 20 (§1.3) — or you have said
+21. `node check-model.mjs <file>.mmd` exited `0` three times in a row over the file's exact
+    final bytes: 3 clean cycles, each one run of it (§1.3.1). While any was not clean you
+    did not give up before at least 20 cycles — or you have said
     plainly that the checker could not be run and walked this list by hand
     instead (§1.3).
 22. Warnings are cleared, every one, and every note is answered. Only after at

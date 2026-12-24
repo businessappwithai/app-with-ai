@@ -82,7 +82,7 @@ erDiagram
 %%meta name: Studio Booking
 %%meta kind: erd
 
-%%enum ClassStatus: scheduled, running, completed, cancelled
+%%enum ClassLevel: beginner, intermediate, advanced
 
 erDiagram
     Instructor {
@@ -100,7 +100,7 @@ erDiagram
         string instructor_id FK
         string room_id FK
         string title
-        string status
+        string level
         datetime starts_at
         integer capacity
         decimal price OPTIONAL
@@ -108,7 +108,7 @@ erDiagram
     Instructor ||--o{ DanceClass : "teaches"
     Room ||--o{ DanceClass : "hosts"
 
-%%field DanceClass.status enum: ClassStatus
+%%field DanceClass.level enum: ClassLevel
 %%index DanceClass(instructor_id, starts_at)
 
 %%entity Instructor help: Somebody who teaches at the studio. Instructors are booked against classes, so deactivating one has to leave their past classes attributed rather than delete them.
@@ -121,20 +121,23 @@ erDiagram
 %%field Room.name help: What the room is called on the timetable and on the door. Members navigate by it, so keep it the name actually painted on the wall.
 %%field Room.capacity help: The most people the room legally holds, including the instructor. It is the ceiling on a class's own capacity, and it is a fire regulation rather than a preference.
 
-%%entity DanceClass help: One session at one time in one room with one instructor. The class is what a member books onto and what the studio is paid for, and its status is the single answer to whether it is going ahead.
+%%entity DanceClass help: One session at one time in one room with one instructor. The class is what a member books onto and what the studio is paid for.
 %%entity DanceClass icon: Music
 %%field DanceClass.instructor_id help: Who is teaching this session. Changing it is a substitution, and members who booked for a named instructor generally want to be told.
 %%field DanceClass.room_id help: Where the session is held. It caps the class's capacity and is what a member is looking for when they arrive.
 %%field DanceClass.title help: What the class is called on the timetable — the style and level a member is choosing between. "Beginners' salsa", not "Class 14".
-%%field DanceClass.status help: scheduled — open for bookings; running — under way; completed — taught, and countable in attendance; cancelled — called off, and every booking on it has to be refunded or moved.
+%%field DanceClass.level help: How much experience the class assumes. Beginner takes anybody; advanced is by the instructor's agreement, because a class that is too hard is how people get hurt.
 %%field DanceClass.starts_at help: When the session begins, in the studio's own time zone. It is what the timetable is ordered by and what a reminder is sent against.
 %%field DanceClass.capacity help: The most bookings this session will take, at or below the room's own limit. Set lower than the room where the style needs floor space.
 %%field DanceClass.price help: What a member pays for this session if they are not using a class pack. Empty where the class is included in a membership.
 %%section entity: Instructor; name: Instructor; help: Who teaches, how the studio reaches them, and whether they can be timetabled.; rows: full_name, email
 %%section entity: Room; name: Room; help: The studio room and how many dancers it safely holds.; rows: name, capacity
-%%section entity: DanceClass; name: Class; help: What is taught, by whom, where, and whether it is going ahead.; rows: title, status | instructor_id, room_id
+%%section entity: DanceClass; name: Class; help: What is taught, at what level, by whom and where.; rows: title, level | instructor_id, room_id
 %%section entity: DanceClass; name: Session; help: When it runs, how many it takes, and what a drop-in pays.; rows: starts_at, capacity | price
 ```
+
+This example has no `status`, `state` or `stage` column. An entity that has one also
+has a state flow, §5.2.1.
 
 One entity block per entity. One attribute per line: `<type> <name> [MODIFIERS]`.
 Entity names are `PascalCase` or `SNAKE_CASE`; attribute names are `snake_case`.
@@ -628,6 +631,12 @@ and attach `%%action` directives for the effects it must have.
 on every write. It is the last key parsed before the action's own keys, so quote
 any value containing a `key:` sequence.
 
+**What `when:` can say.** A column compared with a value or with another column of the same
+record: `==`, `!=`, `<`, `<=`, `>`, `>=`, joined by `and` and `or`, with `null` for empty
+and `+ - * /` between numbers. Dates compare as dates: `due_on < loaned_on`. **It sees only
+the record being saved.** A check that needs another record (is this tool already lent
+out, has this member a balance) is a `%%hook` (§5.1), a unique `%%index`, or a report (§7).
+
 | Action type | Required keys | Optional | Effect |
 |---|---|---|---|
 | `trigger-workflow` | `workflow` | `message` | Starts that workflow by name. This is what gates a `kind: saga` declared `trigger: rule`. |
@@ -738,10 +747,10 @@ one applies — it is how a reader knows what the handler is for.
 
 ### 5.2 `kind: state` — the lifecycle of a record
 
-**Every record has a lifecycle: Draft, its status flow, Final.** A save puts a
-record in **Draft** and runs its rules and workflows. Accepted, a record with a
-status flow moves to the flow's first status; a record with none moves to
-**Final**. Refused, it goes to **Error** with the reason, stays editable, and
+**Every record has a lifecycle: Draft, its status flow, Final.** The first save
+puts a record in **Draft** and runs its rules and workflows. Accepted, a record with a
+status flow moves to the flow's first status, and later saves leave the status where
+it is; a record with none moves to **Final**. Refused, it goes to **Error** with the reason, stays editable, and
 saving it again runs them again. From there a record with a flow moves only when
 someone presses one of its **action buttons** — a move along an edge the
 diagram draws. With several moves out of a status, the person chooses one.
@@ -937,13 +946,15 @@ see work nobody modelled: hold the file to the state walks yourself (§1.1.2.1, 
 1. **Every state flow is defined.** Every entity that is a document or a case, and
    every entity with a `status`, `state` or `stage` column, has one `kind: state`
    machine with all of its states, all of its moves and the `%%rbac` line of each
-   move. Reference data, line items and log entries have none, and then they have
+   move. It ends somewhere: where no value closes the record (`active`, `suspended`), add
+   one that does (`closed`) to the enum and say what it means in the column's help. Reference data, line items and log entries have none, and then they have
    no such column either. The rare column of that name that only *records* something,
    the stage a history row was written for, or a mark typed once and never moved, is
    said to be so, with the reason: `%%entity StageHistory stateless: a log row, written once`.
    Never write it to avoid drawing a flow: if anybody changes the value later, it is a state.
 2. **A workflow on an entity with a flow refers to a state of that flow.** It never
-   runs on "any update". **Only an entity with no flow has its workflows attached to
+   runs on "any update". Checks and fill-ins made while a record is saved (`before…`,
+   `customValidate`, refusing rules) are not such workflows. **Only an entity with no flow has its workflows attached to
    it directly**, and those never carry `status:` (`EML248`, which the fixer removes).
 
 | The entity | The work happens | Write |
@@ -974,7 +985,8 @@ see work nobody modelled: hold the file to the state walks yourself (§1.1.2.1, 
   several states, a section each. An `afterUpdate` hook about one other column says which
   (`on <E>[field: amount]`) and needs no state.
 - **A workflow never writes the state of the record it runs for.** The button does
-  that. It may move *another* record, along an edge that record's own flow
+  that. A step that does is taken out when the workflow is bound to a state, along with
+  any rule that started it; every other step stays. It may move *another* record, along an edge that record's own flow
   draws; the workflows bound to the state it arrives in then run for that record.
 - **A handler that checks or fills in values as a record is saved is not such a
   workflow.** `before…` hooks and `customValidate` (§5.1) and the refusing rules of
@@ -1131,6 +1143,18 @@ previous step published. `CreateEntity` publishes the new row's id under `as`;
 `Formula` publishes under `target`. A later step reads one by naming it in
 `source` or `targetSource` — that is how a step reaches a row an earlier step
 created.
+
+**What a step does to another record with a flow:**
+
+- `CreateEntity` puts the new record in the first state of its own flow, unless
+  `fields` names a state. **Nothing else of a save runs for it**: not its rules, its
+  hooks, its form defaults or its own `CREATE` workflows. Give every required column in
+  `fields`, and do that record's first work in this saga.
+- `UpdateEntity` of another record's state column moves it **only along an edge its
+  flow draws** from the state it is in now. Where no such edge exists the step is
+  skipped and logged, and the button press still succeeds. The person's role is not
+  asked. The workflows bound to the state it arrives in then run. So draw an edge for
+  every state the other record may be in, or guard the workflow.
 
 Three mechanical rules that cause most saga failures:
 

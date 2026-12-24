@@ -164,7 +164,8 @@ describe("the generated engine reads what the rule editor saves", () => {
   // wanted a JDM graph and answered "missing field `nodes`" for every rule
   // created, or re-saved, in the editor — so none of them refused anything.
   it("wraps a saved decision table in the graph the engine evaluates", () => {
-    expect(engine).toContain("createDecision(Buffer.from(this.asJdmGraph(jdmContent)))");
+    expect(engine).toContain("createDecision(Buffer.from(this.prepare(jdmContent)))");
+    expect(engine).toContain("const text = this.asJdmGraph(jdmContent);");
     expect(engine).toContain("type: 'decisionTableNode'");
   });
 

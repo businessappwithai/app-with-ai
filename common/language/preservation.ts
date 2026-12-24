@@ -873,6 +873,8 @@ interface Difference {
   added: Fact[];
 }
 
+const isHelp = (fact: Fact): boolean => fact.kind === "section help" || / help$/.test(fact.id);
+
 function difference(baseSource: string, nextSource: string): Difference {
   const base = readDocument(baseSource);
   const next = readDocument(nextSource);
@@ -881,7 +883,9 @@ function difference(baseSource: string, nextSource: string): Difference {
   for (const fact of base.facts.values()) {
     const now = next.facts.get(fact.id);
     if (!now) missing.push(fact);
-    else if (now.value !== fact.value) changed.push({ fact, now });
+    // A sentence added to a help text leaves every word of the base's own in place.
+    else if (now.value !== fact.value && !(isHelp(fact) && now.value.includes(fact.value)))
+      changed.push({ fact, now });
   }
   let added = [...next.facts.values()].filter((fact) => !base.facts.has(fact.id));
 
@@ -909,9 +913,43 @@ function difference(baseSource: string, nextSource: string): Difference {
   };
 }
 
+/**
+ * The roles that could set this entity's status in the base and are not given a move of
+ * the flow drawn for it now. Before there was a flow, whoever could edit the record could
+ * change its status: the roles its update lines name, else those that may read it, else all.
+ */
+function shutOut(base: Document, next: Document, entity: string, move: string): string[] {
+  const hasFlow = [...base.facts.values()].some(
+    (f) => f.kind === "transition" && base.entityOf.get(f.owner ?? "") === entity
+  );
+  if (hasFlow) return [];
+  const roles = (doc: Document, clause?: RegExp): string[] => [
+    ...new Set(
+      [...doc.facts.values()]
+        .filter((f) => f.kind === "rbac" && (!clause || clause.test(f.clause ?? "")))
+        .map((f) => f.member ?? "")
+    ),
+  ];
+  const on = (operations: string): string[] =>
+    roles(base, new RegExp(`^${entity}\\.(${operations})$`));
+  const before = [on("update|edit|write|modify|\\*|all|any"), on("read|view|list"), roles(base)];
+  const now = new Set(
+    [...next.facts.values()]
+      .filter((f) => f.kind === "rbac" && f.clause === move)
+      .map((f) => (f.member ?? "").toLowerCase())
+  );
+  return (before.find((list) => list.length > 0) ?? []).filter(
+    (role) => !/^admin(istrator)?$/i.test(role) && !now.has(role.toLowerCase())
+  );
+}
+
 /** What the additions close that the base left open, one line of explanation each. */
-function restrictions({ base, next, added }: Difference): Array<{ fact: Fact; why: string }> {
-  const found: Array<{ fact: Fact; why: string }> = [];
+function restrictions({
+  base,
+  next,
+  added,
+}: Difference): Array<{ fact: Fact; why: string; hint?: string }> {
+  const found: Array<{ fact: Fact; why: string; hint?: string }> = [];
   const baseFacts = [...base.facts.values()];
   const closed = new Set<string>();
 
@@ -936,7 +974,18 @@ function restrictions({ base, next, added }: Difference): Array<{ fact: Fact; wh
           operation === `${m?.[1]}->${m?.[2]}`
         );
       });
-      if (already || !(isCrud || wasDrawn)) continue;
+      if (!already && !isCrud && !wasDrawn) {
+        const shut = shutOut(base, next, about, fact.clause);
+        if (shut.length === 0) continue;
+        closed.add(fact.clause);
+        found.push({
+          fact,
+          why: `"${about}" had no state flow, so ${shut.join(", ")} could make this change; the new button leaves ${shut.length === 1 ? "that role" : "those roles"} out`,
+          hint: `Add ${shut.join(", ")} to the line, unless the user asked for the restriction.`,
+        });
+        continue;
+      }
+      if (already) continue;
       closed.add(fact.clause);
       found.push({
         fact,
@@ -1098,7 +1147,9 @@ export function comparePreservation(
         ...common,
         severity: "info",
         code: "EML704",
-        message: `The ${fact.label} is gone because it repairs ${codes.join(", ")} on the base.`,
+        message: /^form place of \w+\.(status|state|stage)$/.test(fact.label)
+          ? `The ${fact.label} is gone: the form shows it in its header now that a state flow moves it (${codes.join(", ")} on the base).`
+          : `The ${fact.label} is gone because it repairs ${codes.join(", ")} on the base.`,
         repairs: codes,
       });
       continue;
@@ -1153,7 +1204,7 @@ export function comparePreservation(
     });
   }
 
-  for (const { fact, why } of restrictions(diff)) {
+  for (const { fact, why, hint } of restrictions(diff)) {
     if (faults.repairedFacts().has(fact.id)) continue;
     issues.push({
       severity: "warning",
@@ -1162,7 +1213,7 @@ export function comparePreservation(
       line: fact.line,
       text: textOf(next, fact.line),
       message: `The new ${fact.label} restricts something that already worked: ${why}.`,
-      hint: "Remove it, unless the user asked for the restriction.",
+      hint: hint ?? "Remove it, unless the user asked for the restriction.",
     });
   }
 

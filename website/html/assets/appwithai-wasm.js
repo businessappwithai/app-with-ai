@@ -9114,7 +9114,7 @@ var appwithai_language_default = {
       EML700: "warning - the base is empty or has nothing in common with this model.",
       EML701: "warning - something the base has is missing.",
       EML702: "warning - something the base has says something else now.",
-      EML703: "warning - an addition restricts something that already worked.",
+      EML703: "warning - an addition restricts something that already worked, a move of a new flow that leaves out a role which could change the record before included.",
       EML704: "info - a change that repairs a fault the checker reported on the base."
     },
     autoFixable: {
@@ -18123,7 +18123,17 @@ export function truthy(value) {
   return true;
 }
 
+/** Text that is a date: an empty value is never before or after one, as in the other stack. */
+const isDateText = (value) => typeof value === "string" && /^\\d{4}-\\d\\d-\\d\\d(?:$|[T ])/.test(value);
+const isEmptyValue = (value) => value == null || value === "";
+
 function compare(operator, left, right) {
+  if (
+    /^[<>]/.test(operator) &&
+    ((isDateText(left) && isEmptyValue(right)) || (isDateText(right) && isEmptyValue(left)))
+  ) {
+    return false;
+  }
   switch (operator) {
     case "==":
     case "===":
@@ -35708,7 +35718,7 @@ export default {
 };
 `
 });
-var RUNTIME_BYTES = 821951;
+var RUNTIME_BYTES = 822370;
 
 // packages/core/src/types/bus-entity.types.ts
 function attributeTypeToReferenceId(type) {

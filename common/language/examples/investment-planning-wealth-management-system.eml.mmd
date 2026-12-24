@@ -4153,8 +4153,8 @@ stateDiagram-v2
     inactive --> active   : reactivate
     inactive --> [*]
 
-    %%rbac role:administrator on OrganizationUnit.deactivate
-    %%rbac role:administrator on OrganizationUnit.reactivate
+    %%rbac role:administrator|advisor on OrganizationUnit.deactivate
+    %%rbac role:administrator|advisor on OrganizationUnit.reactivate
 
 %%meta name: Advisor Lifecycle
 %%meta kind: workflow
@@ -4171,10 +4171,10 @@ stateDiagram-v2
     inactive  --> active    : reactivate
     inactive --> [*]
 
-    %%rbac role:administrator on Advisor.suspend
-    %%rbac role:administrator on Advisor.reinstate
-    %%rbac role:administrator on Advisor.deactivate
-    %%rbac role:administrator on Advisor.reactivate
+    %%rbac role:administrator|advisor on Advisor.suspend
+    %%rbac role:administrator|advisor on Advisor.reinstate
+    %%rbac role:administrator|advisor on Advisor.deactivate
+    %%rbac role:administrator|advisor on Advisor.reactivate
 
 %%meta name: Team Lifecycle
 %%meta kind: workflow
@@ -4187,8 +4187,8 @@ stateDiagram-v2
     inactive --> active   : reactivate
     inactive --> [*]
 
-    %%rbac role:administrator on Team.disband
-    %%rbac role:administrator on Team.reactivate
+    %%rbac role:administrator|advisor on Team.disband
+    %%rbac role:administrator|advisor on Team.reactivate
 
 %%meta name: Activity Lifecycle
 %%meta kind: workflow
@@ -4264,10 +4264,10 @@ stateDiagram-v2
     rejected --> [*]
     expired --> [*]
 
-    %%rbac role:administrator|compliance_officer on KYCVerification.review
-    %%rbac role:administrator|compliance_officer on KYCVerification.verify
-    %%rbac role:administrator|compliance_officer on KYCVerification.reject
-    %%rbac role:administrator|compliance_officer on KYCVerification.expire
+    %%rbac role:administrator|compliance_officer|advisor on KYCVerification.review
+    %%rbac role:administrator|compliance_officer|advisor on KYCVerification.verify
+    %%rbac role:administrator|compliance_officer|advisor on KYCVerification.reject
+    %%rbac role:administrator|compliance_officer|advisor on KYCVerification.expire
 
 %%meta name: CRS Declaration Lifecycle
 %%meta kind: workflow
@@ -4288,8 +4288,8 @@ stateDiagram-v2
     expired --> [*]
 
     %%rbac role:administrator|advisor|compliance_officer on CRSDeclaration.submit
-    %%rbac role:administrator|compliance_officer on CRSDeclaration.verify
-    %%rbac role:administrator|compliance_officer on CRSDeclaration.reject
+    %%rbac role:administrator|compliance_officer|advisor on CRSDeclaration.verify
+    %%rbac role:administrator|compliance_officer|advisor on CRSDeclaration.reject
     %%rbac role:administrator|advisor|compliance_officer on CRSDeclaration.return_to_client
     %%rbac role:administrator|advisor|compliance_officer on CRSDeclaration.expire
 
@@ -4308,10 +4308,10 @@ stateDiagram-v2
     completed --> expired   : expire
     expired --> [*]
 
-    %%rbac role:administrator|advisor on SuitabilityAssessment.submit_for_review
-    %%rbac role:administrator|advisor on SuitabilityAssessment.return_to_adviser
-    %%rbac role:administrator|advisor on SuitabilityAssessment.complete
-    %%rbac role:administrator|advisor on SuitabilityAssessment.expire
+    %%rbac role:administrator|advisor|compliance_officer on SuitabilityAssessment.submit_for_review
+    %%rbac role:administrator|advisor|compliance_officer on SuitabilityAssessment.return_to_adviser
+    %%rbac role:administrator|advisor|compliance_officer on SuitabilityAssessment.complete
+    %%rbac role:administrator|advisor|compliance_officer on SuitabilityAssessment.expire
 
 %%meta name: E Signature Request Lifecycle
 %%meta kind: workflow
@@ -4335,11 +4335,11 @@ stateDiagram-v2
     expired --> [*]
     cancelled --> [*]
 
-    %%rbac role:administrator|advisor on ESignatureRequest.send
-    %%rbac role:administrator|advisor on ESignatureRequest.record_signature
-    %%rbac role:administrator|advisor on ESignatureRequest.decline
-    %%rbac role:administrator|advisor on ESignatureRequest.expire
-    %%rbac role:administrator|advisor on ESignatureRequest.cancel
+    %%rbac role:administrator|advisor|compliance_officer on ESignatureRequest.send
+    %%rbac role:administrator|advisor|compliance_officer on ESignatureRequest.record_signature
+    %%rbac role:administrator|advisor|compliance_officer on ESignatureRequest.decline
+    %%rbac role:administrator|advisor|compliance_officer on ESignatureRequest.expire
+    %%rbac role:administrator|advisor|compliance_officer on ESignatureRequest.cancel
 
 %%meta name: Document Lifecycle
 %%meta kind: workflow
@@ -4468,10 +4468,10 @@ stateDiagram-v2
     matured --> [*]
     delisted --> [*]
 
-    %%rbac role:administrator|dealer on Security.suspend
-    %%rbac role:administrator|dealer on Security.resume_trading
-    %%rbac role:administrator|dealer on Security.mature
-    %%rbac role:administrator|dealer on Security.delist
+    %%rbac role:administrator|dealer|advisor on Security.suspend
+    %%rbac role:administrator|dealer|advisor on Security.resume_trading
+    %%rbac role:administrator|dealer|advisor on Security.mature
+    %%rbac role:administrator|dealer|advisor on Security.delist
 
 %%meta name: Security Type Lifecycle
 %%meta kind: workflow
@@ -4484,8 +4484,8 @@ stateDiagram-v2
     inactive --> active   : reactivate
     inactive --> [*]
 
-    %%rbac role:administrator on SecurityType.deactivate
-    %%rbac role:administrator on SecurityType.reactivate
+    %%rbac role:administrator|advisor|dealer on SecurityType.deactivate
+    %%rbac role:administrator|advisor|dealer on SecurityType.reactivate
 
 %%meta name: AMC Lifecycle
 %%meta kind: workflow
@@ -4498,8 +4498,8 @@ stateDiagram-v2
     inactive --> active   : reactivate
     inactive --> [*]
 
-    %%rbac role:administrator on AMC.deactivate
-    %%rbac role:administrator on AMC.reactivate
+    %%rbac role:administrator|advisor|dealer on AMC.deactivate
+    %%rbac role:administrator|advisor|dealer on AMC.reactivate
 
 %%meta name: Asset Class Lifecycle
 %%meta kind: workflow
@@ -4512,8 +4512,8 @@ stateDiagram-v2
     inactive --> active   : reactivate
     inactive --> [*]
 
-    %%rbac role:administrator on AssetClass.deactivate
-    %%rbac role:administrator on AssetClass.reactivate
+    %%rbac role:administrator|advisor|dealer on AssetClass.deactivate
+    %%rbac role:administrator|advisor|dealer on AssetClass.reactivate
 
 %%meta name: Investment Account Lifecycle
 %%meta kind: workflow
@@ -4533,11 +4533,11 @@ stateDiagram-v2
     suspended --> closed    : close
     closed --> [*]
 
-    %%rbac role:administrator|advisor on InvestmentAccount.suspend
-    %%rbac role:administrator|advisor on InvestmentAccount.reinstate
-    %%rbac role:administrator|advisor on InvestmentAccount.mark_dormant
-    %%rbac role:administrator|advisor on InvestmentAccount.reactivate
-    %%rbac role:administrator|advisor on InvestmentAccount.close
+    %%rbac role:administrator|advisor|dealer|finance|finance_user on InvestmentAccount.suspend
+    %%rbac role:administrator|advisor|dealer|finance|finance_user on InvestmentAccount.reinstate
+    %%rbac role:administrator|advisor|dealer|finance|finance_user on InvestmentAccount.mark_dormant
+    %%rbac role:administrator|advisor|dealer|finance|finance_user on InvestmentAccount.reactivate
+    %%rbac role:administrator|advisor|dealer|finance|finance_user on InvestmentAccount.close
 
 %%meta name: Folio Lifecycle
 %%meta kind: workflow
@@ -4557,11 +4557,11 @@ stateDiagram-v2
     suspended --> closed    : close
     closed --> [*]
 
-    %%rbac role:administrator|advisor on Folio.suspend
-    %%rbac role:administrator|advisor on Folio.reinstate
-    %%rbac role:administrator|advisor on Folio.mark_dormant
-    %%rbac role:administrator|advisor on Folio.reactivate
-    %%rbac role:administrator|advisor on Folio.close
+    %%rbac role:administrator|advisor|dealer on Folio.suspend
+    %%rbac role:administrator|advisor|dealer on Folio.reinstate
+    %%rbac role:administrator|advisor|dealer on Folio.mark_dormant
+    %%rbac role:administrator|advisor|dealer on Folio.reactivate
+    %%rbac role:administrator|advisor|dealer on Folio.close
 
 %%meta name: Portfolio Lifecycle
 %%meta kind: workflow
@@ -4581,11 +4581,11 @@ stateDiagram-v2
     suspended --> closed    : close
     closed --> [*]
 
-    %%rbac role:administrator|advisor on Portfolio.suspend
-    %%rbac role:administrator|advisor on Portfolio.reinstate
-    %%rbac role:administrator|advisor on Portfolio.deactivate
-    %%rbac role:administrator|advisor on Portfolio.reactivate
-    %%rbac role:administrator|advisor on Portfolio.close
+    %%rbac role:administrator|advisor|client|dealer|finance|finance_user on Portfolio.suspend
+    %%rbac role:administrator|advisor|client|dealer|finance|finance_user on Portfolio.reinstate
+    %%rbac role:administrator|advisor|client|dealer|finance|finance_user on Portfolio.deactivate
+    %%rbac role:administrator|advisor|client|dealer|finance|finance_user on Portfolio.reactivate
+    %%rbac role:administrator|advisor|client|dealer|finance|finance_user on Portfolio.close
 
 %%meta name: Asset Allocation Model Lifecycle
 %%meta kind: workflow
@@ -4602,9 +4602,9 @@ stateDiagram-v2
     superseded --> archived   : archive
     archived --> [*]
 
-    %%rbac role:administrator|advisor on AssetAllocationModel.publish
-    %%rbac role:administrator|advisor on AssetAllocationModel.supersede
-    %%rbac role:administrator|advisor on AssetAllocationModel.archive
+    %%rbac role:administrator|advisor|dealer on AssetAllocationModel.publish
+    %%rbac role:administrator|advisor|dealer on AssetAllocationModel.supersede
+    %%rbac role:administrator|advisor|dealer on AssetAllocationModel.archive
 
 %%meta name: Investment Transaction Lifecycle
 %%meta kind: workflow
@@ -4624,10 +4624,10 @@ stateDiagram-v2
     failed --> [*]
     cancelled --> [*]
 
-    %%rbac role:administrator|dealer on InvestmentTransaction.settle
-    %%rbac role:administrator|dealer on InvestmentTransaction.fail
-    %%rbac role:administrator|dealer on InvestmentTransaction.cancel
-    %%rbac role:administrator|dealer on InvestmentTransaction.reverse
+    %%rbac role:administrator|dealer|advisor|finance|finance_user on InvestmentTransaction.settle
+    %%rbac role:administrator|dealer|advisor|finance|finance_user on InvestmentTransaction.fail
+    %%rbac role:administrator|dealer|advisor|finance|finance_user on InvestmentTransaction.cancel
+    %%rbac role:administrator|dealer|advisor|finance|finance_user on InvestmentTransaction.reverse
 
 %%meta name: SIP Instruction Lifecycle
 %%meta kind: workflow
@@ -4646,10 +4646,10 @@ stateDiagram-v2
     completed --> [*]
     cancelled --> [*]
 
-    %%rbac role:administrator|advisor on SIPInstruction.pause
-    %%rbac role:administrator|advisor on SIPInstruction.resume
-    %%rbac role:administrator|advisor on SIPInstruction.complete
-    %%rbac role:administrator|advisor on SIPInstruction.cancel
+    %%rbac role:administrator|advisor|dealer on SIPInstruction.pause
+    %%rbac role:administrator|advisor|dealer on SIPInstruction.resume
+    %%rbac role:administrator|advisor|dealer on SIPInstruction.complete
+    %%rbac role:administrator|advisor|dealer on SIPInstruction.cancel
 
 %%meta name: Fee Schedule Lifecycle
 %%meta kind: workflow
@@ -4662,8 +4662,8 @@ stateDiagram-v2
     inactive --> active   : reactivate
     inactive --> [*]
 
-    %%rbac role:administrator|finance_user on FeeSchedule.deactivate
-    %%rbac role:administrator|finance_user on FeeSchedule.reactivate
+    %%rbac role:administrator|finance_user|finance on FeeSchedule.deactivate
+    %%rbac role:administrator|finance_user|finance on FeeSchedule.reactivate
 
 %%meta name: Commission Lifecycle
 %%meta kind: workflow
@@ -4683,10 +4683,10 @@ stateDiagram-v2
     matched --> [*]
     resolved --> [*]
 
-    %%rbac role:administrator|finance_user on Commission.record_receipt
-    %%rbac role:administrator|finance_user on Commission.match
-    %%rbac role:administrator|finance_user on Commission.raise_exception
-    %%rbac role:administrator|finance_user on Commission.resolve
+    %%rbac role:administrator|finance_user|finance on Commission.record_receipt
+    %%rbac role:administrator|finance_user|finance on Commission.match
+    %%rbac role:administrator|finance_user|finance on Commission.raise_exception
+    %%rbac role:administrator|finance_user|finance on Commission.resolve
 
 %%meta name: STP Instruction Lifecycle
 %%meta kind: workflow
@@ -4763,8 +4763,8 @@ stateDiagram-v2
     inactive --> active   : reactivate
     inactive --> [*]
 
-    %%rbac role:administrator on Benchmark.deactivate
-    %%rbac role:administrator on Benchmark.reactivate
+    %%rbac role:administrator|advisor on Benchmark.deactivate
+    %%rbac role:administrator|advisor on Benchmark.reactivate
 
 %%meta name: Revenue Hierarchy Lifecycle
 %%meta kind: workflow
@@ -4777,8 +4777,8 @@ stateDiagram-v2
     inactive --> active   : reactivate
     inactive --> [*]
 
-    %%rbac role:administrator|finance_user on RevenueHierarchy.deactivate
-    %%rbac role:administrator|finance_user on RevenueHierarchy.reactivate
+    %%rbac role:administrator|finance_user|advisor|finance on RevenueHierarchy.deactivate
+    %%rbac role:administrator|finance_user|advisor|finance on RevenueHierarchy.reactivate
 
 %%meta name: Sub Broker Lifecycle
 %%meta kind: workflow
@@ -4791,8 +4791,8 @@ stateDiagram-v2
     inactive --> active   : reactivate
     inactive --> [*]
 
-    %%rbac role:administrator on SubBroker.deactivate
-    %%rbac role:administrator on SubBroker.reactivate
+    %%rbac role:administrator|advisor on SubBroker.deactivate
+    %%rbac role:administrator|advisor on SubBroker.reactivate
 
 %%meta name: Advanced Compliance Record Lifecycle
 %%meta kind: workflow
@@ -4837,11 +4837,11 @@ stateDiagram-v2
     failed   --> inactive : retire
     inactive --> [*]
 
-    %%rbac role:administrator on ExternalIntegration.pause
-    %%rbac role:administrator on ExternalIntegration.resume
-    %%rbac role:administrator on ExternalIntegration.mark_failed
-    %%rbac role:administrator on ExternalIntegration.restore
-    %%rbac role:administrator on ExternalIntegration.retire
+    %%rbac role:administrator|advisor on ExternalIntegration.pause
+    %%rbac role:administrator|advisor on ExternalIntegration.resume
+    %%rbac role:administrator|advisor on ExternalIntegration.mark_failed
+    %%rbac role:administrator|advisor on ExternalIntegration.restore
+    %%rbac role:administrator|advisor on ExternalIntegration.retire
 
 %%meta name: Data Consent Lifecycle
 %%meta kind: workflow
@@ -4861,10 +4861,10 @@ stateDiagram-v2
     withdrawn --> [*]
     expired --> [*]
 
-    %%rbac role:administrator|advisor|client on DataConsent.grant
-    %%rbac role:administrator|advisor|client on DataConsent.decline
-    %%rbac role:administrator|advisor|client on DataConsent.withdraw
-    %%rbac role:administrator|advisor|client on DataConsent.expire
+    %%rbac role:administrator|advisor|client|compliance_officer on DataConsent.grant
+    %%rbac role:administrator|advisor|client|compliance_officer on DataConsent.decline
+    %%rbac role:administrator|advisor|client|compliance_officer on DataConsent.withdraw
+    %%rbac role:administrator|advisor|client|compliance_officer on DataConsent.expire
 
 %%meta name: Beneficial Owner Lifecycle
 %%meta kind: workflow
@@ -4937,13 +4937,13 @@ stateDiagram-v2
     terminated --> [*]
     expired --> [*]
 
-    %%rbac role:administrator|advisor on ClientAgreement.issue
-    %%rbac role:administrator|advisor on ClientAgreement.withdraw_draft
-    %%rbac role:administrator|advisor on ClientAgreement.record_signature
-    %%rbac role:administrator|advisor on ClientAgreement.activate
-    %%rbac role:administrator|advisor on ClientAgreement.supersede
-    %%rbac role:administrator|advisor on ClientAgreement.terminate
-    %%rbac role:administrator|advisor on ClientAgreement.expire
+    %%rbac role:administrator|advisor|compliance_officer|client on ClientAgreement.issue
+    %%rbac role:administrator|advisor|compliance_officer|client on ClientAgreement.withdraw_draft
+    %%rbac role:administrator|advisor|compliance_officer|client on ClientAgreement.record_signature
+    %%rbac role:administrator|advisor|compliance_officer|client on ClientAgreement.activate
+    %%rbac role:administrator|advisor|compliance_officer|client on ClientAgreement.supersede
+    %%rbac role:administrator|advisor|compliance_officer|client on ClientAgreement.terminate
+    %%rbac role:administrator|advisor|compliance_officer|client on ClientAgreement.expire
 
 %%meta name: Conflict Disclosure Lifecycle
 %%meta kind: workflow
@@ -4969,10 +4969,10 @@ stateDiagram-v2
 
     %%rbac role:administrator|advisor|compliance_officer on ConflictDisclosure.review
     %%rbac role:administrator|advisor|compliance_officer on ConflictDisclosure.mitigate
-    %%rbac role:administrator|compliance_officer on ConflictDisclosure.prohibit
+    %%rbac role:administrator|compliance_officer|advisor on ConflictDisclosure.prohibit
     %%rbac role:administrator|advisor|compliance_officer on ConflictDisclosure.disclose
     %%rbac role:administrator|advisor|compliance_officer on ConflictDisclosure.accept
-    %%rbac role:administrator|compliance_officer on ConflictDisclosure.close
+    %%rbac role:administrator|compliance_officer|advisor on ConflictDisclosure.close
 
 %%meta name: Fee Invoice Lifecycle
 %%meta kind: workflow
@@ -5009,15 +5009,15 @@ stateDiagram-v2
     waived --> [*]
     cancelled --> [*]
 
-    %%rbac role:administrator|finance_user on FeeInvoice.issue
-    %%rbac role:administrator|finance_user on FeeInvoice.fall_due
-    %%rbac role:administrator|finance_user on FeeInvoice.record_part_payment
-    %%rbac role:administrator|finance_user on FeeInvoice.record_payment
-    %%rbac role:administrator|finance_user on FeeInvoice.mark_overdue
-    %%rbac role:administrator|finance_user on FeeInvoice.dispute
-    %%rbac role:administrator|finance_user on FeeInvoice.settle_dispute
-    %%rbac role:administrator|finance on FeeInvoice.waive
-    %%rbac role:administrator|finance_user on FeeInvoice.cancel
+    %%rbac role:administrator|finance_user|finance|compliance_officer|client on FeeInvoice.issue
+    %%rbac role:administrator|finance_user|finance|compliance_officer|client on FeeInvoice.fall_due
+    %%rbac role:administrator|finance_user|finance|compliance_officer|client on FeeInvoice.record_part_payment
+    %%rbac role:administrator|finance_user|finance|compliance_officer|client on FeeInvoice.record_payment
+    %%rbac role:administrator|finance_user|finance|compliance_officer|client on FeeInvoice.mark_overdue
+    %%rbac role:administrator|finance_user|finance|compliance_officer|client on FeeInvoice.dispute
+    %%rbac role:administrator|finance_user|finance|compliance_officer|client on FeeInvoice.settle_dispute
+    %%rbac role:administrator|finance|compliance_officer|client|finance_user on FeeInvoice.waive
+    %%rbac role:administrator|finance_user|finance|compliance_officer|client on FeeInvoice.cancel
 
 %%meta name: Retention Policy Lifecycle
 %%meta kind: workflow

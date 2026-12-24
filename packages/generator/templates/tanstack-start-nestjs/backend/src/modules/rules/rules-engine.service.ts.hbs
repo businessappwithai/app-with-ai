@@ -81,6 +81,36 @@ function asZenInput(data: Record<string, unknown>): Record<string, unknown> {
   return JSON.parse(JSON.stringify(data ?? {})) as Record<string, unknown>;
 }
 
+// <compare-dates>
+/**
+ * An expression in which `due_on < loaned_on` compares two dates.
+ *
+ * A date reaches zen as text, and zen has no order for text: the comparison is no
+ * match, whatever the dates are, so a rule that refuses one date before another
+ * refused nothing. Each comparison of two columns, or of a column and a quoted date,
+ * asks zen's own `d()` when both sides are text, and is left alone when they are
+ * numbers. An empty side is no match, as it is for a number.
+ */
+export function compareDates(expression: string): string {
+  const quoted: Array<[number, number]> = [];
+  for (const m of expression.matchAll(/"[^"]*"|'[^']*'/g)) {
+    quoted.push([m.index ?? 0, (m.index ?? 0) + m[0].length]);
+  }
+  return expression.replace(
+    /(?<![\w.$])([A-Za-z_][\w.]*)\s*(<=|>=|<|>)\s*([A-Za-z_][\w.]*|"\d{4}-\d\d-\d\d[^"]*"|'\d{4}-\d\d-\d\d[^']*')(?![\w.])/g,
+    (whole: string, left: string, operator: string, right: string, at: number) => {
+      const before = expression.slice(0, at).trimEnd().slice(-1);
+      const after = expression.slice(at + whole.length).trimStart().slice(0, 1);
+      // Part of a sum (`a + b < c`) or a call: not two dates.
+      if (/[-+*\/%^]/.test(before) || /[-+*\/%^([]/.test(after)) return whole;
+      if (quoted.some(([from, to]) => at > from && at < to)) return whole;
+      const isText = (side: string) => `type(${side}) == "string" and ${side} != ""`;
+      return `(${isText(left)} and ${isText(right)} ? d(${left}) ${operator} d(${right}) : ${left} ${operator} ${right})`;
+    },
+  );
+}
+// </compare-dates>
+
 @Injectable()
 export class RulesEngine implements OnModuleDestroy {
   private readonly log = getLogger('rules');
@@ -130,7 +160,7 @@ export class RulesEngine implements OnModuleDestroy {
     }
 
     try {
-      const decision = this.engine.createDecision(Buffer.from(this.asJdmGraph(jdmContent)));
+      const decision = this.engine.createDecision(Buffer.from(this.prepare(jdmContent)));
       // `_operation` carries the CRUD verb. It is deliberately not called
       // `action`: that name belongs to the record. A model with an `action`
       // column could never fire its own rules against it, because the engine
@@ -201,7 +231,7 @@ export class RulesEngine implements OnModuleDestroy {
 
     let violations: JdmViolation[] = [];
     try {
-      const decision = this.engine.createDecision(content);
+      const decision = this.engine.createDecision(Buffer.from(this.prepare(content.toString('utf8'))));
       // `_operation` carries the CRUD verb. It is deliberately not called
       // `action`: that name belongs to the record. A model with an `action`
       // column could never fire its own rules against it, because the engine
@@ -274,7 +304,32 @@ export class RulesEngine implements OnModuleDestroy {
 
   /** A stored rule as the graph the engine runs — what every reader goes through. */
   prepare(jdmContent: string): string {
-    return this.asJdmGraph(jdmContent);
+    const text = this.asJdmGraph(jdmContent);
+    try {
+      const graph = JSON.parse(text) as { nodes?: Array<Record<string, any>> };
+      if (!Array.isArray(graph?.nodes)) return text;
+      for (const { type, content } of graph.nodes) {
+        if (!content || typeof content !== 'object') continue;
+        if (type === 'decisionTableNode') {
+          for (const row of content.rules ?? []) {
+            for (const { id } of content.inputs ?? []) {
+              if (typeof row[id] === 'string') row[id] = compareDates(row[id]);
+            }
+          }
+        } else if (type === 'expressionNode') {
+          for (const item of content.expressions ?? []) {
+            if (typeof item?.value === 'string') item.value = compareDates(item.value);
+          }
+        } else if (type === 'switchNode') {
+          for (const item of content.statements ?? []) {
+            if (typeof item?.condition === 'string') item.condition = compareDates(item.condition);
+          }
+        }
+      }
+      return JSON.stringify(graph);
+    } catch {
+      return text;
+    }
   }
 
   /** Source the function sandbox must never be handed. */

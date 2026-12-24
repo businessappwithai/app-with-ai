@@ -50,11 +50,11 @@ Opened in the **Account** window, on the **Account** tab.
 ## How to move an Account on: its buttons
 An Account starts at Active and is final at Churned. Open the record and press one of its buttons; you see the ones you may press.
 
-- **On hold** (place on hold): moves it from Active to On hold. Pressed by Account Executive, Sales Manager, Sales Ops.
-- **Active** (release hold): moves it from On hold to Active. Pressed by Account Executive, Sales Manager, Sales Ops.
-- **Churned** (mark churned): moves it from Active to Churned. Pressed by Account Executive, Sales Manager, Sales Ops.
-- **Churned** (mark churned): moves it from On hold to Churned. Pressed by Account Executive, Sales Manager, Sales Ops.
-- **Active** (win back): moves it from Churned to Active. Pressed by Account Executive, Sales Manager, Sales Ops.
+- **On hold** (place on hold): moves it from Active to On hold. Pressed by Account Executive, Marketing Manager, Sales Manager, Sales Ops, Sales Rep, Support Agent, Support Manager.
+- **Active** (release hold): moves it from On hold to Active. Pressed by Account Executive, Marketing Manager, Sales Manager, Sales Ops, Sales Rep, Support Agent, Support Manager.
+- **Churned** (mark churned): moves it from Active to Churned. Pressed by Account Executive, Marketing Manager, Sales Manager, Sales Ops, Sales Rep, Support Agent, Support Manager.
+- **Churned** (mark churned): moves it from On hold to Churned. Pressed by Account Executive, Marketing Manager, Sales Manager, Sales Ops, Sales Rep, Support Agent, Support Manager.
+- **Active** (win back): moves it from Churned to Active. Pressed by Account Executive, Marketing Manager, Sales Manager, Sales Ops, Sales Rep, Support Agent, Support Manager.
 - **Draft** (reopen): moves it from Churned to Draft. Pressed by the administrator.
 
 ## Who may read it

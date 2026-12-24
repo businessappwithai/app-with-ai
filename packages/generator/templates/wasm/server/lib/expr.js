@@ -290,7 +290,17 @@ export function truthy(value) {
   return true;
 }
 
+/** Text that is a date: an empty value is never before or after one, as in the other stack. */
+const isDateText = (value) => typeof value === "string" && /^\d{4}-\d\d-\d\d(?:$|[T ])/.test(value);
+const isEmptyValue = (value) => value == null || value === "";
+
 function compare(operator, left, right) {
+  if (
+    /^[<>]/.test(operator) &&
+    ((isDateText(left) && isEmptyValue(right)) || (isDateText(right) && isEmptyValue(left)))
+  ) {
+    return false;
+  }
   switch (operator) {
     case "==":
     case "===":

@@ -2175,9 +2175,9 @@ stateDiagram-v2
     closed --> [*]
 
     %%rbac role:manager|site_operator on CashShift.count
-    %%rbac role:manager on CashShift.close
+    %%rbac role:manager|site_operator on CashShift.close
     %%rbac role:manager|site_operator on CashShift.query_variance
-    %%rbac role:manager on CashShift.accept_variance
+    %%rbac role:manager|site_operator on CashShift.accept_variance
     %%rbac role:manager|site_operator on CashShift.recount
 
 %%meta name: Equipment Lifecycle
@@ -2201,7 +2201,7 @@ stateDiagram-v2
     %%rbac role:manager|site_operator on Equipment.repair
     %%rbac role:manager|site_operator on Equipment.take_out_of_service
     %%rbac role:manager|site_operator on Equipment.return_to_service
-    %%rbac role:manager on Equipment.retire
+    %%rbac role:manager|site_operator on Equipment.retire
 
 %%meta name: Incident Lifecycle
 %%meta kind: workflow
@@ -2225,7 +2225,7 @@ stateDiagram-v2
     %%rbac role:manager|site_operator on Incident.require_action
     %%rbac role:manager|site_operator on Incident.resolve
     %%rbac role:manager|site_operator on Incident.look_again
-    %%rbac role:manager on Incident.close
+    %%rbac role:manager|site_operator on Incident.close
 
 %%meta name: Stock Alert Lifecycle
 %%meta kind: workflow

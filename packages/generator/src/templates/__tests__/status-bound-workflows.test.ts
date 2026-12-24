@@ -68,6 +68,10 @@ describe("a status-bound saga in a generated backend", () => {
     expect(find(/migrations\/\d+_widen_workflow_operation\.ts$/)).toContain(
       "ALTER COLUMN operation TYPE varchar(100)"
     );
+    // The run history records the same operation, and its insert is part of the button press.
+    expect(find(/migrations\/\d+_widen_workflow_run_operation\.ts$/)).toContain(
+      "ALTER TABLE sys_workflow_runs ALTER COLUMN operation TYPE varchar(100)"
+    );
   });
 
   it("refuses a binding to a state the flow does not draw", () => {

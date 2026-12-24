@@ -14910,7 +14910,7 @@ var appwithai_language_default = {
       EML700: "warning - the base is empty or has nothing in common with this model.",
       EML701: "warning - something the base has is missing.",
       EML702: "warning - something the base has says something else now.",
-      EML703: "warning - an addition restricts something that already worked.",
+      EML703: "warning - an addition restricts something that already worked, a move of a new flow that leaves out a role which could change the record before included.",
       EML704: "info - a change that repairs a fault the checker reported on the base."
     },
     autoFixable: {
@@ -26475,6 +26475,11 @@ export async function executeCustomValidateHooks(
       {
         slug: "i18n_keys",
         template: "src/migrations/030_i18n_keys.ts.hbs",
+        required: true
+      },
+      {
+        slug: "widen_workflow_run_operation",
+        template: "src/migrations/031_widen_workflow_run_operation.ts.hbs",
         required: true
       }
     ];

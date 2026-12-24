@@ -109,7 +109,8 @@ functional role you call `admin` or `administrator` appears on the reporting sid
 as `<Name> (model role)`, because the platform reads those two names as its own
 system administrator whatever the role was given; and a report the platform's SQL
 analyser cannot parse is refused even to the administrator, so keep authored
-`%%report` SQL to plain `SELECT … FROM … JOIN`.
+`%%report` SQL to one `SELECT`. Joins, `WITH`, subqueries, `CASE`, grouping, window
+functions and `UNION` are all read; a second statement or a write is not.
 
 ### 7.2 Reporting coverage — mandatory, and it is the whole domain
 

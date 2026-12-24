@@ -2709,10 +2709,10 @@ stateDiagram-v2
     onboarding --> closed     : close
     closed --> [*]
 
-    %%rbac role:security_admin on Tenant.go_live
-    %%rbac role:security_admin on Tenant.suspend
-    %%rbac role:security_admin on Tenant.reinstate
-    %%rbac role:security_admin on Tenant.close
+    %%rbac role:security_admin|service_agent|service_manager|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|ai_governor on Tenant.go_live
+    %%rbac role:security_admin|service_agent|service_manager|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|ai_governor on Tenant.suspend
+    %%rbac role:security_admin|service_agent|service_manager|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|ai_governor on Tenant.reinstate
+    %%rbac role:security_admin|service_agent|service_manager|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|ai_governor on Tenant.close
 
 %%meta name: Business Unit Lifecycle
 %%meta kind: workflow
@@ -2730,11 +2730,11 @@ stateDiagram-v2
     draft    --> retired  : discard
     retired --> [*]
 
-    %%rbac role:service_manager on BusinessUnit.activate
-    %%rbac role:service_manager on BusinessUnit.deactivate
-    %%rbac role:service_manager on BusinessUnit.reactivate
-    %%rbac role:service_manager on BusinessUnit.retire
-    %%rbac role:service_manager on BusinessUnit.discard
+    %%rbac role:service_manager|service_agent|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on BusinessUnit.activate
+    %%rbac role:service_manager|service_agent|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on BusinessUnit.deactivate
+    %%rbac role:service_manager|service_agent|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on BusinessUnit.reactivate
+    %%rbac role:service_manager|service_agent|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on BusinessUnit.retire
+    %%rbac role:service_manager|service_agent|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on BusinessUnit.discard
 
 %%meta name: User Lifecycle
 %%meta kind: workflow
@@ -2757,13 +2757,13 @@ stateDiagram-v2
     invited    --> terminated : withdraw_invitation
     terminated --> [*]
 
-    %%rbac role:security_admin|workforce_manager on User.activate
-    %%rbac role:security_admin|workforce_manager on User.lock
-    %%rbac role:security_admin|workforce_manager on User.unlock
-    %%rbac role:security_admin|workforce_manager on User.suspend
-    %%rbac role:security_admin|workforce_manager on User.reinstate
-    %%rbac role:security_admin|workforce_manager on User.terminate
-    %%rbac role:security_admin|workforce_manager on User.withdraw_invitation
+    %%rbac role:security_admin|workforce_manager|service_agent|service_manager|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|quality_manager|integration_admin|ai_governor on User.activate
+    %%rbac role:security_admin|workforce_manager|service_agent|service_manager|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|quality_manager|integration_admin|ai_governor on User.lock
+    %%rbac role:security_admin|workforce_manager|service_agent|service_manager|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|quality_manager|integration_admin|ai_governor on User.unlock
+    %%rbac role:security_admin|workforce_manager|service_agent|service_manager|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|quality_manager|integration_admin|ai_governor on User.suspend
+    %%rbac role:security_admin|workforce_manager|service_agent|service_manager|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|quality_manager|integration_admin|ai_governor on User.reinstate
+    %%rbac role:security_admin|workforce_manager|service_agent|service_manager|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|quality_manager|integration_admin|ai_governor on User.terminate
+    %%rbac role:security_admin|workforce_manager|service_agent|service_manager|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|quality_manager|integration_admin|ai_governor on User.withdraw_invitation
 
 %%meta name: Account Lifecycle
 %%meta kind: workflow
@@ -2782,10 +2782,10 @@ stateDiagram-v2
     prospect --> closed   : close
     closed --> [*]
 
-    %%rbac role:service_manager|service_agent on Account.start_service
-    %%rbac role:service_manager|service_agent on Account.place_on_hold
-    %%rbac role:service_manager|service_agent on Account.release_hold
-    %%rbac role:service_manager|service_agent on Account.close
+    %%rbac role:service_manager|service_agent|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on Account.start_service
+    %%rbac role:service_manager|service_agent|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on Account.place_on_hold
+    %%rbac role:service_manager|service_agent|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on Account.release_hold
+    %%rbac role:service_manager|service_agent|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on Account.close
 
 %%meta name: Product Lifecycle
 %%meta kind: workflow
@@ -2803,11 +2803,11 @@ stateDiagram-v2
     draft    --> retired  : discard
     retired --> [*]
 
-    %%rbac role:inventory_manager on Product.release
-    %%rbac role:inventory_manager on Product.deactivate
-    %%rbac role:inventory_manager on Product.reactivate
-    %%rbac role:inventory_manager on Product.retire
-    %%rbac role:inventory_manager on Product.discard
+    %%rbac role:inventory_manager|service_agent|service_manager|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on Product.release
+    %%rbac role:inventory_manager|service_agent|service_manager|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on Product.deactivate
+    %%rbac role:inventory_manager|service_agent|service_manager|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on Product.reactivate
+    %%rbac role:inventory_manager|service_agent|service_manager|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on Product.retire
+    %%rbac role:inventory_manager|service_agent|service_manager|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on Product.discard
 
 %%meta name: Asset Lifecycle
 %%meta kind: workflow
@@ -2831,12 +2831,12 @@ stateDiagram-v2
     retired --> [*]
     returned --> [*]
 
-    %%rbac role:inventory_manager|dispatcher|field_technician on Asset.install
-    %%rbac role:inventory_manager|dispatcher|field_technician on Asset.put_into_service
-    %%rbac role:inventory_manager|dispatcher|field_technician on Asset.suspend
-    %%rbac role:inventory_manager|dispatcher|field_technician on Asset.resume
-    %%rbac role:inventory_manager|dispatcher|field_technician on Asset.retire
-    %%rbac role:inventory_manager|dispatcher|field_technician on Asset.return_item
+    %%rbac role:inventory_manager|dispatcher|field_technician|service_agent|service_manager|knowledge_manager|incident_manager|change_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on Asset.install
+    %%rbac role:inventory_manager|dispatcher|field_technician|service_agent|service_manager|knowledge_manager|incident_manager|change_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on Asset.put_into_service
+    %%rbac role:inventory_manager|dispatcher|field_technician|service_agent|service_manager|knowledge_manager|incident_manager|change_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on Asset.suspend
+    %%rbac role:inventory_manager|dispatcher|field_technician|service_agent|service_manager|knowledge_manager|incident_manager|change_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on Asset.resume
+    %%rbac role:inventory_manager|dispatcher|field_technician|service_agent|service_manager|knowledge_manager|incident_manager|change_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on Asset.retire
+    %%rbac role:inventory_manager|dispatcher|field_technician|service_agent|service_manager|knowledge_manager|incident_manager|change_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on Asset.return_item
 
 %%meta name: Warranty Lifecycle
 %%meta kind: workflow
@@ -2858,11 +2858,11 @@ stateDiagram-v2
     expired --> [*]
     void --> [*]
 
-    %%rbac role:service_manager|inventory_manager on Warranty.start_cover
-    %%rbac role:service_manager|inventory_manager on Warranty.suspend
-    %%rbac role:service_manager|inventory_manager on Warranty.resume
-    %%rbac role:service_manager|inventory_manager on Warranty.expire
-    %%rbac role:service_manager|inventory_manager on Warranty.void_cover
+    %%rbac role:service_manager|inventory_manager|service_agent|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on Warranty.start_cover
+    %%rbac role:service_manager|inventory_manager|service_agent|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on Warranty.suspend
+    %%rbac role:service_manager|inventory_manager|service_agent|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on Warranty.resume
+    %%rbac role:service_manager|inventory_manager|service_agent|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on Warranty.expire
+    %%rbac role:service_manager|inventory_manager|service_agent|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on Warranty.void_cover
 
 %%meta name: Service Contract Lifecycle
 %%meta kind: workflow
@@ -2886,13 +2886,13 @@ stateDiagram-v2
     expired --> [*]
     terminated --> [*]
 
-    %%rbac role:service_manager on ServiceContract.submit
-    %%rbac role:service_manager on ServiceContract.approve
-    %%rbac role:service_manager on ServiceContract.return_for_changes
-    %%rbac role:service_manager on ServiceContract.mark_expiring
-    %%rbac role:service_manager on ServiceContract.renew
-    %%rbac role:service_manager on ServiceContract.expire
-    %%rbac role:service_manager on ServiceContract.terminate
+    %%rbac role:service_manager|service_agent|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on ServiceContract.submit
+    %%rbac role:service_manager|service_agent|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on ServiceContract.approve
+    %%rbac role:service_manager|service_agent|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on ServiceContract.return_for_changes
+    %%rbac role:service_manager|service_agent|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on ServiceContract.mark_expiring
+    %%rbac role:service_manager|service_agent|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on ServiceContract.renew
+    %%rbac role:service_manager|service_agent|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on ServiceContract.expire
+    %%rbac role:service_manager|service_agent|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on ServiceContract.terminate
 
 %%meta name: Entitlement Lifecycle
 %%meta kind: workflow
@@ -2914,12 +2914,12 @@ stateDiagram-v2
     suspended --> expired   : expire
     expired --> [*]
 
-    %%rbac role:service_manager on Entitlement.activate
-    %%rbac role:service_manager on Entitlement.use_up
-    %%rbac role:service_manager on Entitlement.top_up
-    %%rbac role:service_manager on Entitlement.suspend
-    %%rbac role:service_manager on Entitlement.resume
-    %%rbac role:service_manager on Entitlement.expire
+    %%rbac role:service_manager|service_agent|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on Entitlement.activate
+    %%rbac role:service_manager|service_agent|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on Entitlement.use_up
+    %%rbac role:service_manager|service_agent|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on Entitlement.top_up
+    %%rbac role:service_manager|service_agent|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on Entitlement.suspend
+    %%rbac role:service_manager|service_agent|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on Entitlement.resume
+    %%rbac role:service_manager|service_agent|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on Entitlement.expire
 
 %%meta name: Service Channel Lifecycle
 %%meta kind: workflow
@@ -2937,11 +2937,11 @@ stateDiagram-v2
     draft    --> retired  : discard
     retired --> [*]
 
-    %%rbac role:service_manager|integration_admin on ServiceChannel.open_channel
-    %%rbac role:service_manager|integration_admin on ServiceChannel.pause_channel
-    %%rbac role:service_manager|integration_admin on ServiceChannel.reopen_channel
-    %%rbac role:service_manager|integration_admin on ServiceChannel.retire
-    %%rbac role:service_manager|integration_admin on ServiceChannel.discard
+    %%rbac role:service_manager|integration_admin|service_agent|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|security_admin|ai_governor on ServiceChannel.open_channel
+    %%rbac role:service_manager|integration_admin|service_agent|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|security_admin|ai_governor on ServiceChannel.pause_channel
+    %%rbac role:service_manager|integration_admin|service_agent|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|security_admin|ai_governor on ServiceChannel.reopen_channel
+    %%rbac role:service_manager|integration_admin|service_agent|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|security_admin|ai_governor on ServiceChannel.retire
+    %%rbac role:service_manager|integration_admin|service_agent|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|security_admin|ai_governor on ServiceChannel.discard
 
 %%meta name: Queue Lifecycle
 %%meta kind: workflow
@@ -2959,11 +2959,11 @@ stateDiagram-v2
     draft    --> retired  : discard
     retired --> [*]
 
-    %%rbac role:service_manager|workforce_manager on Queue.open_queue
-    %%rbac role:service_manager|workforce_manager on Queue.pause_queue
-    %%rbac role:service_manager|workforce_manager on Queue.resume_queue
-    %%rbac role:service_manager|workforce_manager on Queue.retire
-    %%rbac role:service_manager|workforce_manager on Queue.discard
+    %%rbac role:service_manager|workforce_manager|service_agent|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|quality_manager|integration_admin|security_admin|ai_governor on Queue.open_queue
+    %%rbac role:service_manager|workforce_manager|service_agent|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|quality_manager|integration_admin|security_admin|ai_governor on Queue.pause_queue
+    %%rbac role:service_manager|workforce_manager|service_agent|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|quality_manager|integration_admin|security_admin|ai_governor on Queue.resume_queue
+    %%rbac role:service_manager|workforce_manager|service_agent|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|quality_manager|integration_admin|security_admin|ai_governor on Queue.retire
+    %%rbac role:service_manager|workforce_manager|service_agent|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|quality_manager|integration_admin|security_admin|ai_governor on Queue.discard
 
 %%meta name: Routing Configuration Lifecycle
 %%meta kind: workflow
@@ -2981,11 +2981,11 @@ stateDiagram-v2
     draft    --> retired  : discard
     retired --> [*]
 
-    %%rbac role:service_manager|workforce_manager on RoutingConfiguration.activate
-    %%rbac role:service_manager|workforce_manager on RoutingConfiguration.deactivate
-    %%rbac role:service_manager|workforce_manager on RoutingConfiguration.reactivate
-    %%rbac role:service_manager|workforce_manager on RoutingConfiguration.retire
-    %%rbac role:service_manager|workforce_manager on RoutingConfiguration.discard
+    %%rbac role:service_manager|workforce_manager|service_agent|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|quality_manager|integration_admin|security_admin|ai_governor on RoutingConfiguration.activate
+    %%rbac role:service_manager|workforce_manager|service_agent|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|quality_manager|integration_admin|security_admin|ai_governor on RoutingConfiguration.deactivate
+    %%rbac role:service_manager|workforce_manager|service_agent|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|quality_manager|integration_admin|security_admin|ai_governor on RoutingConfiguration.reactivate
+    %%rbac role:service_manager|workforce_manager|service_agent|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|quality_manager|integration_admin|security_admin|ai_governor on RoutingConfiguration.retire
+    %%rbac role:service_manager|workforce_manager|service_agent|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|quality_manager|integration_admin|security_admin|ai_governor on RoutingConfiguration.discard
 
 %%meta name: Case Milestone Lifecycle
 %%meta kind: workflow
@@ -3007,11 +3007,11 @@ stateDiagram-v2
     breached --> [*]
     cancelled --> [*]
 
-    %%rbac role:service_agent|service_manager on CaseMilestone.pause
-    %%rbac role:service_agent|service_manager on CaseMilestone.resume
-    %%rbac role:service_agent|service_manager on CaseMilestone.meet
-    %%rbac role:service_agent|service_manager on CaseMilestone.breach
-    %%rbac role:service_manager on CaseMilestone.cancel
+    %%rbac role:service_agent|service_manager|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on CaseMilestone.pause
+    %%rbac role:service_agent|service_manager|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on CaseMilestone.resume
+    %%rbac role:service_agent|service_manager|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on CaseMilestone.meet
+    %%rbac role:service_agent|service_manager|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on CaseMilestone.breach
+    %%rbac role:service_manager|service_agent|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on CaseMilestone.cancel
 
 %%meta name: Problem Lifecycle
 %%meta kind: workflow
@@ -3033,12 +3033,12 @@ stateDiagram-v2
     resolved            --> closed              : close
     closed --> [*]
 
-    %%rbac role:incident_manager|change_manager on Problem.investigate
-    %%rbac role:incident_manager|change_manager on Problem.record_known_error
-    %%rbac role:incident_manager|change_manager on Problem.plan_fix
-    %%rbac role:incident_manager|change_manager on Problem.resolve
-    %%rbac role:incident_manager|change_manager on Problem.look_again
-    %%rbac role:incident_manager|change_manager on Problem.close
+    %%rbac role:incident_manager|change_manager|service_agent|service_manager|knowledge_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on Problem.investigate
+    %%rbac role:incident_manager|change_manager|service_agent|service_manager|knowledge_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on Problem.record_known_error
+    %%rbac role:incident_manager|change_manager|service_agent|service_manager|knowledge_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on Problem.plan_fix
+    %%rbac role:incident_manager|change_manager|service_agent|service_manager|knowledge_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on Problem.resolve
+    %%rbac role:incident_manager|change_manager|service_agent|service_manager|knowledge_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on Problem.look_again
+    %%rbac role:incident_manager|change_manager|service_agent|service_manager|knowledge_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on Problem.close
 
 %%meta name: Swarm Lifecycle
 %%meta kind: workflow
@@ -3059,12 +3059,12 @@ stateDiagram-v2
     blocked   --> dissolved : stand_down
     dissolved --> [*]
 
-    %%rbac role:service_agent|service_manager|incident_manager on Swarm.begin
-    %%rbac role:service_agent|service_manager|incident_manager on Swarm.block
-    %%rbac role:service_agent|service_manager|incident_manager on Swarm.unblock
-    %%rbac role:service_agent|service_manager|incident_manager on Swarm.resolve
-    %%rbac role:service_agent|service_manager|incident_manager on Swarm.dissolve
-    %%rbac role:service_agent|service_manager|incident_manager on Swarm.stand_down
+    %%rbac role:service_agent|service_manager|incident_manager|knowledge_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on Swarm.begin
+    %%rbac role:service_agent|service_manager|incident_manager|knowledge_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on Swarm.block
+    %%rbac role:service_agent|service_manager|incident_manager|knowledge_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on Swarm.unblock
+    %%rbac role:service_agent|service_manager|incident_manager|knowledge_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on Swarm.resolve
+    %%rbac role:service_agent|service_manager|incident_manager|knowledge_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on Swarm.dissolve
+    %%rbac role:service_agent|service_manager|incident_manager|knowledge_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on Swarm.stand_down
 
 %%meta name: Conversation Lifecycle
 %%meta kind: workflow
@@ -3085,11 +3085,11 @@ stateDiagram-v2
     ended --> [*]
     abandoned --> [*]
 
-    %%rbac role:service_agent|service_manager on Conversation.answer
-    %%rbac role:service_agent|service_manager on Conversation.transfer
-    %%rbac role:service_agent|service_manager on Conversation.accept_transfer
-    %%rbac role:service_agent|service_manager on Conversation.end
-    %%rbac role:service_agent|service_manager on Conversation.abandon
+    %%rbac role:service_agent|service_manager|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on Conversation.answer
+    %%rbac role:service_agent|service_manager|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on Conversation.transfer
+    %%rbac role:service_agent|service_manager|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on Conversation.accept_transfer
+    %%rbac role:service_agent|service_manager|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on Conversation.end
+    %%rbac role:service_agent|service_manager|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on Conversation.abandon
 
 %%meta name: Bot Session Lifecycle
 %%meta kind: workflow
@@ -3112,12 +3112,12 @@ stateDiagram-v2
     completed --> [*]
     failed --> [*]
 
-    %%rbac role:service_agent|service_manager|ai_governor on BotSession.await_customer
-    %%rbac role:service_agent|service_manager|ai_governor on BotSession.customer_replied
-    %%rbac role:service_agent|service_manager|ai_governor on BotSession.hand_off
-    %%rbac role:service_agent|service_manager|ai_governor on BotSession.complete
-    %%rbac role:service_agent|service_manager|ai_governor on BotSession.fail
-    %%rbac role:service_agent|service_manager|ai_governor on BotSession.time_out
+    %%rbac role:service_agent|service_manager|ai_governor|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin on BotSession.await_customer
+    %%rbac role:service_agent|service_manager|ai_governor|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin on BotSession.customer_replied
+    %%rbac role:service_agent|service_manager|ai_governor|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin on BotSession.hand_off
+    %%rbac role:service_agent|service_manager|ai_governor|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin on BotSession.complete
+    %%rbac role:service_agent|service_manager|ai_governor|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin on BotSession.fail
+    %%rbac role:service_agent|service_manager|ai_governor|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin on BotSession.time_out
 
 %%meta name: Survey Lifecycle
 %%meta kind: workflow
@@ -3135,11 +3135,11 @@ stateDiagram-v2
     draft    --> retired  : discard
     retired --> [*]
 
-    %%rbac role:quality_manager|service_manager on Survey.publish
-    %%rbac role:quality_manager|service_manager on Survey.pause
-    %%rbac role:quality_manager|service_manager on Survey.resume
-    %%rbac role:quality_manager|service_manager on Survey.retire
-    %%rbac role:quality_manager|service_manager on Survey.discard
+    %%rbac role:quality_manager|service_manager|service_agent|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|integration_admin|security_admin|ai_governor on Survey.publish
+    %%rbac role:quality_manager|service_manager|service_agent|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|integration_admin|security_admin|ai_governor on Survey.pause
+    %%rbac role:quality_manager|service_manager|service_agent|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|integration_admin|security_admin|ai_governor on Survey.resume
+    %%rbac role:quality_manager|service_manager|service_agent|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|integration_admin|security_admin|ai_governor on Survey.retire
+    %%rbac role:quality_manager|service_manager|service_agent|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|integration_admin|security_admin|ai_governor on Survey.discard
 
 %%meta name: Service Territory Lifecycle
 %%meta kind: workflow
@@ -3157,11 +3157,11 @@ stateDiagram-v2
     draft    --> retired  : discard
     retired --> [*]
 
-    %%rbac role:dispatcher|workforce_manager on ServiceTerritory.open_territory
-    %%rbac role:dispatcher|workforce_manager on ServiceTerritory.close_territory
-    %%rbac role:dispatcher|workforce_manager on ServiceTerritory.resume
-    %%rbac role:dispatcher|workforce_manager on ServiceTerritory.retire
-    %%rbac role:dispatcher|workforce_manager on ServiceTerritory.discard
+    %%rbac role:dispatcher|workforce_manager|service_agent|service_manager|knowledge_manager|incident_manager|change_manager|field_technician|inventory_manager|quality_manager|integration_admin|security_admin|ai_governor on ServiceTerritory.open_territory
+    %%rbac role:dispatcher|workforce_manager|service_agent|service_manager|knowledge_manager|incident_manager|change_manager|field_technician|inventory_manager|quality_manager|integration_admin|security_admin|ai_governor on ServiceTerritory.close_territory
+    %%rbac role:dispatcher|workforce_manager|service_agent|service_manager|knowledge_manager|incident_manager|change_manager|field_technician|inventory_manager|quality_manager|integration_admin|security_admin|ai_governor on ServiceTerritory.resume
+    %%rbac role:dispatcher|workforce_manager|service_agent|service_manager|knowledge_manager|incident_manager|change_manager|field_technician|inventory_manager|quality_manager|integration_admin|security_admin|ai_governor on ServiceTerritory.retire
+    %%rbac role:dispatcher|workforce_manager|service_agent|service_manager|knowledge_manager|incident_manager|change_manager|field_technician|inventory_manager|quality_manager|integration_admin|security_admin|ai_governor on ServiceTerritory.discard
 
 %%meta name: Service Resource Lifecycle
 %%meta kind: workflow
@@ -3183,12 +3183,12 @@ stateDiagram-v2
     inactive    --> available   : reactivate
     inactive --> [*]
 
-    %%rbac role:dispatcher|workforce_manager on ServiceResource.mark_unavailable
-    %%rbac role:dispatcher|workforce_manager on ServiceResource.mark_available
-    %%rbac role:dispatcher|workforce_manager on ServiceResource.start_leave
-    %%rbac role:dispatcher|workforce_manager on ServiceResource.end_leave
-    %%rbac role:dispatcher|workforce_manager on ServiceResource.deactivate
-    %%rbac role:dispatcher|workforce_manager on ServiceResource.reactivate
+    %%rbac role:dispatcher|workforce_manager|service_agent|service_manager|knowledge_manager|incident_manager|change_manager|field_technician|inventory_manager|quality_manager|integration_admin|security_admin|ai_governor on ServiceResource.mark_unavailable
+    %%rbac role:dispatcher|workforce_manager|service_agent|service_manager|knowledge_manager|incident_manager|change_manager|field_technician|inventory_manager|quality_manager|integration_admin|security_admin|ai_governor on ServiceResource.mark_available
+    %%rbac role:dispatcher|workforce_manager|service_agent|service_manager|knowledge_manager|incident_manager|change_manager|field_technician|inventory_manager|quality_manager|integration_admin|security_admin|ai_governor on ServiceResource.start_leave
+    %%rbac role:dispatcher|workforce_manager|service_agent|service_manager|knowledge_manager|incident_manager|change_manager|field_technician|inventory_manager|quality_manager|integration_admin|security_admin|ai_governor on ServiceResource.end_leave
+    %%rbac role:dispatcher|workforce_manager|service_agent|service_manager|knowledge_manager|incident_manager|change_manager|field_technician|inventory_manager|quality_manager|integration_admin|security_admin|ai_governor on ServiceResource.deactivate
+    %%rbac role:dispatcher|workforce_manager|service_agent|service_manager|knowledge_manager|incident_manager|change_manager|field_technician|inventory_manager|quality_manager|integration_admin|security_admin|ai_governor on ServiceResource.reactivate
 
 %%meta name: Location Lifecycle
 %%meta kind: workflow
@@ -3206,11 +3206,11 @@ stateDiagram-v2
     draft    --> retired  : discard
     retired --> [*]
 
-    %%rbac role:inventory_manager on Location.open_location
-    %%rbac role:inventory_manager on Location.close_location
-    %%rbac role:inventory_manager on Location.resume
-    %%rbac role:inventory_manager on Location.retire
-    %%rbac role:inventory_manager on Location.discard
+    %%rbac role:inventory_manager|service_agent|service_manager|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on Location.open_location
+    %%rbac role:inventory_manager|service_agent|service_manager|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on Location.close_location
+    %%rbac role:inventory_manager|service_agent|service_manager|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on Location.resume
+    %%rbac role:inventory_manager|service_agent|service_manager|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on Location.retire
+    %%rbac role:inventory_manager|service_agent|service_manager|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on Location.discard
 
 %%meta name: Shift Lifecycle
 %%meta kind: workflow
@@ -3236,12 +3236,12 @@ stateDiagram-v2
     completed --> [*]
     cancelled --> [*]
 
-    %%rbac role:workforce_manager|service_manager on Shift.publish
-    %%rbac role:workforce_manager|service_manager on Shift.accept
-    %%rbac role:workforce_manager|service_manager on Shift.change
-    %%rbac role:workforce_manager|service_manager on Shift.publish_again
-    %%rbac role:workforce_manager|service_manager on Shift.complete
-    %%rbac role:workforce_manager|service_manager on Shift.cancel
+    %%rbac role:workforce_manager|service_manager|service_agent|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|quality_manager|integration_admin|security_admin|ai_governor on Shift.publish
+    %%rbac role:workforce_manager|service_manager|service_agent|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|quality_manager|integration_admin|security_admin|ai_governor on Shift.accept
+    %%rbac role:workforce_manager|service_manager|service_agent|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|quality_manager|integration_admin|security_admin|ai_governor on Shift.change
+    %%rbac role:workforce_manager|service_manager|service_agent|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|quality_manager|integration_admin|security_admin|ai_governor on Shift.publish_again
+    %%rbac role:workforce_manager|service_manager|service_agent|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|quality_manager|integration_admin|security_admin|ai_governor on Shift.complete
+    %%rbac role:workforce_manager|service_manager|service_agent|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|quality_manager|integration_admin|security_admin|ai_governor on Shift.cancel
 
 %%meta name: Quality Review Lifecycle
 %%meta kind: workflow
@@ -3261,11 +3261,11 @@ stateDiagram-v2
     calibration --> confirmed   : confirm
     confirmed --> [*]
 
-    %%rbac role:quality_manager on QualityReview.score
-    %%rbac role:quality_manager|service_agent on QualityReview.dispute
-    %%rbac role:quality_manager on QualityReview.confirm
-    %%rbac role:quality_manager on QualityReview.calibrate
-    %%rbac role:quality_manager on QualityReview.score_again
+    %%rbac role:quality_manager|service_agent|service_manager|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|integration_admin|security_admin|ai_governor on QualityReview.score
+    %%rbac role:quality_manager|service_agent|service_manager|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|integration_admin|security_admin|ai_governor on QualityReview.dispute
+    %%rbac role:quality_manager|service_agent|service_manager|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|integration_admin|security_admin|ai_governor on QualityReview.confirm
+    %%rbac role:quality_manager|service_agent|service_manager|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|integration_admin|security_admin|ai_governor on QualityReview.calibrate
+    %%rbac role:quality_manager|service_agent|service_manager|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|integration_admin|security_admin|ai_governor on QualityReview.score_again
 
 %%meta name: Integration Endpoint Lifecycle
 %%meta kind: workflow
@@ -3283,11 +3283,11 @@ stateDiagram-v2
     draft    --> retired  : discard
     retired --> [*]
 
-    %%rbac role:integration_admin on IntegrationEndpoint.enable
-    %%rbac role:integration_admin on IntegrationEndpoint.disable
-    %%rbac role:integration_admin on IntegrationEndpoint.enable_again
-    %%rbac role:integration_admin on IntegrationEndpoint.retire
-    %%rbac role:integration_admin on IntegrationEndpoint.discard
+    %%rbac role:integration_admin|service_agent|service_manager|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|security_admin|ai_governor on IntegrationEndpoint.enable
+    %%rbac role:integration_admin|service_agent|service_manager|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|security_admin|ai_governor on IntegrationEndpoint.disable
+    %%rbac role:integration_admin|service_agent|service_manager|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|security_admin|ai_governor on IntegrationEndpoint.enable_again
+    %%rbac role:integration_admin|service_agent|service_manager|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|security_admin|ai_governor on IntegrationEndpoint.retire
+    %%rbac role:integration_admin|service_agent|service_manager|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|security_admin|ai_governor on IntegrationEndpoint.discard
 
 %%meta name: Integration Event Lifecycle
 %%meta kind: workflow
@@ -3313,12 +3313,12 @@ stateDiagram-v2
     dead_lettered --> [*]
     cancelled --> [*]
 
-    %%rbac role:integration_admin on IntegrationEvent.process
-    %%rbac role:integration_admin on IntegrationEvent.succeed
-    %%rbac role:integration_admin on IntegrationEvent.retry
-    %%rbac role:integration_admin on IntegrationEvent.give_up
-    %%rbac role:integration_admin on IntegrationEvent.cancel
-    %%rbac role:integration_admin on IntegrationEvent.replay
+    %%rbac role:integration_admin|service_agent|service_manager|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|security_admin|ai_governor on IntegrationEvent.process
+    %%rbac role:integration_admin|service_agent|service_manager|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|security_admin|ai_governor on IntegrationEvent.succeed
+    %%rbac role:integration_admin|service_agent|service_manager|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|security_admin|ai_governor on IntegrationEvent.retry
+    %%rbac role:integration_admin|service_agent|service_manager|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|security_admin|ai_governor on IntegrationEvent.give_up
+    %%rbac role:integration_admin|service_agent|service_manager|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|security_admin|ai_governor on IntegrationEvent.cancel
+    %%rbac role:integration_admin|service_agent|service_manager|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|security_admin|ai_governor on IntegrationEvent.replay
 
 %%meta name: Consent Lifecycle
 %%meta kind: workflow
@@ -3338,10 +3338,10 @@ stateDiagram-v2
     withdrawn --> [*]
     expired --> [*]
 
-    %%rbac role:service_agent|security_admin on Consent.grant
-    %%rbac role:service_agent|security_admin on Consent.deny
-    %%rbac role:service_agent|security_admin on Consent.withdraw
-    %%rbac role:service_agent|security_admin on Consent.expire
+    %%rbac role:service_agent|security_admin|service_manager|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|ai_governor on Consent.grant
+    %%rbac role:service_agent|security_admin|service_manager|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|ai_governor on Consent.deny
+    %%rbac role:service_agent|security_admin|service_manager|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|ai_governor on Consent.withdraw
+    %%rbac role:service_agent|security_admin|service_manager|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|ai_governor on Consent.expire
 
 %%meta name: Ai Agent Lifecycle
 %%meta kind: workflow
@@ -3390,11 +3390,11 @@ stateDiagram-v2
     draft    --> retired  : discard
     retired --> [*]
 
-    %%rbac role:workforce_manager|service_manager on BusinessHours.activate
-    %%rbac role:workforce_manager|service_manager on BusinessHours.deactivate
-    %%rbac role:workforce_manager|service_manager on BusinessHours.reactivate
-    %%rbac role:workforce_manager|service_manager on BusinessHours.retire
-    %%rbac role:workforce_manager|service_manager on BusinessHours.discard
+    %%rbac role:workforce_manager|service_manager|service_agent|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|quality_manager|integration_admin|security_admin|ai_governor on BusinessHours.activate
+    %%rbac role:workforce_manager|service_manager|service_agent|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|quality_manager|integration_admin|security_admin|ai_governor on BusinessHours.deactivate
+    %%rbac role:workforce_manager|service_manager|service_agent|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|quality_manager|integration_admin|security_admin|ai_governor on BusinessHours.reactivate
+    %%rbac role:workforce_manager|service_manager|service_agent|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|quality_manager|integration_admin|security_admin|ai_governor on BusinessHours.retire
+    %%rbac role:workforce_manager|service_manager|service_agent|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|quality_manager|integration_admin|security_admin|ai_governor on BusinessHours.discard
 
 %%meta name: Contact Request Lifecycle
 %%meta kind: workflow
@@ -3416,11 +3416,11 @@ stateDiagram-v2
     expired --> [*]
     cancelled --> [*]
 
-    %%rbac role:service_agent|service_manager on ContactRequest.assign
-    %%rbac role:service_agent|service_manager on ContactRequest.complete
-    %%rbac role:service_agent|service_manager on ContactRequest.return_to_queue
-    %%rbac role:service_agent|service_manager on ContactRequest.expire
-    %%rbac role:service_agent|service_manager on ContactRequest.cancel
+    %%rbac role:service_agent|service_manager|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on ContactRequest.assign
+    %%rbac role:service_agent|service_manager|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on ContactRequest.complete
+    %%rbac role:service_agent|service_manager|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on ContactRequest.return_to_queue
+    %%rbac role:service_agent|service_manager|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on ContactRequest.expire
+    %%rbac role:service_agent|service_manager|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on ContactRequest.cancel
 
 %%meta name: Agent Work Lifecycle
 %%meta kind: workflow
@@ -3448,13 +3448,13 @@ stateDiagram-v2
     declined --> [*]
     cancelled --> [*]
 
-    %%rbac role:service_agent|service_manager on AgentWork.offer
-    %%rbac role:service_agent|service_manager on AgentWork.accept
-    %%rbac role:service_agent|service_manager on AgentWork.decline
-    %%rbac role:service_agent|service_manager on AgentWork.start
-    %%rbac role:service_agent|service_manager on AgentWork.complete
-    %%rbac role:service_agent|service_manager on AgentWork.offer_again
-    %%rbac role:service_agent|service_manager on AgentWork.cancel
+    %%rbac role:service_agent|service_manager|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on AgentWork.offer
+    %%rbac role:service_agent|service_manager|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on AgentWork.accept
+    %%rbac role:service_agent|service_manager|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on AgentWork.decline
+    %%rbac role:service_agent|service_manager|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on AgentWork.start
+    %%rbac role:service_agent|service_manager|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on AgentWork.complete
+    %%rbac role:service_agent|service_manager|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on AgentWork.offer_again
+    %%rbac role:service_agent|service_manager|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on AgentWork.cancel
 
 %%meta name: Skill Lifecycle
 %%meta kind: workflow
@@ -3472,11 +3472,11 @@ stateDiagram-v2
     draft    --> retired  : discard
     retired --> [*]
 
-    %%rbac role:workforce_manager on Skill.activate
-    %%rbac role:workforce_manager on Skill.deactivate
-    %%rbac role:workforce_manager on Skill.reactivate
-    %%rbac role:workforce_manager on Skill.retire
-    %%rbac role:workforce_manager on Skill.discard
+    %%rbac role:workforce_manager|service_agent|service_manager|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|quality_manager|integration_admin|security_admin|ai_governor on Skill.activate
+    %%rbac role:workforce_manager|service_agent|service_manager|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|quality_manager|integration_admin|security_admin|ai_governor on Skill.deactivate
+    %%rbac role:workforce_manager|service_agent|service_manager|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|quality_manager|integration_admin|security_admin|ai_governor on Skill.reactivate
+    %%rbac role:workforce_manager|service_agent|service_manager|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|quality_manager|integration_admin|security_admin|ai_governor on Skill.retire
+    %%rbac role:workforce_manager|service_agent|service_manager|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|quality_manager|integration_admin|security_admin|ai_governor on Skill.discard
 
 %%meta name: Voice Call Lifecycle
 %%meta kind: workflow
@@ -3505,14 +3505,14 @@ stateDiagram-v2
     abandoned --> [*]
     failed --> [*]
 
-    %%rbac role:service_agent|service_manager on VoiceCall.ring
-    %%rbac role:service_agent|service_manager on VoiceCall.answer
-    %%rbac role:service_agent|service_manager on VoiceCall.hold
-    %%rbac role:service_agent|service_manager on VoiceCall.resume
-    %%rbac role:service_agent|service_manager on VoiceCall.hang_up
-    %%rbac role:service_agent|service_manager on VoiceCall.abandon
-    %%rbac role:service_agent|service_manager on VoiceCall.fail
-    %%rbac role:service_agent|service_manager on VoiceCall.drop
+    %%rbac role:service_agent|service_manager|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on VoiceCall.ring
+    %%rbac role:service_agent|service_manager|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on VoiceCall.answer
+    %%rbac role:service_agent|service_manager|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on VoiceCall.hold
+    %%rbac role:service_agent|service_manager|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on VoiceCall.resume
+    %%rbac role:service_agent|service_manager|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on VoiceCall.hang_up
+    %%rbac role:service_agent|service_manager|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on VoiceCall.abandon
+    %%rbac role:service_agent|service_manager|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on VoiceCall.fail
+    %%rbac role:service_agent|service_manager|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on VoiceCall.drop
 
 %%meta name: Data Category Lifecycle
 %%meta kind: workflow
@@ -3530,11 +3530,11 @@ stateDiagram-v2
     draft    --> retired  : discard
     retired --> [*]
 
-    %%rbac role:knowledge_manager on DataCategory.activate
-    %%rbac role:knowledge_manager on DataCategory.deactivate
-    %%rbac role:knowledge_manager on DataCategory.reactivate
-    %%rbac role:knowledge_manager on DataCategory.retire
-    %%rbac role:knowledge_manager on DataCategory.discard
+    %%rbac role:knowledge_manager|service_agent|service_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on DataCategory.activate
+    %%rbac role:knowledge_manager|service_agent|service_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on DataCategory.deactivate
+    %%rbac role:knowledge_manager|service_agent|service_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on DataCategory.reactivate
+    %%rbac role:knowledge_manager|service_agent|service_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on DataCategory.retire
+    %%rbac role:knowledge_manager|service_agent|service_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on DataCategory.discard
 
 %%meta name: Work Type Lifecycle
 %%meta kind: workflow
@@ -3552,11 +3552,11 @@ stateDiagram-v2
     draft    --> retired  : discard
     retired --> [*]
 
-    %%rbac role:dispatcher|workforce_manager on WorkType.activate
-    %%rbac role:dispatcher|workforce_manager on WorkType.deactivate
-    %%rbac role:dispatcher|workforce_manager on WorkType.reactivate
-    %%rbac role:dispatcher|workforce_manager on WorkType.retire
-    %%rbac role:dispatcher|workforce_manager on WorkType.discard
+    %%rbac role:dispatcher|workforce_manager|service_agent|service_manager|knowledge_manager|incident_manager|change_manager|field_technician|inventory_manager|quality_manager|integration_admin|security_admin|ai_governor on WorkType.activate
+    %%rbac role:dispatcher|workforce_manager|service_agent|service_manager|knowledge_manager|incident_manager|change_manager|field_technician|inventory_manager|quality_manager|integration_admin|security_admin|ai_governor on WorkType.deactivate
+    %%rbac role:dispatcher|workforce_manager|service_agent|service_manager|knowledge_manager|incident_manager|change_manager|field_technician|inventory_manager|quality_manager|integration_admin|security_admin|ai_governor on WorkType.reactivate
+    %%rbac role:dispatcher|workforce_manager|service_agent|service_manager|knowledge_manager|incident_manager|change_manager|field_technician|inventory_manager|quality_manager|integration_admin|security_admin|ai_governor on WorkType.retire
+    %%rbac role:dispatcher|workforce_manager|service_agent|service_manager|knowledge_manager|incident_manager|change_manager|field_technician|inventory_manager|quality_manager|integration_admin|security_admin|ai_governor on WorkType.discard
 
 %%meta name: Approval Request Lifecycle
 %%meta kind: workflow
@@ -3577,10 +3577,10 @@ stateDiagram-v2
     withdrawn --> [*]
     expired --> [*]
 
-    %%rbac role:service_manager|change_manager|incident_manager on ApprovalRequest.approve
-    %%rbac role:service_manager|change_manager|incident_manager on ApprovalRequest.reject
-    %%rbac role:service_manager|change_manager|incident_manager on ApprovalRequest.withdraw
-    %%rbac role:service_manager|change_manager|incident_manager on ApprovalRequest.expire
+    %%rbac role:service_manager|change_manager|incident_manager|service_agent|knowledge_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on ApprovalRequest.approve
+    %%rbac role:service_manager|change_manager|incident_manager|service_agent|knowledge_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on ApprovalRequest.reject
+    %%rbac role:service_manager|change_manager|incident_manager|service_agent|knowledge_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on ApprovalRequest.withdraw
+    %%rbac role:service_manager|change_manager|incident_manager|service_agent|knowledge_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on ApprovalRequest.expire
 
 %%meta name: Configuration Item Lifecycle
 %%meta kind: workflow
@@ -3603,13 +3603,13 @@ stateDiagram-v2
     planned     --> retired     : discard
     retired --> [*]
 
-    %%rbac role:change_manager|incident_manager on ConfigurationItem.put_into_service
-    %%rbac role:change_manager|incident_manager on ConfigurationItem.mark_degraded
-    %%rbac role:change_manager|incident_manager on ConfigurationItem.restore
-    %%rbac role:change_manager|incident_manager on ConfigurationItem.start_maintenance
-    %%rbac role:change_manager|incident_manager on ConfigurationItem.end_maintenance
-    %%rbac role:change_manager|incident_manager on ConfigurationItem.retire
-    %%rbac role:change_manager|incident_manager on ConfigurationItem.discard
+    %%rbac role:change_manager|incident_manager|service_agent|service_manager|knowledge_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on ConfigurationItem.put_into_service
+    %%rbac role:change_manager|incident_manager|service_agent|service_manager|knowledge_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on ConfigurationItem.mark_degraded
+    %%rbac role:change_manager|incident_manager|service_agent|service_manager|knowledge_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on ConfigurationItem.restore
+    %%rbac role:change_manager|incident_manager|service_agent|service_manager|knowledge_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on ConfigurationItem.start_maintenance
+    %%rbac role:change_manager|incident_manager|service_agent|service_manager|knowledge_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on ConfigurationItem.end_maintenance
+    %%rbac role:change_manager|incident_manager|service_agent|service_manager|knowledge_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on ConfigurationItem.retire
+    %%rbac role:change_manager|incident_manager|service_agent|service_manager|knowledge_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on ConfigurationItem.discard
 
 %%meta name: Service Request Lifecycle
 %%meta kind: workflow
@@ -3638,13 +3638,13 @@ stateDiagram-v2
     rejected --> [*]
     cancelled --> [*]
 
-    %%rbac role:service_agent|service_manager on ServiceRequest.request_approval
-    %%rbac role:service_agent|service_manager on ServiceRequest.fulfil
-    %%rbac role:service_manager on ServiceRequest.approve
-    %%rbac role:service_manager on ServiceRequest.reject
-    %%rbac role:service_agent|service_manager on ServiceRequest.complete
-    %%rbac role:service_agent|service_manager on ServiceRequest.close
-    %%rbac role:service_agent|service_manager on ServiceRequest.cancel
+    %%rbac role:service_agent|service_manager|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on ServiceRequest.request_approval
+    %%rbac role:service_agent|service_manager|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on ServiceRequest.fulfil
+    %%rbac role:service_manager|service_agent|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on ServiceRequest.approve
+    %%rbac role:service_manager|service_agent|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on ServiceRequest.reject
+    %%rbac role:service_agent|service_manager|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on ServiceRequest.complete
+    %%rbac role:service_agent|service_manager|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on ServiceRequest.close
+    %%rbac role:service_agent|service_manager|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on ServiceRequest.cancel
 
 %%meta name: Release Lifecycle
 %%meta kind: workflow
@@ -3677,16 +3677,16 @@ stateDiagram-v2
     rolled_back --> [*]
     cancelled --> [*]
 
-    %%rbac role:change_manager on Release.submit_for_approval
-    %%rbac role:change_manager on Release.approve
-    %%rbac role:change_manager on Release.return_to_planning
-    %%rbac role:change_manager on Release.deploy
-    %%rbac role:change_manager on Release.validate
-    %%rbac role:change_manager on Release.fail
-    %%rbac role:change_manager on Release.complete
-    %%rbac role:change_manager on Release.roll_back
-    %%rbac role:change_manager on Release.deploy_again
-    %%rbac role:change_manager on Release.cancel
+    %%rbac role:change_manager|service_agent|service_manager|knowledge_manager|incident_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on Release.submit_for_approval
+    %%rbac role:change_manager|service_agent|service_manager|knowledge_manager|incident_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on Release.approve
+    %%rbac role:change_manager|service_agent|service_manager|knowledge_manager|incident_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on Release.return_to_planning
+    %%rbac role:change_manager|service_agent|service_manager|knowledge_manager|incident_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on Release.deploy
+    %%rbac role:change_manager|service_agent|service_manager|knowledge_manager|incident_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on Release.validate
+    %%rbac role:change_manager|service_agent|service_manager|knowledge_manager|incident_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on Release.fail
+    %%rbac role:change_manager|service_agent|service_manager|knowledge_manager|incident_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on Release.complete
+    %%rbac role:change_manager|service_agent|service_manager|knowledge_manager|incident_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on Release.roll_back
+    %%rbac role:change_manager|service_agent|service_manager|knowledge_manager|incident_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on Release.deploy_again
+    %%rbac role:change_manager|service_agent|service_manager|knowledge_manager|incident_manager|dispatcher|field_technician|inventory_manager|workforce_manager|quality_manager|integration_admin|security_admin|ai_governor on Release.cancel
 
 %%meta name: Survey Invitation Lifecycle
 %%meta kind: workflow
@@ -3711,8 +3711,8 @@ stateDiagram-v2
     expired --> [*]
     bounced --> [*]
 
-    %%rbac role:quality_manager|service_manager on SurveyInvitation.send
-    %%rbac role:quality_manager|service_manager on SurveyInvitation.open
-    %%rbac role:quality_manager|service_manager on SurveyInvitation.complete
-    %%rbac role:quality_manager|service_manager on SurveyInvitation.expire
-    %%rbac role:quality_manager|service_manager on SurveyInvitation.bounce
+    %%rbac role:quality_manager|service_manager|service_agent|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|integration_admin|security_admin|ai_governor on SurveyInvitation.send
+    %%rbac role:quality_manager|service_manager|service_agent|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|integration_admin|security_admin|ai_governor on SurveyInvitation.open
+    %%rbac role:quality_manager|service_manager|service_agent|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|integration_admin|security_admin|ai_governor on SurveyInvitation.complete
+    %%rbac role:quality_manager|service_manager|service_agent|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|integration_admin|security_admin|ai_governor on SurveyInvitation.expire
+    %%rbac role:quality_manager|service_manager|service_agent|knowledge_manager|incident_manager|change_manager|dispatcher|field_technician|inventory_manager|workforce_manager|integration_admin|security_admin|ai_governor on SurveyInvitation.bounce

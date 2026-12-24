@@ -36,10 +36,10 @@ Opened in the **Campaign** window, on the **Campaign** tab.
 ## How to move a Campaign on: its buttons
 A Campaign starts at Planning and is final at Completed or Cancelled. Open the record and press one of its buttons; you see the ones you may press.
 
-- **Active** (launch): moves it from Planning to Active. Pressed by Marketing Manager.
-- **Cancelled** (cancel): moves it from Planning to Cancelled. Pressed by Marketing Manager.
-- **Completed** (finish): moves it from Active to Completed. Pressed by Marketing Manager.
-- **Cancelled** (cancel): moves it from Active to Cancelled. Pressed by Marketing Manager.
+- **Active** (launch): moves it from Planning to Active. Pressed by Marketing Manager, Sales Ops.
+- **Cancelled** (cancel): moves it from Planning to Cancelled. Pressed by Marketing Manager, Sales Ops.
+- **Completed** (finish): moves it from Active to Completed. Pressed by Marketing Manager, Sales Ops.
+- **Cancelled** (cancel): moves it from Active to Cancelled. Pressed by Marketing Manager, Sales Ops.
 - **Draft** (reopen): moves it from Completed to Draft. Pressed by the administrator.
 - **Draft** (reopen): moves it from Cancelled to Draft. Pressed by the administrator.
 

@@ -1,0 +1,20 @@
+/**
+ * Room for a status in the run history.
+ *
+ * Every run records the operation that started it, and a run started by a button is
+ * `ENTER:<STATE>`. The column was varchar(20), so a state of more than 14 characters
+ * (`returned_damaged`) failed the insert, and the button with it.
+ *
+ * Generated: {{now}}
+ * Project: {{project.name}}
+ */
+
+import { Kysely, sql } from 'kysely';
+
+export async function up(db: Kysely<any>): Promise<void> {
+  await sql`ALTER TABLE sys_workflow_runs ALTER COLUMN operation TYPE varchar(100)`.execute(db);
+}
+
+export async function down(_db: Kysely<any>): Promise<void> {
+  // Narrowing the column again would truncate a binding; the wider one stays.
+}

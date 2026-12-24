@@ -1418,10 +1418,10 @@ stateDiagram-v2
     deprioritised --> abandoned     : abandon
     abandoned --> [*]
 
-    %%rbac role:medicinal_chemist|project_manager on CompoundSeries.activate
-    %%rbac role:medicinal_chemist|project_manager on CompoundSeries.deprioritise
-    %%rbac role:medicinal_chemist|project_manager on CompoundSeries.resume
-    %%rbac role:project_manager on CompoundSeries.abandon
+    %%rbac role:medicinal_chemist|project_manager|computational_chemist on CompoundSeries.activate
+    %%rbac role:medicinal_chemist|project_manager|computational_chemist on CompoundSeries.deprioritise
+    %%rbac role:medicinal_chemist|project_manager|computational_chemist on CompoundSeries.resume
+    %%rbac role:project_manager|medicinal_chemist|computational_chemist on CompoundSeries.abandon
 
 %%meta name: Assay Run Lifecycle
 %%meta kind: workflow
@@ -1441,10 +1441,10 @@ stateDiagram-v2
     failed --> [*]
     cancelled --> [*]
 
-    %%rbac role:biologist|lab_technician|lab_manager on AssayRun.start
-    %%rbac role:biologist|lab_technician|lab_manager on AssayRun.cancel
-    %%rbac role:biologist|lab_technician|lab_manager on AssayRun.complete
-    %%rbac role:biologist|lab_technician|lab_manager on AssayRun.fail
+    %%rbac role:biologist|lab_technician|lab_manager|quality_assurance on AssayRun.start
+    %%rbac role:biologist|lab_technician|lab_manager|quality_assurance on AssayRun.cancel
+    %%rbac role:biologist|lab_technician|lab_manager|quality_assurance on AssayRun.complete
+    %%rbac role:biologist|lab_technician|lab_manager|quality_assurance on AssayRun.fail
 
 %%meta name: Sample Lifecycle
 %%meta kind: workflow
@@ -1499,7 +1499,7 @@ stateDiagram-v2
     completed --> [*]
     cancelled --> [*]
 
-    %%rbac role:lab_manager|lab_technician on InstrumentBooking.confirm
+    %%rbac role:lab_manager|lab_technician|biologist on InstrumentBooking.confirm
     %%rbac role:lab_technician|biologist|lab_manager on InstrumentBooking.cancel
     %%rbac role:lab_technician|biologist|lab_manager on InstrumentBooking.start
     %%rbac role:lab_technician|biologist|lab_manager on InstrumentBooking.finish
@@ -1531,8 +1531,8 @@ stateDiagram-v2
 
     %%rbac role:lab_manager|project_manager|biologist on VendorRequest.submit
     %%rbac role:lab_manager|project_manager|biologist on VendorRequest.review
-    %%rbac role:lab_manager|project_manager on VendorRequest.approve
-    %%rbac role:lab_manager|project_manager on VendorRequest.return_for_changes
+    %%rbac role:lab_manager|project_manager|biologist on VendorRequest.approve
+    %%rbac role:lab_manager|project_manager|biologist on VendorRequest.return_for_changes
     %%rbac role:lab_manager|project_manager|biologist on VendorRequest.place_order
     %%rbac role:lab_manager|project_manager|biologist on VendorRequest.receive
     %%rbac role:lab_manager|project_manager|biologist on VendorRequest.cancel
@@ -1556,8 +1556,8 @@ stateDiagram-v2
     resolved            --> closed              : close
     closed --> [*]
 
-    %%rbac role:quality_assurance|lab_manager on DeviationReport.investigate
-    %%rbac role:quality_assurance|lab_manager on DeviationReport.escalate
-    %%rbac role:quality_assurance|lab_manager on DeviationReport.resolve
-    %%rbac role:quality_assurance|lab_manager on DeviationReport.look_again
-    %%rbac role:quality_assurance on DeviationReport.close
+    %%rbac role:quality_assurance|lab_manager|lab_technician on DeviationReport.investigate
+    %%rbac role:quality_assurance|lab_manager|lab_technician on DeviationReport.escalate
+    %%rbac role:quality_assurance|lab_manager|lab_technician on DeviationReport.resolve
+    %%rbac role:quality_assurance|lab_manager|lab_technician on DeviationReport.look_again
+    %%rbac role:quality_assurance|lab_manager|lab_technician on DeviationReport.close

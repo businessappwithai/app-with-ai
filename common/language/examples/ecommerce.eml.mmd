@@ -426,8 +426,8 @@ stateDiagram-v2
     failed --> [*]
     refunded --> [*]
 
-    %%rbac role:administrator on Payment.authorize
-    %%rbac role:administrator on Payment.capture
-    %%rbac role:administrator on Payment.decline
-    %%rbac role:administrator on Payment.release
-    %%rbac role:administrator on Payment.refund
+    %%rbac role:administrator|order_reviewer on Payment.authorize
+    %%rbac role:administrator|order_reviewer on Payment.capture
+    %%rbac role:administrator|order_reviewer on Payment.decline
+    %%rbac role:administrator|order_reviewer on Payment.release
+    %%rbac role:administrator|order_reviewer on Payment.refund

@@ -7620,7 +7620,7 @@ function difference(baseSource, nextSource) {
     const now = next.facts.get(fact.id);
     if (!now)
       missing.push(fact);
-    else if (now.value !== fact.value)
+    else if (now.value !== fact.value && !(isHelp(fact) && now.value.includes(fact.value)))
       changed.push({ fact, now });
   }
   let added = [...next.facts.values()].filter((fact) => !base.facts.has(fact.id));
@@ -7647,7 +7647,23 @@ function difference(baseSource, nextSource) {
     added
   };
 }
-function restrictions({ base, next, added }) {
+function shutOut(base, next, entity, move) {
+  const hasFlow = [...base.facts.values()].some((f) => f.kind === "transition" && base.entityOf.get(f.owner ?? "") === entity);
+  if (hasFlow)
+    return [];
+  const roles = (doc, clause) => [
+    ...new Set([...doc.facts.values()].filter((f) => f.kind === "rbac" && (!clause || clause.test(f.clause ?? ""))).map((f) => f.member ?? ""))
+  ];
+  const on = (operations) => roles(base, new RegExp(`^${entity}\\.(${operations})$`));
+  const before = [on("update|edit|write|modify|\\*|all|any"), on("read|view|list"), roles(base)];
+  const now = new Set([...next.facts.values()].filter((f) => f.kind === "rbac" && f.clause === move).map((f) => (f.member ?? "").toLowerCase()));
+  return (before.find((list) => list.length > 0) ?? []).filter((role) => !/^admin(istrator)?$/i.test(role) && !now.has(role.toLowerCase()));
+}
+function restrictions({
+  base,
+  next,
+  added
+}) {
   const found = [];
   const baseFacts = [...base.facts.values()];
   const closed = new Set;
@@ -7667,7 +7683,19 @@ function restrictions({ base, next, added }) {
         const m = f.id.match(/: (\S+) --> (\S+) : (.*)$/);
         return normalizeEvent(m?.[3] ?? "") === normalizeEvent(operation) || operation === `${m?.[1]}->${m?.[2]}`;
       });
-      if (already || !(isCrud || wasDrawn))
+      if (!already && !isCrud && !wasDrawn) {
+        const shut = shutOut(base, next, about, fact.clause);
+        if (shut.length === 0)
+          continue;
+        closed.add(fact.clause);
+        found.push({
+          fact,
+          why: `"${about}" had no state flow, so ${shut.join(", ")} could make this change; the new button leaves ${shut.length === 1 ? "that role" : "those roles"} out`,
+          hint: `Add ${shut.join(", ")} to the line, unless the user asked for the restriction.`
+        });
+        continue;
+      }
+      if (already)
         continue;
       closed.add(fact.clause);
       found.push({
@@ -7783,7 +7811,7 @@ function comparePreservation(baseSource, nextSource, tools) {
         ...common,
         severity: "info",
         code: "EML704",
-        message: `The ${fact.label} is gone because it repairs ${codes.join(", ")} on the base.`,
+        message: /^form place of \w+\.(status|state|stage)$/.test(fact.label) ? `The ${fact.label} is gone: the form shows it in its header now that a state flow moves it (${codes.join(", ")} on the base).` : `The ${fact.label} is gone because it repairs ${codes.join(", ")} on the base.`,
         repairs: codes
       });
       continue;
@@ -7828,7 +7856,7 @@ function comparePreservation(baseSource, nextSource, tools) {
       hint: "Put the base's own text back and add beside it, unless the user asked for this change."
     });
   }
-  for (const { fact, why } of restrictions(diff)) {
+  for (const { fact, why, hint } of restrictions(diff)) {
     if (faults.repairedFacts().has(fact.id))
       continue;
     issues.push({
@@ -7838,7 +7866,7 @@ function comparePreservation(baseSource, nextSource, tools) {
       line: fact.line,
       text: textOf(next, fact.line),
       message: `The new ${fact.label} restricts something that already worked: ${why}.`,
-      hint: "Remove it, unless the user asked for the restriction."
+      hint: hint ?? "Remove it, unless the user asked for the restriction."
     });
   }
   const count = (code) => issues.filter((i) => i.code === code).length;
@@ -7899,7 +7927,7 @@ function formatPreservation(report) {
   return out.join(`
 `);
 }
-var squash = (text) => text.replace(/\s+/g, " ").trim(), REPORT_KEYS, DASHBOARD_KEYS, SEMI_KEYS, listOf = (raw) => raw.split(",").map((item) => item.trim()).filter(Boolean), OPENER, NODE = "([A-Za-z_]\\w*)(\\(\\[[^\\]]*\\]\\)|\\(\\([^)]*\\)\\)|\\{[^}]*\\}|\\[[^\\]]*\\]|\\([^)]*\\))?", EDGE, LONE_NODE, TRANSITION, RELATIONSHIP, CRUD, COUNTED, clip = (text) => text.length > 120 ? `${text.slice(0, 117)}...` : text;
+var squash = (text) => text.replace(/\s+/g, " ").trim(), REPORT_KEYS, DASHBOARD_KEYS, SEMI_KEYS, listOf = (raw) => raw.split(",").map((item) => item.trim()).filter(Boolean), OPENER, NODE = "([A-Za-z_]\\w*)(\\(\\[[^\\]]*\\]\\)|\\(\\([^)]*\\)\\)|\\{[^}]*\\}|\\[[^\\]]*\\]|\\([^)]*\\))?", EDGE, LONE_NODE, TRANSITION, RELATIONSHIP, CRUD, COUNTED, isHelp = (fact) => fact.kind === "section help" || / help$/.test(fact.id), clip = (text) => text.length > 120 ? `${text.slice(0, 117)}...` : text;
 var init_preservation = __esm(() => {
   init_dictionary_directives();
   init_sections();
@@ -10040,7 +10068,7 @@ var appwithai_language_default = {
       EML700: "warning - the base is empty or has nothing in common with this model.",
       EML701: "warning - something the base has is missing.",
       EML702: "warning - something the base has says something else now.",
-      EML703: "warning - an addition restricts something that already worked.",
+      EML703: "warning - an addition restricts something that already worked, a move of a new flow that leaves out a role which could change the record before included.",
       EML704: "info - a change that repairs a fault the checker reported on the base."
     },
     autoFixable: {

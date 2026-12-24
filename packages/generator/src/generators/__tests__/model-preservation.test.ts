@@ -225,6 +225,16 @@ describe("an addition is not a change", () => {
   });
 });
 
+describe("a help text", () => {
+  const help = "%%field Customer.email help: Where the receipt is sent after payment.";
+  it("may gain a sentence, and may not lose a word", () => {
+    expect(codes(SHOP, swap(help, `${help} Ask before changing it.`))).toEqual([]);
+    expect(codes(SHOP, swap(help, help.replace(" after payment", "")))).toEqual([
+      "EML702 field Customer.email help",
+    ]);
+  });
+});
+
 describe("an addition that takes something away is reported", () => {
   it.each([
     ["the first grant on an open operation", "%%rbac role:manager on Customer.read"],
@@ -242,6 +252,19 @@ describe("an addition that takes something away is reported", () => {
   it("an end where a state used to go on", () => {
     const next = swap("    shipped --> [*]", "    shipped --> [*]\n    paid --> [*]");
     expect(codes(SHOP, next).map((entry) => entry.slice(0, 6))).toEqual(["EML703"]);
+  });
+
+  it("a new flow whose buttons leave out a role that could set the status", () => {
+    const base = SHOP.replace(/%%workflow orderLife[\s\S]*?shipped --> \[\*\]\n/, "");
+    const drawn = (roles: string) =>
+      SHOP.replace("erDiagram\n", `%%rbac role:${roles} on Order.pay\nerDiagram\n`);
+    // Order has no update line, so whoever may read it could change its status: clerk and manager.
+    const found = compareWithBase(base, drawn("manager")).issues.filter(
+      (issue) => issue.code === "EML703"
+    );
+    expect(found).toHaveLength(1);
+    expect(found[0]?.message).toContain("had no state flow, so clerk could");
+    expect(codes(base, drawn("manager|clerk")).join()).not.toContain("EML703");
   });
 
   it.each([

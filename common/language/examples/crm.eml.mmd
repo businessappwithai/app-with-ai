@@ -1906,10 +1906,10 @@ stateDiagram-v2
     churned --> active  : win_back
     churned --> [*]
 
-    %%rbac role:account_executive|sales_manager|sales_ops on Account.place_on_hold
-    %%rbac role:account_executive|sales_manager|sales_ops on Account.release_hold
-    %%rbac role:account_executive|sales_manager|sales_ops on Account.mark_churned
-    %%rbac role:account_executive|sales_manager|sales_ops on Account.win_back
+    %%rbac role:account_executive|sales_manager|sales_ops|sales_rep|marketing_manager|support_agent|support_manager on Account.place_on_hold
+    %%rbac role:account_executive|sales_manager|sales_ops|sales_rep|marketing_manager|support_agent|support_manager on Account.release_hold
+    %%rbac role:account_executive|sales_manager|sales_ops|sales_rep|marketing_manager|support_agent|support_manager on Account.mark_churned
+    %%rbac role:account_executive|sales_manager|sales_ops|sales_rep|marketing_manager|support_agent|support_manager on Account.win_back
 
 %%meta name: Contact Lifecycle
 %%meta kind: workflow
@@ -1954,9 +1954,9 @@ stateDiagram-v2
     completed --> [*]
     cancelled --> [*]
 
-    %%rbac role:marketing_manager on Campaign.launch
-    %%rbac role:marketing_manager on Campaign.cancel
-    %%rbac role:marketing_manager on Campaign.finish
+    %%rbac role:marketing_manager|sales_ops on Campaign.launch
+    %%rbac role:marketing_manager|sales_ops on Campaign.cancel
+    %%rbac role:marketing_manager|sales_ops on Campaign.finish
 
 %%meta name: Activity Lifecycle
 %%meta kind: workflow

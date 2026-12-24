@@ -1965,6 +1965,12 @@ export async function executeCustomValidateHooks(
         template: "src/migrations/030_i18n_keys.ts.hbs",
         required: true,
       },
+      // The run history keeps the same ENTER:<STATE> the binding does.
+      {
+        slug: "widen_workflow_run_operation",
+        template: "src/migrations/031_widen_workflow_run_operation.ts.hbs",
+        required: true,
+      },
     ];
 
     // Drop previously generated scaffold migrations under *any* prefix. This

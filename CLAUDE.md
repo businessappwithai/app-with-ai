@@ -546,6 +546,13 @@ each, so the failure is silent rather than an error:
 When adding an action type, change both ends and the translation, and assert the
 compiled row against the runtime's union — not against the compiler's own output.
 
+### A rule compares dates only because `prepare` rewrites it
+
+zen has no order for text, and a date reaches it as text, so `when: due_on < loaned_on` was never a match and
+the rule refused nothing. `compareDates` in `rules-engine.service.ts.hbs` rewrites each such comparison to use zen's
+`d()` when both sides are text; every reader goes through `prepare`. An empty date is no match on either stack
+(`expr.js` in the browser one). Held by `templates/__tests__/rules-compare-dates.test.ts`, which runs both.
+
 ### Seeds honour the model's `%%enum`
 
 The `seedValue` helper in `packages/generator/src/templates/loader.ts` takes the
@@ -853,7 +860,8 @@ UPDATE` workflow; the editors offer it as **When the status becomes** beside an 
 (`statusChoicesFor` in `lib/eml/workflow-hooks.ts` lists the states some arrow enters, named by
 `statusLabel`). It is stored as the operation **`ENTER:<STATE>`**, which the runtime selects when a
 button moves a record into that state. Migration `024_widen_workflow_operation` widened the column,
-which was `varchar(20)`, too short for most of those. The checker holds the binding with `EML243`
+which was `varchar(20)`, too short for most of those, and `031` the run history's copy of it (a button into
+`returned_damaged` failed on that insert). The checker holds the binding with `EML243`
 (the state must be drawn), `EML244` (only an update may start it) and `EML245` (some arrow must lead
 into it). An entity with no status machine takes no `status:`, because its update workflows already
 run on the way to Final.
@@ -2091,6 +2099,10 @@ Without a baseline nothing changes: no report mentions it.
 | `EML700` | The base is empty or shares nothing with the model |
 | `EML701` / `EML702` / `EML703` | Missing / changed / newly restricted by an addition |
 | `EML704` (info) | A change that repairs a fault the checker reported on the base |
+
+`EML703` covers a flow drawn over an entity that had none: every role that could edit the record must be
+on each move's `%%rbac` line (`shutOut`). 349 moves of the published models had left somebody out. A sentence
+added to a help text is not a change.
 
 - **Where:** `check(source, { baseline })`, `checkAndFix(source, { baseline, restore })`, `--baseline`
   on both CLIs and both published runners, `--restore ["<item>"]` on the fixer and `check-model.mjs`,
