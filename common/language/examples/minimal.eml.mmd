@@ -1,5 +1,6 @@
 %% ============================================================================
-%% EML Minimal Example — smallest complete model with all three sections.
+%% EML Minimal Example — smallest complete model with every section: data,
+%% rules, a status flow, a process, hooks, access and reports.
 %% Every diagram below is valid, renderable Mermaid.
 %% ============================================================================
 
@@ -7,6 +8,7 @@
 %%meta name: Minimal Blog
 %%meta kind: erd
 %%enum PostStatus: draft, published, archived
+%%enum CommentStatus: pending, approved, rejected
 erDiagram
     Author {
         string id PK
@@ -23,12 +25,26 @@ erDiagram
         text    body
         string  status
         datetime published_at OPTIONAL
+        datetime last_comment_at OPTIONAL
+    }
+
+    Comment {
+        string  id PK
+        string  post_id FK
+        string  reader_name
+        text    body
+        string  status
+        datetime approved_at OPTIONAL
+        datetime rejected_at OPTIONAL
     }
 
     Author ||--o{ Post : "writes"
+    Post ||--o{ Comment : "receives"
 
     %%field Post.status enum: PostStatus
     %%index Post(slug) unique
+    %%field Comment.status enum: CommentStatus
+    %%index Comment(post_id, status)
 
     %%entity Author help: Somebody who writes for this blog. An author account is created when an editor invites a contributor, and it survives their posts — deactivating an author keeps everything they wrote readable and only stops them signing in and publishing again.
     %%entity Author icon: PenTool
@@ -45,11 +61,26 @@ erDiagram
     %%field Post.status help: draft — visible only to its author; published — live and indexed; archived — kept for the record but taken off the site. Only the publish rule moves a post out of draft.
     %%field Post.published_at help: When the post first went live. Left empty while a post is a draft and set once on the first publish, so it stays the article's original date through later edits.
 
+    %%field Post.last_comment_at help: When a reader's comment on this post was last approved. Written by the comment process, never typed; empty until the first approved comment.
+
+    %%entity Comment help: What a reader wrote under a post. It waits as pending until the administrator approves or rejects it, so nothing a stranger types appears on the site unread.
+    %%entity Comment icon: MessageSquareText
+    %%entity Comment identifier: reader_name, post_id
+    %%field Comment.post_id help: The article the reader is answering. Set when the comment arrives; approving the comment is what updates this post's last comment time.
+    %%field Comment.reader_name help: The name the reader gave, shown beside the comment. It is whatever they typed and proves nothing about who they are.
+    %%field Comment.body help: What the reader said, in plain text. Read all of it before approving, links included.
+    %%field Comment.status help: pending — waiting to be read; approved — shown under the post; rejected — kept for the record and never shown. Moved only by the Approved and Rejected buttons.
+    %%field Comment.approved_at help: When the comment was allowed onto the site. Stamped by the application when the button is pressed.
+    %%field Comment.rejected_at help: When the comment was turned down. Stamped by the application when the button is pressed.
+
     %% Form layout: headed sections of two-column rows (`|` between rows,
     %% `,` within one; a row of one spans the full width).
     %%section entity: Author; name: Author; help: Who writes for the site and whether they can still publish.; rows: name, email | is_active
     %%section entity: Post; name: Post; help: The article, its address on the site, and who wrote it.; rows: title, slug | author_id | body
     %%section entity: Post; name: Publishing; help: Whether the post is live and since when; readers only see published posts.; rows: status, published_at
+    %%section entity: Post; name: Discussion; help: Whether readers are still answering this post.; rows: last_comment_at
+    %%section entity: Comment; name: Comment; help: Who wrote what, and under which post.; rows: post_id, reader_name | body
+    %%section entity: Comment; name: Decision; help: When the comment was let through or turned down.; rows: approved_at, rejected_at
 
 %% ---- Section 2: Business rule (declarative decision flow) ------------------
 %%meta name: Publish Eligibility
@@ -78,3 +109,45 @@ flowchart TD
 
     %%hook beforeCreate generateSlug on Post[field: slug]
     %%hook afterUpdate reindexSearch on Post
+
+%% ---- Section 4: Status flow — a comment is read before it is shown ---------
+%%meta name: Comment Moderation
+%%meta kind: workflow
+%%workflow CommentModeration entity: Comment kind: state
+stateDiagram-v2
+    [*] --> pending
+    pending  --> approved : approve
+    pending  --> rejected : reject
+    approved --> [*]
+    rejected --> [*]
+
+    %%rbac role:administrator on Comment.approve
+    %%rbac role:administrator on Comment.reject
+
+%% ---- Section 5: Business rule — an approved comment starts the process -----
+%%meta name: Comment Published
+%%meta kind: rules
+%%rule commentPublished on Comment event: beforeUpdate priority: 10
+flowchart TD
+    A([Comment decided]) --> B{Approved?}
+    B -->|Yes| C[Record it on the post]
+    B -->|No| E([End])
+    C --> E
+
+    %%action recordApproval trigger-workflow when: status == "approved" workflow: RecordComment message: Comment approved — recording it on the post
+
+%% ---- Section 6: Process — record the comment on its post -------------------
+%%meta name: Record Comment
+%%meta kind: workflow
+%%workflow RecordComment entity: Comment kind: saga trigger: rule
+flowchart TD
+    A([Comment approved]) --> B[Set the post's last comment time]
+    B --> C([Recorded])
+
+    %%step B UpdateEntity entity: Post targetSource: post_id field: last_comment_at source: approved_at
+
+%% ---- Section 7: Reports and a dashboard ------------------------------------
+%%report comments-waiting title: Which posts have comments waiting to be read? entity: Comment chart: bar x: post y: comments help: The administrator starts the day here and clears the longest queue first. sql: SELECT p.title::text AS post, COUNT(*) AS comments FROM bus_comment c JOIN bus_post p ON p.id = c.post_id WHERE c.deleted_at IS NULL AND c.status = 'pending' GROUP BY 1 ORDER BY 2 DESC LIMIT 10
+%%report posts-by-author title: Who has written the most posts? entity: Post chart: bar x: author y: posts help: Shows who to thank and who to ask for the next article. sql: SELECT a.name::text AS author, COUNT(*) AS posts FROM bus_post p JOIN bus_author a ON a.id = p.author_id WHERE p.deleted_at IS NULL GROUP BY 1 ORDER BY 2 DESC LIMIT 10
+%%report posts-published-per-month title: How many posts go live each month? entity: Post chart: line x: month y: posts help: Whether the blog is keeping its pace. sql: SELECT to_char(date_trunc('month', published_at), 'YYYY-MM') AS month, COUNT(*) AS posts FROM bus_post WHERE deleted_at IS NULL AND published_at IS NOT NULL GROUP BY 1 ORDER BY 1
+%%dashboard blog-overview title: Blog overview role: administrator reports: comments-waiting, posts-by-author, posts-published-per-month help: What needs an answer today and whether the blog is alive.

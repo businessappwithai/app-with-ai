@@ -592,6 +592,29 @@ console.log("\n8. The model assistant");
     ? ok("the worked model on try-it-yourself.html is clean but for its reports")
     : fail("the worked model on try-it-yourself.html is clean but for its reports", standing.join(", ") || "not found");
 
+  /* Every EML block in the guide is copied by a reader sooner or later. Each is either
+     a complete model that checks clean, or a piece of the CRM model line for line —
+     never a shortened line, which is not EML at all. */
+  const squeeze = (line) => line.replace(/\s+/g, " ").trim();
+  const crmLines = new Set(readFileSync(p("html", "models", "crm.eml.mmd"), "utf8").split("\n").map(squeeze));
+  let blocks = 0;
+  const wrong = [];
+  for (const page of readdirSync(p("html")).filter((f) => f.endsWith(".html"))) {
+    const html = readFileSync(p("html", page), "utf8");
+    for (const m of html.matchAll(/<span class="tag">eml<\/span>[\s\S]*?<pre[^>]*>([\s\S]*?)<\/pre>/g)) {
+      const text = m[1].replace(/<[^>]+>/g, "")
+        .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&amp;/g, "&");
+      blocks++;
+      const strange = text.split("\n").map(squeeze).filter((line) => line && !crmLines.has(line));
+      if (strange.length === 0) continue;
+      const { counts } = check(text);
+      if (counts.errors + counts.warnings > 0) wrong.push(`${page}: "${strange[0].slice(0, 60)}"`);
+    }
+  }
+  blocks >= 13 && wrong.length === 0
+    ? ok(`all ${blocks} EML blocks in the guide are clean models or lines of the CRM model`)
+    : fail("every EML block in the guide is a clean model or lines of the CRM model", wrong.join("; ") || `${blocks} found`);
+
   /* The nav is at its seven-item ceiling; an eighth overflows the header at
      every desktop width. The assistant is linked from the footer and from
      #enhance instead. */

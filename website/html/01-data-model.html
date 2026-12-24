@@ -119,34 +119,67 @@
   One file, several diagrams, read top to bottom. A section starts at a Mermaid keyword and runs until the
   next one. Directives above a section configure it; directives inside it annotate what it declares.
 </p>
+<p>
+  The blocks below it on this page, and in the next two chapters, are pieces of
+  <a href="models/crm.eml.mmd">the CRM model</a>, line for line. A piece names entities the rest of that file
+  declares, so check it as part of a whole model, not alone.
+</p>
 
 <div class="code">
-  <div class="code-head"><span class="tag">eml</span><span>the skeleton of every model</span></div>
+  <div class="code-head"><span class="tag">eml</span><span>a complete small model — two sections, and the checker accepts it as it stands</span></div>
 <pre><code><span class="c-com">%% ---- Section 1: ERD --------------------------------------------------</span>
-<span class="c-dir">%%meta</span> name: Enterprise CRM
+<span class="c-dir">%%meta</span> name: Lead Desk
 <span class="c-dir">%%meta</span> kind: erd
 <span class="c-dir">%%meta</span> version: 1.0.0
 
-<span class="c-dir">%%category</span> name: Sales Pipeline; icon: TrendingUp; entities: Opportunity, Product
-<span class="c-dir">%%enum</span> LeadStatus: new, working, nurturing, qualified, converted, disqualified
+<span class="c-dir">%%category</span> name: Marketing; description: Where interest comes from and who it is; icon: Megaphone; entities: Campaign, Lead
+<span class="c-dir">%%enum</span> LeadSource: website, referral, event
 
 <span class="c-kw">erDiagram</span>
+    Campaign {
+        <span class="c-kw">string</span>  id PK
+        <span class="c-kw">string</span>  name
+    }
     Lead {
         <span class="c-kw">string</span>  id PK
-        ...
+        <span class="c-kw">string</span>  campaign_id FK
+        <span class="c-kw">string</span>  company_name
+        <span class="c-kw">string</span>  lead_source
+        <span class="c-kw">integer</span> score
     }
 
     Campaign ||--o{ Lead : <span class="c-str">"generates"</span>
 
-    <span class="c-dir">%%field</span> Lead.status enum: LeadStatus
-    <span class="c-dir">%%index</span> Lead(owner_id, status)
+    <span class="c-dir">%%field</span> Lead.lead_source enum: LeadSource
+    <span class="c-dir">%%index</span> Lead(campaign_id, lead_source)
     <span class="c-dir">%%entity</span> Lead audited: true
 
+    <span class="c-dir">%%entity</span> Campaign icon: Megaphone
+    <span class="c-dir">%%entity</span> Campaign help: Something we ran to bring interest in, such as an event or a mailing.
+    <span class="c-dir">%%field</span> Campaign.name help: What the team calls it, as it appears in every lead list.
+    <span class="c-dir">%%section</span> entity: Campaign; name: Campaign; help: What we ran.; rows: name
+
+    <span class="c-dir">%%entity</span> Lead icon: UserPlus
+    <span class="c-dir">%%entity</span> Lead identifier: company_name
+    <span class="c-dir">%%entity</span> Lead help: A company that showed interest and that nobody has qualified yet.
+    <span class="c-dir">%%field</span> Lead.campaign_id help: What brought them in, so the spend can be judged later.
+    <span class="c-dir">%%field</span> Lead.company_name help: The trading name, as they would write it themselves.
+    <span class="c-dir">%%field</span> Lead.lead_source help: How they reached us; a referral is worth more than a visit.
+    <span class="c-dir">%%field</span> Lead.score help: 0 to 100, how promising they look; call the highest first.
+    <span class="c-dir">%%section</span> entity: Lead; name: Lead; help: Who they are and how they found us.; rows: company_name | campaign_id, lead_source | score
+
 <span class="c-com">%% ---- Section 2: a business rule --------------------------------------</span>
+<span class="c-dir">%%meta</span> name: Lead Check
 <span class="c-dir">%%meta</span> kind: rules
-<span class="c-dir">%%rule</span> leadScoring on Lead event: beforeCreate priority: 10
+<span class="c-dir">%%rule</span> leadCheck on Lead event: beforeCreate priority: 10
 <span class="c-kw">flowchart TD</span>
-    ...</code></pre>
+    A([Lead captured]) --&gt; B{Score in range?}
+    B --&gt;|Yes| C[Accept]
+    B --&gt;|No| D[Refuse]
+    C --&gt; Z([Decided])
+    D --&gt; Z
+
+    <span class="c-dir">%%action</span> refuseScore validation-error when: score &gt; 100 message: A score is between 0 and 100</code></pre>
 </div>
 
 <div class="note">
@@ -271,12 +304,11 @@
 </p>
 
 <div class="code">
-  <div class="code-head"><span class="tag">eml</span><span>declare, then bind</span></div>
+  <div class="code-head"><span class="tag">eml</span><span>declare above the erDiagram, bind inside it after the entity blocks</span></div>
 <pre><code><span class="c-dir">%%enum</span> LeadStatus: new, working, nurturing, qualified, converted, disqualified
 <span class="c-dir">%%enum</span> LeadRating: hot, warm, cold
 <span class="c-dir">%%enum</span> CasePriority: low, medium, high, critical
 
-    <span class="c-com">%% inside the erDiagram, after the entity blocks</span>
     <span class="c-dir">%%field</span> Lead.status          enum: LeadStatus
     <span class="c-dir">%%field</span> Lead.rating          enum: LeadRating
     <span class="c-dir">%%field</span> SupportCase.priority enum: CasePriority</code></pre>
@@ -340,7 +372,7 @@
 
 <div class="code">
   <div class="code-head"><span class="tag">eml</span><span>three of the CRM's seven categories</span></div>
-<pre><code><span class="c-dir">%%category</span> name: Sales Pipeline; description: Opportunities, their line items and the products sold; icon: TrendingUp; color: #0ea5e9; entities: Opportunity, OpportunityLineItem, Product
+<pre><code><span class="c-dir">%%category</span> name: Sales Pipeline; description: Opportunities and the products sold; line items live inside the opportunity; icon: TrendingUp; color: #0ea5e9; entities: Opportunity, Product
 <span class="c-dir">%%category</span> name: Customer Service; description: Support cases and the service levels that govern them; icon: LifeBuoy; color: #f59e0b; entities: SupportCase, SlaPolicy
 <span class="c-dir">%%category</span> name: People and Teams; description: Users, selling teams and organisational structure; icon: Users; color: #64748b; default: true; entities: User, Team</code></pre>
 </div>
@@ -349,16 +381,22 @@
   Keys are <code>;</code>-separated and only <code>name</code> is required. <code>default: true</code>
   marks the category that catches anything you forgot to assign — at most one document may declare it.
   The <code>description</code> is rendered under the group heading, so write it for the person using the
-  application, not for yourself.
+  application, not for yourself. A line item is left out: an opportunity's lines live inside the opportunity
+  (<code>EML150</code> reports one that is listed).
 </p>
 
 <h2>Entity-level metadata</h2>
 <div class="code">
   <div class="code-head"><span class="tag">eml</span></div>
-<pre><code>    <span class="c-dir">%%entity</span> Account     audited: true      <span class="c-com">-- every change recorded in the audit log</span>
-    <span class="c-dir">%%entity</span> Activity    softDelete: true   <span class="c-com">-- deletes stamp deleted_at instead of removing</span>
+<pre><code>    <span class="c-dir">%%entity</span> Account     audited: true
+    <span class="c-dir">%%entity</span> Activity    softDelete: true
     <span class="c-dir">%%entity</span> Product     label: Product Catalogue</code></pre>
 </div>
+<p>
+  <code>audited: true</code> records every change in the audit log. <code>softDelete: true</code> stamps
+  <code>deleted_at</code> on a deleted record instead of removing it. <code>label:</code> is the name people
+  see. A directive takes no comment on its own line: everything after the key is read as its value.
+</p>
 
 <h2>Check before you go further</h2>
 <p>

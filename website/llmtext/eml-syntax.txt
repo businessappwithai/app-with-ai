@@ -143,7 +143,8 @@ Entity names are `PascalCase` or `SNAKE_CASE`; attribute names are `snake_case`.
 declaring one yourself is better — `EML117` warns when you do not, and the repair
 prepends `string id PK`, which may not be the column you wanted.
 
-**Eight column names are the generator's — do not declare them.** Every
+**Nine column names are the generator's — do not declare them.** (`id` is the one
+you may: a primary key you chose is better than the one added for you.) Every
 generated table carries them already, in both stacks:
 
 ```
@@ -151,8 +152,8 @@ id  version  is_active  created_at  updated_at  created_by  updated_by  deleted_
 ```
 
 Writing `datetime created_at` or `boolean is_active` in an entity block says
-something the generator already guarantees. `EML103` reports the line,
-`checkAndFix` deletes it (§8.3), and the generator keeps its own definition
+something the generator already guarantees. `EML103` reports the line for every
+name but `id` and `is_active`, `checkAndFix` deletes it (§8.3), and the generator keeps its own definition
 regardless. Until it learned to, the duplicate reached PostgreSQL as a
 `CREATE TABLE` naming one column twice — which is rejected outright, so the
 *application failed to open*, with a message
@@ -169,6 +170,11 @@ fields are read-only; Active is editable. Do not declare them as columns, do not
 write `%%field <E>.is_active` or any `%%field` for these names, and do not place
 them in `%%section` rows — the template adds the correct versions deterministically
 and any model declaration is ignored and replaced.
+
+**In a model you were given, an existing `is_active` stays.** Older models declare
+it, with help and a place in a section, and the checker accepts it. Removing it
+takes something away (`EML701`); leave the column, its help and its row as they are,
+and do not add `is_active` to anything new.
 
 **Created By and Updated By resolve to the user's display name.** The column
 stores the session user's id (an opaque string from Better Auth, not a UUID);

@@ -124,8 +124,7 @@
   <div class="code-head"><span class="tag">eml</span><span>the binding line</span></div>
 <pre><code><span class="c-dir">%%meta</span> kind: rules
 <span class="c-dir">%%rule</span> leadScoring on Lead event: beforeCreate priority: 10
-<span class="c-kw">flowchart TD</span>
-    ...</code></pre>
+<span class="c-kw">flowchart TD</span></code></pre>
 </div>
 
 <div class="table-wrap">
@@ -239,7 +238,12 @@
     F --&gt;|No| H{discount_percent &gt; 0?}
     H --&gt;|Yes| I[Auto approve within rep authority]
     H --&gt;|No| J[No discount applied]
-    ...
+    E --&gt; K((Recompute grand total))
+    G --&gt; K
+    I --&gt; K
+    J --&gt; K
+    C --&gt; Z([End: Discount Decided])
+    K --&gt; Z
 
     <span class="c-dir">%%action</span> escalateDiscount trigger-workflow when: discount_percent &gt; 15 workflow: QuoteApprovalEscalation message: Discount above rep authority — holding the quote for approval
     <span class="c-dir">%%action</span> refuseDiscount validation-error when: discount_percent &gt; 40 message: Discounts above 40 percent cannot be approved by anyone — reprice the quote</code></pre>

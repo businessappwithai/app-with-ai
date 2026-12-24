@@ -79,7 +79,7 @@ language/
     │                             #   8 rules, 5 state machines, 7 hook workflows, 5 sagas
     ├── ecommerce.eml.mmd         # Full e-commerce model
     ├── helpdesk.eml.mmd          # Support-ticketing model (used by the CLI test)
-    └── minimal.eml.mmd           # Smallest complete example
+    └── minimal.eml.mmd           # Smallest model with every section: three entities
 ```
 
 ## The `eml` CLI — build an app from a model

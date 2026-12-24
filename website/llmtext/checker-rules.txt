@@ -972,9 +972,9 @@ the model matches the business — and for the reasoning behind the ones it can.
    with the base says `existing model: preserved`, or every `EML701`, `EML702` and
    `EML703` it lists is answered with the user's own words (§1.3.3).
 6. Every entity has a primary key you chose, declares each column once
-   (`EML112`), and declares none of the seven the generator adds — `id` aside,
-   `version`, the audit pair and the soft-delete pair are already there
-   (§3.1, `EML103`).
+   (`EML112`), and declares none of the seven `EML103` reports — `version`, the
+   audit pair and the soft-delete pair are already there — nor a new `is_active`,
+   which is there too (§3.1). One the base already had stays.
 7. Every entity that something references has a `name`, `title` or `code`
    column — that is what a lookup and a grid show in place of the uuid (§3.7).
 8. Every foreign key ends `_id`, **carries the `FK` modifier**, and has a

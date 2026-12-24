@@ -50,8 +50,8 @@ const TARGETS: { stack: string; minFiles: number; heavy: boolean }[] = [
  * indent their directives to sit inside the diagram block they annotate, so
  * anchoring at `^%%` undercounts to zero. `carries` reads one generated file
  * and answers whether the construct actually arrived. A construct the model
- * never declares is not checked: `helpdesk.eml.mmd` has no `%%action` and an
- * application generated from it is right to have no authored rules.
+ * never declares is not checked: a model with no `%%action` generates an
+ * application that is right to have no authored rules.
  */
 const SURFACE: {
   what: string;
