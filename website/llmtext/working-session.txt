@@ -146,7 +146,8 @@ session there first and offer to resume it.
 **The file you were given is the base.** Save its exact bytes as
 `<name>.base.mmd` before anything else, and never edit that file: it is what your
 result is compared with. Make every change in a copy of it. The base is your
-working file, not a second deliverable (§1.4).
+working file, not a second deliverable (§1.4). To audit the base itself, audit the
+file under the name it came with: `<name>.base.mmd` fails the audit's file-name check.
 
 **An enhancement only adds.** What the base already does keeps working exactly as
 it did: nothing in it is deleted, renamed, reworded, retyped or newly restricted

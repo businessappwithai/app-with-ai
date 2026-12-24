@@ -226,7 +226,7 @@ reports on each (the floor is 3). A report may appear on more than one dashboard
 **7.2.6 Prove it.** Run the checker on the delivered bytes. Each role under a
 minimum prints its own `EML298` or `EML299` with the count it found; write the
 missing reports and dashboards until neither code appears, then run the audit,
-which fails while one stands. State, for each declared role, its charted report
-count and its dashboard count as the checker allowed them — a role that clears
-both warnings has at least 50 and 10. Never write a number a run did not
-support, and never deliver with a reporting warning standing.
+which fails while one stands. A clean run prints no counts, so state for each
+declared role what the run proves: at least 50 charted reports and at least 10
+dashboards. Give an exact figure only if you counted the lines yourself, and
+never deliver with a reporting warning standing.
