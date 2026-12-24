@@ -289,6 +289,39 @@ export function compileRbac(
     }
   }
 
+  /**
+   * Close the write side of a read restriction.
+   *
+   * `%%rbac role:x on Entity.read` says who may *see* the entity; "open unless
+   * closed" otherwise leaves `create`/`update`/`delete` on that same entity
+   * unrestricted to every signed-in user, because the model named no roles for
+   * those operations at all. That is not a restriction with a gap in it — from
+   * the caller's side it is no restriction: anyone the read rule refuses can
+   * still write a record onto the entity they cannot read back, including one
+   * naming an elevated role or a forged amount on a payroll or ledger table. An
+   * author who restricted *reading* medical records or payroll almost never
+   * means "except writing them", and a model that never says otherwise should
+   * not be read that way.
+   *
+   * So a `read` restriction is mirrored onto every other CRUD operation the
+   * model left silent for that entity, with the same role set: the author who
+   * does want a different (wider or narrower) write audience says so with its
+   * own `%%rbac … .create` / `.update` / `.delete` line, which always wins —
+   * this only fills a gap, never overrides a directive the model actually
+   * wrote. An entity with no `read` restriction at all is unaffected: it keeps
+   * the behaviour it always had, open on every operation, which is what makes
+   * `%%rbac` additive for a model that declares none of it.
+   */
+  for (const rule of [...operations.values()]) {
+    if (rule.operation !== "read") continue;
+    for (const operation of ["create", "update", "delete"] as const) {
+      const key = `${rule.entity}:${operation}`;
+      if (!operations.has(key)) {
+        operations.set(key, { entity: rule.entity, operation, roles: new Set(rule.roles) });
+      }
+    }
+  }
+
   return {
     operations: [...operations.values()]
       .map(({ entity, operation, roles }) => ({

@@ -74,9 +74,18 @@ describe("compileRbac", () => {
   });
 
   it("accepts operation aliases", () => {
-    expect(ops("%%rbac role:a on Order.remove")[0]?.operation).toBe("delete");
-    expect(ops("%%rbac role:a on Order.edit")[0]?.operation).toBe("update");
-    expect(ops("%%rbac role:a on Order.view")[0]?.operation).toBe("read");
+    expect(ops("%%rbac role:a on Order.remove").find((r) => r.entity === "Order")?.operation).toBe(
+      "delete"
+    );
+    expect(ops("%%rbac role:a on Order.edit").find((r) => r.entity === "Order")?.operation).toBe(
+      "update"
+    );
+    // .view resolves to "read", which also mirrors onto create/update/delete
+    // (see "mirrors a read restriction" below) — find the read rule itself
+    // rather than assume it sorts first.
+    expect(
+      ops("%%rbac role:a on Order.view").find((r) => r.operation === "read")?.operation
+    ).toBe("read");
   });
 
   it("merges two directives on the same pair instead of the last one winning", () => {
@@ -165,6 +174,72 @@ describe("compileRbac", () => {
       ENTITIES
     );
     expect(rbacRoleNames(compiled)).toEqual(["admin", "manager", "sales"]);
+  });
+});
+
+describe("compileRbac — a read restriction closes the write side too", () => {
+  // Restricting who may *read* an entity and leaving create/update/delete
+  // silent used to mean "open to everyone" for the write side — the "open
+  // unless closed" default applied per operation, with no connection to the
+  // read rule beside it. An entity a model restricts for reading (payroll, a
+  // security/HR audit table, clinical records) is restricted for writing too,
+  // unless the model names its own, different roles for that operation.
+
+  it("mirrors a read restriction onto create, update and delete when the model names none of them", () => {
+    const rules = ops("%%rbac role:admin|auditor on Order.read", ENTITIES);
+    expect(rules.map((r) => ({ operation: r.operation, roles: r.roles }))).toEqual([
+      { operation: "create", roles: ["admin", "auditor"] },
+      { operation: "delete", roles: ["admin", "auditor"] },
+      { operation: "read", roles: ["admin", "auditor"] },
+      { operation: "update", roles: ["admin", "auditor"] },
+    ]);
+  });
+
+  it("never overrides a write operation the model named explicitly", () => {
+    const rules = ops(
+      [
+        "%%rbac role:admin|auditor on Order.read",
+        "%%rbac role:admin|sales on Order.create",
+        "%%rbac role:admin on Order.update",
+      ].join("\n"),
+      ENTITIES
+    );
+    const byOp = Object.fromEntries(rules.map((r) => [r.operation, r.roles]));
+    expect(byOp.read).toEqual(["admin", "auditor"]);
+    // The author's own create/update lines win, unchanged by the mirror.
+    expect(byOp.create).toEqual(["admin", "sales"]);
+    expect(byOp.update).toEqual(["admin"]);
+    // delete named nothing of its own, so it still mirrors read.
+    expect(byOp.delete).toEqual(["admin", "auditor"]);
+  });
+
+  it("does nothing to an entity with no read restriction, same as before", () => {
+    const rules = ops("%%rbac role:admin on Order.delete", ENTITIES);
+    expect(rules).toEqual([
+      { entity: "Order", tableName: "bus_order", operation: "delete", roles: ["admin"] },
+    ]);
+  });
+
+  it("mirrors each restricted entity independently", () => {
+    const rules = ops(
+      ["%%rbac role:admin on Order.read", "%%rbac role:sales on Deal.update"].join("\n"),
+      ENTITIES
+    );
+    const order = rules.filter((r) => r.entity === "Order");
+    const deal = rules.filter((r) => r.entity === "Deal");
+    expect(order.map((r) => r.operation).sort()).toEqual(["create", "delete", "read", "update"]);
+    expect(order.every((r) => r.roles.join() === "admin")).toBe(true);
+    // Deal never declared a read restriction, so it keeps exactly its own rule.
+    expect(deal).toEqual([
+      { entity: "Deal", tableName: "bus_deal", operation: "update", roles: ["sales"] },
+    ]);
+  });
+
+  it("includes the mirrored roles in the seeded role list", () => {
+    // auditor appears only on the read line; it still has to be seeded as a
+    // role, because it is now also the mirrored create/update/delete grant.
+    const compiled = compileRbac("%%rbac role:admin|auditor on Order.read", ENTITIES);
+    expect(rbacRoleNames(compiled)).toEqual(["admin", "auditor"]);
   });
 });
 
