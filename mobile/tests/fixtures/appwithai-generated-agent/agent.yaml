@@ -15,18 +15,18 @@ agent:
     - "Which reports can I see?"
   # Record types worth asking about first; the phone offers those this person may read.
   suggested_records:
+    - { name: "Activity", plural: "activities", moves: true }
     - { name: "Support Case", plural: "support cases", moves: true }
     - { name: "Opportunity", plural: "opportunities", moves: true }
     - { name: "Quote", plural: "quotes", moves: true }
     - { name: "Contract", plural: "contracts", moves: true }
+    - { name: "Account", plural: "accounts", moves: true }
+    - { name: "Contact", plural: "contacts", moves: true }
     - { name: "Lead", plural: "leads", moves: true }
-    - { name: "Activity", plural: "activities", moves: false }
-    - { name: "Account", plural: "accounts", moves: false }
-    - { name: "Contact", plural: "contacts", moves: false }
+    - { name: "Campaign", plural: "campaigns", moves: true }
     - { name: "User", plural: "users", moves: false }
     - { name: "Team", plural: "teams", moves: false }
     - { name: "Territory", plural: "territories", moves: false }
-    - { name: "Campaign", plural: "campaigns", moves: false }
     - { name: "Product", plural: "products", moves: false }
     - { name: "Sla Policy", plural: "sla policies", moves: false }
 

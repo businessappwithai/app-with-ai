@@ -121,7 +121,7 @@
     <tr><td><code>%%meta</code></td><td><code>%%meta &lt;key&gt;: &lt;value&gt;</code></td><td>Section metadata: <code>name</code>, <code>kind</code>, <code>version</code>, <code>entity</code>, <code>stack</code>.</td></tr>
     <tr><td><code>%%enum</code></td><td><code>%%enum Name: a, b, c</code></td><td>A closed vocabulary, reusable by fields and states.</td></tr>
     <tr><td><code>%%field</code></td><td><code>%%field E.col enum: Name</code></td><td>Field metadata: <code>enum</code>, <code>ui</code>, <code>default</code>, <code>min</code>, <code>max</code>, <code>help</code>, <code>format</code>.</td></tr>
-    <tr><td><code>%%entity</code></td><td><code>%%entity E audited: true</code></td><td>Entity metadata: <code>prefix</code>, <code>audited</code>, <code>softDelete</code>, <code>label</code>, <code>icon</code>.</td></tr>
+    <tr><td><code>%%entity</code></td><td><code>%%entity E audited: true</code></td><td>Entity metadata: <code>prefix</code>, <code>audited</code>, <code>softDelete</code>, <code>label</code>, <code>icon</code>, and <code>stateless</code> for a status that is not a state.</td></tr>
     <tr><td><code>%%index</code></td><td><code>%%index E(a, b) [unique]</code></td><td>An index over one or more columns.</td></tr>
     <tr><td><code>%%category</code></td><td><code>%%category name: X; icon: Y; entities: A, B</code></td><td>Dashboard grouping. <code>;</code>-separated keys; only <code>name</code> required.</td></tr>
     <tr><td><code>%%rule</code></td><td><code>%%rule name on E event: &lt;hook&gt; priority: &lt;n&gt;</code></td><td>Binds a decision flowchart to an entity and lifecycle event.</td></tr>
@@ -131,7 +131,7 @@
     <tr><td><code>%%step</code></td><td><code>%%step &lt;node&gt; &lt;StepType&gt; &lt;k&gt;: &lt;v&gt; …</code></td><td>Binds a saga flowchart node to an executable step.</td></tr>
     <tr><td><code>%%rbac</code></td><td><code>%%rbac role:a|b on E.op</code></td><td>Restricts an operation (<code>create</code>, <code>read</code>, <code>update</code>, <code>delete</code>) to roles, or gives a state machine's move to them: <code>on E.&lt;event&gt;</code>, <code>on E.from-&gt;to</code> for an unlabelled edge, <code>on E.reopen</code>. A move no line names is open to anyone who may update (<code>EML511</code>).</td></tr>
     <tr><td><code>%%trigger</code></td><td><code>%%trigger cron:0 7 * * * -&gt; handler on E</code></td><td>An event source: <code>cron:</code>, <code>webhook:</code>, <code>message:</code>.</td></tr>
-    <tr><td><code>%%guard</code></td><td><code>%%guard field &lt;op&gt; &lt;json&gt;</code></td><td>An automation condition (the builder's dialect).</td></tr>
+    <tr><td><code>%%guard</code></td><td><code>%%guard field &lt;op&gt; &lt;json&gt;</code></td><td>A condition on whether an automation or a saga runs. Every one must hold.</td></tr>
     <tr><td><code>%%loop</code></td><td><code>%%loop L1 while: f &lt;op&gt; v max: n</code></td><td>Repeat-while inside an automation. <code>max:</code> is required.</td></tr>
   </tbody>
 </table>

@@ -140,6 +140,63 @@ export interface CompiledStep {
   props: Record<string, string>;
 }
 
+/** One `%%guard <field> <operator> <jsonValue>` of a saga, with the value as text. */
+export interface SagaGuard {
+  field: string;
+  operator: string;
+  value: string;
+}
+
+const GUARD = /^%%guard\s+(?!role\s*:)(\S+)\s+(\S+)\s*(.*)$/;
+
+const GUARD_WORDS: Record<string, string> = {
+  eq: "is",
+  neq: "is not",
+  gt: "is more than",
+  gte: "is at least",
+  lt: "is less than",
+  lte: "is at most",
+  contains: "contains",
+  startsWith: "starts with",
+  isEmpty: "is empty",
+  isNotEmpty: "is filled in",
+};
+
+/** What starts a saga, in the words of the person who reads the manual or the viewer. */
+export function sagaStart(saga: CompiledSaga): string {
+  const words = (name: string) => name.replace(/_/g, " ").toLowerCase();
+  const started =
+    saga.trigger === "rule"
+      ? "a business rule starts it"
+      : saga.operation.startsWith("ENTER:")
+        ? `a button moves the record to ${words(saga.operation.slice(6))}`
+        : saga.operation === "ALL"
+          ? "the record is created, changed or deleted"
+          : `the record is ${{ CREATE: "created", UPDATE: "changed", DELETE: "deleted" }[saga.operation as "CREATE"]}`;
+  const only = (saga.guards ?? []).map((guard) =>
+    `${words(guard.field)} ${GUARD_WORDS[guard.operator] ?? guard.operator} ${/Empty$/.test(guard.operator) ? "" : guard.value}`.trim()
+  );
+  return `when ${started}${only.length > 0 ? `, and only if ${only.join(" and ")}` : ""}`;
+}
+
+/** The guards a section declares, read as an automation's are. */
+export function parseSagaGuards(diagram: string): SagaGuard[] {
+  const guards: SagaGuard[] = [];
+  for (const raw of diagram.split("\n")) {
+    const match = raw.trim().match(GUARD);
+    if (!match) continue;
+    const [, field, operator, rest] = match as unknown as [string, string, string, string];
+    let value = rest.trim();
+    try {
+      if (value.startsWith('"')) value = JSON.parse(value) as string;
+    } catch {
+      // Kept as written: the checker reports a value that is not JSON.
+    }
+    guards.push({ field, operator, value });
+  }
+  return guards;
+}
+
 export interface CompiledSaga {
   name: string;
   /** Entity as the model spells it. */
@@ -153,6 +210,8 @@ export interface CompiledSaga {
    * (see `TransitionService.move`), and a plain save never does.
    */
   operation: "CREATE" | "UPDATE" | "DELETE" | "ALL" | `ENTER:${string}`;
+  /** `%%guard` lines: every one must hold for the record, or the run does not start. */
+  guards?: SagaGuard[];
   steps: CompiledStep[];
 }
 
@@ -574,11 +633,13 @@ export function compileSagas(
       continue;
     }
 
+    const guards = parseSagaGuards(section.diagram ?? "");
     compiled.push({
       name: section.name,
       entity: section.entity,
       trigger: section.trigger === "rule" ? "rule" : "automatic",
       operation: sagaOperation(section, onWarn),
+      ...(guards.length > 0 ? { guards } : {}),
       steps: orderSteps(section.diagram ?? "", declared),
     });
   }
@@ -591,12 +652,18 @@ export function compileSagas(
  * that state (`ENTER:<STATE>`); a rule-triggered saga is resolved by name, so a
  * status on one decides nothing and is dropped with a warning.
  */
-function sagaOperation(section: SagaSection, onWarn: (message: string) => void): CompiledSaga["operation"] {
+function sagaOperation(
+  section: SagaSection,
+  onWarn: (message: string) => void
+): CompiledSaga["operation"] {
   if (section.status) {
     if (section.trigger === "rule") {
       onWarn(`Workflow "${section.name}": status is ignored on a rule-triggered saga.`);
     } else {
-      return `ENTER:${section.status.trim().toUpperCase().replace(/[\s-]+/g, "_")}`;
+      return `ENTER:${section.status
+        .trim()
+        .toUpperCase()
+        .replace(/[\s-]+/g, "_")}`;
     }
   }
   return section.operation ?? "CREATE";
@@ -662,10 +729,21 @@ ${properties}
     )
     .join("\n");
 
+  // The guards travel on the start event, where the runner reads them before it runs a step.
+  const start = saga.guards?.length
+    ? `<bpmn:startEvent id="start" name="Record written">
+      <bpmn:extensionElements>
+        <appwithai:properties xmlns:appwithai="http://appwithai.io/schema/1.0">
+          <appwithai:property name="guards" value="${escapeXmlAttr(JSON.stringify(saga.guards))}" />
+        </appwithai:properties>
+      </bpmn:extensionElements>
+    </bpmn:startEvent>`
+    : `<bpmn:startEvent id="start" name="Record written" />`;
+
   return `<?xml version="1.0" encoding="UTF-8"?>
 <bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="defs_${processId}" targetNamespace="http://appwithai.dev/bpmn">
   <bpmn:process id="${processId}" isExecutable="true">
-    <bpmn:startEvent id="start" name="Record written" />
+    ${start}
 ${tasks}
 ${flows}
     <bpmn:endEvent id="end" name="Done" />
@@ -734,5 +812,8 @@ export function describeSaga(saga: CompiledSaga): string {
       : saga.operation.startsWith("ENTER:")
         ? `runs when a button moves the record to ${saga.operation.slice(6).toLowerCase().replace(/_/g, " ")}`
         : `runs on every ${saga.operation}`;
-  return `${saga.name}: ${saga.steps.length} steps · ${gate} · ${chain}`;
+  const only = saga.guards?.length
+    ? ` · only when ${saga.guards.map((g) => `${g.field} ${g.operator} ${g.value}`.trim()).join(" and ")}`
+    : "";
+  return `${saga.name}: ${saga.steps.length} steps · ${gate}${only} · ${chain}`;
 }

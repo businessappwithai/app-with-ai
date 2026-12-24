@@ -36,7 +36,7 @@ import { type DerivedAccess, deriveAccess } from "../rbac/roles";
 import { type CompiledRuleAction, parseRuleActions } from "../rules";
 import { type NodeShape, parseMermaidFlowchart } from "../rules/flowchart-parser";
 import type { CompiledSaga, CompiledStep, CompiledWorkflow } from "../workflows";
-import { STEP_CONTRACTS } from "../workflows";
+import { STEP_CONTRACTS, sagaStart } from "../workflows";
 
 /* -------------------------------------------------------------------------- */
 /*  What a viewer is handed                                                    */
@@ -125,6 +125,8 @@ export interface ViewSagaStep extends CompiledStep {
 
 export interface ViewSaga extends Omit<CompiledSaga, "steps"> {
   title?: string;
+  /** What starts it, in words. */
+  starts: string;
   steps: ViewSagaStep[];
 }
 
@@ -348,7 +350,8 @@ export function readModel(source: string): ViewModel {
   const sagaWrites = new Map<string, string[]>();
   for (const saga of parsed.sagas) {
     for (const step of saga.steps) {
-      if (step.type !== "UpdateEntity" || !step.props.field || step.props.value === undefined) continue;
+      if (step.type !== "UpdateEntity" || !step.props.field || step.props.value === undefined)
+        continue;
       const target = (step.props.entity ?? saga.entity).trim();
       const key = `${target}.${step.props.field.trim()}=${step.props.value.trim()}`;
       sagaWrites.set(key, [...(sagaWrites.get(key) ?? []), saga.name]);
@@ -381,6 +384,7 @@ export function readModel(source: string): ViewModel {
   const sagas: ViewSaga[] = parsed.sagas.map((saga) => ({
     ...saga,
     title: titleOf.get(saga.name),
+    starts: sagaStart(saga),
     steps: saga.steps.map((step) => ({
       ...step,
       missing: missingProperties(step),

@@ -144,6 +144,33 @@ flowchart TD
 
     %%hook beforeCreate stampReference on Ticket
     %%hook afterCreate notifyCustomer on Ticket
+    %% logStatusChange runs when a button moves the record: see the sections after this one.
+
+%%meta name: Log Status Change — in progress
+%%meta kind: workflow
+%%workflow LogStatusChangeWhenInProgress entity: Ticket kind: hook status: in_progress
+flowchart TD
+    A([Ticket becomes in_progress]) --> B[afterUpdate: logStatusChange]
+    B --> C([Done])
+
+    %%hook afterUpdate logStatusChange on Ticket
+
+%%meta name: Log Status Change — resolved
+%%meta kind: workflow
+%%workflow LogStatusChangeWhenResolved entity: Ticket kind: hook status: resolved
+flowchart TD
+    A([Ticket becomes resolved]) --> B[afterUpdate: logStatusChange]
+    B --> C([Done])
+
+    %%hook afterUpdate logStatusChange on Ticket
+
+%%meta name: Log Status Change — closed
+%%meta kind: workflow
+%%workflow LogStatusChangeWhenClosed entity: Ticket kind: hook status: closed
+flowchart TD
+    A([Ticket becomes closed]) --> B[afterUpdate: logStatusChange]
+    B --> C([Done])
+
     %%hook afterUpdate logStatusChange on Ticket
 
 %% ---- When each status was reached: stamped by the application ----

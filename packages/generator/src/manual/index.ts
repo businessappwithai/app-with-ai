@@ -45,6 +45,7 @@ import { DictionaryGenerator } from "../generators/dictionary.generator";
 import { GRID_NOISE, referenceIdFor, tableNameFor } from "../generators/wasm/model-bundle";
 import type { ParsedModel } from "../pipeline/generate-application";
 import { deriveAccess } from "../rbac/roles";
+import { sagaStart } from "../workflows/steps";
 
 export interface ManualOptions {
   name: string;
@@ -509,7 +510,7 @@ ${rules
       `      <p><b>Handlers:</b> ${hooks
         .map(
           (hook) =>
-            `<code>${escapeHtml(hook.type)}</code>${hook.field ? ` on <code>${escapeHtml(hook.field)}</code>` : ""}`
+            `<code>${escapeHtml(hook.type)}</code>${hook.field ? ` on <code>${escapeHtml(hook.field)}</code>` : ""}${hook.status ? ` when it becomes ${escapeHtml(title(hook.status))}` : ""}`
         )
         .join(", ")}</p>`
     );
@@ -608,8 +609,8 @@ ${entities
           </li>
           <li><a href="#concurrent-edits">When two people change the same record</a></li>
 ${model.rules.length ? '          <li><a href="#rules">The decisions it makes</a></li>\n' : ""}${
-  model.sagas.length ? '          <li><a href="#processes">The processes it runs</a></li>\n' : ""
-}          <li><a href="#how-it-was-built">How this application was built</a></li>
+    model.sagas.length ? '          <li><a href="#processes">The processes it runs</a></li>\n' : ""
+  }          <li><a href="#how-it-was-built">How this application was built</a></li>
         </ol>
       </nav>`;
 
@@ -679,7 +680,7 @@ ${model.sagas
   .map(
     (saga) => `    <div id="process-${slug(saga.name)}" class="process">
       <h3>${escapeHtml(saga.name)}</h3>
-      <p class="meta">On <a href="#entity-${slug(saga.entity)}">${escapeHtml(title(saga.entity))}</a>, ${escapeHtml(saga.trigger)} on ${escapeHtml(saga.operation)}.</p>
+      <p class="meta">On <a href="#entity-${slug(saga.entity)}">${escapeHtml(title(saga.entity))}</a>, ${escapeHtml(sagaStart(saga))}.</p>
       <ol>
 ${saga.steps.map((step) => `        <li>${escapeHtml(step.label)} <span class="tag">${escapeHtml(step.type)}</span></li>`).join("\n")}
       </ol>

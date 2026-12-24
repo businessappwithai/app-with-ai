@@ -269,6 +269,48 @@ describe("a repair of an old fault is listed, not held against the enhancement",
     expect(report.preserved).toBe(true);
   });
 
+  it("where a flow or a state takes over from what started a workflow", () => {
+    const base = `%%meta name: Deals
+%%enum DealStatus: open, won
+%%field Deal.status enum: DealStatus
+%%section entity: Deal; name: Deal; help: The deal.; rows: title | status
+erDiagram
+    Deal {
+        string id PK
+        string title
+        string status
+    }
+
+%%rule won on Deal event: beforeUpdate
+flowchart TD
+    A --> B
+    %%action hand trigger-workflow when: status == "won" workflow: Handoff message: Go
+    %%action keep validation-error when: title == "" message: Name it
+
+%%workflow Handoff entity: Deal kind: saga trigger: rule
+flowchart TD
+    A --> B
+    %%step B Formula target: x operation: set value: 1
+`;
+    const flow =
+      "\n%%workflow DealLife entity: Deal kind: state\nstateDiagram-v2\n    [*] --> open\n    open --> won : win\n    won --> [*]\n";
+    const next =
+      base
+        .replace("title | status", "title")
+        .replace(/ {4}%%action hand.*\n/, "")
+        .replace("trigger: rule", "trigger: automatic operation: UPDATE status: won") + flow;
+    const repaired = compareWithBase(base, next);
+    expect(repaired.preserved, formatPreservation(repaired)).toBe(true);
+    expect(repaired.counts.repaired).toBe(3);
+
+    // The same action gone with nothing bound in its place is a loss, and so is any other one.
+    const unbound = base.replace(/ {4}%%action hand.*\n/, "") + flow;
+    expect(codes(base, unbound)).toEqual(["EML701 action won/hand"]);
+    expect(codes(base, next.replace(/ {4}%%action keep.*\n/, ""))).toContain(
+      "EML701 action won/keep"
+    );
+  });
+
   it("and not where the same change repairs nothing", () => {
     const other = swap("enum: OrderStatus", "enum: Other").replace(
       "%%enum OrderStatus",

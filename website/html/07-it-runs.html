@@ -109,8 +109,8 @@
 <span class="eyebrow">Chapter 07</span>
 <h1>Watch the model run</h1>
 <p class="lede">
-  One user action — changing a lead's status to <em>qualified</em> — fires a rule, which fires an action,
-  which starts a saga, which evaluates a decision table and writes rows into three other tables. This
+  One user action — moving a lead to <em>qualified</em> — starts a saga, which evaluates a decision table and
+  writes rows into three other tables. This
   chapter follows that chain end to end and shows you where to look when it does not happen.
 </p>
 
@@ -119,10 +119,10 @@
 <table>
   <thead><tr><th>#</th><th>What runs</th><th>Declared in the model as</th></tr></thead>
   <tbody>
-    <tr><td>1</td><td>A user sets <code>status = qualified</code></td><td>a value of <code>%%enum LeadStatus</code></td></tr>
-    <tr><td>2</td><td><code>leadQualification</code> evaluates</td><td><code>%%rule … on Lead event: beforeUpdate</code></td></tr>
-    <tr><td>3</td><td>Its action fires</td><td><code>%%action … trigger-workflow when: status == "qualified"</code></td></tr>
-    <tr><td>4</td><td><code>LeadConversion</code> starts</td><td><code>%%workflow … kind: saga trigger: rule</code></td></tr>
+    <tr><td>1</td><td>A user presses <em>Qualified</em></td><td>a move drawn in <code>%%workflow LeadLifecycle … kind: state</code></td></tr>
+    <tr><td>2</td><td><code>leadQualification</code> may refuse the move</td><td><code>%%rule … on Lead event: beforeUpdate</code></td></tr>
+    <tr><td>3</td><td>The lead becomes qualified</td><td>the state the arrow leads to</td></tr>
+    <tr><td>4</td><td><code>LeadConversion</code> starts</td><td><code>%%workflow … kind: saga … status: qualified</code></td></tr>
     <tr><td>5</td><td>A decision table sizes the account</td><td><code>%%step B Decision</code></td></tr>
     <tr><td>6</td><td>Account, Contact, Opportunity created</td><td>three <code>%%step … CreateEntity</code></td></tr>
     <tr><td>7</td><td>The lead is marked converted</td><td><code>%%step F UpdateEntity</code></td></tr>
@@ -159,7 +159,7 @@ select count(*) from bus_opportunity;   <span class="c-com">-- 4</span></code></
 
   <li>
     <h3>Qualify it</h3>
-    <p>Edit → set Status to <em>qualified</em> → Save Changes. That is the entire user action.</p>
+    <p>Press <em>Working</em>, then <em>Qualified</em>, the buttons beside the record's title. That is the entire user action.</p>
   </li>
 
   <li>
@@ -251,8 +251,8 @@ select status from bus_lead where email = <span class="c-str">'dana.whitfield@no
 
 <figure>
   <figcaption>
-    <b>Any definition, opened.</b> RenewalPlaybook is the automatic counterpart: it runs on every contract
-    update rather than waiting for a rule, and it is the one saga that deletes as well as creates.
+    <b>Any definition, opened.</b> RenewalPlaybook runs when a contract becomes <em>expiring</em>, and it is the one saga
+    that deletes as well as creates. (The picture is older than that binding.)
   </figcaption>
   <img src="img/33-crm-workflow-view-renewalplaybook.png" alt="The RenewalPlaybook workflow open in the designer, showing its trigger, steps and details.">
 </figure>
@@ -269,7 +269,7 @@ select status from bus_lead where email = <span class="c-str">'dana.whitfield@no
     <tr>
       <td>Nothing happened at all</td>
       <td><code>select * from sys_workflow_runs order by created_at desc</code></td>
-      <td>No run means the rule never fired. Check the <code>%%action</code>'s <code>when:</code> against the record you actually saved.</td>
+      <td>No run means the saga never started. Check that the record was moved to the state its <code>status:</code> names, and that every <code>%%guard</code> holds for it.</td>
     </tr>
     <tr>
       <td>Run exists, status <code>failed</code></td>
@@ -318,7 +318,7 @@ select status from bus_lead where email = <span class="c-str">'dana.whitfield@no
 <ul>
   <li><strong>Change a threshold.</strong> Move the strategic band in step B's decision table from 85 to 95, regenerate, re-seed, convert another lead — the tier changes.</li>
   <li><strong>Add a step.</strong> Give <code>LeadConversion</code> a seventh step that creates an onboarding Activity against the new account, using <code>targetSource: newAccountId</code>.</li>
-  <li><strong>Gate it differently.</strong> Change the action's <code>when:</code> to fire only for <code>score &gt;= 70</code>, and watch a low-scoring lead qualify without converting.</li>
+  <li><strong>Gate it differently.</strong> Add <code>%%guard score gte 70</code> to <code>LeadConversion</code>, and watch a low-scoring lead qualify without converting.</li>
   <li><strong>Write a hook body.</strong> Fill in <code>assignAccountNumber</code> in <code>backend/src/modules/hooks/handlers/Account.ts</code> and the blank Account Number column fills itself in.</li>
 </ul>
 

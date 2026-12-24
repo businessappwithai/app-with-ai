@@ -184,7 +184,7 @@ erDiagram
     %%section entity: Order; name: Order; help: Which order this is, who placed it, when, and where it stands.; rows: order_number | customer_id, placed_at
     %%section entity: Order; name: Totals; help: How the amount charged is made up — the lines, less discount, plus shipping.; rows: subtotal, discount_amount | shipping_amount, total_amount
     %%section entity: OrderItem; name: Item; help: One product on the order, how many, and what the line adds to the subtotal.; rows: order_id, product_id | quantity, unit_price | line_total
-    %%section entity: Payment; name: Payment; help: The money taken for the order — how, how much, and whether it has been captured.; rows: order_id, status | method, amount | captured_at
+    %%section entity: Payment; name: Payment; help: The money taken for the order — how, how much, and whether it has been captured.; rows: order_id | method, amount | captured_at
 
 %% ---- Section 2: Business rule — pricing & discount -------------------------
 %%meta name: Order Pricing
@@ -251,8 +251,26 @@ flowchart TD
 
     %%hook customValidate ensureStockAvailable on Order
     %%hook beforeUpdate recomputeTotals on Order
-    %%hook afterUpdate decrementInventory on Order
+    %% decrementInventory runs when a button moves the record: see the sections after this one.
+    %% sendOrderConfirmation runs when a button moves the record: see the sections after this one.
+
+%%meta name: Send Order Confirmation — placed
+%%meta kind: workflow
+%%workflow SendOrderConfirmationWhenPlaced entity: Order kind: hook status: placed
+flowchart TD
+    A([Order becomes placed]) --> B[afterUpdate: sendOrderConfirmation]
+    B --> C([Done])
+
     %%hook afterUpdate sendOrderConfirmation on Order
+
+%%meta name: Decrement Inventory — paid
+%%meta kind: workflow
+%%workflow DecrementInventoryWhenPaid entity: Order kind: hook status: paid
+flowchart TD
+    A([Order becomes paid]) --> B[afterUpdate: decrementInventory]
+    B --> C([Done])
+
+    %%hook afterUpdate decrementInventory on Order
 
 %% ---- When each status was reached: stamped by the application ----
 %% A record moves by an action button, along an edge its state diagram draws,
@@ -290,17 +308,19 @@ flowchart TD
     B -->|No| D([No review needed])
     C --> E([Review opened])
 
-    %%action openLargeOrderReview trigger-workflow when: status == "placed" and total_amount > 5000 and review_opened_at == null workflow: OpenOrderReview message: Large order — opening a manual review
+    %% OpenOrderReview is started by the status itself: it runs when the record becomes placed and total_amount gt 5000 and review_opened_at isEmpty.
 
 %% ---- Section 8: Workflow — open the review (saga) --------------------------
 %%meta name: Open Order Review
 %%meta kind: workflow
-%%workflow OpenOrderReview entity: Order kind: saga trigger: rule
+%%workflow OpenOrderReview entity: Order kind: saga trigger: automatic operation: UPDATE status: placed
 flowchart TD
     A([Large order placed]) --> B[Create the review]
     B --> C[Mark the order as sent for review]
     C --> D([Waiting for a reviewer])
 
+    %%guard total_amount gt 5000
+    %%guard review_opened_at isEmpty
     %%step B CreateEntity entity: OrderReview as: newReviewId fields: {"order_id":"id","reason":"Total above 5000","status":"open"}
     %%step C UpdateEntity field: review_opened_at source: placed_at
 
@@ -381,3 +401,33 @@ flowchart TD
 %%dashboard order-reviewer-on-order title: Order reviewer: Orders role: order_reviewer reports: order-lifecycle, order-open-by-age, order-stall, order-finished-per-month, order-outcomes, order-last-reviewed, order-duplicates, order-subtotal-largest help: Everything worth asking about orders, on one page, before a review of them.
 %%dashboard order-reviewer-on-order-review title: Order reviewer: Order reviews role: order_reviewer reports: order-review-lifecycle, order-review-open-by-age, order-review-stall, order-review-finished-per-month, order-review-outcomes, order-review-last-reviewed, order-review-duplicates, order-review-per-order help: Everything worth asking about order reviews, on one page, before a review of them.
 %%dashboard order-reviewer-on-order-item title: Order reviewer: Order items role: order_reviewer reports: order-item-added-per-month, order-item-by-weekday, order-item-last-reviewed, order-item-quantity-largest, order-item-quantity-per-month, order-item-per-order, order-item-none-for-order, order-item-per-product help: Everything worth asking about order items, on one page, before a review of them.
+
+%% ---- State flows -----------------------------------------------------------
+%% How each of these records really moves, and what is done in each state. A
+%% record moves only by its buttons; the lines under a flow say who may press them.
+
+%%meta name: Payment Lifecycle
+%%meta kind: workflow
+%%workflow PaymentLifecycle entity: Payment kind: state
+stateDiagram-v2
+    %% pending: submitted, and the provider has not answered.
+    %% authorized: the funds are reserved while the order is packed.
+    %% captured: the money is collected.
+    %% failed: declined or released, and another payment is needed.
+    %% refunded: the money has gone back.
+    [*] --> pending
+    pending    --> authorized : authorize
+    pending    --> captured   : capture
+    authorized --> captured   : capture
+    pending    --> failed     : decline
+    authorized --> failed     : release
+    captured   --> refunded   : refund
+    captured --> [*]
+    failed --> [*]
+    refunded --> [*]
+
+    %%rbac role:administrator on Payment.authorize
+    %%rbac role:administrator on Payment.capture
+    %%rbac role:administrator on Payment.decline
+    %%rbac role:administrator on Payment.release
+    %%rbac role:administrator on Payment.refund

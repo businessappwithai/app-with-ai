@@ -4,6 +4,8 @@ import {
   compileSagas,
   describeSaga,
   orderSteps,
+  parseSagaGuards,
+  sagaStart,
   parseStepProps,
   type SagaSection,
 } from "../steps";
@@ -32,6 +34,47 @@ const CHAIN = `flowchart TD
     %%step D CreateEntity entity: bus_capa as: newCapaId fields: {"title":"capaTitle","status":"open"}
     %%step E UpdateEntity field: status value: escalated
 `;
+
+describe("a saga with guards", () => {
+  const guarded = (lines: string) =>
+    compileSagas(
+      [section(CHAIN + lines, { trigger: "automatic", operation: "UPDATE" })],
+      ENTITIES
+    )[0]!;
+
+  it("carries every %%guard on the start event, where the runner reads them", () => {
+    const saga = guarded(`    %%guard severity eq "critical"\n    %%guard hours gt 4\n`);
+    expect(saga.guards).toEqual([
+      { field: "severity", operator: "eq", value: "critical" },
+      { field: "hours", operator: "gt", value: "4" },
+    ]);
+    const stored = buildSagaBpmn(saga).match(/name="guards" value="([^"]*)"/)?.[1] ?? "";
+    expect(JSON.parse(stored.replace(/&quot;/g, '"'))).toEqual(saga.guards);
+    expect(describeSaga(saga)).toContain("only when severity eq critical and hours gt 4");
+  });
+
+  it("says what starts it in words, for the manual and the viewers", () => {
+    const entering = (diagram: string) =>
+      sagaStart(
+        compileSagas(
+          [section(diagram, { trigger: "automatic", operation: "UPDATE", status: "in_review" })],
+          ENTITIES
+        )[0]!
+      );
+    expect(entering(`${CHAIN}    %%guard discount_percent gt 15\n`)).toBe(
+      "when a button moves the record to in review, and only if discount percent is more than 15"
+    );
+    expect(sagaStart(guarded(""))).toBe("when the record is changed");
+  });
+
+  it("writes nothing for a saga without one, and never reads the old role form", () => {
+    expect(guarded("").guards).toBeUndefined();
+    expect(buildSagaBpmn(guarded(""))).not.toContain('name="guards"');
+    expect(parseSagaGuards("%%guard role:manager on Order.delete\n%%guard note isEmpty")).toEqual([
+      { field: "note", operator: "isEmpty", value: "" },
+    ]);
+  });
+});
 
 describe("a saga bound to a status", () => {
   it("is stored under ENTER:<STATE>, which the runner selects on the move into it", () => {

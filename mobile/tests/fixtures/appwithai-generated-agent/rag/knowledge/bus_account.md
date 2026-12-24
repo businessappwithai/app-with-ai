@@ -12,7 +12,6 @@ Opened in the **Account** window, on the **Account** tab.
 - **Name**, Text, required — The company's name as it should appear on a contract or an invoice.
 - **Account Number**, Text, unique — Your own reference for this customer. Unique, and usually the key that matches your finance system.
 - **Account Type**, Choice, required, one of Prospect, Customer, Partner, Reseller, Former customer — What this company is to you — a customer, a prospect, a partner.
-- **Status**, Choice, required, one of Active, On hold, Churned — Whether this account is live, on hold, or closed.
 - **Owner**, Lookup, required, points at User — The user accountable for this relationship.
 - **Territory**, Lookup, points at Territory — The territory this account is covered by, and so which team works it.
 
@@ -34,6 +33,9 @@ Opened in the **Account** window, on the **Account** tab.
 - **Sla Policy**, Lookup, points at Sla Policy — The response and resolution times this account's support cases are held to.
 - **Health Score**, Whole number — A 0-100 read on how well this relationship is going. Maintained by the account team.
 
+### Other — Fields the model did not place in a section.
+- **Status**, Choice, required, one of Active, On hold, Churned — Whether this account is live, on hold, or closed.
+
 ## Related records
 - Belongs to one Territory.
 - Belongs to one Sla Policy.
@@ -44,6 +46,16 @@ Opened in the **Account** window, on the **Account** tab.
 - Has many Support Case records.
 - Has many Activity records.
 - Belongs to one User.
+
+## How to move an Account on: its buttons
+An Account starts at Active and is final at Churned. Open the record and press one of its buttons; you see the ones you may press.
+
+- **On hold** (place on hold): moves it from Active to On hold. Pressed by Account Executive, Sales Manager, Sales Ops.
+- **Active** (release hold): moves it from On hold to Active. Pressed by Account Executive, Sales Manager, Sales Ops.
+- **Churned** (mark churned): moves it from Active to Churned. Pressed by Account Executive, Sales Manager, Sales Ops.
+- **Churned** (mark churned): moves it from On hold to Churned. Pressed by Account Executive, Sales Manager, Sales Ops.
+- **Active** (win back): moves it from Churned to Active. Pressed by Account Executive, Sales Manager, Sales Ops.
+- **Draft** (reopen): moves it from Churned to Draft. Pressed by the administrator.
 
 ## Who may read it
 Account Executive, Marketing Manager, Sales Manager, Sales Ops, Sales Rep, Support Agent, Support Manager, and the Administrator. Other people do not see it at all.
@@ -62,4 +74,4 @@ On the reporting platform. Ask for one by its name.
 - Report: Accounts per territory
 - Report: Escalated cases still open
 - Report: Contracts expiring in 90 days
-- …and 60 more; search by name.
+- …and 62 more; search by name.

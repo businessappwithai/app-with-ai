@@ -77,7 +77,7 @@ erDiagram
     %% `,` within one; a row of one spans the full width).
     %%section entity: Author; name: Author; help: Who writes for the site and whether they can still publish.; rows: name, email | is_active
     %%section entity: Post; name: Post; help: The article, its address on the site, and who wrote it.; rows: title, slug | author_id | body
-    %%section entity: Post; name: Publishing; help: Whether the post is live and since when; readers only see published posts.; rows: status, published_at
+    %%section entity: Post; name: Publishing; help: Whether the post is live and since when; readers only see published posts.; rows: published_at
     %%section entity: Post; name: Discussion; help: Whether readers are still answering this post.; rows: last_comment_at
     %%section entity: Comment; name: Comment; help: Who wrote what, and under which post.; rows: post_id, reader_name | body
     %%section entity: Comment; name: Decision; help: When the comment was let through or turned down.; rows: approved_at, rejected_at
@@ -110,6 +110,24 @@ flowchart TD
     %%hook beforeCreate generateSlug on Post[field: slug]
     %%hook afterUpdate reindexSearch on Post
 
+%%meta name: Reindex Search — published
+%%meta kind: workflow
+%%workflow ReindexSearchWhenPublished entity: Post kind: hook status: published
+flowchart TD
+    A([Post becomes published]) --> B[afterUpdate: reindexSearch]
+    B --> C([Done])
+
+    %%hook afterUpdate reindexSearch on Post
+
+%%meta name: Reindex Search — archived
+%%meta kind: workflow
+%%workflow ReindexSearchWhenArchived entity: Post kind: hook status: archived
+flowchart TD
+    A([Post becomes archived]) --> B[afterUpdate: reindexSearch]
+    B --> C([Done])
+
+    %%hook afterUpdate reindexSearch on Post
+
 %% ---- Section 4: Status flow — a comment is read before it is shown ---------
 %%meta name: Comment Moderation
 %%meta kind: workflow
@@ -134,12 +152,12 @@ flowchart TD
     B -->|No| E([End])
     C --> E
 
-    %%action recordApproval trigger-workflow when: status == "approved" workflow: RecordComment message: Comment approved — recording it on the post
+    %% RecordComment is started by the status itself: it runs when the record becomes approved.
 
 %% ---- Section 6: Process — record the comment on its post -------------------
 %%meta name: Record Comment
 %%meta kind: workflow
-%%workflow RecordComment entity: Comment kind: saga trigger: rule
+%%workflow RecordComment entity: Comment kind: saga trigger: automatic operation: UPDATE status: approved
 flowchart TD
     A([Comment approved]) --> B[Set the post's last comment time]
     B --> C([Recorded])
@@ -151,3 +169,25 @@ flowchart TD
 %%report posts-by-author title: Who has written the most posts? entity: Post chart: bar x: author y: posts help: Shows who to thank and who to ask for the next article. sql: SELECT a.name::text AS author, COUNT(*) AS posts FROM bus_post p JOIN bus_author a ON a.id = p.author_id WHERE p.deleted_at IS NULL GROUP BY 1 ORDER BY 2 DESC LIMIT 10
 %%report posts-published-per-month title: How many posts go live each month? entity: Post chart: line x: month y: posts help: Whether the blog is keeping its pace. sql: SELECT to_char(date_trunc('month', published_at), 'YYYY-MM') AS month, COUNT(*) AS posts FROM bus_post WHERE deleted_at IS NULL AND published_at IS NOT NULL GROUP BY 1 ORDER BY 1
 %%dashboard blog-overview title: Blog overview role: administrator reports: comments-waiting, posts-by-author, posts-published-per-month help: What needs an answer today and whether the blog is alive.
+
+%% ---- State flows -----------------------------------------------------------
+%% How each of these records really moves, and what is done in each state. A
+%% record moves only by its buttons; the lines under a flow say who may press them.
+
+%%meta name: Post Lifecycle
+%%meta kind: workflow
+%%workflow PostLifecycle entity: Post kind: state
+stateDiagram-v2
+    %% draft: written and corrected by its author.
+    %% published: live on the site and in the search index.
+    %% archived: off the site, and out of the search index.
+    [*] --> draft
+    draft     --> published : publish
+    published --> draft     : unpublish
+    draft     --> archived  : archive
+    published --> archived  : archive
+    archived --> [*]
+
+    %%rbac role:administrator on Post.publish
+    %%rbac role:administrator on Post.unpublish
+    %%rbac role:administrator on Post.archive

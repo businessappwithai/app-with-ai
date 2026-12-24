@@ -194,3 +194,27 @@ describe("hookKey", () => {
     expect(hookKey("Compound")).not.toBe(hookKey("CompoundAlias"));
   });
 });
+
+describe("a hook bound to a state", () => {
+  const source = `
+%%workflow Won entity: Compound kind: hook status: closed_won
+flowchart TD
+    A --> B
+    %%hook afterUpdate recount on Compound
+%%workflow Lost entity: Compound kind: hook status: closed_lost
+    %%hook afterUpdate recount on Compound
+%%workflow Plain entity: Compound kind: hook
+    %%hook beforeUpdate tidy on Compound
+`;
+
+  it("carries its own section's state, and one handler may be bound to several", () => {
+    const warnings: string[] = [];
+    const hooks = compileHooks(source, ENTITIES, (m) => warnings.push(m));
+    expect(hooks.map((hook) => [hook.handler, hook.status])).toEqual([
+      ["recount", "closed_won"],
+      ["recount", "closed_lost"],
+      ["tidy", undefined],
+    ]);
+    expect(warnings).toEqual([]);
+  });
+});

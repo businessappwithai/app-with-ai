@@ -1852,7 +1852,7 @@ erDiagram
     %%field InformationRequest.request_channel help: Record the approved request channel exactly as defined in the relevant informationrequest process; it is used for operational reconciliation and reporting.
     %%field InformationRequest.status enum: GenericStatus
     %%field InformationRequest.status help: Choose the current controlled status; only authorized transitions are permitted and downstream student, finance or academic reports use this value.
-    %%section entity: InformationRequest; name: Operational details; help: Verify the informationrequest context and complete each required business input before committing or approving this record.; rows: person_id, learning_program_id | requested_on, request_channel | status
+    %%section entity: InformationRequest; name: Operational details; help: Verify the informationrequest context and complete each required business input before committing or approving this record.; rows: person_id, learning_program_id | requested_on, request_channel
     %%index InformationRequest(person_id)
     %%index InformationRequest(learning_program_id)
     %%entity AdmissionCycle help: Controlled admission window with an academic intake, deadlines and eligibility criteria. Applications outside the allowed window require explicit exception.
@@ -1952,7 +1952,7 @@ erDiagram
     %%field EnrollmentConfirmation.deposit_amount help: Enter the deposit amount in the institution-approved transaction currency. Verify reconciliations before issuing a final financial document.
     %%field EnrollmentConfirmation.status enum: GenericStatus
     %%field EnrollmentConfirmation.status help: Choose the current controlled status; only authorized transitions are permitted and downstream student, finance or academic reports use this value.
-    %%section entity: EnrollmentConfirmation; name: Operational details; help: Verify the enrollmentconfirmation context and complete each required business input before committing or approving this record.; rows: admission_offer_id, person_id | confirmed_on, deposit_amount | status
+    %%section entity: EnrollmentConfirmation; name: Operational details; help: Verify the enrollmentconfirmation context and complete each required business input before committing or approving this record.; rows: admission_offer_id, person_id | confirmed_on, deposit_amount
     %%index EnrollmentConfirmation(admission_offer_id)
     %%index EnrollmentConfirmation(person_id)
     %%entity EntranceExam help: Scheduled selection examination used by an admission cycle. Results must be verified before they influence admission rank.
@@ -2135,7 +2135,7 @@ erDiagram
     %%field LearnerProgramPlan.planned_graduation help: Record the approved planned graduation exactly as defined in the relevant learnerprogramplan process; it is used for operational reconciliation and reporting.
     %%field LearnerProgramPlan.status enum: GenericStatus
     %%field LearnerProgramPlan.status help: Choose the current controlled status; only authorized transitions are permitted and downstream student, finance or academic reports use this value.
-    %%section entity: LearnerProgramPlan; name: Identity and obligations; help: Verify the learnerprogramplan context and complete each required business input before committing or approving this record.; rows: learner_program_id, name | planned_graduation, status
+    %%section entity: LearnerProgramPlan; name: Identity and obligations; help: Verify the learnerprogramplan context and complete each required business input before committing or approving this record.; rows: learner_program_id, name | planned_graduation
     %%index LearnerProgramPlan(learner_program_id)
     %%entity LearnerPlanCourse help: Individual planned course that contributes toward a student program plan, with desired delivery term and completion tracking.
     %%entity LearnerPlanCourse icon: BookMarked
@@ -2194,7 +2194,7 @@ erDiagram
     %%field TransferCredit.credits help: Enter the measured credits using the documented institutional scale, nonnegative where applicable, so period comparisons remain valid.
     %%field TransferCredit.status enum: GenericStatus
     %%field TransferCredit.status help: Choose the current controlled status; only authorized transitions are permitted and downstream student, finance or academic reports use this value.
-    %%section entity: TransferCredit; name: Operational details; help: Verify the transfercredit context and complete each required business input before committing or approving this record.; rows: learner_profile_id, learning_course_id | source_institution, credits | status
+    %%section entity: TransferCredit; name: Operational details; help: Verify the transfercredit context and complete each required business input before committing or approving this record.; rows: learner_profile_id, learning_course_id | source_institution, credits
     %%index TransferCredit(learner_profile_id)
     %%index TransferCredit(learning_course_id)
     %%entity LearningEquivalency help: Institutional mapping between outside learning and an approved course. Mappings can expire as curricula change.
@@ -2585,7 +2585,7 @@ erDiagram
     %%field AccommodationPlan.adjustment_details help: Explain adjustment details in actionable language; avoid placing protected student details here unless the role is authorized.
     %%field AccommodationPlan.status enum: GenericStatus
     %%field AccommodationPlan.status help: Choose the current controlled status; only authorized transitions are permitted and downstream student, finance or academic reports use this value.
-    %%section entity: AccommodationPlan; name: Identity and obligations; help: Verify the accommodationplan context and complete each required business input before committing or approving this record.; rows: learner_profile_id, name | adjustment_details, status
+    %%section entity: AccommodationPlan; name: Identity and obligations; help: Verify the accommodationplan context and complete each required business input before committing or approving this record.; rows: learner_profile_id, name | adjustment_details
     %%index AccommodationPlan(learner_profile_id)
     %%entity CounsellingSession help: Confidential support interaction; store scheduling and permitted administrative notes only, not unrestricted clinical content.
     %%entity CounsellingSession icon: MessageCircleMore
@@ -2880,7 +2880,7 @@ erDiagram
     %%field PaymentPlan.installments help: Enter the whole-number installments; validate institution policy before using it for capacity, rank, or workload decisions.
     %%field PaymentPlan.status enum: GenericStatus
     %%field PaymentPlan.status help: Choose the current controlled status; only authorized transitions are permitted and downstream student, finance or academic reports use this value.
-    %%section entity: PaymentPlan; name: Identity and obligations; help: Verify the paymentplan context and complete each required business input before committing or approving this record.; rows: student_billing_account_id, name | installments, status
+    %%section entity: PaymentPlan; name: Identity and obligations; help: Verify the paymentplan context and complete each required business input before committing or approving this record.; rows: student_billing_account_id, name | installments
     %%index PaymentPlan(student_billing_account_id)
     %%entity PaymentInstallment help: Due amount on a student payment plan, used to identify scheduled obligations and missed installments.
     %%entity PaymentInstallment icon: CalendarSync
@@ -5497,8 +5497,26 @@ B --> C[Write payment and confirm allocation]
 C --> D[Notify finance and record reconciliation event]
 D --> E[Return final payment state]
 %%hook customValidate validatePaymentAgainstBillingBalance on StudentPayment[field: amount]
-%%hook afterUpdate reconcilePaymentAllocationTotals on StudentPayment[field: status]
+%% reconcilePaymentAllocationTotals runs when a button moves the record: see the sections after this one.
 %%hook beforeDelete blockDeletionOfSettledPayment on StudentPayment
+
+%%meta name: Reconcile Payment Allocation Totals — settled
+%%meta kind: workflow
+%%workflow ReconcilePaymentAllocationTotalsWhenSettled entity: StudentPayment kind: hook status: settled
+flowchart TD
+    A([Student Payment becomes settled]) --> B[afterUpdate: reconcilePaymentAllocationTotals]
+    B --> C([Done])
+
+    %%hook afterUpdate reconcilePaymentAllocationTotals on StudentPayment[field: status]
+
+%%meta name: Reconcile Payment Allocation Totals — refunded
+%%meta kind: workflow
+%%workflow ReconcilePaymentAllocationTotalsWhenRefunded entity: StudentPayment kind: hook status: refunded
+flowchart TD
+    A([Student Payment becomes refunded]) --> B[afterUpdate: reconcilePaymentAllocationTotals]
+    B --> C([Done])
+
+    %%hook afterUpdate reconcilePaymentAllocationTotals on StudentPayment[field: status]
 
 %%meta name: Student Case Referral Rule
 %%meta kind: rules
@@ -5518,3 +5536,165 @@ flowchart TD
 A([Active learner success plan]) --> B[Create case for follow-up]
 B --> C([Case opened for triage])
 %%step B CreateEntity entity: StudentCase as: newCaseId fields: {"learner_profile_id":"learner_profile_id","subject":"name","description":"name","case_type":"academic","priority":"normal","status":"open"}
+
+%% ---- State flows -----------------------------------------------------------
+%% How each of these records really moves, and what is done in each state. A
+%% record moves only by its buttons; the lines under a flow say who may press them.
+
+%%meta name: Information Request Lifecycle
+%%meta kind: workflow
+%%workflow InformationRequestLifecycle entity: InformationRequest kind: state
+stateDiagram-v2
+    %% draft: the question is written down.
+    %% active: admissions is answering it.
+    %% suspended: waiting to hear back from the person.
+    %% completed: answered.
+    %% cancelled: withdrawn or a duplicate.
+    [*] --> draft
+    draft     --> active    : open
+    active    --> suspended : await_reply
+    suspended --> active    : reply_received
+    active    --> completed : answer
+    draft     --> cancelled : cancel
+    active    --> cancelled : cancel
+    suspended --> cancelled : cancel
+    completed --> [*]
+    cancelled --> [*]
+
+    %%rbac role:admissions_officer on InformationRequest.open
+    %%rbac role:admissions_officer on InformationRequest.await_reply
+    %%rbac role:admissions_officer on InformationRequest.reply_received
+    %%rbac role:admissions_officer on InformationRequest.answer
+    %%rbac role:admissions_officer on InformationRequest.cancel
+
+%%meta name: Enrollment Confirmation Lifecycle
+%%meta kind: workflow
+%%workflow EnrollmentConfirmationLifecycle entity: EnrollmentConfirmation kind: state
+stateDiagram-v2
+    %% draft: the applicant's answer is awaited.
+    %% active: the acceptance is being checked.
+    %% suspended: held until the deposit arrives.
+    %% completed: the place is confirmed.
+    %% cancelled: the place was declined.
+    [*] --> draft
+    draft     --> active    : receive
+    active    --> suspended : await_deposit
+    suspended --> active    : deposit_received
+    active    --> completed : confirm
+    draft     --> cancelled : decline
+    active    --> cancelled : decline
+    suspended --> cancelled : decline
+    completed --> [*]
+    cancelled --> [*]
+
+    %%rbac role:admissions_officer on EnrollmentConfirmation.receive
+    %%rbac role:admissions_officer on EnrollmentConfirmation.await_deposit
+    %%rbac role:admissions_officer on EnrollmentConfirmation.deposit_received
+    %%rbac role:admissions_officer on EnrollmentConfirmation.confirm
+    %%rbac role:admissions_officer on EnrollmentConfirmation.decline
+
+%%meta name: Learner Program Plan Lifecycle
+%%meta kind: workflow
+%%workflow LearnerProgramPlanLifecycle entity: LearnerProgramPlan kind: state
+stateDiagram-v2
+    %% draft: courses are being chosen.
+    %% active: the plan the learner follows.
+    %% suspended: the learner is on a break.
+    %% completed: every requirement is met.
+    %% cancelled: dropped or replaced by a newer plan.
+    [*] --> draft
+    draft     --> active    : approve
+    active    --> suspended : suspend
+    suspended --> active    : resume
+    active    --> completed : complete
+    draft     --> cancelled : cancel
+    active    --> cancelled : replace
+    suspended --> cancelled : cancel
+    completed --> [*]
+    cancelled --> [*]
+
+    %%rbac role:registrar on LearnerProgramPlan.approve
+    %%rbac role:registrar on LearnerProgramPlan.suspend
+    %%rbac role:registrar on LearnerProgramPlan.resume
+    %%rbac role:registrar on LearnerProgramPlan.complete
+    %%rbac role:registrar on LearnerProgramPlan.cancel
+    %%rbac role:registrar on LearnerProgramPlan.replace
+
+%%meta name: Transfer Credit Lifecycle
+%%meta kind: workflow
+%%workflow TransferCreditLifecycle entity: TransferCredit kind: state
+stateDiagram-v2
+    %% draft: the earlier study is recorded.
+    %% active: its equivalence is being judged.
+    %% suspended: waiting for a syllabus or a transcript.
+    %% completed: the credit counts.
+    %% cancelled: not accepted.
+    [*] --> draft
+    draft     --> active    : evaluate
+    active    --> suspended : await_evidence
+    suspended --> active    : evidence_received
+    active    --> completed : award
+    active    --> cancelled : decline
+    draft     --> cancelled : withdraw
+    suspended --> cancelled : decline
+    completed --> [*]
+    cancelled --> [*]
+
+    %%rbac role:registrar on TransferCredit.evaluate
+    %%rbac role:registrar on TransferCredit.await_evidence
+    %%rbac role:registrar on TransferCredit.evidence_received
+    %%rbac role:registrar on TransferCredit.award
+    %%rbac role:registrar on TransferCredit.decline
+    %%rbac role:registrar on TransferCredit.withdraw
+
+%%meta name: Accommodation Plan Lifecycle
+%%meta kind: workflow
+%%workflow AccommodationPlanLifecycle entity: AccommodationPlan kind: state
+stateDiagram-v2
+    %% draft: needs and evidence are gathered.
+    %% active: staff who need to know put it into practice.
+    %% suspended: paused while it is reviewed.
+    %% completed: its period has ended.
+    %% cancelled: not needed.
+    [*] --> draft
+    draft     --> active    : approve
+    active    --> suspended : suspend
+    suspended --> active    : resume
+    active    --> completed : end
+    draft     --> cancelled : cancel
+    active    --> cancelled : cancel
+    suspended --> cancelled : cancel
+    completed --> [*]
+    cancelled --> [*]
+
+    %%rbac role:advisor on AccommodationPlan.approve
+    %%rbac role:advisor on AccommodationPlan.suspend
+    %%rbac role:advisor on AccommodationPlan.resume
+    %%rbac role:advisor on AccommodationPlan.end
+    %%rbac role:advisor on AccommodationPlan.cancel
+
+%%meta name: Payment Plan Lifecycle
+%%meta kind: workflow
+%%workflow PaymentPlanLifecycle entity: PaymentPlan kind: state
+stateDiagram-v2
+    %% draft: the instalments are being agreed.
+    %% active: instalments are collected.
+    %% suspended: collection is paused; the debt remains.
+    %% completed: paid in full.
+    %% cancelled: ended, and what is left is owed at once.
+    [*] --> draft
+    draft     --> active    : agree
+    active    --> suspended : pause
+    suspended --> active    : resume
+    active    --> completed : settle
+    draft     --> cancelled : cancel
+    active    --> cancelled : cancel
+    suspended --> cancelled : cancel
+    completed --> [*]
+    cancelled --> [*]
+
+    %%rbac role:finance_officer on PaymentPlan.agree
+    %%rbac role:finance_officer on PaymentPlan.pause
+    %%rbac role:finance_officer on PaymentPlan.resume
+    %%rbac role:finance_officer on PaymentPlan.settle
+    %%rbac role:finance_officer on PaymentPlan.cancel

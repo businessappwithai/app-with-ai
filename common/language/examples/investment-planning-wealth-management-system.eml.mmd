@@ -2280,11 +2280,11 @@ erDiagram
 
     %% Form layout: headed sections of two-column rows (`|` between rows,
     %% `,` within one; a row of one spans the full width).
-    %%section entity: Party; name: Party; help: Anyone the firm deals with — a person or an organisation — under the name every screen shows.; rows: display_name, party_type | status
+    %%section entity: Party; name: Party; help: Anyone the firm deals with — a person or an organisation — under the name every screen shows.; rows: display_name, party_type
     %%section entity: Person; name: Name; help: The person's legal name, as identity documents and KYC checks must match it.; rows: first_name, middle_name | last_name, party_id
     %%section entity: Person; name: Profile; help: The personal facts suitability and tax residency are judged on.; rows: date_of_birth, gender | marital_status, nationality | occupation
     %%section entity: Organization; name: Organisation; help: The legal entity as its registration documents name it, and the identifiers tax and KYC checks use.; rows: legal_name, organization_type | registration_number, tax_identifier | party_id
-    %%section entity: Household; name: Household; help: The family or group advised together, the advisor who leads it, and whether it is still a client.; rows: name, status | primary_advisor_id, relationship_manager_reference
+    %%section entity: Household; name: Household; help: The family or group advised together, the advisor who leads it, and whether it is still a client.; rows: name | primary_advisor_id, relationship_manager_reference
     %%section entity: Household; name: Wealth and risk; help: What the household earns, what it is worth, and the risk profile its plans must respect.; rows: annual_income, net_worth | risk_profile_id
     %%section entity: HouseholdMember; name: Membership; help: Who belongs to the household, how they are related, and their share of what it owns.; rows: household_id, party_id | relationship_type, ownership_percentage | is_primary
     %%section entity: HouseholdMember; name: Period; help: When the person joined the household and, if they have left it, when.; rows: start_date, end_date
@@ -2294,31 +2294,31 @@ erDiagram
     %%section entity: ContactPoint; name: Contact point; help: One way to reach a party, whether it is the default, and whether it has been proven to reach them.; rows: party_id, contact_type | value | is_primary, verified
     %%section entity: Nominee; name: Nomination; help: Who receives a share of the client's holdings on death, and how large that share is.; rows: client_id, nominee_party_id | relationship_type, allocation_percentage
     %%section entity: Nominee; name: Period; help: When the nomination took effect and when it was revoked, if it was.; rows: start_date, end_date
-    %%section entity: PowerOfAttorney; name: Authority; help: Who granted authority to act for them, to whom, and what it covers.; rows: grantor_party_id, attorney_party_reference | status | scope
+    %%section entity: PowerOfAttorney; name: Authority; help: Who granted authority to act for them, to whom, and what it covers.; rows: grantor_party_id, attorney_party_reference | scope
     %%section entity: PowerOfAttorney; name: Validity; help: When the power took effect and when it lapses — instructions outside these dates are refused.; rows: effective_date, expiry_date
-    %%section entity: OrganizationUnit; name: Unit; help: A branch, region or desk of the firm and the unit it reports into.; rows: name, unit_type | organization_unit_id, status
-    %%section entity: Advisor; name: Advisor; help: The person who advises clients, the unit they work in, and whether they can take new households.; rows: party_id, employee_number | organization_unit_id, advisor_type | status
+    %%section entity: OrganizationUnit; name: Unit; help: A branch, region or desk of the firm and the unit it reports into.; rows: name, unit_type | organization_unit_id
+    %%section entity: Advisor; name: Advisor; help: The person who advises clients, the unit they work in, and whether they can take new households.; rows: party_id, employee_number | organization_unit_id, advisor_type
     %%section entity: Advisor; name: Licence; help: The regulatory licence that allows them to advise, and when it must be renewed.; rows: license_number, license_expiry
     %%section entity: AdvisorAssignment; name: Assignment; help: Which advisor serves which household, in what capacity, and whether they lead it.; rows: advisor_id, household_id | assignment_type, is_primary | start_date, end_date
-    %%section entity: Team; name: Team; help: A group of advisors working together, the unit it belongs to, and what kind of work it does.; rows: name, team_type | organization_unit_id, status
+    %%section entity: Team; name: Team; help: A group of advisors working together, the unit it belongs to, and what kind of work it does.; rows: name, team_type | organization_unit_id
     %%section entity: TeamMember; name: Membership; help: Which advisor is on which team, in what role, and for how long.; rows: team_id, advisor_id | role | start_date, end_date
     %%section entity: Prospect; name: Prospect; help: A party who may become a client, where they came from, and the advisor pursuing them.; rows: party_id | source, assigned_advisor_id
     %%section entity: Prospect; name: Potential; help: How promising the prospect looks, what they might bring, and when the next step is due.; rows: lead_score, estimated_aum | next_action_date
     %%section entity: Interaction; name: Interaction; help: One conversation or meeting with a party — who, when, how, and what was discussed.; rows: party_id, advisor_id | interaction_type, interaction_at | subject | notes
-    %%section entity: Activity; name: Activity; help: A task for a client's advisor, how urgent it is, and when it must be done.; rows: subject | client_id, advisor_id | activity_type, priority | due_date, status | completed_at
+    %%section entity: Activity; name: Activity; help: A task for a client's advisor, how urgent it is, and when it must be done.; rows: subject | client_id, advisor_id | activity_type, priority | due_date | completed_at
     %%section entity: ServiceRequest; name: Request; help: Something the client asked the firm to do and where it stands.; rows: subject | client_id, request_type | priority | submitted_at, completed_at
-    %%section entity: OnboardingCase; name: Onboarding; help: The process of turning a prospect into a client — who runs it and how far it has got.; rows: client_id, prospect_id | status, assigned_advisor_id | started_date, completed_date
+    %%section entity: OnboardingCase; name: Onboarding; help: The process of turning a prospect into a client — who runs it and how far it has got.; rows: client_id, prospect_id | assigned_advisor_id | started_date, completed_date
     %%section entity: KYCRecord; name: KYC; help: The client's know-your-customer standing — no account may be opened or traded without a current one.; rows: client_id, kyc_status | kyc_type, kyc_identifier
     %%section entity: KYCRecord; name: Verification; help: When identity was last verified, against what source, and when it must be done again.; rows: verification_date, verification_source | expiry_date
-    %%section entity: KYCVerification; name: Check; help: One identity check performed for the KYC record and its outcome.; rows: kyc_record_id, verification_type | status, verified_at | verification_source, reference_number
+    %%section entity: KYCVerification; name: Check; help: One identity check performed for the KYC record and its outcome.; rows: kyc_record_id, verification_type | verified_at | verification_source, reference_number
     %%section entity: FATCADeclaration; name: Declaration; help: The client's US tax status, which decides whether their accounts are reported to the IRS.; rows: client_id, us_person | tax_residency, country | tin, declaration_date
-    %%section entity: CRSDeclaration; name: Declaration; help: Where the client is tax resident, which decides which countries their accounts are reported to.; rows: client_id, status | tax_residency, country | tin, declaration_date
-    %%section entity: SuitabilityAssessment; name: Assessment; help: The test of what investments suit the client, who ran it, and what it concluded.; rows: client_id, assessor_id | assessment_type, assessment_date | status, result
+    %%section entity: CRSDeclaration; name: Declaration; help: Where the client is tax resident, which decides which countries their accounts are reported to.; rows: client_id | tax_residency, country | tin, declaration_date
+    %%section entity: SuitabilityAssessment; name: Assessment; help: The test of what investments suit the client, who ran it, and what it concluded.; rows: client_id, assessor_id | assessment_type, assessment_date | result
     %%section entity: IdentityDocument; name: Document; help: A passport, ID card or similar the party has supplied, and whether it has been verified.; rows: party_id, document_type | document_number, verification_status | issue_date, expiry_date
-    %%section entity: ESignatureRequest; name: Signature request; help: A document sent to the client for electronic signature and where it stands with the provider.; rows: client_id, document_id | status, provider_reference | requested_at, signed_at
+    %%section entity: ESignatureRequest; name: Signature request; help: A document sent to the client for electronic signature and where it stands with the provider.; rows: client_id, document_id | provider_reference | requested_at, signed_at
     %%section entity: BankAccount; name: Bank account; help: An account the client pays from and is paid into, and whether it is the default.; rows: client_id, is_primary | bank_name, account_type | account_number, verification_status
     %%section entity: BankAccount; name: Branch; help: The branch that holds the account and the code payments are routed by.; rows: branch, ifsc
-    %%section entity: Document; name: Document; help: A file held about a party, what kind it is, and when it was received.; rows: party_id, document_type | file_name, status | document_url | uploaded_at
+    %%section entity: Document; name: Document; help: A file held about a party, what kind it is, and when it was received.; rows: party_id, document_type | file_name | document_url | uploaded_at
     %%section entity: AuditEvent; name: Event; help: What was done, by whom, when, and from where — the record a regulator asks for.; rows: timestamp, action | user_reference, source | ip_address, correlation_reference
     %%section entity: AuditEvent; name: Change; help: The record that was changed and its value before and after.; rows: entity_type, entity_reference | before_value | after_value
     %%section entity: FinancialPlan; name: Plan; help: The household's financial plan, which version is in force, and who prepared it.; rows: plan_number, plan_version | household_id, advisor_id | base_currency
@@ -2328,47 +2328,47 @@ erDiagram
     %%section entity: IncomeSource; name: Period; help: When the income starts and stops; a pension starts on the day it is first paid.; rows: start_date, end_date
     %%section entity: Expense; name: Expense; help: Money the household spends that the plan must fund, and whether it rises with inflation.; rows: financial_plan_id, expense_type | amount, frequency | inflation_linked
     %%section entity: Expense; name: Period; help: When the expense begins and ends — school fees stop when the youngest leaves.; rows: start_date, end_date
-    %%section entity: Liability; name: Liability; help: A debt the household owes, how much is left, and what it costs.; rows: financial_plan_id, liability_type | outstanding_amount, interest_rate | monthly_payment, status | maturity_date
+    %%section entity: Liability; name: Liability; help: A debt the household owes, how much is left, and what it costs.; rows: financial_plan_id, liability_type | outstanding_amount, interest_rate | monthly_payment | maturity_date
     %%section entity: CashFlow; name: Cash flow; help: One projected flow of money in the plan, what it is for, and how often it recurs.; rows: financial_plan_id, cashflow_type | category, amount | frequency, inflation_linked
     %%section entity: CashFlow; name: Period; help: The years the flow runs between.; rows: start_date, end_date
     %%section entity: Goal; name: Goal; help: Something the household is saving towards, which plan funds it, and how important it is.; rows: name, goal_type | household_id, financial_plan_id | priority
     %%section entity: Goal; name: Target; help: How much is needed, by when, and how much of it is already covered.; rows: target_amount, target_date | funded_percentage
     %%section entity: GoalFunding; name: Funding; help: What is set aside for a goal — a holding, a portfolio or a cash flow — and how much of it.; rows: goal_id, allocated_amount | portfolio_id, security_id | cashflow_id
     %%section entity: GoalProjection; name: Projection; help: What a scenario expects the goal to be worth on a date, and the shortfall if it falls short.; rows: goal_id, scenario_id | projection_date, result | projected_value, shortfall
-    %%section entity: Scenario; name: Scenario; help: A what-if the plan is tested against, and whether it is the one presented to the household.; rows: name, scenario_type | financial_plan_id, status | description
+    %%section entity: Scenario; name: Scenario; help: A what-if the plan is tested against, and whether it is the one presented to the household.; rows: name, scenario_type | financial_plan_id | description
     %%section entity: ScenarioAssumption; name: Assumption; help: One figure the scenario changes from the plan's base assumptions.; rows: scenario_id, assumption_type | value, unit
-    %%section entity: RiskAssessment; name: Assessment; help: The questionnaire that measures how much risk the client can bear, and what it found.; rows: client_id, household_id | assessment_type, assessment_date | status, result
-    %%section entity: RiskProfile; name: Profile; help: The risk category investments must stay within, and the assessment it was set from.; rows: client_id, household_id | risk_score, risk_category | assessment_id, status
+    %%section entity: RiskAssessment; name: Assessment; help: The questionnaire that measures how much risk the client can bear, and what it found.; rows: client_id, household_id | assessment_type, assessment_date | result
+    %%section entity: RiskProfile; name: Profile; help: The risk category investments must stay within, and the assessment it was set from.; rows: client_id, household_id | risk_score, risk_category | assessment_id
     %%section entity: RiskProfile; name: Validity; help: When the profile took effect and when it must be reassessed.; rows: effective_date, expiry_date
     %%section entity: RiskProfileHistory; name: Change; help: An earlier risk profile and why it was replaced — what a suitability review looks back on.; rows: risk_profile_id | risk_score, risk_category | effective_date, expiry_date | reason
-    %%section entity: Security; name: Security; help: An instrument that can be held or traded, the ticker and ISIN it is identified by, and whether it can still be bought.; rows: name, symbol | isin, security_type_id | currency, status
-    %%section entity: SecurityType; name: Type; help: A kind of instrument and the category it reports under.; rows: name, category | status
+    %%section entity: Security; name: Security; help: An instrument that can be held or traded, the ticker and ISIN it is identified by, and whether it can still be bought.; rows: name, symbol | isin, security_type_id | currency
+    %%section entity: SecurityType; name: Type; help: A kind of instrument and the category it reports under.; rows: name, category
     %%section entity: MutualFundScheme; name: Scheme; help: The fund scheme, the house that runs it, and the codes it is ordered by.; rows: scheme_name, scheme_code | security_id, amc_id | isin
     %%section entity: MutualFundScheme; name: Classification; help: What kind of fund it is, which plan and option, and the benchmark and risk it is measured against.; rows: category, risk_level | plan_type, option_type | benchmark
-    %%section entity: AMC; name: Asset manager; help: The fund house, its regulatory registration, and whether its schemes can be sold.; rows: name, registration_number | status
+    %%section entity: AMC; name: Asset manager; help: The fund house, its regulatory registration, and whether its schemes can be sold.; rows: name, registration_number
     %%section entity: ProductPrice; name: Price; help: A security's price on a date, what kind of price it is, and where it was sourced.; rows: security_id, price_date | price, price_type | source
-    %%section entity: AssetClass; name: Asset class; help: A class of asset allocation targets are set against, and the broader class it falls under.; rows: name, asset_class_id | status
-    %%section entity: InvestmentAccount; name: Account; help: An account the client holds investments in, at which institution, and how it is owned.; rows: account_number, status | client_id, institution_id | account_type, ownership_type | opened_date
-    %%section entity: Folio; name: Folio; help: The folio number a fund house holds the client's units in for one scheme.; rows: folio_number, status | investment_account_id, mutual_fund_scheme_id
-    %%section entity: Portfolio; name: Portfolio; help: A managed set of holdings for the household, what it is for, and the risk profile it must respect.; rows: portfolio_name, status | household_id, portfolio_type | risk_profile_id, base_currency | investment_objective
+    %%section entity: AssetClass; name: Asset class; help: A class of asset allocation targets are set against, and the broader class it falls under.; rows: name, asset_class_id
+    %%section entity: InvestmentAccount; name: Account; help: An account the client holds investments in, at which institution, and how it is owned.; rows: account_number | client_id, institution_id | account_type, ownership_type | opened_date
+    %%section entity: Folio; name: Folio; help: The folio number a fund house holds the client's units in for one scheme.; rows: folio_number | investment_account_id, mutual_fund_scheme_id
+    %%section entity: Portfolio; name: Portfolio; help: A managed set of holdings for the household, what it is for, and the risk profile it must respect.; rows: portfolio_name | household_id, portfolio_type | risk_profile_id, base_currency | investment_objective
     %%section entity: PortfolioAccount; name: Account in portfolio; help: Which investment account is managed as part of the portfolio, and for how long.; rows: portfolio_id, investment_account_id | start_date, end_date
     %%section entity: Holding; name: Holding; help: A position in one security within a portfolio and how much of it is held.; rows: portfolio_id, security_id | quantity, weight
     %%section entity: Holding; name: Value; help: What the position cost, what it is worth now, and the gain not yet realised.; rows: average_cost, cost_value | market_value, unrealized_gain
     %%section entity: HoldingLot; name: Lot; help: One purchase that makes up a holding — when, how much, at what cost, and how its gain is taxed.; rows: holding_id, acquisition_date | quantity, cost_basis | tax_status
     %%section entity: PortfolioValuation; name: Valuation; help: What the portfolio was worth on a date, split between invested and cash.; rows: portfolio_id, valuation_date | market_value, cost_value | cash_value, net_value
-    %%section entity: AssetAllocationModel; name: Model; help: A target mix of asset classes for one risk category, which portfolios are rebalanced towards.; rows: name, risk_category | status | description
+    %%section entity: AssetAllocationModel; name: Model; help: A target mix of asset classes for one risk category, which portfolios are rebalanced towards.; rows: name, risk_category | description
     %%section entity: AllocationTarget; name: Target; help: The share of one asset class in the model and the band it may drift within before rebalancing.; rows: asset_allocation_model_id, asset_class_id | target_percentage | min_percentage, max_percentage
-    %%section entity: InvestmentTransaction; name: Transaction; help: A completed trade or corporate action against a holding, and the order it came from.; rows: transaction_type, status | portfolio_id, holding_id | order_id, transaction_date
+    %%section entity: InvestmentTransaction; name: Transaction; help: A completed trade or corporate action against a holding, and the order it came from.; rows: transaction_type | portfolio_id, holding_id | order_id, transaction_date
     %%section entity: InvestmentTransaction; name: Amount; help: How many units moved, at what price, and for what total.; rows: quantity, price | amount
     %%section entity: Order; name: Order; help: An instruction to buy or sell, for which client and portfolio, and where it stands.; rows: order_type | client_id, portfolio_id | security_id
     %%section entity: Order; name: Size and execution; help: How much was ordered and when it was placed and filled.; rows: quantity, amount | ordered_at, executed_at
-    %%section entity: SIPInstruction; name: Instruction; help: A standing instruction to invest a fixed amount regularly, and the bank mandate that pays for it.; rows: client_id, status | security_id, portfolio_id | amount, frequency | mandate_reference
+    %%section entity: SIPInstruction; name: Instruction; help: A standing instruction to invest a fixed amount regularly, and the bank mandate that pays for it.; rows: client_id | security_id, portfolio_id | amount, frequency | mandate_reference
     %%section entity: SIPInstruction; name: Schedule; help: When the instalments start and stop, and the date of the next one.; rows: start_date, end_date | next_execution_date
     %%section entity: InvestmentRecommendation; name: Recommendation; help: Advice given to a household, by whom, for which portfolio, and where it stands.; rows: household_id, advisor_id | portfolio_id, recommendation_type | recommendation_date | rationale
     %%section entity: InvestmentRecommendation; name: Suitability; help: Whether the advice fits the household's risk profile — unsuitable advice cannot be executed.; rows: risk_profile_id, suitability_status
     %%section entity: RecommendationItem; name: Item; help: One security or asset class the recommendation proposes, how much to put in it, and why.; rows: investment_recommendation_id | security_id, asset_class_id | recommended_amount, target_percentage | reason
     %%section entity: SuitabilityResult; name: Result; help: The suitability check of a recommendation against the client's assessment, and its verdict on risk and eligibility.; rows: investment_recommendation_id, assessment_id | result, evaluated_at | risk_result, eligibility_result | reason
-    %%section entity: RecommendationApproval; name: Approval; help: The supervisor's sign-off on a recommendation before it reaches the client.; rows: investment_recommendation_id, approver_id | status, approved_at | comments
+    %%section entity: RecommendationApproval; name: Approval; help: The supervisor's sign-off on a recommendation before it reaches the client.; rows: investment_recommendation_id, approver_id | approved_at | comments
     %%section entity: Proposal; name: Proposal; help: The document that puts a recommendation to the client, which version it is, and where it stands.; rows: proposal_number, proposal_version | investment_recommendation_id, client_id
     %%section entity: Proposal; name: Validity; help: When the proposal was issued and the day it lapses if the client has not accepted it.; rows: proposal_date, expiry_date
     %%section entity: ClientAcceptance; name: Decision; help: The client's answer to a proposal, when they gave it, and what they said.; rows: proposal_id, client_id | decision, decision_at | comments
@@ -2376,26 +2376,26 @@ erDiagram
     %%section entity: PerformanceSnapshot; name: Snapshot; help: The portfolio's value and returns on a date, against its benchmark.; rows: portfolio_id, snapshot_date | market_value, absolute_return | xirr, time_weighted_return | benchmark_return
     %%section entity: ClientReview; name: Review; help: A periodic review of the client's affairs, who held it, and when the next one is due.; rows: client_id, advisor_id | review_date, next_review_date
     %%section entity: ClientReview; name: Findings; help: Where the client's portfolio, goals and risk stood at the review, and what was recommended.; rows: portfolio_status, goal_status | risk_status | recommendations
-    %%section entity: FeeSchedule; name: Fee; help: A fee the firm charges, how it is calculated, and how often it is billed.; rows: name, fee_type | rate, frequency | status
-    %%section entity: Commission; name: Commission; help: Commission earned on a client's investment, from which security, and whether it has been received.; rows: client_id, security_id | commission_type, status | amount, earned_date
-    %%section entity: CommissionReconciliation; name: Reconciliation; help: What the product provider was expected to pay against what arrived, and when it was checked.; rows: commission_id, status | expected_amount, received_amount | reconciliation_date
+    %%section entity: FeeSchedule; name: Fee; help: A fee the firm charges, how it is calculated, and how often it is billed.; rows: name, fee_type | rate, frequency
+    %%section entity: Commission; name: Commission; help: Commission earned on a client's investment, from which security, and whether it has been received.; rows: client_id, security_id | commission_type | amount, earned_date
+    %%section entity: CommissionReconciliation; name: Reconciliation; help: What the product provider was expected to pay against what arrived, and when it was checked.; rows: commission_id | expected_amount, received_amount | reconciliation_date
     %%section entity: Equity; name: Equity; help: The listing details of a share — where it trades, its ticker, and its sector.; rows: security_id, exchange | ticker, sector
     %%section entity: Bond; name: Bond; help: Who issued the bond, what it pays, when it matures, and how its credit is rated.; rows: security_id, issuer | coupon_rate, maturity_date | credit_rating
     %%section entity: AIF; name: Fund; help: The alternative investment fund, its category, and the least a client may invest in it.; rows: security_id, fund_name | category, minimum_investment
     %%section entity: PMS; name: Mandate; help: The portfolio management service, its provider and strategy, and the minimum ticket.; rows: security_id, provider_name | strategy_name, minimum_investment
     %%section entity: Insurance; name: Policy; help: The insurance product held, who underwrites it, what it pays out, and what it costs.; rows: security_id, insurer | policy_type, premium | sum_assured
     %%section entity: RealEstate; name: Property; help: A property held as an investment, where it is, what it cost and what it is worth now.; rows: security_id, property_type | location | acquisition_value, current_value
-    %%section entity: STPInstruction; name: Instruction; help: A standing transfer from one fund to another, how much moves and how often.; rows: client_id, status | source_security_id, target_security_reference | amount, frequency
-    %%section entity: SWPInstruction; name: Instruction; help: A standing withdrawal paid out to the client from a fund, how much and how often.; rows: client_id, security_id | amount, frequency | start_date, status
-    %%section entity: CorporateAction; name: Action; help: An event at the issuer — a dividend, split or merger — that changes the holdings of everyone who owns the security.; rows: security_id, action_type | record_date, effective_date | status | details
+    %%section entity: STPInstruction; name: Instruction; help: A standing transfer from one fund to another, how much moves and how often.; rows: client_id | source_security_id, target_security_reference | amount, frequency
+    %%section entity: SWPInstruction; name: Instruction; help: A standing withdrawal paid out to the client from a fund, how much and how often.; rows: client_id, security_id | amount, frequency | start_date
+    %%section entity: CorporateAction; name: Action; help: An event at the issuer — a dividend, split or merger — that changes the holdings of everyone who owns the security.; rows: security_id, action_type | record_date, effective_date | details
     %%section entity: TaxLot; name: Tax lot; help: The cost and date of a holding lot as the tax year sees it, which decides the gain on sale.; rows: holding_lot_id, tax_year | acquisition_date, quantity | cost_basis
     %%section entity: CapitalGain; name: Gain; help: A gain or loss realised by selling a tax lot, and whether it is short- or long-term.; rows: tax_lot_id, tax_year | sale_date, gain_type | sale_proceeds, cost_basis | gain_amount
-    %%section entity: Benchmark; name: Benchmark; help: An index portfolios are compared against.; rows: name, symbol | benchmark_type, status
+    %%section entity: Benchmark; name: Benchmark; help: An index portfolios are compared against.; rows: name, symbol | benchmark_type
     %%section entity: PerformanceAttribution; name: Attribution; help: How much one asset class contributed to the snapshot's return, split into allocation and selection.; rows: performance_snapshot_id, asset_class_id | contribution | allocation_effect, selection_effect
-    %%section entity: RevenueHierarchy; name: Level; help: A level of the structure revenue is rolled up through, and the level above it.; rows: name, level_type | revenue_hierarchy_id, status
-    %%section entity: SubBroker; name: Sub-broker; help: An intermediary who brings clients to the firm, the code their business is credited to, and whether they are active.; rows: name, code | party_id, status
-    %%section entity: AdvancedComplianceRecord; name: Compliance check; help: A compliance review of a client beyond KYC, when it was done, and what it found.; rows: client_id, compliance_type | review_date, status | result
-    %%section entity: ExternalIntegration; name: Integration; help: A connection to an outside system, where it points, and when it last exchanged data.; rows: provider_name, integration_type | endpoint_url | status, last_sync_at
+    %%section entity: RevenueHierarchy; name: Level; help: A level of the structure revenue is rolled up through, and the level above it.; rows: name, level_type | revenue_hierarchy_id
+    %%section entity: SubBroker; name: Sub-broker; help: An intermediary who brings clients to the firm, the code their business is credited to, and whether they are active.; rows: name, code | party_id
+    %%section entity: AdvancedComplianceRecord; name: Compliance check; help: A compliance review of a client beyond KYC, when it was done, and what it found.; rows: client_id, compliance_type | review_date | result
+    %%section entity: ExternalIntegration; name: Integration; help: A connection to an outside system, where it points, and when it last exchanged data.; rows: provider_name, integration_type | endpoint_url | last_sync_at
 
 %%rbac role:advisor on Party.read
 %%rbac role:advisor on Client.read
@@ -2507,7 +2507,7 @@ flowchart TD
     C --> Z([End: Review completed])
     D --> Z
 
-    %%action startRebalanceReview trigger-workflow when: status == "approved" workflow: Rebalancing message: Start the approved rebalance process
+    %% Rebalancing is started by the status itself: it runs when the record becomes approved.
 
 %%meta name: KYCCompleteness
 %%meta kind: rules
@@ -2531,7 +2531,7 @@ flowchart TD
     C --> Z([End: Review completed])
     D --> Z
 
-    %%action startAcceptedRecommendation trigger-workflow when: status == "accepted" workflow: RecommendationExecution message: Start the accepted recommendation process
+    %% RecommendationExecution is started by the status itself: it runs when the record becomes accepted.
 
 %%meta name: TransactionEligibility
 %%meta kind: rules
@@ -2713,7 +2713,7 @@ stateDiagram-v2
 
 %%meta name: ClientOnboarding
 %%meta kind: workflow
-%%workflow ClientOnboarding entity: OnboardingCase kind: saga trigger: rule
+%%workflow ClientOnboarding entity: OnboardingCase kind: saga trigger: automatic operation: CREATE
 %% Original process steps require domain handlers; Agent steps are skipped by the current runtime.
 flowchart TD
     Start([Start])
@@ -2742,7 +2742,7 @@ flowchart TD
 
 %%meta name: RecommendationExecution
 %%meta kind: workflow
-%%workflow RecommendationExecution entity: InvestmentRecommendation kind: saga trigger: rule
+%%workflow RecommendationExecution entity: InvestmentRecommendation kind: saga trigger: automatic operation: UPDATE status: accepted
 %% Original process steps require domain handlers; Agent steps are skipped by the current runtime.
 flowchart TD
     Start([Start])
@@ -2780,7 +2780,7 @@ flowchart TD
 
 %%meta name: Rebalancing
 %%meta kind: workflow
-%%workflow Rebalancing entity: RebalanceRecommendation kind: saga trigger: rule
+%%workflow Rebalancing entity: RebalanceRecommendation kind: saga trigger: automatic operation: UPDATE status: approved
 %% Original process steps require domain handlers; Agent steps are skipped by the current runtime.
 flowchart TD
     Start([Start])
@@ -2836,7 +2836,7 @@ flowchart TD
     D -->|No| N[Keep the current case]
     Y --> E([End: Initiation considered])
     N --> E
-    %%action startClientOnboarding trigger-workflow when: status == "started" workflow: ClientOnboarding message: Start the recorded onboarding process
+    %% ClientOnboarding is started by the status itself: it runs when the record is created.
 
 %% ---- The reporting pass (llms.txt §1.1.7) ----------------------------------
 %%
@@ -3183,7 +3183,7 @@ erDiagram
 %%field DataConsent.collection_channel help: Where the choice was captured, such as portal, paper, recorded call or branch desk.
 %%field DataConsent.evidence_reference help: The immutable receipt, signature envelope or recording locator used during an audit or dispute.
 %%field DataConsent.withdrawal_reason help: Why the client withdrew permission, retained to explain which future processing and communications must stop.
-%%section entity: DataConsent; name: Decision; help: Who made the choice, for which purpose, against which notice, and whether it currently permits processing.; rows: client_id, purpose | status, notice_version
+%%section entity: DataConsent; name: Decision; help: Who made the choice, for which purpose, against which notice, and whether it currently permits processing.; rows: client_id, purpose | notice_version
 %%section entity: DataConsent; name: Evidence; help: When and where the choice was captured and the proof an auditor can retrieve.; rows: requested_at, decided_at | collection_channel, evidence_reference | document_id, valid_until
 %%section entity: DataConsent; name: Withdrawal; help: Why an earlier permission ended; complete this only when the client withdraws it.; rows: withdrawal_reason; collapsed: true
 
@@ -3200,7 +3200,7 @@ erDiagram
 %%field BeneficialOwner.effective_to help: When the relationship ended; leave empty while the person remains an owner or controller.
 %%field BeneficialOwner.verified_on help: When evidence was last checked; periodic review uses this date to identify stale ownership declarations.
 %%section entity: BeneficialOwner; name: Controller; help: The organization, natural person and basis on which ultimate control has been attributed.; rows: organization_id, party_id | ownership_percentage, control_through_other_means | control_description
-%%section entity: BeneficialOwner; name: Verification; help: Where the determination stands and the period for which it is supported by evidence.; rows: status, verified_on | effective_from, effective_to
+%%section entity: BeneficialOwner; name: Verification; help: Where the determination stands and the period for which it is supported by evidence.; rows: verified_on | effective_from, effective_to
 
 %%entity AMLScreening help: One sanctions, politically exposed person, adverse-media or watch-list screening attempt. Re-screening creates another record so changes in lists and provider results remain provable.
 %%entity AMLScreening icon: ScanSearch
@@ -3216,7 +3216,7 @@ erDiagram
 %%field AMLScreening.match_summary help: The minimum facts explaining why a candidate matched and what must be compared by compliance.
 %%field AMLScreening.next_screening_date help: When periodic monitoring must run again if no event-driven re-screening occurs first.
 %%section entity: AMLScreening; name: Subject; help: The client and party checked, the control used, and the provider that performed it.; rows: client_id, party_id | screening_type, provider
-%%section entity: AMLScreening; name: Result; help: The returned state, timing and match information that determines whether investigation is required.; rows: status, screened_at | match_score, provider_reference | match_summary
+%%section entity: AMLScreening; name: Result; help: The returned state, timing and match information that determines whether investigation is required.; rows: screened_at | match_score, provider_reference | match_summary
 %%section entity: AMLScreening; name: Monitoring; help: The next routine check due after this result remains valid.; rows: next_screening_date
 
 %%entity ComplianceCase help: The controlled investigation of an AML, KYC, conduct or regulatory concern. It separates machine-generated alerts from the documented human decision and any filing.
@@ -3254,7 +3254,7 @@ erDiagram
 %%field ClientAgreement.effective_date help: The first day this version governs the relationship, fees and obligations.
 %%field ClientAgreement.expiry_date help: The last scheduled day of the agreement when it is not open-ended.
 %%field ClientAgreement.termination_reason help: Why the relationship ended, retained to distinguish expiry, client exit, compliance exit and breach.
-%%section entity: ClientAgreement; name: Agreement; help: The client, regulated service, reference, version and current legal standing.; rows: agreement_number, status | client_id, agreement_type | version_number
+%%section entity: ClientAgreement; name: Agreement; help: The client, regulated service, reference, version and current legal standing.; rows: agreement_number | client_id, agreement_type | version_number
 %%section entity: ClientAgreement; name: Terms and evidence; help: The agreed fee basis and executed document that prove what the client accepted.; rows: fee_schedule_id, document_id
 %%section entity: ClientAgreement; name: Effective period; help: When this version was issued, signed, effective and no longer applicable.; rows: issued_date, signed_date | effective_date, expiry_date | termination_reason
 
@@ -3271,7 +3271,7 @@ erDiagram
 %%field ConflictDisclosure.mitigation help: The control applied, such as recusal, independent review, fee rebate, product exclusion or information barrier.
 %%field ConflictDisclosure.disclosed_at help: When the client received clear disclosure before making the affected decision.
 %%field ConflictDisclosure.accepted_at help: When the client acknowledged the disclosure where informed continuation is permitted.
-%%section entity: ConflictDisclosure; name: Conflict; help: Who and what are affected, the source of competing interest, and its present disposition.; rows: conflict_type, status | client_id, advisor_id | security_id, identified_date | description
+%%section entity: ConflictDisclosure; name: Conflict; help: Who and what are affected, the source of competing interest, and its present disposition.; rows: conflict_type | client_id, advisor_id | security_id, identified_date | description
 %%section entity: ConflictDisclosure; name: Control and disclosure; help: How the conflict was neutralized or explained before the client proceeded.; rows: mitigation | disclosed_at, accepted_at
 
 %%entity FeeInvoice help: A client charge calculated under a signed agreement and fee schedule. It separates advisory revenue owed directly by the client from product commission.
@@ -3290,7 +3290,7 @@ erDiagram
 %%field FeeInvoice.paid_amount help: The money matched to the invoice so far, supporting partial-payment and outstanding-balance reporting.
 %%field FeeInvoice.paid_date help: When the invoice became fully settled; empty while any balance remains.
 %%field FeeInvoice.dispute_reason help: The client's stated objection to amount, service period or fee basis and the starting point for resolution.
-%%section entity: FeeInvoice; name: Invoice; help: The client, agreement, pricing basis, reference and collection state for the charge.; rows: invoice_number, status | client_id, agreement_id | fee_schedule_id
+%%section entity: FeeInvoice; name: Invoice; help: The client, agreement, pricing basis, reference and collection state for the charge.; rows: invoice_number | client_id, agreement_id | fee_schedule_id
 %%section entity: FeeInvoice; name: Amounts and dates; help: What was charged, the tax applied, what has been paid and when the balance is due.; rows: invoice_date, due_date | gross_amount, tax_amount | net_amount, paid_amount | paid_date
 %%section entity: FeeInvoice; name: Dispute; help: Why collection has paused while the client challenges the charge.; rows: dispute_reason; collapsed: true
 
@@ -3365,7 +3365,7 @@ erDiagram
 %%field RetentionPolicy.effective_date help: The first day this version governs new retention calculations.
 %%field RetentionPolicy.review_date help: When compliance must confirm that law, business need and disposal controls remain current.
 %%field RetentionPolicy.destruction_requires_approval help: Whether a second person must approve disposal after retention expires and no hold remains.
-%%section entity: RetentionPolicy; name: Policy; help: The record class, status, duration, trigger and legal reason controlling preservation.; rows: name, status | record_category, retention_years | trigger_event | legal_basis
+%%section entity: RetentionPolicy; name: Policy; help: The record class, status, duration, trigger and legal reason controlling preservation.; rows: name | record_category, retention_years | trigger_event | legal_basis
 %%section entity: RetentionPolicy; name: Governance; help: When the rule applies, when it must be reviewed and whether destruction needs dual control.; rows: effective_date, review_date | destruction_requires_approval
 
 %%entity LegalHold help: A temporary instruction preventing disposal of records relevant to an investigation, complaint, litigation or regulator request, regardless of normal retention expiry.
@@ -3381,7 +3381,7 @@ erDiagram
 %%field LegalHold.released_at help: When authorized release ended the hold after the matter and appeal windows closed.
 %%field LegalHold.scope help: The record types, people, date range, systems and custodians covered by the preservation instruction.
 %%field LegalHold.authority_reference help: The court order, regulator request, legal instruction or internal authorization supporting the hold.
-%%section entity: LegalHold; name: Hold; help: The reference, state, client, case and policy identifying what overrides normal disposal.; rows: hold_number, status | client_id, compliance_case_id | retention_policy_id
+%%section entity: LegalHold; name: Hold; help: The reference, state, client, case and policy identifying what overrides normal disposal.; rows: hold_number | client_id, compliance_case_id | retention_policy_id
 %%section entity: LegalHold; name: Preservation; help: Why, when and across which records the hold prevents destruction.; rows: imposed_at, released_at | reason | scope | authority_reference
 
 %%index DataConsent(client_id, purpose, status)
@@ -4031,3 +4031,1034 @@ stateDiagram-v2
 %%field RegulatoryFiling.rejected_at help: When this regulatory filing moved to rejected. Stamped by the application when the move is made; nobody types it.
 %%field RegulatoryFiling.correction_required_at help: When this regulatory filing moved to correction required. Stamped by the application when the move is made; nobody types it.
 %%section entity: RegulatoryFiling; name: Progress; help: When this regulatory filing reached each status, stamped by the application as the record moves; the status itself is shown in the header.; rows: pending_approval_at, preparing_at | approved_at, rejected_at | correction_required_at
+
+%% ---- State flows -----------------------------------------------------------
+%% How each of these records really moves, and what is done in each state. A
+%% record moves only by its buttons; the lines under a flow say who may press them.
+
+%%meta name: Commission Reconciliation Lifecycle
+%%meta kind: workflow
+%%workflow CommissionReconciliationLifecycle entity: CommissionReconciliation kind: state
+stateDiagram-v2
+    %% expected: the amount due is worked out.
+    %% received: the statement line is entered.
+    %% matched: the two agree.
+    %% exception: the difference is investigated.
+    %% resolved: the difference is explained and settled.
+    [*] --> expected
+    expected  --> received  : record_receipt
+    received  --> matched   : match
+    received  --> exception : raise_exception
+    exception --> resolved  : resolve
+    exception --> matched   : match
+    matched --> [*]
+    resolved --> [*]
+
+    %%rbac role:finance_user on CommissionReconciliation.record_receipt
+    %%rbac role:finance_user on CommissionReconciliation.match
+    %%rbac role:finance_user on CommissionReconciliation.raise_exception
+    %%rbac role:finance_user on CommissionReconciliation.resolve
+
+%%meta name: Recommendation Approval Lifecycle
+%%meta kind: workflow
+%%workflow RecommendationApprovalLifecycle entity: RecommendationApproval kind: state
+stateDiagram-v2
+    %% pending: waiting for the approver.
+    %% approved: the recommendation may be put to use.
+    %% rejected: refused, with comments.
+    %% revoked: an approval taken back.
+    [*] --> pending
+    pending  --> approved : approve
+    pending  --> rejected : reject
+    approved --> revoked  : revoke
+    approved --> [*]
+    rejected --> [*]
+    revoked --> [*]
+
+    %%rbac role:administrator|advisor on RecommendationApproval.approve
+    %%rbac role:administrator|advisor on RecommendationApproval.reject
+    %%rbac role:administrator|advisor on RecommendationApproval.revoke
+
+%%meta name: Party Lifecycle
+%%meta kind: workflow
+%%workflow PartyLifecycle entity: Party kind: state
+stateDiagram-v2
+    %% active: may take part in any relationship.
+    %% inactive: no current relationship.
+    %% deceased: the estate is dealt with; nothing new is opened.
+    %% merged: a duplicate, replaced by the record that was kept.
+    [*] --> active
+    active   --> inactive : deactivate
+    inactive --> active   : reactivate
+    active   --> deceased : record_death
+    inactive --> deceased : record_death
+    active   --> merged   : merge_duplicate
+    inactive --> merged   : merge_duplicate
+    inactive --> [*]
+    deceased --> [*]
+    merged --> [*]
+
+    %%rbac role:administrator on Party.deactivate
+    %%rbac role:administrator on Party.reactivate
+    %%rbac role:administrator on Party.record_death
+    %%rbac role:administrator on Party.merge_duplicate
+
+%%meta name: Household Lifecycle
+%%meta kind: workflow
+%%workflow HouseholdLifecycle entity: Household kind: state
+stateDiagram-v2
+    %% active: planned and reported on as one family.
+    %% inactive: no current service.
+    %% closed: ended, for example after a separation.
+    [*] --> active
+    active   --> inactive : deactivate
+    inactive --> active   : reactivate
+    active   --> closed   : close
+    inactive --> closed   : close
+    closed --> [*]
+
+    %%rbac role:administrator|advisor on Household.deactivate
+    %%rbac role:administrator|advisor on Household.reactivate
+    %%rbac role:administrator|advisor on Household.close
+
+%%meta name: Power Of Attorney Lifecycle
+%%meta kind: workflow
+%%workflow PowerOfAttorneyLifecycle entity: PowerOfAttorney kind: state
+stateDiagram-v2
+    %% draft: the document and its scope are checked.
+    %% active: instructions within its scope are accepted.
+    %% expired: the end date has passed.
+    %% revoked: the grantor took it back.
+    [*] --> draft
+    draft   --> active  : accept
+    active  --> expired : expire
+    active  --> revoked : revoke
+    draft   --> revoked : withdraw
+    expired --> [*]
+    revoked --> [*]
+
+    %%rbac role:administrator|advisor on PowerOfAttorney.accept
+    %%rbac role:administrator|advisor on PowerOfAttorney.expire
+    %%rbac role:administrator|advisor on PowerOfAttorney.revoke
+    %%rbac role:administrator|advisor on PowerOfAttorney.withdraw
+
+%%meta name: Organization Unit Lifecycle
+%%meta kind: workflow
+%%workflow OrganizationUnitLifecycle entity: OrganizationUnit kind: state
+stateDiagram-v2
+    %% active: advisers and teams are assigned to it.
+    %% inactive: closed to new assignments, history kept.
+    [*] --> active
+    active   --> inactive : deactivate
+    inactive --> active   : reactivate
+    inactive --> [*]
+
+    %%rbac role:administrator on OrganizationUnit.deactivate
+    %%rbac role:administrator on OrganizationUnit.reactivate
+
+%%meta name: Advisor Lifecycle
+%%meta kind: workflow
+%%workflow AdvisorLifecycle entity: Advisor kind: state
+stateDiagram-v2
+    %% active: may be given clients.
+    %% suspended: clients are covered by a colleague while a licence or conduct question is settled.
+    %% inactive: has left.
+    [*] --> active
+    active    --> suspended : suspend
+    suspended --> active    : reinstate
+    active    --> inactive  : deactivate
+    suspended --> inactive  : deactivate
+    inactive  --> active    : reactivate
+    inactive --> [*]
+
+    %%rbac role:administrator on Advisor.suspend
+    %%rbac role:administrator on Advisor.reinstate
+    %%rbac role:administrator on Advisor.deactivate
+    %%rbac role:administrator on Advisor.reactivate
+
+%%meta name: Team Lifecycle
+%%meta kind: workflow
+%%workflow TeamLifecycle entity: Team kind: state
+stateDiagram-v2
+    %% active: members share its work.
+    %% inactive: disbanded, history kept.
+    [*] --> active
+    active   --> inactive : disband
+    inactive --> active   : reactivate
+    inactive --> [*]
+
+    %%rbac role:administrator on Team.disband
+    %%rbac role:administrator on Team.reactivate
+
+%%meta name: Activity Lifecycle
+%%meta kind: workflow
+%%workflow ActivityLifecycle entity: Activity kind: state
+stateDiagram-v2
+    %% planned: on the adviser's list with a due date.
+    %% in_progress: being done.
+    %% completed: done; the time is stamped by the move.
+    %% cancelled: no longer needed.
+    [*] --> planned
+    planned     --> in_progress : start
+    planned     --> completed   : complete
+    planned     --> cancelled   : cancel
+    in_progress --> completed   : complete
+    in_progress --> cancelled   : cancel
+    completed --> [*]
+    cancelled --> [*]
+
+    %%rbac role:administrator|advisor on Activity.start
+    %%rbac role:administrator|advisor on Activity.complete
+    %%rbac role:administrator|advisor on Activity.cancel
+
+%%meta name: Onboarding Case Lifecycle
+%%meta kind: workflow
+%%workflow OnboardingCaseLifecycle entity: OnboardingCase kind: state
+stateDiagram-v2
+    %% started: the onboarding process is started with the case (Client Onboarding).
+    %% kyc: identity and address are proved.
+    %% suitability: needs and risk are assessed.
+    %% approval: the file is reviewed.
+    %% active: the client may be served.
+    %% rejected: refused, with the evidence kept.
+    %% cancelled: the prospect withdrew.
+    [*] --> started
+    started     --> kyc         : collect_kyc
+    kyc         --> suitability : assess_suitability
+    suitability --> approval    : submit_for_approval
+    approval    --> active      : approve
+    approval    --> suitability : return_for_review
+    kyc         --> rejected    : reject
+    suitability --> rejected    : reject
+    approval    --> rejected    : reject
+    started     --> cancelled   : cancel
+    kyc         --> cancelled   : cancel
+    suitability --> cancelled   : cancel
+    approval    --> cancelled   : cancel
+    active --> [*]
+    rejected --> [*]
+    cancelled --> [*]
+
+    %%rbac role:administrator|advisor on OnboardingCase.collect_kyc
+    %%rbac role:administrator|advisor on OnboardingCase.assess_suitability
+    %%rbac role:administrator|advisor on OnboardingCase.submit_for_approval
+    %%rbac role:administrator|advisor on OnboardingCase.approve
+    %%rbac role:administrator|advisor on OnboardingCase.return_for_review
+    %%rbac role:administrator|advisor on OnboardingCase.reject
+    %%rbac role:administrator|advisor on OnboardingCase.cancel
+
+%%meta name: KYC Verification Lifecycle
+%%meta kind: workflow
+%%workflow KYCVerificationLifecycle entity: KYCVerification kind: state
+stateDiagram-v2
+    %% pending: the document has arrived.
+    %% in_review: an officer checks it against its source.
+    %% verified: accepted; good until it expires.
+    %% rejected: not accepted, and another document is asked for.
+    %% expired: must be verified again.
+    [*] --> pending
+    pending   --> in_review : review
+    in_review --> verified  : verify
+    in_review --> rejected  : reject
+    verified  --> expired   : expire
+    rejected --> [*]
+    expired --> [*]
+
+    %%rbac role:administrator|compliance_officer on KYCVerification.review
+    %%rbac role:administrator|compliance_officer on KYCVerification.verify
+    %%rbac role:administrator|compliance_officer on KYCVerification.reject
+    %%rbac role:administrator|compliance_officer on KYCVerification.expire
+
+%%meta name: CRS Declaration Lifecycle
+%%meta kind: workflow
+%%workflow CRSDeclarationLifecycle entity: CRSDeclaration kind: state
+stateDiagram-v2
+    %% draft: tax residency is being filled in.
+    %% submitted: signed and handed in.
+    %% verified: agrees with the other evidence.
+    %% rejected: contradicted by other evidence.
+    %% expired: a new declaration is needed.
+    [*] --> draft
+    draft     --> submitted : submit
+    submitted --> verified  : verify
+    submitted --> rejected  : reject
+    submitted --> draft     : return_to_client
+    verified  --> expired   : expire
+    rejected --> [*]
+    expired --> [*]
+
+    %%rbac role:administrator|advisor|compliance_officer on CRSDeclaration.submit
+    %%rbac role:administrator|compliance_officer on CRSDeclaration.verify
+    %%rbac role:administrator|compliance_officer on CRSDeclaration.reject
+    %%rbac role:administrator|advisor|compliance_officer on CRSDeclaration.return_to_client
+    %%rbac role:administrator|advisor|compliance_officer on CRSDeclaration.expire
+
+%%meta name: Suitability Assessment Lifecycle
+%%meta kind: workflow
+%%workflow SuitabilityAssessmentLifecycle entity: SuitabilityAssessment kind: state
+stateDiagram-v2
+    %% draft: the client's circumstances are recorded.
+    %% in_review: a second person checks the reasoning.
+    %% completed: advice may rely on it.
+    %% expired: too old to rely on.
+    [*] --> draft
+    draft     --> in_review : submit_for_review
+    in_review --> draft     : return_to_adviser
+    in_review --> completed : complete
+    completed --> expired   : expire
+    expired --> [*]
+
+    %%rbac role:administrator|advisor on SuitabilityAssessment.submit_for_review
+    %%rbac role:administrator|advisor on SuitabilityAssessment.return_to_adviser
+    %%rbac role:administrator|advisor on SuitabilityAssessment.complete
+    %%rbac role:administrator|advisor on SuitabilityAssessment.expire
+
+%%meta name: E Signature Request Lifecycle
+%%meta kind: workflow
+%%workflow ESignatureRequestLifecycle entity: ESignatureRequest kind: state
+stateDiagram-v2
+    %% requested: the document is prepared.
+    %% sent: with the client.
+    %% signed: the evidence is stored and the time is stamped.
+    %% declined: the client would not sign.
+    %% expired: not signed in time.
+    %% cancelled: withdrawn by the firm.
+    [*] --> requested
+    requested --> sent      : send
+    sent      --> signed    : record_signature
+    sent      --> declined  : decline
+    sent      --> expired   : expire
+    requested --> cancelled : cancel
+    sent      --> cancelled : cancel
+    signed --> [*]
+    declined --> [*]
+    expired --> [*]
+    cancelled --> [*]
+
+    %%rbac role:administrator|advisor on ESignatureRequest.send
+    %%rbac role:administrator|advisor on ESignatureRequest.record_signature
+    %%rbac role:administrator|advisor on ESignatureRequest.decline
+    %%rbac role:administrator|advisor on ESignatureRequest.expire
+    %%rbac role:administrator|advisor on ESignatureRequest.cancel
+
+%%meta name: Document Lifecycle
+%%meta kind: workflow
+%%workflow DocumentLifecycle entity: Document kind: state
+stateDiagram-v2
+    %% received: filed against its party.
+    %% in_review: its content and source are checked.
+    %% verified: may be relied on.
+    %% rejected: unreadable, wrong or untrue.
+    %% archived: no longer current, kept for its retention period.
+    [*] --> received
+    received  --> in_review : review
+    in_review --> verified  : verify
+    in_review --> rejected  : reject
+    verified  --> archived  : archive
+    rejected --> [*]
+    archived --> [*]
+
+    %%rbac role:administrator|advisor|compliance_officer on Document.review
+    %%rbac role:administrator|advisor|compliance_officer on Document.verify
+    %%rbac role:administrator|advisor|compliance_officer on Document.reject
+    %%rbac role:administrator|advisor|compliance_officer on Document.archive
+
+%%meta name: Liability Lifecycle
+%%meta kind: workflow
+%%workflow LiabilityLifecycle entity: Liability kind: state
+stateDiagram-v2
+    %% active: repaid on schedule and counted against wealth.
+    %% defaulted: payments were missed.
+    %% settled: the balance is nil, awaiting the lender's letter.
+    %% closed: the letter is on file.
+    [*] --> active
+    active    --> defaulted : record_default
+    defaulted --> active    : record_cure
+    active    --> settled   : settle
+    defaulted --> settled   : settle
+    settled   --> closed    : close
+    closed --> [*]
+
+    %%rbac role:administrator|advisor on Liability.record_default
+    %%rbac role:administrator|advisor on Liability.record_cure
+    %%rbac role:administrator|advisor on Liability.settle
+    %%rbac role:administrator|advisor on Liability.close
+
+%%meta name: Scenario Lifecycle
+%%meta kind: workflow
+%%workflow ScenarioLifecycle entity: Scenario kind: state
+stateDiagram-v2
+    %% draft: assumptions are being set.
+    %% active: compared with the plan.
+    %% superseded: replaced by newer assumptions.
+    %% archived: kept for the record.
+    [*] --> draft
+    draft      --> active     : adopt
+    active     --> superseded : supersede
+    draft      --> archived   : archive
+    superseded --> archived   : archive
+    archived --> [*]
+
+    %%rbac role:administrator|advisor on Scenario.adopt
+    %%rbac role:administrator|advisor on Scenario.supersede
+    %%rbac role:administrator|advisor on Scenario.archive
+
+%%meta name: Risk Assessment Lifecycle
+%%meta kind: workflow
+%%workflow RiskAssessmentLifecycle entity: RiskAssessment kind: state
+stateDiagram-v2
+    %% draft: the questions are being answered.
+    %% assessed: scored, waiting for approval.
+    %% approved: may be used as risk evidence.
+    %% expired: too old.
+    %% superseded: replaced by a newer assessment.
+    [*] --> draft
+    draft      --> assessed   : assess
+    assessed   --> approved   : approve
+    assessed   --> draft      : redo
+    approved   --> expired    : expire
+    approved   --> superseded : supersede
+    expired --> [*]
+    superseded --> [*]
+
+    %%rbac role:administrator|advisor on RiskAssessment.assess
+    %%rbac role:administrator|advisor on RiskAssessment.approve
+    %%rbac role:administrator|advisor on RiskAssessment.redo
+    %%rbac role:administrator|advisor on RiskAssessment.expire
+    %%rbac role:administrator|advisor on RiskAssessment.supersede
+
+%%meta name: Risk Profile Lifecycle
+%%meta kind: workflow
+%%workflow RiskProfileLifecycle entity: RiskProfile kind: state
+stateDiagram-v2
+    %% draft: being put together from the assessment.
+    %% assessed: ready for approval.
+    %% approved: recommendations are held to it.
+    %% expired: a new assessment is needed.
+    %% superseded: replaced by a newer profile.
+    [*] --> draft
+    draft      --> assessed   : assess
+    assessed   --> approved   : approve
+    assessed   --> draft      : redo
+    approved   --> expired    : expire
+    approved   --> superseded : supersede
+    expired --> [*]
+    superseded --> [*]
+
+    %%rbac role:administrator|advisor on RiskProfile.assess
+    %%rbac role:administrator|advisor on RiskProfile.approve
+    %%rbac role:administrator|advisor on RiskProfile.redo
+    %%rbac role:administrator|advisor on RiskProfile.expire
+    %%rbac role:administrator|advisor on RiskProfile.supersede
+
+%%meta name: Security Lifecycle
+%%meta kind: workflow
+%%workflow SecurityLifecycle entity: Security kind: state
+stateDiagram-v2
+    %% active: may be bought and sold.
+    %% suspended: trading has stopped for now.
+    %% matured: repaid.
+    %% delisted: no longer traded.
+    [*] --> active
+    active    --> suspended : suspend
+    suspended --> active    : resume_trading
+    active    --> matured   : mature
+    active    --> delisted  : delist
+    suspended --> delisted  : delist
+    matured --> [*]
+    delisted --> [*]
+
+    %%rbac role:administrator|dealer on Security.suspend
+    %%rbac role:administrator|dealer on Security.resume_trading
+    %%rbac role:administrator|dealer on Security.mature
+    %%rbac role:administrator|dealer on Security.delist
+
+%%meta name: Security Type Lifecycle
+%%meta kind: workflow
+%%workflow SecurityTypeLifecycle entity: SecurityType kind: state
+stateDiagram-v2
+    %% active: used to classify securities.
+    %% inactive: not offered for new ones.
+    [*] --> active
+    active   --> inactive : deactivate
+    inactive --> active   : reactivate
+    inactive --> [*]
+
+    %%rbac role:administrator on SecurityType.deactivate
+    %%rbac role:administrator on SecurityType.reactivate
+
+%%meta name: AMC Lifecycle
+%%meta kind: workflow
+%%workflow AMCLifecycle entity: AMC kind: state
+stateDiagram-v2
+    %% active: its schemes may be used.
+    %% inactive: no new schemes.
+    [*] --> active
+    active   --> inactive : deactivate
+    inactive --> active   : reactivate
+    inactive --> [*]
+
+    %%rbac role:administrator on AMC.deactivate
+    %%rbac role:administrator on AMC.reactivate
+
+%%meta name: Asset Class Lifecycle
+%%meta kind: workflow
+%%workflow AssetClassLifecycle entity: AssetClass kind: state
+stateDiagram-v2
+    %% active: used in allocation targets.
+    %% inactive: not offered for new ones.
+    [*] --> active
+    active   --> inactive : deactivate
+    inactive --> active   : reactivate
+    inactive --> [*]
+
+    %%rbac role:administrator on AssetClass.deactivate
+    %%rbac role:administrator on AssetClass.reactivate
+
+%%meta name: Investment Account Lifecycle
+%%meta kind: workflow
+%%workflow InvestmentAccountLifecycle entity: InvestmentAccount kind: state
+stateDiagram-v2
+    %% active: holdings are bought and sold in it.
+    %% suspended: blocked while a question is settled.
+    %% inactive: dormant.
+    %% closed: emptied and ended.
+    [*] --> active
+    active    --> suspended : suspend
+    suspended --> active    : reinstate
+    active    --> inactive  : mark_dormant
+    inactive  --> active    : reactivate
+    active    --> closed    : close
+    inactive  --> closed    : close
+    suspended --> closed    : close
+    closed --> [*]
+
+    %%rbac role:administrator|advisor on InvestmentAccount.suspend
+    %%rbac role:administrator|advisor on InvestmentAccount.reinstate
+    %%rbac role:administrator|advisor on InvestmentAccount.mark_dormant
+    %%rbac role:administrator|advisor on InvestmentAccount.reactivate
+    %%rbac role:administrator|advisor on InvestmentAccount.close
+
+%%meta name: Folio Lifecycle
+%%meta kind: workflow
+%%workflow FolioLifecycle entity: Folio kind: state
+stateDiagram-v2
+    %% active: units are bought and redeemed.
+    %% suspended: blocked by the fund house.
+    %% inactive: holds nothing at present.
+    %% closed: ended by the fund house.
+    [*] --> active
+    active    --> suspended : suspend
+    suspended --> active    : reinstate
+    active    --> inactive  : mark_dormant
+    inactive  --> active    : reactivate
+    active    --> closed    : close
+    inactive  --> closed    : close
+    suspended --> closed    : close
+    closed --> [*]
+
+    %%rbac role:administrator|advisor on Folio.suspend
+    %%rbac role:administrator|advisor on Folio.reinstate
+    %%rbac role:administrator|advisor on Folio.mark_dormant
+    %%rbac role:administrator|advisor on Folio.reactivate
+    %%rbac role:administrator|advisor on Folio.close
+
+%%meta name: Portfolio Lifecycle
+%%meta kind: workflow
+%%workflow PortfolioLifecycle entity: Portfolio kind: state
+stateDiagram-v2
+    %% active: managed to its objective.
+    %% suspended: no trading while a question is settled.
+    %% inactive: not managed at present.
+    %% closed: transferred out or sold.
+    [*] --> active
+    active    --> suspended : suspend
+    suspended --> active    : reinstate
+    active    --> inactive  : deactivate
+    inactive  --> active    : reactivate
+    active    --> closed    : close
+    inactive  --> closed    : close
+    suspended --> closed    : close
+    closed --> [*]
+
+    %%rbac role:administrator|advisor on Portfolio.suspend
+    %%rbac role:administrator|advisor on Portfolio.reinstate
+    %%rbac role:administrator|advisor on Portfolio.deactivate
+    %%rbac role:administrator|advisor on Portfolio.reactivate
+    %%rbac role:administrator|advisor on Portfolio.close
+
+%%meta name: Asset Allocation Model Lifecycle
+%%meta kind: workflow
+%%workflow AssetAllocationModelLifecycle entity: AssetAllocationModel kind: state
+stateDiagram-v2
+    %% draft: targets and bands are being set.
+    %% active: portfolios are compared with it.
+    %% superseded: replaced by a newer model.
+    %% archived: kept for the record.
+    [*] --> draft
+    draft      --> active     : publish
+    active     --> superseded : supersede
+    draft      --> archived   : archive
+    superseded --> archived   : archive
+    archived --> [*]
+
+    %%rbac role:administrator|advisor on AssetAllocationModel.publish
+    %%rbac role:administrator|advisor on AssetAllocationModel.supersede
+    %%rbac role:administrator|advisor on AssetAllocationModel.archive
+
+%%meta name: Investment Transaction Lifecycle
+%%meta kind: workflow
+%%workflow InvestmentTransactionLifecycle entity: InvestmentTransaction kind: state
+stateDiagram-v2
+    %% pending: traded, not yet settled.
+    %% settled: cash and units have moved.
+    %% failed: did not settle.
+    %% cancelled: called off before settlement.
+    %% reversed: undone by an opposite entry.
+    [*] --> pending
+    pending   --> settled   : settle
+    pending   --> failed    : fail
+    pending   --> cancelled : cancel
+    settled   --> reversed  : reverse
+    reversed --> [*]
+    failed --> [*]
+    cancelled --> [*]
+
+    %%rbac role:administrator|dealer on InvestmentTransaction.settle
+    %%rbac role:administrator|dealer on InvestmentTransaction.fail
+    %%rbac role:administrator|dealer on InvestmentTransaction.cancel
+    %%rbac role:administrator|dealer on InvestmentTransaction.reverse
+
+%%meta name: SIP Instruction Lifecycle
+%%meta kind: workflow
+%%workflow SIPInstructionLifecycle entity: SIPInstruction kind: state
+stateDiagram-v2
+    %% active: invests on each due date.
+    %% paused: skips its dates.
+    %% completed: the last instalment is made.
+    %% cancelled: stopped by the client.
+    [*] --> active
+    active    --> paused    : pause
+    paused    --> active    : resume
+    active    --> completed : complete
+    active    --> cancelled : cancel
+    paused    --> cancelled : cancel
+    completed --> [*]
+    cancelled --> [*]
+
+    %%rbac role:administrator|advisor on SIPInstruction.pause
+    %%rbac role:administrator|advisor on SIPInstruction.resume
+    %%rbac role:administrator|advisor on SIPInstruction.complete
+    %%rbac role:administrator|advisor on SIPInstruction.cancel
+
+%%meta name: Fee Schedule Lifecycle
+%%meta kind: workflow
+%%workflow FeeScheduleLifecycle entity: FeeSchedule kind: state
+stateDiagram-v2
+    %% active: used to work out fees.
+    %% inactive: not used for new agreements.
+    [*] --> active
+    active   --> inactive : deactivate
+    inactive --> active   : reactivate
+    inactive --> [*]
+
+    %%rbac role:administrator|finance_user on FeeSchedule.deactivate
+    %%rbac role:administrator|finance_user on FeeSchedule.reactivate
+
+%%meta name: Commission Lifecycle
+%%meta kind: workflow
+%%workflow CommissionLifecycle entity: Commission kind: state
+stateDiagram-v2
+    %% expected: earned and due from the product house.
+    %% received: the money has arrived.
+    %% matched: agrees with what was earned.
+    %% exception: the difference is investigated.
+    %% resolved: the difference is settled.
+    [*] --> expected
+    expected  --> received  : record_receipt
+    received  --> matched   : match
+    received  --> exception : raise_exception
+    exception --> resolved  : resolve
+    exception --> matched   : match
+    matched --> [*]
+    resolved --> [*]
+
+    %%rbac role:administrator|finance_user on Commission.record_receipt
+    %%rbac role:administrator|finance_user on Commission.match
+    %%rbac role:administrator|finance_user on Commission.raise_exception
+    %%rbac role:administrator|finance_user on Commission.resolve
+
+%%meta name: STP Instruction Lifecycle
+%%meta kind: workflow
+%%workflow STPInstructionLifecycle entity: STPInstruction kind: state
+stateDiagram-v2
+    %% active: transfers on each due date.
+    %% paused: skips its dates.
+    %% completed: the last transfer is made.
+    %% cancelled: stopped by the client.
+    [*] --> active
+    active    --> paused    : pause
+    paused    --> active    : resume
+    active    --> completed : complete
+    active    --> cancelled : cancel
+    paused    --> cancelled : cancel
+    completed --> [*]
+    cancelled --> [*]
+
+    %%rbac role:administrator|advisor on STPInstruction.pause
+    %%rbac role:administrator|advisor on STPInstruction.resume
+    %%rbac role:administrator|advisor on STPInstruction.complete
+    %%rbac role:administrator|advisor on STPInstruction.cancel
+
+%%meta name: SWP Instruction Lifecycle
+%%meta kind: workflow
+%%workflow SWPInstructionLifecycle entity: SWPInstruction kind: state
+stateDiagram-v2
+    %% active: pays out on each due date.
+    %% paused: skips its dates.
+    %% completed: the last payment is made.
+    %% cancelled: stopped by the client.
+    [*] --> active
+    active    --> paused    : pause
+    paused    --> active    : resume
+    active    --> completed : complete
+    active    --> cancelled : cancel
+    paused    --> cancelled : cancel
+    completed --> [*]
+    cancelled --> [*]
+
+    %%rbac role:administrator|advisor on SWPInstruction.pause
+    %%rbac role:administrator|advisor on SWPInstruction.resume
+    %%rbac role:administrator|advisor on SWPInstruction.complete
+    %%rbac role:administrator|advisor on SWPInstruction.cancel
+
+%%meta name: Corporate Action Lifecycle
+%%meta kind: workflow
+%%workflow CorporateActionLifecycle entity: CorporateAction kind: state
+stateDiagram-v2
+    %% announced: the issuer has published it.
+    %% pending: entitled holdings are worked out.
+    %% applied: positions or cash are changed.
+    %% cancelled: the issuer withdrew it.
+    [*] --> announced
+    announced --> pending   : record_entitlement
+    pending   --> applied   : apply
+    announced --> cancelled : cancel
+    pending   --> cancelled : cancel
+    applied --> [*]
+    cancelled --> [*]
+
+    %%rbac role:administrator|advisor on CorporateAction.record_entitlement
+    %%rbac role:administrator|advisor on CorporateAction.apply
+    %%rbac role:administrator|advisor on CorporateAction.cancel
+
+%%meta name: Benchmark Lifecycle
+%%meta kind: workflow
+%%workflow BenchmarkLifecycle entity: Benchmark kind: state
+stateDiagram-v2
+    %% active: performance is compared with it.
+    %% inactive: not offered for new comparisons.
+    [*] --> active
+    active   --> inactive : deactivate
+    inactive --> active   : reactivate
+    inactive --> [*]
+
+    %%rbac role:administrator on Benchmark.deactivate
+    %%rbac role:administrator on Benchmark.reactivate
+
+%%meta name: Revenue Hierarchy Lifecycle
+%%meta kind: workflow
+%%workflow RevenueHierarchyLifecycle entity: RevenueHierarchy kind: state
+stateDiagram-v2
+    %% active: revenue is credited to it.
+    %% inactive: closed to new revenue.
+    [*] --> active
+    active   --> inactive : deactivate
+    inactive --> active   : reactivate
+    inactive --> [*]
+
+    %%rbac role:administrator|finance_user on RevenueHierarchy.deactivate
+    %%rbac role:administrator|finance_user on RevenueHierarchy.reactivate
+
+%%meta name: Sub Broker Lifecycle
+%%meta kind: workflow
+%%workflow SubBrokerLifecycle entity: SubBroker kind: state
+stateDiagram-v2
+    %% active: may introduce business.
+    %% inactive: the relationship has ended.
+    [*] --> active
+    active   --> inactive : deactivate
+    inactive --> active   : reactivate
+    inactive --> [*]
+
+    %%rbac role:administrator on SubBroker.deactivate
+    %%rbac role:administrator on SubBroker.reactivate
+
+%%meta name: Advanced Compliance Record Lifecycle
+%%meta kind: workflow
+%%workflow AdvancedComplianceRecordLifecycle entity: AdvancedComplianceRecord kind: state
+stateDiagram-v2
+    %% pending: the review is due.
+    %% in_review: the file is being examined.
+    %% compliant: passed until the next review.
+    %% non_compliant: the failings are being put right.
+    %% resolved: put right.
+    %% expired: the next review is due.
+    [*] --> pending
+    pending       --> in_review     : review
+    in_review     --> compliant     : mark_compliant
+    in_review     --> non_compliant : mark_non_compliant
+    non_compliant --> resolved      : resolve
+    compliant     --> expired       : expire
+    resolved --> [*]
+    expired --> [*]
+
+    %%rbac role:administrator|advisor on AdvancedComplianceRecord.review
+    %%rbac role:administrator|advisor on AdvancedComplianceRecord.mark_compliant
+    %%rbac role:administrator|advisor on AdvancedComplianceRecord.mark_non_compliant
+    %%rbac role:administrator|advisor on AdvancedComplianceRecord.resolve
+    %%rbac role:administrator|advisor on AdvancedComplianceRecord.expire
+
+%%meta name: External Integration Lifecycle
+%%meta kind: workflow
+%%workflow ExternalIntegrationLifecycle entity: ExternalIntegration kind: state
+stateDiagram-v2
+    %% active: data is exchanged.
+    %% paused: stopped on purpose.
+    %% failed: the last exchange did not work and is being looked at.
+    %% inactive: no longer used.
+    [*] --> active
+    active   --> paused   : pause
+    paused   --> active   : resume
+    active   --> failed   : mark_failed
+    failed   --> active   : restore
+    active   --> inactive : retire
+    paused   --> inactive : retire
+    failed   --> inactive : retire
+    inactive --> [*]
+
+    %%rbac role:administrator on ExternalIntegration.pause
+    %%rbac role:administrator on ExternalIntegration.resume
+    %%rbac role:administrator on ExternalIntegration.mark_failed
+    %%rbac role:administrator on ExternalIntegration.restore
+    %%rbac role:administrator on ExternalIntegration.retire
+
+%%meta name: Data Consent Lifecycle
+%%meta kind: workflow
+%%workflow DataConsentLifecycle entity: DataConsent kind: state
+stateDiagram-v2
+    %% requested: the client is asked.
+    %% granted: data may be used for the stated purpose.
+    %% declined: it may not.
+    %% withdrawn: use stops, and the reason is recorded.
+    %% expired: the client must be asked again.
+    [*] --> requested
+    requested --> granted   : grant
+    requested --> declined  : decline
+    granted   --> withdrawn : withdraw
+    granted   --> expired   : expire
+    declined --> [*]
+    withdrawn --> [*]
+    expired --> [*]
+
+    %%rbac role:administrator|advisor|client on DataConsent.grant
+    %%rbac role:administrator|advisor|client on DataConsent.decline
+    %%rbac role:administrator|advisor|client on DataConsent.withdraw
+    %%rbac role:administrator|advisor|client on DataConsent.expire
+
+%%meta name: Beneficial Owner Lifecycle
+%%meta kind: workflow
+%%workflow BeneficialOwnerLifecycle entity: BeneficialOwner kind: state
+stateDiagram-v2
+    %% declared: named by the client.
+    %% verification_pending: ownership is being proved.
+    %% verified: may support onboarding.
+    %% rejected: not supported by the evidence.
+    %% ceased: no longer owns or controls the client.
+    [*] --> declared
+    declared             --> verification_pending : start_verification
+    verification_pending --> verified             : verify
+    verification_pending --> rejected             : reject
+    verified             --> ceased               : record_cessation
+    rejected --> [*]
+    ceased --> [*]
+
+    %%rbac role:administrator|compliance_officer on BeneficialOwner.start_verification
+    %%rbac role:administrator|compliance_officer on BeneficialOwner.verify
+    %%rbac role:administrator|compliance_officer on BeneficialOwner.reject
+    %%rbac role:administrator|compliance_officer on BeneficialOwner.record_cessation
+
+%%meta name: AML Screening Lifecycle
+%%meta kind: workflow
+%%workflow AMLScreeningLifecycle entity: AMLScreening kind: state
+stateDiagram-v2
+    %% queued: waiting for the provider.
+    %% screening: names are compared with the lists; a failed attempt goes back to the queue.
+    %% potential_match: a person reviews the match.
+    %% clear: ordinary processing may go on.
+    %% confirmed_match: escalated to the compliance officer.
+    [*] --> queued
+    queued          --> screening       : start_screening
+    screening       --> clear           : clear
+    screening       --> potential_match : flag_match
+    potential_match --> clear           : dismiss_match
+    potential_match --> confirmed_match : confirm_match
+    screening       --> queued          : retry
+    clear --> [*]
+    confirmed_match --> [*]
+
+    %%rbac role:administrator|compliance_officer on AMLScreening.start_screening
+    %%rbac role:administrator|compliance_officer on AMLScreening.clear
+    %%rbac role:administrator|compliance_officer on AMLScreening.flag_match
+    %%rbac role:compliance_officer on AMLScreening.dismiss_match
+    %%rbac role:compliance_officer on AMLScreening.confirm_match
+    %%rbac role:administrator|compliance_officer on AMLScreening.retry
+
+%%meta name: Client Agreement Lifecycle
+%%meta kind: workflow
+%%workflow ClientAgreementLifecycle entity: ClientAgreement kind: state
+stateDiagram-v2
+    %% draft: terms are being written.
+    %% issued: with the client for signature.
+    %% signed: waiting for its effective date.
+    %% active: governs the service.
+    %% superseded: replaced by a newer version.
+    %% terminated: ended early, with the reason.
+    %% expired: reached its end date.
+    [*] --> draft
+    draft      --> issued     : issue
+    issued     --> draft      : withdraw_draft
+    issued     --> signed     : record_signature
+    signed     --> active     : activate
+    active     --> superseded : supersede
+    active     --> terminated : terminate
+    active     --> expired    : expire
+    superseded --> [*]
+    terminated --> [*]
+    expired --> [*]
+
+    %%rbac role:administrator|advisor on ClientAgreement.issue
+    %%rbac role:administrator|advisor on ClientAgreement.withdraw_draft
+    %%rbac role:administrator|advisor on ClientAgreement.record_signature
+    %%rbac role:administrator|advisor on ClientAgreement.activate
+    %%rbac role:administrator|advisor on ClientAgreement.supersede
+    %%rbac role:administrator|advisor on ClientAgreement.terminate
+    %%rbac role:administrator|advisor on ClientAgreement.expire
+
+%%meta name: Conflict Disclosure Lifecycle
+%%meta kind: workflow
+%%workflow ConflictDisclosureLifecycle entity: ConflictDisclosure kind: state
+stateDiagram-v2
+    %% identified: somebody has reported it.
+    %% under_review: how serious it is is judged.
+    %% mitigated: controls are in place.
+    %% disclosed: the client has been told.
+    %% accepted: the client agrees, and advice may go on.
+    %% prohibited: the advice may not be given.
+    %% closed: the conflict is over.
+    [*] --> identified
+    identified   --> under_review : review
+    under_review --> mitigated    : mitigate
+    under_review --> prohibited   : prohibit
+    mitigated    --> disclosed    : disclose
+    disclosed    --> accepted     : accept
+    disclosed    --> prohibited   : prohibit
+    accepted     --> closed       : close
+    prohibited --> [*]
+    closed --> [*]
+
+    %%rbac role:administrator|advisor|compliance_officer on ConflictDisclosure.review
+    %%rbac role:administrator|advisor|compliance_officer on ConflictDisclosure.mitigate
+    %%rbac role:administrator|compliance_officer on ConflictDisclosure.prohibit
+    %%rbac role:administrator|advisor|compliance_officer on ConflictDisclosure.disclose
+    %%rbac role:administrator|advisor|compliance_officer on ConflictDisclosure.accept
+    %%rbac role:administrator|compliance_officer on ConflictDisclosure.close
+
+%%meta name: Fee Invoice Lifecycle
+%%meta kind: workflow
+%%workflow FeeInvoiceLifecycle entity: FeeInvoice kind: state
+stateDiagram-v2
+    %% draft: the fee is worked out.
+    %% issued: sent to the client.
+    %% due: payment is expected.
+    %% partially_paid: a balance is left.
+    %% overdue: the due date has passed and it is chased.
+    %% disputed: the client questions it.
+    %% paid: settled.
+    %% waived: given up by the firm.
+    %% cancelled: raised in error.
+    [*] --> draft
+    draft          --> issued         : issue
+    issued         --> due            : fall_due
+    due            --> partially_paid : record_part_payment
+    due            --> paid           : record_payment
+    partially_paid --> paid           : record_payment
+    due            --> overdue        : mark_overdue
+    partially_paid --> overdue        : mark_overdue
+    overdue        --> partially_paid : record_part_payment
+    overdue        --> paid           : record_payment
+    issued         --> disputed       : dispute
+    due            --> disputed       : dispute
+    overdue        --> disputed       : dispute
+    disputed       --> due            : settle_dispute
+    disputed       --> waived         : waive
+    due            --> waived         : waive
+    draft          --> cancelled      : cancel
+    issued         --> cancelled      : cancel
+    paid --> [*]
+    waived --> [*]
+    cancelled --> [*]
+
+    %%rbac role:administrator|finance_user on FeeInvoice.issue
+    %%rbac role:administrator|finance_user on FeeInvoice.fall_due
+    %%rbac role:administrator|finance_user on FeeInvoice.record_part_payment
+    %%rbac role:administrator|finance_user on FeeInvoice.record_payment
+    %%rbac role:administrator|finance_user on FeeInvoice.mark_overdue
+    %%rbac role:administrator|finance_user on FeeInvoice.dispute
+    %%rbac role:administrator|finance_user on FeeInvoice.settle_dispute
+    %%rbac role:administrator|finance on FeeInvoice.waive
+    %%rbac role:administrator|finance_user on FeeInvoice.cancel
+
+%%meta name: Retention Policy Lifecycle
+%%meta kind: workflow
+%%workflow RetentionPolicyLifecycle entity: RetentionPolicy kind: state
+stateDiagram-v2
+    %% draft: the period and its legal reason are written.
+    %% active: records are kept and disposed of by it.
+    %% suspended: nothing is disposed of.
+    %% superseded: replaced by a newer policy.
+    %% retired: not used for new records.
+    [*] --> draft
+    draft      --> active     : approve
+    active     --> suspended  : suspend
+    suspended  --> active     : resume
+    active     --> superseded : supersede
+    active     --> retired    : retire
+    suspended  --> retired    : retire
+    superseded --> [*]
+    retired --> [*]
+
+    %%rbac role:administrator|compliance_officer on RetentionPolicy.approve
+    %%rbac role:administrator|compliance_officer on RetentionPolicy.suspend
+    %%rbac role:administrator|compliance_officer on RetentionPolicy.resume
+    %%rbac role:administrator|compliance_officer on RetentionPolicy.supersede
+    %%rbac role:administrator|compliance_officer on RetentionPolicy.retire
+
+%%meta name: Legal Hold Lifecycle
+%%meta kind: workflow
+%%workflow LegalHoldLifecycle entity: LegalHold kind: state
+stateDiagram-v2
+    %% proposed: waiting for authority.
+    %% active: disposal of the records is blocked.
+    %% released: ordinary retention goes on.
+    %% cancelled: never took effect.
+    [*] --> proposed
+    proposed  --> active    : impose
+    proposed  --> cancelled : cancel
+    active    --> released  : release
+    released --> [*]
+    cancelled --> [*]
+
+    %%rbac role:administrator|compliance_officer on LegalHold.impose
+    %%rbac role:administrator|compliance_officer on LegalHold.cancel
+    %%rbac role:administrator|compliance_officer on LegalHold.release

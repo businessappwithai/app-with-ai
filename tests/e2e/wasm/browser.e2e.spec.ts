@@ -199,16 +199,16 @@ test.describe.serial("@browser generating and running the CRM", () => {
     expect(tally.Entities).toBe("17");
     // 9 and 10: a record moves by its action buttons, so no rule or saga
     // moves it; the ninth rule starts the closed-won handoff when a deal is
-    // won. The processes are the five status flows and the five sagas.
+    // won. The processes are the nine status flows and the five sagas.
     expect(tally.Rules).toBe("9");
-    expect(tally.Processes).toBe("10");
-    // 72: the CRM model declares a `%%rbac … .read` rule per entity on top of
+    expect(tally.Processes).toBe("14");
+    // 88: the CRM model declares a `%%rbac … .read` rule per entity on top of
     // its write restrictions, which is what gives each seeded role its own
-    // set of windows, and 48 moves, each the button of the roles it names.
+    // set of windows, and 64 moves, each the button of the roles it names.
     // website/html/models/crm.eml.mmd is the copy this page loads and it must stay identical to
     // common/language/examples/crm.eml.mmd — they had drifted, and this number is
     // what noticed.
-    expect(tally["Access rules"]).toBe("72");
+    expect(tally["Access rules"]).toBe("88");
 
     await expect(page.locator("#build-phases .build__phase").nth(2)).toHaveAttribute(
       "data-state",

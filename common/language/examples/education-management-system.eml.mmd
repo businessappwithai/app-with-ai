@@ -1394,8 +1394,8 @@ flowchart TD
     %%action requireRefundRejectionNotesOnMove validation-error when: rejected_at != null and decision_notes == null message: A rejected refund needs the reason finance will explain to the family.
     %%action requireRefundPaidTime validation-error when: status == "paid" and paid_at == null message: A refund is paid only when the money actually left the school.
     %%action refuseSelfApprovedRefund validation-error when: approved_by_id != null and approved_by_id == requested_by_id message: The person who approves a refund cannot be the person who requested it. A second member of staff must authorise the return of funds.
-    %%action returnInvoiceToPartPaid trigger-workflow when: status == "paid" and applied_to_invoice_at == null and invoice_status_after == "part_paid" workflow: RefundReopensInvoice
-    %%action returnInvoiceToIssued trigger-workflow when: status == "paid" and applied_to_invoice_at == null and invoice_status_after == "issued" workflow: RefundReissuesInvoice
+    %% RefundReopensInvoice is started by the status itself: it runs when the record becomes paid and applied_to_invoice_at isEmpty and invoice_status_after eq "part_paid".
+    %% RefundReissuesInvoice is started by the status itself: it runs when the record becomes paid and applied_to_invoice_at isEmpty and invoice_status_after eq "issued".
 
 %% ---- Business rules — admission assessment (decides only, cannot act) -------
 %% This section carries a node graph and no %%action directives, deliberately.
@@ -1439,7 +1439,7 @@ flowchart TD
     %%action bandForReview transform when: prior_attainment_score == null field: admission_band value: review
     %%action requireDecisionNotesOnRejection validation-error when: status == "rejected" and decision_notes == null message: A rejected application needs a note — it is what the appeal is answered from.
     %%action requireDecisionNotesOnRejectionOnMove validation-error when: rejected_at != null and decision_notes == null message: A rejected application needs a note — it is what the appeal is answered from.
-    %%action enrolOnAcceptance trigger-workflow when: status == "accepted" workflow: AdmissionToEnrolment
+    %% AdmissionToEnrolment is started by the status itself: it runs when the record becomes accepted.
 
 %% ---- Business rules — the student record ----------------------------------
 %%meta name: Student Record Control
@@ -1579,7 +1579,7 @@ flowchart TD
 
     %%action requireSectionCancellationReason validation-error when: status == "cancelled" and cancellation_reason == null message: Families are told why a group was pulled, so the reason is written for them and it is required.
     %%action requireSectionCancellationReasonOnMove validation-error when: cancelled_at != null and cancellation_reason == null message: Families are told why a group was pulled, so the reason is written for them and it is required.
-    %%action withdrawEnrolmentsOnCancellation trigger-workflow when: status == "cancelled" workflow: SectionCancellation
+    %% SectionCancellation is started by the status itself: it runs when the record becomes cancelled.
 
 %% ---- Business rules — conduct ---------------------------------------------
 %%meta name: Conduct Outcome
@@ -1604,7 +1604,7 @@ flowchart TD
     %%action requireSanctionNotes validation-error when: sanction == "suspension" and sanction_notes == null message: A suspension needs its detail — how long, from when, and who agreed it. The appeal is answered from this field.
     %%action requireClosureDate validation-error when: status == "closed" and closed_on == null message: A closed incident needs the date it was closed; the ageing on the open list is measured from it.
     %%action requireClosureDateOnMove validation-error when: closed_at != null and closed_on == null message: A closed incident needs the date it was closed; the ageing on the open list is measured from it.
-    %%action suspendOnSuspension trigger-workflow when: sanction == "suspension" workflow: SuspensionEscalation
+    %% SuspensionEscalation is started by the status itself: it runs when the record becomes action_taken and sanction eq "suspension".
 
 %% ---- Workflow — the student lifecycle -------------------------------------
 %%meta name: Student Lifecycle
@@ -1840,7 +1840,7 @@ stateDiagram-v2
 %% ---- Workflow — admission to enrolment (saga) -----------------------------
 %%meta name: Admission To Enrolment
 %%meta kind: workflow
-%%workflow AdmissionToEnrolment entity: AdmissionApplication kind: saga trigger: rule
+%%workflow AdmissionToEnrolment entity: AdmissionApplication kind: saga trigger: automatic operation: UPDATE status: accepted
 flowchart TD
     A([Offer accepted]) --> B[Create the student record]
     B --> C[Link the student to the application]
@@ -1874,26 +1874,30 @@ flowchart TD
 %% ---- Workflow — a paid refund reopens its invoice (sagas) ------------------
 %%meta name: Refund Reopens Invoice
 %%meta kind: workflow
-%%workflow RefundReopensInvoice entity: Refund kind: saga trigger: rule
+%%workflow RefundReopensInvoice entity: Refund kind: saga trigger: automatic operation: UPDATE status: paid
 flowchart TD
     A([Refund paid, money still held against the invoice]) --> B[Mark the invoice part paid]
     B --> C([Reopened])
 
+    %%guard applied_to_invoice_at isEmpty
+    %%guard invoice_status_after eq "part_paid"
     %%step B UpdateEntity entity: FeeInvoice targetSource: fee_invoice_id field: status value: part_paid
 
 %%meta name: Refund Reissues Invoice
 %%meta kind: workflow
-%%workflow RefundReissuesInvoice entity: Refund kind: saga trigger: rule
+%%workflow RefundReissuesInvoice entity: Refund kind: saga trigger: automatic operation: UPDATE status: paid
 flowchart TD
     A([Refund paid, nothing left paid against the invoice]) --> B[Mark the invoice issued]
     B --> C([Reissued])
 
+    %%guard applied_to_invoice_at isEmpty
+    %%guard invoice_status_after eq "issued"
     %%step B UpdateEntity entity: FeeInvoice targetSource: fee_invoice_id field: status value: issued
 
 %% ---- Workflow — cancelling a section (saga) -------------------------------
 %%meta name: Section Cancellation
 %%meta kind: workflow
-%%workflow SectionCancellation entity: ClassSection kind: saga trigger: rule
+%%workflow SectionCancellation entity: ClassSection kind: saga trigger: automatic operation: UPDATE status: cancelled
 flowchart TD
     A([Group pulled]) --> B[Withdraw every enrolment on it]
     B --> C([Students released])
@@ -1903,11 +1907,12 @@ flowchart TD
 %% ---- Workflow — suspension (saga) -----------------------------------------
 %%meta name: Suspension Escalation
 %%meta kind: workflow
-%%workflow SuspensionEscalation entity: DisciplineIncident kind: saga trigger: rule
+%%workflow SuspensionEscalation entity: DisciplineIncident kind: saga trigger: automatic operation: UPDATE status: action_taken
 flowchart TD
     A([Suspension decided]) --> B[Suspend the student]
     B --> C([Suspended])
 
+    %%guard sanction eq "suspension"
     %%step B UpdateEntity entity: Student targetSource: student_id field: status value: suspended
 
 %% ---- Workflow — lifecycle hooks -------------------------------------------
@@ -1924,6 +1929,42 @@ flowchart TD
 
     %%hook beforeCreate checkSectionCapacity on Enrollment
     %%hook afterCreate incrementSectionEnrolment on Enrollment
+    %% maintainSectionEnrolment runs when a button moves the record: see the sections after this one.
+
+%%meta name: Maintain Section Enrolment — enrolled
+%%meta kind: workflow
+%%workflow MaintainSectionEnrolmentWhenEnrolled entity: Enrollment kind: hook status: enrolled
+flowchart TD
+    A([Enrollment becomes enrolled]) --> B[afterUpdate: maintainSectionEnrolment]
+    B --> C([Done])
+
+    %%hook afterUpdate maintainSectionEnrolment on Enrollment
+
+%%meta name: Maintain Section Enrolment — withdrawn
+%%meta kind: workflow
+%%workflow MaintainSectionEnrolmentWhenWithdrawn entity: Enrollment kind: hook status: withdrawn
+flowchart TD
+    A([Enrollment becomes withdrawn]) --> B[afterUpdate: maintainSectionEnrolment]
+    B --> C([Done])
+
+    %%hook afterUpdate maintainSectionEnrolment on Enrollment
+
+%%meta name: Maintain Section Enrolment — completed
+%%meta kind: workflow
+%%workflow MaintainSectionEnrolmentWhenCompleted entity: Enrollment kind: hook status: completed
+flowchart TD
+    A([Enrollment becomes completed]) --> B[afterUpdate: maintainSectionEnrolment]
+    B --> C([Done])
+
+    %%hook afterUpdate maintainSectionEnrolment on Enrollment
+
+%%meta name: Maintain Section Enrolment — failed
+%%meta kind: workflow
+%%workflow MaintainSectionEnrolmentWhenFailed entity: Enrollment kind: hook status: failed
+flowchart TD
+    A([Enrollment becomes failed]) --> B[afterUpdate: maintainSectionEnrolment]
+    B --> C([Done])
+
     %%hook afterUpdate maintainSectionEnrolment on Enrollment
 
 %% ---- Workflow — attendance hooks ------------------------------------------
@@ -1952,6 +1993,15 @@ flowchart TD
     D --> E[Response]
 
     %%hook beforeCreate copyAssessmentMaximum on AssessmentResult
+    %% stampMarkedAt runs when a button moves the record: see the sections after this one.
+
+%%meta name: Stamp Marked At — marked
+%%meta kind: workflow
+%%workflow StampMarkedAtWhenMarked entity: AssessmentResult kind: hook status: marked
+flowchart TD
+    A([Assessment Result becomes marked]) --> B[afterUpdate: stampMarkedAt]
+    B --> C([Done])
+
     %%hook afterUpdate stampMarkedAt on AssessmentResult
 
 %% ---- Workflow — money hooks ------------------------------------------------
@@ -1978,6 +2028,15 @@ flowchart TD
     D --> E[Response]
 
     %%hook beforeUpdate resolveRefundInvoiceEffect on Refund
+    %% applyRefundToInvoice runs when a button moves the record: see the sections after this one.
+
+%%meta name: Apply Refund To Invoice — paid
+%%meta kind: workflow
+%%workflow ApplyRefundToInvoiceWhenPaid entity: Refund kind: hook status: paid
+flowchart TD
+    A([Refund becomes paid]) --> B[afterUpdate: applyRefundToInvoice]
+    B --> C([Done])
+
     %%hook afterUpdate applyRefundToInvoice on Refund
 
 %% ---- Workflow — support plan hooks -----------------------------------------
@@ -1992,8 +2051,26 @@ flowchart TD
     E --> F[Response]
 
     %%hook afterCreate syncStudentSupportFlagOnCreate on SupportPlan
-    %%hook afterUpdate syncStudentSupportFlagOnUpdate on SupportPlan
+    %% syncStudentSupportFlagOnUpdate runs when a button moves the record: see the sections after this one.
     %%hook afterDelete syncStudentSupportFlagOnDelete on SupportPlan
+
+%%meta name: Sync Student Support Flag On Update — active
+%%meta kind: workflow
+%%workflow SyncStudentSupportFlagOnUpdateWhenActive entity: SupportPlan kind: hook status: active
+flowchart TD
+    A([Support Plan becomes active]) --> B[afterUpdate: syncStudentSupportFlagOnUpdate]
+    B --> C([Done])
+
+    %%hook afterUpdate syncStudentSupportFlagOnUpdate on SupportPlan
+
+%%meta name: Sync Student Support Flag On Update — closed
+%%meta kind: workflow
+%%workflow SyncStudentSupportFlagOnUpdateWhenClosed entity: SupportPlan kind: hook status: closed
+flowchart TD
+    A([Support Plan becomes closed]) --> B[afterUpdate: syncStudentSupportFlagOnUpdate]
+    B --> C([Done])
+
+    %%hook afterUpdate syncStudentSupportFlagOnUpdate on SupportPlan
 
 %% ---- Workflow — safeguarding feedback hooks --------------------------------
 %%meta name: Safeguarding Feedback Hooks
@@ -2006,6 +2083,15 @@ flowchart TD
     D --> E[Response]
 
     %%hook afterCreate acknowledgeConcernToReporter on SafeguardingConcern
+    %% reportOutcomeToReporter runs when a button moves the record: see the sections after this one.
+
+%%meta name: Report Outcome To Reporter — closed
+%%meta kind: workflow
+%%workflow ReportOutcomeToReporterWhenClosed entity: SafeguardingConcern kind: hook status: closed
+flowchart TD
+    A([Safeguarding Concern becomes closed]) --> B[afterUpdate: reportOutcomeToReporter]
+    B --> C([Done])
+
     %%hook afterUpdate reportOutcomeToReporter on SafeguardingConcern
 
 %% ---- Workflow — invoice line hooks -----------------------------------------
@@ -2036,10 +2122,55 @@ flowchart TD
     D --> E[Response]
 
     %%hook beforeCreate assignStudentNumber on Student
-    %%hook afterUpdate notifyGuardiansOfStatusChange on Student
+    %% notifyGuardiansOfStatusChange runs when a button moves the record: see the sections after this one.
     %%hook beforeCreate assignApplicationReference on AdmissionApplication
     %%hook beforeCreate assignIncidentReference on DisciplineIncident
     %%hook beforeCreate deriveSessionEndTime on ClassSession
+
+%%meta name: Notify Guardians Of Status Change — on leave
+%%meta kind: workflow
+%%workflow NotifyGuardiansOfStatusChangeWhenOnLeave entity: Student kind: hook status: on_leave
+flowchart TD
+    A([Student becomes on_leave]) --> B[afterUpdate: notifyGuardiansOfStatusChange]
+    B --> C([Done])
+
+    %%hook afterUpdate notifyGuardiansOfStatusChange on Student
+
+%%meta name: Notify Guardians Of Status Change — enrolled
+%%meta kind: workflow
+%%workflow NotifyGuardiansOfStatusChangeWhenEnrolled entity: Student kind: hook status: enrolled
+flowchart TD
+    A([Student becomes enrolled]) --> B[afterUpdate: notifyGuardiansOfStatusChange]
+    B --> C([Done])
+
+    %%hook afterUpdate notifyGuardiansOfStatusChange on Student
+
+%%meta name: Notify Guardians Of Status Change — suspended
+%%meta kind: workflow
+%%workflow NotifyGuardiansOfStatusChangeWhenSuspended entity: Student kind: hook status: suspended
+flowchart TD
+    A([Student becomes suspended]) --> B[afterUpdate: notifyGuardiansOfStatusChange]
+    B --> C([Done])
+
+    %%hook afterUpdate notifyGuardiansOfStatusChange on Student
+
+%%meta name: Notify Guardians Of Status Change — graduated
+%%meta kind: workflow
+%%workflow NotifyGuardiansOfStatusChangeWhenGraduated entity: Student kind: hook status: graduated
+flowchart TD
+    A([Student becomes graduated]) --> B[afterUpdate: notifyGuardiansOfStatusChange]
+    B --> C([Done])
+
+    %%hook afterUpdate notifyGuardiansOfStatusChange on Student
+
+%%meta name: Notify Guardians Of Status Change — withdrawn
+%%meta kind: workflow
+%%workflow NotifyGuardiansOfStatusChangeWhenWithdrawn entity: Student kind: hook status: withdrawn
+flowchart TD
+    A([Student becomes withdrawn]) --> B[afterUpdate: notifyGuardiansOfStatusChange]
+    B --> C([Done])
+
+    %%hook afterUpdate notifyGuardiansOfStatusChange on Student
 
 %% ---- When each status was reached: stamped by the application ----
 %% A record moves by an action button, along an edge its state diagram draws,
@@ -2126,3 +2257,6 @@ flowchart TD
 %%field Refund.approved_at help: When this refund moved to approved. Stamped by the application when the move is made; nobody types it.
 %%field Refund.rejected_at help: When this refund moved to rejected. Stamped by the application when the move is made; nobody types it.
 %%section entity: Refund; name: Progress; help: When this refund reached each status, stamped by the application as the record moves; the status itself is shown in the header.; rows: under_review_at, cancelled_at | approved_at, rejected_at
+
+%% Not a state the record moves through, so no flow is drawn for it.
+%%entity AttendanceRecord stateless: one mark for one session, corrected by the teacher and never moved along

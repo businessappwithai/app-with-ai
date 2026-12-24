@@ -231,9 +231,15 @@
 </p>
 <p>
   Every record with a status has its flow drawn, and every workflow on it names the state it belongs to.
-  The checker notes a status with no flow (<code>EML246</code>) and a workflow that names no state
-  (<code>EML247</code>); each note needs an answer. On a record with no status it refuses
+  The checker warns about a status with no flow (<code>EML246</code>) and a workflow that names no state
+  (<code>EML247</code>). A column of that name that is not a state, such as the stage a history row was
+  written for, says so: <code>%%entity StageHistory stateless: a log row, written once</code>. On a record with no status it refuses
   <code>status:</code> (<code>EML248</code>), and the fixer takes it off.
+</p>
+<p>
+  When only some of the records entering a state need the work, add a condition under the chart:
+  <code>%%guard discount_percent gt 15</code>. Every condition must hold, or the workflow does not run. The
+  checker refuses one it cannot read (<code>EML249</code>).
 </p>
 
 <h2>Hook workflows</h2>
@@ -312,7 +318,7 @@
 
 <div class="code">
   <div class="code-head"><span class="tag">eml</span><span>language/examples/crm.eml.mmd · Section 22 — lead conversion</span></div>
-<pre><code><span class="c-dir">%%workflow</span> LeadConversion entity: Lead kind: saga trigger: rule
+<pre><code><span class="c-dir">%%workflow</span> LeadConversion entity: Lead kind: saga trigger: automatic operation: UPDATE status: qualified
 <span class="c-kw">flowchart TD</span>
     A([Lead qualified]) --&gt; B{Size the account}
     B --&gt; C[Open the account]
@@ -378,27 +384,30 @@
   </p>
 </div>
 
-<h3>Two ways a saga starts</h3>
+<h3>Three ways a saga starts</h3>
 <div class="code">
   <div class="code-head"><span class="tag">eml</span></div>
-<pre><code><span class="c-dir">%%workflow</span> LeadConversion   entity: Lead        kind: saga trigger: rule
-<span class="c-dir">%%workflow</span> RenewalPlaybook  entity: Contract    kind: saga trigger: automatic operation: UPDATE</code></pre>
+<pre><code><span class="c-dir">%%workflow</span> RenewalPlaybook entity: Contract kind: saga trigger: automatic operation: UPDATE status: expiring
+<span class="c-dir">%%workflow</span> CriticalCaseEscalation entity: SupportCase kind: saga trigger: rule</code></pre>
 </div>
 <p>
-  <code>trigger: rule</code> runs only when a rule's <code>trigger-workflow</code> action names it, so the
-  rule's condition decides. <code>trigger: automatic</code> runs on every write matching
-  <code>operation</code>. Choose <code>rule</code> whenever the process should not fire on every save — an
-  automatic workflow "gated" on a condition would run regardless of it.
+  <strong>By a state.</strong> <code>status: expiring</code> runs it once, when a button moves the contract
+  there. This is the form for every record that has a state machine. <strong>By a rule.</strong>
+  <code>trigger: rule</code> runs only when a rule's <code>trigger-workflow</code> action names it: here, for
+  a new case that arrives critical. <strong>By a write.</strong> <code>trigger: automatic</code> with
+  <code>operation: CREATE</code> runs for every new record, and with <code>UPDATE</code> or
+  <code>DELETE</code> it is for records that have no state machine. A condition is a <code>%%guard</code>
+  line; a <code>Decision</code> step works out values and does not stop the steps after it.
 </p>
 
 <h2>The workflows in the CRM</h2>
 
 <figure>
   <figcaption>
-    <b>Five sagas, as the application sees them.</b> Each row prints its step chain and its trigger mode —
-    "every write" for the two automatic ones, "when a rule triggers it" for the three the rules gate.
-    <em>From the model</em> means regeneration owns them. (The CRM declares exactly these five. Taken while ClosedWonHandoff was
-    still automatic; the model now starts it from a rule, when a deal reaches closed won.)
+    <b>Five sagas, as the application sees them.</b> Each row prints its step chain and its trigger mode.
+    <em>From the model</em> means regeneration owns them. (The CRM declares exactly these five. The picture is
+    older than the model: four of them are now started by the state a record reaches, and
+    CriticalCaseEscalation by a rule on a new case.)
   </figcaption>
   <img src="img/13-crm-workflow-designer-top.png" alt="The Workflow Designer listing RenewalPlaybook, ClosedWonHandoff, CriticalCaseEscalation, QuoteApprovalEscalation and LeadConversion, each marked FROM THE MODEL with its step chain and trigger mode.">
 </figure>

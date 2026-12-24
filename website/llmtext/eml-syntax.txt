@@ -930,15 +930,18 @@ sees. A flow drawn in the application belongs to that installation only.
 
 #### 5.2.1 Every flow is defined, and every workflow hangs on a state
 
-**Two rules, both mandatory.** The checker reports a breach as a note, `EML246` for
-the first and `EML247` for the second, and every one is answered. It cannot see work
-nobody modelled: hold the file to the state walks yourself (§1.1.2.1, step 1b).
+**Two rules, both mandatory.** The checker reports a breach as a warning, `EML246` for
+the first and `EML247` for the second, and a model with either is not finished. It cannot
+see work nobody modelled: hold the file to the state walks yourself (§1.1.2.1, step 1b).
 
 1. **Every state flow is defined.** Every entity that is a document or a case, and
    every entity with a `status`, `state` or `stage` column, has one `kind: state`
    machine with all of its states, all of its moves and the `%%rbac` line of each
    move. Reference data, line items and log entries have none, and then they have
-   no such column either.
+   no such column either. The rare column of that name that only *records* something,
+   the stage a history row was written for, or a mark typed once and never moved, is
+   said to be so, with the reason: `%%entity StageHistory stateless: a log row, written once`.
+   Never write it to avoid drawing a flow: if anybody changes the value later, it is a state.
 2. **A workflow on an entity with a flow refers to a state of that flow.** It never
    runs on "any update". **Only an entity with no flow has its workflows attached to
    it directly**, and those never carry `status:` (`EML248`, which the fixer removes).
@@ -947,7 +950,8 @@ nobody modelled: hold the file to the state walks yourself (§1.1.2.1, step 1b).
 |---|---|---|
 | has a flow | when the record **enters a state** | `%%workflow <Name> entity: <E> kind: saga trigger: automatic operation: UPDATE status: <state>` |
 | has a flow | in the flow's **first state**, which no button enters: creating the record does | `%%workflow <Name> entity: <E> kind: saga trigger: automatic operation: CREATE`, with a `%%` comment line above it naming the state |
-| has a flow | only for **some** records entering a state | the same `status: <state>` line, with the choice made by a `Decision` step inside it |
+| has a flow | only for **some** records entering a state | the same `status: <state>` line, with a `%%guard <column> <operator> <value>` line per condition below the chart |
+| has a flow | when the record is created **and** meets a condition | `… kind: saga trigger: rule`, started by an `%%action … trigger-workflow` in a rule whose event is `beforeCreate` or `afterCreate` |
 | has a flow | by the clock or from outside (`%%trigger`, §5.4), or when the record is deleted | no `status:`; the comment line above it names the states it is for |
 | has **no** flow | when the record is created, changed or deleted | `… kind: saga trigger: automatic operation: CREATE` (or `UPDATE`, `DELETE`), with no `status:` |
 
@@ -959,8 +963,19 @@ nobody modelled: hold the file to the state walks yourself (§1.1.2.1, step 1b).
   once, inside the button press that moves the record there, and the move is undone
   if it fails. Keep `trigger: rule` (§4.2) for an entity with no flow, where a
   condition decides whether the work is due.
+- **`%%guard` decides whether the workflow runs at all; a `Decision` step does not.** A
+  `Decision` only works out values for the steps after it, and every step still runs. In
+  `%%guard discount_percent gt 15` the value is JSON (`"high"`, `15`, `true`) and the
+  operator is `eq`, `neq`, `gt`, `gte`, `lt`, `lte`, `contains`, `startsWith`, `isEmpty` or
+  `isNotEmpty`. Every guard must hold; one that cannot be read is `EML249`.
+- **A `%%hook afterUpdate` runs on a save, never on a button.** For work a move does, give
+  the handler its own section: `%%workflow <Name> entity: <E> kind: hook status: <state>`
+  with the `%%hook afterUpdate <handler> on <E>` line below it. One handler may be bound to
+  several states, a section each. An `afterUpdate` hook about one other column says which
+  (`on <E>[field: amount]`) and needs no state.
 - **A workflow never writes the state of the record it runs for.** The button does
-  that. It may move *another* record, along an edge that record's own flow draws.
+  that. It may move *another* record, along an edge that record's own flow
+  draws; the workflows bound to the state it arrives in then run for that record.
 - **A handler that checks or fills in values as a record is saved is not such a
   workflow.** `before…` hooks and `customValidate` (§5.1) and the refusing rules of
   §4 guard every save, whatever the state.
@@ -1353,7 +1368,7 @@ the checker reads it.
 | `%%rbac` | `%%rbac <roleExpr> on <E>.<op>` | compiled |
 | `%%guard` | `%%guard <field> <operator> <jsonValue>` | compiled *(see below)* |
 | `%%loop` | `%%loop <id> while: <f> <op> <v> max: <n>` | compiled |
-| `%%entity` | `%%entity <E> <k>: <v>` | compiled *(`help:` / `description:`, `icon:`, `parent:`, `identifier:`, `label:`, `mobile:`; the rest **validated**)* |
+| `%%entity` | `%%entity <E> <k>: <v>` | compiled *(`help:` / `description:`, `icon:`, `parent:`, `identifier:`, `label:`, `mobile:`; the rest **validated**, `stateless: <why>` of §5.2.1 included)* |
 | `%%rule` | `%%rule <name> on <E> event: <hook> priority: <n>` | compiled *(the header; §4.4)* |
 | `%%jdm-graph` | `%%jdm-graph <json>` | compiled *(a whole GoRules graph inside a `%%rule` section — what the rule decides)* |
 | `%%trigger` | `%%trigger <source> -> <handler> on <E>` | compiled *(`cron:` and `webhook:`; `message:` validated only — §5.4)* |
@@ -1364,8 +1379,8 @@ the checker reads it.
 example still spells it `%%guard role:manager on Order.delete`. That sense moved
 to `%%rbac`: a guard shaped like the old one is *skipped*, so the operation it
 appears to restrict is open to any authenticated caller. `EML223` reports it and
-prints the `%%rbac` line to write instead. A `%%guard` today is an automation
-condition — `%%guard status eq "open"`.
+prints the `%%rbac` line to write instead. A `%%guard` today is a condition on
+whether an automation or a saga runs — `%%guard amount gt 1000` (§5.2.1).
 
 **`%%report` is the one directive whose payload is SQL.** It declares a question
 the application's *users* ask, written as the query that answers it, and the

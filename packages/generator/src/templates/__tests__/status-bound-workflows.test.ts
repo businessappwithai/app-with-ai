@@ -26,6 +26,7 @@ flowchart TD
     A([Won]) --> B(Note it)
     B --> C([Done])
 
+    %%guard amount gt 1000
     %%step B Formula target: wonNote operation: set value: Won
 `;
 const TEMPLATES = join(import.meta.dirname, "../../../templates/tanstack-start-nestjs");
@@ -76,6 +77,35 @@ describe("a status-bound saga in a generated backend", () => {
     expect(service).toContain("ENTER:[A-Z0-9_]+");
     expect(service).toContain("export function assertOperation(");
     expect(service).toContain("workflowDefinitions.sStatusFlowDoesNot");
+  });
+});
+
+describe("what a state's own work is", () => {
+  it("seeds a saga's guards, and the runner reads them before a step runs", () => {
+    expect(find(/seeds\/05_workflow_definitions\.ts$/)).toContain("&quot;amount&quot;");
+    const service = read("backend/src/modules/workflow/workflow.service.ts");
+    expect(service).toContain("if (!this.guardsHold(def, entityData)) continue;");
+    expect(service).toContain("if (!this.guardsHold(definition, entityData)) return [];");
+  });
+
+  it("files a bound hook under its state, one function for all of them, and runs it on the move", () => {
+    const registry = find(/hooks\/handlers\/index\.ts$/);
+    expect(registry).toContain("'afterUpdate@closed_won'");
+    expect(registry).toContain("'afterUpdate@closed_lost'");
+    const handlers = find(/hooks\/handlers\/Opportunity\.ts$/);
+    expect(handlers.match(/function recalculateAccountPipeline\b/g)).toHaveLength(1);
+    const transition = read("backend/src/modules/bus/transition.service.ts");
+    expect(transition).toContain("executeBeforeEnterHooks(");
+    expect(transition).toContain("executeAfterEnterHooks(");
+  });
+
+  it("starts the work of the state a workflow puts another record in", () => {
+    expect(read("backend/src/modules/rules/rules.service.ts")).toContain(
+      "`enter:${String(mutation.value)}`"
+    );
+    expect(read("backend/src/modules/bus/transition.service.ts")).toContain(
+      "followStateWrites(applied"
+    );
   });
 });
 

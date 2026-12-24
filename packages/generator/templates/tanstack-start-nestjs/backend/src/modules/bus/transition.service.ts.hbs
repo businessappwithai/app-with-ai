@@ -54,6 +54,7 @@ import {
 import { CapabilityService, type Capabilities } from '../auth/capability.service';
 import { RulesService } from '../rules/rules.service';
 import { WorkflowRunError, WorkflowService } from '../workflow/workflow.service';
+import { executeAfterEnterHooks, executeBeforeEnterHooks } from '../hooks/hooks';
 import { BusService } from './bus.service';
 
 /** Who pressed it. `system` is a workflow: the edge is checked, roles are not. */
@@ -279,7 +280,11 @@ export class TransitionService {
           refusal = r;
           failure = cause instanceof WorkflowRunError ? cause : undefined;
         });
-      return trx ? await run(trx) : await this.db.transaction().execute(run);
+      const result = trx ? await run(trx) : await this.db.transaction().execute(run);
+      // The state's own afterUpdate handlers, once the move is stored — as a form's save
+      // runs them after its transaction, so a handler reads what everyone else reads.
+      await executeAfterEnterHooks(tableName, result.lifecycle.to, result.record);
+      return result;
     } catch (error: any) {
       // The transaction rolled back, so a refusal is logged outside it.
       if (refusal) {
@@ -386,6 +391,14 @@ export class TransitionService {
     if (lifecycle.hasMachine && columns.has(stamp)) changes[stamp] = now;
     if (request.assignTo !== undefined && columns.has('assigned_to')) changes.assigned_to = request.assignTo;
     if (request.assignRole !== undefined && columns.has('assigned_role')) changes.assigned_role = request.assignRole;
+    // The state's own beforeUpdate handlers may fill in values, never the lifecycle's own.
+    const proposed = { ...existing, ...changes };
+    const filled = await executeBeforeEnterHooks(tableName, move.to, { ...proposed });
+    for (const [column, value] of Object.entries(filled ?? {})) {
+      if (columns.has(column) && !(column in changes) && column !== 'id' && value !== existing[column]) {
+        changes[column] = value;
+      }
+    }
     const after = { ...existing, ...changes };
     const judged = await this.busService.withNumericValues(tableName, after);
 
@@ -422,11 +435,13 @@ export class TransitionService {
         `enter:${move.to}` as const,
       ].filter((operation): operation is 'update' | `transition:${string}` | `enter:${string}` => !!operation);
       for (const operation of bound) {
-        await this.workflowService.runLocalWorkflows(tableName, id, operation, judged, {}, {
+        const applied = await this.workflowService.runLocalWorkflows(tableName, id, operation, judged, {}, {
           db,
           throwOnError: true,
         });
         ranWorkflows.push(operation);
+        // A workflow that moved a record put it in a state with work of its own.
+        await this.rulesService.followStateWrites(applied, { db, throwOnError: true }, 1);
       }
       // The rules that start a process see the moved record (triggers only).
       await this.rulesService.executeMatchedActions(tableName, id, judged, 'update', {

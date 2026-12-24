@@ -603,8 +603,9 @@ can read `{{L1.iteration}}` — the 1-based pass number. Full semantics in
 %%guard <field> <operator> <jsonValue>
 ```
 
-A check that must pass for an automation's steps to run. All of an automation's
-guards must pass; there is no OR. See
+A check that must pass for an automation's steps, or those of a `kind: saga` workflow, to run.
+All of them must pass; there is no OR. In a saga the field is a column of the workflow's own
+entity, and one that cannot be read is `EML249`. See
 [03-workflows.md](03-workflows.md#conditions) for the operators.
 
 ```

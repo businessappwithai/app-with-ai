@@ -997,6 +997,39 @@ function baseFaults(baseSource: string, nextSource: string, tools: PreservationT
   };
   const lineOf = (fact: Fact): string => (baseSource.split(/\r?\n/)[fact.line - 1] ?? "").trim();
 
+  /**
+   * What drawing an entity's state flow, or binding a workflow to a state, takes along with it:
+   * the state leaves the form body (it is in the header), and the action or the trigger that
+   * used to start the workflow makes way for the state that starts it now.
+   */
+  const flowGiven = (fact: Fact): string | undefined => {
+    const text = lineOf(fact);
+    const [about = "", column = ""] =
+      fact.label.match(/^form place of (\w+)\.(status|state|stage)$/)?.slice(1) ?? [];
+    const started =
+      fact.kind === "action"
+        ? text.match(/\btrigger-workflow\b.*\bworkflow:\s*(\w+)/)?.[1]
+        : / trigger$/.test(fact.label)
+          ? text.match(/^%%workflow\s+(\w+)/)?.[1]
+          : undefined;
+    if (!column && !started) return undefined;
+    const now = started
+      ? nextSource.match(
+          new RegExp(
+            `^\\s*%%workflow\\s+${started}\\s+entity:\\s*(\\w+)\\s+kind:\\s*saga\\b(.*)$`,
+            "m"
+          )
+        )
+      : undefined;
+    if (started && !/\bstatus:|\boperation:\s*CREATE\b/.test(now?.[2] ?? "")) return undefined;
+    const entity = column ? about : (now?.[1] ?? "");
+    return cleared().find(
+      (issue) =>
+        (issue.code === "EML247" && Boolean(started) && issue.message.includes(`"${started}"`)) ||
+        (issue.code === "EML246" && issue.message.startsWith(`"${entity}" keeps`))
+    )?.code;
+  };
+
   /** The codes this difference clears, or none when nothing was wrong with it. */
   const repairs = ({ fact, now }: Finding): string[] => {
     const { facts, fixes } = auto();
@@ -1009,6 +1042,8 @@ function baseFaults(baseSource: string, nextSource: string, tools: PreservationT
       );
       return [...new Set((own.length > 0 ? own : fixes).map((fix) => fix.code))].sort();
     }
+    const flow = flowGiven(fact);
+    if (flow) return [flow];
     const names = (issue: Issue): boolean =>
       Boolean(fact.subject?.includes(".")) && issue.message.includes(`"${fact.subject}"`);
     const codes = cleared().filter((issue) => {

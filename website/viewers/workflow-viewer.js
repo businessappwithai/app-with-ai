@@ -159,7 +159,7 @@ export function sagaLadder(saga) {
       "awv-rung-title",
       saga.trigger === "rule"
         ? "A business rule emits trigger-workflow " + saga.name
-        : "Any " + saga.operation.toLowerCase() + " of " + saga.entity
+        : saga.entity + ", " + saga.starts
     )
   );
   trigger.append(triggerBody);
@@ -243,6 +243,9 @@ export function hookList(hooks) {
       item.append(el("code", "awv-hook-type", hook.type));
       item.append(el("span", "awv-hook-handler", hook.handler));
       if (hook.field) item.append(el("span", "awv-badge is-field", "on " + hook.field));
+      if (hook.status) {
+        item.append(el("span", "awv-badge", "when it becomes " + hook.status.replace(/_/g, " ")));
+      }
       list.append(item);
     }
     group.append(list);

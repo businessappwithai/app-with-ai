@@ -988,6 +988,14 @@ export function busRoutes(model) {
         const stamp = `${String(move.to).toLowerCase()}_at`;
         if (entity.attributes.some((attribute) => attribute.columnName === stamp)) values[stamp] = now;
 
+        // The state's own beforeUpdate handlers may fill in values, never the lifecycle's own.
+        const entering = { previous: current, entering: move.to };
+        const before = await runHooks(model.hooks, "beforeUpdate", entity.name, { ...current, ...values }, entering);
+        if (before.failures.length) throw badRequest(say("bus.hookRefusedWrite"), before.failures);
+        for (const [column, value] of Object.entries(before.record)) {
+          if (column !== "id" && !(column in values) && value !== current[column]) values[column] = value;
+        }
+
         // Refusing rules hold on a move as on a save, judged on the record as it
         // will be: "a resolved case needs its notes".
         const merged = { ...current, ...values };
@@ -1017,6 +1025,7 @@ export function busRoutes(model) {
           skipAutomatic: savedFirst,
           throwOnError: true,
         });
+        const after = await runHooks(model.hooks, "afterUpdate", entity.name, updated, entering);
         const stored = runs.length
           ? (await db.one(`SELECT * FROM ${ident(entity.tableName)} WHERE id = $1`, [params.id])) ?? updated
           : updated;
@@ -1038,6 +1047,7 @@ export function busRoutes(model) {
               phase: phaseOf(lifecycle, move.to),
               event: move.event,
             },
+            _hooks: [...before.log, ...after.log],
             _workflows: runs,
           },
           { headers: etagHeader(stored) }

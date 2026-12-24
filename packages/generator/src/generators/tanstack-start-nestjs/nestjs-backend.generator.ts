@@ -27,7 +27,7 @@ import {
   generateEntityDictionary,
   type Relationship,
 } from "@appwithai/core/types";
-import { type CompiledHook, HOOK_CONTRACTS, hooksByEntity } from "../../hooks";
+import { type CompiledHook, HOOK_CONTRACTS, hookState, hooksByEntity } from "../../hooks";
 import { type CompiledTrigger, triggersByEntity } from "../../triggers";
 import {
   generatedErrorCatalogue,
@@ -1314,7 +1314,9 @@ export class NestJsBackendGenerator extends BaseGenerator {
       // stubs only for handlers it does not export yet, so a hook added to the
       // model after the first generation still arrives.
       const missing = hooks.filter(
-        (hook) => !new RegExp(`\\b(function|const)\\s+${hook.handler}\\b`).test(existing as string)
+        (hook, i) =>
+          hooks.findIndex((h) => h.handler === hook.handler) === i &&
+          !new RegExp(`\\b(function|const)\\s+${hook.handler}\\b`).test(existing as string)
       );
       if (!missing.length) continue;
 
@@ -1331,7 +1333,11 @@ export class NestJsBackendGenerator extends BaseGenerator {
   /** One handler function: a documented no-op with the right shape. */
   private renderHookFunction(entity: string, hook: CompiledHook): string {
     const contract = HOOK_CONTRACTS[hook.type];
-    const scope = hook.field ? `\n * Scoped to \`${hook.field}\`.` : "";
+    const scope =
+      (hook.field ? `\n * Scoped to \`${hook.field}\`.` : "") +
+      (hook.status
+        ? "\n * Runs when a button moves the record into a state the model binds it to (./index.ts)."
+        : "");
     // A void stub reads nothing until the author writes its body, so its parameter is named as
     // unused (`_record`); the author renames it when they use it.
     const param = contract.returns === "void" ? `_${contract.param}` : contract.param;
@@ -1358,7 +1364,11 @@ export class NestJsBackendGenerator extends BaseGenerator {
       ` * The bodies are yours: this file is generated once and then left alone, so\n` +
       ` * regenerating the project will not overwrite what you write here.\n */\n\n`;
 
-    return header + hooks.map((hook) => this.renderHookFunction(entity, hook)).join("\n");
+    // Bound to several states, a handler is still one function.
+    const once = hooks.filter(
+      (hook, i) => hooks.findIndex((h) => h.handler === hook.handler) === i
+    );
+    return header + once.map((hook) => this.renderHookFunction(entity, hook)).join("\n");
   }
 
   /** The registry the hooks module reads. Pure wiring, always regenerated. */
@@ -1397,11 +1407,14 @@ export class NestJsBackendGenerator extends BaseGenerator {
 
     const bindings = entities
       .map((entity) => {
+        // A hook of a section bound to a state is filed under that state, so a plain save
+        // never finds it: `afterUpdate@closed_won`.
         const byType = new Map<string, string[]>();
         for (const hook of grouped.get(entity) ?? []) {
-          const list = byType.get(hook.type);
+          const type = hook.status ? `'${hook.type}@${hookState(hook.status)}'` : hook.type;
+          const list = byType.get(type);
           if (list) list.push(hook.handler);
-          else byType.set(hook.type, [hook.handler]);
+          else byType.set(type, [hook.handler]);
         }
 
         const events = [...byType.entries()]
@@ -1535,6 +1548,40 @@ export async function executeAfterUpdateHooks(
 
   for (const hookName of Object.keys(afterHooks)) {
     const hookFn = afterHooks[hookName];
+    await hookFn(data);
+  }
+}
+
+/** The handlers bound to entering a state (\`%%workflow … kind: hook status: <state>\`). */
+function enterHooks(entity: string, type: 'beforeUpdate' | 'afterUpdate', state: string) {
+  const key = \`\${type}@\${state.trim().toLowerCase().replace(/[\\s-]+/g, '_')}\`;
+  return Object.values(ENTITY_HOOKS[hookKey(entity)]?.[key] ?? {});
+}
+
+/**
+ * Run the beforeUpdate handlers bound to a state, before a button moves a record into it
+ */
+export async function executeBeforeEnterHooks(
+  entity: string,
+  state: string,
+  data: any
+): Promise<any> {
+  let result = data;
+  for (const hookFn of enterHooks(entity, 'beforeUpdate', state)) {
+    result = await hookFn(result);
+  }
+  return result;
+}
+
+/**
+ * Run the afterUpdate handlers bound to a state, once a button has moved a record into it
+ */
+export async function executeAfterEnterHooks(
+  entity: string,
+  state: string,
+  data: any
+): Promise<void> {
+  for (const hookFn of enterHooks(entity, 'afterUpdate', state)) {
     await hookFn(data);
   }
 }

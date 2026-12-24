@@ -841,11 +841,12 @@ export class RulesService {
    * record's rules against its new state: a rule keyed on `status == "paid"`
    * would never fire. Only workflow-starting actions run (`triggersOnly`).
    */
-  private async followStateWrites(
+  async followStateWrites(
     mutations: Array<Record<string, unknown>> | void | undefined,
     options: RuleActionOptions,
     depth: number,
   ): Promise<void> {
+    if (depth > MAX_STATE_WRITE_DEPTH) return;
     for (const mutation of mutations || []) {
       if (mutation?.nodeType !== 'UpdateEntity' || !(Number(mutation.rowsAffected) > 0)) continue;
       const table = String(mutation.table ?? '');
@@ -867,6 +868,16 @@ export class RulesService {
         continue;
       }
       for (const row of rows) {
+        // The record entered a state, whoever moved it: that state's own workflows run.
+        const entered = await this.workflowService.runLocalWorkflows(
+          table,
+          String(row.id),
+          `enter:${String(mutation.value)}`,
+          row,
+          {},
+          { db: options.db, throwOnError: options.throwOnError },
+        );
+        await this.followStateWrites(entered, options, depth + 1);
         await this.executeMatchedActions(table, String(row.id), row, 'update', {
           ...options,
           depth: depth + 1,

@@ -8,6 +8,7 @@
  */
 
 import { Database } from "../../../../../templates/wasm/server/lib/db.js";
+import { runHooks } from "../../../../../templates/wasm/server/lib/hooks.js";
 import {
   recordFailedSaga,
   runTriggeredSagas,
@@ -21,6 +22,10 @@ const db = new Database(pg);
 await db.exec(`
   CREATE TABLE bus_order (id UUID PRIMARY KEY DEFAULT gen_random_uuid(), status TEXT, deleted_at TIMESTAMPTZ);
   CREATE TABLE bus_note (id UUID PRIMARY KEY DEFAULT gen_random_uuid(), body TEXT, deleted_at TIMESTAMPTZ);
+  CREATE TABLE bus_ticket (id UUID PRIMARY KEY DEFAULT gen_random_uuid(), order_id UUID, status TEXT, version INT, updated_at TIMESTAMPTZ, deleted_at TIMESTAMPTZ);
+  CREATE TABLE sys_rule_definitions (
+    name TEXT, entity_name TEXT, operation TEXT, jdm_content JSONB, priority INT, is_active BOOLEAN
+  );
   CREATE TABLE sys_workflow_definitions (
     sys_workflow_definition_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     name VARCHAR(200) NOT NULL, entity_name VARCHAR(100), kind VARCHAR(20),
@@ -86,6 +91,64 @@ const pressAfterSave = await runTriggeredSagas(db, model, order, record, "UPDATE
   skipAutomatic: true,
 });
 
+// 2b. A guard decides whether a bound saga runs; a saga that moves another record starts the
+//     sagas bound to the state it arrives in; a bound hook runs on the move and never on a save.
+const guarded = {
+  ...model,
+  sagas: [
+    {
+      ...saga("holds", "ENTER:APPROVED", quiet),
+      guards: [{ field: "status", operator: "eq", value: "draft" }],
+    },
+    {
+      ...saga("fails", "ENTER:APPROVED", quiet),
+      guards: [{ field: "status", operator: "gt", value: "5" }],
+    },
+  ],
+};
+const guards = await runTriggeredSagas(db, guarded, order, record, "UPDATE", [], user, 0, move);
+await db.insert("bus_ticket", { order_id: record.id, status: "open" });
+const ticket = { name: "Ticket", tableName: "bus_ticket", attributes: [{ columnName: "status" }] };
+const chained = {
+  ...model,
+  entities: [order, note, ticket],
+  workflows: [
+    {
+      name: "TicketLife",
+      entity: "Ticket",
+      kind: "state",
+      transitions: [{ from: "open", to: "billed" }],
+    },
+  ],
+  lifecycle: {
+    bus_ticket: {
+      stateField: "status",
+      hasMachine: true,
+      edges: [{ from: "open", to: "billed", event: "bill" }],
+    },
+  },
+  sagas: [
+    saga("bills", "ENTER:APPROVED", [
+      {
+        nodeId: "A",
+        type: "UpdateEntity",
+        props: { entity: "Ticket", field: "status", value: "billed", targetField: "order_id" },
+      },
+    ]),
+    { ...saga("onBilled", "ENTER:BILLED", quiet), entity: "Ticket" },
+  ],
+};
+const chain = await runTriggeredSagas(db, chained, order, record, "UPDATE", [], user, 0, move);
+const hooks = [
+  { entity: "Order", type: "afterUpdate", handler: "notifyWon", status: "Approved" },
+  { entity: "Order", type: "afterUpdate", handler: "notifySaved" },
+];
+const ran = async (options: object) =>
+  (await runHooks(hooks, "afterUpdate", "Order", { ...record }, options)).log.map(
+    (entry: { handler: string }) => entry.handler
+  );
+const hookRuns = { save: await ran({}), move: await ran({ entering: "approved" }) };
+
 // 3. A failing saga inside the move's transaction undoes the move alone: what an
 //    earlier saga of the same move wrote goes with it, the save before it stays.
 await db.insert("bus_note", { body: "saved first, by the press's first transaction" });
@@ -119,6 +182,9 @@ console.log(
     plain: names(plain),
     press: names(press),
     pressAfterSave: names(pressAfterSave),
+    guards: names(guards),
+    chain: names(chain),
+    hookRuns,
     failure,
     notes: notes.map((row) => row.body),
     failedRuns: failedRuns.map((row) => ({

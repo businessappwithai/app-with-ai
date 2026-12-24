@@ -1821,7 +1821,7 @@ erDiagram
     %%field ContractAmendment.value_delta help: Record value delta accurately for this contract amendment; downstream users rely on it for decisions, reporting, and traceability.
     %%field ContractAmendment.status enum: ApprovalDecision
     %%field ContractAmendment.status help: Choose the controlled status value for consistent process routing and analysis; only the declared options are permitted.
-    %%section entity: ContractAmendment; name: ContractAmendment details; help: Identify and maintain this contract amendment using verified business information and the appropriate ownership.; rows: contract_id, amendment_number | effective_date, reason | value_delta, status
+    %%section entity: ContractAmendment; name: ContractAmendment details; help: Identify and maintain this contract amendment using verified business information and the appropriate ownership.; rows: contract_id, amendment_number | effective_date, reason | value_delta
     %%index ContractAmendment(contract_id)
     %%entity Subscription help: Maintain a governed subscription record for the customer lifecycle; retain its history and verify ownership before changing business-critical values.
     %%entity Subscription icon: Repeat
@@ -2189,7 +2189,7 @@ erDiagram
     %%field WorkOrderTask.status help: Choose the controlled status value for consistent process routing and analysis; only the declared options are permitted.
     %%field WorkOrderTask.user_id help: Choose the linked user record to keep this work order task connected to the correct business context.
     %%field WorkOrderTask.due_at help: Record due at accurately for this work order task; downstream users rely on it for decisions, reporting, and traceability.
-    %%section entity: WorkOrderTask; name: WorkOrderTask details; help: Identify and maintain this work order task using verified business information and the appropriate ownership.; rows: field_service_work_order_id, description | status, user_id | due_at
+    %%section entity: WorkOrderTask; name: WorkOrderTask details; help: Identify and maintain this work order task using verified business information and the appropriate ownership.; rows: field_service_work_order_id, description | user_id | due_at
     %%index WorkOrderTask(field_service_work_order_id)
     %%index WorkOrderTask(user_id)
     %%entity Asset help: Maintain a governed asset record for the customer lifecycle; retain its history and verify ownership before changing business-critical values.
@@ -2202,7 +2202,7 @@ erDiagram
     %%field Asset.warranty_expires_on help: Record warranty expires on accurately for this asset; downstream users rely on it for decisions, reporting, and traceability.
     %%field Asset.status enum: AssetStatus
     %%field Asset.status help: Choose the controlled status value for consistent process routing and analysis; only the declared options are permitted.
-    %%section entity: Asset; name: Asset details; help: Identify and maintain this asset using verified business information and the appropriate ownership.; rows: account_id, product_id | serial_number, purchased_on | warranty_expires_on, status
+    %%section entity: Asset; name: Asset details; help: Identify and maintain this asset using verified business information and the appropriate ownership.; rows: account_id, product_id | serial_number, purchased_on | warranty_expires_on
     %%index Asset(account_id)
     %%index Asset(product_id)
     %%entity AssetServiceHistory help: Maintain a governed asset service history record for the customer lifecycle; retain its history and verify ownership before changing business-critical values.
@@ -2226,7 +2226,7 @@ erDiagram
     %%field Warranty.coverage help: Record coverage accurately for this warranty; downstream users rely on it for decisions, reporting, and traceability.
     %%field Warranty.status enum: WarrantyStatus
     %%field Warranty.status help: Choose the controlled status value for consistent process routing and analysis; only the declared options are permitted.
-    %%section entity: Warranty; name: Warranty details; help: Identify and maintain this warranty using verified business information and the appropriate ownership.; rows: asset_id, start_date | end_date, coverage | status
+    %%section entity: Warranty; name: Warranty details; help: Identify and maintain this warranty using verified business information and the appropriate ownership.; rows: asset_id, start_date | end_date, coverage
     %%index Warranty(asset_id)
     %%entity CustomerSurvey help: Maintain a governed customer survey record for the customer lifecycle; retain its history and verify ownership before changing business-critical values.
     %%entity CustomerSurvey icon: SmilePlus
@@ -4172,11 +4172,11 @@ flowchart TD
     B -->|Yes| C[Start the conversion trail]
     C --> E
 
-    %%action startConversionTrail trigger-workflow when: status == "converted" workflow: LeadConversionTrail
+    %% LeadConversionTrail is started by the status itself: it runs when the record becomes converted.
 
 %%meta name: Lead Conversion Trail
 %%meta kind: workflow
-%%workflow LeadConversionTrail entity: Lead kind: saga trigger: rule
+%%workflow LeadConversionTrail entity: Lead kind: saga trigger: automatic operation: UPDATE status: converted
 flowchart TD
     A([Lead converted]) --> B[Record the hand-off]
     B --> C([Trail recorded])
@@ -4186,7 +4186,7 @@ flowchart TD
 %% ---- Workflow — lifecycle hooks -------------------------------------------
 %%meta name: Opportunity Hooks
 %%meta kind: workflow
-%%workflow OpportunityHooks entity: Opportunity kind: hook
+%%workflow OpportunityHooks entity: Opportunity kind: hook status: qualification
 flowchart TD
     A[Client Request] --> B[Validate Request]
     B --> C[Process Opportunity]
@@ -4194,3 +4194,145 @@ flowchart TD
     D --> E[Response]
 
     %%hook afterUpdate recordStageHistory on Opportunity
+
+%%meta name: Record Stage History — discovery
+%%meta kind: workflow
+%%workflow RecordStageHistoryWhenDiscovery entity: Opportunity kind: hook status: discovery
+flowchart TD
+    A([Opportunity becomes discovery]) --> B[afterUpdate: recordStageHistory]
+    B --> C([Done])
+
+    %%hook afterUpdate recordStageHistory on Opportunity
+
+%%meta name: Record Stage History — proposal
+%%meta kind: workflow
+%%workflow RecordStageHistoryWhenProposal entity: Opportunity kind: hook status: proposal
+flowchart TD
+    A([Opportunity becomes proposal]) --> B[afterUpdate: recordStageHistory]
+    B --> C([Done])
+
+    %%hook afterUpdate recordStageHistory on Opportunity
+
+%%meta name: Record Stage History — negotiation
+%%meta kind: workflow
+%%workflow RecordStageHistoryWhenNegotiation entity: Opportunity kind: hook status: negotiation
+flowchart TD
+    A([Opportunity becomes negotiation]) --> B[afterUpdate: recordStageHistory]
+    B --> C([Done])
+
+    %%hook afterUpdate recordStageHistory on Opportunity
+
+%%meta name: Record Stage History — closed won
+%%meta kind: workflow
+%%workflow RecordStageHistoryWhenClosedWon entity: Opportunity kind: hook status: closed_won
+flowchart TD
+    A([Opportunity becomes closed_won]) --> B[afterUpdate: recordStageHistory]
+    B --> C([Done])
+
+    %%hook afterUpdate recordStageHistory on Opportunity
+
+%%meta name: Record Stage History — closed lost
+%%meta kind: workflow
+%%workflow RecordStageHistoryWhenClosedLost entity: Opportunity kind: hook status: closed_lost
+flowchart TD
+    A([Opportunity becomes closed_lost]) --> B[afterUpdate: recordStageHistory]
+    B --> C([Done])
+
+    %%hook afterUpdate recordStageHistory on Opportunity
+
+%% ---- State flows -----------------------------------------------------------
+%% How each of these records really moves, and what is done in each state. A
+%% record moves only by its buttons; the lines under a flow say who may press them.
+
+%%meta name: Contract Amendment Lifecycle
+%%meta kind: workflow
+%%workflow ContractAmendmentLifecycle entity: ContractAmendment kind: state
+stateDiagram-v2
+    %% pending: the change to the contract is being reviewed.
+    %% approved: takes effect on its effective date.
+    %% rejected: refused, with the reason.
+    %% withdrawn: taken back by whoever asked for it.
+    [*] --> pending
+    pending   --> approved  : approve
+    pending   --> rejected  : reject
+    pending   --> withdrawn : withdraw
+    approved --> [*]
+    rejected --> [*]
+    withdrawn --> [*]
+
+    %%rbac role:admin on ContractAmendment.approve
+    %%rbac role:admin on ContractAmendment.reject
+    %%rbac role:admin on ContractAmendment.withdraw
+
+%%meta name: Work Order Task Lifecycle
+%%meta kind: workflow
+%%workflow WorkOrderTaskLifecycle entity: WorkOrderTask kind: state
+stateDiagram-v2
+    %% open: waiting for its engineer.
+    %% in_progress: being worked on site.
+    %% blocked: waiting for a part, access or an answer.
+    %% completed: done.
+    %% cancelled: not needed.
+    [*] --> open
+    open        --> in_progress : start
+    in_progress --> blocked     : block
+    blocked     --> in_progress : unblock
+    in_progress --> completed   : complete
+    open        --> cancelled   : cancel
+    blocked     --> cancelled   : cancel
+    in_progress --> cancelled   : cancel
+    completed --> [*]
+    cancelled --> [*]
+
+    %%rbac role:admin on WorkOrderTask.start
+    %%rbac role:admin on WorkOrderTask.block
+    %%rbac role:admin on WorkOrderTask.unblock
+    %%rbac role:admin on WorkOrderTask.complete
+    %%rbac role:admin on WorkOrderTask.cancel
+
+%%meta name: Asset Lifecycle
+%%meta kind: workflow
+%%workflow AssetLifecycle entity: Asset kind: state
+stateDiagram-v2
+    %% active: in use at the customer.
+    %% inactive: in store or switched off.
+    %% retired: at the end of its life.
+    %% lost: cannot be found.
+    [*] --> active
+    active   --> inactive : take_out_of_use
+    inactive --> active   : return_to_use
+    active   --> retired  : retire
+    inactive --> retired  : retire
+    active   --> lost     : report_lost
+    inactive --> lost     : report_lost
+    lost     --> active   : recover
+    retired --> [*]
+    lost --> [*]
+
+    %%rbac role:admin on Asset.take_out_of_use
+    %%rbac role:admin on Asset.return_to_use
+    %%rbac role:admin on Asset.retire
+    %%rbac role:admin on Asset.report_lost
+    %%rbac role:admin on Asset.recover
+
+%%meta name: Warranty Lifecycle
+%%meta kind: workflow
+%%workflow WarrantyLifecycle entity: Warranty kind: state
+stateDiagram-v2
+    %% active: repairs are covered.
+    %% expired: the end date has passed.
+    %% void: cover was withdrawn.
+    [*] --> active
+    active  --> expired : expire
+    active  --> void    : void_cover
+    expired --> [*]
+    void --> [*]
+
+    %%rbac role:admin on Warranty.expire
+    %%rbac role:admin on Warranty.void_cover
+
+%% Not a state the record moves through, so no flow is drawn for it.
+%%entity OpportunityStageHistory stateless: each row records one stage the opportunity reached and never changes
+
+%% Not a state the record moves through, so no flow is drawn for it.
+%%entity PipelineSnapshot stateless: a copy of the opportunity's stage on the day of the snapshot

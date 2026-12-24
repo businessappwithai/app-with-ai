@@ -213,9 +213,13 @@ ever make it, and each one is named in the delivery (§1.4).
 `state` or `stage` column and no `kind: state` machine (`EML246`) gets one, drawn from its
 state walk (§1.1.2.1, step 1b) over the values its enum already has. Name each one in
 the delivery: from then on that status moves by buttons instead of being typed. A
-flow or a workflow the base already has stays exactly as it is. If one of its
-workflows runs on an entity with a flow and names no state (`EML247`), say so and offer to
-bind it; do it only when the user agrees. Every workflow you add follows §5.2.1.
+flow the base already has keeps every state and every move. **A workflow of the base that
+names no state (`EML247`) is bound to the one it is for**: read its chart, its steps and the
+rule that starts it, put `status: <state>` on its `%%workflow` line, turn the rest of that
+rule's condition into `%%guard` lines, and take out only the `%%action` line that started
+it. Its steps stay as they are. The comparison lists each as `EML704`, a repair; name every
+one in the delivery with what now starts it. Where the state is not clear, ask. Every
+workflow you add follows §5.2.1.
 
 #### 1.1.2.1 Research the domain, then attack the plan — before any question, in both modes
 

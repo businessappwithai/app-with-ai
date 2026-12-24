@@ -52,12 +52,12 @@
 %%                    action move through, and who may move them.
 %%   hooks (8-10)     imperative side effects bound to CRUD lifecycle events.
 %%   sagas (11-13)    multi-step, multi-entity processes, one per trigger kind:
-%%                    a rule names the first, the second runs on every update,
-%%                    the third runs on delete.
+%%                    a rule names the first, a state the sample enters starts
+%%                    the second, the third runs on delete.
 %%
 %% The three sagas are one per trigger kind on purpose. It is the difference
-%% between "escalate when the deviation is critical", "write a ledger row every
-%% time a sample moves", and "clear the runs before the assay goes".
+%% between "escalate when the deviation is critical", "write a ledger row
+%% when a sample is quarantined, used up or disposed of", and "clear the runs before the assay goes".
 %%
 %% Reporting: the questions written for each role by hand sit beside charted reports derived from the
 %% model's own structure (its lifecycles, enumerated columns, dates, flags, measures, parents and optional
@@ -759,7 +759,7 @@ erDiagram
     %%section entity: Program; name: Mandate; help: What the program was funded to achieve and what it may spend a year doing it.; rows: annual_budget | objective
     %%section entity: Target; name: Target; help: The protein the program acts on, as the gene and UniProt entry identify it.; rows: name, gene_symbol | uniprot_accession, target_class
     %%section entity: Target; name: Validation; help: How strongly the target is tied to the disease, and whether hitting it is something to avoid.; rows: validation_level, is_antitarget | biological_rationale
-    %%section entity: CompoundSeries; name: Series; help: The chemical series, the program it belongs to, and whether chemists are still making it.; rows: name, series_code | program_id, status
+    %%section entity: CompoundSeries; name: Series; help: The chemical series, the program it belongs to, and whether chemists are still making it.; rows: name, series_code | program_id
     %%section entity: CompoundSeries; name: Chemistry; help: The core structure the series is built around and the idea the chemists are testing with it.; rows: scaffold_smiles, compound_count | design_hypothesis
     %%section entity: Compound; name: Registration; help: The compound's registry number, the series it was made in, and whether registration is complete.; rows: compound_number, registration_status | compound_series_id, registered_by_id | common_name, compound_class
     %%section entity: Compound; name: Structure; help: The identifiers chemistry systems match the molecule on — any two compounds sharing an InChIKey are the same compound.; rows: smiles | inchi_key, cas_number | formula
@@ -767,26 +767,26 @@ erDiagram
     %%section entity: Assay; name: Assay; help: The test, what it measures, against which target, and whether it is still run.; rows: name, assay_code | assay_type, target_id | is_active
     %%section entity: Assay; name: Method; help: What the assay reads out, in which unit, the protocol it follows, and the Z-prime a run must reach to count.; rows: readout, unit | protocol_reference, acceptance_z_prime
     %%section entity: AssayRun; name: Run; help: One execution of an assay — which plate, which experiment, on which instrument, by whom.; rows: run_reference, assay_id | experiment_id, instrument_id | operated_by_id, run_date | plate_barcode
-    %%section entity: AssayRun; name: Quality; help: Whether the run met its quality bar; results from a failed run are not used for decisions.; rows: z_prime, qc_status | status, retest_count | failure_reason
+    %%section entity: AssayRun; name: Quality; help: Whether the run met its quality bar; results from a failed run are not used for decisions.; rows: z_prime, qc_status | retest_count | failure_reason
     %%section entity: AssayResult; name: Result; help: One compound's measured value in the run, with how it was qualified and how reproducible it was.; rows: assay_run_id, compound_id | value, unit | qualifier, is_validated | replicate_count, standard_deviation
     %%section entity: AdmetProfile; name: Assessment; help: Which compound was profiled, when, and by whom.; rows: compound_id | assessed_on, assessed_by_id
     %%section entity: AdmetProfile; name: Absorption and metabolism; help: How well the compound dissolves, crosses membranes and survives the liver.; rows: kinetic_solubility_um, caco2_permeability | microsomal_half_life_min, plasma_protein_bound_percent | is_bbb_penetrant
     %%section entity: AdmetProfile; name: Safety signals; help: The early toxicity flags that stop a compound — cardiac channel, drug-interaction and mutagenicity results.; rows: herg_ic50_um, cyp3a4_inhibition_percent | ames_result
     %%section entity: Experiment; name: Experiment; help: What is being done, for which program, under which principal investigator, and where it stands.; rows: title | program_id, pi_id | project_code | objective
     %%section entity: Experiment; name: Schedule and compliance; help: How long it should take, when it was submitted and finished, and whether GMP rules apply.; rows: estimated_duration_days, is_gmp_critical | submitted_at, completed_at
-    %%section entity: Sample; name: Sample; help: The physical tube, which compound is in it, and the experiment it was drawn for.; rows: sample_barcode, status | compound_id, experiment_id
+    %%section entity: Sample; name: Sample; help: The physical tube, which compound is in it, and the experiment it was drawn for.; rows: sample_barcode | compound_id, experiment_id
     %%section entity: Sample; name: Contents; help: How much material is in the tube and in what state — what the next request can draw on.; rows: volume_ul, mass_mg | concentration_mm, physical_state
     %%section entity: Sample; name: Storage; help: Where the tube is kept, how cold, and the day it must no longer be used.; rows: storage_location, storage_temperature | expiration_date
     %%section entity: InventoryTransaction; name: Movement; help: One change to a sample's stock — what moved, how much, from where to where, and who did it.; rows: sample_id, transaction_type | quantity_change, occurred_at | from_location, to_location | performed_by_id | reason
     %%section entity: Instrument; name: Instrument; help: The piece of equipment, its asset tag, where it stands, and whether it can be booked.; rows: name, asset_tag | instrument_type, location | is_active
     %%section entity: Instrument; name: Calibration; help: Whether the instrument is in calibration; results from an out-of-calibration run are not accepted.; rows: calibration_status | last_calibration_date, next_calibration_date
-    %%section entity: InstrumentBooking; name: Booking; help: Who reserved which instrument, for which experiment, and when.; rows: instrument_id, experiment_id | booked_by_id, status | start_time, end_time
+    %%section entity: InstrumentBooking; name: Booking; help: Who reserved which instrument, for which experiment, and when.; rows: instrument_id, experiment_id | booked_by_id | start_time, end_time
     %%section entity: InstrumentBooking; name: Cancellation; help: Why the booking was given up, so the slot's history explains the gap.; rows: cancellation_reason; collapsed: true
     %%section entity: Vendor; name: Vendor; help: The outside lab or supplier, what it provides, and whether procurement has approved it.; rows: name, vendor_type | sla_tier, is_approved | country
     %%section entity: Vendor; name: Contact; help: Who to reach at the vendor about a request.; rows: contact_email, contact_phone
-    %%section entity: VendorRequest; name: Request; help: The work asked of a vendor, for which experiment, by whom, and where it stands.; rows: request_number, status | vendor_id, experiment_id | raised_by_id | description
+    %%section entity: VendorRequest; name: Request; help: The work asked of a vendor, for which experiment, by whom, and where it stands.; rows: request_number | vendor_id, experiment_id | raised_by_id | description
     %%section entity: VendorRequest; name: Cost and date; help: What the vendor quoted and when the work is needed by.; rows: quoted_cost, required_date
-    %%section entity: DeviationReport; name: Deviation; help: Which experiment departed from its procedure, who reported it, how serious it is, and where it stands.; rows: experiment_id, reported_by_id | severity, status
+    %%section entity: DeviationReport; name: Deviation; help: Which experiment departed from its procedure, who reported it, how serious it is, and where it stands.; rows: experiment_id, reported_by_id | severity
     %%section entity: DeviationReport; name: What happened; help: The departure itself, when it occurred, and whether equipment failure played a part.; rows: anomaly_timestamp, instrument_failure_involved | anomaly_description
     %%section entity: CAPA; name: Corrective action; help: The action raised against a deviation, who owns it, and where it stands.; rows: title | deviation_report_id, remediation_owner_id | required_resolution_date
     %%section entity: CAPA; name: Root cause and plan; help: Why the deviation happened, what will be done about it, and how success will be measured.; rows: root_cause_category, effectiveness_metric | remediation_plan
@@ -929,7 +929,7 @@ stateDiagram-v2
 %%
 %% What the derived pack already gives this model without being asked: a
 %% register per entity, a breakdown per %%enum-bound column, created-per-month,
-%% a lifecycle report over all three state machines in the diagram's own order,
+%% a lifecycle report over every state machine in the diagram's own order,
 %% and children-per-parent for all 31 relationships. None of that needed anyone
 %% who has run a discovery programme.
 %%
@@ -1296,7 +1296,7 @@ flowchart TD
 %% ---- Section 12: Workflow — sample disposition on update -------------------
 %% The escalation in Section 11 is rule-triggered: a rule decides whether it
 %% runs at all. This one is the other half of the pairing — it runs on the
-%% lifecycle itself, every time a sample is updated, and carries its own
+%% lifecycle itself, when a sample enters the state it is bound to, and carries its own
 %% decision instead of being gated by one.
 %%
 %% What it writes is an InventoryTransaction, which is the honest destination: a
@@ -1306,7 +1306,7 @@ flowchart TD
 %% with where it went — create, update and update-across-entities in one process.
 %%meta name: Sample Disposition
 %%meta kind: workflow
-%%workflow SampleDisposition entity: Sample kind: saga trigger: automatic operation: UPDATE
+%%workflow SampleDisposition entity: Sample kind: saga trigger: automatic operation: UPDATE status: quarantined
 flowchart TD
     A([Sample updated]) --> B{Decide the disposition}
     B --> C[Open a ledger entry]
@@ -1319,9 +1319,40 @@ flowchart TD
     %%step D UpdateEntity field: storage_location source: dispositionLocation
     %%step E UpdateEntity entity: InventoryTransaction targetSource: ledgerEntryId field: to_location source: dispositionLocation
 
+%% The same movement when a sample is used and when it is destroyed.
+%%meta name: Sample Consumption
+%%meta kind: workflow
+%%workflow SampleConsumption entity: Sample kind: saga trigger: automatic operation: UPDATE status: consumed
+flowchart TD
+    A([Sample consumed]) --> B{Decide the disposition}
+    B --> C[Open a ledger entry]
+    C --> D[Move the sample]
+    D --> E[Complete the ledger entry]
+    E --> F([Recorded])
+
+    %%step B Decision decisionTable: {"hitPolicy":"first","inputs":[{"id":"i1","name":"Status","field":"status"}],"outputs":[{"id":"o1","name":"MovementType","field":"dispositionType"},{"id":"o2","name":"Location","field":"dispositionLocation"}],"rules":[{"_id":"consumed","i1":"\"consumed\"","o1":"'consumption'","o2":"'ARCHIVE-A'"},{"_id":"quarantined","i1":"\"quarantined\"","o1":"'transfer'","o2":"'QUARANTINE-1'"},{"_id":"disposed","i1":"\"disposed\"","o1":"'disposal'","o2":"'WASTE'"},{"_id":"rest","i1":"","o1":"'adjustment'","o2":"'FREEZER-A'"}]}
+    %%step C CreateEntity entity: InventoryTransaction as: ledgerEntryId fields: {"sample_id":"id","transaction_type":"dispositionType","from_location":"storage_location"}
+    %%step D UpdateEntity field: storage_location source: dispositionLocation
+    %%step E UpdateEntity entity: InventoryTransaction targetSource: ledgerEntryId field: to_location source: dispositionLocation
+
+%%meta name: Sample Disposal
+%%meta kind: workflow
+%%workflow SampleDisposal entity: Sample kind: saga trigger: automatic operation: UPDATE status: disposed
+flowchart TD
+    A([Sample disposed]) --> B{Decide the disposition}
+    B --> C[Open a ledger entry]
+    C --> D[Move the sample]
+    D --> E[Complete the ledger entry]
+    E --> F([Recorded])
+
+    %%step B Decision decisionTable: {"hitPolicy":"first","inputs":[{"id":"i1","name":"Status","field":"status"}],"outputs":[{"id":"o1","name":"MovementType","field":"dispositionType"},{"id":"o2","name":"Location","field":"dispositionLocation"}],"rules":[{"_id":"consumed","i1":"\"consumed\"","o1":"'consumption'","o2":"'ARCHIVE-A'"},{"_id":"quarantined","i1":"\"quarantined\"","o1":"'transfer'","o2":"'QUARANTINE-1'"},{"_id":"disposed","i1":"\"disposed\"","o1":"'disposal'","o2":"'WASTE'"},{"_id":"rest","i1":"","o1":"'adjustment'","o2":"'FREEZER-A'"}]}
+    %%step C CreateEntity entity: InventoryTransaction as: ledgerEntryId fields: {"sample_id":"id","transaction_type":"dispositionType","from_location":"storage_location"}
+    %%step D UpdateEntity field: storage_location source: dispositionLocation
+    %%step E UpdateEntity entity: InventoryTransaction targetSource: ledgerEntryId field: to_location source: dispositionLocation
+
 %% ---- Section 13: Workflow — assay retirement on delete ---------------------
 %% The third trigger. Section 11 runs when a rule names it, Section 12 runs on
-%% every update, and this one runs when a record is deleted.
+%% a change of status, and this one runs when a record is deleted.
 %%
 %% A delete is a hard delete, and the row goes last: this workflow runs inside
 %% the same transaction, before the removal, which is the only order that works.
@@ -1365,3 +1396,168 @@ flowchart TD
 %%field CAPA.closed_at help: When this capa moved to closed. Stamped by the application when the move is made; nobody types it.
 %%field CAPA.cancelled_at help: When this capa moved to cancelled. Stamped by the application when the move is made; nobody types it.
 %%section entity: CAPA; name: Progress; help: When this capa reached each status, stamped by the application as the record moves; the status itself is shown in the header.; rows: in_progress_at, pending_verification_at | closed_at, cancelled_at
+
+%% ---- State flows -----------------------------------------------------------
+%% How each of these records really moves, and what is done in each state. A
+%% record moves only by its buttons; the lines under a flow say who may press them.
+
+%%meta name: Compound Series Lifecycle
+%%meta kind: workflow
+%%workflow CompoundSeriesLifecycle entity: CompoundSeries kind: state
+stateDiagram-v2
+    %% exploratory: the first compounds show whether the scaffold is worth following.
+    %% active: compounds are designed, made and tested.
+    %% deprioritised: parked while other series lead.
+    %% abandoned: dropped; what was learned is kept.
+    [*] --> exploratory
+    exploratory   --> active        : activate
+    active        --> deprioritised : deprioritise
+    deprioritised --> active        : resume
+    exploratory   --> abandoned     : abandon
+    active        --> abandoned     : abandon
+    deprioritised --> abandoned     : abandon
+    abandoned --> [*]
+
+    %%rbac role:medicinal_chemist|project_manager on CompoundSeries.activate
+    %%rbac role:medicinal_chemist|project_manager on CompoundSeries.deprioritise
+    %%rbac role:medicinal_chemist|project_manager on CompoundSeries.resume
+    %%rbac role:project_manager on CompoundSeries.abandon
+
+%%meta name: Assay Run Lifecycle
+%%meta kind: workflow
+%%workflow AssayRunLifecycle entity: AssayRun kind: state
+stateDiagram-v2
+    %% scheduled: the plate, instrument and operator are booked.
+    %% in_progress: on the instrument.
+    %% completed: the run passed its quality limits and its results count.
+    %% failed: below its quality limits; the reason is recorded and nothing is used.
+    %% cancelled: never run.
+    [*] --> scheduled
+    scheduled   --> in_progress : start
+    scheduled   --> cancelled   : cancel
+    in_progress --> completed   : complete
+    in_progress --> failed      : fail
+    completed --> [*]
+    failed --> [*]
+    cancelled --> [*]
+
+    %%rbac role:biologist|lab_technician|lab_manager on AssayRun.start
+    %%rbac role:biologist|lab_technician|lab_manager on AssayRun.cancel
+    %%rbac role:biologist|lab_technician|lab_manager on AssayRun.complete
+    %%rbac role:biologist|lab_technician|lab_manager on AssayRun.fail
+
+%%meta name: Sample Lifecycle
+%%meta kind: workflow
+%%workflow SampleLifecycle entity: Sample kind: state
+stateDiagram-v2
+    %% available: in store and free to use.
+    %% reserved: spoken for by an experiment.
+    %% consumed: drawn on; the movement is written to the ledger (Sample Consumption).
+    %% quarantined: moved to quarantine while its quality is questioned (Sample Disposition).
+    %% exhausted: nothing is left.
+    %% disposed: destroyed, with the movement written to the ledger (Sample Disposal).
+    [*] --> available
+    available   --> reserved    : reserve
+    reserved    --> available   : release
+    available   --> consumed    : consume
+    reserved    --> consumed    : consume
+    consumed    --> available   : return_remainder
+    consumed    --> exhausted   : use_up
+    available   --> quarantined : quarantine
+    reserved    --> quarantined : quarantine
+    quarantined --> available   : clear
+    quarantined --> disposed    : dispose
+    available   --> disposed    : dispose
+    consumed    --> disposed    : dispose
+    exhausted --> [*]
+    disposed --> [*]
+
+    %%rbac role:lab_technician|biologist|lab_manager on Sample.reserve
+    %%rbac role:lab_technician|biologist|lab_manager on Sample.release
+    %%rbac role:lab_technician|biologist|lab_manager on Sample.consume
+    %%rbac role:lab_technician|biologist|lab_manager on Sample.return_remainder
+    %%rbac role:lab_technician|biologist|lab_manager on Sample.use_up
+    %%rbac role:lab_technician|biologist|lab_manager on Sample.quarantine
+    %%rbac role:lab_technician|biologist|lab_manager on Sample.clear
+    %%rbac role:lab_technician|biologist|lab_manager on Sample.dispose
+
+%%meta name: Instrument Booking Lifecycle
+%%meta kind: workflow
+%%workflow InstrumentBookingLifecycle entity: InstrumentBooking kind: state
+stateDiagram-v2
+    %% pending: asked for, not yet agreed.
+    %% confirmed: the time is held.
+    %% in_use: the instrument is running.
+    %% completed: finished and handed back.
+    %% cancelled: given up; the reason is recorded.
+    [*] --> pending
+    pending   --> confirmed : confirm
+    pending   --> cancelled : cancel
+    confirmed --> in_use    : start
+    confirmed --> cancelled : cancel
+    in_use    --> completed : finish
+    completed --> [*]
+    cancelled --> [*]
+
+    %%rbac role:lab_manager|lab_technician on InstrumentBooking.confirm
+    %%rbac role:lab_technician|biologist|lab_manager on InstrumentBooking.cancel
+    %%rbac role:lab_technician|biologist|lab_manager on InstrumentBooking.start
+    %%rbac role:lab_technician|biologist|lab_manager on InstrumentBooking.finish
+
+%%meta name: Vendor Request Lifecycle
+%%meta kind: workflow
+%%workflow VendorRequestLifecycle entity: VendorRequest kind: state
+stateDiagram-v2
+    %% draft: the work and its scope are written.
+    %% submitted: handed in for a decision.
+    %% under_review: cost and need are weighed.
+    %% approved: the vendor may be instructed.
+    %% in_progress: the vendor is doing the work.
+    %% delivered: the results have arrived.
+    %% cancelled: not going ahead.
+    [*] --> draft
+    draft        --> submitted    : submit
+    submitted    --> under_review : review
+    under_review --> approved     : approve
+    under_review --> draft        : return_for_changes
+    approved     --> in_progress  : place_order
+    in_progress  --> delivered    : receive
+    draft        --> cancelled    : cancel
+    submitted    --> cancelled    : cancel
+    under_review --> cancelled    : cancel
+    approved     --> cancelled    : cancel
+    delivered --> [*]
+    cancelled --> [*]
+
+    %%rbac role:lab_manager|project_manager|biologist on VendorRequest.submit
+    %%rbac role:lab_manager|project_manager|biologist on VendorRequest.review
+    %%rbac role:lab_manager|project_manager on VendorRequest.approve
+    %%rbac role:lab_manager|project_manager on VendorRequest.return_for_changes
+    %%rbac role:lab_manager|project_manager|biologist on VendorRequest.place_order
+    %%rbac role:lab_manager|project_manager|biologist on VendorRequest.receive
+    %%rbac role:lab_manager|project_manager|biologist on VendorRequest.cancel
+
+%%meta name: Deviation Report Lifecycle
+%%meta kind: workflow
+%%workflow DeviationReportLifecycle entity: DeviationReport kind: state
+stateDiagram-v2
+    %% open: what went wrong is recorded and graded.
+    %% under_investigation: the cause is being found.
+    %% escalated: being contained; a deviation recorded as critical starts its CAPA at once (Critical Deviation Escalation).
+    %% resolved: the cause is dealt with.
+    %% closed: signed off by quality.
+    [*] --> open
+    open                --> under_investigation : investigate
+    open                --> escalated           : escalate
+    under_investigation --> escalated           : escalate
+    under_investigation --> resolved            : resolve
+    escalated           --> resolved            : resolve
+    resolved            --> under_investigation : look_again
+    resolved            --> closed              : close
+    closed --> [*]
+
+    %%rbac role:quality_assurance|lab_manager on DeviationReport.investigate
+    %%rbac role:quality_assurance|lab_manager on DeviationReport.escalate
+    %%rbac role:quality_assurance|lab_manager on DeviationReport.resolve
+    %%rbac role:quality_assurance|lab_manager on DeviationReport.look_again
+    %%rbac role:quality_assurance on DeviationReport.close

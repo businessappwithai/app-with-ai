@@ -36,11 +36,12 @@
 %%                    discount approval, case escalation, closed-won handoff,
 %%                    renewal playbook.
 %%
-%% Three of the sagas are `trigger: rule` — they run only when a rule's
-%% %%action names them, so the rule's condition is what decides. The other two
-%% run on the entity's own lifecycle. Both halves of that pairing are here on
-%% purpose: it is the difference between "escalate when the discount is out of
-%% policy" and "hand off every opportunity that closes".
+%% Four of the sagas name the state that starts them: they run once, when a
+%% record's button moves it there. A %%guard decides whether that record needs
+%% the work. The fifth, the case escalation, is `trigger: rule`: a rule's
+%% %%action starts it when a case arrives critical. Both are here on purpose:
+%% it is the difference between "hand off every opportunity that closes" and
+%% "escalate when what was reported is critical".
 %%
 %% Reporting: the questions written for each role by hand sit beside charted reports derived from the
 %% model's own structure (its lifecycles, enumerated columns, dates, flags, measures, parents and optional
@@ -851,19 +852,19 @@ erDiagram
     %%section entity: Team; name: Team; help: The selling group, who leads it, and the target its members' quotas roll up to.; rows: name, manager_id | region, quota_annual | is_active
     %%section entity: Territory; name: Territory; help: The patch of the market this territory covers and the manager accounts in it report to.; rows: name, manager_id | region, country_code | is_active
     %%section entity: Territory; name: Account size; help: The band of company sizes routed here — accounts outside it belong to another territory.; rows: employee_count_floor, employee_count_ceiling
-    %%section entity: Account; name: Account; help: The customer organisation, the number it is known by, where it stands, and who owns the relationship.; rows: name, account_number | account_type, status | owner_id, territory_id
+    %%section entity: Account; name: Account; help: The customer organisation, the number it is known by, where it stands, and who owns the relationship.; rows: name, account_number | account_type | owner_id, territory_id
     %%section entity: Account; name: Company profile; help: What kind of business this is and how big — what segmentation, tiering and routing read.; rows: industry, tier | employee_count, annual_revenue | website, phone
     %%section entity: Account; name: Billing address; help: Where invoices are sent; it must match what the customer's accounts payable expects.; rows: billing_street | billing_city, billing_postal_code | billing_country
     %%section entity: Account; name: Service; help: The support terms the account is entitled to and how healthy the relationship currently looks.; rows: sla_policy_id, health_score
     %%section entity: Contact; name: Person; help: Who the person is, which account they work for, and their role there.; rows: first_name, last_name | account_id, is_primary | job_title, department
     %%section entity: Contact; name: Reaching them; help: The channels sales and support use — the email is where every notification goes.; rows: email, phone | mobile
     %%section entity: Contact; name: Consent; help: What the person has said they do not want; campaigns and dialers must honour both before contacting them.; rows: email_opt_out, do_not_call
-    %%section entity: Contact; name: Ownership; help: Whether the contact is current, who looks after them, and where they first came from.; rows: status, owner_id | lead_source
+    %%section entity: Contact; name: Ownership; help: Whether the contact is current, who looks after them, and where they first came from.; rows: owner_id | lead_source
     %%section entity: Lead; name: Lead; help: The person who showed interest and how to get back to them.; rows: first_name, last_name | email, phone | job_title
     %%section entity: Lead; name: Company; help: The business behind the lead — what decides whether it is worth a sales rep's time.; rows: company_name, industry | employee_count, annual_revenue
     %%section entity: Lead; name: Qualification; help: Where the lead stands, who is working it, how warm it is, and which campaign produced it.; rows: owner_id | rating, score | lead_source, campaign_id
     %%section entity: Lead; name: Outcome; help: How the lead ended — converted into an account and opportunity, or ruled out and why.; rows: converted_at | disqualification_reason
-    %%section entity: Campaign; name: Campaign; help: What the campaign is, who runs it, and whom it is aimed at.; rows: name, campaign_type | status, owner_id | target_audience
+    %%section entity: Campaign; name: Campaign; help: What the campaign is, who runs it, and whom it is aimed at.; rows: name, campaign_type | owner_id | target_audience
     %%section entity: Campaign; name: Schedule; help: When the campaign runs; members can only respond inside these dates.; rows: start_date, end_date
     %%section entity: Campaign; name: Budget and return; help: What the campaign was allowed to spend, what it did spend, and what it was expected to bring back.; rows: budgeted_cost, actual_cost | expected_revenue, expected_response_count
     %%section entity: CampaignMember; name: Member; help: Who was targeted by the campaign — a lead or a contact, never both.; rows: campaign_id | lead_id, contact_id
@@ -893,7 +894,7 @@ erDiagram
     %%section entity: SupportCase; name: Resolution; help: What fixed it and how the customer rated the outcome.; rows: resolution_notes | satisfaction_score
     %%section entity: SlaPolicy; name: Policy; help: The support promise, the account tier it is sold to, and whether it is still offered.; rows: name, tier | is_active
     %%section entity: SlaPolicy; name: Targets; help: How fast a case must be answered and resolved, and whether the clock stops outside office hours.; rows: first_response_minutes, resolution_hours | business_hours_only
-    %%section entity: Activity; name: Activity; help: What was done or has to be done, how urgent it is, and whose it is.; rows: activity_type, subject | status, priority | owner_id | description
+    %%section entity: Activity; name: Activity; help: What was done or has to be done, how urgent it is, and whose it is.; rows: activity_type, subject | priority | owner_id | description
     %%section entity: Activity; name: Timing; help: When it is due, when it was done, and how long it took.; rows: due_at, completed_at | duration_minutes
     %%section entity: Activity; name: Related to; help: The records this activity is about; it appears on the timeline of each one set here.; rows: account_id, contact_id | lead_id, opportunity_id | support_case_id, contract_id
 
@@ -993,9 +994,9 @@ flowchart TD
     N --> Z
 
 %% ---- Section 4: Business rule — lead qualification gate --------------------
-%% The gate a lead has to pass before it becomes an account. Its %%action is
-%% what makes the conversion saga in Section 22 run — without it the saga would
-%% either fire on every lead update or never fire at all.
+%% The gate a lead has to pass before it becomes an account. The conversion
+%% saga in Section 22 starts when the lead becomes qualified, once, and not on
+%% every lead update.
 %%meta name: Lead Qualification
 %%meta kind: rules
 %%rule leadQualification on Lead event: beforeUpdate priority: 15
@@ -1016,8 +1017,7 @@ flowchart TD
     J --> Z
 
     %% A qualified lead is converted by the multi-step workflow in Section 22.
-    %% The `when` is what keeps that workflow off every other lead update.
-    %%action convertQualifiedLead trigger-workflow when: status == "qualified" workflow: LeadConversion message: Lead qualified — opening the account, contact and first opportunity
+    %% LeadConversion is started by the status itself: it runs when the record becomes qualified.
 
 %% ---- Section 5: Business rule — opportunity forecasting --------------------
 %% Probability and forecast category are derived, never typed in. Reps disagree
@@ -1104,9 +1104,9 @@ flowchart TD
     C --> Z([End: Discount Decided])
     K --> Z
 
-    %% Out-of-policy discounts hold the quote and raise an approval task; the
-    %% multi-step process that does it is Section 23.
-    %%action escalateDiscount trigger-workflow when: discount_percent > 15 workflow: QuoteApprovalEscalation message: Discount above rep authority — holding the quote for approval
+    %% An out-of-policy discount raises an approval task when the quote is submitted;
+    %% the multi-step process that does it is Section 23.
+    %% QuoteApprovalEscalation is started by the status itself: it runs when the record becomes in_review and discount_percent gt 15.
     %%action refuseDiscount validation-error when: discount_percent > 40 message: Discounts above 40 percent cannot be approved by anyone — reprice the quote
 
 %% ---- Section 8: Business rule — support case triage ------------------------
@@ -1589,6 +1589,24 @@ flowchart TD
     %%hook afterCreate notifySellingTeam on Opportunity
     %%hook afterUpdate recalculateAccountPipeline on Opportunity[field: amount]
 
+%%meta name: Recalculate Account Pipeline — closed won
+%%meta kind: workflow
+%%workflow RecalculateAccountPipelineWhenClosedWon entity: Opportunity kind: hook status: closed_won
+flowchart TD
+    A([Opportunity becomes closed_won]) --> B[afterUpdate: recalculateAccountPipeline]
+    B --> C([Done])
+
+    %%hook afterUpdate recalculateAccountPipeline on Opportunity
+
+%%meta name: Recalculate Account Pipeline — closed lost
+%%meta kind: workflow
+%%workflow RecalculateAccountPipelineWhenClosedLost entity: Opportunity kind: hook status: closed_lost
+flowchart TD
+    A([Opportunity becomes closed_lost]) --> B[afterUpdate: recalculateAccountPipeline]
+    B --> C([Done])
+
+    %%hook afterUpdate recalculateAccountPipeline on Opportunity
+
 %% ---- Section 19: Workflow — quote calculation hooks ------------------------
 %%meta name: Quote Calculation
 %%meta kind: workflow
@@ -1605,6 +1623,24 @@ flowchart TD
     %%hook beforeCreate generateQuoteNumber on Quote[field: quote_number]
     %%hook beforeUpdate recalculateQuoteTotals on Quote[field: grand_total]
     %%hook customValidate enforceDiscountCeiling on Quote[field: discount_percent]
+    %%hook afterUpdate regenerateQuoteDocument on Quote
+
+%%meta name: Regenerate Quote Document — in review
+%%meta kind: workflow
+%%workflow RegenerateQuoteDocumentWhenInReview entity: Quote kind: hook status: in_review
+flowchart TD
+    A([Quote becomes in_review]) --> B[afterUpdate: regenerateQuoteDocument]
+    B --> C([Done])
+
+    %%hook afterUpdate regenerateQuoteDocument on Quote
+
+%%meta name: Regenerate Quote Document — presented
+%%meta kind: workflow
+%%workflow RegenerateQuoteDocumentWhenPresented entity: Quote kind: hook status: presented
+flowchart TD
+    A([Quote becomes presented]) --> B[afterUpdate: regenerateQuoteDocument]
+    B --> C([Done])
+
     %%hook afterUpdate regenerateQuoteDocument on Quote
 
 %% ---- Section 20: Workflow — case SLA tracking hooks ------------------------
@@ -1631,6 +1667,15 @@ flowchart TD
     %%hook beforeDelete blockDeleteOfOpenCase on SupportCase
     %%hook afterDelete archiveCaseTranscript on SupportCase
 
+%%meta name: Recompute Sla Breach — resolved
+%%meta kind: workflow
+%%workflow RecomputeSlaBreachWhenResolved entity: SupportCase kind: hook status: resolved
+flowchart TD
+    A([Support Case becomes resolved]) --> B[afterUpdate: recomputeSlaBreach]
+    B --> C([Done])
+
+    %%hook afterUpdate recomputeSlaBreach on SupportCase
+
 %% ---- Section 21: Workflow — contract governance hooks ----------------------
 %% A contract is drafted by the handoff saga in Section 25 before anyone has
 %% agreed dates, so the number is minted here and the date/term agreement is
@@ -1652,20 +1697,29 @@ flowchart TD
     %%hook afterCreate notifyFinanceOfNewContract on Contract
     %%hook afterUpdate scheduleRenewalReminders on Contract[field: renewal_notice_days]
 
+%%meta name: Schedule Renewal Reminders — active
+%%meta kind: workflow
+%%workflow ScheduleRenewalRemindersWhenActive entity: Contract kind: hook status: active
+flowchart TD
+    A([Contract becomes active]) --> B[afterUpdate: scheduleRenewalReminders]
+    B --> C([Done])
+
+    %%hook afterUpdate scheduleRenewalReminders on Contract
+
 %% ---- Section 22: Workflow — lead conversion (saga) -------------------------
 %% The one process every CRM is judged on. A qualified lead becomes an account,
 %% a primary contact and an opening opportunity in one transaction, and the
 %% lead is stamped converted so it stops appearing in prospecting lists.
 %%
-%% `trigger: rule` is load-bearing: the qualification rule in Section 4 decides
-%% whether this runs at all. Step B's table is the sizing policy — grade in,
+%% `status: qualified` is load-bearing: it runs when a button moves the lead there
+%% and on no other update. Step B's table is the sizing policy — grade in,
 %% tier and opening amount out — and the steps after it read what it published.
 %% Step G reaches back into the account step C created, using the id step C
 %% bound, which is the only way a later step can touch a row created earlier in
 %% the same run.
 %%meta name: Lead Conversion
 %%meta kind: workflow
-%%workflow LeadConversion entity: Lead kind: saga trigger: rule
+%%workflow LeadConversion entity: Lead kind: saga trigger: automatic operation: UPDATE status: qualified
 flowchart TD
     A([Lead qualified]) --> B{Size the account}
     B --> C[Open the account]
@@ -1685,10 +1739,10 @@ flowchart TD
 %% ---- Section 23: Workflow — quote discount approval (saga) -----------------
 %% Holds an out-of-policy quote and puts a named approval task in front of a
 %% human, with a review window sized by how far out of policy the discount is.
-%% Section 7 decides when it runs.
+%% It runs when the quote is submitted for approval with more than 15 percent off.
 %%meta name: Quote Approval Escalation
 %%meta kind: workflow
-%%workflow QuoteApprovalEscalation entity: Quote kind: saga trigger: rule
+%%workflow QuoteApprovalEscalation entity: Quote kind: saga trigger: automatic operation: UPDATE status: in_review
 flowchart TD
     A([Discount above rep authority]) --> B{Set the approval level}
     B --> C[Compute the review window]
@@ -1697,6 +1751,7 @@ flowchart TD
     E --> F[Name the approval level on the task]
     F --> G([Awaiting approval])
 
+    %%guard discount_percent gt 15
     %%step B Decision decisionTable: {"hitPolicy":"first","inputs":[{"id":"i1","name":"Discount","field":"discount_percent"}],"outputs":[{"id":"o1","name":"Level","field":"approvalLevel"},{"id":"o2","name":"ReviewHours","field":"reviewHours"}],"rules":[{"_id":"vp","i1":"> 25","o1":"'vp_sales'","o2":"48"},{"_id":"manager","i1":"> 15","o1":"'sales_manager'","o2":"24"},{"_id":"rest","i1":"","o1":"'rep_authority'","o2":"8"}]}
     %%step C Formula target: reviewWindowDays source: reviewHours operation: divide operand: 24
     %%step D CreateEntity entity: Activity as: approvalTaskId fields: {"activity_type":"task","subject":"Approve quote discount","status":"planned","priority":"high","account_id":"account_id","opportunity_id":"opportunity_id","owner_id":"owner_id"}
@@ -1733,11 +1788,10 @@ flowchart TD
 %% Every opportunity that reaches closed_won is handed to delivery, because a
 %% deal that closes and is never onboarded is the failure mode this exists to
 %% stop — and it is handed over once. A sales manager closes the deal with the
-%% Close won button; the entity's rules run again on that move, and the rule
-%% below starts the handoff. closed_won is Final, so the record is locked from
-%% then on and the rule cannot match a second time. Run instead on every
-%% UPDATE, it drafted a contract and booked a kickoff on each edit of every
-%% opportunity.
+%% Close won button; the handoff is bound to that state, so the move starts
+%% it. closed_won is Final, so the record is locked from then on and the
+%% handoff cannot start a second time. Run instead on every UPDATE, it drafted
+%% a contract and booked a kickoff on each edit of every opportunity.
 %%rule opportunityHandoff on Opportunity event: beforeUpdate priority: 80
 flowchart TD
     A([Opportunity moved]) --> B{Has the deal been closed won?}
@@ -1745,11 +1799,11 @@ flowchart TD
     B -->|No| D([Nothing to hand over])
     C --> D
 
-    %%action handOffClosedWon trigger-workflow when: stage == "closed_won" workflow: ClosedWonHandoff
+    %% ClosedWonHandoff is started by the status itself: it runs when the record becomes closed_won.
 
 %%meta name: Closed Won Handoff
 %%meta kind: workflow
-%%workflow ClosedWonHandoff entity: Opportunity kind: saga trigger: rule
+%%workflow ClosedWonHandoff entity: Opportunity kind: saga trigger: automatic operation: UPDATE status: closed_won
 flowchart TD
     A([Opportunity closed won]) --> B{Size the engagement}
     B --> C[Compute the monthly run rate]
@@ -1767,7 +1821,7 @@ flowchart TD
     %%step G UpdateEntity entity: Activity targetSource: kickoffActivityId field: description source: onboardingTier
 
 %% ---- Section 26: Workflow — renewal playbook (saga) ------------------------
-%% Runs when a contract is updated into its renewal window. Step B evaluates
+%% Runs when a contract becomes expiring: its renewal window. Step B evaluates
 %% the rule declared in Section 9 rather than carrying a second copy of the
 %% policy, which is the whole point of naming a rule instead of inlining a
 %% table: the grade a person sees in the rules editor is the grade this process
@@ -1778,7 +1832,7 @@ flowchart TD
 %% row targeting by foreign key, since no earlier step created those rows.
 %%meta name: Renewal Playbook
 %%meta kind: workflow
-%%workflow RenewalPlaybook entity: Contract kind: saga trigger: automatic operation: UPDATE
+%%workflow RenewalPlaybook entity: Contract kind: saga trigger: automatic operation: UPDATE status: expiring
 flowchart TD
     A([Contract entered renewal window]) --> B{Grade the renewal}
     B --> C[Clear the stale renewal tasks]
@@ -1832,3 +1886,95 @@ flowchart TD
 %%field Contract.renewed_at help: When this contract moved to renewed. Stamped by the application when the move is made; nobody types it.
 %%field Contract.expired_at help: When this contract moved to expired. Stamped by the application when the move is made; nobody types it.
 %%section entity: Contract; name: Progress; help: When this contract reached each status, stamped by the application as the record moves; the status itself is shown in the header.; rows: in_approval_at, draft_at | active_at, terminated_at | renewed_at, expired_at
+
+%% ---- State flows -----------------------------------------------------------
+%% How each of these records really moves, and what is done in each state. A
+%% record moves only by its buttons; the lines under a flow say who may press them.
+
+%%meta name: Account Lifecycle
+%%meta kind: workflow
+%%workflow AccountLifecycle entity: Account kind: state
+stateDiagram-v2
+    %% active: deals, cases and contracts are opened against it.
+    %% on_hold: no new business while a dispute or an unpaid bill is settled.
+    %% churned: the customer has left; the history is kept and only a win-back opens it again.
+    [*] --> active
+    active  --> on_hold : place_on_hold
+    on_hold --> active  : release_hold
+    active  --> churned : mark_churned
+    on_hold --> churned : mark_churned
+    churned --> active  : win_back
+    churned --> [*]
+
+    %%rbac role:account_executive|sales_manager|sales_ops on Account.place_on_hold
+    %%rbac role:account_executive|sales_manager|sales_ops on Account.release_hold
+    %%rbac role:account_executive|sales_manager|sales_ops on Account.mark_churned
+    %%rbac role:account_executive|sales_manager|sales_ops on Account.win_back
+
+%%meta name: Contact Lifecycle
+%%meta kind: workflow
+%%workflow ContactLifecycle entity: Contact kind: state
+stateDiagram-v2
+    %% active: called, emailed and named on deals and cases.
+    %% bounced: mail came back; somebody finds the right address.
+    %% inactive: the person has moved on.
+    %% do_not_contact: they asked not to be contacted, and only a fresh consent undoes it.
+    [*] --> active
+    active         --> inactive       : mark_left
+    active         --> bounced        : mark_bounced
+    bounced        --> active         : correct_email
+    bounced        --> inactive       : mark_left
+    active         --> do_not_contact : opt_out
+    bounced        --> do_not_contact : opt_out
+    inactive       --> active         : reactivate
+    do_not_contact --> active         : opt_in_again
+    inactive --> [*]
+    do_not_contact --> [*]
+
+    %%rbac role:sales_rep|account_executive|sales_manager|sales_ops|marketing_manager|support_agent|support_manager on Contact.mark_left
+    %%rbac role:sales_rep|account_executive|sales_manager|sales_ops|marketing_manager|support_agent|support_manager on Contact.mark_bounced
+    %%rbac role:sales_rep|account_executive|sales_manager|sales_ops|marketing_manager|support_agent|support_manager on Contact.correct_email
+    %%rbac role:sales_rep|account_executive|sales_manager|sales_ops|marketing_manager|support_agent|support_manager on Contact.opt_out
+    %%rbac role:sales_rep|account_executive|sales_manager|sales_ops|marketing_manager|support_agent|support_manager on Contact.reactivate
+    %%rbac role:sales_rep|account_executive|sales_manager|sales_ops|marketing_manager|support_agent|support_manager on Contact.opt_in_again
+
+%%meta name: Campaign Lifecycle
+%%meta kind: workflow
+%%workflow CampaignLifecycle entity: Campaign kind: state
+stateDiagram-v2
+    %% planning: audience, budget and dates are settled.
+    %% active: running, and leads arrive against it.
+    %% completed: results are compared with the budget.
+    %% cancelled: stopped before it finished.
+    [*] --> planning
+    planning  --> active    : launch
+    planning  --> cancelled : cancel
+    active    --> completed : finish
+    active    --> cancelled : cancel
+    completed --> [*]
+    cancelled --> [*]
+
+    %%rbac role:marketing_manager on Campaign.launch
+    %%rbac role:marketing_manager on Campaign.cancel
+    %%rbac role:marketing_manager on Campaign.finish
+
+%%meta name: Activity Lifecycle
+%%meta kind: workflow
+%%workflow ActivityLifecycle entity: Activity kind: state
+stateDiagram-v2
+    %% planned: on somebody's list with a due time.
+    %% in_progress: being done now.
+    %% completed: done; the time is stamped by the move.
+    %% cancelled: no longer needed.
+    [*] --> planned
+    planned     --> in_progress : start
+    planned     --> completed   : complete
+    planned     --> cancelled   : cancel
+    in_progress --> completed   : complete
+    in_progress --> cancelled   : cancel
+    completed --> [*]
+    cancelled --> [*]
+
+    %%rbac role:sales_rep|account_executive|sales_manager|sales_ops|marketing_manager|support_agent|support_manager on Activity.start
+    %%rbac role:sales_rep|account_executive|sales_manager|sales_ops|marketing_manager|support_agent|support_manager on Activity.complete
+    %%rbac role:sales_rep|account_executive|sales_manager|sales_ops|marketing_manager|support_agent|support_manager on Activity.cancel

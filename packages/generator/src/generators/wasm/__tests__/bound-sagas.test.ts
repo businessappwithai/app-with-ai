@@ -27,6 +27,9 @@ function exercise(): {
   plain: string[];
   press: string[];
   pressAfterSave: string[];
+  guards: string[];
+  chain: string[];
+  hookRuns: { save: string[]; move: string[] };
   failure: { workflow?: string; operation?: string; reason?: string } | null;
   notes: string[];
   failedRuns: Array<{ workflow: string; operation?: string }>;
@@ -62,6 +65,20 @@ describe("which sagas a write or a press selects", () => {
 
   it("skips the update sagas when the press has just saved the form", () => {
     expect(report.pressAfterSave).toEqual(["onApproved", "onSubmit"]);
+  });
+});
+
+describe("what a state's own work is", () => {
+  it("runs a bound saga only for a record its guards hold for", () => {
+    expect(report.guards).toEqual(["holds"]);
+  });
+
+  it("starts the sagas of the state another record arrives in", () => {
+    expect(report.chain).toEqual(["bills", "onBilled"]);
+  });
+
+  it("runs a bound hook on the move, and never on a save", () => {
+    expect(report.hookRuns).toEqual({ save: ["notifySaved"], move: ["notifyWon"] });
   });
 });
 

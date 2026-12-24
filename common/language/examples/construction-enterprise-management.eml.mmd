@@ -6109,14 +6109,15 @@ SL1 -->|Yes| SL2[Open strategic pursuit]
 SL1 -->|No| SL3[Keep standard qualification]
 SL2 --> SLZ([Decision complete])
 SL3 --> SLZ
-%%action openStrategicPursuit trigger-workflow when: estimated_value >= 1000000 workflow: StrategicPursuitSetup message: High-value lead accepted for strategic pursuit setup
+%% StrategicPursuitSetup is started by the status itself: it runs when the record becomes qualified and estimated_value gte 1000000.
 
 %%meta name: Strategic Pursuit Setup
 %%meta kind: workflow
-%%workflow StrategicPursuitSetup entity: Lead kind: saga trigger: rule
+%%workflow StrategicPursuitSetup entity: Lead kind: saga trigger: automatic operation: UPDATE status: qualified
 flowchart TD
 SP0([Strategic lead]) --> SP1[Create pursuit]
 SP1 --> SPZ([Pursuit ready])
+%%guard estimated_value gte 1000000
 %%step SP1 CreateEntity entity: Opportunity as: opportunityId fields: {"name":"project_name","amount":"estimated_value"}
 
 %%meta name: Lead Lifecycle

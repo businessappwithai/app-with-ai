@@ -1318,7 +1318,7 @@ flowchart TD
     %%action chargeInvoiceOnMove validation-error when: billed_at != null and invoice_id == null message: Choose the airline invoice before transferring a billed charge.
     %%action calculateNet transform when: true field: net_amount value: quantity * unit_price
     %%action calculateGross transform when: true field: gross_amount value: net_amount + tax_amount
-    %%action transferBilledCharge trigger-workflow when: status == "billed" and is_transferred == false workflow: ChargeInvoiceTransfer message: Snapshot the approved charge into the chosen invoice
+    %% ChargeInvoiceTransfer is started by the status itself: it runs when the record becomes billed and is_transferred neq true.
 
 %%meta name: Invoice Validation
 %%meta kind: rules
@@ -1344,11 +1344,12 @@ flowchart TD
 
 %%meta name: Charge Invoice Transfer
 %%meta kind: workflow
-%%workflow ChargeInvoiceTransfer entity: Charge kind: saga trigger: rule
+%%workflow ChargeInvoiceTransfer entity: Charge kind: saga trigger: automatic operation: UPDATE status: billed
 flowchart TD
     A([Billed charge]) --> B[Create invoice snapshot]
     B --> C[Mark transfer complete]
     C --> Z([Invoice line available])
+    %%guard is_transferred neq true
     %%step B CreateEntity entity: InvoiceLine fields: {"invoice_id":"invoice_id","charge_id":"id","description":"reference","amount":"gross_amount"}
     %%step C UpdateEntity field: is_transferred value: true
 

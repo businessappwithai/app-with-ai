@@ -121,7 +121,10 @@ export function audit(src, { check, checkAndFix, file = "model.mmd", baseline })
   const stateWfs = (src.match(/kind: state/g) || []).length;
   say(stateWfs > 0 && (src.match(/\[\*\] -->/g) || []).length >= stateWfs && (src.match(/--> \[\*\]/g) || []).length >= stateWfs,
     `${stateWfs} state machines, each with an initial transition and a terminal state`);
-  say((src.match(/%%action /g) || []).length > 0, `rules carry %%action directives (${(src.match(/%%action /g) || []).length})`);
+  // A decision is acted on by an %%action, or by a workflow a state starts (§5.2.1) — never by a chart alone.
+  const actions = (src.match(/^\s*%%action /gm) || []).length;
+  const boundToState = (src.match(/^%%workflow .*\bstatus: *\w/gm) || []).length;
+  say(actions + boundToState > 0, `decisions are acted on (${actions} %%action, ${boundToState} workflows started by a state)`);
   say((src.match(/kind: saga/g) || []).length > 0, `sagas declared (${(src.match(/kind: saga/g) || []).length}) with ${(src.match(/%%step /g) || []).length} steps`);
   say((src.match(/%%rbac /g) || []).length > 0, `%%rbac directives present (${(src.match(/%%rbac /g) || []).length})`);
   say((src.match(/%%hook /g) || []).length > 0, `%%hook directives present (${(src.match(/%%hook /g) || []).length})`);

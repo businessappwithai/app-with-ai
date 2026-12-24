@@ -67,6 +67,8 @@ const BUILT_INS = {
   },
 };
 
+const stateToken = (state) => String(state).trim().toLowerCase().replace(/[\s-]+/g, "_");
+
 const isBlank = (value) => value == null || String(value).trim() === "";
 
 function cryptoId() {
@@ -86,6 +88,9 @@ function verbOf(handler) {
  */
 export async function runHooks(hooks, lifecycle, entity, record, options = {}) {
   const applicable = (hooks || [])
+    // One bound to a state (`status:`) runs when a button moves a record there, and never
+    // on a plain save; `options.entering` is the state being entered.
+    .filter((hook) => (hook.status ? stateToken(hook.status) : null) === (options.entering ? stateToken(options.entering) : null))
     .filter((hook) => hook.entity === entity && hook.type === lifecycle)
     .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
 

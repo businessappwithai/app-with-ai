@@ -175,8 +175,9 @@ export class WorkflowService {
     entityData: Record<string, unknown>,
     decisionVars: Record<string, unknown> = {},
     options: WorkflowRunOptions = {},
-  ): Promise<void> {
+  ): Promise<Record<string, unknown>[]> {
     const db = options.db ?? this.db;
+    const applied: Record<string, unknown>[] = [];
     const normalized = entityName.toLowerCase().replace(/^bus_/, '');
     // See EntityPromotionService.findWorkflowNames: `SupportCase` and
     // `bus_support_case` are the same record type.
@@ -216,10 +217,10 @@ export class WorkflowService {
         entity: entityName,
         err,
       });
-      return;
+      return applied;
     }
 
-    if (definitions.length === 0) return;
+    if (definitions.length === 0) return applied;
 
     const tableName = entityName.startsWith('bus_') ? entityName : `bus_${normalized}`;
 
@@ -230,7 +231,7 @@ export class WorkflowService {
       if (!def.bpmn_xml) continue;
       // Its conditions are `%%guard` lines on the flowchart; every one has to
       // hold for the record as written, or the run does not start.
-      if (!this.guardsHold(def.mermaid_code, entityData)) continue;
+      if (!this.guardsHold(def, entityData)) continue;
 
       const startMs = Date.now();
       let runId: string | undefined;
@@ -258,6 +259,7 @@ export class WorkflowService {
           decisionVars,
           db,
         );
+        applied.push(...mutations);
 
         await db
           .updateTable('sys_workflow_runs')
@@ -305,6 +307,7 @@ export class WorkflowService {
         }
       }
     }
+    return applied;
   }
 
   /**
@@ -384,6 +387,8 @@ export class WorkflowService {
       });
       return [];
     }
+
+    if (!this.guardsHold(definition, entityData)) return [];
 
     const startMs = Date.now();
     let runId: string | undefined;
@@ -569,9 +574,18 @@ export class WorkflowService {
   }
 
   /** An automation's `%%guard` conditions, all of which must hold for the record. */
-  private guardsHold(mermaid: string | null | undefined, record: Record<string, unknown>): boolean {
-    if (!mermaid) return true;
-    for (const guard of automationGuards(mermaid)) {
+  private guardsHold(
+    definition: { mermaid_code?: string | null; bpmn_xml?: string | null },
+    record: Record<string, unknown>,
+  ): boolean {
+    // An automation built in the application keeps its checks on its flowchart; a workflow
+    // of the model carries them on the start event of what was compiled from it.
+    const compiled = definition.bpmn_xml?.match(/<appwithai:property name="guards" value="([^"]*)"/)?.[1];
+    const guards = [
+      ...automationGuards(definition.mermaid_code ?? ''),
+      ...(compiled ? (JSON.parse(this.decodeXmlEntities(compiled)) as ReturnType<typeof automationGuards>) : []),
+    ];
+    for (const guard of guards) {
       if (!this.checkHolds(record, guard.field, guard.operator, guard.value)) return false;
     }
     return true;
@@ -843,6 +857,9 @@ export class WorkflowService {
     const fromStates = isMove
       ? lifecycle!.edges.filter((edge) => edge.to === String(resolvedValue)).map((edge) => edge.from)
       : [];
+    // The workflows of a save run while the record is still in Draft, on its way to the
+    // flow's first state: a move out of that state is one it may make already.
+    if (fromStates.includes(lifecycle?.afterDraft ?? '')) fromStates.push(lifecycle!.draft);
     if (isMove && fromStates.length === 0) {
       this.skipped('UpdateEntity', `UpdateEntity: no drawn edge reaches "${String(resolvedValue)}" on ${targetTable} — skipped`);
       return { nodeType: 'UpdateEntity', table: targetTable, field, skipped: `no drawn edge reaches "${String(resolvedValue)}"` };

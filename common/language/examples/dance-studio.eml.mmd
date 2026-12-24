@@ -219,7 +219,7 @@ erDiagram
 
     %% Form layout: headed sections of two-column rows (`|` between rows,
     %% `,` within one; a row of one spans the full width).
-    %%section entity: Member; name: Member; help: Who the member is and how the studio reaches them about bookings and waitlist offers.; rows: full_name, status | email, phone
+    %%section entity: Member; name: Member; help: Who the member is and how the studio reaches them about bookings and waitlist offers.; rows: full_name | email, phone
     %%section entity: Member; name: Membership; help: When they joined and whether they agreed to hear about new classes.; rows: joined_on, marketing_opt_in
     %%section entity: Instructor; name: Instructor; help: Who teaches, how members reach them, and whether they can still be scheduled.; rows: full_name, is_active | email | bio
     %%section entity: Room; name: Room; help: The studio room, the code on its door, and how many dancers it safely holds.; rows: name, code | capacity, is_active
@@ -229,8 +229,8 @@ erDiagram
     %%section entity: ClassSession; name: Cancellation; help: Why the studio called the session off; every booking on it is refunded when this is set.; rows: cancellation_reason; collapsed: true
     %%section entity: Booking; name: Booking; help: Who booked which session, the pack paying for it, and where the booking stands.; rows: member_id, class_session_id | class_pack_id | booked_at, cancelled_at
     %%section entity: Booking; name: Fee waiver; help: Whether a late-cancellation fee was waived, and the reason the front desk gave.; rows: fee_waived | waiver_reason
-    %%section entity: WaitlistEntry; name: Waitlist place; help: Who is waiting for a full session, their place in the queue, and whether a seat has been offered.; rows: member_id, class_session_id | queue_position, status | joined_at
-    %%section entity: ClassPack; name: Pack; help: The bundle of credits a member bought and how many are left to spend.; rows: member_id, status | credits_purchased, credits_remaining
+    %%section entity: WaitlistEntry; name: Waitlist place; help: Who is waiting for a full session, their place in the queue, and whether a seat has been offered.; rows: member_id, class_session_id | queue_position | joined_at
+    %%section entity: ClassPack; name: Pack; help: The bundle of credits a member bought and how many are left to spend.; rows: member_id | credits_purchased, credits_remaining
     %%section entity: ClassPack; name: Validity; help: When the pack was bought and the day unused credits lapse.; rows: purchased_on, expires_on
     %%section entity: Payment; name: Payment; help: The money received for a pack — how much, how it was paid, and the reference the bank shows.; rows: class_pack_id, amount | method, received_at | reference
 
@@ -463,7 +463,7 @@ flowchart TD
     C --> E([End])
     D --> E
 
-    %%action promoteFromWaitlist trigger-workflow when: status == "cancelled" workflow: WaitlistPromotion
+    %% WaitlistPromotion is started by the status itself: it runs when the waitlist entry becomes promoted.
     %%action forfeitLateCancellation transform when: status == "forfeited" field: fee_waived value: false
 
 %% ---- Workflow — the session lifecycle -------------------------------------
@@ -497,7 +497,7 @@ stateDiagram-v2
 %% ---- Workflow — waitlist promotion (saga) ---------------------------------
 %%meta name: Waitlist Promotion
 %%meta kind: workflow
-%%workflow WaitlistPromotion entity: WaitlistEntry kind: saga trigger: rule
+%%workflow WaitlistPromotion entity: WaitlistEntry kind: saga trigger: automatic operation: UPDATE status: promoted
 flowchart TD
     A([Place released]) --> B[Mark the entry promoted]
     B --> C[Create the booking] --> D([Promoted])
@@ -519,6 +519,15 @@ flowchart TD
 
     %%hook beforeCreate drawCredit on Booking
     %%hook afterCreate sendConfirmation on Booking
+    %% returnCreditOnCancel runs when a button moves the record: see the sections after this one.
+
+%%meta name: Return Credit On Cancel — cancelled
+%%meta kind: workflow
+%%workflow ReturnCreditOnCancelWhenCancelled entity: Booking kind: hook status: cancelled
+flowchart TD
+    A([Booking becomes cancelled]) --> B[afterUpdate: returnCreditOnCancel]
+    B --> C([Done])
+
     %%hook afterUpdate returnCreditOnCancel on Booking
 
 %% ---- When each status was reached: stamped by the application ----
@@ -533,3 +542,61 @@ flowchart TD
 %%field Booking.forfeited_at help: When this booking moved to forfeited. Stamped by the application when the move is made; nobody types it.
 %%field Booking.no_show_at help: When this booking moved to no show. Stamped by the application when the move is made; nobody types it.
 %%section entity: Booking; name: Progress; help: When this booking reached each status, stamped by the application as the record moves; the status itself is shown in the header.; rows: attended_at, forfeited_at | no_show_at
+
+%% ---- State flows -----------------------------------------------------------
+%% How each of these records really moves, and what is done in each state. A
+%% record moves only by its buttons; the lines under a flow say who may press them.
+
+%%meta name: Member Lifecycle
+%%meta kind: workflow
+%%workflow MemberLifecycle entity: Member kind: state
+stateDiagram-v2
+    %% active: may book classes.
+    %% lapsed: has no active pack, and reception tries to win them back.
+    %% suspended: barred after repeated no-shows until a manager clears it.
+    [*] --> active
+    active    --> lapsed    : lapse
+    lapsed    --> active    : rejoin
+    active    --> suspended : suspend
+    lapsed    --> suspended : suspend
+    suspended --> active    : reinstate
+    suspended --> [*]
+
+    %%rbac role:receptionist|manager on Member.lapse
+    %%rbac role:receptionist|manager on Member.rejoin
+    %%rbac role:manager on Member.suspend
+    %%rbac role:manager on Member.reinstate
+
+%%meta name: Waitlist Entry Lifecycle
+%%meta kind: workflow
+%%workflow WaitlistEntryLifecycle entity: WaitlistEntry kind: state
+stateDiagram-v2
+    %% waiting: queued for a full class.
+    %% promoted: a place came free, and the booking is made on the way in (Waitlist Promotion).
+    %% expired: the class started before a place came free.
+    [*] --> waiting
+    waiting  --> promoted : promote
+    waiting  --> expired  : expire
+    promoted --> [*]
+    expired --> [*]
+
+    %%rbac role:receptionist|manager on WaitlistEntry.promote
+    %%rbac role:receptionist|manager on WaitlistEntry.expire
+
+%%meta name: Class Pack Lifecycle
+%%meta kind: workflow
+%%workflow ClassPackLifecycle entity: ClassPack kind: state
+stateDiagram-v2
+    %% active: credits can be spent.
+    %% exhausted: every credit is spent; a returned credit opens it again.
+    %% expired: the date passed with credits unspent.
+    [*] --> active
+    active    --> exhausted : use_up
+    active    --> expired   : expire
+    exhausted --> active    : return_credit
+    exhausted --> [*]
+    expired --> [*]
+
+    %%rbac role:receptionist|manager on ClassPack.use_up
+    %%rbac role:receptionist|manager on ClassPack.expire
+    %%rbac role:receptionist|manager on ClassPack.return_credit

@@ -221,6 +221,36 @@ export async function recordFailedSaga(db, entity, record, failure, user) {
   }
 }
 
+/** One `%%guard` of a saga, read as the NestJS workflow service reads it. */
+function guardHolds(record, { field, operator, value }) {
+  const raw = record[field] ?? record[String(field).split(".").pop()];
+  const blank = raw === null || raw === undefined || raw === "";
+  if (operator === "isEmpty") return blank;
+  if (operator === "isNotEmpty") return !blank;
+  const numeric = !blank && !Number.isNaN(Number(value)) && !Number.isNaN(Number(raw));
+  const [left, right] = numeric ? [Number(raw), Number(value)] : [String(raw ?? ""), String(value)];
+  switch (operator) {
+    case "eq":
+      return left === right;
+    case "neq":
+      return left !== right;
+    case "gt":
+      return numeric && left > right;
+    case "gte":
+      return numeric && left >= right;
+    case "lt":
+      return numeric && left < right;
+    case "lte":
+      return numeric && left <= right;
+    case "contains":
+      return String(raw ?? "").includes(value);
+    case "startsWith":
+      return String(raw ?? "").startsWith(value);
+    default:
+      return false;
+  }
+}
+
 /** Run one saga against the record that started it. */
 export async function runSaga(db, model, entity, record, saga, user, options = {}) {
   const context = { ...record };
@@ -300,7 +330,6 @@ export async function runTriggeredSagas(
     }
   };
   const bound = () => {
-    if (depth !== 0) return;
     for (const wanted of options.bound || []) {
       for (const saga of model.sagas || []) {
         if (saga.entity !== entity.name || saga.trigger !== "automatic") continue;
@@ -330,6 +359,7 @@ export async function runTriggeredSagas(
   for (const [name, boundTo] of names) {
     const saga = await sagaNamed(db, model, name);
     if (!saga) continue;
+    if (!(saga.guards || []).every((guard) => guardHolds(record, guard))) continue;
     const run = await runSaga(db, model, entity, record, saga, user, {
       throwOnError: options.throwOnError,
       operation: boundTo ?? operation,
@@ -367,7 +397,8 @@ async function followStateWrites(db, model, run, user, depth, options = {}) {
       runs.push(
         ...(await runTriggeredSagas(
           db, model, target, row, "UPDATE", outcome.notifications, user, depth + 1,
-          { throwOnError: options.throwOnError }
+          // The record entered a state, whoever moved it: that state's own sagas run.
+          { throwOnError: options.throwOnError, bound: [`ENTER:${String(result.value).toUpperCase()}`] }
         ))
       );
     }

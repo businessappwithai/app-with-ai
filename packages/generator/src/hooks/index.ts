@@ -130,6 +130,11 @@ export interface CompiledHook {
   handler: string;
   /** Field the hook is scoped to, when the directive names one. */
   field?: string;
+  /**
+   * The state whose entering runs it: its workflow section is bound with `status:`. Without one it
+   * runs on every write of its type.
+   */
+  status?: string;
   /** Order of declaration within the entity — hooks run in the order written. */
   order: number;
 }
@@ -145,6 +150,10 @@ export interface CompiledHook {
  * generator anchors at `^%%` for exactly this reason.
  */
 const DIRECTIVE = /^%%+hook\s+(\w+)\s+([A-Za-z_]\w*)\s+on\s+([A-Za-z_]\w*)\s*(\[[^\]]*\])?/;
+
+/** The header that says which section a hook line belongs to, and the state that section names. */
+const SECTION_LINE = /^%%+(?:workflow|rule|meta)\b/;
+const WORKFLOW_STATUS = /\bkind:\s*hook\b.*\bstatus:\s*(\S+)/;
 
 /** Cheap pre-filter, held to the same anchor as DIRECTIVE. */
 const DIRECTIVE_LINE = /^%%+hook\b/;
@@ -177,8 +186,10 @@ export function compileHooks(
   const seen = new Set<string>();
   const perEntity = new Map<string, number>();
 
+  let status: string | undefined;
   for (const rawLine of (source ?? "").split("\n")) {
     const line = rawLine.trim();
+    if (SECTION_LINE.test(line)) status = line.match(WORKFLOW_STATUS)?.[1];
     if (!DIRECTIVE_LINE.test(line)) continue;
 
     const match = line.match(DIRECTIVE);
@@ -206,7 +217,8 @@ export function compileHooks(
 
     // Two directives naming the same function on the same event would generate
     // a duplicate export; the second is redundant either way.
-    const key = `${entity}:${type}:${handler}`;
+    // Bound to several states it is one function with several bindings.
+    const key = `${entity}:${type}:${handler}:${status ?? ""}`;
     if (seen.has(key)) {
       onWarn(`Hook "${handler}" is declared twice for ${entity}.${type} — keeping the first.`);
       continue;
@@ -221,6 +233,7 @@ export function compileHooks(
       type: type as HookType,
       handler,
       field: parseFields(bracket),
+      ...(status ? { status } : {}),
       order,
     });
   }
@@ -232,7 +245,7 @@ export function compileHooks(
   for (const hook of hooks) {
     const nameKey = `${hook.entity}:${hook.handler}`;
     const clash = byName.get(nameKey);
-    if (clash) {
+    if (clash && clash.type !== hook.type) {
       onWarn(
         `Hook "${hook.handler}" on ${hook.entity} is bound to both ${clash.type} and ` +
           `${hook.type} — keeping ${clash.type}. Give each event its own handler name.`
@@ -244,6 +257,14 @@ export function compileHooks(
   }
 
   return kept;
+}
+
+/** A state as a hook is filed under it: `Closed-Won` and `closed_won` are one state. */
+export function hookState(state: string): string {
+  return state
+    .trim()
+    .toLowerCase()
+    .replace(/[\s-]+/g, "_");
 }
 
 /** Group hooks by entity, preserving declaration order. */

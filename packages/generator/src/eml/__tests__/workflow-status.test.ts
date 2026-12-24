@@ -154,6 +154,62 @@ flowchart TD
     expect(flowCodes(model(`${saga} trigger: automatic operation: UPDATE`, bare))).toEqual([]);
   });
 
+  it("warns, so a model with either is not finished", () => {
+    const report = checkSource(model(`${saga} trigger: rule`));
+    expect(report.issues.find((d) => d.code === "EML247")?.severity).toBe("warning");
+    const open = checkSource(model("", { flow: "" })).issues.find((d) => d.code === "EML246");
+    expect(open?.severity).toBe("warning");
+  });
+
+  it("accepts a status that is not a state once the model says why", () => {
+    const said = (why: string, flow = "") =>
+      flowCodes(model(`%%entity Contract stateless: ${why}`, { flow }));
+    expect(said("a log row, written once")).toEqual([]);
+    expect(said("no")).toEqual(["EML246"]);
+    expect(said("a log row, written once", FLOW)).toEqual(["EML246"]);
+  });
+
+  it("does not ask it of a create rule, a hook about another column, or one a state also runs", () => {
+    const rule = (event: string) =>
+      `%%rule watch on Contract event: ${event}
+flowchart TD
+    X --> Y
+    %%action go trigger-workflow when: id != "" workflow: Review message: Go
+
+${saga} trigger: rule`;
+    expect(flowCodes(model(rule("afterCreate")))).toEqual([]);
+    expect(flowCodes(model(rule("beforeUpdate")))).toEqual(["EML247"]);
+    const hook =
+      "%%workflow Keep entity: Contract kind: hook\n%%hook afterUpdate recount on Contract";
+    const bound =
+      "%%workflow KeepWhenApproved entity: Contract kind: hook status: approved\n%%hook afterUpdate recount on Contract";
+    const columns = "string status\n        integer amount";
+    expect(flowCodes(model(`${hook}[field: amount]`, { columns }))).toEqual([]);
+    expect(flowCodes(model(`${hook}[field: status]`))).toEqual(["EML247"]);
+    expect(flowCodes(model(`${hook}\n\n${bound}`))).toEqual([]);
+  });
+
+  it("judges a bound section by its own hooks (EML244, EML204)", () => {
+    const section = (state: string, type = "afterUpdate") =>
+      `%%workflow Tell${state} entity: Contract kind: hook status: ${state}\n%%hook ${type} tell on Contract\n`;
+    const found = (text: string) => checkSource(model(text)).issues.map((d) => d.code);
+    const two = found(`${section("approved")}\n${section("to_be_reviewed")}`);
+    expect(two).not.toContain("EML204");
+    expect(two).not.toContain("EML244");
+    expect(found(section("approved", "afterCreate"))).toContain("EML244");
+  });
+
+  it("refuses a %%guard in a saga that cannot be read (EML249)", () => {
+    const guard = (line: string) =>
+      checkSource(
+        `${model(`${saga} trigger: automatic operation: UPDATE status: approved`)}    ${line}\n`
+      ).issues.some((d) => d.code === "EML249" && d.severity === "error");
+    for (const line of ['%%guard status eq "approved"', "%%guard id isNotEmpty"])
+      expect(guard(line), line).toBe(false);
+    for (const line of ["%%guard amount gt 5", "%%guard status is 5", "%%guard status eq approved"])
+      expect(guard(line), line).toBe(true);
+  });
+
   it("takes status: off a workflow whose entity has no states (EML248)", () => {
     const line = `${saga} trigger: automatic operation: UPDATE`;
     const bare = { flow: "", columns: "string title" };

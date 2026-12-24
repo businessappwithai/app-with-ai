@@ -3564,10 +3564,10 @@ flowchart TD
     B -->|Yes| C[Publish accepted packed-unit values]
     B -->|No| D([Keep existing accepted values])
     C --> Z([Unit cache reconciled])
-%%action publishAcceptedVgm trigger-workflow when: status == "vgm_accepted" workflow: PublishVgm message: Publish the accepted version to its exact packed-unit cycle
+%% PublishVgm is started by the status itself: it runs when the record becomes vgm_accepted.
 %%meta name: Publish accepted VGM
 %%meta kind: workflow
-%%workflow PublishVgm entity: VgmDeclaration kind: saga trigger: rule
+%%workflow PublishVgm entity: VgmDeclaration kind: saga trigger: automatic operation: UPDATE status: vgm_accepted
 flowchart TD
     A([Accepted declaration]) --> B[Copy verified mass]
     B --> C[Copy verification method]
@@ -3589,14 +3589,15 @@ flowchart TD
     B -->|Yes| C[Record formal notice chronology]
     B -->|No| D([No duplicate notice entry])
     C --> Z([Notice evidence retained])
-%%action logClaimNotice trigger-workflow when: status == "claim_notified" and notice_logged == false workflow: RecordClaimNotice message: Retain the first formal notice in the claim chronology
+%% RecordClaimNotice is started by the status itself: it runs when the record becomes claim_notified and notice_logged neq true.
 %%meta name: Record formal claim notice
 %%meta kind: workflow
-%%workflow RecordClaimNotice entity: Claim kind: saga trigger: rule
+%%workflow RecordClaimNotice entity: Claim kind: saga trigger: automatic operation: UPDATE status: claim_notified
 flowchart TD
     A([Formal notice sent]) --> B[Append notice evidence]
     B --> C[Mark chronology recorded]
     C --> Z([Notice retained])
+%%guard notice_logged neq true
 %%step B CreateEntity entity: ClaimEvent fields: {"claim_id":"id","occurred_at":"notified_at","recorded_by_id":"owner_id","subject":"reference","details":"allegations"}
 %%step C UpdateEntity field: notice_logged value: true
 

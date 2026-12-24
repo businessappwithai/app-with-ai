@@ -2891,7 +2891,8 @@ class CheckEngine {
     "description",
     "parent",
     "identifier",
-    "mobile"
+    "mobile",
+    "stateless"
   ]);
   validFieldKeys = new Set([
     "enum",
@@ -4288,6 +4289,16 @@ class CheckEngine {
       entityAttrMap.set(e.name, new Set(e.attributes.map((a) => a.name)));
     }
     const seenHooks = new Map;
+    const perState = new Set;
+    const places = new Map;
+    for (const hook of this.sectionHooks()) {
+      const key = `${hook.entity}|${hook.type}|${hook.handler}`;
+      places.set(key, [...places.get(key) ?? [], hook.status ?? ""]);
+    }
+    for (const [key, states] of places) {
+      if (states.length > 1 && new Set(states).size === states.length)
+        perState.add(key);
+    }
     for (const hook of this.model.hooks) {
       const hookLine = this.src.findLine(new RegExp(`%%hook\\s+${hook.type}\\s+${hook.handler}\\s+on\\s+${hook.entity}`));
       if (!this.validHookTypes.has(hook.type)) {
@@ -4320,7 +4331,9 @@ class CheckEngine {
         }
       }
       const hookKey = `${hook.entity}|${hook.type}|${hook.handler}`;
-      if (seenHooks.has(hookKey)) {
+      if (perState.has(hookKey)) {
+        continue;
+      } else if (seenHooks.has(hookKey)) {
         this.warn("EML204", `Duplicate hook: "${hook.type} ${hook.handler} on ${hook.entity}".`, {
           line: hookLine,
           hint: `Already declared on line ${seenHooks.get(hookKey)}. Remove the duplicate.`
@@ -4999,7 +5012,7 @@ class CheckEngine {
       });
       return;
     }
-    const updateStarted = kind === "hook" ? this.model.workflows.filter((wf) => wf.name === name && wf.kind === "hook").every((wf) => wf.hooks.every((hook) => /update/i.test(hook.type))) : kind === "saga" && /\boperation:\s*UPDATE\b/i.test(text) && !/\btrigger:\s*rule\b/.test(text);
+    const updateStarted = kind === "hook" ? this.sectionHooks().filter((hook) => hook.workflow === name).every((hook) => /update/i.test(hook.type)) : kind === "saga" && /\boperation:\s*UPDATE\b/i.test(text) && !/\btrigger:\s*rule\b/.test(text);
     if (!updateStarted) {
       this.error("EML244", `%%workflow "${name}" is bound to status "${raw}" but is not started by an update.`, {
         line: lineNo,
@@ -5021,16 +5034,33 @@ class CheckEngine {
   }
   checkStateFlows() {
     const flows = new Map(this.model.workflows.filter((wf) => wf.kind === "state" && wf.entity).map((wf) => [wf.entity, wf]));
+    const stateless = new Map;
+    for (const { lineNo, text } of this.src.findAll(/^\s*%%entity\s+\w+\s+stateless\s*:/)) {
+      const m = text.trim().match(/^%%entity\s+(\w+)\s+stateless\s*:\s*(.*)$/);
+      if (!m)
+        continue;
+      const [entityName, why] = caps(m, 2);
+      if (why.trim().split(/\s+/).length >= 3)
+        stateless.set(entityName, { lineNo, why });
+    }
     for (const entity of this.model.entities) {
       const column = this.stateColumnOf(entity);
-      if (!column || flows.has(entity.name))
+      const declared = stateless.get(entity.name);
+      if (declared && (flows.has(entity.name) || !column)) {
+        this.warn("EML246", flows.has(entity.name) ? `"${entity.name}" is declared stateless and has a state flow.` : `"${entity.name}" is declared stateless and has no status, state or stage column.`, { line: declared.lineNo, hint: `Remove the line  %%entity ${entity.name} stateless: …` });
         continue;
-      this.info("EML246", `"${entity.name}" keeps a ${column} and no state flow is defined for it.`, {
+      }
+      if (!column || declared || flows.has(entity.name))
+        continue;
+      this.warn("EML246", `"${entity.name}" keeps a ${column} and no state flow is defined for it.`, {
         line: this.src.findLine(new RegExp(`^\\s*${entity.name}\\s*\\{`)),
-        hint: `Work out how a ${entity.name} really passes through its states and what is done in each, then draw it: ` + `%%workflow ${entity.name}Lifecycle entity: ${entity.name} kind: state . ` + `If its records pass through no states, the column is not a state: give it another name.`
+        hint: `Work out how a ${entity.name} really passes through its states and what is done in each, then draw it: ` + `%%workflow ${entity.name}Lifecycle entity: ${entity.name} kind: state . ` + `Only if its records never move from one value to another, say why in three words or more: ` + `%%entity ${entity.name} stateless: <why> .`
       });
     }
     const startedFromOutside = new Set(this.src.findAll(/^\s*%%trigger\b/).map(({ text }) => text.match(/->\s*(\w+)/)?.[1]).filter((handler) => handler !== undefined));
+    const ruleEvents = this.eventsStarting();
+    const sectionHooks = this.sectionHooks();
+    const bound = new Set(sectionHooks.filter((hook) => hook.status).map((hook) => `${hook.entity}.${hook.handler}`));
     for (const { lineNo, text } of this.src.findAll(/^%%workflow\b/)) {
       const m = text.trim().match(/^%%workflow\s+(\w+)\s+entity:\s*(\w+)\s+kind:\s*(hook|saga)\b/);
       if (!m || /\bstatus:/.test(text))
@@ -5039,14 +5069,93 @@ class CheckEngine {
       const flow = flows.get(entityName);
       if (!flow || startedFromOutside.has(name))
         continue;
-      const loose = kind === "hook" ? this.model.workflows.some((wf) => wf.name === name && wf.hooks.some((hook) => hook.type === "afterUpdate")) : /\btrigger:\s*rule\b/.test(text) || !/\boperation:\s*(CREATE|DELETE)\b/i.test(text);
+      const entity = this.entityByName(entityName);
+      const stateColumn = entity ? this.stateColumnOf(entity) : undefined;
+      const loose = kind === "hook" ? sectionHooks.some((hook) => hook.workflow === name && hook.entity === entityName && hook.type === "afterUpdate" && (hook.fields.length === 0 || hook.fields.includes(stateColumn ?? "")) && !bound.has(`${hook.entity}.${hook.handler}`)) : /\btrigger:\s*rule\b/.test(text) ? !(ruleEvents.get(name)?.every((event) => /create/i.test(event)) ?? false) : !/\boperation:\s*(CREATE|DELETE)\b/i.test(text);
       if (!loose)
         continue;
       const entered = new Set(flow.transitions.filter((t) => t.from !== "[*]" && t.to !== "[*]").map((t) => t.to));
-      this.info("EML247", `%%workflow "${name}" runs on ${entityName}, which has a state flow, and names none of its states.`, {
+      this.warn("EML247", `%%workflow "${name}" runs on ${entityName}, which has a state flow, and names none of its states.`, {
         line: lineNo,
-        hint: (kind === "saga" ? "Bind it to the state whose work it does: trigger: automatic operation: UPDATE status: <state> . " : "Bind it to the state whose work it does with  status: <state> , and keep only its update hooks in it. ") + `States a move enters: ${[...entered].join(", ")}. Work of the first state runs on operation: CREATE.`,
+        hint: (kind === "saga" ? "Bind it to the state whose work it does: trigger: automatic operation: UPDATE status: <state> . " + "What else has to hold becomes a %%guard line in it, and the %%action that started it goes. " : "Move its afterUpdate hooks to a workflow bound to the state whose work they do: kind: hook status: <state> . ") + `States a move enters: ${[...entered].join(", ")}. Work of the first state runs on operation: CREATE.`,
         context: text.trim()
+      });
+    }
+    this.checkSagaGuards();
+  }
+  entityByName(name) {
+    return this.model.entities.find((entity) => entity.name === name);
+  }
+  eventsStarting() {
+    const events = new Map;
+    let event = "";
+    for (const { text } of this.src.findAll(/^\s*%%(?:rule|action|workflow)\b/)) {
+      const line = text.trim();
+      if (line.startsWith("%%rule"))
+        event = line.match(/\bevent:\s*(\w+)/)?.[1] ?? "any";
+      else if (line.startsWith("%%workflow"))
+        event = "any";
+      const started = line.startsWith("%%action") ? line.match(/\bworkflow:\s*(\S+)/)?.[1] : undefined;
+      if (started)
+        events.set(started, [...events.get(started) ?? [], event]);
+    }
+    return events;
+  }
+  sectionHooks() {
+    const hooks = [];
+    let workflow = "";
+    let status;
+    for (const { text } of this.src.findAll(/^\s*%%(?:workflow|rule|meta|hook)\b/)) {
+      const line = text.trim();
+      if (!line.startsWith("%%hook")) {
+        const m = line.match(/^%%workflow\s+(\w+)\s+entity:/);
+        workflow = m?.[1] ?? "";
+        const state = m && line.match(/\bkind:\s*hook\b.*\bstatus:\s*(\S+)/)?.[1];
+        status = state ? stateToken(state) : undefined;
+        continue;
+      }
+      const m = line.match(/^%%hook\s+(\w+)\s+(\w+)\s+on\s+(\w+)\s*(\[.*\])?/);
+      if (!m)
+        continue;
+      const [type, handler, entity] = caps(m, 3);
+      const fields = [...(m[4] ?? "").matchAll(/field:\s*(\w+)/g)].map((field) => field[1] ?? "");
+      hooks.push({ workflow, status, type, handler, entity, fields });
+    }
+    return hooks;
+  }
+  checkSagaGuards() {
+    let saga;
+    for (const { lineNo, text } of this.src.findAll(/^\s*%%(?:workflow|rule|meta|guard)\b/)) {
+      const line = text.trim();
+      if (!line.startsWith("%%guard")) {
+        const m = line.match(/^%%workflow\s+(\w+)\s+entity:\s*(\w+)\s+kind:\s*saga\b/);
+        saga = m ? { name: m[1], entity: m[2] } : undefined;
+        continue;
+      }
+      if (!saga || /^%%guard\s+role\s*:/.test(line))
+        continue;
+      const [, field = "", operator = "", value = ""] = line.match(/^%%guard\s+(\S+)\s*(\S*)\s*(.*)$/) ?? [];
+      const column = field.split(".").pop() ?? "";
+      const entity = this.entityByName(saga.entity);
+      const alone = operator === "isEmpty" || operator === "isNotEmpty";
+      let problem = "";
+      if (entity && !entity.attributes.some((attribute) => attribute.name === column)) {
+        problem = `${saga.entity} has no column "${column}"`;
+      } else if (!SAGA_GUARD_OPERATORS.includes(operator)) {
+        problem = `"${operator}" is not one of ${SAGA_GUARD_OPERATORS.join(", ")}`;
+      } else if (!alone) {
+        try {
+          JSON.parse(value);
+        } catch {
+          problem = `its value ${value || "is missing and"} is not JSON (text goes in double quotes)`;
+        }
+      }
+      if (!problem)
+        continue;
+      this.error("EML249", `%%guard in workflow "${saga.name}" cannot be read: ${problem}.`, {
+        line: lineNo,
+        hint: 'Write  %%guard <column> <operator> <value> , such as  %%guard total_amount gt 5000  or  %%guard priority eq "critical" .',
+        context: line
       });
     }
   }
@@ -5934,7 +6043,7 @@ class CheckEngine {
 function checkSource(source) {
   return new CheckEngine(parseEml(source), source).run();
 }
-var useColor, LIFECYCLE_COLUMN_NAMES, MANAGED_COLUMN_NAMES, AUTOMATION_WORKFLOW, AUTO_TYPE_DIRECTIVE, AUTO_PROP_DIRECTIVE, RESERVED_PAGE_NAMES, PERSON_ROLE_COLUMN_NAMES, REPORTS_PER_ROLE = 50, DASHBOARDS_PER_ROLE = 10, DASHBOARD_MIN_REPORTS = 3, AUTO_FIXABLE_CODES;
+var useColor, LIFECYCLE_COLUMN_NAMES, MANAGED_COLUMN_NAMES, AUTOMATION_WORKFLOW, AUTO_TYPE_DIRECTIVE, AUTO_PROP_DIRECTIVE, RESERVED_PAGE_NAMES, PERSON_ROLE_COLUMN_NAMES, SAGA_GUARD_OPERATORS, REPORTS_PER_ROLE = 50, DASHBOARDS_PER_ROLE = 10, DASHBOARD_MIN_REPORTS = 3, AUTO_FIXABLE_CODES;
 var init_checker = __esm(() => {
   init_node_fs();
   init_node_path();
@@ -5976,6 +6085,18 @@ var init_checker = __esm(() => {
     "remediation_owner_id",
     "user_id"
   ]);
+  SAGA_GUARD_OPERATORS = [
+    "eq",
+    "neq",
+    "gt",
+    "gte",
+    "lt",
+    "lte",
+    "contains",
+    "startsWith",
+    "isEmpty",
+    "isNotEmpty"
+  ];
   AUTO_FIXABLE_CODES = new Set([
     "EML603",
     "EML604",
@@ -7430,6 +7551,18 @@ function baseFaults(baseSource, nextSource, tools) {
     return baseIssues.filter((issue) => !still.has(key(issue)));
   };
   const lineOf = (fact) => (baseSource.split(/\r?\n/)[fact.line - 1] ?? "").trim();
+  const flowGiven = (fact) => {
+    const text = lineOf(fact);
+    const [about = "", column = ""] = fact.label.match(/^form place of (\w+)\.(status|state|stage)$/)?.slice(1) ?? [];
+    const started = fact.kind === "action" ? text.match(/\btrigger-workflow\b.*\bworkflow:\s*(\w+)/)?.[1] : / trigger$/.test(fact.label) ? text.match(/^%%workflow\s+(\w+)/)?.[1] : undefined;
+    if (!column && !started)
+      return;
+    const now = started ? nextSource.match(new RegExp(`^\\s*%%workflow\\s+${started}\\s+entity:\\s*(\\w+)\\s+kind:\\s*saga\\b(.*)$`, "m")) : undefined;
+    if (started && !/\bstatus:|\boperation:\s*CREATE\b/.test(now?.[2] ?? ""))
+      return;
+    const entity = column ? about : now?.[1] ?? "";
+    return cleared().find((issue) => issue.code === "EML247" && Boolean(started) && issue.message.includes(`"${started}"`) || issue.code === "EML246" && issue.message.startsWith(`"${entity}" keeps`))?.code;
+  };
   const repairs = ({ fact, now }) => {
     const { facts, fixes } = auto();
     const fixed = facts.get(fact.id);
@@ -7439,6 +7572,9 @@ function baseFaults(baseSource, nextSource, tools) {
       const own = fixes.filter((fix) => fix.changes.some((change) => change.before?.trim() === text));
       return [...new Set((own.length > 0 ? own : fixes).map((fix) => fix.code))].sort();
     }
+    const flow = flowGiven(fact);
+    if (flow)
+      return [flow];
     const names = (issue) => Boolean(fact.subject?.includes(".")) && issue.message.includes(`"${fact.subject}"`);
     const codes = cleared().filter((issue) => {
       if (now) {
@@ -9223,8 +9359,8 @@ var appwithai_language_default = {
         form: "%%entity <Name> <key>: <value>",
         status: "compiled",
         consumedBy: [
-          "packages/generator/src/parsers/mermaid.parser.ts (help:/description:, icon:, identifier:, parent:, label: and mobile: are compiled; prefix:, softDelete: and audited: are validated only)",
-          "language/checker.ts (EML160, EML161, EML162, EML163-EML165 for identifier:, and EML166-EML167 for mobile:)"
+          "packages/generator/src/parsers/mermaid.parser.ts (help:/description:, icon:, identifier:, parent:, label: and mobile: are compiled; stateless:, prefix:, softDelete: and audited: are validated only)",
+          "language/checker.ts (EML160, EML161, EML162, EML163-EML165 for identifier:, EML166-EML167 for mobile:, and EML246 for stateless:)"
         ],
         purpose: "Attach entity-level metadata not expressible in the ERD block: the sentence that explains the entity to whoever opens its screen, the icon that represents it, the columns its records are called by (identifier: - its display value, compiled to sys_column.is_identifier; see applicationDictionary.displayValue), the parent it is a line item of, whether the phone app shows its records (mobile: - compiled to sys_window.is_mobile, off unless it says true), plus table prefix (bus/sys), soft delete, label, audited.",
         examples: [
@@ -9232,6 +9368,7 @@ var appwithai_language_default = {
           "%%entity Patient icon: stethoscope",
           "%%entity InventoryTransaction identifier: sample_id, performed_by",
           "%%entity Patient mobile: true",
+          "%%entity StageHistory stateless: a log row, written once",
           "%%entity Order audited: true",
           "%%entity ICU_ADMISSION label: ICU admission",
           "%%entity Account prefix: bus",
@@ -9386,9 +9523,17 @@ var appwithai_language_default = {
         keyword: "%%guard",
         form: "%%guard <field> <operator> <jsonValue>",
         status: "compiled",
-        consumedBy: ["packages/web/src/lib/automation/model.ts"],
-        purpose: `Automation condition — a check that must pass for an automation's steps to run (SHIPPED, parsed by automation/model.ts, and the form all stored automations use). This keyword once also meant an RBAC role restriction; that sense is now %%rbac. A reader encountering the old RBAC shape here skips it rather than reading it as a condition on a field called "role:admin".`,
-        examples: ['%%guard status eq "open"', "%%guard order.total gt 1000"]
+        consumedBy: [
+          "packages/web/src/lib/automation/model.ts",
+          "packages/generator/src/workflows/steps.ts (in a kind: saga workflow)",
+          "language/checker.ts (EML249)"
+        ],
+        purpose: `A condition on whether an automation, or a kind: saga workflow, runs at all: every guard must hold (parsed by automation/model.ts, the form all stored automations use, and by workflows/steps.ts for a saga, where the field is a column of the workflow's own entity and the operators are eq, neq, gt, gte, lt, lte, contains, startsWith, isEmpty and isNotEmpty). In a saga bound to a state it says which of the records entering that state need the work; a Decision step does not, because the steps after it still run. This keyword once also meant an RBAC role restriction; that sense is now %%rbac. A reader encountering the old RBAC shape here skips it rather than reading it as a condition on a field called "role:admin".`,
+        examples: [
+          '%%guard status eq "open"',
+          "%%guard order.total gt 1000",
+          "%%guard discount_percent gt 15"
+        ]
       },
       {
         keyword: "%%loop",
@@ -9863,9 +10008,10 @@ var appwithai_language_default = {
       EML240: "error - a %%workflow line that does not parse.",
       EML241: "error - a workflow kind other than hook, state or saga.",
       EML242: "warning - %%workflow on an entity the model does not declare.",
-      EML246: "info - an entity with a status, state or stage column and no kind: state workflow. Every state flow is defined: draw it from how the record really moves. Must be answered.",
-      EML247: "info - a saga, or a hook workflow with afterUpdate, on an entity that has a state flow, naming none of its states. Bind it with status: <state>; the first state's work runs on operation: CREATE. Workflows a %%trigger starts are not reported. Must be answered.",
+      EML246: "warning - an entity with a status, state or stage column and no kind: state workflow. Every state flow is defined: draw it from how the record really moves, or, for a column that only records something, say so with %%entity <E> stateless: <why>. Also stateless: on an entity with no such column, or with a flow.",
+      EML247: "warning - a saga, or a hook workflow with afterUpdate, on an entity that has a state flow, naming none of its states. Bind it with status: <state>; the first state's work runs on operation: CREATE. Not reported: a workflow a %%trigger or a create-only rule starts, one that runs on CREATE or DELETE, and an afterUpdate hook scoped to another column.",
       EML248: "error - status: on a workflow whose entity has no state flow and no status, state or stage column. The workflow is attached to the entity directly. Auto-fixable: status: is removed.",
+      EML249: "error - a %%guard in a kind: saga workflow that cannot be read: a column the entity does not declare, an unknown operator, or a value that is not JSON.",
       EML250: "error - a %%rule line that does not parse.",
       EML251: "warning - %%rule on an entity the model does not declare.",
       EML252: "error - a rule event that is not a hook type.",

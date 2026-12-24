@@ -245,7 +245,6 @@
     C --&gt; Z([End: Discount Decided])
     K --&gt; Z
 
-    <span class="c-dir">%%action</span> escalateDiscount trigger-workflow when: discount_percent &gt; 15 workflow: QuoteApprovalEscalation message: Discount above rep authority — holding the quote for approval
     <span class="c-dir">%%action</span> refuseDiscount validation-error when: discount_percent &gt; 40 message: Discounts above 40 percent cannot be approved by anyone — reprice the quote</code></pre>
 </div>
 
@@ -259,7 +258,9 @@
 <div class="note tip">
   <div class="note-title">This is the seam between the two halves of the model</div>
   <p>
-    <code>trigger-workflow</code> is how chapter 02 reaches chapter 03. The rule owns the
+    <code>trigger-workflow</code> is how chapter 02 reaches chapter 03, for a new record or one with no
+    states. Work that belongs to a state is started by the state itself (chapter 03), and
+    <code>%%guard</code> says which records need it. The rule owns the
     <em>condition</em>; the workflow owns the <em>steps</em>. Keeping them apart is what lets you change
     "when do we escalate?" without touching "what does escalating do?".
   </p>
@@ -272,10 +273,10 @@
   <tbody>
     <tr><td><code>leadScoring</code></td><td>Lead · beforeCreate</td><td>Score from firmographics and source; grade hot / warm / cold.</td></tr>
     <tr><td><code>leadRouting</code></td><td>Lead · afterCreate</td><td>Which desk picks it up. Partner leads go back to the partner desk whatever their size.</td></tr>
-    <tr><td><code>leadQualification</code></td><td>Lead · beforeUpdate</td><td>Whether a lead may convert. Emits <code>trigger-workflow</code> → LeadConversion.</td></tr>
+    <tr><td><code>leadQualification</code></td><td>Lead · beforeUpdate</td><td>Whether a lead may convert. LeadConversion itself starts when the lead becomes qualified.</td></tr>
     <tr><td><code>opportunityForecast</code></td><td>Opportunity · beforeUpdate</td><td>Probability and forecast category, derived from stage rather than typed in.</td></tr>
     <tr><td><code>opportunityCloseGate</code></td><td>Opportunity · beforeUpdate</td><td>What a deal must have before anyone may call it won.</td></tr>
-    <tr><td><code>quoteDiscountApproval</code></td><td>Quote · beforeUpdate</td><td>Discount authority bands; escalates or refuses.</td></tr>
+    <tr><td><code>quoteDiscountApproval</code></td><td>Quote · beforeUpdate</td><td>Discount authority bands; refuses above 40 percent. Above 15, submitting the quote raises an approval task.</td></tr>
     <tr><td><code>caseTriage</code></td><td>SupportCase · beforeCreate</td><td>Priority from account tier and case type. Escalates a critical case.</td></tr>
     <tr><td><code>renewalRisk</code></td><td>Contract · beforeUpdate</td><td>Grades a renewal. The renewal saga evaluates this rule as a step.</td></tr>
   </tbody>

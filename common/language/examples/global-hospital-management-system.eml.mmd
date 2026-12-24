@@ -2790,7 +2790,7 @@ D --> Z
 %%action requireDose validation-error when: dose_given == null message: A given medication must record the actual dose.
 %%meta name: Admission Discharge Orchestration
 %%meta kind: workflow
-%%workflow AdmissionDischarge entity: Admission kind: saga
+%%workflow AdmissionDischarge entity: Admission kind: saga trigger: automatic operation: UPDATE status: discharged
 flowchart TD
 A([Discharge approved]) --> B[Set discharge marker]
 B --> C[Close admission]

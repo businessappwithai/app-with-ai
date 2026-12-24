@@ -820,7 +820,7 @@ of the system-edition `llmtext` documents describe it; generated suite
 
 Every record has one lifecycle, stated once in `common/language/state-field.ts` and written per table into `src/common/lifecycle.ts` (backend) and `src/lib/lifecycle.ts` (front end) by one call, `renderLifecycleModule` in `generators/tanstack-start-nestjs/lifecycle-module.ts`; the browser stack's `model.json` carries the same `lifecycleTable` and `server/lib/lifecycle.js` reads it. **A save puts a record in Draft** and runs its rules and workflows (`EntityPromotionService`): accepted, a record with a `kind: state` machine moves to the machine's first state, one with none to **Final**; refused, it goes to **Error** with the reason and stays editable — saving it again runs the pipeline again. A save part-way along a flow is one transaction with its update workflows (422 `WORKFLOW_FAILED` on a failure). Every end state (`x --> [*]`) is **Final and locked** (409 `RECORD_FINAL` on an edit or delete); **a record with no flow is never locked** — each save runs Draft → Final again. `doc_status` holds the phase (`draft`/`active`/`final`/`error`) on every table; the lifecycle column is the state field (`status`, else `state`, else `stage`), or `doc_status` with no machine.
 
-**A record moves only by its action buttons.** `GET /bus/:e/:id/actions` lists the moves the caller may press from where the record is; `POST /bus/:e/:id/transition` (`{event}` or `{to}`, `If-Match` required — 428 without) is `TransitionService.move`: row lock and version, a drawn edge (409 `INVALID_TRANSITION`), the caller's grant (403 `TRANSITION_FORBIDDEN`), refusing rules on the record as the move leaves it (422), the state written and `<state>_at` stamped, the update workflows and those bound to `TRANSITION:<event>` / `ENTER:<state>` run, then the trigger rules again (a rule keyed on `stage == "closed_won"` starts its process here), every press logged in `sys_record_transitions`. A form still never writes the state field (403 `STATE_FIELD_SYSTEM_MANAGED`); a saga's `UpdateEntity` of it moves only rows in a state with a drawn edge to the new one. `?awaiting=me` lists the records waiting for the caller.
+**A record moves only by its action buttons.** `GET /bus/:e/:id/actions` lists the moves the caller may press from where the record is; `POST /bus/:e/:id/transition` (`{event}` or `{to}`, `If-Match` required — 428 without) is `TransitionService.move`: row lock and version, a drawn edge (409 `INVALID_TRANSITION`), the caller's grant (403 `TRANSITION_FORBIDDEN`), refusing rules on the record as the move leaves it (422), the state written and `<state>_at` stamped, the update workflows and those bound to `TRANSITION:<event>` / `ENTER:<state>` run, then the trigger rules again (a rule keyed on `stage == "closed_won"` would start its process here), every press logged in `sys_record_transitions`. A form still never writes the state field (403 `STATE_FIELD_SYSTEM_MANAGED`); a saga's `UpdateEntity` of it moves only rows in a state with a drawn edge to the new one. `?awaiting=me` lists the records waiting for the caller.
 
 **Who may press is `%%rbac`.** `%%rbac role:<roles> on <Entity>.<event>` (also `from->to`, and `reopen`) compiles to `kind: move`/`reopen` rows of **`sys_access_grant`**, the one grant table — `sys_operation_access` and `sys_transition_access` are read-only views over it (migration `022_record_lifecycle`). A move a grant names is those roles' (a role given a move need not be allowed to edit the record); one no grant names needs update permission; Reopen with no grant is the administrator's. A user's access is the **union** of their roles' grants, read in **one query** through the view `sys_user_capability` and cached per user by `CapabilityService` (`modules/auth/capability.service.ts.hbs`), dropped on `pg_notify('access_changed')`. Every cache's expiry is `CACHE_TTL_<NAME>_MS` in `.env` (`common/ttl-cache.ts`, default 6000, `0` turns it off). The checker: `EML509` (`final`/`error` as a state), `EML511` (info — moves no line names), `EML512` (auto-fixed — a rule and saga pair that only moves a record its buttons move, retired; `common/language/move-facts.ts`).
 
@@ -832,9 +832,18 @@ Mandatory in `llms.txt` (M16; `eml-syntax.txt` §5.2.1; the state walk of `worki
 An entity with a `status`, `state` or `stage` has a `kind: state` machine (`EML246`), and a workflow on an entity
 with a machine names one of its states (`EML247`); only an entity with no flow has workflows attached to it
 directly, and those never carry `status:` (`EML248`, auto-fixed). The first state's work runs on `operation: CREATE`.
-`EML246` and `EML247` are **notes that must be answered**, not warnings: a published model is valid without them, and
-drawing a flow or rebinding a workflow changes the application it generates. The report's closing words single them
-out (`STATE_FLOWS` in `checker.entry.ts`). Held by `eml/__tests__/workflow-status.test.ts` and `test:llmtext`.
+Both are **warnings**, so no model is delivered with one, and every published model has none. The report's closing words
+single them out (`STATE_FLOWS` in `checker.entry.ts`). Held by `eml/__tests__/workflow-status.test.ts` and `test:llmtext`.
+
+- **`%%entity <E> stateless: <why>`** says a `status`/`state`/`stage` column only records something (a history row's stage).
+- **`%%guard <column> <op> <json>` in a saga** decides whether it runs at all; every guard must hold (`EML249` when one cannot
+  be read). A `Decision` step never stops the steps after it. Compiled onto the start event by `workflows/steps.ts`, read by
+  `guardsHold` (NestJS) and `guardHolds` (`lib/sagas.js`).
+- **`kind: hook status: <state>`** runs its `before…`/`afterUpdate` handlers on the move, on both stacks; one with no
+  `status:` runs on a form save only. One handler may be bound to several states.
+- **A workflow that moves another record** starts the workflows bound to the state it arrives in (`followStateWrites`).
+- **`EML704`, not a loss:** `flowGiven` in `preservation.ts` reads the `%%action`, trigger and form place a flow or a binding
+  replaces as the repair of `EML246`/`EML247`. Anything else that goes missing is still `EML701`.
 
 ### A workflow is started by a hook and a status
 
@@ -1558,9 +1567,9 @@ move-fact column, so the first edit fired several moves at once and `closed_lost
 (`seed-move-facts.test.ts`). Running it also showed the CRM model's `ClosedWonHandoff`,
 declared `trigger: automatic operation: UPDATE` with no guard, drafting a contract and an
 onboarding kickoff on every update of every opportunity. A `%%guard stage eq "closed_won"` would
-not have fixed it — every later edit of a won deal still matches. It is `trigger: rule` now,
-started by `opportunityHandoff` on `stage == "closed_won"`, which matches when the Close won
-button is pressed and never again: a won deal is Final and locked, so no later edit reaches it.
+not have fixed it — every later edit of a won deal still matches. It is bound to the state now
+(`status: closed_won`), so it runs once, when the Closed won button is pressed: a won deal is Final
+and locked, so no later edit reaches it.
 
 ### The rule and workflow editors are one package, vendored into generated apps
 

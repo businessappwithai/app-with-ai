@@ -138,11 +138,19 @@ LastState  --> [*]
   the machine draws (`EML508`). A rule and saga pair that only moves a record its
   buttons move is retired (`EML512`, auto-fixed).
 - **Every state flow is defined.** An entity with a `status`, `state` or `stage` column
-  and no `kind: state` workflow is `EML246`, a note that must be answered.
+  and no `kind: state` workflow is `EML246`, a warning. A column of that name that only records
+  something (a history row, a mark typed once) is declared so, with the reason:
+  `%%entity StageHistory stateless: a log row, written once`.
 - **Every workflow on an entity with a flow names a state** (`status: <state>`; the first
-  state's work runs on `operation: CREATE`), else `EML247`, a note that must be answered. An
+  state's work runs on `operation: CREATE`, or on a create rule), else `EML247`, a warning. An
   entity with no flow has its workflows attached directly, with no `status:` (`EML248`,
   auto-fixed).
+- **Only some records entering a state**: `%%guard <column> <operator> <jsonValue>` lines in the
+  saga's section, all of which must hold (`EML249` when one cannot be read). A `Decision` step
+  works out values and never stops the steps after it.
+- **A hook on a move**: `%%workflow <Name> entity: <E> kind: hook status: <state>` with its
+  `%%hook afterUpdate <handler> on <E>` runs when a button moves a record there. Without
+  `status:` the hook runs on a form save only.
 - **Each move is a role's**: `%%rbac role:<roles> on <Entity>.<event>` (or
   `from->to`, or `reopen`). A move no line names is open to whoever may update
   the record (`EML511`, an info); Reopen no line names is the administrator's.

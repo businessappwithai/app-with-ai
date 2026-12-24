@@ -387,7 +387,7 @@ mechanical faults the checker catches by reading, which a human eye slides past:
 | Every `kind: saga` marked `trigger: rule` is named by some `%%action` | `EML286` |
 | A `%%jdm-graph` cell that checks its column (`status == null`) is written bare, never wrapped in quotes | `EML288` |
 | A `status:` on a hook or saga workflow names a state the entity's machine draws, is started by an update, and has an arrow leading into it | `EML243` `EML244` `EML245` |
-| Every entity with a status has its state flow drawn; every workflow on such an entity names a state; a workflow on an entity with no flow names none | `EML246` `EML247` `EML248` |
+| Every entity with a status has its state flow drawn; every workflow on such an entity names a state; a workflow on an entity with no flow names none | `EML246` `EML247` `EML248` `EML249` |
 | Every `%%rule` is bound with `on <Entity> event: <hookType>` | `EML506` |
 | Every Update or Delete step on another entity says which row — `targetSource` or `targetField` | `EML265` |
 
@@ -539,8 +539,9 @@ in the report itself, under the line it names.
 | `EML233` | error | a `%%trigger` handler that is not an identifier |
 | `EML240` | error | a `%%workflow` line that does not parse |
 | `EML241` | error | a workflow kind other than hook, state or saga |
-| `EML246` | info | an entity with a `status`, `state` or `stage` column and no state flow (§5.2.1) — must be answered |
-| `EML247` | info | a workflow on an entity with a state flow that names none of its states (§5.2.1) — must be answered |
+| `EML246` | warning | an entity with a `status`, `state` or `stage` column and no state flow (§5.2.1), or `stateless:` on an entity with no such column or with a flow |
+| `EML247` | warning | a workflow on an entity with a state flow that names none of its states (§5.2.1) |
+| `EML249` | error | a `%%guard` in a saga that cannot be read: an unknown column or operator, or a value that is not JSON |
 | `EML250` | error | a `%%rule` line that does not parse |
 | `EML252` | error | a rule event that is not a hook type |
 | `EML260` | error | a `%%step` line that does not parse |

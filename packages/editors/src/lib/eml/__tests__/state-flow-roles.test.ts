@@ -50,7 +50,7 @@ describe("a status flow saved from the editor keeps who may press each move", ()
   const sections = stateSections(CRM);
 
   it("finds the CRM's flows, with their move lines", () => {
-    expect(sections.length).toBe(5);
+    expect(sections.length).toBe(9);
     expect(sections.flatMap((section) => rbacLines(section.body)).length).toBeGreaterThan(10);
   });
 
@@ -65,7 +65,10 @@ describe("a status flow saved from the editor keeps who may press each move", ()
         [...lines]
           .map((line) => {
             const [, roles = "", target = ""] = /^%%rbac (\S+) on (\S+)$/.exec(line) ?? [];
-            const names = roles.split("|").map((role) => role.replace(/^role:/, "")).sort();
+            const names = roles
+              .split("|")
+              .map((role) => role.replace(/^role:/, ""))
+              .sort();
             return `${target} ${names.join("|")}`;
           })
           .sort();
@@ -77,7 +80,12 @@ describe("a status flow saved from the editor keeps who may press each move", ()
 
   it("writes a role given to a move in the editor", () => {
     const flow = parseStateFlow(
-      ["stateDiagram-v2", "    [*] --> open", "    open --> done : finish", "    done --> [*]"].join("\n")
+      [
+        "stateDiagram-v2",
+        "    [*] --> open",
+        "    open --> done : finish",
+        "    done --> [*]",
+      ].join("\n")
     );
     flow.transitions[0]!.roles = ["manager", " clerk", ""];
     flow.reopenRoles = ["manager"];

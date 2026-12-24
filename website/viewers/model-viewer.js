@@ -638,11 +638,7 @@ export class ModelViewer {
         "awv-detail-note",
         saga.trigger === "rule"
           ? "Runs when a business rule emits trigger-workflow " + saga.name + "."
-          : "Runs automatically on every " +
-              saga.operation.toLowerCase() +
-              " of " +
-              saga.entity +
-              "."
+          : "Runs on " + saga.entity + ", " + saga.starts + "."
       )
     );
     host.append(header);

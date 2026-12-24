@@ -26,9 +26,11 @@ Opened in the **Contact** window, on the **Contact** tab.
 - **Do Not Call**, Yes / No, required — Set when they have asked not to be telephoned. Respect it the same way.
 
 ### Ownership — Whether the contact is current, who looks after them, and where they first came from.
-- **Status**, Choice, required, one of Active, Inactive, Bounced, Do not contact — Whether this is a live contact, or someone who has moved on.
 - **Owner**, Lookup, required, points at User — The user who looks after this person.
 - **Lead Source**, Choice, one of Web, Inbound call, Referral, Event, Partner, Outbound, Advertisement — Where this person first came from.
+
+### Other — Fields the model did not place in a section.
+- **Status**, Choice, required, one of Active, Inactive, Bounced, Do not contact — Whether this is a live contact, or someone who has moved on.
 
 ## Related records
 - Belongs to one Account.
@@ -37,6 +39,20 @@ Opened in the **Contact** window, on the **Contact** tab.
 - Has many Campaign Member records.
 - Has many Activity records.
 - Belongs to one User.
+
+## How to move a Contact on: its buttons
+A Contact starts at Active and is final at Inactive or Do not contact. Open the record and press one of its buttons; you see the ones you may press.
+
+- **Inactive** (mark left): moves it from Active to Inactive. Pressed by Account Executive, Marketing Manager, Sales Manager, Sales Ops, Sales Rep, Support Agent, Support Manager.
+- **Bounced** (mark bounced): moves it from Active to Bounced. Pressed by Account Executive, Marketing Manager, Sales Manager, Sales Ops, Sales Rep, Support Agent, Support Manager.
+- **Active** (correct email): moves it from Bounced to Active. Pressed by Account Executive, Marketing Manager, Sales Manager, Sales Ops, Sales Rep, Support Agent, Support Manager.
+- **Inactive** (mark left): moves it from Bounced to Inactive. Pressed by Account Executive, Marketing Manager, Sales Manager, Sales Ops, Sales Rep, Support Agent, Support Manager.
+- **Do not contact** (opt out): moves it from Active to Do not contact. Pressed by Account Executive, Marketing Manager, Sales Manager, Sales Ops, Sales Rep, Support Agent, Support Manager.
+- **Do not contact** (opt out): moves it from Bounced to Do not contact. Pressed by Account Executive, Marketing Manager, Sales Manager, Sales Ops, Sales Rep, Support Agent, Support Manager.
+- **Active** (reactivate): moves it from Inactive to Active. Pressed by Account Executive, Marketing Manager, Sales Manager, Sales Ops, Sales Rep, Support Agent, Support Manager.
+- **Active** (opt in again): moves it from Do not contact to Active. Pressed by Account Executive, Marketing Manager, Sales Manager, Sales Ops, Sales Rep, Support Agent, Support Manager.
+- **Draft** (reopen): moves it from Inactive to Draft. Pressed by the administrator.
+- **Draft** (reopen): moves it from Do not contact to Draft. Pressed by the administrator.
 
 ## Who may read it
 Account Executive, Marketing Manager, Sales Manager, Sales Ops, Sales Rep, Support Agent, Support Manager, and the Administrator. Other people do not see it at all.
@@ -55,4 +71,4 @@ On the reporting platform. Ask for one by its name.
 - Report: Contacts: the most common department
 - Report: How complete contacts are
 - Report: Activities per contact
-- …and 20 more; search by name.
+- …and 22 more; search by name.

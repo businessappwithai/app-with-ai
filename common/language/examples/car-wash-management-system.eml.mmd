@@ -912,7 +912,7 @@ Customer ||--o{ CustomerFeedback : "submits"
 %%field Membership.next_billing_date help: Next planned charge date; empty after non-renewing cancellation.
 %%field Membership.auto_renew help: Whether billing should continue into the next period.
 %%section entity: Membership; name: Subscription; help: Who and which vehicle receive benefits under which plan.; rows: membership_number,membership_plan_id | customer_id,vehicle_id
-%%section entity: Membership; name: Standing; help: The period, renewal choice, and entitlement state used at redemption.; rows: started_on,current_period_start | current_period_end,next_billing_date | auto_renew,status
+%%section entity: Membership; name: Standing; help: The period, renewal choice, and entitlement state used at redemption.; rows: started_on, current_period_start | current_period_end, next_billing_date | auto_renew
 %%entity Promotion help: A time-bounded discount or bundle rule authorized for point of sale and booking. It records eligibility and caps so discounts can be audited.
 %%entity Promotion icon: Tags
 %%field Promotion.site_id help: Location restriction; empty means the offer may apply across the organization.
@@ -928,7 +928,7 @@ Customer ||--o{ CustomerFeedback : "submits"
 %%field Promotion.status help: Operational availability of the campaign.
 %%field Promotion.status enum: PromotionStatus
 %%section entity: Promotion; name: Offer; help: What staff and customers identify and how the benefit is calculated.; rows: code,name | site_id,promotion_type | value,minimum_spend | maximum_discount
-%%section entity: Promotion; name: Campaign window; help: When the offer is usable and whether management has paused it.; rows: starts_on,ends_on | status
+%%section entity: Promotion; name: Campaign window; help: When the offer is usable and whether management has paused it.; rows: starts_on, ends_on
 %%entity Booking help: A request to reserve site capacity for one vehicle and service. Its lifecycle records confirmation, arrival, fulfillment, cancellation, and no-show outcomes.
 %%entity Booking icon: CalendarClock
 %%field Booking.site_id help: Location expected to deliver the appointment.
@@ -957,7 +957,7 @@ Customer ||--o{ CustomerFeedback : "submits"
 %%field QueueTicket.arrived_at help: Time the vehicle joined the queue.
 %%field QueueTicket.priority help: Relative dispatch priority; normal is zero and overrides require a reason.
 %%field QueueTicket.estimated_wait_minutes help: Latest quoted wait used for customer expectation and accuracy analysis.
-%%section entity: QueueTicket; name: Arrival; help: The waiting vehicle, requested work, and sequence information dispatch uses.; rows: ticket_number,site_id | customer_id,vehicle_id | service_id,arrived_at | priority,estimated_wait_minutes | status
+%%section entity: QueueTicket; name: Arrival; help: The waiting vehicle, requested work, and sequence information dispatch uses.; rows: ticket_number, site_id | customer_id, vehicle_id | service_id, arrived_at | priority, estimated_wait_minutes
 %%entity WorkOrder help: The operational record that turns a booking, queue arrival, or counter sale into assigned wash work, condition evidence, consumption, quality review, and completion.
 %%entity WorkOrder icon: ClipboardCheck
 %%field WorkOrder.site_id help: Location delivering and financially owning the work.
@@ -1023,7 +1023,7 @@ Customer ||--o{ CustomerFeedback : "submits"
 %%field Payment.amount help: Positive captured amount or negative refund amount in organization currency.
 %%field Payment.processed_at help: Time used for daily settlement and gateway matching.
 %%field Payment.failure_reason help: Processor or operational explanation when the transaction fails or is voided.
-%%section entity: Payment; name: Transaction; help: What was paid, by which channel, and who processed it.; rows: payment_reference,work_order_id | cash_shift_id,employee_id | method,amount | processed_at,status
+%%section entity: Payment; name: Transaction; help: What was paid, by which channel, and who processed it.; rows: payment_reference, work_order_id | cash_shift_id, employee_id | method, amount | processed_at
 %%section entity: Payment; name: Exception; help: Reason finance and service staff need when settlement did not complete normally.; rows: failure_reason; collapsed: true
 %%entity CashShift help: A cashier accountability session from opening float through counted close and variance review. It separates drawer responsibility between employees and operating periods.
 %%entity CashShift icon: Banknote
@@ -1040,7 +1040,7 @@ Customer ||--o{ CustomerFeedback : "submits"
 %%field CashShift.variance help: Counted less expected cash, investigated when outside policy.
 %%field CashShift.variance_reason help: Manager explanation and disposition for a material difference.
 %%section entity: CashShift; name: Custody; help: Where and by whom the drawer is controlled.; rows: site_id,employee_id | opened_at,closed_at
-%%section entity: CashShift; name: Reconciliation; help: Float, expected balance, physical count, and any unexplained difference.; rows: opening_float,expected_cash | counted_cash,variance | variance_reason,status
+%%section entity: CashShift; name: Reconciliation; help: Float, expected balance, physical count, and any unexplained difference.; rows: opening_float, expected_cash | counted_cash, variance | variance_reason
 %%entity InventoryItem help: A chemical, consumable, spare part, retail product, or protective item purchased and tracked by the business.
 %%entity InventoryItem icon: FlaskConical
 %%field InventoryItem.sku help: Stable stock code used on receipts, counts, and supplier documents.
@@ -1127,7 +1127,7 @@ Customer ||--o{ CustomerFeedback : "submits"
 %%field Equipment.warranty_until help: Last date supplier warranty may cover qualifying repairs.
 %%field Equipment.service_interval_days help: Calendar interval used to identify preventive maintenance due dates.
 %%field Equipment.next_service_date help: Planned next preventive service date.
-%%section entity: Equipment; name: Asset identity; help: Where the equipment is, how staff identify it, and whether it may operate.; rows: asset_number,name | site_id,equipment_type | commissioned_on,warranty_until | status
+%%section entity: Equipment; name: Asset identity; help: Where the equipment is, how staff identify it, and whether it may operate.; rows: asset_number, name | site_id, equipment_type | commissioned_on, warranty_until
 %%section entity: Equipment; name: Maintenance policy; help: Calendar interval and next planned service used to protect uptime.; rows: service_interval_days,next_service_date
 %%entity EquipmentMaintenance help: A preventive, corrective, inspection, or calibration job for one asset, including assignment, downtime, cost, and completion evidence.
 %%entity EquipmentMaintenance icon: CalendarCog
@@ -1168,7 +1168,7 @@ Customer ||--o{ CustomerFeedback : "submits"
 %%field Incident.corrective_action help: Action that prevents recurrence and identifies evidence of completion.
 %%field Incident.resolved_at help: Time required corrective action and review were completed.
 %%section entity: Incident; name: Event; help: Where, when, what, and who first recorded the incident.; rows: incident_number,site_id | work_order_id,equipment_id | employee_id,occurred_at | incident_type,severity | description
-%%section entity: Incident; name: Response and learning; help: Containment, verified cause, corrective action, and resolution evidence.; rows: immediate_action | root_cause | corrective_action | resolved_at,status
+%%section entity: Incident; name: Response and learning; help: Containment, verified cause, corrective action, and resolution evidence.; rows: immediate_action | root_cause | corrective_action | resolved_at
 %%entity UtilityReading help: A period meter reading for water, reclaimed water, electricity, or gas. It supports consumption, cost, leakage, sustainability, and compliance analysis.
 %%entity UtilityReading icon: Gauge
 %%entity UtilityReading identifier: site_id, employee_id
@@ -1208,7 +1208,7 @@ Customer ||--o{ CustomerFeedback : "submits"
 %%field StockAlert.message help: Clear explanation of the condition and expected next action.
 %%field StockAlert.resolved_at help: Time staff confirmed the underlying condition was corrected.
 %%section entity: StockAlert; name: Alert; help: Which stock position needs action and what the receiver should do.; rows: inventory_stock_id,alert_type | message
-%%section entity: StockAlert; name: Resolution; help: Evidence that the warning was handled rather than merely seen.; rows: resolved_at,status
+%%section entity: StockAlert; name: Resolution; help: Evidence that the warning was handled rather than merely seen.; rows: resolved_at
 %%entity ConditionEvidence help: A timestamped media record of vehicle condition linked to a particular wash; use this when resolving customer damage complaints, not as a general photo library.
 %%entity ConditionEvidence icon: Camera
 %%entity ConditionEvidence parent: WorkOrder
@@ -2047,3 +2047,198 @@ voided --> draft : reopen
 %%dashboard cashier-recurring-payment-exceptions title: Subscription Payment Exceptions - cashier role: cashier reports: payment-attempt-outcomes, payment-attempt-value, membership-renewal-results, membership-retry-load help: The cashier identifies retryable failures without double-charging the member.
 %%dashboard technician-daily-safety-check title: Technical Safety Check - technician role: technician reports: checklist-outcomes, checklist-kinds, failed-checklists-by-site, checklist-unsafe-stop help: The technician finds equipment and safety concerns needing a shutdown or repair.
 %%dashboard technician-vehicle-evidence-review title: Vehicle Condition Evidence - technician role: technician reports: condition-images-by-phase, condition-images-by-employee, evidence-holds-pending, customer-feedback-by-channel help: The technician reviews pre-service condition evidence and customer concerns before releasing a vehicle.
+
+%% ---- State flows -----------------------------------------------------------
+%% How each of these records really moves, and what is done in each state. A
+%% record moves only by its buttons; the lines under a flow say who may press them.
+
+%%meta name: Membership Lifecycle
+%%meta kind: workflow
+%%workflow MembershipLifecycle entity: Membership kind: state
+stateDiagram-v2
+    %% active: washes are covered and the plan is billed.
+    %% paused: no washes and no billing until it resumes.
+    %% past_due: a payment failed and is being chased.
+    %% cancelled: ended by the customer or the site.
+    %% expired: ran out without renewal.
+    [*] --> active
+    active    --> paused    : pause
+    paused    --> active    : resume
+    active    --> past_due  : mark_past_due
+    past_due  --> active    : payment_received
+    active    --> cancelled : cancel
+    paused    --> cancelled : cancel
+    past_due  --> cancelled : cancel
+    active    --> expired   : expire
+    past_due  --> expired   : expire
+    cancelled --> [*]
+    expired --> [*]
+
+    %%rbac role:manager|site_operator on Membership.pause
+    %%rbac role:manager|site_operator on Membership.resume
+    %%rbac role:manager|site_operator on Membership.mark_past_due
+    %%rbac role:manager|site_operator on Membership.payment_received
+    %%rbac role:manager|site_operator on Membership.cancel
+    %%rbac role:manager|site_operator on Membership.expire
+
+%%meta name: Promotion Lifecycle
+%%meta kind: workflow
+%%workflow PromotionLifecycle entity: Promotion kind: state
+stateDiagram-v2
+    %% planned: terms and dates are checked.
+    %% active: applied at the till and at booking.
+    %% paused: held back while a problem is looked at.
+    %% expired: no longer applied, kept for audit.
+    [*] --> planned
+    planned --> active  : launch
+    active  --> paused  : pause
+    paused  --> active  : resume
+    active  --> expired : end
+    paused  --> expired : end
+    planned --> expired : withdraw
+    expired --> [*]
+
+    %%rbac role:manager|site_operator on Promotion.launch
+    %%rbac role:manager|site_operator on Promotion.pause
+    %%rbac role:manager|site_operator on Promotion.resume
+    %%rbac role:manager|site_operator on Promotion.end
+    %%rbac role:manager|site_operator on Promotion.withdraw
+
+%%meta name: Queue Ticket Lifecycle
+%%meta kind: workflow
+%%workflow QueueTicketLifecycle entity: QueueTicket kind: state
+stateDiagram-v2
+    %% waiting: in line for a bay.
+    %% called: the customer is asked to drive up.
+    %% in_service: the vehicle is being washed.
+    %% completed: washed and gone.
+    %% left: gave up waiting.
+    [*] --> waiting
+    waiting    --> called     : call
+    called     --> in_service : start_service
+    called     --> waiting    : return_to_queue
+    waiting    --> left       : leave
+    called     --> left       : leave
+    in_service --> completed  : complete
+    completed --> [*]
+    left --> [*]
+
+    %%rbac role:manager|site_operator on QueueTicket.call
+    %%rbac role:manager|site_operator on QueueTicket.start_service
+    %%rbac role:manager|site_operator on QueueTicket.return_to_queue
+    %%rbac role:manager|site_operator on QueueTicket.leave
+    %%rbac role:manager|site_operator on QueueTicket.complete
+
+%%meta name: Payment Lifecycle
+%%meta kind: workflow
+%%workflow PaymentLifecycle entity: Payment kind: state
+stateDiagram-v2
+    %% pending: waiting for the terminal's answer.
+    %% captured: the money is taken.
+    %% partially_refunded: some of it has gone back.
+    %% refunded: all of it has gone back.
+    %% failed: declined; the reason is recorded.
+    %% voided: cancelled before it settled.
+    [*] --> pending
+    pending            --> captured           : capture
+    pending            --> failed             : decline
+    pending            --> voided             : void
+    captured           --> voided             : void
+    captured           --> partially_refunded : refund_part
+    captured           --> refunded           : refund
+    partially_refunded --> refunded           : refund_rest
+    failed --> [*]
+    voided --> [*]
+    refunded --> [*]
+
+    %%rbac role:manager|site_operator on Payment.capture
+    %%rbac role:manager|site_operator on Payment.decline
+    %%rbac role:manager|site_operator on Payment.void
+    %%rbac role:manager|site_operator on Payment.refund_part
+    %%rbac role:manager|site_operator on Payment.refund
+    %%rbac role:manager|site_operator on Payment.refund_rest
+
+%%meta name: Cash Shift Lifecycle
+%%meta kind: workflow
+%%workflow CashShiftLifecycle entity: CashShift kind: state
+stateDiagram-v2
+    %% open: the drawer is in use.
+    %% counted: the cash is counted against the expected amount.
+    %% variance_review: a difference is being explained.
+    %% closed: signed off.
+    [*] --> open
+    open            --> counted         : count
+    counted         --> closed          : close
+    counted         --> variance_review : query_variance
+    variance_review --> closed          : accept_variance
+    variance_review --> counted         : recount
+    closed --> [*]
+
+    %%rbac role:manager|site_operator on CashShift.count
+    %%rbac role:manager on CashShift.close
+    %%rbac role:manager|site_operator on CashShift.query_variance
+    %%rbac role:manager on CashShift.accept_variance
+    %%rbac role:manager|site_operator on CashShift.recount
+
+%%meta name: Equipment Lifecycle
+%%meta kind: workflow
+%%workflow EquipmentLifecycle entity: Equipment kind: state
+stateDiagram-v2
+    %% operational: in normal use.
+    %% degraded: usable with a known fault, and a repair is planned.
+    %% out_of_service: locked off until repaired.
+    %% retired: removed for good.
+    [*] --> operational
+    operational    --> degraded       : report_fault
+    degraded       --> operational    : repair
+    operational    --> out_of_service : take_out_of_service
+    degraded       --> out_of_service : take_out_of_service
+    out_of_service --> operational    : return_to_service
+    out_of_service --> retired        : retire
+    retired --> [*]
+
+    %%rbac role:manager|site_operator on Equipment.report_fault
+    %%rbac role:manager|site_operator on Equipment.repair
+    %%rbac role:manager|site_operator on Equipment.take_out_of_service
+    %%rbac role:manager|site_operator on Equipment.return_to_service
+    %%rbac role:manager on Equipment.retire
+
+%%meta name: Incident Lifecycle
+%%meta kind: workflow
+%%workflow IncidentLifecycle entity: Incident kind: state
+stateDiagram-v2
+    %% reported: what happened is written down.
+    %% investigating: the cause is being found.
+    %% action_required: a corrective action has to be done.
+    %% resolved: the action is done and checked.
+    %% closed: signed off by a manager.
+    [*] --> reported
+    reported        --> investigating   : investigate
+    investigating   --> action_required : require_action
+    investigating   --> resolved        : resolve
+    action_required --> resolved        : resolve
+    resolved        --> investigating   : look_again
+    resolved        --> closed          : close
+    closed --> [*]
+
+    %%rbac role:manager|site_operator on Incident.investigate
+    %%rbac role:manager|site_operator on Incident.require_action
+    %%rbac role:manager|site_operator on Incident.resolve
+    %%rbac role:manager|site_operator on Incident.look_again
+    %%rbac role:manager on Incident.close
+
+%%meta name: Stock Alert Lifecycle
+%%meta kind: workflow
+%%workflow StockAlertLifecycle entity: StockAlert kind: state
+stateDiagram-v2
+    %% open: stock is at or below its reorder level.
+    %% acknowledged: somebody is ordering more.
+    %% resolved: the stock is back.
+    [*] --> open
+    open         --> acknowledged : acknowledge
+    open         --> resolved     : resolve
+    acknowledged --> resolved     : resolve
+    resolved --> [*]
+
+    %%rbac role:manager|site_operator on StockAlert.acknowledge
+    %%rbac role:manager|site_operator on StockAlert.resolve

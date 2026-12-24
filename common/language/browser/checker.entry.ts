@@ -284,10 +284,10 @@ export function formatNextSteps(report: CheckReport): string {
   const flows = report.issues.filter((issue) => STATE_FLOWS.has(issue.code)).length;
   if (flows > 0) {
     steps.push(
-      `${flows} of the notes (EML246, EML247) are about state flows, and each must be answered. Every ` +
+      `${flows} of the warnings (EML246, EML247) ${flows === 1 ? "is" : "are"} about state flows. Every ` +
         `record with a status has its flow drawn, from how the business really moves it, and every workflow on ` +
         `such a record names the state it runs in. Only an entity with no flow has a workflow attached directly. ` +
-        `In a model you were given, draw what is missing and ask before moving a workflow it already has.`
+        `In a model you were given, keep each workflow's steps and change only what starts it.`
     );
   }
 
@@ -339,9 +339,8 @@ const DICTIONARY_COMPLETENESS = new Set([
 const REPORTING_COVERAGE = new Set(["EML298", "EML299"]);
 
 /**
- * A state with no flow, and a workflow on a flow that names no state (§5.2.1). Notes by severity,
- * because the application is valid without them, and mandatory to answer: the closing words name
- * them, or "notes are advisory" would be the last thing a reader is told about a rule they must keep.
+ * A state with no flow, and a workflow on a flow that names no state (§5.2.1). The closing words name
+ * them because the repair is not in the line: it takes knowing how the record really moves.
  */
 const STATE_FLOWS = new Set(["EML246", "EML247"]);
 

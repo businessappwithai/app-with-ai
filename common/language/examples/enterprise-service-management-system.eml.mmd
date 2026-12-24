@@ -53,7 +53,8 @@
 %%enum Disposition: restock, repair, refurbish, scrap, vendor_return, customer_return
 %%enum ShiftType: productive, training, meeting, leave, on_call
 %%enum ShiftStatus: proposed, published, accepted, changed, completed, cancelled
-%%enum QualityStatus: assigned, scored, disputed, calibration, final
+%% `confirmed` ends the review's flow: `final` is a word the application keeps for itself, so no state may be called that. It stays in the list for records that hold it.
+%%enum QualityStatus: assigned, scored, disputed, calibration, final, confirmed
 %%enum IntegrationType: rest, event, telephony, email, identity, data
 %%enum AuthenticationType: oauth2, mutual_tls, api_key, basic, signed_event, none
 %%enum EventStatus: pending, processing, succeeded, retrying, dead_lettered, cancelled
@@ -854,7 +855,7 @@ erDiagram
 %%field Tenant.region help: The data-residency region whose security, retention, and processing rules govern this tenant.
 %%field Tenant.status enum: TenantStatus
 %%field Tenant.status help: Whether this tenant is onboarding, active, suspended, or closed.
-%%section entity: Tenant; name: Tenant workspace; help: Complete the operational facts used to route, fulfil, govern, and report this tenant without overwriting its history.; rows: name, region | status
+%%section entity: Tenant; name: Tenant workspace; help: Complete the operational facts used to route, fulfil, govern, and report this tenant without overwriting its history.; rows: name, region
 %%entity BusinessUnit help: An operating division, brand, region, or service centre with its own queues, hours, managers, and performance targets.
 %%entity BusinessUnit icon: Network
 %%field BusinessUnit.name help: The concise business label agents use to find this record in lookups and lists.
@@ -862,7 +863,7 @@ erDiagram
 %%field BusinessUnit.timezone help: The IANA time zone used for working hours, routing, milestones, and reports.
 %%field BusinessUnit.status enum: ActiveStatus
 %%field BusinessUnit.status help: Whether this operating unit may receive and process service work.
-%%section entity: BusinessUnit; name: BusinessUnit workspace; help: Complete the operational facts used to route, fulfil, govern, and report this businessunit without overwriting its history.; rows: name, tenant_id | timezone, status
+%%section entity: BusinessUnit; name: BusinessUnit workspace; help: Complete the operational facts used to route, fulfil, govern, and report this businessunit without overwriting its history.; rows: name, tenant_id | timezone
 %%entity User help: A named employee, contractor, partner, or administrator who signs in, owns work, approves decisions, or appears in the audit trail.
 %%entity User icon: UserCog
 %%field User.name help: The concise business label agents use to find this record in lookups and lists.
@@ -873,7 +874,7 @@ erDiagram
 %%field User.user_type help: The workforce relationship that controls available permissions and licensing.
 %%field User.status enum: UserStatus
 %%field User.status help: Whether sign-in, assignment, and record actions are permitted.
-%%section entity: User; name: User workspace; help: Complete the operational facts used to route, fulfil, govern, and report this user without overwriting its history.; rows: name, email | business_unit_id, presence_status_id | user_type, status
+%%section entity: User; name: User workspace; help: Complete the operational facts used to route, fulfil, govern, and report this user without overwriting its history.; rows: name, email | business_unit_id, presence_status_id | user_type
 %%entity RoleAssignment help: A time-bounded grant connecting a user to a governed service role, optionally limited to one operating unit.
 %%entity RoleAssignment icon: BadgeCheck
 %%entity RoleAssignment identifier: user_id, business_unit_id
@@ -893,7 +894,7 @@ erDiagram
 %%field Account.tier help: The commercial service tier used for entitlement, routing, and priority decisions.
 %%field Account.status enum: AccountStatus
 %%field Account.status help: Whether service may be delivered to this customer.
-%%section entity: Account; name: Account workspace; help: Complete the operational facts used to route, fulfil, govern, and report this account without overwriting its history.; rows: name, tenant_id | account_number, tier | status
+%%section entity: Account; name: Account workspace; help: Complete the operational facts used to route, fulfil, govern, and report this account without overwriting its history.; rows: name, tenant_id | account_number, tier
 %%entity Contact help: A customer, consumer, or authorised representative who requests help and receives service communications.
 %%entity Contact icon: ContactRound
 %%field Contact.name help: The concise business label agents use to find this record in lookups and lists.
@@ -921,7 +922,7 @@ erDiagram
 %%field Product.serviceable help: When enabled, cases and work orders may diagnose and repair this product.
 %%field Product.status enum: ActiveStatus
 %%field Product.status help: Whether the item is active for new service transactions.
-%%section entity: Product; name: Product workspace; help: Complete the operational facts used to route, fulfil, govern, and report this product without overwriting its history.; rows: name, product_code | product_type, serviceable | status
+%%section entity: Product; name: Product workspace; help: Complete the operational facts used to route, fulfil, govern, and report this product without overwriting its history.; rows: name, product_code | product_type, serviceable
 %%entity Asset help: A specific product instance installed, subscribed to, or owned by a customer and tracked through its service life.
 %%entity Asset icon: Cpu
 %%field Asset.name help: The concise business label agents use to find this record in lookups and lists.
@@ -931,7 +932,7 @@ erDiagram
 %%field Asset.installation_date help: The date service responsibility began at the customer site.
 %%field Asset.status enum: AssetStatus
 %%field Asset.status help: The operational service state of the installed item.
-%%section entity: Asset; name: Asset workspace; help: Complete the operational facts used to route, fulfil, govern, and report this asset without overwriting its history.; rows: name, account_id | product_id, serial_number | installation_date, status
+%%section entity: Asset; name: Asset workspace; help: Complete the operational facts used to route, fulfil, govern, and report this asset without overwriting its history.; rows: name, account_id | product_id, serial_number | installation_date
 %%entity Warranty help: A manufacturer or seller promise defining the dates and service costs covered for one asset.
 %%entity Warranty icon: ShieldCheck
 %%field Warranty.name help: The concise business label agents use to find this record in lookups and lists.
@@ -942,7 +943,7 @@ erDiagram
 %%field Warranty.coverage_level help: The parts, labour, travel, or replacement commitment included.
 %%field Warranty.status enum: WarrantyStatus
 %%field Warranty.status help: Whether coverage is pending, active, expired, suspended, or void.
-%%section entity: Warranty; name: Warranty workspace; help: Complete the operational facts used to route, fulfil, govern, and report this warranty without overwriting its history.; rows: name, asset_id | start_date, end_date | coverage_level, status
+%%section entity: Warranty; name: Warranty workspace; help: Complete the operational facts used to route, fulfil, govern, and report this warranty without overwriting its history.; rows: name, asset_id | start_date, end_date | coverage_level
 %%entity ServiceContract help: A commercial agreement defining purchased support dates, value, renewal, and the entitlements available to an account.
 %%entity ServiceContract icon: FileSignature
 %%field ServiceContract.name help: The concise business label agents use to find this record in lookups and lists.
@@ -952,7 +953,7 @@ erDiagram
 %%field ServiceContract.annual_value help: The contracted annual value in the agreement currency for service reporting.
 %%field ServiceContract.status enum: ContractStatus
 %%field ServiceContract.status help: The commercial lifecycle of the signed service agreement.
-%%section entity: ServiceContract; name: ServiceContract workspace; help: Complete the operational facts used to route, fulfil, govern, and report this servicecontract without overwriting its history.; rows: name, account_id | start_date, end_date | annual_value, status
+%%section entity: ServiceContract; name: ServiceContract workspace; help: Complete the operational facts used to route, fulfil, govern, and report this servicecontract without overwriting its history.; rows: name, account_id | start_date, end_date | annual_value
 %%entity Entitlement help: A customer-specific right to receive a defined level and quantity of support under a contract or exception.
 %%entity Entitlement icon: TicketCheck
 %%field Entitlement.name help: The concise business label agents use to find this record in lookups and lists.
@@ -962,7 +963,7 @@ erDiagram
 %%field Entitlement.case_limit help: The maximum cases allowed in the entitlement period; blank means unlimited.
 %%field Entitlement.status enum: EntitlementStatus
 %%field Entitlement.status help: Whether agents may apply this entitlement to new service work.
-%%section entity: Entitlement; name: Entitlement workspace; help: Complete the operational facts used to route, fulfil, govern, and report this entitlement without overwriting its history.; rows: name, service_contract_id | account_id, milestone_policy_id | case_limit, status
+%%section entity: Entitlement; name: Entitlement workspace; help: Complete the operational facts used to route, fulfil, govern, and report this entitlement without overwriting its history.; rows: name, service_contract_id | account_id, milestone_policy_id | case_limit
 %%entity MilestonePolicy help: A reusable SLA clock definition for first response and resolution, including priority and permitted pauses.
 %%entity MilestonePolicy icon: TimerReset
 %%field MilestonePolicy.name help: The concise business label agents use to find this record in lookups and lists.
@@ -981,7 +982,7 @@ erDiagram
 %%field ServiceChannel.business_unit_id help: The operating unit accountable for conversations entering through this channel.
 %%field ServiceChannel.status enum: ActiveStatus
 %%field ServiceChannel.status help: Whether new work may enter from this channel.
-%%section entity: ServiceChannel; name: ServiceChannel workspace; help: Complete the operational facts used to route, fulfil, govern, and report this servicechannel without overwriting its history.; rows: name, channel_type | address, business_unit_id | status
+%%section entity: ServiceChannel; name: ServiceChannel workspace; help: Complete the operational facts used to route, fulfil, govern, and report this servicechannel without overwriting its history.; rows: name, channel_type | address, business_unit_id
 %%entity Queue help: A managed backlog that holds eligible service work until routing assigns it to an available user.
 %%entity Queue icon: ListTodo
 %%field Queue.name help: The concise business label agents use to find this record in lookups and lists.
@@ -991,7 +992,7 @@ erDiagram
 %%field Queue.maximum_wait_minutes help: The alert threshold for the oldest unaccepted item in this queue.
 %%field Queue.status enum: ActiveStatus
 %%field Queue.status help: Whether routing may place new work into the queue.
-%%section entity: Queue; name: Queue workspace; help: Complete the operational facts used to route, fulfil, govern, and report this queue without overwriting its history.; rows: name, business_unit_id | queue_type, maximum_wait_minutes | status
+%%section entity: Queue; name: Queue workspace; help: Complete the operational facts used to route, fulfil, govern, and report this queue without overwriting its history.; rows: name, business_unit_id | queue_type, maximum_wait_minutes
 %%entity PresenceStatus help: A workforce availability state used by omnichannel routing, capacity, adherence, and occupancy reporting.
 %%entity PresenceStatus icon: RadioTower
 %%field PresenceStatus.name help: The concise business label agents use to find this record in lookups and lists.
@@ -1010,7 +1011,7 @@ erDiagram
 %%field RoutingConfiguration.priority_weight help: The relative urgency used when several eligible items await assignment.
 %%field RoutingConfiguration.status enum: ActiveStatus
 %%field RoutingConfiguration.status help: Whether the router may use this configuration.
-%%section entity: RoutingConfiguration; name: RoutingConfiguration workspace; help: Complete the operational facts used to route, fulfil, govern, and report this routingconfiguration without overwriting its history.; rows: name, queue_id | routing_model, capacity_weight | priority_weight, status
+%%section entity: RoutingConfiguration; name: RoutingConfiguration workspace; help: Complete the operational facts used to route, fulfil, govern, and report this routingconfiguration without overwriting its history.; rows: name, queue_id | routing_model, capacity_weight | priority_weight
 %%entity Case help: The central customer-service request that coordinates ownership, communications, SLA clocks, knowledge, incidents, field work, and resolution.
 %%entity Case icon: CircleHelp
 %%field Case.name help: The concise business label agents use to find this record in lookups and lists.
@@ -1070,7 +1071,7 @@ erDiagram
 %%field CaseMilestone.completed_at help: The time the qualifying event stopped the clock; blank means it remains open.
 %%field CaseMilestone.status enum: MilestoneStatus
 %%field CaseMilestone.status help: Whether the clock is active, paused, met, breached, or cancelled.
-%%section entity: CaseMilestone; name: CaseMilestone workspace; help: Complete the operational facts used to route, fulfil, govern, and report this casemilestone without overwriting its history.; rows: case_id, milestone_type | target_at, completed_at | status
+%%section entity: CaseMilestone; name: CaseMilestone workspace; help: Complete the operational facts used to route, fulfil, govern, and report this casemilestone without overwriting its history.; rows: case_id, milestone_type | target_at, completed_at
 %%entity KnowledgeArticle help: A governed support answer or procedure that agents, bots, and customers can discover and reuse.
 %%entity KnowledgeArticle icon: BookOpenCheck
 %%field KnowledgeArticle.name help: The concise business label agents use to find this record in lookups and lists.
@@ -1111,7 +1112,7 @@ erDiagram
 %%field Problem.status help: The investigation lifecycle from identification through known error and closure.
 %%field Problem.root_cause help: The evidence-backed underlying cause confirmed by analysis.
 %%field Problem.workaround help: The safe temporary method agents use until permanent remediation is deployed.
-%%section entity: Problem; name: Problem workspace; help: Complete the operational facts used to route, fulfil, govern, and report this problem without overwriting its history.; rows: name, owner_id | priority, status | root_cause, workaround
+%%section entity: Problem; name: Problem workspace; help: Complete the operational facts used to route, fulfil, govern, and report this problem without overwriting its history.; rows: name, owner_id | priority | root_cause, workaround
 %%entity ChangeRequest help: A controlled production modification with risk, approvals, implementation evidence, validation, and a tested rollback plan.
 %%entity ChangeRequest icon: GitPullRequestArrow
 %%field ChangeRequest.name help: The concise business label agents use to find this record in lookups and lists.
@@ -1133,7 +1134,7 @@ erDiagram
 %%field Swarm.lead_id help: The user coordinating goals, decisions, updates, and dissolution.
 %%field Swarm.status enum: SwarmStatus
 %%field Swarm.status help: Whether the swarm is forming, active, blocked, resolved, or dissolved.
-%%section entity: Swarm; name: Swarm workspace; help: Complete the operational facts used to route, fulfil, govern, and report this swarm without overwriting its history.; rows: name, case_id | incident_id, lead_id | status
+%%section entity: Swarm; name: Swarm workspace; help: Complete the operational facts used to route, fulfil, govern, and report this swarm without overwriting its history.; rows: name, case_id | incident_id, lead_id
 %%entity SwarmMember help: A specialist invited to a swarm with an explicit expertise need and participation state.
 %%entity SwarmMember icon: UserRoundPlus
 %%entity SwarmMember parent: Swarm
@@ -1153,7 +1154,7 @@ erDiagram
 %%field Conversation.owner_id help: The user currently responsible for live or asynchronous replies.
 %%field Conversation.status enum: ConversationStatus
 %%field Conversation.status help: Whether the dialogue is waiting, active, transferred, ended, or abandoned.
-%%section entity: Conversation; name: Conversation workspace; help: Complete the operational facts used to route, fulfil, govern, and report this conversation without overwriting its history.; rows: name, service_channel_id | contact_id, case_id | owner_id, status
+%%section entity: Conversation; name: Conversation workspace; help: Complete the operational facts used to route, fulfil, govern, and report this conversation without overwriting its history.; rows: name, service_channel_id | contact_id, case_id | owner_id
 %%entity Message help: One inbound or outbound item in a service conversation, including sender, delivery outcome, and channel timing.
 %%entity Message icon: Send
 %%entity Message identifier: conversation_id, sent_at
@@ -1173,7 +1174,7 @@ erDiagram
 %%field BotSession.handoff_reason help: The safety, confidence, customer, or capability reason human assistance was requested.
 %%field BotSession.status enum: BotSessionStatus
 %%field BotSession.status help: Whether automation is active, waiting, handed off, completed, or failed.
-%%section entity: BotSession; name: BotSession workspace; help: Complete the operational facts used to route, fulfil, govern, and report this botsession without overwriting its history.; rows: name, conversation_id | ai_agent_id, handoff_reason | status
+%%section entity: BotSession; name: BotSession workspace; help: Complete the operational facts used to route, fulfil, govern, and report this botsession without overwriting its history.; rows: name, conversation_id | ai_agent_id, handoff_reason
 %%entity Survey help: A governed feedback questionnaire sent at defined service journey points to measure satisfaction and effort.
 %%entity Survey icon: ClipboardList
 %%field Survey.name help: The concise business label agents use to find this record in lookups and lists.
@@ -1182,7 +1183,7 @@ erDiagram
 %%field Survey.expiry_days help: The number of days after invitation during which a response is accepted.
 %%field Survey.status enum: ActiveStatus
 %%field Survey.status help: Whether this survey design is draft, active, paused, or retired.
-%%section entity: Survey; name: Survey workspace; help: Complete the operational facts used to route, fulfil, govern, and report this survey without overwriting its history.; rows: name, survey_type | expiry_days, status
+%%section entity: Survey; name: Survey workspace; help: Complete the operational facts used to route, fulfil, govern, and report this survey without overwriting its history.; rows: name, survey_type | expiry_days
 %%entity SurveyResponse help: A customer rating and comment linked to the service journey that triggered the invitation.
 %%entity SurveyResponse icon: SmilePlus
 %%entity SurveyResponse parent: Survey
@@ -1202,7 +1203,7 @@ erDiagram
 %%field ServiceTerritory.timezone help: The local time zone used for appointment windows and technician schedules.
 %%field ServiceTerritory.status enum: ActiveStatus
 %%field ServiceTerritory.status help: Whether work may be scheduled inside this territory.
-%%section entity: ServiceTerritory; name: ServiceTerritory workspace; help: Complete the operational facts used to route, fulfil, govern, and report this serviceterritory without overwriting its history.; rows: name, business_unit_id | timezone, status
+%%section entity: ServiceTerritory; name: ServiceTerritory workspace; help: Complete the operational facts used to route, fulfil, govern, and report this serviceterritory without overwriting its history.; rows: name, business_unit_id | timezone
 %%entity ServiceResource help: A technician, crew, contractor, or equipment resource that can be scheduled to fulfil field-service appointments.
 %%entity ServiceResource icon: HardHat
 %%field ServiceResource.name help: The concise business label agents use to find this record in lookups and lists.
@@ -1213,7 +1214,7 @@ erDiagram
 %%field ServiceResource.daily_capacity_minutes help: The schedulable productive time available on a normal working day.
 %%field ServiceResource.status enum: ResourceStatus
 %%field ServiceResource.status help: Whether dispatch may assign new appointments to this resource.
-%%section entity: ServiceResource; name: ServiceResource workspace; help: Complete the operational facts used to route, fulfil, govern, and report this serviceresource without overwriting its history.; rows: name, user_id | service_territory_id, resource_type | daily_capacity_minutes, status
+%%section entity: ServiceResource; name: ServiceResource workspace; help: Complete the operational facts used to route, fulfil, govern, and report this serviceresource without overwriting its history.; rows: name, user_id | service_territory_id, resource_type | daily_capacity_minutes
 %%entity WorkOrder help: A field-service job that translates a customer need into controlled labour, parts, appointments, and completion evidence.
 %%entity WorkOrder icon: Wrench
 %%field WorkOrder.name help: The concise business label agents use to find this record in lookups and lists.
@@ -1265,7 +1266,7 @@ erDiagram
 %%field Location.location_type help: Whether this is a warehouse, depot, van, customer site, or quarantine area.
 %%field Location.status enum: ActiveStatus
 %%field Location.status help: Whether stock may be received, reserved, transferred, or issued here.
-%%section entity: Location; name: Location workspace; help: Complete the operational facts used to route, fulfil, govern, and report this location without overwriting its history.; rows: name, business_unit_id | location_type, status
+%%section entity: Location; name: Location workspace; help: Complete the operational facts used to route, fulfil, govern, and report this location without overwriting its history.; rows: name, business_unit_id | location_type
 %%entity InventoryItem help: The quantity position for one service part at one stock location, including reservations and replenishment threshold.
 %%entity InventoryItem icon: Boxes
 %%entity InventoryItem parent: Location
@@ -1336,7 +1337,7 @@ erDiagram
 %%field Shift.shift_type help: The productive, training, meeting, leave, or on-call purpose of this interval.
 %%field Shift.status enum: ShiftStatus
 %%field Shift.status help: Whether the shift is proposed, published, accepted, changed, or completed.
-%%section entity: Shift; name: Shift workspace; help: Complete the operational facts used to route, fulfil, govern, and report this shift without overwriting its history.; rows: name, user_id | start_at, end_at | shift_type, status
+%%section entity: Shift; name: Shift workspace; help: Complete the operational facts used to route, fulfil, govern, and report this shift without overwriting its history.; rows: name, user_id | start_at, end_at | shift_type
 %%entity QualityReview help: A governed evaluation of an agent interaction for accuracy, compliance, empathy, process, and coaching.
 %%entity QualityReview icon: ScanSearch
 %%field QualityReview.name help: The concise business label agents use to find this record in lookups and lists.
@@ -1347,7 +1348,7 @@ erDiagram
 %%field QualityReview.score help: The weighted quality result on the approved evaluation form.
 %%field QualityReview.status enum: QualityStatus
 %%field QualityReview.status help: Whether the review is assigned, scored, disputed, calibrated, or final.
-%%section entity: QualityReview; name: QualityReview workspace; help: Complete the operational facts used to route, fulfil, govern, and report this qualityreview without overwriting its history.; rows: name, case_id | conversation_id, user_id | reviewed_by_id, score | status
+%%section entity: QualityReview; name: QualityReview workspace; help: Complete the operational facts used to route, fulfil, govern, and report this qualityreview without overwriting its history.; rows: name, case_id | conversation_id, user_id | reviewed_by_id, score
 %%entity CoachingSession help: A documented development conversation translating service evidence into agreed actions and follow-up.
 %%entity CoachingSession icon: GraduationCap
 %%field CoachingSession.name help: The concise business label agents use to find this record in lookups and lists.
@@ -1367,7 +1368,7 @@ erDiagram
 %%field IntegrationEndpoint.authentication_type help: The credential mechanism approved for this connection.
 %%field IntegrationEndpoint.status enum: ActiveStatus
 %%field IntegrationEndpoint.status help: Whether traffic may be sent or received through this endpoint.
-%%section entity: IntegrationEndpoint; name: IntegrationEndpoint workspace; help: Complete the operational facts used to route, fulfil, govern, and report this integrationendpoint without overwriting its history.; rows: name, endpoint_url | integration_type, authentication_type | status
+%%section entity: IntegrationEndpoint; name: IntegrationEndpoint workspace; help: Complete the operational facts used to route, fulfil, govern, and report this integrationendpoint without overwriting its history.; rows: name, endpoint_url | integration_type, authentication_type
 %%entity IntegrationEvent help: A durable inbound or outbound business event with traceability, delivery attempts, replay, and dead-letter outcome.
 %%entity IntegrationEvent icon: Webhook
 %%field IntegrationEvent.name help: The concise business label agents use to find this record in lookups and lists.
@@ -1377,7 +1378,7 @@ erDiagram
 %%field IntegrationEvent.status enum: EventStatus
 %%field IntegrationEvent.status help: Whether delivery is pending, processing, succeeded, retrying, dead-lettered, or cancelled.
 %%field IntegrationEvent.attempt_count help: The delivery attempts made before success or dead-letter handling.
-%%section entity: IntegrationEvent; name: IntegrationEvent workspace; help: Complete the operational facts used to route, fulfil, govern, and report this integrationevent without overwriting its history.; rows: name, integration_endpoint_id | event_type, correlation_key | status, attempt_count
+%%section entity: IntegrationEvent; name: IntegrationEvent workspace; help: Complete the operational facts used to route, fulfil, govern, and report this integrationevent without overwriting its history.; rows: name, integration_endpoint_id | event_type, correlation_key | attempt_count
 %%entity AuditEvent help: An immutable security and business audit fact proving who or what acted on a record, when, and what changed.
 %%entity AuditEvent icon: ScrollText
 %%field AuditEvent.name help: The concise business label agents use to find this record in lookups and lists.
@@ -1399,7 +1400,7 @@ erDiagram
 %%field Consent.status enum: ConsentStatus
 %%field Consent.status help: Whether consent is granted, denied, withdrawn, expired, or pending proof.
 %%field Consent.effective_at help: The time from which agents and automations must honour this choice.
-%%section entity: Consent; name: Consent workspace; help: Complete the operational facts used to route, fulfil, govern, and report this consent without overwriting its history.; rows: name, contact_id | purpose, channel_type | status, effective_at
+%%section entity: Consent; name: Consent workspace; help: Complete the operational facts used to route, fulfil, govern, and report this consent without overwriting its history.; rows: name, contact_id | purpose, channel_type | effective_at
 %%entity AiAgent help: A governed AI service agent with accountable ownership, approved model, capabilities, risk tier, and deployment state.
 %%entity AiAgent icon: BrainCircuit
 %%field AiAgent.name help: The concise business label agents use to find this record in lookups and lists.
@@ -1411,7 +1412,7 @@ erDiagram
 %%field AiAgent.risk_level help: The assessed consequence tier governing testing, oversight, and human approval.
 %%field AiAgent.status enum: AiAgentStatus
 %%field AiAgent.status help: Whether the agent is draft, testing, approved, active, suspended, or retired.
-%%section entity: AiAgent; name: AiAgent workspace; help: Complete the operational facts used to route, fulfil, govern, and report this aiagent without overwriting its history.; rows: name, owner_id | agent_type, model_name | risk_level, status
+%%section entity: AiAgent; name: AiAgent workspace; help: Complete the operational facts used to route, fulfil, govern, and report this aiagent without overwriting its history.; rows: name, owner_id | agent_type, model_name | risk_level
 %%entity AiInteraction help: A traceable AI recommendation or action recording context, confidence, human oversight, outcome, and review evidence.
 %%entity AiInteraction icon: Sparkles
 %%field AiInteraction.name help: The concise business label agents use to find this record in lookups and lists.
@@ -1431,7 +1432,7 @@ erDiagram
 %%field BusinessHours.holiday_calendar help: The non-working dates excluded from contractual response and resolution time.
 %%field BusinessHours.status enum: ActiveStatus
 %%field BusinessHours.status help: Whether this calendar may be assigned to active service policies.
-%%section entity: BusinessHours; name: BusinessHours workspace; help: Complete the operational facts used to route, fulfil, govern, and report this businesshours without overwriting its history.; rows: name, timezone | weekly_schedule, holiday_calendar | status
+%%section entity: BusinessHours; name: BusinessHours workspace; help: Complete the operational facts used to route, fulfil, govern, and report this businesshours without overwriting its history.; rows: name, timezone | weekly_schedule, holiday_calendar
 %%entity ContractLineItem help: A product, service, or asset coverage line inside a service contract, used to generate and validate entitlements.
 %%entity ContractLineItem icon: Rows3
 %%entity ContractLineItem parent: ServiceContract
@@ -1455,7 +1456,7 @@ erDiagram
 %%field ContactRequest.requested_at help: The time from which waiting and callback service levels are measured.
 %%field ContactRequest.status enum: ContactRequestStatus
 %%field ContactRequest.status help: Whether the request is queued, assigned, completed, expired, or cancelled.
-%%section entity: ContactRequest; name: ContactRequest workspace; help: Complete the operational facts used to route, fulfil, govern, and report this contactrequest without overwriting its history.; rows: name, contact_id | service_channel_id, preferred_channel | requested_at, status
+%%section entity: ContactRequest; name: ContactRequest workspace; help: Complete the operational facts used to route, fulfil, govern, and report this contactrequest without overwriting its history.; rows: name, contact_id | service_channel_id, preferred_channel | requested_at
 %%entity AgentWork help: The durable omnichannel assignment connecting one routed work item to one agent, including offer, acceptance, capacity, and completion outcomes.
 %%entity AgentWork icon: Headset
 %%field AgentWork.name help: The concise business label agents use to find this record in lookups and lists.
@@ -1466,7 +1467,7 @@ erDiagram
 %%field AgentWork.capacity_weight help: The capacity units consumed while this work remains active.
 %%field AgentWork.status enum: AgentWorkStatus
 %%field AgentWork.status help: The assignment lifecycle from pending offer through completion or decline.
-%%section entity: AgentWork; name: AgentWork workspace; help: Complete the operational facts used to route, fulfil, govern, and report this agentwork without overwriting its history.; rows: name, queue_id | user_id, case_id | conversation_id, capacity_weight | status
+%%section entity: AgentWork; name: AgentWork workspace; help: Complete the operational facts used to route, fulfil, govern, and report this agentwork without overwriting its history.; rows: name, queue_id | user_id, case_id | conversation_id, capacity_weight
 %%entity Skill help: A named workforce capability used to match service demand with qualified agents, technicians, and expert swarm members.
 %%entity Skill icon: BadgeHelp
 %%field Skill.name help: The concise business label agents use to find this record in lookups and lists.
@@ -1474,7 +1475,7 @@ erDiagram
 %%field Skill.skill_type help: Whether the capability represents product, language, technical, regulatory, or channel expertise.
 %%field Skill.status enum: ActiveStatus
 %%field Skill.status help: Whether routing and workforce planning may require this skill.
-%%section entity: Skill; name: Skill workspace; help: Complete the operational facts used to route, fulfil, govern, and report this skill without overwriting its history.; rows: name, skill_type | status
+%%section entity: Skill; name: Skill workspace; help: Complete the operational facts used to route, fulfil, govern, and report this skill without overwriting its history.; rows: name, skill_type
 %%entity SkillRequirement help: A required or relaxable skill on routed work, including the minimum proficiency and the wait before the requirement may be dropped.
 %%entity SkillRequirement icon: ListFilterPlus
 %%entity SkillRequirement parent: RoutingConfiguration
@@ -1515,7 +1516,7 @@ erDiagram
 %%field VoiceCall.duration_seconds help: The connected duration excluding or including hold according to the configured metric.
 %%field VoiceCall.status enum: VoiceCallStatus
 %%field VoiceCall.status help: The call lifecycle from offered through connected, completed, abandoned, or failed.
-%%section entity: VoiceCall; name: VoiceCall workspace; help: Complete the operational facts used to route, fulfil, govern, and report this voicecall without overwriting its history.; rows: name, case_id | contact_id, owner_id | started_at, duration_seconds | status
+%%section entity: VoiceCall; name: VoiceCall workspace; help: Complete the operational facts used to route, fulfil, govern, and report this voicecall without overwriting its history.; rows: name, case_id | contact_id, owner_id | started_at, duration_seconds
 %%entity VoiceCallRecording help: A protected call recording with consent, classification, retention, and quality-review context.
 %%entity VoiceCallRecording icon: MicVocal
 %%entity VoiceCallRecording parent: VoiceCall
@@ -1545,7 +1546,7 @@ erDiagram
 %%field DataCategory.category_group help: The governed taxonomy used for visibility, navigation, and search filtering.
 %%field DataCategory.status enum: ActiveStatus
 %%field DataCategory.status help: Whether new and existing knowledge may be classified under this node.
-%%section entity: DataCategory; name: DataCategory workspace; help: Complete the operational facts used to route, fulfil, govern, and report this datacategory without overwriting its history.; rows: name, data_category_id | category_group, status
+%%section entity: DataCategory; name: DataCategory workspace; help: Complete the operational facts used to route, fulfil, govern, and report this datacategory without overwriting its history.; rows: name, data_category_id | category_group
 %%entity ArticleCategory help: A version-specific assignment connecting approved knowledge content to a governed taxonomy category.
 %%entity ArticleCategory icon: Tag
 %%entity ArticleCategory parent: KnowledgeVersion
@@ -1562,7 +1563,7 @@ erDiagram
 %%field WorkType.work_instructions help: The approved procedure, safety controls, completion evidence, and acceptance criteria.
 %%field WorkType.status enum: ActiveStatus
 %%field WorkType.status help: Whether planners may use this standard template on new work.
-%%section entity: WorkType; name: WorkType workspace; help: Complete the operational facts used to route, fulfil, govern, and report this worktype without overwriting its history.; rows: name, product_id | estimated_minutes, work_instructions | status
+%%section entity: WorkType; name: WorkType workspace; help: Complete the operational facts used to route, fulfil, govern, and report this worktype without overwriting its history.; rows: name, product_id | estimated_minutes, work_instructions
 %%entity ApprovalRequest help: A governed human decision with accountable approver, authority, evidence, conditions, and immutable outcome.
 %%entity ApprovalRequest icon: Stamp
 %%field ApprovalRequest.name help: The concise business label agents use to find this record in lookups and lists.
@@ -1574,7 +1575,7 @@ erDiagram
 %%field ApprovalRequest.status enum: ApprovalStatus
 %%field ApprovalRequest.status help: The decision lifecycle from pending through approved, rejected, withdrawn, or expired.
 %%field ApprovalRequest.decision_reason help: The evidence and conditions supporting approval or rejection.
-%%section entity: ApprovalRequest; name: ApprovalRequest workspace; help: Complete the operational facts used to route, fulfil, govern, and report this approvalrequest without overwriting its history.; rows: name, change_request_id | return_order_id, approved_by_id | approval_type, status | decision_reason
+%%section entity: ApprovalRequest; name: ApprovalRequest workspace; help: Complete the operational facts used to route, fulfil, govern, and report this approvalrequest without overwriting its history.; rows: name, change_request_id | return_order_id, approved_by_id | approval_type | decision_reason
 %%entity ConfigurationItem help: A governed component in the service configuration graph used for dependency, impact, incident, and change analysis.
 %%entity ConfigurationItem icon: ServerCog
 %%entity ConfigurationItem parent: Asset
@@ -1588,7 +1589,7 @@ erDiagram
 %%field ConfigurationItem.status help: The operational lifecycle used for impact and change analysis.
 %%field ConfigurationItem.criticality enum: Severity
 %%field ConfigurationItem.criticality help: The business-impact tier used for incident and change decisions.
-%%section entity: ConfigurationItem; name: ConfigurationItem workspace; help: Complete the operational facts used to route, fulfil, govern, and report this configurationitem without overwriting its history.; rows: name, asset_id | configuration_type, environment | status, criticality
+%%section entity: ConfigurationItem; name: ConfigurationItem workspace; help: Complete the operational facts used to route, fulfil, govern, and report this configurationitem without overwriting its history.; rows: name, asset_id | configuration_type, environment | criticality
 %%entity ServiceRequest help: A standard request for information, access, equipment, or service fulfilment distinct from an unplanned incident.
 %%entity ServiceRequest icon: HandPlatter
 %%field ServiceRequest.name help: The concise business label agents use to find this record in lookups and lists.
@@ -1600,7 +1601,7 @@ erDiagram
 %%field ServiceRequest.priority help: The urgency used for fulfilment scheduling and escalation.
 %%field ServiceRequest.status enum: ServiceRequestStatus
 %%field ServiceRequest.status help: The request lifecycle from submission through approval, fulfilment, and closure.
-%%section entity: ServiceRequest; name: ServiceRequest workspace; help: Complete the operational facts used to route, fulfil, govern, and report this servicerequest without overwriting its history.; rows: name, contact_id | owner_id, request_type | priority, status
+%%section entity: ServiceRequest; name: ServiceRequest workspace; help: Complete the operational facts used to route, fulfil, govern, and report this servicerequest without overwriting its history.; rows: name, contact_id | owner_id, request_type | priority
 %%entity Release help: A coordinated deployable package that groups approved change scope, schedule, readiness evidence, implementation, validation, and rollback.
 %%entity Release icon: Rocket
 %%field Release.name help: The concise business label agents use to find this record in lookups and lists.
@@ -1610,7 +1611,7 @@ erDiagram
 %%field Release.planned_end help: The approved deployment-window end used for conflict and outage planning.
 %%field Release.status enum: ReleaseStatus
 %%field Release.status help: The release lifecycle from planning through deployment, validation, or rollback.
-%%section entity: Release; name: Release workspace; help: Complete the operational facts used to route, fulfil, govern, and report this release without overwriting its history.; rows: name, change_request_id | owner_id, planned_start | planned_end, status
+%%section entity: Release; name: Release workspace; help: Complete the operational facts used to route, fulfil, govern, and report this release without overwriting its history.; rows: name, change_request_id | owner_id, planned_start | planned_end
 %%entity SurveyQuestion help: A versioned feedback prompt with response type, requiredness, order, and scoring intent.
 %%entity SurveyQuestion icon: MessageSquareQuote
 %%entity SurveyQuestion parent: Survey
@@ -1632,7 +1633,7 @@ erDiagram
 %%field SurveyInvitation.expires_at help: The deadline after which the response link must no longer accept answers.
 %%field SurveyInvitation.status enum: SurveyInvitationStatus
 %%field SurveyInvitation.status help: Whether the invitation is queued, sent, opened, completed, expired, or bounced.
-%%section entity: SurveyInvitation; name: SurveyInvitation workspace; help: Complete the operational facts used to route, fulfil, govern, and report this surveyinvitation without overwriting its history.; rows: name, survey_id | contact_id, case_id | expires_at, status
+%%section entity: SurveyInvitation; name: SurveyInvitation workspace; help: Complete the operational facts used to route, fulfil, govern, and report this surveyinvitation without overwriting its history.; rows: name, survey_id | contact_id, case_id | expires_at
 %%category name: Administration; description: Administration records used by authorised service teams.; icon: Layers3; color: #0ea5e9; entities: Tenant, BusinessUnit, User, RoleAssignment, BusinessHours
 %%category name: Customer; description: Customer records used by authorised service teams.; icon: Users; color: #0ea5e9; entities: Account, Contact, Address
 %%category name: Asset; description: Asset records used by authorised service teams.; icon: Wrench; color: #0ea5e9; entities: Product, Asset, Warranty
@@ -2070,13 +2071,14 @@ flowchart TD
   B -->|Yes| C[Open escalation event]
   B -->|No| D([Continue normal service])
   C --> E([Escalation recorded])
-%%action recordCriticalEscalation trigger-workflow when: priority == "critical" workflow: CriticalCaseEscalation message: Critical case escalation event queued.
+%% CriticalCaseEscalation is started by the status itself: it runs when the record becomes assigned and priority eq "critical".
 %%meta name: Critical Case Escalation
 %%meta kind: workflow
-%%workflow CriticalCaseEscalation entity: Case kind: saga trigger: rule
+%%workflow CriticalCaseEscalation entity: Case kind: saga trigger: automatic operation: UPDATE status: assigned
 flowchart TD
   A([Critical case accepted]) --> B[Create escalation event]
   B --> C([Escalation queued])
+%%guard priority eq "critical"
 %%step B CreateEntity entity: IntegrationEvent as: escalationEventId fields: {"name":"case_number","event_type":"critical_case_escalated","correlation_key":"case_number","status":"pending","attempt_count":0}
 %%meta name: Case Governance Hooks
 %%meta kind: workflow
@@ -2089,6 +2091,69 @@ flowchart TD
 %%hook beforeQuery scopeCaseTenant on Case[field: account_id]
 %%hook customValidate validateCaseEntitlement on Case[field: entitlement_id]
 %%hook afterUpdate recordCaseAudit on Case
+
+%%meta name: Record Case Audit — assigned
+%%meta kind: workflow
+%%workflow RecordCaseAuditWhenAssigned entity: Case kind: hook status: assigned
+flowchart TD
+    A([Case becomes assigned]) --> B[afterUpdate: recordCaseAudit]
+    B --> C([Done])
+
+    %%hook afterUpdate recordCaseAudit on Case
+
+%%meta name: Record Case Audit — in progress
+%%meta kind: workflow
+%%workflow RecordCaseAuditWhenInProgress entity: Case kind: hook status: in_progress
+flowchart TD
+    A([Case becomes in_progress]) --> B[afterUpdate: recordCaseAudit]
+    B --> C([Done])
+
+    %%hook afterUpdate recordCaseAudit on Case
+
+%%meta name: Record Case Audit — waiting customer
+%%meta kind: workflow
+%%workflow RecordCaseAuditWhenWaitingCustomer entity: Case kind: hook status: waiting_customer
+flowchart TD
+    A([Case becomes waiting_customer]) --> B[afterUpdate: recordCaseAudit]
+    B --> C([Done])
+
+    %%hook afterUpdate recordCaseAudit on Case
+
+%%meta name: Record Case Audit — waiting internal
+%%meta kind: workflow
+%%workflow RecordCaseAuditWhenWaitingInternal entity: Case kind: hook status: waiting_internal
+flowchart TD
+    A([Case becomes waiting_internal]) --> B[afterUpdate: recordCaseAudit]
+    B --> C([Done])
+
+    %%hook afterUpdate recordCaseAudit on Case
+
+%%meta name: Record Case Audit — resolved
+%%meta kind: workflow
+%%workflow RecordCaseAuditWhenResolved entity: Case kind: hook status: resolved
+flowchart TD
+    A([Case becomes resolved]) --> B[afterUpdate: recordCaseAudit]
+    B --> C([Done])
+
+    %%hook afterUpdate recordCaseAudit on Case
+
+%%meta name: Record Case Audit — closed
+%%meta kind: workflow
+%%workflow RecordCaseAuditWhenClosed entity: Case kind: hook status: closed
+flowchart TD
+    A([Case becomes closed]) --> B[afterUpdate: recordCaseAudit]
+    B --> C([Done])
+
+    %%hook afterUpdate recordCaseAudit on Case
+
+%%meta name: Record Case Audit — reopened
+%%meta kind: workflow
+%%workflow RecordCaseAuditWhenReopened entity: Case kind: hook status: reopened
+flowchart TD
+    A([Case becomes reopened]) --> B[afterUpdate: recordCaseAudit]
+    B --> C([Done])
+
+    %%hook afterUpdate recordCaseAudit on Case
 %%meta name: Service Automation Rules
 %%meta kind: rules
 %%rule escalateBreachedMilestone on CaseMilestone event: afterUpdate priority: 10
@@ -2097,56 +2162,56 @@ flowchart TD
   B -->|Yes| C[Start breach response]
   B -->|No| D([Keep monitoring])
   C --> E([Escalation queued])
-%%action startMilestoneBreach trigger-workflow when: status == "breached" workflow: MilestoneBreachResponse message: SLA breach detected — escalation and audit have been queued.
+%% MilestoneBreachResponse is started by the status itself: it runs when the record becomes breached.
 %%rule inviteResolvedCaseSurvey on Case event: afterUpdate priority: 30
 flowchart TD
   A([Case updated]) --> B{status is resolved?}
   B -->|Yes| C[Prepare feedback invitation]
   B -->|No| D([No feedback action])
   C --> E([Invitation queued])
-%%action startClosureSurvey trigger-workflow when: status == "resolved" workflow: CaseClosureFeedback message: Resolved case qualifies for the closure feedback journey.
+%% CaseClosureFeedback is started by the status itself: it runs when the record becomes resolved.
 %%rule seekHighRiskChangeApproval on ChangeRequest event: afterUpdate priority: 20
 flowchart TD
   A([Change assessed]) --> B{risk is high or critical?}
   B -->|Yes| C[Open governed approval]
   B -->|No| D([Continue standard path])
   C --> E([Approval requested])
-%%action startChangeApproval trigger-workflow when: risk_level == "high" or risk_level == "critical" workflow: HighRiskChangeApproval message: High-risk change requires an accountable approval decision.
+%% HighRiskChangeApproval is started by the status itself: it runs when the record becomes approval and risk_level neq "low" and risk_level neq "medium" and risk_level isNotEmpty.
 %%rule notifyMajorIncident on Incident event: afterUpdate priority: 10
 flowchart TD
   A([Incident updated]) --> B{severity is sev1?}
   B -->|Yes| C[Start major incident communications]
   B -->|No| D([Use normal incident cadence])
   C --> E([Communication event queued])
-%%action startMajorIncidentComms trigger-workflow when: severity == "sev1" workflow: MajorIncidentCommunication message: Major incident communication and audit have been queued.
+%% MajorIncidentCommunication is started by the status itself: it runs when the record becomes triaged and severity eq "sev1".
 %%rule governBotHandoff on BotSession event: afterUpdate priority: 10
 flowchart TD
   A([Bot session updated]) --> B{handoff requested?}
   B -->|Yes| C[Preserve context and alert routing]
   B -->|No| D([Continue governed automation])
   C --> E([Human handoff queued])
-%%action startHumanHandoff trigger-workflow when: status == "handed_off" workflow: BotHumanHandoff message: Bot context has been preserved for human service.
+%% BotHumanHandoff is started by the status itself: it runs when the record becomes handed_off.
 %%rule reconcileCompletedAppointment on ServiceAppointment event: afterUpdate priority: 20
 flowchart TD
   A([Appointment updated]) --> B{visit completed?}
   B -->|Yes| C[Reconcile field completion]
   B -->|No| D([No completion action])
   C --> E([Reconciliation queued])
-%%action startFieldReconciliation trigger-workflow when: status == "completed" workflow: FieldCompletionReconciliation message: Completed visit requires parts, evidence, and customer follow-up reconciliation.
+%% FieldCompletionReconciliation is started by the status itself: it runs when the record becomes completed.
 %%rule auditPublishedKnowledge on KnowledgeArticle event: afterUpdate priority: 20
 flowchart TD
   A([Article updated]) --> B{article published?}
   B -->|Yes| C[Record publication and notify search]
   B -->|No| D([Continue editorial work])
   C --> E([Publication event queued])
-%%action startKnowledgePublication trigger-workflow when: status == "published" workflow: KnowledgePublicationGovernance message: Published knowledge has been queued for audit and search refresh.
+%% KnowledgePublicationGovernance is started by the status itself: it runs when the record becomes published.
 %%rule reconcileReceivedReturn on ReturnOrder event: afterUpdate priority: 20
 flowchart TD
   A([Return updated]) --> B{return received?}
   B -->|Yes| C[Start inspection and stock reconciliation]
   B -->|No| D([Continue return journey])
   C --> E([Reconciliation queued])
-%%action startReturnReconciliation trigger-workflow when: status == "received" workflow: ReturnReceiptReconciliation message: Received return requires inspection, disposition, and inventory reconciliation.
+%% ReturnReceiptReconciliation is started by the status itself: it runs when the record becomes received.
 %%rule blockUnconsentedRecording on VoiceCallRecording event: beforeCreate priority: 5
 flowchart TD
   A([Recording proposed]) --> B{consent granted?}
@@ -2161,7 +2226,7 @@ flowchart TD
 %%action blockLowConfidenceAutonomy validation-error when: confidence < 0.7 and user_id == null message: Low-confidence AI output requires accountable human supervision.
 %%meta name: Milestone Breach Response
 %%meta kind: workflow
-%%workflow MilestoneBreachResponse entity: CaseMilestone kind: saga trigger: rule
+%%workflow MilestoneBreachResponse entity: CaseMilestone kind: saga trigger: automatic operation: UPDATE status: breached
 flowchart TD
   A([SLA milestone breached]) --> B[Create escalation event]
   B --> C[Write immutable audit fact]
@@ -2170,7 +2235,7 @@ flowchart TD
 %%step C CreateEntity entity: AuditEvent as: breachAuditId fields: {"name":"milestone_type","entity_name":"milestone_type","record_key":"case_id","action_type":"update","change_detail":"status"}
 %%meta name: Case Closure Feedback
 %%meta kind: workflow
-%%workflow CaseClosureFeedback entity: Case kind: saga trigger: rule
+%%workflow CaseClosureFeedback entity: Case kind: saga trigger: automatic operation: UPDATE status: resolved
 flowchart TD
   A([Case resolved]) --> B[Create feedback invitation]
   B --> C[Record feedback trigger]
@@ -2179,25 +2244,29 @@ flowchart TD
 %%step C CreateEntity entity: AuditEvent as: surveyAuditId fields: {"name":"case_number","entity_name":"case_number","record_key":"case_number","action_type":"create","change_detail":"status"}
 %%meta name: High Risk Change Approval
 %%meta kind: workflow
-%%workflow HighRiskChangeApproval entity: ChangeRequest kind: saga trigger: rule
+%%workflow HighRiskChangeApproval entity: ChangeRequest kind: saga trigger: automatic operation: UPDATE status: approval
 flowchart TD
   A([High-risk change assessed]) --> B[Create approval request]
   B --> C[Record approval audit]
   C --> D([Approval pending])
+%%guard risk_level neq "low"
+%%guard risk_level neq "medium"
+%%guard risk_level isNotEmpty
 %%step B CreateEntity entity: ApprovalRequest as: approvalRequestId fields: {"name":"name","change_request_id":"id","approval_type":"change","status":"pending","decision_reason":"risk_level"}
 %%step C CreateEntity entity: AuditEvent as: approvalAuditId fields: {"name":"name","entity_name":"name","record_key":"id","action_type":"approve","change_detail":"risk_level"}
 %%meta name: Major Incident Communication
 %%meta kind: workflow
-%%workflow MajorIncidentCommunication entity: Incident kind: saga trigger: rule
+%%workflow MajorIncidentCommunication entity: Incident kind: saga trigger: automatic operation: UPDATE status: triaged
 flowchart TD
   A([Major incident confirmed]) --> B[Queue stakeholder event]
   B --> C[Record communication audit]
   C --> D([Communication cadence started])
+%%guard severity eq "sev1"
 %%step B CreateEntity entity: IntegrationEvent as: incidentEventId fields: {"name":"major_incident_number","event_type":"major_incident_declared","correlation_key":"major_incident_number","status":"pending","attempt_count":0}
 %%step C CreateEntity entity: AuditEvent as: incidentAuditId fields: {"name":"major_incident_number","entity_name":"major_incident_number","record_key":"major_incident_number","action_type":"update","change_detail":"impact_statement"}
 %%meta name: Bot Human Handoff
 %%meta kind: workflow
-%%workflow BotHumanHandoff entity: BotSession kind: saga trigger: rule
+%%workflow BotHumanHandoff entity: BotSession kind: saga trigger: automatic operation: UPDATE status: handed_off
 flowchart TD
   A([Bot requests human help]) --> B[Queue handoff event]
   B --> C[Record AI oversight audit]
@@ -2206,7 +2275,7 @@ flowchart TD
 %%step C CreateEntity entity: AuditEvent as: handoffAuditId fields: {"name":"name","entity_name":"name","record_key":"conversation_id","action_type":"update","change_detail":"handoff_reason"}
 %%meta name: Field Completion Reconciliation
 %%meta kind: workflow
-%%workflow FieldCompletionReconciliation entity: ServiceAppointment kind: saga trigger: rule
+%%workflow FieldCompletionReconciliation entity: ServiceAppointment kind: saga trigger: automatic operation: UPDATE status: completed
 flowchart TD
   A([Field visit completed]) --> B[Queue parts reconciliation]
   B --> C[Record completion audit]
@@ -2215,7 +2284,7 @@ flowchart TD
 %%step C CreateEntity entity: AuditEvent as: fieldAuditId fields: {"name":"name","entity_name":"name","record_key":"work_order_id","action_type":"update","change_detail":"status"}
 %%meta name: Knowledge Publication Governance
 %%meta kind: workflow
-%%workflow KnowledgePublicationGovernance entity: KnowledgeArticle kind: saga trigger: rule
+%%workflow KnowledgePublicationGovernance entity: KnowledgeArticle kind: saga trigger: automatic operation: UPDATE status: published
 flowchart TD
   A([Knowledge published]) --> B[Queue search refresh]
   B --> C[Record publication audit]
@@ -2224,7 +2293,7 @@ flowchart TD
 %%step C CreateEntity entity: AuditEvent as: knowledgeAuditId fields: {"name":"article_number","entity_name":"article_number","record_key":"article_number","action_type":"approve","change_detail":"status"}
 %%meta name: Return Receipt Reconciliation
 %%meta kind: workflow
-%%workflow ReturnReceiptReconciliation entity: ReturnOrder kind: saga trigger: rule
+%%workflow ReturnReceiptReconciliation entity: ReturnOrder kind: saga trigger: automatic operation: UPDATE status: received
 flowchart TD
   A([Return received]) --> B[Queue inspection event]
   B --> C[Record receipt audit]
@@ -2619,3 +2688,1031 @@ flowchart TD
 %%dashboard ai-governor-breakdowns-3 title: ai governor: Breakdowns (3) role: ai_governor reports: warranty-by-coverage-level, service-contract-by-status, entitlement-by-status, milestone-policy-by-priority, service-channel-by-status, service-channel-by-channel-type, queue-by-status, queue-by-queue-type help: How the records this role works with divide across their categories.
 %%dashboard ai-governor-breakdowns-4 title: ai governor: Breakdowns (4) role: ai_governor reports: presence-status-by-availability, routing-configuration-by-status, routing-configuration-by-routing-model, case-by-status, case-by-priority, case-attachment-by-classification, case-participant-by-participant-role, case-milestone-by-status help: How the records this role works with divide across their categories.
 %%dashboard ai-governor-breakdowns-5 title: ai governor: Breakdowns (5) role: ai_governor reports: case-milestone-by-milestone-type, knowledge-article-by-status, knowledge-article-by-article-type, incident-by-status, incident-by-severity, problem-by-status, problem-by-priority, change-request-by-status help: How the records this role works with divide across their categories.
+
+%% ---- State flows -----------------------------------------------------------
+%% How each of these records really moves, and what is done in each state. A
+%% record moves only by its buttons; the lines under a flow say who may press them.
+
+%%meta name: Tenant Lifecycle
+%%meta kind: workflow
+%%workflow TenantLifecycle entity: Tenant kind: state
+stateDiagram-v2
+    %% onboarding: users, queues and policies are set up.
+    %% active: in service.
+    %% suspended: sign-in is stopped while a matter is settled.
+    %% closed: ended, and the data is kept for its period.
+    [*] --> onboarding
+    onboarding --> active     : go_live
+    active     --> suspended  : suspend
+    suspended  --> active     : reinstate
+    suspended  --> closed     : close
+    onboarding --> closed     : close
+    closed --> [*]
+
+    %%rbac role:security_admin on Tenant.go_live
+    %%rbac role:security_admin on Tenant.suspend
+    %%rbac role:security_admin on Tenant.reinstate
+    %%rbac role:security_admin on Tenant.close
+
+%%meta name: Business Unit Lifecycle
+%%meta kind: workflow
+%%workflow BusinessUnitLifecycle entity: BusinessUnit kind: state
+stateDiagram-v2
+    %% draft: queues, hours and managers are set up.
+    %% active: receives and processes work.
+    %% inactive: takes no new work.
+    %% retired: closed for good.
+    [*] --> draft
+    draft    --> active   : activate
+    active   --> inactive : deactivate
+    inactive --> active   : reactivate
+    inactive --> retired  : retire
+    draft    --> retired  : discard
+    retired --> [*]
+
+    %%rbac role:service_manager on BusinessUnit.activate
+    %%rbac role:service_manager on BusinessUnit.deactivate
+    %%rbac role:service_manager on BusinessUnit.reactivate
+    %%rbac role:service_manager on BusinessUnit.retire
+    %%rbac role:service_manager on BusinessUnit.discard
+
+%%meta name: User Lifecycle
+%%meta kind: workflow
+%%workflow UserLifecycle entity: User kind: state
+stateDiagram-v2
+    %% invited: asked to join, not yet signed in.
+    %% active: signs in and owns work.
+    %% locked: too many failed sign-ins.
+    %% suspended: access is stopped and work is handed over.
+    %% terminated: has left.
+    [*] --> invited
+    invited    --> active     : activate
+    active     --> locked     : lock
+    locked     --> active     : unlock
+    active     --> suspended  : suspend
+    suspended  --> active     : reinstate
+    active     --> terminated : terminate
+    locked     --> terminated : terminate
+    suspended  --> terminated : terminate
+    invited    --> terminated : withdraw_invitation
+    terminated --> [*]
+
+    %%rbac role:security_admin|workforce_manager on User.activate
+    %%rbac role:security_admin|workforce_manager on User.lock
+    %%rbac role:security_admin|workforce_manager on User.unlock
+    %%rbac role:security_admin|workforce_manager on User.suspend
+    %%rbac role:security_admin|workforce_manager on User.reinstate
+    %%rbac role:security_admin|workforce_manager on User.terminate
+    %%rbac role:security_admin|workforce_manager on User.withdraw_invitation
+
+%%meta name: Account Lifecycle
+%%meta kind: workflow
+%%workflow AccountLifecycle entity: Account kind: state
+stateDiagram-v2
+    %% prospect: no service agreed yet.
+    %% active: service is delivered.
+    %% on_hold: service waits for a payment or a dispute.
+    %% closed: the relationship has ended.
+    [*] --> prospect
+    prospect --> active   : start_service
+    active   --> on_hold  : place_on_hold
+    on_hold  --> active   : release_hold
+    active   --> closed   : close
+    on_hold  --> closed   : close
+    prospect --> closed   : close
+    closed --> [*]
+
+    %%rbac role:service_manager|service_agent on Account.start_service
+    %%rbac role:service_manager|service_agent on Account.place_on_hold
+    %%rbac role:service_manager|service_agent on Account.release_hold
+    %%rbac role:service_manager|service_agent on Account.close
+
+%%meta name: Product Lifecycle
+%%meta kind: workflow
+%%workflow ProductLifecycle entity: Product kind: state
+stateDiagram-v2
+    %% draft: the catalogue entry is being written.
+    %% active: sold and serviced.
+    %% inactive: not used for new work.
+    %% retired: no longer supported.
+    [*] --> draft
+    draft    --> active   : release
+    active   --> inactive : deactivate
+    inactive --> active   : reactivate
+    inactive --> retired  : retire
+    draft    --> retired  : discard
+    retired --> [*]
+
+    %%rbac role:inventory_manager on Product.release
+    %%rbac role:inventory_manager on Product.deactivate
+    %%rbac role:inventory_manager on Product.reactivate
+    %%rbac role:inventory_manager on Product.retire
+    %%rbac role:inventory_manager on Product.discard
+
+%%meta name: Asset Lifecycle
+%%meta kind: workflow
+%%workflow AssetLifecycle entity: Asset kind: state
+stateDiagram-v2
+    %% ordered: on its way to the customer.
+    %% installed: fitted, not yet accepted.
+    %% active: in service and covered by its contract.
+    %% suspended: out of use for now.
+    %% retired: at the end of its life.
+    %% returned: sent back.
+    [*] --> ordered
+    ordered   --> installed : install
+    installed --> active    : put_into_service
+    active    --> suspended : suspend
+    suspended --> active    : resume
+    active    --> retired   : retire
+    suspended --> retired   : retire
+    active    --> returned  : return_item
+    suspended --> returned  : return_item
+    retired --> [*]
+    returned --> [*]
+
+    %%rbac role:inventory_manager|dispatcher|field_technician on Asset.install
+    %%rbac role:inventory_manager|dispatcher|field_technician on Asset.put_into_service
+    %%rbac role:inventory_manager|dispatcher|field_technician on Asset.suspend
+    %%rbac role:inventory_manager|dispatcher|field_technician on Asset.resume
+    %%rbac role:inventory_manager|dispatcher|field_technician on Asset.retire
+    %%rbac role:inventory_manager|dispatcher|field_technician on Asset.return_item
+
+%%meta name: Warranty Lifecycle
+%%meta kind: workflow
+%%workflow WarrantyLifecycle entity: Warranty kind: state
+stateDiagram-v2
+    %% pending: waiting for its start date.
+    %% active: claims are accepted.
+    %% suspended: claims wait while a question is settled.
+    %% expired: the end date has passed.
+    %% void: cover was withdrawn.
+    [*] --> pending
+    pending   --> active    : start_cover
+    active    --> suspended : suspend
+    suspended --> active    : resume
+    active    --> expired   : expire
+    suspended --> expired   : expire
+    active    --> void      : void_cover
+    suspended --> void      : void_cover
+    expired --> [*]
+    void --> [*]
+
+    %%rbac role:service_manager|inventory_manager on Warranty.start_cover
+    %%rbac role:service_manager|inventory_manager on Warranty.suspend
+    %%rbac role:service_manager|inventory_manager on Warranty.resume
+    %%rbac role:service_manager|inventory_manager on Warranty.expire
+    %%rbac role:service_manager|inventory_manager on Warranty.void_cover
+
+%%meta name: Service Contract Lifecycle
+%%meta kind: workflow
+%%workflow ServiceContractLifecycle entity: ServiceContract kind: state
+stateDiagram-v2
+    %% draft: terms and entitlements are written.
+    %% pending_approval: a manager reviews it.
+    %% active: its entitlements may be used.
+    %% expiring: renewal is being discussed.
+    %% expired: ended without renewal.
+    %% terminated: ended early.
+    [*] --> draft
+    draft            --> pending_approval : submit
+    pending_approval --> active           : approve
+    pending_approval --> draft            : return_for_changes
+    active           --> expiring         : mark_expiring
+    expiring         --> active           : renew
+    expiring         --> expired          : expire
+    active           --> terminated       : terminate
+    expiring         --> terminated       : terminate
+    expired --> [*]
+    terminated --> [*]
+
+    %%rbac role:service_manager on ServiceContract.submit
+    %%rbac role:service_manager on ServiceContract.approve
+    %%rbac role:service_manager on ServiceContract.return_for_changes
+    %%rbac role:service_manager on ServiceContract.mark_expiring
+    %%rbac role:service_manager on ServiceContract.renew
+    %%rbac role:service_manager on ServiceContract.expire
+    %%rbac role:service_manager on ServiceContract.terminate
+
+%%meta name: Entitlement Lifecycle
+%%meta kind: workflow
+%%workflow EntitlementLifecycle entity: Entitlement kind: state
+stateDiagram-v2
+    %% draft: the level and quantity are set.
+    %% active: applied to new work.
+    %% exhausted: every unit is used.
+    %% suspended: not applied for now.
+    %% expired: its period has ended.
+    [*] --> draft
+    draft     --> active    : activate
+    active    --> exhausted : use_up
+    exhausted --> active    : top_up
+    active    --> suspended : suspend
+    suspended --> active    : resume
+    active    --> expired   : expire
+    exhausted --> expired   : expire
+    suspended --> expired   : expire
+    expired --> [*]
+
+    %%rbac role:service_manager on Entitlement.activate
+    %%rbac role:service_manager on Entitlement.use_up
+    %%rbac role:service_manager on Entitlement.top_up
+    %%rbac role:service_manager on Entitlement.suspend
+    %%rbac role:service_manager on Entitlement.resume
+    %%rbac role:service_manager on Entitlement.expire
+
+%%meta name: Service Channel Lifecycle
+%%meta kind: workflow
+%%workflow ServiceChannelLifecycle entity: ServiceChannel kind: state
+stateDiagram-v2
+    %% draft: being configured and tested.
+    %% active: customer work arrives through it.
+    %% inactive: takes no new work.
+    %% retired: removed.
+    [*] --> draft
+    draft    --> active   : open_channel
+    active   --> inactive : pause_channel
+    inactive --> active   : reopen_channel
+    inactive --> retired  : retire
+    draft    --> retired  : discard
+    retired --> [*]
+
+    %%rbac role:service_manager|integration_admin on ServiceChannel.open_channel
+    %%rbac role:service_manager|integration_admin on ServiceChannel.pause_channel
+    %%rbac role:service_manager|integration_admin on ServiceChannel.reopen_channel
+    %%rbac role:service_manager|integration_admin on ServiceChannel.retire
+    %%rbac role:service_manager|integration_admin on ServiceChannel.discard
+
+%%meta name: Queue Lifecycle
+%%meta kind: workflow
+%%workflow QueueLifecycle entity: Queue kind: state
+stateDiagram-v2
+    %% draft: membership and rules are set.
+    %% active: routing puts work in it.
+    %% inactive: only drained, never filled.
+    %% retired: removed.
+    [*] --> draft
+    draft    --> active   : open_queue
+    active   --> inactive : pause_queue
+    inactive --> active   : resume_queue
+    inactive --> retired  : retire
+    draft    --> retired  : discard
+    retired --> [*]
+
+    %%rbac role:service_manager|workforce_manager on Queue.open_queue
+    %%rbac role:service_manager|workforce_manager on Queue.pause_queue
+    %%rbac role:service_manager|workforce_manager on Queue.resume_queue
+    %%rbac role:service_manager|workforce_manager on Queue.retire
+    %%rbac role:service_manager|workforce_manager on Queue.discard
+
+%%meta name: Routing Configuration Lifecycle
+%%meta kind: workflow
+%%workflow RoutingConfigurationLifecycle entity: RoutingConfiguration kind: state
+stateDiagram-v2
+    %% draft: priorities and capacity are tried out.
+    %% active: the router uses it.
+    %% inactive: set aside.
+    %% retired: removed.
+    [*] --> draft
+    draft    --> active   : activate
+    active   --> inactive : deactivate
+    inactive --> active   : reactivate
+    inactive --> retired  : retire
+    draft    --> retired  : discard
+    retired --> [*]
+
+    %%rbac role:service_manager|workforce_manager on RoutingConfiguration.activate
+    %%rbac role:service_manager|workforce_manager on RoutingConfiguration.deactivate
+    %%rbac role:service_manager|workforce_manager on RoutingConfiguration.reactivate
+    %%rbac role:service_manager|workforce_manager on RoutingConfiguration.retire
+    %%rbac role:service_manager|workforce_manager on RoutingConfiguration.discard
+
+%%meta name: Case Milestone Lifecycle
+%%meta kind: workflow
+%%workflow CaseMilestoneLifecycle entity: CaseMilestone kind: state
+stateDiagram-v2
+    %% active: the clock is running.
+    %% paused: the clock is stopped while the customer is awaited.
+    %% met: done in time.
+    %% breached: late; an escalation is queued on the way in (Milestone Breach Response).
+    %% cancelled: the target no longer applies.
+    [*] --> active
+    active    --> paused    : pause
+    paused    --> active    : resume
+    active    --> met       : meet
+    active    --> breached  : breach
+    active    --> cancelled : cancel
+    paused    --> cancelled : cancel
+    met --> [*]
+    breached --> [*]
+    cancelled --> [*]
+
+    %%rbac role:service_agent|service_manager on CaseMilestone.pause
+    %%rbac role:service_agent|service_manager on CaseMilestone.resume
+    %%rbac role:service_agent|service_manager on CaseMilestone.meet
+    %%rbac role:service_agent|service_manager on CaseMilestone.breach
+    %%rbac role:service_manager on CaseMilestone.cancel
+
+%%meta name: Problem Lifecycle
+%%meta kind: workflow
+%%workflow ProblemLifecycle entity: Problem kind: state
+stateDiagram-v2
+    %% identified: a pattern of incidents is noticed.
+    %% investigating: the cause is being found.
+    %% known_error: the cause and a workaround are published.
+    %% remediation_planned: a permanent fix is scheduled.
+    %% resolved: the fix is in and watched.
+    %% closed: no recurrence.
+    [*] --> identified
+    identified          --> investigating       : investigate
+    investigating       --> known_error         : record_known_error
+    investigating       --> remediation_planned : plan_fix
+    known_error         --> remediation_planned : plan_fix
+    remediation_planned --> resolved            : resolve
+    resolved            --> investigating       : look_again
+    resolved            --> closed              : close
+    closed --> [*]
+
+    %%rbac role:incident_manager|change_manager on Problem.investigate
+    %%rbac role:incident_manager|change_manager on Problem.record_known_error
+    %%rbac role:incident_manager|change_manager on Problem.plan_fix
+    %%rbac role:incident_manager|change_manager on Problem.resolve
+    %%rbac role:incident_manager|change_manager on Problem.look_again
+    %%rbac role:incident_manager|change_manager on Problem.close
+
+%%meta name: Swarm Lifecycle
+%%meta kind: workflow
+%%workflow SwarmLifecycle entity: Swarm kind: state
+stateDiagram-v2
+    %% forming: experts are being asked to join.
+    %% active: working the problem together.
+    %% blocked: waiting for something outside the team.
+    %% resolved: the answer is handed to the case owner.
+    %% dissolved: the team has stood down.
+    [*] --> forming
+    forming   --> active    : begin
+    active    --> blocked   : block
+    blocked   --> active    : unblock
+    active    --> resolved  : resolve
+    resolved  --> dissolved : dissolve
+    forming   --> dissolved : stand_down
+    blocked   --> dissolved : stand_down
+    dissolved --> [*]
+
+    %%rbac role:service_agent|service_manager|incident_manager on Swarm.begin
+    %%rbac role:service_agent|service_manager|incident_manager on Swarm.block
+    %%rbac role:service_agent|service_manager|incident_manager on Swarm.unblock
+    %%rbac role:service_agent|service_manager|incident_manager on Swarm.resolve
+    %%rbac role:service_agent|service_manager|incident_manager on Swarm.dissolve
+    %%rbac role:service_agent|service_manager|incident_manager on Swarm.stand_down
+
+%%meta name: Conversation Lifecycle
+%%meta kind: workflow
+%%workflow ConversationLifecycle entity: Conversation kind: state
+stateDiagram-v2
+    %% waiting: the customer is in the queue.
+    %% active: an agent is talking with them.
+    %% transferred: passed to another agent with its history.
+    %% ended: finished.
+    %% abandoned: the customer left before an answer.
+    [*] --> waiting
+    waiting     --> active      : answer
+    active      --> transferred : transfer
+    transferred --> active      : accept_transfer
+    active      --> ended       : end
+    waiting     --> abandoned   : abandon
+    transferred --> abandoned   : abandon
+    ended --> [*]
+    abandoned --> [*]
+
+    %%rbac role:service_agent|service_manager on Conversation.answer
+    %%rbac role:service_agent|service_manager on Conversation.transfer
+    %%rbac role:service_agent|service_manager on Conversation.accept_transfer
+    %%rbac role:service_agent|service_manager on Conversation.end
+    %%rbac role:service_agent|service_manager on Conversation.abandon
+
+%%meta name: Bot Session Lifecycle
+%%meta kind: workflow
+%%workflow BotSessionLifecycle entity: BotSession kind: state
+stateDiagram-v2
+    %% active: the bot is answering.
+    %% waiting: the customer has not replied yet.
+    %% handed_off: a person takes over; the handoff is queued on the way in (Bot Human Handoff).
+    %% completed: answered without a person.
+    %% failed: the bot could not go on.
+    [*] --> active
+    active     --> waiting    : await_customer
+    waiting    --> active     : customer_replied
+    active     --> handed_off : hand_off
+    waiting    --> handed_off : hand_off
+    active     --> completed  : complete
+    active     --> failed     : fail
+    waiting    --> completed  : time_out
+    handed_off --> [*]
+    completed --> [*]
+    failed --> [*]
+
+    %%rbac role:service_agent|service_manager|ai_governor on BotSession.await_customer
+    %%rbac role:service_agent|service_manager|ai_governor on BotSession.customer_replied
+    %%rbac role:service_agent|service_manager|ai_governor on BotSession.hand_off
+    %%rbac role:service_agent|service_manager|ai_governor on BotSession.complete
+    %%rbac role:service_agent|service_manager|ai_governor on BotSession.fail
+    %%rbac role:service_agent|service_manager|ai_governor on BotSession.time_out
+
+%%meta name: Survey Lifecycle
+%%meta kind: workflow
+%%workflow SurveyLifecycle entity: Survey kind: state
+stateDiagram-v2
+    %% draft: questions are being written.
+    %% active: sent to customers.
+    %% inactive: not sent for now.
+    %% retired: its answers are kept, and it is not sent again.
+    [*] --> draft
+    draft    --> active   : publish
+    active   --> inactive : pause
+    inactive --> active   : resume
+    inactive --> retired  : retire
+    draft    --> retired  : discard
+    retired --> [*]
+
+    %%rbac role:quality_manager|service_manager on Survey.publish
+    %%rbac role:quality_manager|service_manager on Survey.pause
+    %%rbac role:quality_manager|service_manager on Survey.resume
+    %%rbac role:quality_manager|service_manager on Survey.retire
+    %%rbac role:quality_manager|service_manager on Survey.discard
+
+%%meta name: Service Territory Lifecycle
+%%meta kind: workflow
+%%workflow ServiceTerritoryLifecycle entity: ServiceTerritory kind: state
+stateDiagram-v2
+    %% draft: its area and resources are set.
+    %% active: visits are scheduled in it.
+    %% inactive: no new visits.
+    %% retired: merged or removed.
+    [*] --> draft
+    draft    --> active   : open_territory
+    active   --> inactive : close_territory
+    inactive --> active   : resume
+    inactive --> retired  : retire
+    draft    --> retired  : discard
+    retired --> [*]
+
+    %%rbac role:dispatcher|workforce_manager on ServiceTerritory.open_territory
+    %%rbac role:dispatcher|workforce_manager on ServiceTerritory.close_territory
+    %%rbac role:dispatcher|workforce_manager on ServiceTerritory.resume
+    %%rbac role:dispatcher|workforce_manager on ServiceTerritory.retire
+    %%rbac role:dispatcher|workforce_manager on ServiceTerritory.discard
+
+%%meta name: Service Resource Lifecycle
+%%meta kind: workflow
+%%workflow ServiceResourceLifecycle entity: ServiceResource kind: state
+stateDiagram-v2
+    %% available: dispatch may assign visits.
+    %% unavailable: busy, ill or in training.
+    %% leave: on planned leave.
+    %% inactive: no longer scheduled.
+    [*] --> available
+    available   --> unavailable : mark_unavailable
+    unavailable --> available   : mark_available
+    available   --> leave       : start_leave
+    leave       --> available   : end_leave
+    unavailable --> leave       : start_leave
+    available   --> inactive    : deactivate
+    unavailable --> inactive    : deactivate
+    leave       --> inactive    : deactivate
+    inactive    --> available   : reactivate
+    inactive --> [*]
+
+    %%rbac role:dispatcher|workforce_manager on ServiceResource.mark_unavailable
+    %%rbac role:dispatcher|workforce_manager on ServiceResource.mark_available
+    %%rbac role:dispatcher|workforce_manager on ServiceResource.start_leave
+    %%rbac role:dispatcher|workforce_manager on ServiceResource.end_leave
+    %%rbac role:dispatcher|workforce_manager on ServiceResource.deactivate
+    %%rbac role:dispatcher|workforce_manager on ServiceResource.reactivate
+
+%%meta name: Location Lifecycle
+%%meta kind: workflow
+%%workflow LocationLifecycle entity: Location kind: state
+stateDiagram-v2
+    %% draft: being set up.
+    %% active: stock is received, reserved and issued.
+    %% inactive: no movements.
+    %% retired: emptied and removed.
+    [*] --> draft
+    draft    --> active   : open_location
+    active   --> inactive : close_location
+    inactive --> active   : resume
+    inactive --> retired  : retire
+    draft    --> retired  : discard
+    retired --> [*]
+
+    %%rbac role:inventory_manager on Location.open_location
+    %%rbac role:inventory_manager on Location.close_location
+    %%rbac role:inventory_manager on Location.resume
+    %%rbac role:inventory_manager on Location.retire
+    %%rbac role:inventory_manager on Location.discard
+
+%%meta name: Shift Lifecycle
+%%meta kind: workflow
+%%workflow ShiftLifecycle entity: Shift kind: state
+stateDiagram-v2
+    %% proposed: coverage is being planned.
+    %% published: the person can see it.
+    %% accepted: they have agreed.
+    %% changed: the times moved and it must be published again.
+    %% completed: worked.
+    %% cancelled: not needed.
+    [*] --> proposed
+    proposed  --> published : publish
+    published --> accepted  : accept
+    published --> changed   : change
+    accepted  --> changed   : change
+    changed   --> published : publish_again
+    accepted  --> completed : complete
+    proposed  --> cancelled : cancel
+    published --> cancelled : cancel
+    accepted  --> cancelled : cancel
+    changed   --> cancelled : cancel
+    completed --> [*]
+    cancelled --> [*]
+
+    %%rbac role:workforce_manager|service_manager on Shift.publish
+    %%rbac role:workforce_manager|service_manager on Shift.accept
+    %%rbac role:workforce_manager|service_manager on Shift.change
+    %%rbac role:workforce_manager|service_manager on Shift.publish_again
+    %%rbac role:workforce_manager|service_manager on Shift.complete
+    %%rbac role:workforce_manager|service_manager on Shift.cancel
+
+%%meta name: Quality Review Lifecycle
+%%meta kind: workflow
+%%workflow QualityReviewLifecycle entity: QualityReview kind: state
+stateDiagram-v2
+    %% assigned: a reviewer has the interaction.
+    %% scored: the agent sees the score.
+    %% disputed: the agent questions it.
+    %% calibration: reviewers settle it together.
+    %% confirmed: the score stands and coaching follows.
+    [*] --> assigned
+    assigned    --> scored      : score
+    scored      --> disputed    : dispute
+    scored      --> confirmed   : confirm
+    disputed    --> calibration : calibrate
+    disputed    --> scored      : score_again
+    calibration --> confirmed   : confirm
+    confirmed --> [*]
+
+    %%rbac role:quality_manager on QualityReview.score
+    %%rbac role:quality_manager|service_agent on QualityReview.dispute
+    %%rbac role:quality_manager on QualityReview.confirm
+    %%rbac role:quality_manager on QualityReview.calibrate
+    %%rbac role:quality_manager on QualityReview.score_again
+
+%%meta name: Integration Endpoint Lifecycle
+%%meta kind: workflow
+%%workflow IntegrationEndpointLifecycle entity: IntegrationEndpoint kind: state
+stateDiagram-v2
+    %% draft: the connection is configured and tested.
+    %% active: traffic is sent and received.
+    %% inactive: traffic is stopped.
+    %% retired: removed.
+    [*] --> draft
+    draft    --> active   : enable
+    active   --> inactive : disable
+    inactive --> active   : enable_again
+    inactive --> retired  : retire
+    draft    --> retired  : discard
+    retired --> [*]
+
+    %%rbac role:integration_admin on IntegrationEndpoint.enable
+    %%rbac role:integration_admin on IntegrationEndpoint.disable
+    %%rbac role:integration_admin on IntegrationEndpoint.enable_again
+    %%rbac role:integration_admin on IntegrationEndpoint.retire
+    %%rbac role:integration_admin on IntegrationEndpoint.discard
+
+%%meta name: Integration Event Lifecycle
+%%meta kind: workflow
+%%workflow IntegrationEventLifecycle entity: IntegrationEvent kind: state
+stateDiagram-v2
+    %% pending: waiting to be delivered.
+    %% processing: being delivered.
+    %% retrying: the last attempt failed and another is due.
+    %% succeeded: delivered.
+    %% dead_lettered: every attempt failed; it can be replayed once the cause is fixed.
+    %% cancelled: no longer wanted.
+    [*] --> pending
+    pending       --> processing    : process
+    processing    --> succeeded     : succeed
+    processing    --> retrying      : retry
+    retrying      --> processing    : process
+    retrying      --> dead_lettered : give_up
+    processing    --> dead_lettered : give_up
+    pending       --> cancelled     : cancel
+    retrying      --> cancelled     : cancel
+    dead_lettered --> pending       : replay
+    succeeded --> [*]
+    dead_lettered --> [*]
+    cancelled --> [*]
+
+    %%rbac role:integration_admin on IntegrationEvent.process
+    %%rbac role:integration_admin on IntegrationEvent.succeed
+    %%rbac role:integration_admin on IntegrationEvent.retry
+    %%rbac role:integration_admin on IntegrationEvent.give_up
+    %%rbac role:integration_admin on IntegrationEvent.cancel
+    %%rbac role:integration_admin on IntegrationEvent.replay
+
+%%meta name: Consent Lifecycle
+%%meta kind: workflow
+%%workflow ConsentLifecycle entity: Consent kind: state
+stateDiagram-v2
+    %% pending: waiting for proof of the choice.
+    %% granted: the stated use is allowed.
+    %% denied: it is not.
+    %% withdrawn: the customer changed their mind.
+    %% expired: must be asked again.
+    [*] --> pending
+    pending   --> granted   : grant
+    pending   --> denied    : deny
+    granted   --> withdrawn : withdraw
+    granted   --> expired   : expire
+    denied --> [*]
+    withdrawn --> [*]
+    expired --> [*]
+
+    %%rbac role:service_agent|security_admin on Consent.grant
+    %%rbac role:service_agent|security_admin on Consent.deny
+    %%rbac role:service_agent|security_admin on Consent.withdraw
+    %%rbac role:service_agent|security_admin on Consent.expire
+
+%%meta name: Ai Agent Lifecycle
+%%meta kind: workflow
+%%workflow AiAgentLifecycle entity: AiAgent kind: state
+stateDiagram-v2
+    %% draft: purpose, owner and limits are written.
+    %% testing: its answers are measured.
+    %% approved: may be deployed.
+    %% active: serving customers under watch.
+    %% suspended: switched off while an incident is examined.
+    %% retired: removed.
+    [*] --> draft
+    draft     --> testing   : start_testing
+    testing   --> draft     : return_to_design
+    testing   --> approved  : approve
+    approved  --> active    : deploy
+    active    --> suspended : suspend
+    suspended --> active    : resume
+    suspended --> testing   : test_again
+    active    --> retired   : retire
+    suspended --> retired   : retire
+    retired --> [*]
+
+    %%rbac role:ai_governor|security_admin on AiAgent.start_testing
+    %%rbac role:ai_governor|security_admin on AiAgent.return_to_design
+    %%rbac role:ai_governor|security_admin on AiAgent.approve
+    %%rbac role:ai_governor|security_admin on AiAgent.deploy
+    %%rbac role:ai_governor|security_admin on AiAgent.suspend
+    %%rbac role:ai_governor|security_admin on AiAgent.resume
+    %%rbac role:ai_governor|security_admin on AiAgent.test_again
+    %%rbac role:ai_governor|security_admin on AiAgent.retire
+
+%%meta name: Business Hours Lifecycle
+%%meta kind: workflow
+%%workflow BusinessHoursLifecycle entity: BusinessHours kind: state
+stateDiagram-v2
+    %% draft: hours and holidays are entered.
+    %% active: deadlines are counted with it.
+    %% inactive: not used for new policies.
+    %% retired: removed.
+    [*] --> draft
+    draft    --> active   : activate
+    active   --> inactive : deactivate
+    inactive --> active   : reactivate
+    inactive --> retired  : retire
+    draft    --> retired  : discard
+    retired --> [*]
+
+    %%rbac role:workforce_manager|service_manager on BusinessHours.activate
+    %%rbac role:workforce_manager|service_manager on BusinessHours.deactivate
+    %%rbac role:workforce_manager|service_manager on BusinessHours.reactivate
+    %%rbac role:workforce_manager|service_manager on BusinessHours.retire
+    %%rbac role:workforce_manager|service_manager on BusinessHours.discard
+
+%%meta name: Contact Request Lifecycle
+%%meta kind: workflow
+%%workflow ContactRequestLifecycle entity: ContactRequest kind: state
+stateDiagram-v2
+    %% queued: the customer waits for a call.
+    %% assigned: an agent will call.
+    %% completed: the customer was reached.
+    %% expired: not reached in time.
+    %% cancelled: no longer wanted.
+    [*] --> queued
+    queued    --> assigned  : assign
+    assigned  --> completed : complete
+    assigned  --> queued    : return_to_queue
+    queued    --> expired   : expire
+    queued    --> cancelled : cancel
+    assigned  --> cancelled : cancel
+    completed --> [*]
+    expired --> [*]
+    cancelled --> [*]
+
+    %%rbac role:service_agent|service_manager on ContactRequest.assign
+    %%rbac role:service_agent|service_manager on ContactRequest.complete
+    %%rbac role:service_agent|service_manager on ContactRequest.return_to_queue
+    %%rbac role:service_agent|service_manager on ContactRequest.expire
+    %%rbac role:service_agent|service_manager on ContactRequest.cancel
+
+%%meta name: Agent Work Lifecycle
+%%meta kind: workflow
+%%workflow AgentWorkLifecycle entity: AgentWork kind: state
+stateDiagram-v2
+    %% pending: routing is choosing an agent.
+    %% offered: on the agent's screen.
+    %% accepted: the agent has taken it.
+    %% active: being worked.
+    %% completed: done and capacity is freed.
+    %% declined: refused, and may be offered again.
+    %% cancelled: no longer needed.
+    [*] --> pending
+    pending   --> offered   : offer
+    offered   --> accepted  : accept
+    offered   --> declined  : decline
+    accepted  --> active    : start
+    active    --> completed : complete
+    declined  --> offered   : offer_again
+    pending   --> cancelled : cancel
+    offered   --> cancelled : cancel
+    accepted  --> cancelled : cancel
+    active    --> cancelled : cancel
+    completed --> [*]
+    declined --> [*]
+    cancelled --> [*]
+
+    %%rbac role:service_agent|service_manager on AgentWork.offer
+    %%rbac role:service_agent|service_manager on AgentWork.accept
+    %%rbac role:service_agent|service_manager on AgentWork.decline
+    %%rbac role:service_agent|service_manager on AgentWork.start
+    %%rbac role:service_agent|service_manager on AgentWork.complete
+    %%rbac role:service_agent|service_manager on AgentWork.offer_again
+    %%rbac role:service_agent|service_manager on AgentWork.cancel
+
+%%meta name: Skill Lifecycle
+%%meta kind: workflow
+%%workflow SkillLifecycle entity: Skill kind: state
+stateDiagram-v2
+    %% draft: being defined.
+    %% active: routing and planning may ask for it.
+    %% inactive: not asked for.
+    %% retired: removed.
+    [*] --> draft
+    draft    --> active   : activate
+    active   --> inactive : deactivate
+    inactive --> active   : reactivate
+    inactive --> retired  : retire
+    draft    --> retired  : discard
+    retired --> [*]
+
+    %%rbac role:workforce_manager on Skill.activate
+    %%rbac role:workforce_manager on Skill.deactivate
+    %%rbac role:workforce_manager on Skill.reactivate
+    %%rbac role:workforce_manager on Skill.retire
+    %%rbac role:workforce_manager on Skill.discard
+
+%%meta name: Voice Call Lifecycle
+%%meta kind: workflow
+%%workflow VoiceCallLifecycle entity: VoiceCall kind: state
+stateDiagram-v2
+    %% offered: routed to an agent.
+    %% ringing: the agent's phone rings.
+    %% connected: talking.
+    %% on_hold: the customer waits.
+    %% completed: finished, and its outcome is noted.
+    %% abandoned: the caller hung up first.
+    %% failed: the line did not hold.
+    [*] --> offered
+    offered   --> ringing   : ring
+    ringing   --> connected : answer
+    connected --> on_hold   : hold
+    on_hold   --> connected : resume
+    connected --> completed : hang_up
+    on_hold   --> abandoned : abandon
+    offered   --> abandoned : abandon
+    ringing   --> abandoned : abandon
+    offered   --> failed    : fail
+    ringing   --> failed    : fail
+    connected --> failed    : drop
+    completed --> [*]
+    abandoned --> [*]
+    failed --> [*]
+
+    %%rbac role:service_agent|service_manager on VoiceCall.ring
+    %%rbac role:service_agent|service_manager on VoiceCall.answer
+    %%rbac role:service_agent|service_manager on VoiceCall.hold
+    %%rbac role:service_agent|service_manager on VoiceCall.resume
+    %%rbac role:service_agent|service_manager on VoiceCall.hang_up
+    %%rbac role:service_agent|service_manager on VoiceCall.abandon
+    %%rbac role:service_agent|service_manager on VoiceCall.fail
+    %%rbac role:service_agent|service_manager on VoiceCall.drop
+
+%%meta name: Data Category Lifecycle
+%%meta kind: workflow
+%%workflow DataCategoryLifecycle entity: DataCategory kind: state
+stateDiagram-v2
+    %% draft: its place in the tree is being decided.
+    %% active: articles are filed under it.
+    %% inactive: takes no new articles.
+    %% retired: its articles have moved.
+    [*] --> draft
+    draft    --> active   : activate
+    active   --> inactive : deactivate
+    inactive --> active   : reactivate
+    inactive --> retired  : retire
+    draft    --> retired  : discard
+    retired --> [*]
+
+    %%rbac role:knowledge_manager on DataCategory.activate
+    %%rbac role:knowledge_manager on DataCategory.deactivate
+    %%rbac role:knowledge_manager on DataCategory.reactivate
+    %%rbac role:knowledge_manager on DataCategory.retire
+    %%rbac role:knowledge_manager on DataCategory.discard
+
+%%meta name: Work Type Lifecycle
+%%meta kind: workflow
+%%workflow WorkTypeLifecycle entity: WorkType kind: state
+stateDiagram-v2
+    %% draft: duration, skills and steps are set.
+    %% active: planners use it.
+    %% inactive: not used on new work.
+    %% retired: removed.
+    [*] --> draft
+    draft    --> active   : activate
+    active   --> inactive : deactivate
+    inactive --> active   : reactivate
+    inactive --> retired  : retire
+    draft    --> retired  : discard
+    retired --> [*]
+
+    %%rbac role:dispatcher|workforce_manager on WorkType.activate
+    %%rbac role:dispatcher|workforce_manager on WorkType.deactivate
+    %%rbac role:dispatcher|workforce_manager on WorkType.reactivate
+    %%rbac role:dispatcher|workforce_manager on WorkType.retire
+    %%rbac role:dispatcher|workforce_manager on WorkType.discard
+
+%%meta name: Approval Request Lifecycle
+%%meta kind: workflow
+%%workflow ApprovalRequestLifecycle entity: ApprovalRequest kind: state
+stateDiagram-v2
+    %% pending: the approver weighs the evidence.
+    %% approved: the work may go on.
+    %% rejected: refused, with the reason.
+    %% withdrawn: taken back by whoever asked.
+    %% expired: not decided in time.
+    [*] --> pending
+    pending   --> approved  : approve
+    pending   --> rejected  : reject
+    pending   --> withdrawn : withdraw
+    pending   --> expired   : expire
+    approved --> [*]
+    rejected --> [*]
+    withdrawn --> [*]
+    expired --> [*]
+
+    %%rbac role:service_manager|change_manager|incident_manager on ApprovalRequest.approve
+    %%rbac role:service_manager|change_manager|incident_manager on ApprovalRequest.reject
+    %%rbac role:service_manager|change_manager|incident_manager on ApprovalRequest.withdraw
+    %%rbac role:service_manager|change_manager|incident_manager on ApprovalRequest.expire
+
+%%meta name: Configuration Item Lifecycle
+%%meta kind: workflow
+%%workflow ConfigurationItemLifecycle entity: ConfigurationItem kind: state
+stateDiagram-v2
+    %% planned: ordered or being built.
+    %% active: in service.
+    %% degraded: working badly, with an incident open.
+    %% maintenance: taken down on purpose.
+    %% retired: removed.
+    [*] --> planned
+    planned     --> active      : put_into_service
+    active      --> degraded    : mark_degraded
+    degraded    --> active      : restore
+    active      --> maintenance : start_maintenance
+    degraded    --> maintenance : start_maintenance
+    maintenance --> active      : end_maintenance
+    active      --> retired     : retire
+    maintenance --> retired     : retire
+    planned     --> retired     : discard
+    retired --> [*]
+
+    %%rbac role:change_manager|incident_manager on ConfigurationItem.put_into_service
+    %%rbac role:change_manager|incident_manager on ConfigurationItem.mark_degraded
+    %%rbac role:change_manager|incident_manager on ConfigurationItem.restore
+    %%rbac role:change_manager|incident_manager on ConfigurationItem.start_maintenance
+    %%rbac role:change_manager|incident_manager on ConfigurationItem.end_maintenance
+    %%rbac role:change_manager|incident_manager on ConfigurationItem.retire
+    %%rbac role:change_manager|incident_manager on ConfigurationItem.discard
+
+%%meta name: Service Request Lifecycle
+%%meta kind: workflow
+%%workflow ServiceRequestLifecycle entity: ServiceRequest kind: state
+stateDiagram-v2
+    %% submitted: checked and sorted.
+    %% approval: a manager decides.
+    %% approved: may be fulfilled.
+    %% fulfilling: being done.
+    %% completed: done, and the customer is asked to confirm.
+    %% closed: confirmed.
+    %% rejected: refused.
+    %% cancelled: withdrawn.
+    [*] --> submitted
+    submitted  --> approval   : request_approval
+    submitted  --> fulfilling : fulfil
+    approval   --> approved   : approve
+    approval   --> rejected   : reject
+    approved   --> fulfilling : fulfil
+    fulfilling --> completed  : complete
+    completed  --> closed     : close
+    submitted  --> cancelled  : cancel
+    approval   --> cancelled  : cancel
+    approved   --> cancelled  : cancel
+    closed --> [*]
+    rejected --> [*]
+    cancelled --> [*]
+
+    %%rbac role:service_agent|service_manager on ServiceRequest.request_approval
+    %%rbac role:service_agent|service_manager on ServiceRequest.fulfil
+    %%rbac role:service_manager on ServiceRequest.approve
+    %%rbac role:service_manager on ServiceRequest.reject
+    %%rbac role:service_agent|service_manager on ServiceRequest.complete
+    %%rbac role:service_agent|service_manager on ServiceRequest.close
+    %%rbac role:service_agent|service_manager on ServiceRequest.cancel
+
+%%meta name: Release Lifecycle
+%%meta kind: workflow
+%%workflow ReleaseLifecycle entity: Release kind: state
+stateDiagram-v2
+    %% planning: scope and evidence are gathered.
+    %% approval: the change board decides.
+    %% scheduled: waiting for its window.
+    %% deploying: being installed.
+    %% validating: checked in service.
+    %% completed: accepted.
+    %% failed: did not work, and is rolled back or tried again.
+    %% rolled_back: the previous version is restored.
+    %% cancelled: not going ahead.
+    [*] --> planning
+    planning    --> approval    : submit_for_approval
+    approval    --> scheduled   : approve
+    approval    --> planning    : return_to_planning
+    scheduled   --> deploying   : deploy
+    deploying   --> validating  : validate
+    deploying   --> failed      : fail
+    validating  --> completed   : complete
+    validating  --> failed      : fail
+    failed      --> rolled_back : roll_back
+    failed      --> deploying   : deploy_again
+    planning    --> cancelled   : cancel
+    approval    --> cancelled   : cancel
+    scheduled   --> cancelled   : cancel
+    completed --> [*]
+    rolled_back --> [*]
+    cancelled --> [*]
+
+    %%rbac role:change_manager on Release.submit_for_approval
+    %%rbac role:change_manager on Release.approve
+    %%rbac role:change_manager on Release.return_to_planning
+    %%rbac role:change_manager on Release.deploy
+    %%rbac role:change_manager on Release.validate
+    %%rbac role:change_manager on Release.fail
+    %%rbac role:change_manager on Release.complete
+    %%rbac role:change_manager on Release.roll_back
+    %%rbac role:change_manager on Release.deploy_again
+    %%rbac role:change_manager on Release.cancel
+
+%%meta name: Survey Invitation Lifecycle
+%%meta kind: workflow
+%%workflow SurveyInvitationLifecycle entity: SurveyInvitation kind: state
+stateDiagram-v2
+    %% queued: waiting to be sent.
+    %% sent: with the customer.
+    %% opened: seen, not answered.
+    %% completed: answered.
+    %% expired: not answered in time.
+    %% bounced: could not be delivered.
+    [*] --> queued
+    queued    --> sent      : send
+    sent      --> opened    : open
+    sent      --> completed : complete
+    opened    --> completed : complete
+    sent      --> expired   : expire
+    opened    --> expired   : expire
+    sent      --> bounced   : bounce
+    queued    --> expired   : expire
+    completed --> [*]
+    expired --> [*]
+    bounced --> [*]
+
+    %%rbac role:quality_manager|service_manager on SurveyInvitation.send
+    %%rbac role:quality_manager|service_manager on SurveyInvitation.open
+    %%rbac role:quality_manager|service_manager on SurveyInvitation.complete
+    %%rbac role:quality_manager|service_manager on SurveyInvitation.expire
+    %%rbac role:quality_manager|service_manager on SurveyInvitation.bounce

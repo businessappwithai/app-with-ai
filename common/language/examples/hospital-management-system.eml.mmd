@@ -5412,3 +5412,6 @@ stateDiagram-v2
 %%field HOUSEKEEPING_TASK.rejected_at help: When this housekeeping_task moved to REJECTED. Stamped by the application when the move is made; nobody types it.
 %%field HOUSEKEEPING_TASK.cancelled_at help: When this housekeeping_task moved to CANCELLED. Stamped by the application when the move is made; nobody types it.
 %%section entity: HOUSEKEEPING_TASK; name: Progress; help: When this housekeeping_task reached each status, stamped by the application as the record moves; the status itself is shown in the header.; rows: assigned_at, in_progress_at | inspection_at, rejected_at | cancelled_at
+
+%% Not a state the record moves through, so no flow is drawn for it.
+%%entity FACILITY stateless: the Indian state its address is in

@@ -80,7 +80,11 @@ describe("the published models' reporting packs", () => {
        table: the words, the display columns and the closed vocabularies a database cannot know. */
     it(`${file} carries a dictionary that states what the model says, table by table`, () => {
       const model = parseModel(readFileSync(resolve(ROOT, file), "utf8"));
-      const options = { projectName: "published", name: "Published", description: "A published model" };
+      const options = {
+        projectName: "published",
+        name: "Published",
+        description: "A published model",
+      };
       const pack = buildReportingPack(model, options);
       const { tables } = pack.dictionary;
 
@@ -115,7 +119,11 @@ describe("the published models' reporting packs", () => {
             [];
           if (declared.length > 0) {
             expect(column.enumValues, `${spec.table}.${column.name}`).toBeDefined();
-            for (const value of declared) expect(column.enumValues).toContain(value);
+            for (const value of declared) {
+              // `final` is the lifecycle's own word: no record of a drawn flow can hold it.
+              if (column.isState && value === "final") continue;
+              expect(column.enumValues).toContain(value);
+            }
             if (!column.isState) expect(column.enumValues).toEqual(declared);
           } else if (!column.isState) {
             expect(column.enumValues).toBeUndefined();
@@ -125,9 +133,12 @@ describe("the published models' reporting packs", () => {
         // Display columns are columns of the table, and `isDisplay` says the same thing.
         const names = new Set(spec.columns.map((c) => c.name));
         for (const name of spec.displayColumns) expect(names.has(name)).toBe(true);
-        expect(spec.columns.filter((c) => c.isDisplay).map((c) => c.name).sort()).toEqual(
-          [...spec.displayColumns].sort()
-        );
+        expect(
+          spec.columns
+            .filter((c) => c.isDisplay)
+            .map((c) => c.name)
+            .sort()
+        ).toEqual([...spec.displayColumns].sort());
         expect(spec.columns.filter((c) => c.isState).length).toBeLessThanOrEqual(1);
 
         // The form order is a sequence with no repeats.
@@ -143,7 +154,9 @@ describe("the published models' reporting packs", () => {
   }
 
   it("the CRM's opportunity stage lists the stages the model declares", () => {
-    const model = parseModel(readFileSync(resolve(ROOT, "common/language/examples/crm.eml.mmd"), "utf8"));
+    const model = parseModel(
+      readFileSync(resolve(ROOT, "common/language/examples/crm.eml.mmd"), "utf8")
+    );
     const pack = buildReportingPack(model, { projectName: "crm", name: "CRM", description: "d" });
     const opportunity = pack.dictionary.tables.find((t) => t.table === "bus_opportunity");
     const stage = opportunity?.columns.find((c) => c.name === "stage");

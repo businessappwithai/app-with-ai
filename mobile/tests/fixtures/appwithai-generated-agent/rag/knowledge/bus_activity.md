@@ -11,7 +11,6 @@ Opened in the **Activity** window, on the **Activity** tab.
 ### Activity — What was done or has to be done, how urgent it is, and whose it is.
 - **Activity Type**, Choice, required, one of Call, Email, Meeting, Task, Note, Demo — What happened — a call, a meeting, an email, a task.
 - **Subject**, Text, required — The activity in one line, as it reads on a timeline.
-- **Status**, Choice, required, one of Planned, In progress, Completed, Cancelled — Whether this is still to do, in hand, or done.
 - **Priority**, Choice, required, one of Low, Medium, High, Urgent — How urgent it is, for the person whose list it is on.
 - **Owner**, Lookup, required, points at User — The user who did it, or has to.
 - **Description**, Long text — What was said, agreed or found out.
@@ -29,6 +28,9 @@ Opened in the **Activity** window, on the **Activity** tab.
 - **Support Case**, Lookup, points at Support Case — The case it was part of handling.
 - **Contract**, Lookup, points at Contract — The agreement it concerned.
 
+### Other — Fields the model did not place in a section.
+- **Status**, Choice, required, one of Planned, In progress, Completed, Cancelled — Whether this is still to do, in hand, or done.
+
 ## Related records
 - Belongs to one Account.
 - Belongs to one Contact.
@@ -37,6 +39,17 @@ Opened in the **Activity** window, on the **Activity** tab.
 - Belongs to one Contract.
 - Belongs to one Support Case.
 - Belongs to one User.
+
+## How to move an Activity on: its buttons
+An Activity starts at Planned and is final at Completed or Cancelled. Open the record and press one of its buttons; you see the ones you may press.
+
+- **In progress** (start): moves it from Planned to In progress. Pressed by Account Executive, Marketing Manager, Sales Manager, Sales Ops, Sales Rep, Support Agent, Support Manager.
+- **Completed** (complete): moves it from Planned to Completed. Pressed by Account Executive, Marketing Manager, Sales Manager, Sales Ops, Sales Rep, Support Agent, Support Manager.
+- **Cancelled** (cancel): moves it from Planned to Cancelled. Pressed by Account Executive, Marketing Manager, Sales Manager, Sales Ops, Sales Rep, Support Agent, Support Manager.
+- **Completed** (complete): moves it from In progress to Completed. Pressed by Account Executive, Marketing Manager, Sales Manager, Sales Ops, Sales Rep, Support Agent, Support Manager.
+- **Cancelled** (cancel): moves it from In progress to Cancelled. Pressed by Account Executive, Marketing Manager, Sales Manager, Sales Ops, Sales Rep, Support Agent, Support Manager.
+- **Draft** (reopen): moves it from Completed to Draft. Pressed by the administrator.
+- **Draft** (reopen): moves it from Cancelled to Draft. Pressed by the administrator.
 
 ## Who may read it
 Account Executive, Marketing Manager, Sales Manager, Sales Ops, Sales Rep, Support Agent, Support Manager, and the Administrator. Other people do not see it at all.
@@ -55,4 +68,4 @@ On the reporting platform. Ask for one by its name.
 - Report: Average duration minutes per month
 - Report: The ten largest activities by duration minutes
 - Report: Activities per account
-- …and 29 more; search by name.
+- …and 31 more; search by name.
