@@ -778,6 +778,14 @@ describe("ReportingConnector", () => {
 });
 
 describe("projection helpers", () => {
+  it("shows an amount as the application's screen does, not at the column's scale", () => {
+    const shown = (stored: unknown) => projectRecord({ id: "r1", amount: stored },
+      [{ name: "Amount", column_name: "amount", sys_reference_id: 12 }]).fields["Amount"];
+    expect(shown("0.500000")).toBe("0.50");
+    expect(shown("480000000.000000")).toBe("480,000,000.00");
+    expect(shown("1.234500")).toBe("1.2345");
+  });
+
   it("masks as the application's list does", () => {
     expect(obscureValue("4111-1111-1111-1111", "904")).toBe("****-****-****-1111");
     expect(obscureValue("4111111111111111", "944")).toBe("4111********1111");
