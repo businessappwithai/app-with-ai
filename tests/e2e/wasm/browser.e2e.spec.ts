@@ -208,7 +208,7 @@ test.describe.serial("@browser generating and running the CRM", () => {
     // website/html/models/crm.eml.mmd is the copy this page loads and it must stay identical to
     // common/language/examples/crm.eml.mmd — they had drifted, and this number is
     // what noticed.
-    expect(tally["Access rules"]).toBe("88");
+    expect(tally["Access rules"]).toBe("132");
 
     await expect(page.locator("#build-phases .build__phase").nth(2)).toHaveAttribute(
       "data-state",
