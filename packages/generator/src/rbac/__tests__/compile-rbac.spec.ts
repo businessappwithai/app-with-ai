@@ -83,9 +83,9 @@ describe("compileRbac", () => {
     // .view resolves to "read", which also mirrors onto create/update/delete
     // (see "mirrors a read restriction" below) — find the read rule itself
     // rather than assume it sorts first.
-    expect(
-      ops("%%rbac role:a on Order.view").find((r) => r.operation === "read")?.operation
-    ).toBe("read");
+    expect(ops("%%rbac role:a on Order.view").find((r) => r.operation === "read")?.operation).toBe(
+      "read"
+    );
   });
 
   it("merges two directives on the same pair instead of the last one winning", () => {
@@ -325,8 +325,11 @@ describe("compileRbac — moves along the status flow", () => {
 
   it("skips an edge the diagram does not draw", () => {
     const warnings: string[] = [];
-    const compiled = compileRbac("%%rbac role:x on Order.submitted->draft", ENTITIES, MACHINES, (m) =>
-      warnings.push(m)
+    const compiled = compileRbac(
+      "%%rbac role:x on Order.submitted->draft",
+      ENTITIES,
+      MACHINES,
+      (m) => warnings.push(m)
     );
     expect(compiled.transitions).toEqual([]);
     expect(warnings[0]).toContain("a move in Order's state machine");

@@ -31,7 +31,11 @@
  * so operation rules live in `sys_operation_access`.
  */
 
-import { LIFECYCLE_DRAFT, normalizeEvent, REOPEN_EVENT } from "../../../../common/language/state-field";
+import {
+  LIFECYCLE_DRAFT,
+  normalizeEvent,
+  REOPEN_EVENT,
+} from "../../../../common/language/state-field";
 
 /** The CRUD operations an `%%rbac` directive may restrict. */
 export const RBAC_OPERATIONS = ["create", "read", "update", "delete"] as const;
@@ -69,7 +73,8 @@ const OPERATION_ALIASES: Record<string, RbacOperation | "*"> = {
  * event (`close_won`), an edge the diagram did not label (`negotiation->closed_won`),
  * or `reopen`.
  */
-const DIRECTIVE = /^%%rbac\s+(\S+)\s+on\s+([A-Za-z_]\w*)\.([A-Za-z_*][\w-]*(?:->[A-Za-z_]\w*)?)\s*$/;
+const DIRECTIVE =
+  /^%%rbac\s+(\S+)\s+on\s+([A-Za-z_]\w*)\.([A-Za-z_*][\w-]*(?:->[A-Za-z_]\w*)?)\s*$/;
 
 /** One state change a transition rule covers: `from` → `to` on the status column. */
 export interface RbacTransitionEdge {
@@ -209,7 +214,8 @@ export function compileRbac(
           .find((state) => state.toLowerCase() === LIFECYCLE_DRAFT) ?? LIFECYCLE_DRAFT;
       for (const edge of machine.transitions) {
         if (arrow) {
-          if (edge.from === arrow[1] && edge.to === arrow[2]) found.push({ from: edge.from, to: edge.to });
+          if (edge.from === arrow[1] && edge.to === arrow[2])
+            found.push({ from: edge.from, to: edge.to });
         } else if (edge.trigger && normalizeEvent(edge.trigger) === normalizeEvent(target)) {
           // Events are written as they read in a diagram (`close won`,
           // `counter-signed`); a directive spells the same thing in one token.
