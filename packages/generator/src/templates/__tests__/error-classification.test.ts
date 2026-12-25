@@ -13,12 +13,20 @@
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { BadRequestException, ConflictException, HttpException, NotFoundException } from "@nestjs/common";
+import {
+  BadRequestException,
+  ConflictException,
+  HttpException,
+  NotFoundException,
+} from "@nestjs/common";
 import { describe, expect, it } from "vitest";
 
 import { generatedErrorCatalogue } from "../../logging/generated-spec";
 import { appError } from "../../../templates/tanstack-start-nestjs/backend/src/common/errors/app-error";
-import { classify } from "../../../templates/tanstack-start-nestjs/backend/src/common/errors/classify";
+import {
+  classify,
+  failureReason,
+} from "../../../templates/tanstack-start-nestjs/backend/src/common/errors/classify";
 
 const ERRORS_DIR = join(
   import.meta.dirname,
@@ -31,7 +39,11 @@ describe("an error the application throws on purpose", () => {
     expect(result.status).toBe(409);
     expect(result.category).toBe("conflict");
     expect(result.code).toBe("VERSION_CONFLICT");
-    expect(result.details).toMatchObject({ code: "VERSION_CONFLICT", category: "conflict", entity: "Order" });
+    expect(result.details).toMatchObject({
+      code: "VERSION_CONFLICT",
+      category: "conflict",
+      entity: "Order",
+    });
     expect(result.level).toBe("info");
   });
 
@@ -111,7 +123,9 @@ describe("a database error", () => {
   });
 
   it("reads any other SQLSTATE as a database error and hides the cause", () => {
-    const result = classify(driver({ code: "42P01", message: 'relation "bus_secret" does not exist' }));
+    const result = classify(
+      driver({ code: "42P01", message: 'relation "bus_secret" does not exist' })
+    );
     expect(result.code).toBe("DATABASE_ERROR");
     expect(result.message).not.toContain("bus_secret");
   });
@@ -153,5 +167,23 @@ describe("anything else", () => {
 describe("the catalogue committed beside the classifier", () => {
   it("is exactly what the generator writes", () => {
     expect(readFileSync(join(ERRORS_DIR, "catalogue.ts"), "utf-8")).toBe(generatedErrorCatalogue());
+  });
+});
+
+describe("the reason a save or a delete failed", () => {
+  it("never shows the database's own words, which name tables and constraints", () => {
+    const driver = Object.assign(
+      new Error('update or delete on table "bus_report" violates foreign key constraint "fk_x"'),
+      { code: "23503" }
+    );
+    expect(failureReason(driver, "DELETE").message).toBe(
+      "This record is still referenced by other records."
+    );
+  });
+
+  it("passes a refusal that was written for the reader", () => {
+    expect(failureReason(new Error("A resolved case needs resolution notes"), "POST").message).toBe(
+      "A resolved case needs resolution notes"
+    );
   });
 });

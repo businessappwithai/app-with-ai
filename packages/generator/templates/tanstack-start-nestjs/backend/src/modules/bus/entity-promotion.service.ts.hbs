@@ -23,7 +23,7 @@
  */
 
 import { stateKey } from '../../common/i18n-catalogue';
-import { labelOf, say } from '../../common/say';
+import { labelOf, say, sayKey } from '../../common/say';
 import { Injectable, Inject, forwardRef } from '@nestjs/common';
 import { sql, type Kysely } from 'kysely';
 import { InjectDatabase } from '../../database/database.service.decorator';
@@ -33,7 +33,7 @@ import { RulesService } from '../rules/rules.service';
 import type { MatchedAction } from '../rules/rules.service';
 import { WorkflowRunError, WorkflowService } from '../workflow/workflow.service';
 import { LIFECYCLE_ERROR, lifecycleOf, phaseOf, type LifecyclePhase } from '../../common/lifecycle';
-import { classify } from '../../common/errors/classify';
+import { classify, failureReason } from '../../common/errors/classify';
 import { getLogger } from '../../common/logging/logger.service';
 
 /**
@@ -396,7 +396,9 @@ export class EntityPromotionService {
     entityData: Record<string, unknown>,
     actor?: PromotionActor,
   ): Promise<PromotionResult> {
-    const error = err?.message ?? String(err);
+    const method = base.operation === 'delete' ? 'DELETE' : 'POST';
+    const reason = failureReason(err, method);
+    const error = (reason.phrase && sayKey(reason.phrase.key, reason.phrase.values)) ?? reason.message;
     const message = this.buildFailureMessage(base, failedStep, error);
     // A workflow that failed leaves the record where it was — the save stands, the
     // record stays a draft, and the reason is on it. Only a refusing rule sends it
@@ -406,11 +408,11 @@ export class EntityPromotionService {
     // A refusal is a verdict on the values, a process that failed under a rule's eye,
     // or a database constraint (deleting a parent that still has children): the
     // caller's problem, not the operator's emergency. Anything else is.
-    if (workflowFailure || classify(err, base.operation === 'delete' ? 'DELETE' : 'POST').status < 500) {
+    if (workflowFailure || classify(err, method).status < 500) {
       this.log.event('entity.promotion.refused', {
         entity: base.entityName,
         recordId: base.entityId,
-        reason: `${failedStep}: ${error}`,
+        reason: `${failedStep}: ${err?.message ?? String(err)}`,
       });
     } else {
       this.log.event('entity.promotion.failed', {

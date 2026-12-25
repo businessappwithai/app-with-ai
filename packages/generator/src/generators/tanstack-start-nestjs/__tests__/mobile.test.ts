@@ -91,6 +91,16 @@ describe("renderMobileAgent", () => {
     for (const [, , plural] of ranked) expect(suggestions).not.toContain(plural!);
   });
 
+  it("offers a record type with an acronym in its name under a name the application knows", () => {
+    const model = crm();
+    const [first] = model.entities;
+    const files = renderMobileAgent(
+      { ...model, entities: [{ ...first!, name: "AMLScreening" }] },
+      "crm"
+    );
+    expect(files["agent.yaml"]).toContain('name: "AML Screening", plural: "AML screenings"');
+  });
+
   it("carries one knowledge page per entity from the assistant's skills, front matter removed", () => {
     const model = crm();
     const files = renderMobileAgent(model, "crm");

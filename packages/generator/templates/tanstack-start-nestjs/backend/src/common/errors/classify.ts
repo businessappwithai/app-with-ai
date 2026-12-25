@@ -229,6 +229,22 @@ function hasClientStatus(value: unknown): value is { statusCode: number; message
   return typeof status === 'number' && status >= 400 && status < 500;
 }
 
+/**
+ * Why a save or a delete failed, in words for the person doing it. A database's own text names
+ * tables and constraints, so it is replaced by what that refusal means; anything else (a rule's
+ * refusal, a workflow's) is already written for a reader and passes as it is.
+ */
+export function failureReason(
+  exception: unknown,
+  method: string
+): { message: string; phrase?: Phrase } {
+  const message = (exception as { message?: string } | null)?.message ?? String(exception);
+  if (!(exception instanceof Error) || exception instanceof HttpException) return { message };
+  if (!isDatabaseError(exception as unknown as DriverError)) return { message };
+  const classified = classify(exception, method);
+  return { message: String(classified.message), phrase: classified.phrase };
+}
+
 export function classify(exception: unknown, method = 'GET'): Classified {
   if (exception instanceof AppError) {
     const base = classifyHttp(exception);

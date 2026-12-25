@@ -385,6 +385,18 @@ export class ApplicationDictionary {
   }
 }
 
+const AMOUNT = 12;
+
+/**
+ * An amount as the application's record screen writes it. The API answers a numeric column as text
+ * at the column's scale ("0.500000"); only the decimals the value has are kept past the second.
+ */
+function amount(value: unknown): unknown {
+  if (typeof value !== "number" && typeof value !== "string") return value;
+  if (value === "" || Number.isNaN(Number(value))) return value;
+  return Number(value).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 6 });
+}
+
 /**
  * A record as the screen shows it: label → value, displayed fields only, in screen order.
  * The record's `id` is kept apart so the model can name the record again; an encrypted field is
@@ -417,7 +429,8 @@ export function projectRecord(
     }
     const option = Array.isArray(field.options)
       ? field.options.find((o) => o.value === value) : undefined;
-    const shown = option === undefined ? value : option.label;
+    const shown = option !== undefined ? option.label
+      : field.sys_reference_id === AMOUNT ? amount(value) : value;
     out[field.name] = shown;
     if (field.is_state_field === true && typeof shown === "string" && shown !== "") status = shown;
   }
