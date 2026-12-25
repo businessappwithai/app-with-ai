@@ -15320,6 +15320,16 @@ function compileRbac(source, knownEntities = [], stateMachines = [], onWarn = ()
       transitions.set(key, { entity, transition, edges, roles: new Set(roles) });
     }
   }
+  for (const rule of [...operations.values()]) {
+    if (rule.operation !== "read")
+      continue;
+    for (const operation of ["create", "update", "delete"]) {
+      const key = `${rule.entity}:${operation}`;
+      if (!operations.has(key)) {
+        operations.set(key, { entity: rule.entity, operation, roles: new Set(rule.roles) });
+      }
+    }
+  }
   return {
     operations: [...operations.values()].map(({ entity, operation, roles }) => ({
       entity,

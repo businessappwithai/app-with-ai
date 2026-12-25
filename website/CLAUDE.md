@@ -807,7 +807,7 @@ against the schema the generator emits by the orchestrator's `check:pack` in CI,
 no dots on purpose — the audit's *name is lower-case and hyphenated* check reads it.
 
 **The education model — `#education`.** `guide/models/education-management-system.eml.mmd` is a fee-charging
-school in 25 entities, 37 enums, 15 rules, 16 state machines, 7 sagas and 140 access restrictions across
+school in 25 entities, 37 enums, 15 rules, 16 state machines, 7 sagas and 169 access restrictions across
 eight roles, with **147 `%%report` directives** and 80 `%%dashboard` lines; 0 errors, 0 warnings, no notes, 23/23 under the audit.
 Its header comment used to say nineteen entities, five lifecycles and two sagas (the original model's
 figures); it states the current ones. The per-entity notes and narrative documents beside it upstream
@@ -1590,7 +1590,7 @@ through — is now `llms.txt` §1, whose *walk me through it* pace is the same g
   moves are action buttons now), 26 `%%rbac` lines (every move granted); 0 errors, 0 warnings, no notes, and 23/23 under `guide/audit-model.mjs`.
   The hospital model scores 23/23 as well, and is the larger worked example: **88
   entities, 1100 columns, 132 enums, 51 state machines, one saga, 3 rules, one hook
-  and 355 access rules across 30 roles** (every move granted by name), 0 errors and 0 warnings (21 notes:
+  and 619 access rules across 30 roles** (every move granted by name), 0 errors and 0 warnings (21 notes:
   EML502 references with no parent entity, and one EML155 line item of a line item). Its keys are `string id PK`
   (they were `string <entity>_id PK FK`, which `EML104` now reports), and its 51 machines draw named branches
   rather than one unlabelled chain each. It carries 595 `%%report` directives, all derived from its structure, and 300 `%%dashboard` lines. It is held

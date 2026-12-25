@@ -21,6 +21,8 @@
   "bus.changeNotSavedRecordKeeps": "This change was not saved: {reason}. The record keeps its status and its previous values.",
   "bus.computedField_one": "{fields} is a computed field: drawn on the screen, never stored, so a list cannot be filtered or sorted by it.",
   "bus.computedField_other": "{fields} are computed fields: drawn on the screen, never stored, so a list cannot be filtered or sorted by them.",
+  "bus.unknownField_one": "{fields} is not a field on this record.",
+  "bus.unknownField_other": "{fields} are not fields on this record.",
   "bus.couldNotDelete": "Could not delete {entity} {id}",
   "bus.didNotGoThroughRecord": "\"{label}\" did not go through: {reason}. The record is still \"{from}\".",
   "bus.entityNotFound": "Entity '{entity}' not found",

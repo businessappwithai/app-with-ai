@@ -707,14 +707,20 @@ export class SysController {
    * Returns the accounts from `password_list.txt` at the project root so the
    * sign-in screen can list them without hardcoding anything in source.
    *
-   * Public — called before sign-in, so no session is available. If the file is
-   * absent (production cleanup) the response is an empty list and no password,
-   * and the sign-in screen shows nothing.
+   * Public — called before sign-in, so no session is available. **Refused
+   * outright in production** (`NODE_ENV=production`), whether or not the file
+   * happens to exist there: this hands a working password for every seeded
+   * account, administrator included, to an unauthenticated caller, so it may
+   * never answer with real credentials outside a disposable local/demo
+   * environment. If the file is absent (production cleanup, or simply never
+   * generated) the response is an empty list and no password, and the
+   * sign-in screen shows nothing.
    */
   @Public()
   @Get('demo-accounts')
-  @ApiOperation({ summary: 'Seeded accounts for the sign-in page (public)' })
+  @ApiOperation({ summary: 'Seeded accounts for the sign-in page (public, non-production only)' })
   async getDemoAccounts(): Promise<{ accounts: Array<{ email: string; role: string; isAdmin: boolean; entities: number }>; password: string }> {
+    if (process.env.NODE_ENV === 'production') return { accounts: [], password: '' };
     const { readFileSync, existsSync } = await import('node:fs');
     const { join } = await import('node:path');
     const filePath = join(process.cwd(), '..', 'password_list.txt');
