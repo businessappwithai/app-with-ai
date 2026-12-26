@@ -89,4 +89,6 @@ jobs:
           path: |
             ${{ runner.temp }}/qa/screenshots
             ${{ runner.temp }}/qa/logs
+          # The application's own logs are dot files.
+          include-hidden-files: true
           if-no-files-found: ignore
