@@ -1446,6 +1446,80 @@ class CheckEngine {
   }
 
   /**
+   * EML198: a total stored on a header whose line items carry the figures. It is a
+   * rollup, unless a rule or workflow has to read it — the server never sees a
+   * computed field, so a business rule keeps the total stored. A report does not:
+   * it adds up the child rows in its own SQL.
+   */
+  private checkStoredHeaderTotals(): void {
+    const totals = /^(?:(?:sub|grand)_?total|total(?:_.+)?|.+_total|balance_due)$/;
+    const figures = /(?:^|_)(?:amount|total|price|cost|value)(?:_|$)/;
+    const numeric = (a: EmlAttribute) => a.type === "integer" || a.type === "decimal";
+
+    const lines = new Map<string, string[]>();
+    for (const { text } of this.src.findAll(/^\s*%%entity\b/)) {
+      const m = text.trim().match(/^%%entity\s+(\w+)\s+parent\s*:\s*(\w+)\s*$/);
+      if (!m) continue;
+      const child = this.model.entities.find((e) => e.name === m[1]);
+      if (!child?.attributes.some((a) => numeric(a) && figures.test(a.name))) continue;
+      lines.set(m[2] as string, [...(lines.get(m[2] as string) ?? []), child.name]);
+    }
+    if (!lines.size) return;
+
+    const computed = new Set(
+      this.src
+        .findAll(/^\s*%%field\s+\w+\.\w+\s+(?:rollup|calculated)\s*:/)
+        .map(({ text }) => text.trim().split(/\s+/)[1] as string)
+    );
+    const read = new Set(
+      this.serverColumnReads().map((r) => `${r.entity.toLowerCase()}.${r.column}`)
+    );
+    // A rule's flowchart is a reader too.
+    let ruled = "";
+    for (const { text } of this.src.findAll(/\S/)) {
+      const line = text.trim();
+      if (line.startsWith("%%rule")) {
+        ruled = line.match(/^%%rule\s+\S+\s+on\s+(\w+)/)?.[1] ?? "";
+      } else if (line.startsWith("%%workflow") || line.startsWith("erDiagram")) {
+        ruled = "";
+      } else if (ruled && !line.startsWith("%%")) {
+        for (const word of line.match(/\b[A-Za-z_]\w*\b/g) ?? []) {
+          read.add(`${ruled.toLowerCase()}.${word}`);
+        }
+      }
+    }
+
+    for (const [header, children] of lines) {
+      const entity = this.model.entities.find((e) => e.name === header);
+      for (const a of entity?.attributes ?? []) {
+        if (!numeric(a) || !totals.test(a.name)) continue;
+        if (computed.has(`${header}.${a.name}`)) continue;
+        if (read.has(`${header.toLowerCase()}.${a.name}`)) continue;
+        this.warn(
+          "EML198",
+          `${header}.${a.name} is a stored total on a header whose line items (${children.join(", ")}) carry the figures.`,
+          {
+            line: this.attributeLine(header, a.name),
+            hint: `Roll it up: %%field ${header}.${a.name} rollup: sum(<Child>.<column>), or calculated: over rollups. It stays stored only when a rule or workflow has to read it.`,
+          }
+        );
+      }
+    }
+  }
+
+  /** The line of a column inside its entity's erDiagram block. */
+  private attributeLine(entity: string, column: string): number | undefined {
+    let inside = false;
+    for (const { lineNo, text } of this.src.findAll(/\S/)) {
+      const line = text.trim();
+      if (line === `${entity} {`) inside = true;
+      else if (inside && line === "}") return undefined;
+      else if (inside && line.split(/\s+/)[1] === column) return lineNo;
+    }
+    return undefined;
+  }
+
+  /**
    * The columns named by what the server evaluates, beyond a rule's flowchart and
    * a report's SQL: `%%action`, rule graphs, saga steps, guards and loops, and a
    * `%%tab`'s order and filter. Prose (`message:`, labels, quoted literals) is not
@@ -1689,6 +1763,7 @@ class CheckEngine {
 
     this.checkFieldLogicTargets(entityAttrMap);
     this.checkComputedFields();
+    this.checkStoredHeaderTotals();
     this.checkFieldProperties();
 
     // EML146: A lifecycle column nobody bound to an enum.

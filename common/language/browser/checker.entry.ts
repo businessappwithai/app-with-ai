@@ -344,6 +344,9 @@ const REPORTING_COVERAGE = new Set(["EML298", "EML299"]);
  */
 const STATE_FLOWS = new Set(["EML246", "EML247"]);
 
+/** A header total stored though nothing on the server reads it (§3.7.10). */
+const STORED_TOTALS = new Set(["EML198"]);
+
 /** Said wherever a model is not clean yet, because one tidy round reads like the end of the work. */
 const KEEP_GOING =
   `Go round again until a run prints 0 errors and 0 warnings. Do not give up before at least ` +
@@ -421,7 +424,9 @@ export function formatReport(report: CheckReport): string {
       : report.issues.length > 0
         ? report.issues.some((issue) => STATE_FLOWS.has(issue.code))
           ? " — the generator accepts this model; the state flow notes above must be answered"
-          : " — notes are advisory; the generator accepts this model"
+          : report.issues.some((issue) => STORED_TOTALS.has(issue.code))
+            ? " — the generator accepts this model; the stored header totals above must be rolled up"
+            : " — notes are advisory; the generator accepts this model"
         : "";
   // Only when a base was given; without one the verdict is what it always was.
   const kept = report.preservation ? ` · ${preservationVerdict(report.preservation)}` : "";

@@ -486,8 +486,6 @@ erDiagram
     %% ---- Bounded numbers ----------------------------------------------------
     %%field AssayRun.z_prime                   min: -10
     %%field AssayRun.z_prime                   max: 1
-    %%field Compound.lipinski_violations       min: 0
-    %%field Compound.lipinski_violations       max: 4
     %%field AdmetProfile.cyp3a4_inhibition_percent min: 0
     %%field AdmetProfile.cyp3a4_inhibition_percent max: 100
     %%field AdmetProfile.plasma_protein_bound_percent min: 0
@@ -563,6 +561,7 @@ erDiagram
     %%field Compound.hydrogen_bond_acceptors help: Count of hydrogen bond acceptors, computed from the structure.
     %%field Compound.rotatable_bonds help: Count of rotatable bonds. More flexibility usually means a worse binder and worse oral absorption.
     %%field Compound.lipinski_violations help: How many of Lipinski's four rule-of-five criteria the compound breaks. Two or more is a warning rather than a verdict.
+    %%field Compound.lipinski_violations calculated: if(@molecular_weight@>500, 1, 0) + if(@logp@>5, 1, 0) + if(@hydrogen_bond_donors@>5, 1, 0) + if(@hydrogen_bond_acceptors@>10, 1, 0)
     %%field Compound.registration_status help: Where the compound is in registration. Only an approved compound may be screened.
     %%field Compound.registered_by_id help: The chemist who registered the structure.
 
@@ -946,7 +945,7 @@ stateDiagram-v2
 
 %% -- medicinal_chemist: the molecules they are designing ---------------------
     %%report chem-compounds-awaiting-registration title: Compounds stuck before registration entity: Compound help: A compound that is drawn but not registered cannot be ordered, assayed or cited. It is the commonest bottleneck in the chain and it is invisible unless somebody counts. sql: SELECT c.compound_number, c.common_name, s.name AS series, c.registration_status, EXTRACT(day FROM now() - c.created_at)::int AS days_waiting FROM bus_compound c LEFT JOIN bus_compound_series s ON s.id = c.compound_series_id WHERE c.deleted_at IS NULL AND c.registration_status IN ('draft', 'pending_review') AND c.created_at < now() - interval '7 days' ORDER BY days_waiting DESC
-    %%report chem-rule-of-five-violations title: Compounds outside the rule of five entity: Compound chart: bar x: series y: violators help: Not a rule and not a refusal, but the flag a chemist wants before committing a series to in vivo work. Two or more violations is where oral exposure usually stops being likely. sql: SELECT COALESCE(s.name, '(no series)') AS series, COUNT(*) AS violators, ROUND(AVG(c.molecular_weight)) AS mean_mw, ROUND(AVG(c.logp), 2) AS mean_logp FROM bus_compound c LEFT JOIN bus_compound_series s ON s.id = c.compound_series_id WHERE c.deleted_at IS NULL AND c.lipinski_violations >= 2 GROUP BY s.id, s.name ORDER BY violators DESC
+    %%report chem-rule-of-five-violations title: Compounds outside the rule of five entity: Compound chart: bar x: series y: violators help: Not a rule and not a refusal, but the flag a chemist wants before committing a series to in vivo work. Two or more violations is where oral exposure usually stops being likely. sql: SELECT COALESCE(s.name, '(no series)') AS series, COUNT(*) AS violators, ROUND(AVG(c.molecular_weight)) AS mean_mw, ROUND(AVG(c.logp), 2) AS mean_logp FROM (SELECT c.*, (CASE WHEN c.molecular_weight > 500 THEN 1 ELSE 0 END) + (CASE WHEN c.logp > 5 THEN 1 ELSE 0 END) + (CASE WHEN c.hydrogen_bond_donors > 5 THEN 1 ELSE 0 END) + (CASE WHEN c.hydrogen_bond_acceptors > 10 THEN 1 ELSE 0 END) AS calc_lipinski_violations FROM bus_compound c) c LEFT JOIN bus_compound_series s ON s.id = c.compound_series_id WHERE c.deleted_at IS NULL AND c.calc_lipinski_violations >= 2 GROUP BY s.id, s.name ORDER BY violators DESC
     %%report chem-most-potent-per-series title: Best validated potency in each series entity: AssayResult help: The number that decides whether a series continues. Validated results only, because an unvalidated hit has broken more programmes than it has started. sql: SELECT s.name AS series, c.compound_number, a.name AS assay, a.readout, MIN(r.value) AS best_value, r.unit FROM bus_assay_result r JOIN bus_compound c ON c.id = r.compound_id JOIN bus_assay_run ar ON ar.id = r.assay_run_id JOIN bus_assay a ON a.id = ar.assay_id LEFT JOIN bus_compound_series s ON s.id = c.compound_series_id WHERE r.deleted_at IS NULL AND r.is_validated AND r.qualifier = 'exact' AND a.readout IN ('ic50', 'ec50', 'ki', 'kd') GROUP BY s.name, c.compound_number, a.name, a.readout, r.unit ORDER BY series, best_value
     %%report chem-compounds-never-assayed title: Registered compounds nobody has tested entity: Compound help: Made, approved, and then forgotten. Every one is synthetic effort already spent that is returning nothing, and it is only visible by looking for the absence of a result. sql: SELECT c.compound_number, c.common_name, s.name AS series, c.registration_status, c.created_at FROM bus_compound c LEFT JOIN bus_compound_series s ON s.id = c.compound_series_id LEFT JOIN bus_assay_result r ON r.compound_id = c.id AND r.deleted_at IS NULL WHERE c.deleted_at IS NULL AND c.registration_status = 'approved' GROUP BY c.id, c.compound_number, c.common_name, s.name, c.registration_status, c.created_at HAVING COUNT(r.id) = 0 ORDER BY c.created_at
 
@@ -1211,8 +1210,7 @@ flowchart TD
     B --> C[customValidate: validateSmilesFormat]
     C --> D[beforeCreate: generateInchiKey]
     D --> E[beforeCreate: computeMolecularProperties]
-    E --> F[beforeCreate: countLipinskiViolations]
-    F --> G[Process Compound]
+    E --> G[Process Compound]
     G --> H[afterCreate: indexForStructureSearch]
     H --> I[afterCreate: notifyRegistrationTeam]
     I --> J[Response]
@@ -1220,7 +1218,6 @@ flowchart TD
     %%hook customValidate validateSmilesFormat on Compound[field: smiles]
     %%hook beforeCreate generateInchiKey on Compound[field: inchi_key]
     %%hook beforeCreate computeMolecularProperties on Compound[field: molecular_weight]
-    %%hook beforeCreate countLipinskiViolations on Compound[field: lipinski_violations]
     %%hook afterCreate indexForStructureSearch on Compound
     %%hook afterCreate notifyRegistrationTeam on Compound
 

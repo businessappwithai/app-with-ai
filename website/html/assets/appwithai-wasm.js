@@ -3781,6 +3781,66 @@ class CheckEngine {
       }
     }
   }
+  checkStoredHeaderTotals() {
+    const totals = /^(?:(?:sub|grand)_?total|total(?:_.+)?|.+_total|balance_due)$/;
+    const figures = /(?:^|_)(?:amount|total|price|cost|value)(?:_|$)/;
+    const numeric = (a) => a.type === "integer" || a.type === "decimal";
+    const lines = new Map;
+    for (const { text } of this.src.findAll(/^\s*%%entity\b/)) {
+      const m = text.trim().match(/^%%entity\s+(\w+)\s+parent\s*:\s*(\w+)\s*$/);
+      if (!m)
+        continue;
+      const child = this.model.entities.find((e) => e.name === m[1]);
+      if (!child?.attributes.some((a) => numeric(a) && figures.test(a.name)))
+        continue;
+      lines.set(m[2], [...lines.get(m[2]) ?? [], child.name]);
+    }
+    if (!lines.size)
+      return;
+    const computed = new Set(this.src.findAll(/^\s*%%field\s+\w+\.\w+\s+(?:rollup|calculated)\s*:/).map(({ text }) => text.trim().split(/\s+/)[1]));
+    const read = new Set(this.serverColumnReads().map((r) => `${r.entity.toLowerCase()}.${r.column}`));
+    let ruled = "";
+    for (const { text } of this.src.findAll(/\S/)) {
+      const line = text.trim();
+      if (line.startsWith("%%rule")) {
+        ruled = line.match(/^%%rule\s+\S+\s+on\s+(\w+)/)?.[1] ?? "";
+      } else if (line.startsWith("%%workflow") || line.startsWith("erDiagram")) {
+        ruled = "";
+      } else if (ruled && !line.startsWith("%%")) {
+        for (const word of line.match(/\b[A-Za-z_]\w*\b/g) ?? []) {
+          read.add(`${ruled.toLowerCase()}.${word}`);
+        }
+      }
+    }
+    for (const [header, children] of lines) {
+      const entity = this.model.entities.find((e) => e.name === header);
+      for (const a of entity?.attributes ?? []) {
+        if (!numeric(a) || !totals.test(a.name))
+          continue;
+        if (computed.has(`${header}.${a.name}`))
+          continue;
+        if (read.has(`${header.toLowerCase()}.${a.name}`))
+          continue;
+        this.warn("EML198", `${header}.${a.name} is a stored total on a header whose line items (${children.join(", ")}) carry the figures.`, {
+          line: this.attributeLine(header, a.name),
+          hint: `Roll it up: %%field ${header}.${a.name} rollup: sum(<Child>.<column>), or calculated: over rollups. It stays stored only when a rule or workflow has to read it.`
+        });
+      }
+    }
+  }
+  attributeLine(entity, column) {
+    let inside = false;
+    for (const { lineNo, text } of this.src.findAll(/\S/)) {
+      const line = text.trim();
+      if (line === `${entity} {`)
+        inside = true;
+      else if (inside && line === "}")
+        return;
+      else if (inside && line.split(/\s+/)[1] === column)
+        return lineNo;
+    }
+    return;
+  }
   serverColumnReads() {
     const reads = [];
     const add = (entity, text, line, by) => {
@@ -3962,6 +4022,7 @@ class CheckEngine {
     }
     this.checkFieldLogicTargets(entityAttrMap);
     this.checkComputedFields();
+    this.checkStoredHeaderTotals();
     this.checkFieldProperties();
     const boundFields = new Set(this.src.findAll(/^\s*%%field\s+\w+\.\w+\s+enum\s*:/).map(({ text }) => {
       const m = text.trim().match(/^%%field\s+(\w+)\.(\w+)/);
@@ -7669,6 +7730,7 @@ var appwithai_language_default = {
         EML193: "warning - the formula answers a type the column does not hold.",
         EML195: "error - the computed column is also something that needs storage: the key, a foreign key, required, unique, the state field, the identifier, an %%index column, or a column with enum:, default:, min:, max:, sort:, mandatory: or readonly:.",
         EML196: "error - both rollup: and calculated: on one column.",
+        EML198: "warning - a total stored on a header whose line items (%%entity parent:) carry the figures, read by no %%rule, %%action or saga step, guard or loop. Declare it rollup: or calculated:.",
         EML197: "error - something the server evaluates reads the computed column, which it never sees: a %%rule on the entity or its graph, a %%action, a saga's %%step, %%guard or %%loop, a %%tab order: or where:, or a %%report reading its table."
       }
     },

@@ -447,7 +447,7 @@ erDiagram
         decimal unit_price
         decimal discount_percent OPTIONAL
         decimal tax_percent OPTIONAL
-        decimal line_total
+        decimal line_total OPTIONAL
     }
     QuoteApproval {
         string id PK
@@ -466,7 +466,9 @@ erDiagram
         string status
         date start_date
         date end_date
-        decimal total_value
+        decimal total_value OPTIONAL
+        decimal amendments_value OPTIONAL
+        decimal lines_value OPTIONAL
         string currency
         string owner_id FK OPTIONAL
         text terms OPTIONAL
@@ -477,6 +479,7 @@ erDiagram
         string product_id FK
         decimal quantity
         decimal unit_price
+        decimal line_value OPTIONAL
         date effective_from
         date effective_to OPTIONAL
     }
@@ -516,7 +519,7 @@ erDiagram
         string order_number UK
         date order_date
         string status
-        decimal total_amount
+        decimal total_amount OPTIONAL
         string currency
         string owner_id FK OPTIONAL
     }
@@ -527,7 +530,7 @@ erDiagram
         decimal quantity
         decimal unit_price
         decimal discount_amount OPTIONAL
-        decimal line_total
+        decimal line_total OPTIONAL
     }
     Invoice {
         string id PK
@@ -537,7 +540,9 @@ erDiagram
         date issue_date
         date due_date
         decimal total_amount
-        decimal balance_due
+        decimal balance_due OPTIONAL
+        decimal credited_amount OPTIONAL
+        decimal paid_amount OPTIONAL
         string status
     }
     InvoiceLine {
@@ -547,7 +552,7 @@ erDiagram
         string description
         decimal quantity
         decimal unit_price
-        decimal line_total
+        decimal line_total OPTIONAL
     }
     Payment {
         string id PK
@@ -1053,7 +1058,7 @@ erDiagram
         string movement_type
         decimal previous_mrr
         decimal new_mrr
-        decimal delta_mrr
+        decimal delta_mrr OPTIONAL
         string currency
         text reason OPTIONAL
     }
@@ -1762,6 +1767,7 @@ erDiagram
     %%field QuoteLine.discount_percent help: Record discount percent accurately for this quote line; downstream users rely on it for decisions, reporting, and traceability.
     %%field QuoteLine.tax_percent help: Record tax percent accurately for this quote line; downstream users rely on it for decisions, reporting, and traceability.
     %%field QuoteLine.line_total help: Record line total accurately for this quote line; downstream users rely on it for decisions, reporting, and traceability.
+    %%field QuoteLine.line_total calculated: round(@quantity@ * @unit_price@ * (100 - coalesce(@discount_percent@, 0)) / 100 * (100 + coalesce(@tax_percent@, 0)) / 100, 2)
     %%section entity: QuoteLine; name: QuoteLine details; help: Identify and maintain this quote line using verified business information and the appropriate ownership.; rows: quote_id, product_id | quantity, unit_price | discount_percent, tax_percent | line_total
     %%index QuoteLine(quote_id)
     %%index QuoteLine(product_id)
@@ -1790,10 +1796,15 @@ erDiagram
     %%field Contract.start_date help: Record start date accurately for this contract; downstream users rely on it for decisions, reporting, and traceability.
     %%field Contract.end_date help: Record end date accurately for this contract; downstream users rely on it for decisions, reporting, and traceability.
     %%field Contract.total_value help: Record total value accurately for this contract; downstream users rely on it for decisions, reporting, and traceability.
+    %%field Contract.total_value calculated: @lines_value@ + @amendments_value@
+    %%field Contract.amendments_value help: The net change made by approved amendments.
+    %%field Contract.amendments_value rollup: sum(ContractAmendment.value_delta) where @status@=approved
+    %%field Contract.lines_value help: The value of every line of the contract.
+    %%field Contract.lines_value rollup: sum(ContractLine.line_value)
     %%field Contract.currency help: Record currency accurately for this contract; downstream users rely on it for decisions, reporting, and traceability.
     %%field Contract.owner_id help: Choose the linked owner record to keep this contract connected to the correct business context.
     %%field Contract.terms help: Record terms accurately for this contract; downstream users rely on it for decisions, reporting, and traceability.
-    %%section entity: Contract; name: Contract details; help: Identify and maintain this contract using verified business information and the appropriate ownership.; rows: account_id, opportunity_id | contract_number | start_date, end_date | total_value, currency | owner_id, terms
+    %%section entity: Contract; name: Contract details; help: Identify and maintain this contract using verified business information and the appropriate ownership.; rows: account_id, opportunity_id | contract_number | start_date, end_date | total_value, currency | amendments_value | lines_value | owner_id, terms
     %%index Contract(account_id)
     %%index Contract(opportunity_id)
     %%index Contract(owner_id)
@@ -1805,9 +1816,11 @@ erDiagram
     %%field ContractLine.product_id help: Choose the linked product record to keep this contract line connected to the correct business context.
     %%field ContractLine.quantity help: Record quantity accurately for this contract line; downstream users rely on it for decisions, reporting, and traceability.
     %%field ContractLine.unit_price help: Record unit price accurately for this contract line; downstream users rely on it for decisions, reporting, and traceability.
+    %%field ContractLine.line_value help: What this contract line is worth: quantity at the agreed unit price.
+    %%field ContractLine.line_value calculated: round(@quantity@ * @unit_price@, 2)
     %%field ContractLine.effective_from help: Record effective from accurately for this contract line; downstream users rely on it for decisions, reporting, and traceability.
     %%field ContractLine.effective_to help: Record effective to accurately for this contract line; downstream users rely on it for decisions, reporting, and traceability.
-    %%section entity: ContractLine; name: ContractLine details; help: Identify and maintain this contract line using verified business information and the appropriate ownership.; rows: contract_id, product_id | quantity, unit_price | effective_from, effective_to
+    %%section entity: ContractLine; name: ContractLine details; help: Identify and maintain this contract line using verified business information and the appropriate ownership.; rows: contract_id, product_id | quantity, unit_price | line_value | effective_from, effective_to
     %%index ContractLine(contract_id)
     %%index ContractLine(product_id)
     %%entity ContractAmendment help: Maintain a governed contract amendment record for the customer lifecycle; retain its history and verify ownership before changing business-critical values.
@@ -1863,6 +1876,7 @@ erDiagram
     %%field SalesOrder.status enum: OrderStatus
     %%field SalesOrder.status help: Choose the controlled status value for consistent process routing and analysis; only the declared options are permitted.
     %%field SalesOrder.total_amount help: Record total amount accurately for this sales order; downstream users rely on it for decisions, reporting, and traceability.
+    %%field SalesOrder.total_amount rollup: sum(SalesOrderLine.line_total)
     %%field SalesOrder.currency help: Record currency accurately for this sales order; downstream users rely on it for decisions, reporting, and traceability.
     %%field SalesOrder.owner_id help: Choose the linked owner record to keep this sales order connected to the correct business context.
     %%section entity: SalesOrder; name: SalesOrder details; help: Identify and maintain this sales order using verified business information and the appropriate ownership.; rows: account_id, quote_id | contract_id, order_number | order_date | total_amount, currency | owner_id
@@ -1880,6 +1894,7 @@ erDiagram
     %%field SalesOrderLine.unit_price help: Record unit price accurately for this sales order line; downstream users rely on it for decisions, reporting, and traceability.
     %%field SalesOrderLine.discount_amount help: Record discount amount accurately for this sales order line; downstream users rely on it for decisions, reporting, and traceability.
     %%field SalesOrderLine.line_total help: Record line total accurately for this sales order line; downstream users rely on it for decisions, reporting, and traceability.
+    %%field SalesOrderLine.line_total calculated: round(@quantity@ * @unit_price@ - coalesce(@discount_amount@, 0), 2)
     %%section entity: SalesOrderLine; name: SalesOrderLine details; help: Identify and maintain this sales order line using verified business information and the appropriate ownership.; rows: sales_order_id, product_id | quantity, unit_price | discount_amount, line_total
     %%index SalesOrderLine(sales_order_id)
     %%index SalesOrderLine(product_id)
@@ -1892,9 +1907,14 @@ erDiagram
     %%field Invoice.due_date help: Record due date accurately for this invoice; downstream users rely on it for decisions, reporting, and traceability.
     %%field Invoice.total_amount help: Record total amount accurately for this invoice; downstream users rely on it for decisions, reporting, and traceability.
     %%field Invoice.balance_due help: Record balance due accurately for this invoice; downstream users rely on it for decisions, reporting, and traceability.
+    %%field Invoice.balance_due calculated: @total_amount@ - @paid_amount@ - @credited_amount@
+    %%field Invoice.credited_amount help: Credit notes applied to this invoice.
+    %%field Invoice.credited_amount rollup: sum(CreditNote.amount) where @status@=applied
+    %%field Invoice.paid_amount help: Money settled against this invoice.
+    %%field Invoice.paid_amount rollup: sum(Payment.amount) where @status@=settled
     %%field Invoice.status enum: InvoiceStatus
     %%field Invoice.status help: Choose the controlled status value for consistent process routing and analysis; only the declared options are permitted.
-    %%section entity: Invoice; name: Invoice details; help: Identify and maintain this invoice using verified business information and the appropriate ownership.; rows: sales_order_id, account_id | invoice_number, issue_date | due_date, total_amount | balance_due
+    %%section entity: Invoice; name: Invoice details; help: Identify and maintain this invoice using verified business information and the appropriate ownership.; rows: sales_order_id, account_id | invoice_number, issue_date | due_date, total_amount | balance_due | credited_amount | paid_amount
     %%index Invoice(sales_order_id)
     %%index Invoice(account_id)
     %%entity InvoiceLine help: Maintain a governed invoice line record for the customer lifecycle; retain its history and verify ownership before changing business-critical values.
@@ -1907,6 +1927,7 @@ erDiagram
     %%field InvoiceLine.quantity help: Record quantity accurately for this invoice line; downstream users rely on it for decisions, reporting, and traceability.
     %%field InvoiceLine.unit_price help: Record unit price accurately for this invoice line; downstream users rely on it for decisions, reporting, and traceability.
     %%field InvoiceLine.line_total help: Record line total accurately for this invoice line; downstream users rely on it for decisions, reporting, and traceability.
+    %%field InvoiceLine.line_total calculated: round(@quantity@ * @unit_price@, 2)
     %%section entity: InvoiceLine; name: InvoiceLine details; help: Identify and maintain this invoice line using verified business information and the appropriate ownership.; rows: invoice_id, product_id | description, quantity | unit_price, line_total
     %%index InvoiceLine(invoice_id)
     %%index InvoiceLine(product_id)
@@ -3202,6 +3223,7 @@ erDiagram
     %%field RevenueMovement.previous_mrr help: The previous mrr captured at the event date, retained to explain the calculation and reconcile historical reporting.
     %%field RevenueMovement.new_mrr help: The new mrr captured at the event date, retained to explain the calculation and reconcile historical reporting.
     %%field RevenueMovement.delta_mrr help: The delta mrr captured at the event date, retained to explain the calculation and reconcile historical reporting.
+    %%field RevenueMovement.delta_mrr calculated: @new_mrr@ - coalesce(@previous_mrr@, 0)
     %%field RevenueMovement.currency help: The ISO currency code; do not aggregate different currencies without conversion.
     %%field RevenueMovement.reason help: The reason captured at the event date, retained to explain the calculation and reconcile historical reporting.
     %%section entity: RevenueMovement; name: Identify and classify; help: Identify the business subject and observation date before saving.; rows: subscription_id, account_id | effective_date
@@ -3569,12 +3591,12 @@ accepted_risk --> [*]
 resolved --> [*]
 %% -- Authored CRM executive and operational reporting pack; use platform-level access control and tenant-scoped queries at runtime.
 %%report exec-open-pipeline title: Executive open pipeline by stage entity: Opportunity chart: bar x: stage y: pipeline_amount help: Open opportunities by their current stage, with weighted and unweighted value separated to prevent false commitments. sql: SELECT stage, COUNT(*) AS deals, SUM(amount) AS pipeline_amount, SUM(amount * probability / 100.0) AS weighted_amount FROM bus_opportunity WHERE deleted_at IS NULL AND stage NOT IN ('closed_won','closed_lost') GROUP BY stage ORDER BY pipeline_amount DESC
-%%report exec-booked-revenue title: Booked revenue by month entity: SalesOrder chart: line x: month y: booked_amount help: Accepted commercial orders by month; this is bookings rather than cash collection or recognized revenue. sql: SELECT date_trunc('month', order_date)::date AS month, COUNT(*) AS orders, SUM(total_amount) AS booked_amount FROM bus_sales_order WHERE deleted_at IS NULL AND status IN ('confirmed','fulfilling','fulfilled') GROUP BY 1 ORDER BY month DESC
+%%report exec-booked-revenue title: Booked revenue by month entity: SalesOrder chart: line x: month y: booked_amount help: Accepted commercial orders by month; this is bookings rather than cash collection or recognized revenue. sql: SELECT date_trunc('month', order_date)::date AS month, COUNT(*) AS orders, SUM(rolled_total_amount) AS booked_amount FROM (SELECT h.*, (SELECT COALESCE(SUM((ROUND((l.quantity * l.unit_price - coalesce(l.discount_amount, 0))::numeric, 2))), 0) FROM bus_sales_order_line l WHERE l.sales_order_id = h.id AND l.deleted_at IS NULL) AS rolled_total_amount FROM bus_sales_order h) bus_sales_order WHERE deleted_at IS NULL AND status IN ('confirmed','fulfilling','fulfilled') GROUP BY 1 ORDER BY month DESC
 %%report exec-cash-collections title: Cash collections by month entity: Payment chart: line x: month y: settled_amount help: Settled payments only; reconcile against banking and do not confuse collected cash with invoiced revenue. sql: SELECT date_trunc('month', payment_date)::date AS month, SUM(amount) AS settled_amount FROM bus_payment WHERE deleted_at IS NULL AND status = 'settled' GROUP BY 1 ORDER BY month DESC
-%%report exec-ar-overdue title: Overdue receivables by customer entity: Invoice chart: bar x: account y: overdue_balance help: Finance collection priorities based on open balances after contractual due date, with void invoices excluded. sql: SELECT a.name AS account, COUNT(i.id) AS overdue_invoices, SUM(i.balance_due) AS overdue_balance FROM bus_invoice i JOIN bus_account a ON a.id=i.account_id WHERE i.deleted_at IS NULL AND i.balance_due > 0 AND i.due_date < CURRENT_DATE AND i.status NOT IN ('paid','void') GROUP BY a.id,a.name ORDER BY overdue_balance DESC
+%%report exec-ar-overdue title: Overdue receivables by customer entity: Invoice chart: bar x: account y: overdue_balance help: Finance collection priorities based on open balances after contractual due date, with void invoices excluded. sql: SELECT a.name AS account, COUNT(i.id) AS overdue_invoices, SUM(i.rolled_balance_due) AS overdue_balance FROM (SELECT h.*, (h.total_amount - (SELECT COALESCE(SUM(l.amount), 0) FROM bus_payment l WHERE l.invoice_id = h.id AND l.deleted_at IS NULL AND l.status = 'settled') - (SELECT COALESCE(SUM(l.amount), 0) FROM bus_credit_note l WHERE l.invoice_id = h.id AND l.deleted_at IS NULL AND l.status = 'applied')) AS rolled_balance_due FROM bus_invoice h) i JOIN bus_account a ON a.id=i.account_id WHERE i.deleted_at IS NULL AND i.rolled_balance_due > 0 AND i.due_date < CURRENT_DATE AND i.status NOT IN ('paid','void') GROUP BY a.id,a.name ORDER BY overdue_balance DESC
 %%report exec-won-loss-trend title: Won and lost deals by actual close month entity: Opportunity chart: bar x: month y: amount help: Actual win and loss outcomes grouped by close date and currency, excluding open deals and incomplete close-date records; avoid using last edit time as a false close date. sql: SELECT date_trunc('month', actual_close_date)::date AS month, currency, stage, COUNT(*) AS deals, SUM(amount) AS amount FROM bus_opportunity WHERE deleted_at IS NULL AND actual_close_date IS NOT NULL AND stage IN ('closed_won','closed_lost') GROUP BY 1,2,3 ORDER BY month DESC
-%%report exec-revenue-movement title: Recurring revenue movement by month entity: RevenueMovement chart: bar x: movement_type y: mrr_delta help: Net new, expansion, contraction, churn and reactivation movement, separated so offsets cannot hide churn. sql: SELECT date_trunc('month',effective_date)::date AS month, movement_type, SUM(delta_mrr) AS mrr_delta FROM bus_revenue_movement WHERE deleted_at IS NULL GROUP BY 1,2 ORDER BY month DESC
-%%report exec-account-concentration title: Largest customer exposure entity: Account chart: bar x: account y: booked_value help: Commercial concentration by booked orders; financial risk increases when a few customers dominate revenue. sql: SELECT a.name AS account, COALESCE(SUM(o.total_amount),0) AS booked_value FROM bus_account a LEFT JOIN bus_sales_order o ON o.account_id=a.id AND o.deleted_at IS NULL AND o.status IN ('confirmed','fulfilling','fulfilled') WHERE a.deleted_at IS NULL GROUP BY a.id,a.name ORDER BY booked_value DESC LIMIT 20
+%%report exec-revenue-movement title: Recurring revenue movement by month entity: RevenueMovement chart: bar x: movement_type y: mrr_delta help: Net new, expansion, contraction, churn and reactivation movement, separated so offsets cannot hide churn. sql: SELECT date_trunc('month',effective_date)::date AS month, movement_type, SUM(calc_delta_mrr) AS mrr_delta FROM (SELECT c.*, c.new_mrr - coalesce(c.previous_mrr, 0) AS calc_delta_mrr FROM bus_revenue_movement c) bus_revenue_movement WHERE deleted_at IS NULL GROUP BY 1,2 ORDER BY month DESC
+%%report exec-account-concentration title: Largest customer exposure entity: Account chart: bar x: account y: booked_value help: Commercial concentration by booked orders; financial risk increases when a few customers dominate revenue. sql: SELECT a.name AS account, COALESCE(SUM(o.rolled_total_amount),0) AS booked_value FROM bus_account a LEFT JOIN (SELECT h.*, (SELECT COALESCE(SUM((ROUND((l.quantity * l.unit_price - coalesce(l.discount_amount, 0))::numeric, 2))), 0) FROM bus_sales_order_line l WHERE l.sales_order_id = h.id AND l.deleted_at IS NULL) AS rolled_total_amount FROM bus_sales_order h) o ON o.account_id=a.id AND o.deleted_at IS NULL AND o.status IN ('confirmed','fulfilling','fulfilled') WHERE a.deleted_at IS NULL GROUP BY a.id,a.name ORDER BY booked_value DESC LIMIT 20
 %%report exec-pipeline-coverage title: Pipeline and quota by seller entity: User chart: bar x: seller y: pipeline help: Compare active pipeline to current-period quota per seller; evaluate coverage within currency and reporting period. sql: SELECT u.full_name AS seller, COALESCE(SUM(o.amount) FILTER (WHERE o.stage NOT IN ('closed_won','closed_lost')),0) AS pipeline, COALESCE((SELECT SUM(q.target_amount) FROM bus_sales_quota q WHERE q.user_id=u.id AND q.deleted_at IS NULL AND CURRENT_DATE BETWEEN q.period_start AND q.period_end),0) AS quota FROM bus_user u LEFT JOIN bus_opportunity o ON o.owner_id=u.id AND o.deleted_at IS NULL WHERE u.deleted_at IS NULL GROUP BY u.id,u.full_name ORDER BY pipeline DESC
 %%report exec-customer-health title: At-risk customer accounts entity: CustomerHealthSnapshot chart: bar x: account y: health_score help: Accounts with elevated service or payment pressure, showing snapshot date to avoid treating stale scores as current. sql: SELECT a.name AS account, h.snapshot_date, h.health_score, h.risk_band, h.open_cases, h.overdue_invoices, h.recurring_revenue FROM bus_customer_health_snapshot h JOIN bus_account a ON a.id=h.account_id WHERE h.deleted_at IS NULL AND h.risk_band IN ('at_risk','critical') ORDER BY h.snapshot_date DESC,h.health_score ASC
 %%report sales-stalled-opportunities title: Open opportunities untouched for 14 days entity: Opportunity help: Unworked deals are not reliable forecasts; this list is the sales coaching queue. sql: SELECT o.name AS opportunity, a.name AS account, o.stage, o.amount, o.expected_close_date, u.full_name AS owner FROM bus_opportunity o JOIN bus_account a ON a.id=o.account_id LEFT JOIN bus_user u ON u.id=o.owner_id WHERE o.deleted_at IS NULL AND o.stage NOT IN ('closed_won','closed_lost') AND o.updated_at < now() - interval '14 days' ORDER BY o.updated_at ASC
@@ -3605,12 +3627,12 @@ resolved --> [*]
 %%report revenue-pending-quote-approvals title: Quote approvals still pending entity: QuoteApproval help: Pending discount and commercial approvals block customer commitments; escalate excessive queue age. sql: SELECT q.quote_number,a.name AS account,qa.decision,qa.created_at FROM bus_quote_approval qa JOIN bus_quote q ON q.id=qa.quote_id JOIN bus_account a ON a.id=q.account_id WHERE qa.deleted_at IS NULL AND qa.decision='pending' ORDER BY qa.created_at
 %%report revenue-expired-quotes title: Expired open customer quotes entity: Quote help: An expired offer should never be accepted without reapproval of current prices and terms. sql: SELECT quote_number,account_id,total_amount,valid_until,status FROM bus_quote WHERE deleted_at IS NULL AND valid_until < CURRENT_DATE AND status NOT IN ('accepted','cancelled','expired','rejected') ORDER BY valid_until
 %%report revenue-quotes-by-status title: Quote pipeline value by status entity: Quote chart: bar x: status y: quoted_value help: Distinguish submitted commercial value from approved and accepted offers. sql: SELECT status,COUNT(*) AS quotes,SUM(total_amount) AS quoted_value FROM bus_quote WHERE deleted_at IS NULL GROUP BY status ORDER BY quoted_value DESC
-%%report revenue-orders-by-status title: Sales order value by lifecycle entity: SalesOrder chart: bar x: status y: order_value help: Operational backlog from accepted orders through fulfillment, excluding cancellation from booked revenue. sql: SELECT status,COUNT(*) AS orders,SUM(total_amount) AS order_value FROM bus_sales_order WHERE deleted_at IS NULL GROUP BY status ORDER BY order_value DESC
-%%report revenue-contracts-expiring title: Contracts ending within 90 days entity: Contract help: Renewal owners must act before the end date; account and value are shown to prioritize outreach. sql: SELECT c.contract_number,a.name AS account,c.end_date,c.total_value,c.status FROM bus_contract c JOIN bus_account a ON a.id=c.account_id WHERE c.deleted_at IS NULL AND c.status='active' AND c.end_date BETWEEN CURRENT_DATE AND CURRENT_DATE+90 ORDER BY c.end_date
+%%report revenue-orders-by-status title: Sales order value by lifecycle entity: SalesOrder chart: bar x: status y: order_value help: Operational backlog from accepted orders through fulfillment, excluding cancellation from booked revenue. sql: SELECT status,COUNT(*) AS orders,SUM(rolled_total_amount) AS order_value FROM (SELECT h.*, (SELECT COALESCE(SUM((ROUND((l.quantity * l.unit_price - coalesce(l.discount_amount, 0))::numeric, 2))), 0) FROM bus_sales_order_line l WHERE l.sales_order_id = h.id AND l.deleted_at IS NULL) AS rolled_total_amount FROM bus_sales_order h) bus_sales_order WHERE deleted_at IS NULL GROUP BY status ORDER BY order_value DESC
+%%report revenue-contracts-expiring title: Contracts ending within 90 days entity: Contract help: Renewal owners must act before the end date; account and value are shown to prioritize outreach. sql: SELECT c.contract_number,a.name AS account,c.end_date,c.rolled_total_value,c.status FROM (SELECT h.*, ((SELECT COALESCE(SUM(ROUND((l.quantity * l.unit_price)::numeric, 2)), 0) FROM bus_contract_line l WHERE l.contract_id = h.id AND l.deleted_at IS NULL) + (SELECT COALESCE(SUM(l.value_delta), 0) FROM bus_contract_amendment l WHERE l.contract_id = h.id AND l.deleted_at IS NULL AND l.status = 'approved')) AS rolled_total_value FROM bus_contract h) c JOIN bus_account a ON a.id=c.account_id WHERE c.deleted_at IS NULL AND c.status='active' AND c.end_date BETWEEN CURRENT_DATE AND CURRENT_DATE+90 ORDER BY c.end_date
 %%report revenue-renewals-due title: Upcoming renewals in the next 90 days entity: Renewal help: Customer-success renewal action queue; flag negotiated and at-risk amounts before the deadline. sql: SELECT r.due_date,r.quoted_amount,r.renewal_status,a.name AS account FROM bus_renewal r JOIN bus_subscription s ON s.id=r.subscription_id JOIN bus_account a ON a.id=s.account_id WHERE r.deleted_at IS NULL AND r.due_date BETWEEN CURRENT_DATE AND CURRENT_DATE+90 ORDER BY r.due_date
 %%report revenue-subscription-mrr title: Active contracted recurring amount entity: Subscription chart: bar x: account y: recurring_amount help: Values are native recurring amounts and should be normalized by billing frequency before comparing MRR. sql: SELECT a.name AS account,SUM(s.recurring_amount) AS recurring_amount FROM bus_subscription s JOIN bus_account a ON a.id=s.account_id WHERE s.deleted_at IS NULL AND s.status='active' GROUP BY a.id,a.name ORDER BY recurring_amount DESC
-%%report revenue-churn-movement title: Churn and contraction by month entity: RevenueMovement chart: line x: month y: mrr_change help: Monthly recurring revenue erosion, distinguished from temporary invoicing changes. sql: SELECT date_trunc('month',effective_date)::date AS month,movement_type,SUM(delta_mrr) AS mrr_change FROM bus_revenue_movement WHERE deleted_at IS NULL AND movement_type IN ('churn','contraction') GROUP BY 1,2 ORDER BY month DESC
-%%report revenue-ar-aging title: Accounts receivable aging buckets entity: Invoice chart: bar x: aging_bucket y: outstanding help: Age unpaid balances by past-due days; collection policy and dispute handling should be applied separately. sql: SELECT CASE WHEN CURRENT_DATE-due_date BETWEEN 1 AND 30 THEN '1-30' WHEN CURRENT_DATE-due_date BETWEEN 31 AND 60 THEN '31-60' WHEN CURRENT_DATE-due_date BETWEEN 61 AND 90 THEN '61-90' ELSE '91+' END AS aging_bucket,SUM(balance_due) AS outstanding FROM bus_invoice WHERE deleted_at IS NULL AND balance_due > 0 AND due_date<CURRENT_DATE AND status NOT IN ('paid','void') GROUP BY 1 ORDER BY aging_bucket
+%%report revenue-churn-movement title: Churn and contraction by month entity: RevenueMovement chart: line x: month y: mrr_change help: Monthly recurring revenue erosion, distinguished from temporary invoicing changes. sql: SELECT date_trunc('month',effective_date)::date AS month,movement_type,SUM(calc_delta_mrr) AS mrr_change FROM (SELECT c.*, c.new_mrr - coalesce(c.previous_mrr, 0) AS calc_delta_mrr FROM bus_revenue_movement c) bus_revenue_movement WHERE deleted_at IS NULL AND movement_type IN ('churn','contraction') GROUP BY 1,2 ORDER BY month DESC
+%%report revenue-ar-aging title: Accounts receivable aging buckets entity: Invoice chart: bar x: aging_bucket y: outstanding help: Age unpaid balances by past-due days; collection policy and dispute handling should be applied separately. sql: SELECT CASE WHEN CURRENT_DATE-due_date BETWEEN 1 AND 30 THEN '1-30' WHEN CURRENT_DATE-due_date BETWEEN 31 AND 60 THEN '31-60' WHEN CURRENT_DATE-due_date BETWEEN 61 AND 90 THEN '61-90' ELSE '91+' END AS aging_bucket,SUM(rolled_balance_due) AS outstanding FROM (SELECT h.*, (h.total_amount - (SELECT COALESCE(SUM(l.amount), 0) FROM bus_payment l WHERE l.invoice_id = h.id AND l.deleted_at IS NULL AND l.status = 'settled') - (SELECT COALESCE(SUM(l.amount), 0) FROM bus_credit_note l WHERE l.invoice_id = h.id AND l.deleted_at IS NULL AND l.status = 'applied')) AS rolled_balance_due FROM bus_invoice h) bus_invoice WHERE deleted_at IS NULL AND rolled_balance_due > 0 AND due_date<CURRENT_DATE AND status NOT IN ('paid','void') GROUP BY 1 ORDER BY aging_bucket
 %%report revenue-invoice-accuracy title: Invoiced amount by month entity: Invoice chart: line x: month y: invoiced help: Billing volume excluding voids; invoiced is not a synonym for cash collected or earned revenue. sql: SELECT date_trunc('month',issue_date)::date AS month,COUNT(*) AS invoices,SUM(total_amount) AS invoiced FROM bus_invoice WHERE deleted_at IS NULL AND status <> 'void' GROUP BY 1 ORDER BY month DESC
 %%report revenue-payment-failures title: Failed settlement attempts entity: Payment help: Failed payment register for collection follow-up; do not count failures as money received. sql: SELECT payment_date,method,reference,amount,status FROM bus_payment WHERE deleted_at IS NULL AND status='failed' ORDER BY payment_date DESC
 %%report revenue-credit-notes title: Credits issued against customers entity: CreditNote chart: bar x: status y: credit_value help: Credits and their lifecycle should reconcile to the invoice they offset. sql: SELECT date_trunc('month',issued_on)::date AS month,status,COUNT(*) AS credits,SUM(amount) AS credit_value FROM bus_credit_note WHERE deleted_at IS NULL GROUP BY 1,2 ORDER BY month DESC

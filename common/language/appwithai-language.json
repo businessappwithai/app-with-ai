@@ -458,6 +458,7 @@
         "EML193": "warning - the formula answers a type the column does not hold.",
         "EML195": "error - the computed column is also something that needs storage: the key, a foreign key, required, unique, the state field, the identifier, an %%index column, or a column with enum:, default:, min:, max:, sort:, mandatory: or readonly:.",
         "EML196": "error - both rollup: and calculated: on one column.",
+        "EML198": "warning - a total stored on a header whose line items (%%entity parent:) carry the figures, read by no %%rule, %%action or saga step, guard or loop. Declare it rollup: or calculated:.",
         "EML197": "error - something the server evaluates reads the computed column, which it never sees: a %%rule on the entity or its graph, a %%action, a saga's %%step, %%guard or %%loop, a %%tab order: or where:, or a %%report reading its table."
       }
     },

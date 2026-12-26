@@ -496,10 +496,69 @@ declare it computed: a typed total drifts from its lines, a rollup cannot.
 |---|---|
 | a total, count, average, earliest or latest over the child records | `rollup:` on the parent |
 | arithmetic, a difference of dates, joined text or a condition over the record's own columns | `calculated:` |
-| either of those, but a rule, workflow, report, index or tab clause reads it | a stored column, not computed |
+| either of those, but a rule, workflow, index or tab clause reads it | a stored column, not computed |
 
-A report that needs a total aggregates the child table in its own SQL, so a
-reported total does not have to be stored. A complete model using both:
+**Use a calculated field wherever a value can be worked out.** Recommend it, and
+declare it without being asked, for every column that follows from other columns
+of the same record. Read each entity's columns against this list:
+
+| The column | Formula |
+|---|---|
+| a line amount | `round(@quantity@ * @unit_price@, 2)`, less `coalesce(@discount_amount@, 0)`, plus `coalesce(@tax_amount@, 0)` |
+| net, gross or current value | the base figure plus or minus its adjustments, each `coalesce`d |
+| a balance, variance, remainder or margin | one column less another |
+| a cost or charge for work | hours or quantity times the rate |
+| a percentage or score | `round(@part@ * 100 / @whole@, 2)`, or `if(…)` terms added up |
+| days between two dates | `days(@end@, @start@)` |
+| a display text made of parts | `concat(…)` |
+
+Leave a column stored when someone decides or observes its value, when its help
+says it is held as recorded (a rounding or price fixed at the time), when a
+status change or a workflow writes it, or when something on the server reads it.
+
+**Computed fields belong to the application dictionary and the generated
+application.** A report is SQL and computes its own figures: it repeats the
+formula as a column of its own query, under a name other than the computed
+column's, such as `calc_line_total`.
+
+**Every total on a header record is rolled up from its child records**, with one
+override: a business rule. A header is any record whose child records carry the
+figures it totals: an order, an invoice, a claim, a journal, a timesheet.
+
+| The header's figure | Declare |
+|---|---|
+| a sum of a line figure: net, tax, discount, quantity, hours, weight | `rollup: sum(<Child>.<col>)` |
+| a number of lines | `rollup: count(<Child>)` |
+| a grand total or balance | `calculated:` over those rollups and the header's own inputs, such as freight |
+| any of these, read by a `%%rule`, `%%action` or a saga's `%%step`, `%%guard` or `%%loop` | a stored column: the rule overrides the roll-up |
+
+- A rule or workflow needs a stored total because the server never sees a
+  computed one (`EML197`). Keep that column stored, say in its help that it is the
+  total of the lines, declare the `%%hook` on the line entity that keeps it equal
+  to them, and tell the user its handler has to be written.
+- Every other header total is a roll-up. Never drop a rule, or restate what it
+  decides, to make a total a roll-up.
+- A figure each line contributes is a column of the line, `calculated:` there when
+  it follows from the line's other columns.
+- If the figures being totalled are items the business records, model them as
+  child entities. Do not drop the items and type the total.
+- A rollup cannot read a rollup (`EML185`). A header above another header sums the
+  rows that hold the figures, through their own foreign key to it.
+- A report is not a reason to store a total. It adds up the child table in its own
+  SQL, as above.
+- Changing a model: the base's stored header totals are converted too, unless a
+  rule or workflow reads them (`llms.txt` M17). Adding `rollup:` or `calculated:`
+  to an existing column passes the comparison with the base. A report that read
+  the column is rewritten to add up the child rows, and listed before and after.
+  A `%%hook` that only kept that column is removed and listed. Say that values
+  already saved in the column are replaced by the figure from the child records.
+
+`EML198` (warning) reports a total stored on a header whose line items carry the
+figures and that no rule or workflow reads. It looks at `%%entity … parent:`
+line items and columns named as totals, so also list every header, each of its
+totals and the child column it adds up before delivering.
+
+A complete model using both:
 
 ```mermaid
 %%meta name: Purchase Order Desk
@@ -590,6 +649,7 @@ unrelated table is refused when it is saved, rather than drawing a wrong number.
 | `EML195` | error | the column is also something that needs storage |
 | `EML196` | error | both `rollup:` and `calculated:` on one column |
 | `EML197` | error | a rule, action, workflow, tab clause or report reads the computed column |
+| `EML198` | warning | a stored header total that no rule or workflow reads |
 
 #### 3.7.11 Field properties — defaults, ranges, masks and the list
 

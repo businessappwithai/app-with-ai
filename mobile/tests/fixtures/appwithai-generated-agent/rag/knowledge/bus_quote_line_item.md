@@ -17,7 +17,7 @@ Opened in the **Quote** window, on the **Quote Line Item** tab.
 - **Quantity**, Amount, required — How many.
 - **Unit Price**, Amount, required — The price for one, before any discount on this line.
 - **Discount Percent**, Amount — The discount applied to this line, as a percentage.
-- **Line Total**, Amount, required — Quantity times unit price, less the discount. Calculated — do not type into it.
+- **Line Total**, Computed (read only), read only, Computed on screen, not stored: = round(@quantity@ * @unit_price@ * (100 - coalesce(@discount_percent@, 0)) / 100, 2) — Quantity times unit price, less the discount. Calculated — do not type into it.
 
 ## Related records
 - Belongs to one Product.
@@ -28,6 +28,9 @@ Account Executive, Sales Manager, Sales Ops, Sales Rep, and the Administrator. O
 
 ## Reports and charts about it
 On the reporting platform. Ask for one by its name.
+- Report: Quotes presented and not answered
+- Report: Quotes waiting on an approver
+- Report: Total subtotal by status
 - Report: Average quantity per month (Quote Line Item)
 - Report: Average unit price per month (Quote Line Item)
 - Report: Average discount percent per month (Quote Line Item)
@@ -35,9 +38,6 @@ On the reporting platform. Ask for one by its name.
 - Report: Quote Line Items — measures
 - Report: Quote Line Items per product
 - Report: Quote Line Items per quote
+- Chart (bar): Total subtotal by status
 - Chart (line): Average quantity per month (Quote Line Item)
-- Chart (line): Average unit price per month (Quote Line Item)
-- Chart (line): Average discount percent per month (Quote Line Item)
-- Chart (line): Quote Line Items created per month
-- Chart (bar): Quote Line Items per product
-- …and 1 more; search by name.
+- …and 5 more; search by name.

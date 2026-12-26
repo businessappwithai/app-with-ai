@@ -872,7 +872,7 @@ erDiagram
         date sale_date
         money sale_proceeds
         money cost_basis
-        money gain_amount
+        money gain_amount OPTIONAL
         string gain_type
         string tax_year
     }
@@ -1894,6 +1894,7 @@ erDiagram
 %%field Holding.market_value help: The priced value of investments at the relevant valuation date in the portfolio's reporting currency.
 %%field Holding.cost_value help: The retained acquisition value in the portfolio's reporting currency, used as the basis for unrealized gain comparison.
 %%field Holding.unrealized_gain help: The difference between current market value and retained cost for units still held; it is not a realized cash receipt.
+%%field Holding.unrealized_gain calculated: @market_value@ - @cost_value@
 %%field Holding.weight help: The holding's proportion of portfolio value expressed as percent on a 0 to 100 scale.
 
 %%entity HoldingLot help: A separately acquired portion of a holding, retained with acquisition date and cost basis for disposal and tax calculations.
@@ -2222,6 +2223,7 @@ erDiagram
 %%field CapitalGain.sale_proceeds help: The disposal consideration allocated to this lot in the calculation currency, on the same gross or net basis used for cost comparison.
 %%field CapitalGain.cost_basis help: The acquisition cost allocated to this lot in its reporting currency; preserve the basis used when computing disposal gains.
 %%field CapitalGain.gain_amount help: Disposal proceeds less allocated cost basis in the calculation currency; a negative value records a loss.
+%%field CapitalGain.gain_amount calculated: @sale_proceeds@ - @cost_basis@
 %%field CapitalGain.gain_type help: The classification of the realization used in the applicable tax calculation; do not infer the applicable tax rate from this label alone.
 %%field CapitalGain.tax_year help: The reporting period under the applicable tax convention; distinguish it from the calendar acquisition date.
 
@@ -2904,7 +2906,7 @@ flowchart TD
     %%report finance-aum-by-portfolio-type title: Assets under management by portfolio type entity: PortfolioValuation chart: bar x: portfolio_type y: net_value help: Net value at each portfolio's latest valuation, grouped by the kind of portfolio. It is the number the fee income is a percentage of, so a type that shrinks here shrinks in the revenue line a quarter later. sql: SELECT p.portfolio_type, COUNT(*) AS portfolios, SUM(v.net_value) AS net_value FROM (SELECT DISTINCT ON (portfolio_id) * FROM bus_portfolio_valuation WHERE deleted_at IS NULL ORDER BY portfolio_id, valuation_date DESC) v JOIN bus_portfolio p ON p.id = v.portfolio_id WHERE p.deleted_at IS NULL AND p.status = 'active' GROUP BY p.portfolio_type ORDER BY net_value DESC NULLS LAST
     %%report finance-aum-by-month title: Valued assets by month entity: PortfolioValuation chart: line x: month y: net_value help: The total of every valuation taken in the month. It is a trend, not a balance: months with fewer valuations read lower, which is why the count sits beside the sum. sql: SELECT to_char(date_trunc('month', v.valuation_date), 'YYYY-MM') AS month, COUNT(*) AS valuations, SUM(v.net_value) AS net_value FROM bus_portfolio_valuation v WHERE v.deleted_at IS NULL GROUP BY 1 ORDER BY 1
     %%report finance-fee-schedules-by-type title: Active fee schedules by type entity: FeeSchedule chart: pie x: fee_type y: schedules help: The price list the firm is actually running. Several schedules of one type is either a deliberate tier or a copy that nobody retired, and only the rates side by side say which. sql: SELECT f.fee_type, COUNT(*) AS schedules, MIN(f.rate) AS lowest_rate, MAX(f.rate) AS highest_rate FROM bus_fee_schedule f WHERE f.deleted_at IS NULL AND f.status = 'active' GROUP BY f.fee_type ORDER BY schedules DESC
-    %%report finance-realised-gains-by-year title: Realised gains by tax year entity: CapitalGain chart: bar x: tax_year y: gain help: Gains and losses the clients will be taxed on, by year and by holding period. Short and long are kept apart because they are taxed differently and netting them hides the larger bill. sql: SELECT g.tax_year, g.gain_type, COUNT(*) AS disposals, SUM(g.gain_amount) AS gain FROM bus_capital_gain g WHERE g.deleted_at IS NULL GROUP BY g.tax_year, g.gain_type ORDER BY g.tax_year DESC, g.gain_type
+    %%report finance-realised-gains-by-year title: Realised gains by tax year entity: CapitalGain chart: bar x: tax_year y: gain help: Gains and losses the clients will be taxed on, by year and by holding period. Short and long are kept apart because they are taxed differently and netting them hides the larger bill. sql: SELECT g.tax_year, g.gain_type, COUNT(*) AS disposals, SUM(g.calc_gain_amount) AS gain FROM (SELECT c.*, c.sale_proceeds - c.cost_basis AS calc_gain_amount FROM bus_capital_gain c) g WHERE g.deleted_at IS NULL GROUP BY g.tax_year, g.gain_type ORDER BY g.tax_year DESC, g.gain_type
     %%report finance-liabilities-in-default title: Client liabilities in default entity: Liability help: Debt a client has stopped paying. It changes what they can afford to invest, and it is something the plan assumed they could. sql: SELECT l.liability_type, l.status, l.outstanding_amount, l.interest_rate, l.maturity_date, l.monthly_payment FROM bus_liability l WHERE l.deleted_at IS NULL AND l.status = 'defaulted' ORDER BY l.outstanding_amount DESC NULLS LAST
 
 %% -- administrator: whether the system is telling the truth --------------------

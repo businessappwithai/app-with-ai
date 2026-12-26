@@ -158,6 +158,11 @@ line, and nothing else does:
 - **the checker faults that line in the base** and your change clears the fault.
   Repair it, and list it with its text before and after.
 
+One rule of the protocol applies to the base as well, asked for or not: every
+total on a header record is a roll-up of its child records unless a business rule
+or workflow reads it (`llms.txt` M17, §3.7.10). Convert the ones that are not,
+and list each.
+
 A rename is a removal. So is a report rewritten to ask a slightly different
 question. And an addition can take something away: the first `%%rbac` line on an
 operation everybody had, `readonly:`, `mandatory:` or a limit on a column people
@@ -496,9 +501,14 @@ For every column decide, in the dossier and not later:
   records, or worked out from the record's other columns, is computed (§3.7.10):
   `rollup:` for the first, `calculated:` for the second. In the dossier write the
   expression in the `Points at / enum` column. Ask it of every total, count,
-  balance, subtotal, age, duration and full name. The exception is a value that a
-  rule, workflow, report, index or tab clause has to read: that one stays a
-  stored column, because the server never sees a computed one (`EML197`).
+  balance, subtotal, line amount, variance, duration and full name, and recommend
+  the calculated field to the user wherever §3.7.10's table finds one. These are
+  dictionary fields; a report computes its own figures in SQL. A total on a header record over
+  its child records is a roll-up, or a formula over roll-ups (§3.7.10): for every
+  header, list each of its totals with the child column it adds up. The exception
+  is a value that a rule, workflow, index or tab clause has to read: that one
+  stays a stored column, because the server never sees a computed one (`EML197`).
+  A business rule overrides the roll-up.
 
 And for every entity: its `%%entity … help:`, its `%%entity … icon:` — a lucide
 icon that depicts the thing itself, chosen so no two entities in a category look
@@ -564,6 +574,7 @@ Alongside the file — in the reply, never inside it — give:
 | **What the research and the review found** | The findings that shaped the model, the adversarial objections you accepted and the ones you rejected (§1.1.2.1) | The same, plus the gaps you found in the original and what you did about each |
 | **What was preserved** | — | The comparison with the base, exactly as the checker printed it (§1.3.3). For each item left missing, changed or newly restricted, the user's own words asking for it; for each old fault repaired, the line before and after |
 | **The checker result** | Errors, warnings and infos, with counts | The same, for the model as received *and* as delivered |
+| **Header totals** | Every header, each of its totals and the child column it adds up, or the rule that keeps it stored (§3.7.10) | The same, marking each converted from the base and saying that its saved values are replaced |
 | **The state flows** | The state walk of every record: each state, who moves it there, and the workflow bound to it or *none*. Then the entities with no flow, each with its reason, and the workflows attached to them directly | The same, marking what was already there, what you added, and any workflow of the original that hangs on no state |
 | **The dictionary and reporting** | Zero of the eleven dictionary codes and neither of `EML298`, `EML299`, and the audit's last line | The same, plus every dictionary gap of the original you filled — sections included |
 | **What is open** | Assumptions and unresolved forks | Assumptions, forks, and any diagnostic that at least 20 cycles did not clear, with what you tried |
