@@ -291,6 +291,15 @@ export function formatNextSteps(report: CheckReport): string {
     );
   }
 
+  const faults = report.issues.filter((issue) => FLOW_FAULTS.has(issue.code)).length;
+  if (faults > 0) {
+    steps.push(
+      `${faults} of the warnings are flows or workflows that no business runs as drawn. Walk each record ` +
+        `from how it really moves and redraw the whole machine or chart, not only the reported line, then ` +
+        `update the %%rbac lines and help that name the old moves.`
+    );
+  }
+
   return ["next steps", ...steps.map((step, index) => `  ${index + 1}. ${wrap(step)}`)].join("\n");
 }
 
@@ -350,6 +359,9 @@ const TRANSLATION_COVERAGE = new Set(["EML692", "EML693"]);
  * them because the repair is not in the line: it takes knowing how the record really moves.
  */
 const STATE_FLOWS = new Set(["EML246", "EML247"]);
+
+/** Flows and workflows drawn in a way no business runs them (§5.2.2). */
+const FLOW_FAULTS = new Set(["EML429", "EML431", "EML432", "EML440", "EML441", "EML442", "EML443"]);
 
 /** A header total stored though nothing on the server reads it (§3.7.10). */
 const STORED_TOTALS = new Set(["EML198"]);

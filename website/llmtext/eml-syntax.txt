@@ -1042,6 +1042,45 @@ see work nobody modelled: hold the file to the state walks yourself (§1.1.2.1, 
   §4 guard every save, whatever the state.
 - **A state with no work says so** in the walk you deliver (§1.4): *none*.
 
+#### 5.2.2 A flow and a workflow are drawn as the business runs them
+
+**Mandatory.** A machine that parses, starts and ends can still be wrong. Draw each one
+from the state walk (working-session.txt §1.1.2.1, step 1b), never from the order of the
+enum's values. Before delivering, read every machine aloud as sentences (*a purchase
+order that is approved can be received*) and redraw any sentence a person who does the
+work would reject.
+
+Every machine holds all of these:
+
+1. **Every move is a real act, named for it**: `submit`, `approve`, `admit`, `dispatch`.
+   Never `advance`, `next`, `proceed` (`EML429`): `%%rbac` grants a move by its name.
+2. **It branches where the work branches.** Each state is left by every move the business
+   can make from it: approve or reject, not approve then reject.
+3. **Outcomes are alternatives, not stages.** `cancelled`, `rejected`, `refused`,
+   `no_show`, `expired` and `withdrawn` are each entered from the working state where they
+   happen, and do not lead into one another (`EML440`).
+4. **Finished work is not cancelled** (`EML441`). Undoing it is its own state, such as
+   `reversed`, `returned` or `refunded`, drawn only where the business really does that.
+5. **Success never passes through failure** (`EML442`): `paid` and `closed` are reachable
+   by the path where everything goes well.
+6. **What is reused comes back** (`EML443`): a bed, a room or a vehicle returns to
+   `available` when it is released, cleaned or repaired.
+7. **Waiting and rework are drawn**: a record held, returned for correction or suspended
+   has its move back into the work.
+8. **Every move suits the record**: no move skips a step the business requires (a
+   quarantine comes before use, an approval before payment).
+
+Every workflow holds all of these:
+
+- Every box between the start and the end of a saga's chart has its `%%step` (`EML431`),
+  and every step is on a path from the start (`EML432`).
+- The steps are in the order the work is done, and each value a step reads is published by
+  an earlier one (`EML264`).
+- What the chart says happens is what the steps do: no box names work no step performs.
+
+Rules 2, 7 and 8 need knowledge of the business, so no checker can prove them: holding the
+file to them is the author's job, and the delivery says it was done.
+
 ### 5.3 `kind: saga` — a multi-step process
 
 A saga writes across entities. Each `%%step` binds a flowchart node to an

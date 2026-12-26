@@ -38,6 +38,8 @@ import { normalizeEvent } from "./state-field";
 // ---------------------------------------------------------------------------
 
 interface Fact {
+  /** The further lines of a help text written a paragraph to a line. */
+  more?: number[];
   id: string;
   kind: string;
   /** What a person calls it, and what `--restore` is given: `column Customer.fax`. */
@@ -426,6 +428,7 @@ function readDocument(source: string): Document {
         const before = key === "help" ? facts.get(label) : undefined;
         if (before) {
           before.value = `${before.value}\n${squash(value)}`;
+          before.more = [...(before.more ?? []), line];
           return;
         }
         add(
@@ -1088,6 +1091,34 @@ function baseFaults(baseSource: string, nextSource: string, tools: PreservationT
     )?.code;
   };
 
+  /**
+   * A machine that no business runs as drawn (§5.2.2) is repaired as a whole: any of its moves
+   * may change, and so may the `%%rbac` line that grants one, when the fault is gone.
+   */
+  const flowRedrawn = (fact: Fact): string[] => {
+    const faulty = cleared().filter((issue) => /^EML4(29|40|41|42|43)$/.test(issue.code));
+    if (faulty.length === 0) return [];
+    const lines = baseSource.split("\n");
+    const text = lineOf(fact);
+    const granted = text.match(/^%%rbac\b.*\bon\s+(\w+)\.(\w+(?:->\w+)?)/);
+    let workflow: string | undefined;
+    if (granted) {
+      workflow = baseSource.match(
+        new RegExp(
+          `^\\s*%%workflow\\s+(\\w+)\\s+entity:\\s*${granted[1]}\\s+kind:\\s*state\\b`,
+          "m"
+        )
+      )?.[1];
+    } else if (text.includes("-->")) {
+      for (let at = fact.line - 1; at >= 0 && !workflow; at--) {
+        workflow = lines[at]?.match(/^\s*%%workflow\s+(\w+)/)?.[1];
+      }
+    }
+    if (!workflow) return [];
+    const named = faulty.filter((issue) => issue.message.includes(`"${workflow}"`));
+    return [...new Set(named.map((issue) => issue.code))].sort();
+  };
+
   /** The codes this difference clears, or none when nothing was wrong with it. */
   const repairs = ({ fact, now }: Finding): string[] => {
     const { facts, fixes } = auto();
@@ -1102,6 +1133,8 @@ function baseFaults(baseSource: string, nextSource: string, tools: PreservationT
     }
     const flow = flowGiven(fact);
     if (flow) return [flow];
+    const redrawn = flowRedrawn(fact);
+    if (redrawn.length > 0) return redrawn;
     const names = (issue: Issue): boolean =>
       Boolean(fact.subject?.includes(".")) && issue.message.includes(`"${fact.subject}"`);
     const codes = cleared().filter((issue) => {
@@ -1445,6 +1478,13 @@ function restorePass(diff: Difference, items: Set<string>): string {
       const value =
         clausesOf(baseText, keyword).find((c) => c.key === fact.clause)?.raw ?? fact.value;
       edit(now.line, (text) => withClause(text, baseText, keyword, fact.clause ?? "", value));
+    } else if (isHelp(fact)) {
+      // A paragraph added on its own line stays; one the base already has is not repeated.
+      const kept = new Set((now.more ?? []).map((n) => squash(next.lines[n - 1] ?? "")));
+      const paragraphs = [fact.line, ...(fact.more ?? [])]
+        .map((n) => base.lines[n - 1] ?? "")
+        .filter((paragraph) => !kept.has(squash(paragraph)));
+      edit(now.line, () => paragraphs.join("\n"));
     } else edit(now.line, () => baseText);
   }
 

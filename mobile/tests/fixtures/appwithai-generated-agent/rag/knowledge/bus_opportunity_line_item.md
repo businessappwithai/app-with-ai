@@ -1,6 +1,6 @@
 # Opportunity Line Item
 
-One product on one opportunity, priced. The opportunity's amount is what these add up to. Each line names a product with its quantity, price and discount, and the lines together are the value of the deal, so keep them in step with what the customer is actually being offered. Add or change lines while the deal is open, because a won or lost opportunity is locked.
+One product on one opportunity, priced. The opportunity's amount should equal what these add up to, but nothing copies the total across. Each line names a product with its quantity, price and discount, and the lines together are the value of the deal, so keep them in step with what the customer is actually being offered. Change lines only while the deal is open, because the lock on a won or lost opportunity does not extend to its lines. Lines have no status of their own, and they are reached through the deal rather than the menu. Sales reps and account executives typically add them.
 
 ## Finding one
 An Opportunity Line Item is known by **Opportunity** and **Product**. Ask to find Opportunity Line Item and give that value, then open the match.
@@ -9,15 +9,15 @@ An Opportunity Line Item is known by **Opportunity** and **Product**. Ask to fin
 Opened in the **Opportunity** window, on the **Opportunity Line Item** tab.
 
 ### Line — Which product this line of the deal is for, in the words the buyer will read.
-- **Opportunity**, Lookup, required, points at Opportunity — The deal this line belongs to. A line exists only inside its deal and is added from there.
-- **Product**, Lookup, required, points at Product — What is being sold on this line. Choose it from the catalogue so sales of each product can be counted.
-- **Line Description**, Text — Anything about this line the product name does not say. Scope, options or delivery notes that the customer was told belong here.
+- **Opportunity**, Lookup, required, points at Opportunity — The deal this line belongs to. A line exists only inside its deal and is added from there. It is required and is filled from the deal you have open when you press New.
+- **Product**, Lookup, required, points at Product — What is being sold on this line. Choose it from the catalogue so sales of each product can be counted. It is required. Only products in the catalogue can be picked, so add a missing product there first.
+- **Line Description**, Text — Anything about this line the product name does not say. Scope, options or delivery notes that the customer was told belong here. Keep it short and in the customer's words.
 
 ### Pricing — How many, at what price and discount, and what the line adds to the deal's amount.
-- **Quantity**, Amount, required — How many. The line total is this number multiplied by the unit price, less discount.
-- **Unit Price**, Amount, required — The price for one, before any discount on this line. Start from the product’s list price and change it only for what was agreed.
-- **Discount Percent**, Amount — The discount applied to this line, as a percentage. Leave it empty when the customer pays the unit price in full.
-- **Line Total**, Computed (read only), read only, Computed on screen, not stored: = round(@quantity@ * @unit_price@ * (100 - coalesce(@discount_percent@, 0)) / 100, 2) — Quantity times unit price, less the discount. Calculated — do not type into it.
+- **Quantity**, Amount, required — How many. The line total is this number multiplied by the unit price, less discount. It is required. A decimal is allowed, for example days of professional services or a number of seats.
+- **Unit Price**, Amount, required — The price for one, before any discount on this line. Start from the product’s list price and change it only for what was agreed. It is required. Enter it in the currency of the deal; nothing copies it from the product for you.
+- **Discount Percent**, Amount — The discount applied to this line, as a percentage. Leave it empty when the customer pays the unit price in full. Enter a number such as 10 for ten percent.
+- **Line Total**, Computed (read only), read only, Computed on screen, not stored: = round(@quantity@ * @unit_price@ * (100 - coalesce(@discount_percent@, 0)) / 100, 2) — Quantity times unit price, less the discount. Calculated — do not type into it. The screen works it out as you type and it is not stored, so use it to check the line before adjusting the deal's amount.
 
 ## Related records
 - Belongs to one Opportunity.

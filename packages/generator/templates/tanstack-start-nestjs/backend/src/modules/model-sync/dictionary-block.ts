@@ -174,7 +174,9 @@ export function renderDictionaryBlock(snapshot: DictionarySnapshot, source: stri
 }
 
 function isManagedLine(line: string): boolean {
-  if (/^\s*%%(tab|role|config)\b/.test(line)) return true;
+  // A tab's help is not in the snapshot, so the block does not replace it.
+  if (/^\s*%%tab\s+\w+\s+(order|where|readOnly|insert)\s*:/.test(line)) return true;
+  if (/^\s*%%(role|config)\b/.test(line)) return true;
   if (/^\s*%%entity\s+\w+\s+mobile\s*:/.test(line)) return true;
   return parseFieldPropertyLine(line) !== null;
 }
