@@ -1673,7 +1673,7 @@ Product ||--o{ OrderLine : "product_id"
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on ClaimCoverage.read
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on ClaimCoverage.create
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on ClaimCoverage.update
-%%entity ClaimPayment help: A finance settlement issued against approved warranty claim coverage. Finance records here what was released against an approved coverage decision, in which currency and with which finance reference, so that claim costs can be reconciled with the accounts. Each payment keeps its own record.
+%%entity ClaimPayment help: A finance settlement issued against approved warranty claim coverage. Finance records here what was released against an approved coverage decision, in which currency and with which finance reference, so that claim costs can be reconciled with the accounts. Each payment keeps its own record. Reversals are entered as their own entries so that the history of what was released stays complete and can be audited.
 %%tab ClaimPayment help: Choose the coverage decision being settled, enter the date, amount and currency, and copy the reference from the finance system so that the payment can be found again. Never edit an amount already posted.
 %%entity ClaimPayment icon: CircleDollarSign
 %%entity ClaimPayment identifier: claim_coverage_id, payment_date
@@ -1706,55 +1706,58 @@ Product ||--o{ OrderLine : "product_id"
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on RecoveryClaim.read
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on RecoveryClaim.create
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on RecoveryClaim.update
-%%entity ServiceCase help: A customer-reported issue from initial triage through diagnosis, resolution, and closure.
+%%entity ServiceCase help: A customer-reported issue from initial triage through diagnosis, resolution, and closure. Open one for every customer problem or request, link the installed unit when there is one, and set the priority from its impact and entitlement. Work orders are raised from the case, and it closes only when the resolution has been verified.
+%%tab ServiceCase help: Choose the account and asset, write a short subject and a full description of symptoms, set the priority, and use the buttons to take, resolve and close the case with its resolution recorded.
 %%entity ServiceCase icon: Headset
 %%entity ServiceCase identifier: account_id, asset_id
-%%field ServiceCase.id help: System identifier for this service case; use the business name or number in searches.
-%%field ServiceCase.account_id help: Customer reporting or affected by the issue.
-%%field ServiceCase.asset_id help: Installed unit affected by the issue.
+%%field ServiceCase.id help: The application assigns this value to identify the Service Case record and never changes it. Find and quote the record by its business name or number instead.
+%%field ServiceCase.account_id help: Customer reporting or affected by the issue. The case is listed on that account.
+%%field ServiceCase.asset_id help: Installed unit affected by the issue. Leave it empty for a general question.
 %%field ServiceCase.status enum: CaseStatus
-%%field ServiceCase.status help: Lifecycle position controlled by case action buttons.
+%%field ServiceCase.status help: Lifecycle position controlled by case action buttons. Press the buttons to move the case on.
 %%field ServiceCase.priority enum: Priority
-%%field ServiceCase.priority help: Response urgency determined from impact and entitlement.
-%%field ServiceCase.subject help: Short description agents use in queues and communication.
-%%field ServiceCase.description help: Symptoms, context, and customer observations needed for diagnosis.
-%%field ServiceCase.resolution help: Verified action that restored service or answered the customer.
-%%section entity: ServiceCase; name: Service Case; help: Record the business facts employees need to create, review, and act on this service case.; rows: account_id, asset_id | priority, subject | description, resolution
+%%field ServiceCase.priority help: Response urgency determined from impact and entitlement. It orders the queue the agents work from.
+%%field ServiceCase.subject help: Short description agents use in queues and communication. Keep it short enough to read in a list.
+%%field ServiceCase.description help: Symptoms, context, and customer observations needed for diagnosis. Record what the customer actually said.
+%%field ServiceCase.resolution help: Verified action that restored service or answered the customer. Write what was verified, not what was hoped.
+%%section entity: ServiceCase; name: Service Case; help: Who has the problem, on which unit, how urgent and how it was solved.; rows: account_id, asset_id | priority, subject | description, resolution
 %%index ServiceCase(account_id)
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on ServiceCase.read
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on ServiceCase.create
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on ServiceCase.update
-%%entity WorkOrder help: Authorised field or depot work required to inspect, maintain, or repair an asset.
+%%entity WorkOrder help: Authorised field or depot work required to inspect, maintain, or repair an asset. It schedules the technician, records the estimate before work starts and the actual cost when it finishes, and carries the diagnoses found on site. A case may lead to several orders if more than one visit is needed.
+%%tab WorkOrder help: Choose the asset and the originating case, set priority, time and technician, enter the approved estimate, and after the visit add diagnoses and the actual cost before completing it with the buttons.
 %%entity WorkOrder icon: ClipboardCheck
 %%entity WorkOrder identifier: service_case_id, asset_id
-%%field WorkOrder.id help: System identifier for this work order; use the business name or number in searches.
-%%field WorkOrder.service_case_id help: Customer issue that created or justifies the work.
-%%field WorkOrder.asset_id help: Asset on which work will be performed.
+%%field WorkOrder.id help: The application assigns this value to identify the Work Order record and never changes it. Find and quote the record by its business name or number instead.
+%%field WorkOrder.service_case_id help: Customer issue that created or justifies the work. Leave it empty for planned maintenance.
+%%field WorkOrder.asset_id help: Asset on which work will be performed. The technician works on this unit.
 %%field WorkOrder.status enum: WorkStatus
-%%field WorkOrder.status help: Lifecycle position controlled by work action buttons.
+%%field WorkOrder.status help: Lifecycle position controlled by work action buttons. The buttons move it from scheduled to done.
 %%field WorkOrder.priority enum: Priority
-%%field WorkOrder.priority help: Dispatch priority based on safety, downtime, and entitlement.
-%%field WorkOrder.scheduled_at help: Committed date and time for the work.
-%%field WorkOrder.assignee_id help: Technician or service employee accountable for execution.
-%%field WorkOrder.estimated_cost help: Approved expected cost before work begins.
-%%field WorkOrder.actual_cost help: Parts and labour cost recorded at completion.
-%%section entity: WorkOrder; name: Work Order; help: Record the business facts employees need to create, review, and act on this work order.; rows: service_case_id, asset_id | priority, scheduled_at | assignee_id, estimated_cost | actual_cost
+%%field WorkOrder.priority help: Dispatch priority based on safety, downtime, and entitlement. Safety and downtime raise it.
+%%field WorkOrder.scheduled_at help: Committed date and time for the work. Confirm it with the customer.
+%%field WorkOrder.assignee_id help: Technician or service employee accountable for execution. One named person answers for it.
+%%field WorkOrder.estimated_cost help: Approved expected cost before work begins. It is approved before the work begins.
+%%field WorkOrder.actual_cost help: Parts and labour cost recorded at completion. Enter it when the job is complete.
+%%section entity: WorkOrder; name: Work Order; help: What has to be done, on which unit, when, by whom and at what cost.; rows: service_case_id, asset_id | priority, scheduled_at | assignee_id, estimated_cost | actual_cost
 %%index WorkOrder(service_case_id)
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on WorkOrder.read
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on WorkOrder.create
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on WorkOrder.update
-%%entity WorkOrderDiagnosis help: A technician’s structured diagnosis of the symptom, cause, affected component, and recommended correction for a work order.
+%%entity WorkOrderDiagnosis help: A technician’s structured diagnosis of the symptom, cause, affected component, and recommended correction for a work order. Each entry separates what was observed from why it happened and what should be done, with the test evidence, so that quality and engineering can learn from field failures. Several findings may be recorded on one order.
+%%tab WorkOrderDiagnosis help: Open the work order, choose the symptom and cause codes, name the affected part if identified, describe the tests that support the finding and state the action you recommend. Add one entry per distinct fault.
 %%entity WorkOrderDiagnosis icon: Stethoscope
 %%entity WorkOrderDiagnosis identifier: work_order_id, symptom_code
 %%entity WorkOrderDiagnosis parent: WorkOrder
-%%field WorkOrderDiagnosis.id help: System identifier for this work order diagnosis; use the business name or number in searches.
-%%field WorkOrderDiagnosis.work_order_id help: Work order whose technical finding is recorded.
-%%field WorkOrderDiagnosis.symptom_code help: Observed condition selected from the service diagnostic vocabulary.
-%%field WorkOrderDiagnosis.cause_code help: Verified or most likely root cause.
-%%field WorkOrderDiagnosis.product_id help: Affected component or part when identified.
-%%field WorkOrderDiagnosis.finding help: Evidence and tests supporting the diagnosis.
-%%field WorkOrderDiagnosis.recommended_action help: Repair, replacement, configuration, or monitoring action proposed.
-%%section entity: WorkOrderDiagnosis; name: Work Order Diagnosis; help: Record the business facts employees need to create, review, and act on this work order diagnosis.; rows: work_order_id, symptom_code | cause_code, product_id | finding, recommended_action
+%%field WorkOrderDiagnosis.id help: The application assigns this value to identify the Work Order Diagnosis record and never changes it. Find and quote the record by its business name or number instead.
+%%field WorkOrderDiagnosis.work_order_id help: Work order whose technical finding is recorded. The finding is listed on that order.
+%%field WorkOrderDiagnosis.symptom_code help: Observed condition selected from the service diagnostic vocabulary. Describe what was seen, not the cause.
+%%field WorkOrderDiagnosis.cause_code help: Verified or most likely root cause. Record the most likely one if unproven.
+%%field WorkOrderDiagnosis.product_id help: Affected component or part when identified. Leave it empty when no part is at fault.
+%%field WorkOrderDiagnosis.finding help: Evidence and tests supporting the diagnosis. Another technician should be able to repeat it.
+%%field WorkOrderDiagnosis.recommended_action help: Repair, replacement, configuration, or monitoring action proposed. Say what should happen next.
+%%section entity: WorkOrderDiagnosis; name: Work Order Diagnosis; help: The symptom, the cause, the part, the evidence and the recommendation.; rows: work_order_id, symptom_code | cause_code, product_id | finding, recommended_action
 %%index WorkOrderDiagnosis(work_order_id)
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on WorkOrderDiagnosis.read
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on WorkOrderDiagnosis.create
@@ -5054,15 +5057,10 @@ S2 --> S3([Response queued])
 %%translate hi help: The label of the category and its place in the catalogue tree. => श्रेणी का नाम और कैटलॉग वृक्ष में उसका स्थान।
 %%translate ar help: The label of the category and its place in the catalogue tree. => تسمية الفئة وموضعها في شجرة الدليل.
 %%translate es help: Category label employees and partners use when navigating the catalogue. => Etiqueta que empleados y socios usan al recorrer el catálogo.
-%%translate es help: Keep it short enough to read in a list. => Manténgala lo bastante corta para leerse en una lista.
 %%translate fr help: Category label employees and partners use when navigating the catalogue. => Libellé qu’utilisent les employés et les partenaires pour parcourir le catalogue.
-%%translate fr help: Keep it short enough to read in a list. => Gardez-le assez court pour être lu dans une liste.
 %%translate zh help: Category label employees and partners use when navigating the catalogue. => 员工和伙伴浏览目录时使用的类别名称。
-%%translate zh help: Keep it short enough to read in a list. => 请保持简短，便于在列表中阅读。
 %%translate hi help: Category label employees and partners use when navigating the catalogue. => कर्मचारी और भागीदार कैटलॉग देखते समय जिस नाम का उपयोग करते हैं।
-%%translate hi help: Keep it short enough to read in a list. => इसे इतना छोटा रखें कि सूची में पढ़ा जा सके।
 %%translate ar help: Category label employees and partners use when navigating the catalogue. => التسمية التي يستخدمها الموظفون والشركاء عند تصفح الدليل.
-%%translate ar help: Keep it short enough to read in a list. => اجعلها قصيرة بما يكفي لقراءتها في قائمة.
 %%translate es help: Higher catalogue category, blank only for a root category. => Categoría superior del catálogo, vacía solo en una categoría raíz.
 %%translate es help: A category must never be placed beneath itself. => Una categoría nunca debe colocarse bajo sí misma.
 %%translate fr help: Higher catalogue category, blank only for a root category. => Catégorie supérieure du catalogue, vide uniquement pour une catégorie racine.
@@ -9283,21 +9281,6 @@ S2 --> S3([Response queued])
 %%translate hi help: State the facts a partner could check. => ऐसे तथ्य लिखें जिन्हें भागीदार जाँच सके।
 %%translate ar help: Policy facts explaining the coverage outcome. => وقائع السياسة المفسرة لنتيجة التغطية.
 %%translate ar help: State the facts a partner could check. => اذكر وقائع يمكن للشريك التحقق منها.
-%%translate es help: A finance settlement issued against approved warranty claim coverage. => Acción de liquidación que paga o abona el importe aprobado de la reclamación.
-%%translate es help: Finance records here what was released against an approved coverage decision, in which currency and with which finance reference, so that claim costs can be reconciled with the accounts. => Finanzas registra aquí lo liberado contra una decisión de cobertura aprobada, en qué moneda y con qué referencia, para conciliar los costes de garantía con las cuentas.
-%%translate es help: Each payment keeps its own record. => Cada pago conserva su propio registro.
-%%translate fr help: A finance settlement issued against approved warranty claim coverage. => Règlement qui paie ou crédite le montant de la demande accepté.
-%%translate fr help: Finance records here what was released against an approved coverage decision, in which currency and with which finance reference, so that claim costs can be reconciled with the accounts. => La finance consigne ici ce qui est versé au titre d’une décision de couverture approuvée, dans quelle devise et avec quelle référence, pour rapprocher les coûts de garantie des comptes.
-%%translate fr help: Each payment keeps its own record. => Chaque paiement conserve son propre enregistrement.
-%%translate zh help: A finance settlement issued against approved warranty claim coverage. => 对批准的索赔金额进行支付或抵扣的结算动作。
-%%translate zh help: Finance records here what was released against an approved coverage decision, in which currency and with which finance reference, so that claim costs can be reconciled with the accounts. => 财务在此记录针对已批准承保决定发放的款项、币种和财务编号，便于将索赔成本与账目对账。
-%%translate zh help: Each payment keeps its own record. => 每笔付款单独记录。
-%%translate hi help: A finance settlement issued against approved warranty claim coverage. => स्वीकृत दावा राशि का भुगतान या क्रेडिट करने वाली निपटान कार्रवाई।
-%%translate hi help: Finance records here what was released against an approved coverage decision, in which currency and with which finance reference, so that claim costs can be reconciled with the accounts. => वित्त यहाँ स्वीकृत कवरेज निर्णय पर जारी राशि, मुद्रा और वित्त संदर्भ दर्ज करता है, ताकि दावा लागत का खातों से मिलान हो सके।
-%%translate hi help: Each payment keeps its own record. => हर भुगतान का अपना रिकॉर्ड रहता है।
-%%translate ar help: A finance settlement issued against approved warranty claim coverage. => إجراء تسوية يدفع أو يقيّد مبلغ المطالبة المعتمد.
-%%translate ar help: Finance records here what was released against an approved coverage decision, in which currency and with which finance reference, so that claim costs can be reconciled with the accounts. => تسجّل المالية هنا ما صُرف مقابل قرار تغطية معتمد وبأي عملة ومرجع مالي، لمطابقة تكاليف المطالبات مع الحسابات.
-%%translate ar help: Each payment keeps its own record. => لكل دفعة سجلها الخاص.
 %%translate es help: Choose the coverage decision being settled, enter the date, amount and currency, and copy the reference from the finance system so that the payment can be found again. => Elija la decisión de cobertura que se liquida, introduzca fecha, importe y moneda y copie la referencia del sistema financiero para poder localizar el pago.
 %%translate es help: Never edit an amount already posted. => Nunca modifique un importe ya contabilizado.
 %%translate fr help: Choose the coverage decision being settled, enter the date, amount and currency, and copy the reference from the finance system so that the payment can be found again. => Choisissez la décision de couverture réglée, saisissez date, montant et devise et recopiez la référence du système financier pour retrouver le paiement.
@@ -9469,15 +9452,10 @@ S2 --> S3([Response queued])
 %%translate ar help: Reason and evidence for any supplier disagreement. => سبب وأدلة أي اعتراض من المورّد.
 %%translate ar help: Leave it empty while the supplier agrees. => اتركه فارغاً ما دام المورّد موافقاً.
 %%translate es help: The application assigns this value to identify the Claim Payment record and never changes it. => La aplicación asigna este valor para identificar el registro de «Pago de reclamación» y no lo cambia nunca.
-%%translate es help: Find and quote the record by its business name or number instead. => Busque y cite el registro por su nombre o número de negocio.
 %%translate fr help: The application assigns this value to identify the Claim Payment record and never changes it. => L’application attribue cette valeur pour identifier l’enregistrement « Règlement du sinistre » et ne la modifie jamais.
-%%translate fr help: Find and quote the record by its business name or number instead. => Recherchez et citez plutôt l’enregistrement par son nom ou son numéro métier.
 %%translate zh help: The application assigns this value to identify the Claim Payment record and never changes it. => 应用分配此值用于标识“理赔付款”记录，且永不更改。
-%%translate zh help: Find and quote the record by its business name or number instead. => 查找和引用记录时请使用其业务名称或编号。
 %%translate hi help: The application assigns this value to identify the Claim Payment record and never changes it. => एप्लिकेशन “दावा भुगतान” रिकॉर्ड की पहचान के लिए यह मान देता है और इसे कभी नहीं बदलता।
-%%translate hi help: Find and quote the record by its business name or number instead. => रिकॉर्ड को उसके व्यावसायिक नाम या संख्या से खोजें और उद्धृत करें।
 %%translate ar help: The application assigns this value to identify the Claim Payment record and never changes it. => يعيّن التطبيق هذه القيمة لتعريف سجل «دفعة المطالبة» ولا يغيّرها أبداً.
-%%translate ar help: Find and quote the record by its business name or number instead. => ابحث عن السجل واذكره باسمه أو رقمه التجاري.
 %%translate es help: The application assigns this value to identify the Warranty Claim Line record and never changes it. => La aplicación asigna este valor para identificar el registro de «Línea de reclamación de garantía» y no lo cambia nunca.
 %%translate fr help: The application assigns this value to identify the Warranty Claim Line record and never changes it. => L’application attribue cette valeur pour identifier l’enregistrement « Ligne de demande de garantie » et ne la modifie jamais.
 %%translate zh help: The application assigns this value to identify the Warranty Claim Line record and never changes it. => 应用分配此值用于标识“质保索赔行”记录，且永不更改。
@@ -9498,3 +9476,333 @@ S2 --> S3([Response queued])
 %%translate zh help: The application assigns this value to identify the Warranty Claim record and never changes it. => 应用分配此值用于标识“质保索赔”记录，且永不更改。
 %%translate hi help: The application assigns this value to identify the Warranty Claim record and never changes it. => एप्लिकेशन “वारंटी दावा” रिकॉर्ड की पहचान के लिए यह मान देता है और इसे कभी नहीं बदलता।
 %%translate ar help: The application assigns this value to identify the Warranty Claim record and never changes it. => يعيّن التطبيق هذه القيمة لتعريف سجل «مطالبة الضمان» ولا يغيّرها أبداً.
+%%translate es help: A finance settlement issued against approved warranty claim coverage. => Acción de liquidación que paga o abona el importe aprobado de la reclamación.
+%%translate es help: Finance records here what was released against an approved coverage decision, in which currency and with which finance reference, so that claim costs can be reconciled with the accounts. => Finanzas registra aquí lo liberado contra una decisión de cobertura aprobada, en qué moneda y con qué referencia, para conciliar los costes de garantía con las cuentas.
+%%translate es help: Each payment keeps its own record. => Cada pago conserva su propio registro.
+%%translate es help: Reversals are entered as their own entries so that the history of what was released stays complete and can be audited. => Las anulaciones se registran como asientos propios para que el historial de lo liberado siga completo y auditable.
+%%translate fr help: A finance settlement issued against approved warranty claim coverage. => Règlement qui paie ou crédite le montant de la demande accepté.
+%%translate fr help: Finance records here what was released against an approved coverage decision, in which currency and with which finance reference, so that claim costs can be reconciled with the accounts. => La finance consigne ici ce qui est versé au titre d’une décision de couverture approuvée, dans quelle devise et avec quelle référence, pour rapprocher les coûts de garantie des comptes.
+%%translate fr help: Each payment keeps its own record. => Chaque paiement conserve son propre enregistrement.
+%%translate fr help: Reversals are entered as their own entries so that the history of what was released stays complete and can be audited. => Les annulations sont saisies comme des écritures distinctes afin que l’historique des versements reste complet et vérifiable.
+%%translate zh help: A finance settlement issued against approved warranty claim coverage. => 对批准的索赔金额进行支付或抵扣的结算动作。
+%%translate zh help: Finance records here what was released against an approved coverage decision, in which currency and with which finance reference, so that claim costs can be reconciled with the accounts. => 财务在此记录针对已批准承保决定发放的款项、币种和财务编号，便于将索赔成本与账目对账。
+%%translate zh help: Each payment keeps its own record. => 每笔付款单独记录。
+%%translate zh help: Reversals are entered as their own entries so that the history of what was released stays complete and can be audited. => 冲销应作为单独记录录入，使放款历史保持完整并可审计。
+%%translate hi help: A finance settlement issued against approved warranty claim coverage. => स्वीकृत दावा राशि का भुगतान या क्रेडिट करने वाली निपटान कार्रवाई।
+%%translate hi help: Finance records here what was released against an approved coverage decision, in which currency and with which finance reference, so that claim costs can be reconciled with the accounts. => वित्त यहाँ स्वीकृत कवरेज निर्णय पर जारी राशि, मुद्रा और वित्त संदर्भ दर्ज करता है, ताकि दावा लागत का खातों से मिलान हो सके।
+%%translate hi help: Each payment keeps its own record. => हर भुगतान का अपना रिकॉर्ड रहता है।
+%%translate hi help: Reversals are entered as their own entries so that the history of what was released stays complete and can be audited. => उलटाव अलग प्रविष्टि के रूप में दर्ज होते हैं ताकि जारी राशि का इतिहास पूरा और जाँच योग्य रहे।
+%%translate ar help: A finance settlement issued against approved warranty claim coverage. => إجراء تسوية يدفع أو يقيّد مبلغ المطالبة المعتمد.
+%%translate ar help: Finance records here what was released against an approved coverage decision, in which currency and with which finance reference, so that claim costs can be reconciled with the accounts. => تسجّل المالية هنا ما صُرف مقابل قرار تغطية معتمد وبأي عملة ومرجع مالي، لمطابقة تكاليف المطالبات مع الحسابات.
+%%translate ar help: Each payment keeps its own record. => لكل دفعة سجلها الخاص.
+%%translate ar help: Reversals are entered as their own entries so that the history of what was released stays complete and can be audited. => تُسجل عمليات العكس كقيود مستقلة ليبقى سجل المصروف كاملاً وقابلاً للتدقيق.
+%%translate es help: A customer-reported issue from initial triage through diagnosis, resolution, and closure. => Incidencia o solicitud de un cliente seguida desde la recepción hasta la resolución verificada.
+%%translate es help: Open one for every customer problem or request, link the installed unit when there is one, and set the priority from its impact and entitlement. => Abra un caso por cada problema o petición, vincule la unidad instalada si la hay y fije la prioridad según impacto y derecho.
+%%translate es help: Work orders are raised from the case, and it closes only when the resolution has been verified. => Las órdenes de trabajo nacen del caso, que solo se cierra con la solución verificada.
+%%translate fr help: A customer-reported issue from initial triage through diagnosis, resolution, and closure. => Problème ou demande client suivi de la réception à la résolution vérifiée.
+%%translate fr help: Open one for every customer problem or request, link the installed unit when there is one, and set the priority from its impact and entitlement. => Ouvrez un dossier pour chaque problème ou demande, reliez l’unité installée le cas échéant et fixez la priorité selon l’impact et les droits.
+%%translate fr help: Work orders are raised from the case, and it closes only when the resolution has been verified. => Les ordres de travail partent du dossier, qui ne se clôt qu’une fois la résolution vérifiée.
+%%translate zh help: A customer-reported issue from initial triage through diagnosis, resolution, and closure. => 从受理到核实解决全程跟踪的客户问题或请求。
+%%translate zh help: Open one for every customer problem or request, link the installed unit when there is one, and set the priority from its impact and entitlement. => 每个客户问题或请求都建一个个案，有装机设备则关联，按影响和权益设定优先级。
+%%translate zh help: Work orders are raised from the case, and it closes only when the resolution has been verified. => 工单由个案发起，核实解决后个案才能关闭。
+%%translate hi help: A customer-reported issue from initial triage through diagnosis, resolution, and closure. => प्राप्ति से सत्यापित समाधान तक देखी जाने वाली ग्राहक समस्या या अनुरोध।
+%%translate hi help: Open one for every customer problem or request, link the installed unit when there is one, and set the priority from its impact and entitlement. => हर समस्या या अनुरोध के लिए एक मामला खोलें, लगी इकाई हो तो जोड़ें और असर व पात्रता से प्राथमिकता तय करें।
+%%translate hi help: Work orders are raised from the case, and it closes only when the resolution has been verified. => कार्य आदेश मामले से बनते हैं और समाधान सत्यापित होने पर ही मामला बंद होता है।
+%%translate ar help: A customer-reported issue from initial triage through diagnosis, resolution, and closure. => مشكلة أو طلب من عميل يُتابَع من الاستلام حتى الحل المتحقق منه.
+%%translate ar help: Open one for every customer problem or request, link the installed unit when there is one, and set the priority from its impact and entitlement. => افتح حالة لكل مشكلة أو طلب، واربطها بالوحدة المركبة إن وجدت، وحدّد الأولوية من أثرها واستحقاقها.
+%%translate ar help: Work orders are raised from the case, and it closes only when the resolution has been verified. => تُنشأ أوامر العمل من الحالة، ولا تُغلق إلا بعد التحقق من الحل.
+%%translate es help: Choose the account and asset, write a short subject and a full description of symptoms, set the priority, and use the buttons to take, resolve and close the case with its resolution recorded. => Elija la cuenta y el activo, escriba un asunto breve y una descripción completa de los síntomas, fije la prioridad y use los botones para asumir, resolver y cerrar el caso con su solución.
+%%translate fr help: Choose the account and asset, write a short subject and a full description of symptoms, set the priority, and use the buttons to take, resolve and close the case with its resolution recorded. => Choisissez le compte et l’équipement, rédigez un objet bref et une description complète des symptômes, fixez la priorité et utilisez les boutons pour prendre, résoudre et clore le dossier avec sa résolution.
+%%translate zh help: Choose the account and asset, write a short subject and a full description of symptoms, set the priority, and use the buttons to take, resolve and close the case with its resolution recorded. => 选择客户和资产，填写简短主题和完整症状描述，设定优先级，用按钮受理、解决并记录解决方案后关闭个案。
+%%translate hi help: Choose the account and asset, write a short subject and a full description of symptoms, set the priority, and use the buttons to take, resolve and close the case with its resolution recorded. => खाता और परिसंपत्ति चुनें, संक्षिप्त विषय और लक्षणों का पूरा विवरण लिखें, प्राथमिकता तय करें, और बटनों से मामला लें, सुलझाएँ व समाधान सहित बंद करें।
+%%translate ar help: Choose the account and asset, write a short subject and a full description of symptoms, set the priority, and use the buttons to take, resolve and close the case with its resolution recorded. => اختر الحساب والأصل، واكتب موضوعاً موجزاً ووصفاً كاملاً للأعراض، وحدّد الأولوية، واستخدم الأزرار لتولي الحالة وحلها وإغلاقها مع تسجيل الحل.
+%%translate es help: Who has the problem, on which unit, how urgent and how it was solved. => Quién tiene el problema, en qué unidad, cuán urgente es y cómo se resolvió.
+%%translate fr help: Who has the problem, on which unit, how urgent and how it was solved. => Qui rencontre le problème, sur quelle unité, avec quelle urgence et comment il a été résolu.
+%%translate zh help: Who has the problem, on which unit, how urgent and how it was solved. => 谁遇到问题、涉及哪台设备、紧急程度及解决方式。
+%%translate hi help: Who has the problem, on which unit, how urgent and how it was solved. => किसे समस्या है, किस इकाई पर, कितनी जल्दी और कैसे सुलझी।
+%%translate ar help: Who has the problem, on which unit, how urgent and how it was solved. => من لديه المشكلة وعلى أي وحدة ومدى إلحاحها وكيف حُلّت.
+%%translate es help: Customer reporting or affected by the issue. => Cliente que notifica o sufre el problema.
+%%translate es help: The case is listed on that account. => El caso se lista en esa cuenta.
+%%translate fr help: Customer reporting or affected by the issue. => Client qui signale le problème ou en subit les effets.
+%%translate fr help: The case is listed on that account. => Le dossier est listé sur ce compte.
+%%translate zh help: Customer reporting or affected by the issue. => 报告问题或受其影响的客户。
+%%translate zh help: The case is listed on that account. => 个案列在该客户下。
+%%translate hi help: Customer reporting or affected by the issue. => समस्या बताने वाला या उससे प्रभावित ग्राहक।
+%%translate hi help: The case is listed on that account. => मामला उसी खाते पर सूचीबद्ध होता है।
+%%translate ar help: Customer reporting or affected by the issue. => العميل المبلّغ عن المشكلة أو المتأثر بها.
+%%translate ar help: The case is listed on that account. => تُدرج الحالة في ذلك الحساب.
+%%translate es help: Installed unit affected by the issue. => Unidad instalada afectada por el problema.
+%%translate es help: Leave it empty for a general question. => Déjelo vacío en una consulta general.
+%%translate fr help: Installed unit affected by the issue. => Unité installée concernée par le problème.
+%%translate fr help: Leave it empty for a general question. => Laissez-le vide pour une question générale.
+%%translate zh help: Installed unit affected by the issue. => 受问题影响的装机设备。
+%%translate zh help: Leave it empty for a general question. => 一般咨询请留空。
+%%translate hi help: Installed unit affected by the issue. => समस्या से प्रभावित लगी इकाई।
+%%translate hi help: Leave it empty for a general question. => सामान्य प्रश्न में खाली छोड़ें।
+%%translate ar help: Installed unit affected by the issue. => الوحدة المركبة المتأثرة بالمشكلة.
+%%translate ar help: Leave it empty for a general question. => اتركه فارغاً للاستفسار العام.
+%%translate es help: Lifecycle position controlled by case action buttons. => Posición del ciclo de vida que controlan los botones del caso.
+%%translate es help: Press the buttons to move the case on. => Pulse los botones para avanzar el caso.
+%%translate fr help: Lifecycle position controlled by case action buttons. => Étape du cycle de vie commandée par les boutons du dossier.
+%%translate fr help: Press the buttons to move the case on. => Utilisez les boutons pour faire avancer le dossier.
+%%translate zh help: Lifecycle position controlled by case action buttons. => 由个案操作按钮控制的生命周期阶段。
+%%translate zh help: Press the buttons to move the case on. => 用按钮推进个案。
+%%translate hi help: Lifecycle position controlled by case action buttons. => मामले के कार्रवाई बटनों से नियंत्रित जीवनचक्र स्थिति।
+%%translate hi help: Press the buttons to move the case on. => मामला आगे बढ़ाने के लिए बटन दबाएँ।
+%%translate ar help: Lifecycle position controlled by case action buttons. => موضع دورة الحياة الذي تتحكم فيه أزرار الحالة.
+%%translate ar help: Press the buttons to move the case on. => استخدم الأزرار لتقديم الحالة.
+%%translate es help: Response urgency determined from impact and entitlement. => Urgencia de respuesta según impacto y derecho.
+%%translate es help: It orders the queue the agents work from. => Ordena la cola de los agentes.
+%%translate fr help: Response urgency determined from impact and entitlement. => Urgence de réponse déterminée par l’impact et les droits.
+%%translate fr help: It orders the queue the agents work from. => Elle ordonne la file des agents.
+%%translate zh help: Response urgency determined from impact and entitlement. => 由影响和权益决定的响应紧急度。
+%%translate zh help: It orders the queue the agents work from. => 它决定座席处理队列顺序。
+%%translate hi help: Response urgency determined from impact and entitlement. => असर और पात्रता से तय प्रतिक्रिया की तात्कालिकता।
+%%translate hi help: It orders the queue the agents work from. => यह एजेंटों की कतार का क्रम तय करती है।
+%%translate ar help: Response urgency determined from impact and entitlement. => مدى إلحاح الاستجابة المحدد من الأثر والاستحقاق.
+%%translate ar help: It orders the queue the agents work from. => يرتب طابور الموظفين.
+%%translate es help: Short description agents use in queues and communication. => Descripción breve usada en colas y comunicaciones.
+%%translate es help: Keep it short enough to read in a list. => Manténgala lo bastante corta para una lista.
+%%translate fr help: Short description agents use in queues and communication. => Courte description utilisée dans les files et la communication.
+%%translate fr help: Keep it short enough to read in a list. => Gardez-la assez courte pour une liste.
+%%translate zh help: Short description agents use in queues and communication. => 座席在队列和沟通中使用的简短说明。
+%%translate zh help: Keep it short enough to read in a list. => 请简短，便于在列表中阅读。
+%%translate hi help: Short description agents use in queues and communication. => कतारों और संवाद में प्रयुक्त संक्षिप्त विवरण।
+%%translate hi help: Keep it short enough to read in a list. => इतना छोटा रखें कि सूची में पढ़ा जा सके।
+%%translate ar help: Short description agents use in queues and communication. => وصف موجز يستخدمه الموظفون في الطوابير والمراسلات.
+%%translate ar help: Keep it short enough to read in a list. => اجعله قصيراً ليُقرأ في القائمة.
+%%translate es help: Symptoms, context, and customer observations needed for diagnosis. => Síntomas, contexto y observaciones necesarios para diagnosticar.
+%%translate es help: Record what the customer actually said. => Registre lo que realmente dijo el cliente.
+%%translate fr help: Symptoms, context, and customer observations needed for diagnosis. => Symptômes, contexte et observations nécessaires au diagnostic.
+%%translate fr help: Record what the customer actually said. => Consignez ce que le client a réellement dit.
+%%translate zh help: Symptoms, context, and customer observations needed for diagnosis. => 诊断所需的症状、背景和客户描述。
+%%translate zh help: Record what the customer actually said. => 请记录客户的原话。
+%%translate hi help: Symptoms, context, and customer observations needed for diagnosis. => निदान हेतु आवश्यक लक्षण, संदर्भ और ग्राहक की बातें।
+%%translate hi help: Record what the customer actually said. => ग्राहक ने वास्तव में जो कहा वह लिखें।
+%%translate ar help: Symptoms, context, and customer observations needed for diagnosis. => الأعراض والسياق وملاحظات العميل اللازمة للتشخيص.
+%%translate ar help: Record what the customer actually said. => سجّل ما قاله العميل فعلاً.
+%%translate es help: Verified action that restored service or answered the customer. => Acción verificada que restableció el servicio o respondió al cliente.
+%%translate es help: Write what was verified, not what was hoped. => Escriba lo comprobado, no lo esperado.
+%%translate fr help: Verified action that restored service or answered the customer. => Action vérifiée qui a rétabli le service ou répondu au client.
+%%translate fr help: Write what was verified, not what was hoped. => Notez ce qui est vérifié, non ce qui est espéré.
+%%translate zh help: Verified action that restored service or answered the customer. => 恢复服务或答复客户的已核实措施。
+%%translate zh help: Write what was verified, not what was hoped. => 写已核实的结果，而非期望。
+%%translate hi help: Verified action that restored service or answered the customer. => सेवा बहाल करने या ग्राहक को उत्तर देने वाली सत्यापित कार्रवाई।
+%%translate hi help: Write what was verified, not what was hoped. => जो सत्यापित हुआ वह लिखें, आशा नहीं।
+%%translate ar help: Verified action that restored service or answered the customer. => الإجراء المتحقق منه الذي أعاد الخدمة أو أجاب العميل.
+%%translate ar help: Write what was verified, not what was hoped. => اكتب ما تم التحقق منه لا المأمول.
+%%translate es help: Authorised field or depot work required to inspect, maintain, or repair an asset. => Trabajo de servicio autorizado y planificado contra un activo, con diagnóstico, piezas, mano de obra y coste final.
+%%translate es help: It schedules the technician, records the estimate before work starts and the actual cost when it finishes, and carries the diagnoses found on site. => Planifica al técnico, anota la estimación antes de empezar y el coste real al terminar, y recoge los diagnósticos hallados en el sitio.
+%%translate es help: A case may lead to several orders if more than one visit is needed. => Un caso puede generar varias órdenes si hace falta más de una visita.
+%%translate fr help: Authorised field or depot work required to inspect, maintain, or repair an asset. => Travail de service autorisé et planifié sur un équipement, avec diagnostic, pièces, main-d’œuvre et coût final.
+%%translate fr help: It schedules the technician, records the estimate before work starts and the actual cost when it finishes, and carries the diagnoses found on site. => Il planifie le technicien, consigne l’estimation avant travaux et le coût réel à la fin, et porte les diagnostics établis sur site.
+%%translate fr help: A case may lead to several orders if more than one visit is needed. => Un dossier peut donner lieu à plusieurs ordres si plusieurs visites sont nécessaires.
+%%translate zh help: Authorised field or depot work required to inspect, maintain, or repair an asset. => 针对资产授权并排期的服务作业，含诊断、零件、工时和最终费用。
+%%translate zh help: It schedules the technician, records the estimate before work starts and the actual cost when it finishes, and carries the diagnoses found on site. => 它安排技术员，开工前记录预估、完工后记录实际费用，并承载现场诊断结果。
+%%translate zh help: A case may lead to several orders if more than one visit is needed. => 如需多次上门，一个个案可产生多个工单。
+%%translate hi help: Authorised field or depot work required to inspect, maintain, or repair an asset. => निदान, पुर्ज़े, श्रम और अंतिम लागत सहित परिसंपत्ति पर अधिकृत व निर्धारित सेवा कार्य।
+%%translate hi help: It schedules the technician, records the estimate before work starts and the actual cost when it finishes, and carries the diagnoses found on site. => यह तकनीशियन निर्धारित करता है, काम से पहले अनुमान और बाद में वास्तविक लागत दर्ज करता है और स्थल पर मिले निदान रखता है।
+%%translate hi help: A case may lead to several orders if more than one visit is needed. => एक से अधिक भेंट चाहिए तो एक मामले से कई आदेश बन सकते हैं।
+%%translate ar help: Authorised field or depot work required to inspect, maintain, or repair an asset. => عمل خدمة مصرح ومجدول على أصل، مع التشخيص والقطع وأجور العمل والتكلفة النهائية.
+%%translate ar help: It schedules the technician, records the estimate before work starts and the actual cost when it finishes, and carries the diagnoses found on site. => يجدول الفني ويسجل التقدير قبل البدء والتكلفة الفعلية عند الانتهاء ويحمل تشخيصات الموقع.
+%%translate ar help: A case may lead to several orders if more than one visit is needed. => قد تنشأ عن الحالة الواحدة عدة أوامر إذا احتيج لأكثر من زيارة.
+%%translate es help: Choose the asset and the originating case, set priority, time and technician, enter the approved estimate, and after the visit add diagnoses and the actual cost before completing it with the buttons. => Elija el activo y el caso de origen, fije prioridad, hora y técnico, introduzca la estimación aprobada y, tras la visita, añada diagnósticos y coste real antes de completarla con los botones.
+%%translate fr help: Choose the asset and the originating case, set priority, time and technician, enter the approved estimate, and after the visit add diagnoses and the actual cost before completing it with the buttons. => Choisissez l’équipement et le dossier d’origine, fixez priorité, horaire et technicien, saisissez l’estimation approuvée puis, après la visite, ajoutez diagnostics et coût réel avant de clore avec les boutons.
+%%translate zh help: Choose the asset and the originating case, set priority, time and technician, enter the approved estimate, and after the visit add diagnoses and the actual cost before completing it with the buttons. => 选择资产和来源个案，设定优先级、时间和技术员，填写批准的预估；上门后添加诊断和实际费用，再用按钮完工。
+%%translate hi help: Choose the asset and the originating case, set priority, time and technician, enter the approved estimate, and after the visit add diagnoses and the actual cost before completing it with the buttons. => परिसंपत्ति और मूल मामला चुनें, प्राथमिकता, समय और तकनीशियन तय करें, स्वीकृत अनुमान भरें, भेंट के बाद निदान व वास्तविक लागत जोड़ें और बटनों से पूर्ण करें।
+%%translate ar help: Choose the asset and the originating case, set priority, time and technician, enter the approved estimate, and after the visit add diagnoses and the actual cost before completing it with the buttons. => اختر الأصل والحالة الأصلية، وحدّد الأولوية والموعد والفني، وأدخل التقدير المعتمد، وبعد الزيارة أضف التشخيصات والتكلفة الفعلية ثم أتمه بالأزرار.
+%%translate es help: What has to be done, on which unit, when, by whom and at what cost. => Qué hay que hacer, en qué unidad, cuándo, quién y con qué coste.
+%%translate fr help: What has to be done, on which unit, when, by whom and at what cost. => Ce qu’il faut faire, sur quelle unité, quand, par qui et à quel coût.
+%%translate zh help: What has to be done, on which unit, when, by whom and at what cost. => 做什么、针对哪台设备、何时、由谁以及费用。
+%%translate hi help: What has to be done, on which unit, when, by whom and at what cost. => क्या करना है, किस इकाई पर, कब, कौन और किस लागत पर।
+%%translate ar help: What has to be done, on which unit, when, by whom and at what cost. => ما المطلوب وعلى أي وحدة ومتى ومن ينفذه وبأي تكلفة.
+%%translate es help: Customer issue that created or justifies the work. => Incidencia del cliente que originó o justifica el trabajo.
+%%translate es help: Leave it empty for planned maintenance. => Déjelo vacío en mantenimiento planificado.
+%%translate fr help: Customer issue that created or justifies the work. => Problème client qui a créé ou justifie l’intervention.
+%%translate fr help: Leave it empty for planned maintenance. => Laissez-le vide pour une maintenance planifiée.
+%%translate zh help: Customer issue that created or justifies the work. => 引发或说明作业必要性的客户问题。
+%%translate zh help: Leave it empty for planned maintenance. => 计划性维护请留空。
+%%translate hi help: Customer issue that created or justifies the work. => काम उत्पन्न या उचित ठहराने वाली ग्राहक समस्या।
+%%translate hi help: Leave it empty for planned maintenance. => नियोजित रखरखाव में खाली छोड़ें।
+%%translate ar help: Customer issue that created or justifies the work. => مشكلة العميل التي أنشأت العمل أو تبرره.
+%%translate ar help: Leave it empty for planned maintenance. => اتركه فارغاً للصيانة المخططة.
+%%translate es help: Asset on which work will be performed. => Activo sobre el que se ejecutará el trabajo.
+%%translate es help: The technician works on this unit. => El técnico trabaja en esta unidad.
+%%translate fr help: Asset on which work will be performed. => Équipement sur lequel l’intervention sera réalisée.
+%%translate fr help: The technician works on this unit. => Le technicien intervient sur cette unité.
+%%translate zh help: Asset on which work will be performed. => 将实施作业的资产。
+%%translate zh help: The technician works on this unit. => 技术员在此设备上作业。
+%%translate hi help: Asset on which work will be performed. => जिस परिसंपत्ति पर काम होगा।
+%%translate hi help: The technician works on this unit. => तकनीशियन इसी इकाई पर काम करता है।
+%%translate ar help: Asset on which work will be performed. => الأصل الذي سيُنفذ عليه العمل.
+%%translate ar help: The technician works on this unit. => يعمل الفني على هذه الوحدة.
+%%translate es help: Lifecycle position controlled by work action buttons. => Posición del ciclo de vida que controlan los botones de la orden.
+%%translate es help: The buttons move it from scheduled to done. => Los botones la llevan de planificada a terminada.
+%%translate fr help: Lifecycle position controlled by work action buttons. => Étape du cycle de vie commandée par les boutons de l’ordre.
+%%translate fr help: The buttons move it from scheduled to done. => Les boutons le font passer de planifié à terminé.
+%%translate zh help: Lifecycle position controlled by work action buttons. => 由工单操作按钮控制的生命周期阶段。
+%%translate zh help: The buttons move it from scheduled to done. => 按钮将其从排期推进到完工。
+%%translate hi help: Lifecycle position controlled by work action buttons. => कार्य आदेश के बटनों से नियंत्रित जीवनचक्र स्थिति।
+%%translate hi help: The buttons move it from scheduled to done. => बटन इसे निर्धारित से पूर्ण तक ले जाते हैं।
+%%translate ar help: Lifecycle position controlled by work action buttons. => موضع دورة الحياة الذي تتحكم فيه أزرار الأمر.
+%%translate ar help: The buttons move it from scheduled to done. => تنقله الأزرار من مجدول إلى منجز.
+%%translate es help: Dispatch priority based on safety, downtime, and entitlement. => Prioridad de envío según seguridad, parada y derecho.
+%%translate es help: Safety and downtime raise it. => La seguridad y la parada la elevan.
+%%translate fr help: Dispatch priority based on safety, downtime, and entitlement. => Priorité d’intervention fondée sur la sécurité, l’arrêt et les droits.
+%%translate fr help: Safety and downtime raise it. => La sécurité et l’arrêt l’élèvent.
+%%translate zh help: Dispatch priority based on safety, downtime, and entitlement. => 依据安全、停机和权益确定的派工优先级。
+%%translate zh help: Safety and downtime raise it. => 安全和停机因素会提高优先级。
+%%translate hi help: Dispatch priority based on safety, downtime, and entitlement. => सुरक्षा, ठहराव और पात्रता पर आधारित प्रेषण प्राथमिकता।
+%%translate hi help: Safety and downtime raise it. => सुरक्षा और ठहराव इसे बढ़ाते हैं।
+%%translate ar help: Dispatch priority based on safety, downtime, and entitlement. => أولوية الإيفاد حسب السلامة والتوقف والاستحقاق.
+%%translate ar help: Safety and downtime raise it. => ترفعها السلامة والتوقف.
+%%translate es help: Committed date and time for the work. => Fecha y hora comprometidas para el trabajo.
+%%translate es help: Confirm it with the customer. => Confírmela con el cliente.
+%%translate fr help: Committed date and time for the work. => Date et heure convenues pour l’intervention.
+%%translate fr help: Confirm it with the customer. => Confirmez-les avec le client.
+%%translate zh help: Committed date and time for the work. => 承诺的作业日期和时间。
+%%translate zh help: Confirm it with the customer. => 请与客户确认。
+%%translate hi help: Committed date and time for the work. => काम के लिए तय तिथि और समय।
+%%translate hi help: Confirm it with the customer. => ग्राहक से इसकी पुष्टि करें।
+%%translate ar help: Committed date and time for the work. => التاريخ والوقت الملتزم بهما للعمل.
+%%translate ar help: Confirm it with the customer. => أكدهما مع العميل.
+%%translate es help: Technician or service employee accountable for execution. => Técnico o empleado de servicio responsable de la ejecución.
+%%translate es help: One named person answers for it. => Una persona nombrada responde por ella.
+%%translate fr help: Technician or service employee accountable for execution. => Technicien ou employé de service responsable de l’exécution.
+%%translate fr help: One named person answers for it. => Une personne désignée en répond.
+%%translate zh help: Technician or service employee accountable for execution. => 负责执行的技术员或服务员工。
+%%translate zh help: One named person answers for it. => 由指定的一人负责。
+%%translate hi help: Technician or service employee accountable for execution. => निष्पादन के लिए जवाबदेह तकनीशियन या सेवा कर्मचारी।
+%%translate hi help: One named person answers for it. => एक नामित व्यक्ति इसका उत्तरदायी होता है।
+%%translate ar help: Technician or service employee accountable for execution. => الفني أو موظف الخدمة المسؤول عن التنفيذ.
+%%translate ar help: One named person answers for it. => يسأل عنه شخص مسمى.
+%%translate es help: Approved expected cost before work begins. => Coste previsto aprobado antes de comenzar.
+%%translate es help: It is approved before the work begins. => Se aprueba antes de iniciar el trabajo.
+%%translate fr help: Approved expected cost before work begins. => Coût prévu approuvé avant le début des travaux.
+%%translate fr help: It is approved before the work begins. => Il est approuvé avant le démarrage.
+%%translate zh help: Approved expected cost before work begins. => 开工前批准的预计费用。
+%%translate zh help: It is approved before the work begins. => 须在开工前批准。
+%%translate hi help: Approved expected cost before work begins. => काम शुरू होने से पहले स्वीकृत अपेक्षित लागत।
+%%translate hi help: It is approved before the work begins. => इसकी स्वीकृति काम से पहले होती है।
+%%translate ar help: Approved expected cost before work begins. => التكلفة المتوقعة المعتمدة قبل بدء العمل.
+%%translate ar help: It is approved before the work begins. => تُعتمد قبل الشروع.
+%%translate es help: Parts and labour cost recorded at completion. => Coste de piezas y mano de obra registrado al terminar.
+%%translate es help: Enter it when the job is complete. => Introdúzcalo al completar el trabajo.
+%%translate fr help: Parts and labour cost recorded at completion. => Coût des pièces et de la main-d’œuvre constaté à l’achèvement.
+%%translate fr help: Enter it when the job is complete. => Saisissez-le une fois le travail terminé.
+%%translate zh help: Parts and labour cost recorded at completion. => 完工时记录的零件和工时费用。
+%%translate zh help: Enter it when the job is complete. => 请在作业完成时填写。
+%%translate hi help: Parts and labour cost recorded at completion. => पूर्णता पर दर्ज पुर्ज़े और श्रम लागत।
+%%translate hi help: Enter it when the job is complete. => काम पूरा होने पर इसे भरें।
+%%translate ar help: Parts and labour cost recorded at completion. => تكلفة القطع وأجور العمل المسجلة عند الإتمام.
+%%translate ar help: Enter it when the job is complete. => أدخلها عند اكتمال المهمة.
+%%translate es help: A technician’s structured diagnosis of the symptom, cause, affected component, and recommended correction for a work order. => Hallazgo técnico estructurado que vincula síntoma, causa, pieza afectada y acción recomendada.
+%%translate es help: Each entry separates what was observed from why it happened and what should be done, with the test evidence, so that quality and engineering can learn from field failures. => Cada registro separa lo observado, su causa y lo que debe hacerse, con las pruebas, para que calidad e ingeniería aprendan de las averías en campo.
+%%translate es help: Several findings may be recorded on one order. => Una orden puede recoger varios hallazgos.
+%%translate fr help: A technician’s structured diagnosis of the symptom, cause, affected component, and recommended correction for a work order. => Constat technique structuré reliant symptôme, cause, pièce touchée et action recommandée.
+%%translate fr help: Each entry separates what was observed from why it happened and what should be done, with the test evidence, so that quality and engineering can learn from field failures. => Chaque entrée distingue ce qui est observé, pourquoi cela arrive et ce qu’il faut faire, avec les essais, afin que la qualité et l’ingénierie tirent les leçons des pannes terrain.
+%%translate fr help: Several findings may be recorded on one order. => Un ordre peut consigner plusieurs constats.
+%%translate zh help: A technician’s structured diagnosis of the symptom, cause, affected component, and recommended correction for a work order. => 将症状、原因、受影响部件和建议措施关联起来的结构化技术结论。
+%%translate zh help: Each entry separates what was observed from why it happened and what should be done, with the test evidence, so that quality and engineering can learn from field failures. => 每条记录区分观察到的现象、发生原因和应采取措施，并附测试证据，供质量和工程部门从现场故障中学习。
+%%translate zh help: Several findings may be recorded on one order. => 一个工单可记录多条结论。
+%%translate hi help: A technician’s structured diagnosis of the symptom, cause, affected component, and recommended correction for a work order. => लक्षण, कारण, प्रभावित पुर्ज़े और सुझाई कार्रवाई जोड़ने वाली संरचित तकनीकी खोज।
+%%translate hi help: Each entry separates what was observed from why it happened and what should be done, with the test evidence, so that quality and engineering can learn from field failures. => हर प्रविष्टि देखी गई बात, उसका कारण और करने योग्य कार्य को परीक्षण प्रमाण सहित अलग रखती है, ताकि गुणवत्ता और अभियांत्रिकी क्षेत्र की खराबियों से सीखें।
+%%translate hi help: Several findings may be recorded on one order. => एक आदेश पर कई निष्कर्ष दर्ज हो सकते हैं।
+%%translate ar help: A technician’s structured diagnosis of the symptom, cause, affected component, and recommended correction for a work order. => نتيجة فنية منظمة تربط العَرَض والسبب والقطعة المتأثرة والإجراء الموصى به.
+%%translate ar help: Each entry separates what was observed from why it happened and what should be done, with the test evidence, so that quality and engineering can learn from field failures. => يفصل كل قيد بين المُلاحَظ وسببه وما يلزم فعله مع أدلة الاختبار، لتستفيد الجودة والهندسة من أعطال الميدان.
+%%translate ar help: Several findings may be recorded on one order. => يمكن تسجيل عدة نتائج في الأمر الواحد.
+%%translate es help: Open the work order, choose the symptom and cause codes, name the affected part if identified, describe the tests that support the finding and state the action you recommend. => Abra la orden, elija los códigos de síntoma y causa, indique la pieza afectada si se conoce, describa las pruebas que respaldan el hallazgo y señale la acción que recomienda.
+%%translate es help: Add one entry per distinct fault. => Añada un registro por cada avería distinta.
+%%translate fr help: Open the work order, choose the symptom and cause codes, name the affected part if identified, describe the tests that support the finding and state the action you recommend. => Ouvrez l’ordre de travail, choisissez les codes de symptôme et de cause, désignez la pièce touchée si elle est identifiée, décrivez les essais étayant le constat et précisez l’action recommandée.
+%%translate fr help: Add one entry per distinct fault. => Ajoutez une entrée par panne distincte.
+%%translate zh help: Open the work order, choose the symptom and cause codes, name the affected part if identified, describe the tests that support the finding and state the action you recommend. => 打开工单，选择症状和原因代码，已识别时指明受影响部件，描述支持结论的测试并写明建议措施。
+%%translate zh help: Add one entry per distinct fault. => 每个不同故障单独添加一条。
+%%translate hi help: Open the work order, choose the symptom and cause codes, name the affected part if identified, describe the tests that support the finding and state the action you recommend. => कार्य आदेश खोलें, लक्षण और कारण कोड चुनें, पहचाना हो तो प्रभावित पुर्ज़ा बताएँ, निष्कर्ष के समर्थन में परीक्षण लिखें और सुझाई कार्रवाई बताएँ।
+%%translate hi help: Add one entry per distinct fault. => हर अलग खराबी की अलग प्रविष्टि जोड़ें।
+%%translate ar help: Open the work order, choose the symptom and cause codes, name the affected part if identified, describe the tests that support the finding and state the action you recommend. => افتح أمر العمل، واختر رمزي العَرَض والسبب، وسمِّ القطعة المتأثرة إن عُرفت، وصف الاختبارات الداعمة للنتيجة، واذكر الإجراء الذي توصي به.
+%%translate ar help: Add one entry per distinct fault. => أضف قيداً لكل عطل مختلف.
+%%translate es help: The symptom, the cause, the part, the evidence and the recommendation. => El síntoma, la causa, la pieza, la evidencia y la recomendación.
+%%translate fr help: The symptom, the cause, the part, the evidence and the recommendation. => Le symptôme, la cause, la pièce, la preuve et la recommandation.
+%%translate zh help: The symptom, the cause, the part, the evidence and the recommendation. => 症状、原因、部件、证据和建议。
+%%translate hi help: The symptom, the cause, the part, the evidence and the recommendation. => लक्षण, कारण, पुर्ज़ा, प्रमाण और सुझाव।
+%%translate ar help: The symptom, the cause, the part, the evidence and the recommendation. => العَرَض والسبب والقطعة والدليل والتوصية.
+%%translate es help: Work order whose technical finding is recorded. => Orden de trabajo cuyo hallazgo técnico se registra.
+%%translate es help: The finding is listed on that order. => El hallazgo se lista en esa orden.
+%%translate fr help: Work order whose technical finding is recorded. => Ordre de travail dont le constat technique est consigné.
+%%translate fr help: The finding is listed on that order. => Le constat est listé sur cet ordre.
+%%translate zh help: Work order whose technical finding is recorded. => 记录其技术结论的工单。
+%%translate zh help: The finding is listed on that order. => 结论列在该工单下。
+%%translate hi help: Work order whose technical finding is recorded. => जिस कार्य आदेश की तकनीकी खोज दर्ज है।
+%%translate hi help: The finding is listed on that order. => खोज उसी आदेश पर सूचीबद्ध होती है।
+%%translate ar help: Work order whose technical finding is recorded. => أمر العمل المسجلة نتيجته الفنية.
+%%translate ar help: The finding is listed on that order. => تُدرج النتيجة في ذلك الأمر.
+%%translate es help: Observed condition selected from the service diagnostic vocabulary. => Estado observado elegido del vocabulario de diagnóstico.
+%%translate es help: Describe what was seen, not the cause. => Describa lo visto, no la causa.
+%%translate fr help: Observed condition selected from the service diagnostic vocabulary. => État observé choisi dans le vocabulaire de diagnostic.
+%%translate fr help: Describe what was seen, not the cause. => Décrivez ce qui est vu, non la cause.
+%%translate zh help: Observed condition selected from the service diagnostic vocabulary. => 从诊断词汇中选择的观察症状。
+%%translate zh help: Describe what was seen, not the cause. => 只描述现象，不描述原因。
+%%translate hi help: Observed condition selected from the service diagnostic vocabulary. => निदान शब्दावली से चुनी गई देखी गई स्थिति।
+%%translate hi help: Describe what was seen, not the cause. => जो दिखा वह लिखें, कारण नहीं।
+%%translate ar help: Observed condition selected from the service diagnostic vocabulary. => الحالة المرصودة المختارة من مفردات التشخيص.
+%%translate ar help: Describe what was seen, not the cause. => صف ما شوهد لا السبب.
+%%translate es help: Verified or most likely root cause. => Causa raíz verificada o más probable.
+%%translate es help: Record the most likely one if unproven. => Si no está probada, indique la más probable.
+%%translate fr help: Verified or most likely root cause. => Cause première vérifiée ou la plus probable.
+%%translate fr help: Record the most likely one if unproven. => Si elle n’est pas prouvée, indiquez la plus probable.
+%%translate zh help: Verified or most likely root cause. => 已验证或最可能的根本原因。
+%%translate zh help: Record the most likely one if unproven. => 未验证时填写最可能原因。
+%%translate hi help: Verified or most likely root cause. => सत्यापित या सबसे संभावित मूल कारण।
+%%translate hi help: Record the most likely one if unproven. => सिद्ध न हो तो सबसे संभावित कारण लिखें।
+%%translate ar help: Verified or most likely root cause. => السبب الجذري المتحقق منه أو الأرجح.
+%%translate ar help: Record the most likely one if unproven. => إن لم يثبت فسجّل الأرجح.
+%%translate es help: Affected component or part when identified. => Componente o pieza afectada cuando se identifica.
+%%translate es help: Leave it empty when no part is at fault. => Déjelo vacío si no falla ninguna pieza.
+%%translate fr help: Affected component or part when identified. => Composant ou pièce touchée lorsqu’elle est identifiée.
+%%translate fr help: Leave it empty when no part is at fault. => Laissez-le vide si aucune pièce n’est en cause.
+%%translate zh help: Affected component or part when identified. => 已识别时受影响的部件或零件。
+%%translate zh help: Leave it empty when no part is at fault. => 无故障零件时请留空。
+%%translate hi help: Affected component or part when identified. => पहचान होने पर प्रभावित घटक या पुर्ज़ा।
+%%translate hi help: Leave it empty when no part is at fault. => कोई पुर्ज़ा दोषी न हो तो खाली छोड़ें।
+%%translate ar help: Affected component or part when identified. => المكوّن أو القطعة المتأثرة عند تحديدها.
+%%translate ar help: Leave it empty when no part is at fault. => اتركه فارغاً إن لم تكن قطعة معيبة.
+%%translate es help: Evidence and tests supporting the diagnosis. => Evidencia y pruebas que respaldan el diagnóstico.
+%%translate es help: Another technician should be able to repeat it. => Otro técnico debería poder repetirlas.
+%%translate fr help: Evidence and tests supporting the diagnosis. => Éléments et essais étayant le diagnostic.
+%%translate fr help: Another technician should be able to repeat it. => Un autre technicien doit pouvoir les reproduire.
+%%translate zh help: Evidence and tests supporting the diagnosis. => 支持诊断的证据和测试。
+%%translate zh help: Another technician should be able to repeat it. => 其他技术员应能复现。
+%%translate hi help: Evidence and tests supporting the diagnosis. => निदान के समर्थन में साक्ष्य और परीक्षण।
+%%translate hi help: Another technician should be able to repeat it. => दूसरा तकनीशियन इन्हें दोहरा सके।
+%%translate ar help: Evidence and tests supporting the diagnosis. => الأدلة والاختبارات الداعمة للتشخيص.
+%%translate ar help: Another technician should be able to repeat it. => ينبغي أن يتمكن فني آخر من تكرارها.
+%%translate es help: Repair, replacement, configuration, or monitoring action proposed. => Reparación, sustitución, configuración o vigilancia propuesta.
+%%translate es help: Say what should happen next. => Indique qué debe hacerse a continuación.
+%%translate fr help: Repair, replacement, configuration, or monitoring action proposed. => Réparation, remplacement, réglage ou surveillance proposée.
+%%translate fr help: Say what should happen next. => Précisez la suite à donner.
+%%translate zh help: Repair, replacement, configuration, or monitoring action proposed. => 建议的维修、更换、配置或监控措施。
+%%translate zh help: Say what should happen next. => 请说明下一步应做什么。
+%%translate hi help: Repair, replacement, configuration, or monitoring action proposed. => सुझाई गई मरम्मत, बदलाव, विन्यास या निगरानी।
+%%translate hi help: Say what should happen next. => बताएँ कि आगे क्या होना चाहिए।
+%%translate ar help: Repair, replacement, configuration, or monitoring action proposed. => الإصلاح أو الاستبدال أو الضبط أو المراقبة المقترحة.
+%%translate ar help: Say what should happen next. => اذكر الخطوة التالية.
+%%translate es help: The application assigns this value to identify the Work Order record and never changes it. => La aplicación asigna este valor para identificar el registro de «Orden de trabajo» y no lo cambia nunca.
+%%translate es help: Find and quote the record by its business name or number instead. => Busque y cite el registro por su nombre o número de negocio.
+%%translate fr help: The application assigns this value to identify the Work Order record and never changes it. => L’application attribue cette valeur pour identifier l’enregistrement « Ordre de travail » et ne la modifie jamais.
+%%translate fr help: Find and quote the record by its business name or number instead. => Recherchez et citez plutôt l’enregistrement par son nom ou son numéro métier.
+%%translate zh help: The application assigns this value to identify the Work Order record and never changes it. => 应用分配此值用于标识“工单”记录，且永不更改。
+%%translate zh help: Find and quote the record by its business name or number instead. => 查找和引用记录时请使用其业务名称或编号。
+%%translate hi help: The application assigns this value to identify the Work Order record and never changes it. => एप्लिकेशन “वर्क ऑर्डर” रिकॉर्ड की पहचान के लिए यह मान देता है और इसे कभी नहीं बदलता।
+%%translate hi help: Find and quote the record by its business name or number instead. => रिकॉर्ड को उसके व्यावसायिक नाम या संख्या से खोजें और उद्धृत करें।
+%%translate ar help: The application assigns this value to identify the Work Order record and never changes it. => يعيّن التطبيق هذه القيمة لتعريف سجل «أمر العمل» ولا يغيّرها أبداً.
+%%translate ar help: Find and quote the record by its business name or number instead. => ابحث عن السجل واذكره باسمه أو رقمه التجاري.
+%%translate es help: The application assigns this value to identify the Service Case record and never changes it. => La aplicación asigna este valor para identificar el registro de «Caso de servicio» y no lo cambia nunca.
+%%translate fr help: The application assigns this value to identify the Service Case record and never changes it. => L’application attribue cette valeur pour identifier l’enregistrement « Dossier de service » et ne la modifie jamais.
+%%translate zh help: The application assigns this value to identify the Service Case record and never changes it. => 应用分配此值用于标识“服务案例”记录，且永不更改。
+%%translate hi help: The application assigns this value to identify the Service Case record and never changes it. => एप्लिकेशन “सेवा मामला” रिकॉर्ड की पहचान के लिए यह मान देता है और इसे कभी नहीं बदलता।
+%%translate ar help: The application assigns this value to identify the Service Case record and never changes it. => يعيّن التطبيق هذه القيمة لتعريف سجل «حالة خدمة» ولا يغيّرها أبداً.
+%%translate es help: The application assigns this value to identify the Work Order Diagnosis record and never changes it. => La aplicación asigna este valor para identificar el registro de «Diagnóstico de la orden» y no lo cambia nunca.
+%%translate fr help: The application assigns this value to identify the Work Order Diagnosis record and never changes it. => L’application attribue cette valeur pour identifier l’enregistrement « Diagnostic d’ordre de travail » et ne la modifie jamais.
+%%translate zh help: The application assigns this value to identify the Work Order Diagnosis record and never changes it. => 应用分配此值用于标识“工单诊断”记录，且永不更改。
+%%translate hi help: The application assigns this value to identify the Work Order Diagnosis record and never changes it. => एप्लिकेशन “वर्क ऑर्डर निदान” रिकॉर्ड की पहचान के लिए यह मान देता है और इसे कभी नहीं बदलता।
+%%translate ar help: The application assigns this value to identify the Work Order Diagnosis record and never changes it. => يعيّن التطبيق هذه القيمة لتعريف سجل «تشخيص أمر العمل» ولا يغيّرها أبداً.
