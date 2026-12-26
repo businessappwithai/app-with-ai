@@ -255,7 +255,9 @@ the rules it declares and the records it relates. Never invent a policy, a figur
 or a step the model does not hold.
 
 `EML177` reports a section with no help, and `EML151` help that restates its own
-subject. `EML645`–`EML648` are notes, and a model is not delivered while any stands.
+subject. `EML645`–`EML648` are gaps (§3.7.8): a model is not delivered while any stands, and the audit fails it.
+A word count is the floor, not the aim: never pad a text with a sentence that says nothing of this model, and never
+state a rule the column's type contradicts (no "whole units" on a `decimal`).
 Every sentence of all four levels is translated for each declared language
 (`EML693`).
 
@@ -403,7 +405,7 @@ two people saving at once.
 blocks hold what `%%rbac … .read` lets this role see, with line items excluded
 because a child is reached through its parent.
 
-#### 3.7.8 Completeness — eleven codes, none advisory
+#### 3.7.8 Completeness — fifteen codes, none advisory
 
 A dictionary that comes out right is ten habits in the model: **mark every
 reference `FK`**, **bind every closed vocabulary with `%%field … enum:`**, **give
@@ -426,6 +428,10 @@ specific type alias over the canonical name. All but the last are checked:
 | `EML172` | a field in no section — it lands in a trailing "Other" section |
 | `EML177` | `sys_field_group.description` empty — a heading with nothing under it |
 | `EML179` | an `icon:` lucide does not have — a placeholder where the icon should be |
+| `EML645` | help too slight to work from — wanted: `%%meta help:` of 80 words or more: what the business does, who works in the application and how work moves through it |
+| `EML646` | help too slight to work from — wanted: `%%entity <Name> help:` of 50 words or more: what a record is, who makes it and when, how it is worked and what depends on it |
+| `EML647` | help too slight to work from — wanted: `%%field <Entity>.<column> help:` of 12 words or more: what to enter, why it matters and what reads it |
+| `EML648` | help too slight to work from — wanted: `%%tab <Name> help:` of 30 words or more: what a person does on the tab, in what order, and what to check before saving |
 
 They are warnings rather than errors because the generator does not refuse them;
 they are still required. `node audit-model.mjs <file>.mmd` fails while any of

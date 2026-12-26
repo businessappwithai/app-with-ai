@@ -501,6 +501,9 @@ const COUNT_WORDS = [
   "ten",
   "eleven",
   "twelve",
+  "thirteen",
+  "fourteen",
+  "fifteen",
 ];
 const statedCount = /\b([A-Z][a-z]+) checker codes mean a dictionary value is missing/.exec(
   unified

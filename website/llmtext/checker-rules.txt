@@ -65,7 +65,7 @@ every multi-step flow as a saga. Nothing you agreed in §1.1 is allowed to survi
 only as prose.
 
 **Every Application Dictionary value is mandatory, and all of them are filled in
-the `.mmd`.** Eleven checker codes mean a dictionary value is missing, and the
+the `.mmd`.** Fifteen checker codes mean a dictionary value is missing, and the
 audit fails a model that carries any of them. None is advisory, whatever the
 severity of the warning says:
 
@@ -82,8 +82,12 @@ severity of the warning says:
 | `EML172` | a `%%section` row for every column but the key and the state field — an unplaced column falls into a trailing `Other` section |
 | `EML177` | `help:` on a `%%section`, saying what that part of the form is for |
 | `EML179` | a real icon: an `icon:` that lucide does not have draws a placeholder |
+| `EML645` | `%%meta help:` of 80 words or more: what the business does, who works in the application and how work moves through it |
+| `EML646` | `%%entity <Name> help:` of 50 words or more: what a record is, who makes it and when, how it is worked and what depends on it |
+| `EML647` | `%%field <Entity>.<column> help:` of 12 words or more: what to enter, why it matters and what reads it |
+| `EML648` | `%%tab <Name> help:` of 30 words or more: what a person does on the tab, in what order, and what to check before saving |
 
-The delivered file carries none of these eleven. Not "a few", not "only on the
+The delivered file carries none of these fifteen. Not "a few", not "only on the
 obvious columns": none.
 
 **The file contract.** Every line of it is checkable in seconds, so check it:
@@ -326,7 +330,7 @@ A clean run starts the review; it does not end it. After every clean run:
 
 1. Re-read the file against the dossiers, entity by entity and column by column:
    every value decided in §1.1 is in the file, as decided.
-2. Confirm none of the eleven dictionary codes (§1.2), neither reporting coverage code (`EML298`, `EML299`: §7.2), and the audit's
+2. Confirm none of the fifteen dictionary codes (§1.2), neither reporting coverage code (`EML298`, `EML299`: §7.2), and the audit's
    `24 passed, 0 failed`.
 3. Read every help line and every section heading as the person using the
    generated screen would. Rewrite any line that would not tell a new employee

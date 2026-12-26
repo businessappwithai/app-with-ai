@@ -325,6 +325,10 @@ const DICTIONARY_COMPLETENESS = new Set([
   "EML172",
   "EML177",
   "EML179",
+  "EML645",
+  "EML646",
+  "EML647",
+  "EML648",
 ]);
 
 /**

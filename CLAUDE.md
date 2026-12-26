@@ -2001,7 +2001,7 @@ too — there is no second copy to keep in step.
 cites exists, every auto-fixable code is tabulated and counted right, every
 `§N.N` resolves, every directive's status matches `appwithai-language.json`, every
 fenced `mermaid` example parses to its entities and checks with no help or layout
-gaps, the eleven dictionary-completeness codes match `DICTIONARY_COMPLETENESS`, the
+gaps, the fifteen dictionary-completeness codes match `DICTIONARY_COMPLETENESS`, the
 mode and enhancement rules are present by their wording, the host is written in
 full, and `website/llmtext/` holds the controller and its named chunks and nothing else. Every fenced `mermaid`
 example in it must check 0 errors, 0 warnings — **including `%%section` layout on
@@ -2097,7 +2097,7 @@ log line still get one.
 
 ### The dictionary warnings are not advisory, and the report used to say they were
 
-`DICTIONARY_COMPLETENESS` in `checker.entry.ts` names eleven codes — `EML119`,
+`DICTIONARY_COMPLETENESS` in `checker.entry.ts` names fifteen codes — `EML645`-`EML648` (help too slight to work from), `EML119`,
 `EML146`, `EML151`, `EML152`, `EML153`, `EML154`, the form-layout trio
 `EML170`, `EML172`, `EML177`, and the icon pair `EML169`, `EML179` — and both `formatNextSteps`
 and `formatReport`'s verdict single them out.

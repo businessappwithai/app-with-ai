@@ -59,6 +59,8 @@ interface HelpEntity {
   help?: string;
   /** `%%tab <E> help:` — what a person does on the tab. */
   tabHelp?: string;
+  isLineItem?: boolean;
+  hasSections?: boolean;
 }
 
 /** Columns the framework maintains; never described as user input. */
@@ -126,7 +128,10 @@ function resolveHelpModel(entities: HelpEntity[]): Map<string, { entity: HelpEnt
 function windowHelpText(entity: HelpEntity, children: string[]): string {
   const label = entity.label;
   const parents = [...new Set(entity.columns.filter((c) => c.fkTarget).map((c) => c.fkTarget!))];
-  const uniques = entity.columns.filter((c) => c.isUnique).map((c) => c.displayName);
+  // The key is unique by definition and is never typed, so it says nothing here.
+  const uniques = entity.columns
+    .filter((c) => c.isUnique && c.columnName !== 'id')
+    .map((c) => c.displayName);
   const required = entity.columns
     .filter((c) => c.isMandatory && !isAuditColumn(c))
     .map((c) => c.displayName);
@@ -171,11 +176,10 @@ function windowHelpText(entity: HelpEntity, children: string[]): string {
   if (links.length > 0) paragraphs.push(links.join(' '));
 
   paragraphs.push(
-    `Every save starts as a Draft. The business rules and workflows attached to ${label} then run together ` +
-      `in a single transaction: if all of them succeed the record becomes Final; if any of them fails, ` +
-      `nothing they changed is kept — the record stays Draft and the reason is written onto it so you can ` +
-      `fix the cause and retry. ${helpArticle(label) === 'an' ? 'An' : 'A'} ${label} with no rules or ` +
-      `workflows attached is marked Final immediately.`,
+    `A new ${label} is saved as a Draft and then runs the business rules and workflows attached to it. ` +
+      `When they accept it, a record with a status flow takes its first status and any other record ` +
+      `becomes Final. When they refuse it, the record is marked Error with the reason written on it and ` +
+      `stays editable, so you can fix the cause and save again.`,
   );
 
   return paragraphs.join('\n\n');
@@ -186,12 +190,16 @@ function tabHelpText(entity: HelpEntity): string {
   const required = entity.columns.filter((c) => c.isMandatory && !isAuditColumn(c));
   const lookups = entity.columns.filter((c) => c.fkTarget);
   const sentences: string[] = [];
-  const written = entity.tabHelp ?? entity.help;
+  // A line item has no window of its own, so its tab is the only place its
+  // `%%entity` help can be read; any other entity's is on its window.
+  const written = entity.isLineItem
+    ? [entity.help, entity.tabHelp].filter(Boolean).join('\n\n')
+    : (entity.tabHelp ?? entity.help);
 
-  sentences.push(
-    `Shows one ${label} at a time. Fields are grouped: General carries the identifying fields and Details ` +
-      `carries the rest.`,
-  );
+  sentences.push(`Shows one ${label} at a time.`);
+  if (entity.hasSections) {
+    sentences.push(`The form is laid out in headed sections, each with its own guidance.`);
+  }
   if (required.length > 0) {
     sentences.push(
       `${required.length} field${required.length === 1 ? '' : 's'} marked with a red asterisk (*) must have ` +
@@ -325,6 +333,8 @@ const dictionaryHelpEntities: HelpEntity[] = [
     stem: '{{snakeCase name}}',
     {{#if description}}help: {{tsString description}},
     {{/if}}{{#if tabHelp}}tabHelp: {{tsString tabHelp}},
+    {{/if}}{{#if parentEntity}}isLineItem: true,
+    {{/if}}{{#if formGroups.length}}hasSections: true,
     {{/if}}columns: [
       {{#each attributes}}
       { columnName: '{{columnName}}', displayName: '{{displayName}}', type: '{{type}}', isMandatory: {{#if (or (eq columnName 'created_at') (eq columnName 'updated_at') (eq columnName 'deleted_at'))}}false{{else}}{{#if required}}true{{else}}false{{/if}}{{/if}}, isUnique: {{#if unique}}true{{else}}false{{/if}}, isForeignKey: {{#if isForeignKey}}true{{else}}false{{/if}}{{#if maxLength}}, maxLength: {{maxLength}}{{/if}}{{#if description}}, help: {{tsString description}}{{/if}} },

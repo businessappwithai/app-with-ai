@@ -136,14 +136,16 @@ export function audit(src, { check, checkAndFix, file = "model.mmd", baseline })
      delivered as coverage rather than as content. */
   {
     const codes = check(src).issues.filter((i) => ["EML151", "EML152", "EML153"].includes(i.code));
+    const thin = check(src).issues.filter((i) => /^EML64[5-8]$/.test(i.code)).length;
     const restated = codes.filter((i) => i.code === "EML151").length;
     const missing = codes.filter((i) => i.code !== "EML151").length;
     const entityHelp = (src.match(/%%entity \S+ (?:help|description):/g) || []).length;
     const fieldHelp = (src.match(/%%field \S+ help:/g) || []).length;
-    say(codes.length === 0,
-      `help on every entity and every column, none of it restating its own name `
+    say(codes.length === 0 && thin === 0,
+      `detailed help on the application, every window, tab and column, none of it restating its own name `
       + `(${entityHelp} entities, ${fieldHelp} columns`
-      + (codes.length ? `; ${missing} missing, ${restated} restated` : "") + ")");
+      + (codes.length ? `; ${missing} missing, ${restated} restated` : "")
+      + (thin ? `; ${thin} too slight (EML645-EML648)` : "") + ")");
   }
 
   /* §10.11 — the form layout. Every entity's form is headed sections of
