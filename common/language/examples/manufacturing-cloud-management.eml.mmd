@@ -2014,67 +2014,71 @@ Product ||--o{ OrderLine : "product_id"
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on StockRotationItem.read
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on StockRotationItem.create
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on StockRotationItem.update
-%%entity RemoteAction help: A governed command that may be executed against a connected asset with version, eligibility, and outcome tracking.
+%%entity RemoteAction help: A governed command that may be executed against a connected asset with version, eligibility, and outcome tracking. Every command sent to a connected asset is kept with who asked, when it ran and what the device answered, so that support can explain a change on site and auditors can see who was responsible.
+%%tab RemoteAction help: Choose the asset and the action type, confirm you are permitted to send it, submit the request and check the response and the success flag before telling the customer it worked.
 %%entity RemoteAction icon: RadioTower
 %%entity RemoteAction identifier: asset_id, action_type
-%%field RemoteAction.id help: System identifier for this remote action; use the business name or number in searches.
-%%field RemoteAction.asset_id help: Connected asset receiving the command.
+%%field RemoteAction.id help: The application assigns this value to identify the Remote Action record and never changes it. Find and quote the record by its business name or number instead.
+%%field RemoteAction.asset_id help: Connected asset receiving the command. The command acts only on that unit.
 %%field RemoteAction.action_type enum: ActionType
-%%field RemoteAction.action_type help: Permitted command family and expected control path.
-%%field RemoteAction.requester_id help: Employee requesting execution when the action is not system initiated.
-%%field RemoteAction.requested_at help: Time the command entered orchestration.
-%%field RemoteAction.completed_at help: Time the asset returned a final outcome.
-%%field RemoteAction.successful help: Whether the asset confirmed the intended result.
-%%field RemoteAction.response help: Device response or failure detail required for support and audit.
-%%section entity: RemoteAction; name: Remote Action; help: Record the business facts employees need to create, review, and act on this remote action.; rows: asset_id, action_type | requester_id, requested_at | completed_at, successful | response
+%%field RemoteAction.action_type help: Permitted command family and expected control path. Only permitted families can be chosen.
+%%field RemoteAction.requester_id help: Employee requesting execution when the action is not system initiated. Leave it empty when a policy sent it.
+%%field RemoteAction.requested_at help: Time the command entered orchestration. It starts the clock for the device reply.
+%%field RemoteAction.completed_at help: Time the asset returned a final outcome. Empty means the device has not answered.
+%%field RemoteAction.successful help: Whether the asset confirmed the intended result. An unticked box is not a success.
+%%field RemoteAction.response help: Device response or failure detail required for support and audit. Keep the failure text for diagnosis.
+%%section entity: RemoteAction; name: Remote Action; help: The command, the asset, who asked, when and what came back.; rows: asset_id, action_type | requester_id, requested_at | completed_at, successful | response
 %%index RemoteAction(asset_id)
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on RemoteAction.read
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on RemoteAction.create
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on RemoteAction.update
-%%entity TelemetryEvent help: A time-stamped asset signal used for monitoring, diagnostics, proactive service, and remote orchestration.
+%%entity TelemetryEvent help: A time-stamped asset signal used for monitoring, diagnostics, proactive service, and remote orchestration. Readings and alarms arrive from connected assets and are kept with their severity, value and time. They drive the policies that open cases or send commands, and they are the evidence behind a proactive visit. Old signals remain available for trend analysis.
+%%tab TelemetryEvent help: Open the asset or filter by severity, read the signal name, value and device time, and use the payload to diagnose; events arrive from devices and are not edited by hand.
 %%entity TelemetryEvent icon: Activity
 %%entity TelemetryEvent identifier: asset_id, severity
-%%field TelemetryEvent.id help: System identifier for this telemetry event; use the business name or number in searches.
-%%field TelemetryEvent.asset_id help: Connected asset that emitted the event.
+%%field TelemetryEvent.id help: The application assigns this value to identify the Telemetry Event record and never changes it. Find and quote the record by its business name or number instead.
+%%field TelemetryEvent.asset_id help: Connected asset that emitted the event. Its history collects every signal. Open it to see them.
 %%field TelemetryEvent.severity enum: EventSeverity
-%%field TelemetryEvent.severity help: Operational urgency assigned by the telemetry definition.
-%%field TelemetryEvent.event_type help: Stable signal name used by rules and analytics.
-%%field TelemetryEvent.occurred_at help: Device time at which the condition occurred.
-%%field TelemetryEvent.numeric_value help: Measured value when the event represents a quantity.
-%%field TelemetryEvent.payload help: Additional structured or diagnostic context retained for investigation.
-%%section entity: TelemetryEvent; name: Telemetry Event; help: Record the business facts employees need to create, review, and act on this telemetry event.; rows: asset_id, severity | event_type, occurred_at | numeric_value, payload
+%%field TelemetryEvent.severity help: Operational urgency assigned by the telemetry definition. Critical events need action at once.
+%%field TelemetryEvent.event_type help: Stable signal name used by rules and analytics. The same name is used by rules and reports.
+%%field TelemetryEvent.occurred_at help: Device time at which the condition occurred. It is the device's time, not the arrival time.
+%%field TelemetryEvent.numeric_value help: Measured value when the event represents a quantity. Leave it empty for a pure alarm.
+%%field TelemetryEvent.payload help: Additional structured or diagnostic context retained for investigation. Engineers read it when investigating.
+%%section entity: TelemetryEvent; name: Telemetry Event; help: Which asset signalled what, how serious, when and with what value.; rows: asset_id, severity | event_type, occurred_at | numeric_value, payload
 %%index TelemetryEvent(asset_id)
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on TelemetryEvent.read
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on TelemetryEvent.create
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on TelemetryEvent.update
-%%entity TelemetryDefinition help: A versioned definition of an asset signal, its unit, thresholds, severity mapping, and retention treatment.
+%%entity TelemetryDefinition help: A versioned definition of an asset signal, its unit, thresholds, severity mapping, and retention treatment. Define each signal a product model emits, with its unit and the levels at which to worry, so that incoming readings are interpreted the same way for every unit of that model. Changes are published as new versions.
+%%tab TelemetryDefinition help: Choose the product, name the signal, give its unit, set warning and critical thresholds, publish a version number and keep only the version in use active. Review the thresholds with engineering.
 %%entity TelemetryDefinition icon: Gauge
 %%entity TelemetryDefinition identifier: product_id, name
-%%field TelemetryDefinition.id help: System identifier for this telemetry definition; use the business name or number in searches.
-%%field TelemetryDefinition.product_id help: Product model whose assets emit the defined signal.
-%%field TelemetryDefinition.name help: Stable signal name used by devices, rules, and analytics.
-%%field TelemetryDefinition.unit help: Engineering unit applied to numeric readings.
-%%field TelemetryDefinition.warning_threshold help: Value at which service teams should investigate.
-%%field TelemetryDefinition.critical_threshold help: Value at which proactive response or shutdown may be required.
-%%field TelemetryDefinition.version_number help: Published revision used to interpret incoming events.
-%%field TelemetryDefinition.active help: Whether new events may use this definition version.
-%%section entity: TelemetryDefinition; name: Telemetry Definition; help: Record the business facts employees need to create, review, and act on this telemetry definition.; rows: product_id, name | unit, warning_threshold | critical_threshold, version_number | active
+%%field TelemetryDefinition.id help: The application assigns this value to identify the Telemetry Definition record and never changes it. Find and quote the record by its business name or number instead.
+%%field TelemetryDefinition.product_id help: Product model whose assets emit the defined signal. The signal applies to all units of that model.
+%%field TelemetryDefinition.name help: Stable signal name used by devices, rules, and analytics. Rules refer to the signal by it.
+%%field TelemetryDefinition.unit help: Engineering unit applied to numeric readings. Without it the thresholds mean nothing.
+%%field TelemetryDefinition.warning_threshold help: Value at which service teams should investigate. Set it below the critical level.
+%%field TelemetryDefinition.critical_threshold help: Value at which proactive response or shutdown may be required. Reaching it may justify a remote shutdown.
+%%field TelemetryDefinition.version_number help: Published revision used to interpret incoming events. Publish a new number instead of editing.
+%%field TelemetryDefinition.active help: Whether new events may use this definition version. Switch off superseded versions.
+%%section entity: TelemetryDefinition; name: Telemetry Definition; help: The signal, its unit, its limits, the version and whether it is active.; rows: product_id, name | unit, warning_threshold | critical_threshold, version_number | active
 %%index TelemetryDefinition(product_id)
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on TelemetryDefinition.read
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on TelemetryDefinition.create
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on TelemetryDefinition.update
-%%entity TelemetryActionDefinition help: A versioned remote command definition describing eligibility, parameters, and the expected asset response.
+%%entity TelemetryActionDefinition help: A versioned remote command definition describing eligibility, parameters, and the expected asset response. Describe each command a product model accepts, including the parameters it must be given, so that users and automation can only send commands that are well formed and permitted. Safety limits belong in the parameters. Engineering owns these definitions and reviews them whenever firmware changes.
+%%tab TelemetryActionDefinition help: Choose the product, name the command and its family, set the version, define the parameters and their checks precisely, and activate it only after it has been tested. Restrict who may send it.
 %%entity TelemetryActionDefinition icon: Radio
 %%entity TelemetryActionDefinition identifier: product_id, name
-%%field TelemetryActionDefinition.id help: System identifier for this telemetry action definition; use the business name or number in searches.
-%%field TelemetryActionDefinition.product_id help: Product model on which the command may execute.
-%%field TelemetryActionDefinition.name help: Command name shown to authorised service users.
+%%field TelemetryActionDefinition.id help: The application assigns this value to identify the Telemetry Action Definition record and never changes it. Find and quote the record by its business name or number instead.
+%%field TelemetryActionDefinition.product_id help: Product model on which the command may execute. Only units of that model accept it.
+%%field TelemetryActionDefinition.name help: Command name shown to authorised service users. Choose words that make its effect clear.
 %%field TelemetryActionDefinition.action_type enum: ActionType
-%%field TelemetryActionDefinition.action_type help: Remote command family implemented by the definition.
-%%field TelemetryActionDefinition.version_number help: Published revision controlling orchestration and payload format.
-%%field TelemetryActionDefinition.parameter_schema help: Parameters and validation rules required to build a safe command.
-%%field TelemetryActionDefinition.active help: Whether service users and automation may request this command.
-%%section entity: TelemetryActionDefinition; name: Telemetry Action Definition; help: Record the business facts employees need to create, review, and act on this telemetry action definition.; rows: product_id, name | action_type, version_number | parameter_schema, active
+%%field TelemetryActionDefinition.action_type help: Remote command family implemented by the definition. It decides how the command is carried.
+%%field TelemetryActionDefinition.version_number help: Published revision controlling orchestration and payload format. Publish a new number for each change.
+%%field TelemetryActionDefinition.parameter_schema help: Parameters and validation rules required to build a safe command. A command that fails it is not sent.
+%%field TelemetryActionDefinition.active help: Whether service users and automation may request this command. Withdraw a risky command by switching it off.
+%%section entity: TelemetryActionDefinition; name: Telemetry Action Definition; help: The command, its family, version, parameters and whether it may be used.; rows: product_id, name | action_type, version_number | parameter_schema, active
 %%index TelemetryActionDefinition(product_id)
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on TelemetryActionDefinition.read
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on TelemetryActionDefinition.create
@@ -11272,15 +11276,10 @@ S2 --> S3([Response queued])
 %%translate ar help: Quantity accepted at the destination. => الكمية المقبولة في الوجهة.
 %%translate ar help: A shortfall against shipped must be explained. => يجب تفسير أي نقص عن المشحون.
 %%translate es help: The application assigns this value to identify the Purchase Order record and never changes it. => La aplicación asigna este valor para identificar el registro de «Pedido de compra» y no lo cambia nunca.
-%%translate es help: Find and quote the record by its business name or number instead. => Busque y cite el registro por su nombre o número de negocio.
 %%translate fr help: The application assigns this value to identify the Purchase Order record and never changes it. => L’application attribue cette valeur pour identifier l’enregistrement « Bon de commande » et ne la modifie jamais.
-%%translate fr help: Find and quote the record by its business name or number instead. => Recherchez et citez plutôt l’enregistrement par son nom ou son numéro métier.
 %%translate zh help: The application assigns this value to identify the Purchase Order record and never changes it. => 应用分配此值用于标识“采购订单”记录，且永不更改。
-%%translate zh help: Find and quote the record by its business name or number instead. => 查找和引用记录时请使用其业务名称或编号。
 %%translate hi help: The application assigns this value to identify the Purchase Order record and never changes it. => एप्लिकेशन “क्रय आदेश” रिकॉर्ड की पहचान के लिए यह मान देता है और इसे कभी नहीं बदलता।
-%%translate hi help: Find and quote the record by its business name or number instead. => रिकॉर्ड को उसके व्यावसायिक नाम या संख्या से खोजें और उद्धृत करें।
 %%translate ar help: The application assigns this value to identify the Purchase Order record and never changes it. => يعيّن التطبيق هذه القيمة لتعريف سجل «أمر الشراء» ولا يغيّرها أبداً.
-%%translate ar help: Find and quote the record by its business name or number instead. => ابحث عن السجل واذكره باسمه أو رقمه التجاري.
 %%translate es help: The application assigns this value to identify the Stock Rotation Execution record and never changes it. => La aplicación asigna este valor para identificar el registro de «Ejecución de rotación de existencias» y no lo cambia nunca.
 %%translate fr help: The application assigns this value to identify the Stock Rotation Execution record and never changes it. => L’application attribue cette valeur pour identifier l’enregistrement « Exécution de rotation des stocks » et ne la modifie jamais.
 %%translate zh help: The application assigns this value to identify the Stock Rotation Execution record and never changes it. => 应用分配此值用于标识“库存轮换执行”记录，且永不更改。
@@ -11296,3 +11295,408 @@ S2 --> S3([Response queued])
 %%translate zh help: The application assigns this value to identify the Stock Rotation Item record and never changes it. => 应用分配此值用于标识“库存轮换明细项”记录，且永不更改。
 %%translate hi help: The application assigns this value to identify the Stock Rotation Item record and never changes it. => एप्लिकेशन “स्टॉक रोटेशन मद” रिकॉर्ड की पहचान के लिए यह मान देता है और इसे कभी नहीं बदलता।
 %%translate ar help: The application assigns this value to identify the Stock Rotation Item record and never changes it. => يعيّن التطبيق هذه القيمة لتعريف سجل «بند تدوير المخزون» ولا يغيّرها أبداً.
+%%translate es help: A governed command that may be executed against a connected asset with version, eligibility, and outcome tracking. => Comando auditado enviado a un activo conectado, como diagnóstico, configuración, reinicio o bloqueo de seguridad.
+%%translate es help: Every command sent to a connected asset is kept with who asked, when it ran and what the device answered, so that support can explain a change on site and auditors can see who was responsible. => Cada comando enviado a un activo conectado se conserva con quién lo pidió, cuándo se ejecutó y qué respondió el dispositivo, para explicar cambios y responsabilidades.
+%%translate fr help: A governed command that may be executed against a connected asset with version, eligibility, and outcome tracking. => Commande auditée envoyée à un équipement connecté, comme diagnostic, réglage, redémarrage ou verrouillage de sécurité.
+%%translate fr help: Every command sent to a connected asset is kept with who asked, when it ran and what the device answered, so that support can explain a change on site and auditors can see who was responsible. => Chaque commande envoyée à un équipement connecté est conservée avec le demandeur, l’heure d’exécution et la réponse de l’appareil, pour expliquer les changements et les responsabilités.
+%%translate zh help: A governed command that may be executed against a connected asset with version, eligibility, and outcome tracking. => 发送给联网资产的受审计指令，如诊断、配置、重启或安全锁定。
+%%translate zh help: Every command sent to a connected asset is kept with who asked, when it ran and what the device answered, so that support can explain a change on site and auditors can see who was responsible. => 发给联网资产的每条指令都保留发起人、执行时间和设备响应，便于支持人员解释现场变化、审计人员确认责任。
+%%translate hi help: A governed command that may be executed against a connected asset with version, eligibility, and outcome tracking. => जुड़ी परिसंपत्ति को भेजा ऑडिट किया आदेश, जैसे निदान, विन्यास, पुनरारंभ या सुरक्षा लॉक।
+%%translate hi help: Every command sent to a connected asset is kept with who asked, when it ran and what the device answered, so that support can explain a change on site and auditors can see who was responsible. => जुड़ी परिसंपत्ति को भेजा हर आदेश अनुरोधकर्ता, निष्पादन समय और उपकरण के उत्तर सहित रखा जाता है, ताकि स्थल पर हुआ बदलाव समझाया जा सके और ज़िम्मेदारी दिखे।
+%%translate ar help: A governed command that may be executed against a connected asset with version, eligibility, and outcome tracking. => أمر مدقق يُرسل إلى أصل متصل، كالتشخيص أو الضبط أو إعادة التشغيل أو قفل السلامة.
+%%translate ar help: Every command sent to a connected asset is kept with who asked, when it ran and what the device answered, so that support can explain a change on site and auditors can see who was responsible. => يُحفظ كل أمر مرسل إلى أصل متصل مع طالبه ووقت تنفيذه ورد الجهاز، لتفسير التغيير في الموقع وبيان المسؤولية.
+%%translate es help: Choose the asset and the action type, confirm you are permitted to send it, submit the request and check the response and the success flag before telling the customer it worked. => Elija el activo y el tipo de acción, confirme que puede enviarla, envíe la solicitud y compruebe la respuesta y el indicador de éxito antes de decir al cliente que funcionó.
+%%translate fr help: Choose the asset and the action type, confirm you are permitted to send it, submit the request and check the response and the success flag before telling the customer it worked. => Choisissez l’équipement et le type d’action, vérifiez que vous êtes habilité, soumettez la demande et contrôlez la réponse et l’indicateur de réussite avant d’annoncer au client que cela a fonctionné.
+%%translate zh help: Choose the asset and the action type, confirm you are permitted to send it, submit the request and check the response and the success flag before telling the customer it worked. => 选择资产和操作类型，确认有权发送后提交请求，查看响应和成功标志后再告知客户已生效。
+%%translate hi help: Choose the asset and the action type, confirm you are permitted to send it, submit the request and check the response and the success flag before telling the customer it worked. => परिसंपत्ति और कार्रवाई प्रकार चुनें, भेजने की अनुमति पुष्टि करें, अनुरोध जमा करें और ग्राहक को सफल बताने से पहले उत्तर और सफलता चिह्न जाँचें।
+%%translate ar help: Choose the asset and the action type, confirm you are permitted to send it, submit the request and check the response and the success flag before telling the customer it worked. => اختر الأصل ونوع الإجراء، وتأكد من صلاحيتك، وأرسل الطلب، وتحقق من الرد وعلامة النجاح قبل إبلاغ العميل بأنه نجح.
+%%translate es help: The command, the asset, who asked, when and what came back. => El comando, el activo, quién lo pidió, cuándo y qué respondió.
+%%translate fr help: The command, the asset, who asked, when and what came back. => La commande, l’équipement, le demandeur, l’heure et la réponse.
+%%translate zh help: The command, the asset, who asked, when and what came back. => 指令、资产、发起人、时间和返回结果。
+%%translate hi help: The command, the asset, who asked, when and what came back. => आदेश, परिसंपत्ति, अनुरोधकर्ता, समय और उत्तर।
+%%translate ar help: The command, the asset, who asked, when and what came back. => الأمر والأصل وطالبه ووقته وما عاد منه.
+%%translate es help: Connected asset receiving the command. => Activo conectado que recibe el comando.
+%%translate es help: The command acts only on that unit. => El comando actúa solo sobre esa unidad.
+%%translate fr help: Connected asset receiving the command. => Équipement connecté qui reçoit la commande.
+%%translate fr help: The command acts only on that unit. => La commande n’agit que sur cette unité.
+%%translate zh help: Connected asset receiving the command. => 接收指令的联网资产。
+%%translate zh help: The command acts only on that unit. => 指令仅作用于该设备。
+%%translate hi help: Connected asset receiving the command. => आदेश पाने वाली जुड़ी परिसंपत्ति।
+%%translate hi help: The command acts only on that unit. => आदेश केवल उसी इकाई पर असर करता है।
+%%translate ar help: Connected asset receiving the command. => الأصل المتصل المستلم للأمر.
+%%translate ar help: The command acts only on that unit. => لا يؤثر الأمر إلا في تلك الوحدة.
+%%translate es help: Permitted command family and expected control path. => Familia de comandos permitida y vía de control esperada.
+%%translate es help: Only permitted families can be chosen. => Solo pueden elegirse familias permitidas.
+%%translate fr help: Permitted command family and expected control path. => Famille de commandes autorisée et chemin de pilotage attendu.
+%%translate fr help: Only permitted families can be chosen. => Seules les familles autorisées peuvent être choisies.
+%%translate zh help: Permitted command family and expected control path. => 允许的指令类别和控制路径。
+%%translate zh help: Only permitted families can be chosen. => 只能选择被允许的类别。
+%%translate hi help: Permitted command family and expected control path. => अनुमत आदेश परिवार और अपेक्षित नियंत्रण पथ।
+%%translate hi help: Only permitted families can be chosen. => केवल अनुमत परिवार ही चुने जा सकते हैं।
+%%translate ar help: Permitted command family and expected control path. => فئة الأوامر المسموحة ومسار التحكم المتوقع.
+%%translate ar help: Only permitted families can be chosen. => لا تُختار إلا الفئات المسموحة.
+%%translate es help: Employee requesting execution when the action is not system initiated. => Empleado que solicita la ejecución si no la inicia el sistema.
+%%translate es help: Leave it empty when a policy sent it. => Déjelo vacío si lo envió una política.
+%%translate fr help: Employee requesting execution when the action is not system initiated. => Employé demandant l’exécution lorsqu’elle n’est pas automatique.
+%%translate fr help: Leave it empty when a policy sent it. => Laissez-le vide lorsqu’une règle l’a envoyée.
+%%translate zh help: Employee requesting execution when the action is not system initiated. => 非系统自动发起时请求执行的员工。
+%%translate zh help: Leave it empty when a policy sent it. => 由策略发出的请留空。
+%%translate hi help: Employee requesting execution when the action is not system initiated. => प्रणाली से स्वचालित न होने पर अनुरोध करने वाला कर्मचारी।
+%%translate hi help: Leave it empty when a policy sent it. => नीति ने भेजा हो तो खाली छोड़ें।
+%%translate ar help: Employee requesting execution when the action is not system initiated. => الموظف الطالب للتنفيذ ما لم يكن آلياً.
+%%translate ar help: Leave it empty when a policy sent it. => اتركه فارغاً إذا أرسلته سياسة.
+%%translate es help: Time the command entered orchestration. => Momento en que el comando entró en la orquestación.
+%%translate es help: It starts the clock for the device reply. => Marca el inicio de la espera de respuesta.
+%%translate fr help: Time the command entered orchestration. => Moment où la commande est entrée en orchestration.
+%%translate fr help: It starts the clock for the device reply. => Il déclenche l’attente de la réponse.
+%%translate zh help: Time the command entered orchestration. => 指令进入编排的时间。
+%%translate zh help: It starts the clock for the device reply. => 由此开始计算设备响应时间。
+%%translate hi help: Time the command entered orchestration. => वह समय जब आदेश संचालन में आया।
+%%translate hi help: It starts the clock for the device reply. => उपकरण के उत्तर की प्रतीक्षा इसी से गिनी जाती है।
+%%translate ar help: Time the command entered orchestration. => وقت دخول الأمر في التنسيق.
+%%translate ar help: It starts the clock for the device reply. => يبدأ منه انتظار رد الجهاز.
+%%translate es help: Time the asset returned a final outcome. => Momento en que el activo devolvió el resultado final.
+%%translate es help: Empty means the device has not answered. => Vacío significa que aún no responde.
+%%translate fr help: Time the asset returned a final outcome. => Moment où l’équipement a renvoyé le résultat final.
+%%translate fr help: Empty means the device has not answered. => Vide, l’appareil n’a pas encore répondu.
+%%translate zh help: Time the asset returned a final outcome. => 资产返回最终结果的时间。
+%%translate zh help: Empty means the device has not answered. => 为空表示设备尚未响应。
+%%translate hi help: Time the asset returned a final outcome. => वह समय जब परिसंपत्ति ने अंतिम परिणाम लौटाया।
+%%translate hi help: Empty means the device has not answered. => खाली होने का अर्थ है कि उत्तर नहीं आया।
+%%translate ar help: Time the asset returned a final outcome. => وقت إرجاع الأصل النتيجة النهائية.
+%%translate ar help: Empty means the device has not answered. => الفراغ يعني أن الجهاز لم يرد.
+%%translate es help: Whether the asset confirmed the intended result. => Indica si el activo confirmó el resultado buscado.
+%%translate es help: An unticked box is not a success. => Sin marcar no puede darse por bueno.
+%%translate fr help: Whether the asset confirmed the intended result. => Indique si l’équipement a confirmé le résultat attendu.
+%%translate fr help: An unticked box is not a success. => Non coché, ce n’est pas une réussite.
+%%translate zh help: Whether the asset confirmed the intended result. => 资产是否确认达到预期结果。
+%%translate zh help: An unticked box is not a success. => 未勾选不应视为成功。
+%%translate hi help: Whether the asset confirmed the intended result. => बताता है कि परिसंपत्ति ने अपेक्षित परिणाम पुष्ट किया या नहीं।
+%%translate hi help: An unticked box is not a success. => बिना चिह्न को सफल न मानें।
+%%translate ar help: Whether the asset confirmed the intended result. => يبيّن هل أكد الأصل النتيجة المقصودة.
+%%translate ar help: An unticked box is not a success. => عدم التحديد لا يعني النجاح.
+%%translate es help: Device response or failure detail required for support and audit. => Respuesta del dispositivo o detalle del fallo para soporte y auditoría.
+%%translate es help: Keep the failure text for diagnosis. => Conserve el texto del fallo para diagnosticar.
+%%translate fr help: Device response or failure detail required for support and audit. => Réponse de l’appareil ou détail d’échec pour le support et l’audit.
+%%translate fr help: Keep the failure text for diagnosis. => Conservez le message d’échec pour le diagnostic.
+%%translate zh help: Device response or failure detail required for support and audit. => 供支持和审计使用的设备响应或故障详情。
+%%translate zh help: Keep the failure text for diagnosis. => 请保留失败信息以便诊断。
+%%translate hi help: Device response or failure detail required for support and audit. => सहायता और ऑडिट हेतु उपकरण उत्तर या विफलता विवरण।
+%%translate hi help: Keep the failure text for diagnosis. => निदान के लिए विफलता संदेश रखें।
+%%translate ar help: Device response or failure detail required for support and audit. => رد الجهاز أو تفاصيل الفشل للدعم والتدقيق.
+%%translate ar help: Keep the failure text for diagnosis. => احتفظ بنص الفشل للتشخيص.
+%%translate es help: A time-stamped asset signal used for monitoring, diagnostics, proactive service, and remote orchestration. => Señal fechada de un activo conectado con métrica, valor, gravedad y contexto de origen.
+%%translate es help: Readings and alarms arrive from connected assets and are kept with their severity, value and time. => Las lecturas y alarmas llegan de los activos conectados y se conservan con gravedad, valor y hora.
+%%translate es help: They drive the policies that open cases or send commands, and they are the evidence behind a proactive visit. => Activan las políticas que abren casos o envían comandos, y son la prueba de una visita preventiva.
+%%translate es help: Old signals remain available for trend analysis. => Las señales antiguas siguen disponibles para analizar tendencias.
+%%translate fr help: A time-stamped asset signal used for monitoring, diagnostics, proactive service, and remote orchestration. => Signal horodaté d’un équipement connecté avec mesure, valeur, gravité et contexte source.
+%%translate fr help: Readings and alarms arrive from connected assets and are kept with their severity, value and time. => Relevés et alarmes arrivent des équipements connectés et sont conservés avec gravité, valeur et heure.
+%%translate fr help: They drive the policies that open cases or send commands, and they are the evidence behind a proactive visit. => Ils déclenchent les règles qui ouvrent des dossiers ou envoient des commandes et justifient une visite préventive.
+%%translate fr help: Old signals remain available for trend analysis. => Les signaux anciens restent disponibles pour l’analyse des tendances.
+%%translate zh help: A time-stamped asset signal used for monitoring, diagnostics, proactive service, and remote orchestration. => 联网资产产生的带时间戳信号，含指标、数值、严重级别和来源信息。
+%%translate zh help: Readings and alarms arrive from connected assets and are kept with their severity, value and time. => 来自联网资产的读数和告警按严重级别、数值和时间保存。
+%%translate zh help: They drive the policies that open cases or send commands, and they are the evidence behind a proactive visit. => 它们触发建案或下发指令的策略，也是主动上门的依据。
+%%translate zh help: Old signals remain available for trend analysis. => 历史信号保留用于趋势分析。
+%%translate hi help: A time-stamped asset signal used for monitoring, diagnostics, proactive service, and remote orchestration. => माप, मान, गंभीरता और स्रोत संदर्भ सहित जुड़ी परिसंपत्ति का समयांकित संकेत।
+%%translate hi help: Readings and alarms arrive from connected assets and are kept with their severity, value and time. => जुड़ी परिसंपत्तियों से पठन और अलार्म आते हैं और गंभीरता, मान व समय सहित रखे जाते हैं।
+%%translate hi help: They drive the policies that open cases or send commands, and they are the evidence behind a proactive visit. => ये मामले खोलने या आदेश भेजने वाली नीतियाँ चलाते हैं और पूर्व-सक्रिय भेंट का प्रमाण हैं।
+%%translate hi help: Old signals remain available for trend analysis. => पुराने संकेत रुझान विश्लेषण के लिए उपलब्ध रहते हैं।
+%%translate ar help: A time-stamped asset signal used for monitoring, diagnostics, proactive service, and remote orchestration. => إشارة مؤرخة من أصل متصل بمقياسها وقيمتها وخطورتها وسياق مصدرها.
+%%translate ar help: Readings and alarms arrive from connected assets and are kept with their severity, value and time. => تصل القراءات والإنذارات من الأصول المتصلة وتُحفظ بخطورتها وقيمتها ووقتها.
+%%translate ar help: They drive the policies that open cases or send commands, and they are the evidence behind a proactive visit. => وتشغّل السياسات التي تفتح الحالات أو ترسل الأوامر، وهي دليل الزيارة الاستباقية.
+%%translate ar help: Old signals remain available for trend analysis. => تبقى الإشارات القديمة متاحة لتحليل الاتجاهات.
+%%translate es help: Open the asset or filter by severity, read the signal name, value and device time, and use the payload to diagnose; events arrive from devices and are not edited by hand. => Abra el activo o filtre por gravedad, lea señal, valor y hora del dispositivo y use los datos adjuntos para diagnosticar; los eventos vienen de los equipos y no se editan a mano.
+%%translate fr help: Open the asset or filter by severity, read the signal name, value and device time, and use the payload to diagnose; events arrive from devices and are not edited by hand. => Ouvrez l’équipement ou filtrez par gravité, lisez le signal, la valeur et l’heure appareil et servez-vous des données jointes pour diagnostiquer ; les événements ne se modifient pas à la main.
+%%translate zh help: Open the asset or filter by severity, read the signal name, value and device time, and use the payload to diagnose; events arrive from devices and are not edited by hand. => 打开资产或按严重级别筛选，查看信号名称、数值和设备时间，借助附加数据诊断；事件来自设备，不得手工修改。
+%%translate hi help: Open the asset or filter by severity, read the signal name, value and device time, and use the payload to diagnose; events arrive from devices and are not edited by hand. => परिसंपत्ति खोलें या गंभीरता से छाँटें, संकेत नाम, मान और उपकरण समय पढ़ें और निदान में संलग्न डेटा लें; घटनाएँ उपकरण से आती हैं, हाथ से नहीं बदली जातीं।
+%%translate ar help: Open the asset or filter by severity, read the signal name, value and device time, and use the payload to diagnose; events arrive from devices and are not edited by hand. => افتح الأصل أو صفِّ حسب الخطورة، واقرأ اسم الإشارة وقيمتها ووقت الجهاز، واستعن بالبيانات المرفقة للتشخيص، فالأحداث تأتي من الأجهزة ولا تُعدَّل يدوياً.
+%%translate es help: Which asset signalled what, how serious, when and with what value. => Qué activo señaló qué, con qué gravedad, cuándo y con qué valor.
+%%translate fr help: Which asset signalled what, how serious, when and with what value. => Quel équipement a signalé quoi, avec quelle gravité, quand et quelle valeur.
+%%translate zh help: Which asset signalled what, how serious, when and with what value. => 哪台资产发出何种信号、严重级别、时间和数值。
+%%translate hi help: Which asset signalled what, how serious, when and with what value. => किस परिसंपत्ति ने क्या संकेत दिया, कितना गंभीर, कब और किस मान से।
+%%translate ar help: Which asset signalled what, how serious, when and with what value. => أي أصل أشار بماذا ومدى خطورته ومتى وبأي قيمة.
+%%translate es help: Connected asset that emitted the event. => Activo conectado que emitió el evento.
+%%translate es help: Its history collects every signal. => Su historial reúne todas sus señales.
+%%translate es help: Open it to see them. => Ábralo para verlas.
+%%translate fr help: Connected asset that emitted the event. => Équipement connecté ayant émis l’événement.
+%%translate fr help: Its history collects every signal. => Son historique rassemble tous ses signaux.
+%%translate fr help: Open it to see them. => Ouvrez-le pour les voir.
+%%translate zh help: Connected asset that emitted the event. => 发出事件的联网资产。
+%%translate zh help: Its history collects every signal. => 其历史汇集全部信号。
+%%translate zh help: Open it to see them. => 打开即可查看。
+%%translate hi help: Connected asset that emitted the event. => घटना भेजने वाली जुड़ी परिसंपत्ति।
+%%translate hi help: Its history collects every signal. => हर संकेत उसके इतिहास में जमा होता है।
+%%translate hi help: Open it to see them. => देखने के लिए इसे खोलें।
+%%translate ar help: Connected asset that emitted the event. => الأصل المتصل الذي أصدر الحدث.
+%%translate ar help: Its history collects every signal. => يجمع سجله كل إشاراته.
+%%translate ar help: Open it to see them. => افتحه لرؤيتها.
+%%translate es help: Operational urgency assigned by the telemetry definition. => Urgencia operativa asignada por la definición de telemetría.
+%%translate es help: Critical events need action at once. => Los eventos críticos exigen actuar ya.
+%%translate fr help: Operational urgency assigned by the telemetry definition. => Urgence opérationnelle attribuée par la définition de télémétrie.
+%%translate fr help: Critical events need action at once. => Les événements critiques exigent une action immédiate.
+%%translate zh help: Operational urgency assigned by the telemetry definition. => 由遥测定义赋予的运营紧急度。
+%%translate zh help: Critical events need action at once. => 严重事件须立即处理。
+%%translate hi help: Operational urgency assigned by the telemetry definition. => दूरमापन परिभाषा से मिली संचालन तात्कालिकता।
+%%translate hi help: Critical events need action at once. => गंभीर घटनाओं पर तुरंत कार्रवाई करें।
+%%translate ar help: Operational urgency assigned by the telemetry definition. => الأولوية التشغيلية المحددة من تعريف القياس عن بعد.
+%%translate ar help: Critical events need action at once. => الأحداث الحرجة تستدعي إجراءً فورياً.
+%%translate es help: Stable signal name used by rules and analytics. => Nombre estable de señal usado por reglas y análisis.
+%%translate es help: The same name is used by rules and reports. => Reglas e informes usan el mismo nombre.
+%%translate fr help: Stable signal name used by rules and analytics. => Nom de signal stable utilisé par les règles et l’analyse.
+%%translate fr help: The same name is used by rules and reports. => Règles et rapports emploient le même nom.
+%%translate zh help: Stable signal name used by rules and analytics. => 规则和分析使用的稳定信号名称。
+%%translate zh help: The same name is used by rules and reports. => 规则和报表使用同一名称。
+%%translate hi help: Stable signal name used by rules and analytics. => नियमों और विश्लेषण में प्रयुक्त स्थिर संकेत नाम।
+%%translate hi help: The same name is used by rules and reports. => नियम और रिपोर्ट यही नाम उपयोग करते हैं।
+%%translate ar help: Stable signal name used by rules and analytics. => اسم الإشارة الثابت المستخدم في القواعد والتحليلات.
+%%translate ar help: The same name is used by rules and reports. => تستخدم القواعد والتقارير الاسم نفسه.
+%%translate es help: Device time at which the condition occurred. => Hora del dispositivo en que ocurrió la condición.
+%%translate es help: It is the device's time, not the arrival time. => No es la hora de llegada.
+%%translate fr help: Device time at which the condition occurred. => Heure de l’appareil au moment de la condition.
+%%translate fr help: It is the device's time, not the arrival time. => Ce n’est pas l’heure de réception.
+%%translate zh help: Device time at which the condition occurred. => 状况发生时的设备时间。
+%%translate zh help: It is the device's time, not the arrival time. => 而非到达时间。
+%%translate hi help: Device time at which the condition occurred. => स्थिति घटने का उपकरण समय।
+%%translate hi help: It is the device's time, not the arrival time. => यह पहुँचने का समय नहीं है।
+%%translate ar help: Device time at which the condition occurred. => وقت الجهاز عند وقوع الحالة.
+%%translate ar help: It is the device's time, not the arrival time. => ليس وقت الوصول.
+%%translate es help: Measured value when the event represents a quantity. => Valor medido cuando el evento representa una cantidad.
+%%translate es help: Leave it empty for a pure alarm. => Déjelo vacío en una alarma sin medida.
+%%translate fr help: Measured value when the event represents a quantity. => Valeur mesurée lorsque l’événement représente une quantité.
+%%translate fr help: Leave it empty for a pure alarm. => Laissez-le vide pour une alarme simple.
+%%translate zh help: Measured value when the event represents a quantity. => 事件代表数量时的测量值。
+%%translate zh help: Leave it empty for a pure alarm. => 纯告警事件请留空。
+%%translate hi help: Measured value when the event represents a quantity. => घटना मात्रा दर्शाए तो मापा गया मान।
+%%translate hi help: Leave it empty for a pure alarm. => केवल अलार्म हो तो खाली छोड़ें।
+%%translate ar help: Measured value when the event represents a quantity. => القيمة المقيسة عندما يمثل الحدث كمية.
+%%translate ar help: Leave it empty for a pure alarm. => اتركها فارغة للإنذار المجرد.
+%%translate es help: Additional structured or diagnostic context retained for investigation. => Contexto estructurado o de diagnóstico conservado.
+%%translate es help: Engineers read it when investigating. => Los ingenieros lo leen al investigar.
+%%translate fr help: Additional structured or diagnostic context retained for investigation. => Contexte structuré ou de diagnostic conservé pour enquête.
+%%translate fr help: Engineers read it when investigating. => Les ingénieurs le consultent lors des investigations.
+%%translate zh help: Additional structured or diagnostic context retained for investigation. => 保留用于调查的结构化或诊断上下文。
+%%translate zh help: Engineers read it when investigating. => 工程师排查时查看。
+%%translate hi help: Additional structured or diagnostic context retained for investigation. => जाँच हेतु रखा संरचित या निदान संदर्भ।
+%%translate hi help: Engineers read it when investigating. => जाँच के समय इंजीनियर इसे पढ़ते हैं।
+%%translate ar help: Additional structured or diagnostic context retained for investigation. => سياق منظم أو تشخيصي محفوظ للتحقيق.
+%%translate ar help: Engineers read it when investigating. => يقرؤه المهندسون عند التحري.
+%%translate es help: A versioned definition of an asset signal, its unit, thresholds, severity mapping, and retention treatment. => Definición versionada de la señal que emite un modelo de producto con unidad, umbrales y gravedad.
+%%translate es help: Define each signal a product model emits, with its unit and the levels at which to worry, so that incoming readings are interpreted the same way for every unit of that model. => Defina cada señal que emite un modelo, con su unidad y los niveles de alerta, para interpretar igual las lecturas de todas sus unidades.
+%%translate es help: Changes are published as new versions. => Los cambios se publican como versiones nuevas.
+%%translate fr help: A versioned definition of an asset signal, its unit, thresholds, severity mapping, and retention treatment. => Définition versionnée d’un signal émis par un modèle de produit avec unité, seuils et gravité.
+%%translate fr help: Define each signal a product model emits, with its unit and the levels at which to worry, so that incoming readings are interpreted the same way for every unit of that model. => Définissez chaque signal émis par un modèle, avec son unité et ses niveaux d’alerte, pour interpréter de la même façon les relevés de toutes ses unités.
+%%translate fr help: Changes are published as new versions. => Les changements sont publiés comme de nouvelles versions.
+%%translate zh help: A versioned definition of an asset signal, its unit, thresholds, severity mapping, and retention treatment. => 某产品型号发出信号的版本化定义，含单位、阈值和严重级别。
+%%translate zh help: Define each signal a product model emits, with its unit and the levels at which to worry, so that incoming readings are interpreted the same way for every unit of that model. => 定义型号发出的每种信号、单位和告警级别，使该型号所有设备的读数按同一方式解读。
+%%translate zh help: Changes are published as new versions. => 变更以新版本发布。
+%%translate hi help: A versioned definition of an asset signal, its unit, thresholds, severity mapping, and retention treatment. => इकाई, सीमा और गंभीरता सहित उत्पाद मॉडल के संकेत की संस्करणयुक्त परिभाषा।
+%%translate hi help: Define each signal a product model emits, with its unit and the levels at which to worry, so that incoming readings are interpreted the same way for every unit of that model. => मॉडल का हर संकेत, उसकी इकाई और चिंता के स्तर परिभाषित करें, ताकि उस मॉडल की हर इकाई के पठन एक ही तरह पढ़े जाएँ।
+%%translate hi help: Changes are published as new versions. => बदलाव नए संस्करण के रूप में प्रकाशित होते हैं।
+%%translate ar help: A versioned definition of an asset signal, its unit, thresholds, severity mapping, and retention treatment. => تعريف مرقّم لإشارة يصدرها طراز منتج مع وحدتها وعتباتها وخطورتها.
+%%translate ar help: Define each signal a product model emits, with its unit and the levels at which to worry, so that incoming readings are interpreted the same way for every unit of that model. => عرّف كل إشارة يصدرها الطراز بوحدتها ومستويات القلق، لتُفسَّر قراءات كل وحداته بالطريقة نفسها.
+%%translate ar help: Changes are published as new versions. => تُنشر التغييرات كإصدارات جديدة.
+%%translate es help: Choose the product, name the signal, give its unit, set warning and critical thresholds, publish a version number and keep only the version in use active. => Elija el producto, nombre la señal, indique su unidad, fije umbrales de aviso y críticos, publique un número de versión y deje activa solo la vigente.
+%%translate es help: Review the thresholds with engineering. => Revise los umbrales con ingeniería.
+%%translate fr help: Choose the product, name the signal, give its unit, set warning and critical thresholds, publish a version number and keep only the version in use active. => Choisissez le produit, nommez le signal, indiquez son unité, fixez les seuils d’alerte et critique, publiez un numéro de version et ne laissez active que la version utilisée.
+%%translate fr help: Review the thresholds with engineering. => Revoyez les seuils avec l’ingénierie.
+%%translate zh help: Choose the product, name the signal, give its unit, set warning and critical thresholds, publish a version number and keep only the version in use active. => 选择产品，命名信号并写明单位，设定告警和严重阈值，发布版本号，仅保持在用版本启用。
+%%translate zh help: Review the thresholds with engineering. => 请与工程部门复核阈值。
+%%translate hi help: Choose the product, name the signal, give its unit, set warning and critical thresholds, publish a version number and keep only the version in use active. => उत्पाद चुनें, संकेत का नाम और इकाई दें, चेतावनी व गंभीर सीमाएँ तय करें, संस्करण क्रमांक प्रकाशित करें और केवल प्रयोग वाला संस्करण सक्रिय रखें।
+%%translate hi help: Review the thresholds with engineering. => सीमाओं की इंजीनियरिंग के साथ समीक्षा करें।
+%%translate ar help: Choose the product, name the signal, give its unit, set warning and critical thresholds, publish a version number and keep only the version in use active. => اختر المنتج، وسمِّ الإشارة ووحدتها، وحدّد عتبتي التحذير والحرج، وانشر رقم إصدار، وأبقِ النشط هو المستخدم فقط.
+%%translate ar help: Review the thresholds with engineering. => راجع العتبات مع الهندسة.
+%%translate es help: The signal, its unit, its limits, the version and whether it is active. => La señal, su unidad, sus límites, la versión y si está activa.
+%%translate fr help: The signal, its unit, its limits, the version and whether it is active. => Le signal, son unité, ses limites, la version et son état.
+%%translate zh help: The signal, its unit, its limits, the version and whether it is active. => 信号、单位、阈值、版本和启用状态。
+%%translate hi help: The signal, its unit, its limits, the version and whether it is active. => संकेत, इकाई, सीमाएँ, संस्करण और सक्रियता।
+%%translate ar help: The signal, its unit, its limits, the version and whether it is active. => الإشارة ووحدتها وحدودها والإصدار وهل هي نشطة.
+%%translate es help: Product model whose assets emit the defined signal. => Modelo de producto cuyos activos emiten la señal definida.
+%%translate es help: The signal applies to all units of that model. => La señal vale para todas sus unidades.
+%%translate fr help: Product model whose assets emit the defined signal. => Modèle de produit dont les équipements émettent le signal.
+%%translate fr help: The signal applies to all units of that model. => Le signal vaut pour toutes ses unités.
+%%translate zh help: Product model whose assets emit the defined signal. => 其资产发出该信号的产品型号。
+%%translate zh help: The signal applies to all units of that model. => 信号适用于该型号全部设备。
+%%translate hi help: Product model whose assets emit the defined signal. => जिस मॉडल की परिसंपत्तियाँ यह संकेत भेजती हैं।
+%%translate hi help: The signal applies to all units of that model. => संकेत उस मॉडल की सभी इकाइयों पर लागू है।
+%%translate ar help: Product model whose assets emit the defined signal. => طراز المنتج الذي تصدر أصوله الإشارة.
+%%translate ar help: The signal applies to all units of that model. => تنطبق الإشارة على كل وحداته.
+%%translate es help: Stable signal name used by devices, rules, and analytics. => Nombre estable usado por dispositivos, reglas y análisis.
+%%translate es help: Rules refer to the signal by it. => Las reglas se refieren a la señal por él.
+%%translate fr help: Stable signal name used by devices, rules, and analytics. => Nom stable utilisé par les appareils, les règles et l’analyse.
+%%translate fr help: Rules refer to the signal by it. => Les règles désignent le signal par lui.
+%%translate zh help: Stable signal name used by devices, rules, and analytics. => 设备、规则和分析使用的稳定信号名称。
+%%translate zh help: Rules refer to the signal by it. => 规则以此引用信号。
+%%translate hi help: Stable signal name used by devices, rules, and analytics. => उपकरण, नियम और विश्लेषण का स्थिर संकेत नाम।
+%%translate hi help: Rules refer to the signal by it. => नियम इसी नाम से संकेत पहचानते हैं।
+%%translate ar help: Stable signal name used by devices, rules, and analytics. => اسم ثابت تستخدمه الأجهزة والقواعد والتحليلات.
+%%translate ar help: Rules refer to the signal by it. => تشير القواعد إلى الإشارة به.
+%%translate es help: Engineering unit applied to numeric readings. => Unidad técnica aplicada a las lecturas numéricas.
+%%translate es help: Without it the thresholds mean nothing. => Sin ella los umbrales no significan nada.
+%%translate fr help: Engineering unit applied to numeric readings. => Unité technique appliquée aux valeurs numériques.
+%%translate fr help: Without it the thresholds mean nothing. => Sans elle, les seuils n’ont aucun sens.
+%%translate zh help: Engineering unit applied to numeric readings. => 应用于数值读数的工程单位。
+%%translate zh help: Without it the thresholds mean nothing. => 没有单位阈值毫无意义。
+%%translate hi help: Engineering unit applied to numeric readings. => संख्यात्मक पठन पर लागू तकनीकी इकाई।
+%%translate hi help: Without it the thresholds mean nothing. => इसके बिना सीमाओं का कोई अर्थ नहीं।
+%%translate ar help: Engineering unit applied to numeric readings. => الوحدة الهندسية المطبقة على القراءات.
+%%translate ar help: Without it the thresholds mean nothing. => دونها لا معنى للعتبات.
+%%translate es help: Value at which service teams should investigate. => Valor en el que los equipos deben investigar.
+%%translate es help: Set it below the critical level. => Fíjelo por debajo del nivel crítico.
+%%translate fr help: Value at which service teams should investigate. => Valeur à partir de laquelle le service doit enquêter.
+%%translate fr help: Set it below the critical level. => Fixez-le sous le seuil critique.
+%%translate zh help: Value at which service teams should investigate. => 服务团队应开始排查的数值。
+%%translate zh help: Set it below the critical level. => 应低于严重阈值。
+%%translate hi help: Value at which service teams should investigate. => वह मान जिस पर सेवा दल जाँच करे।
+%%translate hi help: Set it below the critical level. => इसे गंभीर स्तर से कम रखें।
+%%translate ar help: Value at which service teams should investigate. => القيمة التي يجب عندها التحقيق.
+%%translate ar help: Set it below the critical level. => اجعلها أدنى من العتبة الحرجة.
+%%translate es help: Value at which proactive response or shutdown may be required. => Valor en el que puede exigirse respuesta proactiva o parada.
+%%translate es help: Reaching it may justify a remote shutdown. => Alcanzarlo puede justificar una parada remota.
+%%translate fr help: Value at which proactive response or shutdown may be required. => Valeur imposant éventuellement une réaction proactive ou un arrêt.
+%%translate fr help: Reaching it may justify a remote shutdown. => L’atteindre peut justifier un arrêt à distance.
+%%translate zh help: Value at which proactive response or shutdown may be required. => 可能需要主动响应或停机的数值。
+%%translate zh help: Reaching it may justify a remote shutdown. => 达到该值可能需远程停机。
+%%translate hi help: Value at which proactive response or shutdown may be required. => वह मान जिस पर पूर्व-सक्रिय कार्रवाई या बंदी चाहिए।
+%%translate hi help: Reaching it may justify a remote shutdown. => इस पर पहुँचना दूरस्थ बंदी उचित ठहरा सकता है।
+%%translate ar help: Value at which proactive response or shutdown may be required. => القيمة التي قد تستدعي استجابة استباقية أو إيقافاً.
+%%translate ar help: Reaching it may justify a remote shutdown. => بلوغها قد يبرر إيقافاً عن بعد.
+%%translate es help: Published revision used to interpret incoming events. => Revisión publicada para interpretar los eventos entrantes.
+%%translate es help: Publish a new number instead of editing. => Publique un número nuevo en vez de editar.
+%%translate fr help: Published revision used to interpret incoming events. => Révision publiée utilisée pour interpréter les événements reçus.
+%%translate fr help: Publish a new number instead of editing. => Publiez un nouveau numéro plutôt que de modifier.
+%%translate zh help: Published revision used to interpret incoming events. => 用于解读接收事件的已发布版本。
+%%translate zh help: Publish a new number instead of editing. => 请发布新版本而非直接修改。
+%%translate hi help: Published revision used to interpret incoming events. => आने वाली घटनाएँ पढ़ने हेतु प्रकाशित संशोधन।
+%%translate hi help: Publish a new number instead of editing. => बदलने के बजाय नया क्रमांक प्रकाशित करें।
+%%translate ar help: Published revision used to interpret incoming events. => المراجعة المنشورة المستخدمة لتفسير الأحداث الواردة.
+%%translate ar help: Publish a new number instead of editing. => انشر رقماً جديداً بدلاً من التعديل.
+%%translate es help: Whether new events may use this definition version. => Indica si los nuevos eventos usan esta versión.
+%%translate es help: Switch off superseded versions. => Desactive las versiones sustituidas.
+%%translate fr help: Whether new events may use this definition version. => Indique si les nouveaux événements utilisent cette version.
+%%translate fr help: Switch off superseded versions. => Désactivez les versions remplacées.
+%%translate zh help: Whether new events may use this definition version. => 表示新事件是否可使用此版本。
+%%translate zh help: Switch off superseded versions. => 请停用已被替代的版本。
+%%translate hi help: Whether new events may use this definition version. => बताता है कि नई घटनाएँ इस संस्करण का उपयोग करें या नहीं।
+%%translate hi help: Switch off superseded versions. => बदले जा चुके संस्करण बंद करें।
+%%translate ar help: Whether new events may use this definition version. => يبيّن هل تستخدم الأحداث الجديدة هذا الإصدار.
+%%translate ar help: Switch off superseded versions. => أوقف الإصدارات المستبدلة.
+%%translate es help: A versioned remote command definition describing eligibility, parameters, and the expected asset response. => Definición versionada de un comando remoto, sus parámetros, seguridad y permisos.
+%%translate es help: Describe each command a product model accepts, including the parameters it must be given, so that users and automation can only send commands that are well formed and permitted. => Describa cada comando que admite un modelo, con sus parámetros obligatorios, para que usuarios y automatismos solo envíen comandos bien formados y autorizados.
+%%translate es help: Safety limits belong in the parameters. => Los límites de seguridad van en los parámetros.
+%%translate es help: Engineering owns these definitions and reviews them whenever firmware changes. => Ingeniería es responsable de estas definiciones y las revisa cuando cambia el firmware.
+%%translate fr help: A versioned remote command definition describing eligibility, parameters, and the expected asset response. => Définition versionnée d’une commande à distance, de ses paramètres, sécurité et autorisations.
+%%translate fr help: Describe each command a product model accepts, including the parameters it must be given, so that users and automation can only send commands that are well formed and permitted. => Décrivez chaque commande acceptée par un modèle, avec ses paramètres requis, afin que les utilisateurs et automatismes n’envoient que des commandes valides et autorisées.
+%%translate fr help: Safety limits belong in the parameters. => Les limites de sécurité figurent dans les paramètres.
+%%translate fr help: Engineering owns these definitions and reviews them whenever firmware changes. => L’ingénierie est responsable de ces définitions et les revoit à chaque changement de micrologiciel.
+%%translate zh help: A versioned remote command definition describing eligibility, parameters, and the expected asset response. => 远程指令及其参数、安全和权限的版本化定义。
+%%translate zh help: Describe each command a product model accepts, including the parameters it must be given, so that users and automation can only send commands that are well formed and permitted. => 描述某型号接受的每种指令及必填参数，使用户和自动化只能发送格式正确且获许可的指令。
+%%translate zh help: Safety limits belong in the parameters. => 安全限值应写入参数校验中。
+%%translate zh help: Engineering owns these definitions and reviews them whenever firmware changes. => 这些定义由工程部门负责，固件变更时须复核。
+%%translate hi help: A versioned remote command definition describing eligibility, parameters, and the expected asset response. => दूरस्थ आदेश, उसके पैरामीटर, सुरक्षा और अनुमति आवश्यकताओं की संस्करणयुक्त परिभाषा।
+%%translate hi help: Describe each command a product model accepts, including the parameters it must be given, so that users and automation can only send commands that are well formed and permitted. => मॉडल जो आदेश स्वीकारता है उसे आवश्यक पैरामीटर सहित लिखें, ताकि उपयोगकर्ता और स्वचालन केवल सही बने और अनुमत आदेश ही भेजें।
+%%translate hi help: Safety limits belong in the parameters. => सुरक्षा सीमाएँ पैरामीटरों में रहती हैं।
+%%translate hi help: Engineering owns these definitions and reviews them whenever firmware changes. => ये परिभाषाएँ इंजीनियरिंग के अधीन हैं और फ़र्मवेयर बदलने पर उनकी समीक्षा होती है।
+%%translate ar help: A versioned remote command definition describing eligibility, parameters, and the expected asset response. => تعريف مرقّم لأمر عن بعد ومعاملاته ومتطلبات السلامة والصلاحية.
+%%translate ar help: Describe each command a product model accepts, including the parameters it must be given, so that users and automation can only send commands that are well formed and permitted. => صف كل أمر يقبله الطراز بمعاملاته المطلوبة، كي لا يرسل المستخدمون والأتمتة إلا أوامر صحيحة ومصرحة.
+%%translate ar help: Safety limits belong in the parameters. => توضع حدود السلامة ضمن المعاملات.
+%%translate ar help: Engineering owns these definitions and reviews them whenever firmware changes. => هذه التعريفات مسؤولية الهندسة وتراجعها عند كل تغيير في البرنامج الثابت.
+%%translate es help: Choose the product, name the command and its family, set the version, define the parameters and their checks precisely, and activate it only after it has been tested. => Elija el producto, nombre el comando y su familia, fije la versión, defina con precisión los parámetros y sus controles y actívelo solo tras probarlo.
+%%translate es help: Restrict who may send it. => Limite quién puede enviarlo.
+%%translate fr help: Choose the product, name the command and its family, set the version, define the parameters and their checks precisely, and activate it only after it has been tested. => Choisissez le produit, nommez la commande et sa famille, fixez la version, définissez précisément les paramètres et leurs contrôles, et activez-la seulement après essai.
+%%translate fr help: Restrict who may send it. => Restreignez qui peut l’envoyer.
+%%translate zh help: Choose the product, name the command and its family, set the version, define the parameters and their checks precisely, and activate it only after it has been tested. => 选择产品，命名指令及其类别，设定版本，精确定义参数及校验，测试通过后再启用。
+%%translate zh help: Restrict who may send it. => 请限制可发送人员。
+%%translate hi help: Choose the product, name the command and its family, set the version, define the parameters and their checks precisely, and activate it only after it has been tested. => उत्पाद चुनें, आदेश और उसका परिवार नामित करें, संस्करण तय करें, पैरामीटर और उनकी जाँच सटीक लिखें, और परीक्षण के बाद ही सक्रिय करें।
+%%translate hi help: Restrict who may send it. => तय करें कि कौन भेज सकता है।
+%%translate ar help: Choose the product, name the command and its family, set the version, define the parameters and their checks precisely, and activate it only after it has been tested. => اختر المنتج، وسمِّ الأمر وفئته، وحدّد الإصدار، وعرّف المعاملات وفحوصها بدقة، ولا تنشّطه إلا بعد اختباره.
+%%translate ar help: Restrict who may send it. => قيّد من يحق له إرساله.
+%%translate es help: The command, its family, version, parameters and whether it may be used. => El comando, su familia, versión, parámetros y si puede usarse.
+%%translate fr help: The command, its family, version, parameters and whether it may be used. => La commande, sa famille, sa version, ses paramètres et son usage autorisé.
+%%translate zh help: The command, its family, version, parameters and whether it may be used. => 指令、类别、版本、参数及可用状态。
+%%translate hi help: The command, its family, version, parameters and whether it may be used. => आदेश, परिवार, संस्करण, पैरामीटर और उपयोग की अनुमति।
+%%translate ar help: The command, its family, version, parameters and whether it may be used. => الأمر وفئته وإصداره ومعاملاته وهل يُسمح باستخدامه.
+%%translate es help: Product model on which the command may execute. => Modelo de producto en el que puede ejecutarse el comando.
+%%translate es help: Only units of that model accept it. => Solo sus unidades lo aceptan.
+%%translate fr help: Product model on which the command may execute. => Modèle de produit sur lequel la commande peut s’exécuter.
+%%translate fr help: Only units of that model accept it. => Seules ses unités l’acceptent.
+%%translate zh help: Product model on which the command may execute. => 可执行该指令的产品型号。
+%%translate zh help: Only units of that model accept it. => 仅该型号设备接受。
+%%translate hi help: Product model on which the command may execute. => जिस उत्पाद मॉडल पर आदेश चल सकता है।
+%%translate hi help: Only units of that model accept it. => केवल उसी मॉडल की इकाइयाँ इसे स्वीकारती हैं।
+%%translate ar help: Product model on which the command may execute. => طراز المنتج الذي يمكن تنفيذ الأمر عليه.
+%%translate ar help: Only units of that model accept it. => لا تقبله إلا وحداته.
+%%translate es help: Command name shown to authorised service users. => Nombre del comando mostrado a usuarios autorizados.
+%%translate es help: Choose words that make its effect clear. => Elija palabras que aclaren su efecto.
+%%translate fr help: Command name shown to authorised service users. => Nom de la commande présenté aux utilisateurs autorisés.
+%%translate fr help: Choose words that make its effect clear. => Choisissez des mots qui disent son effet.
+%%translate zh help: Command name shown to authorised service users. => 向获授权服务人员显示的指令名称。
+%%translate zh help: Choose words that make its effect clear. => 请用能说明作用的措辞。
+%%translate hi help: Command name shown to authorised service users. => अधिकृत सेवा उपयोगकर्ताओं को दिखने वाला आदेश नाम।
+%%translate hi help: Choose words that make its effect clear. => ऐसे शब्द चुनें जो असर स्पष्ट करें।
+%%translate ar help: Command name shown to authorised service users. => اسم الأمر الظاهر لمستخدمي الخدمة المصرح لهم.
+%%translate ar help: Choose words that make its effect clear. => اختر عبارة توضح أثره.
+%%translate es help: Remote command family implemented by the definition. => Familia de comandos remotos que implementa la definición.
+%%translate es help: It decides how the command is carried. => Determina cómo se transmite el comando.
+%%translate fr help: Remote command family implemented by the definition. => Famille de commandes à distance mise en œuvre.
+%%translate fr help: It decides how the command is carried. => Elle détermine comment la commande est acheminée.
+%%translate zh help: Remote command family implemented by the definition. => 该定义实现的远程指令类别。
+%%translate zh help: It decides how the command is carried. => 它决定指令如何传递。
+%%translate hi help: Remote command family implemented by the definition. => परिभाषा जो दूरस्थ आदेश परिवार लागू करती है।
+%%translate hi help: It decides how the command is carried. => इससे तय होता है कि आदेश कैसे पहुँचता है।
+%%translate ar help: Remote command family implemented by the definition. => فئة الأوامر عن بعد التي ينفذها التعريف.
+%%translate ar help: It decides how the command is carried. => تحدد كيفية نقل الأمر.
+%%translate es help: Published revision controlling orchestration and payload format. => Revisión publicada que rige la orquestación y el formato.
+%%translate es help: Publish a new number for each change. => Publique un número nuevo en cada cambio.
+%%translate fr help: Published revision controlling orchestration and payload format. => Révision publiée régissant l’orchestration et le format.
+%%translate fr help: Publish a new number for each change. => Publiez un nouveau numéro à chaque changement.
+%%translate zh help: Published revision controlling orchestration and payload format. => 控制编排和数据格式的已发布版本。
+%%translate zh help: Publish a new number for each change. => 每次变更发布新版本号。
+%%translate hi help: Published revision controlling orchestration and payload format. => संचालन और प्रारूप नियंत्रित करने वाला प्रकाशित संशोधन।
+%%translate hi help: Publish a new number for each change. => हर बदलाव पर नया क्रमांक प्रकाशित करें।
+%%translate ar help: Published revision controlling orchestration and payload format. => المراجعة المنشورة الحاكمة للتنسيق وصيغة البيانات.
+%%translate ar help: Publish a new number for each change. => انشر رقماً جديداً لكل تغيير.
+%%translate es help: Parameters and validation rules required to build a safe command. => Parámetros y reglas necesarios para construir un comando seguro.
+%%translate es help: A command that fails it is not sent. => Un comando que no las cumpla no se envía.
+%%translate fr help: Parameters and validation rules required to build a safe command. => Paramètres et règles nécessaires pour composer une commande sûre.
+%%translate fr help: A command that fails it is not sent. => Une commande non conforme n’est pas envoyée.
+%%translate zh help: Parameters and validation rules required to build a safe command. => 构造安全指令所需的参数和校验规则。
+%%translate zh help: A command that fails it is not sent. => 不符合要求的指令不会发送。
+%%translate hi help: Parameters and validation rules required to build a safe command. => सुरक्षित आदेश बनाने हेतु पैरामीटर और सत्यापन नियम।
+%%translate hi help: A command that fails it is not sent. => इन पर खरा न उतरने वाला आदेश नहीं भेजा जाता।
+%%translate ar help: Parameters and validation rules required to build a safe command. => المعاملات وقواعد التحقق لبناء أمر آمن.
+%%translate ar help: A command that fails it is not sent. => لا يُرسل الأمر المخالف لها.
+%%translate es help: Whether service users and automation may request this command. => Indica si usuarios y automatismos pueden pedir este comando.
+%%translate es help: Withdraw a risky command by switching it off. => Retire un comando arriesgado desactivándolo.
+%%translate fr help: Whether service users and automation may request this command. => Indique si utilisateurs et automatismes peuvent demander la commande.
+%%translate fr help: Withdraw a risky command by switching it off. => Retirez une commande risquée en la désactivant.
+%%translate zh help: Whether service users and automation may request this command. => 表示服务人员和自动化能否请求此指令。
+%%translate zh help: Withdraw a risky command by switching it off. => 停用即可撤下高风险指令。
+%%translate hi help: Whether service users and automation may request this command. => बताता है कि उपयोगकर्ता और स्वचालन यह आदेश माँग सकते हैं या नहीं।
+%%translate hi help: Withdraw a risky command by switching it off. => जोखिम वाले आदेश को बंद करके हटाएँ।
+%%translate ar help: Whether service users and automation may request this command. => يبيّن هل يمكن للمستخدمين والأتمتة طلب الأمر.
+%%translate ar help: Withdraw a risky command by switching it off. => اسحب الأمر الخطر بإيقافه.
+%%translate es help: The application assigns this value to identify the Telemetry Action Definition record and never changes it. => La aplicación asigna este valor para identificar el registro de «Definición de acción de telemetría» y no lo cambia nunca.
+%%translate es help: Find and quote the record by its business name or number instead. => Busque y cite el registro por su nombre o número de negocio.
+%%translate fr help: The application assigns this value to identify the Telemetry Action Definition record and never changes it. => L’application attribue cette valeur pour identifier l’enregistrement « Définition d’action de télémétrie » et ne la modifie jamais.
+%%translate fr help: Find and quote the record by its business name or number instead. => Recherchez et citez plutôt l’enregistrement par son nom ou son numéro métier.
+%%translate zh help: The application assigns this value to identify the Telemetry Action Definition record and never changes it. => 应用分配此值用于标识“遥测动作定义”记录，且永不更改。
+%%translate zh help: Find and quote the record by its business name or number instead. => 查找和引用记录时请使用其业务名称或编号。
+%%translate hi help: The application assigns this value to identify the Telemetry Action Definition record and never changes it. => एप्लिकेशन “टेलीमेट्री कार्रवाई परिभाषा” रिकॉर्ड की पहचान के लिए यह मान देता है और इसे कभी नहीं बदलता।
+%%translate hi help: Find and quote the record by its business name or number instead. => रिकॉर्ड को उसके व्यावसायिक नाम या संख्या से खोजें और उद्धृत करें।
+%%translate ar help: The application assigns this value to identify the Telemetry Action Definition record and never changes it. => يعيّن التطبيق هذه القيمة لتعريف سجل «تعريف إجراء القياس عن بُعد» ولا يغيّرها أبداً.
+%%translate ar help: Find and quote the record by its business name or number instead. => ابحث عن السجل واذكره باسمه أو رقمه التجاري.
+%%translate es help: The application assigns this value to identify the Telemetry Definition record and never changes it. => La aplicación asigna este valor para identificar el registro de «Definición de telemetría» y no lo cambia nunca.
+%%translate fr help: The application assigns this value to identify the Telemetry Definition record and never changes it. => L’application attribue cette valeur pour identifier l’enregistrement « Définition de télémétrie » et ne la modifie jamais.
+%%translate zh help: The application assigns this value to identify the Telemetry Definition record and never changes it. => 应用分配此值用于标识“遥测定义”记录，且永不更改。
+%%translate hi help: The application assigns this value to identify the Telemetry Definition record and never changes it. => एप्लिकेशन “टेलीमेट्री परिभाषा” रिकॉर्ड की पहचान के लिए यह मान देता है और इसे कभी नहीं बदलता।
+%%translate ar help: The application assigns this value to identify the Telemetry Definition record and never changes it. => يعيّن التطبيق هذه القيمة لتعريف سجل «تعريف القياس عن بُعد» ولا يغيّرها أبداً.
+%%translate es help: The application assigns this value to identify the Remote Action record and never changes it. => La aplicación asigna este valor para identificar el registro de «Acción remota» y no lo cambia nunca.
+%%translate fr help: The application assigns this value to identify the Remote Action record and never changes it. => L’application attribue cette valeur pour identifier l’enregistrement « Action à distance » et ne la modifie jamais.
+%%translate zh help: The application assigns this value to identify the Remote Action record and never changes it. => 应用分配此值用于标识“远程操作”记录，且永不更改。
+%%translate hi help: The application assigns this value to identify the Remote Action record and never changes it. => एप्लिकेशन “रिमोट कार्रवाई” रिकॉर्ड की पहचान के लिए यह मान देता है और इसे कभी नहीं बदलता।
+%%translate ar help: The application assigns this value to identify the Remote Action record and never changes it. => يعيّن التطبيق هذه القيمة لتعريف سجل «إجراء عن بُعد» ولا يغيّرها أبداً.
+%%translate es help: The application assigns this value to identify the Telemetry Event record and never changes it. => La aplicación asigna este valor para identificar el registro de «Evento de telemetría» y no lo cambia nunca.
+%%translate fr help: The application assigns this value to identify the Telemetry Event record and never changes it. => L’application attribue cette valeur pour identifier l’enregistrement « Événement de télémétrie » et ne la modifie jamais.
+%%translate zh help: The application assigns this value to identify the Telemetry Event record and never changes it. => 应用分配此值用于标识“遥测事件”记录，且永不更改。
+%%translate hi help: The application assigns this value to identify the Telemetry Event record and never changes it. => एप्लिकेशन “टेलीमेट्री घटना” रिकॉर्ड की पहचान के लिए यह मान देता है और इसे कभी नहीं बदलता।
+%%translate ar help: The application assigns this value to identify the Telemetry Event record and never changes it. => يعيّن التطبيق هذه القيمة لتعريف سجل «حدث قياس عن بُعد» ولا يغيّرها أبداً.
