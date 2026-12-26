@@ -74,7 +74,7 @@ export function WindowHelpButton({
       label={entityLabel}
       topic={{
         key: `window:${key}`,
-        title: `${entityLabel} — Help`,
+        title: t("helpToaster.helpFor", { label: entityLabel }),
         body: (
           <div className="space-y-5">
             {windowHelp?.help ? (

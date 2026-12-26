@@ -318,7 +318,7 @@ function FieldHelpButton({ help, fieldName }: { help: string; fieldName: string 
       label={fieldName}
       topic={{
         key: `field:${fieldName}`,
-        title: `${fieldName} — Help`,
+        title: t("helpToaster.helpFor", { label: fieldName }),
         body: <HelpText>{help}</HelpText>,
       }}
     />
