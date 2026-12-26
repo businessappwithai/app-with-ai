@@ -496,10 +496,35 @@ declare it computed: a typed total drifts from its lines, a rollup cannot.
 |---|---|
 | a total, count, average, earliest or latest over the child records | `rollup:` on the parent |
 | arithmetic, a difference of dates, joined text or a condition over the record's own columns | `calculated:` |
-| either of those, but a rule, workflow, report, index or tab clause reads it | a stored column, not computed |
+| arithmetic over the record's own columns that a rule, workflow, report, index or tab clause reads, and that totals no child rows | a stored column, not computed |
 
-A report that needs a total aggregates the child table in its own SQL, so a
-reported total does not have to be stored. A complete model using both:
+**Every total on a header record is rolled up from its child records.** This has
+no exception. A header is any record whose child records carry the figures it
+totals: an order, an invoice, a claim, a journal, a timesheet, a delivery.
+
+| The header's figure | Declare |
+|---|---|
+| a sum of a line figure: net, tax, discount, quantity, hours, weight | `rollup: sum(<Child>.<col>)` |
+| a number of lines | `rollup: count(<Child>)` |
+| a grand total or balance | `calculated:` over those rollups and the header's own inputs, such as freight |
+
+- A header total is never typed, never a stored column, and never written by a
+  hook, `%%action` or `%%step`.
+- A figure each line contributes is a column of the line, `calculated:` there when
+  it follows from the line's other columns.
+- If the figures being totalled are items the business records, model them as
+  child entities. Do not drop the items and type the total.
+- A rollup cannot read a rollup (`EML185`). A header above another header sums the
+  rows that hold the figures, through their own foreign key to it.
+- Nothing on the server may read the total (`EML197`). A report aggregates the
+  child table in its own SQL. A rule or workflow tests a line, or a figure a person
+  states such as an approved limit. If a requirement can only be met by the server
+  reading the total, say so to the user; do not store the total to meet it.
+- Changing a model: an existing stored header total is listed for the user, with
+  what reads it and the values already saved in it, and is converted when they say
+  so (`llms.txt` M6).
+
+A complete model using both:
 
 ```mermaid
 %%meta name: Purchase Order Desk

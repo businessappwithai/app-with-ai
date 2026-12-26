@@ -998,8 +998,9 @@ the model matches the business — and for the reasoning behind the ones it can.
    sentence**: `Status for Client.` passes a coverage check and tells a reader
    nothing. Clear every `EML151` (help that restates its subject), `EML152` (an
    entity with none) and `EML153` (columns with none).
-11. **No value that follows from others is typed**: a total or count over child
-    records is `rollup:`, arithmetic over the record's own columns is
+11. **No value that follows from others is typed**: every total on a header
+    record is a `rollup:` of its child records, or `calculated:` over those
+    rollups, with no exception; arithmetic over the record's own columns is
     `calculated:` (§3.7.10), unless the server has to read it. **Every entity's form is laid out** in `%%section` rows — headed sections
    of one or two columns per row, every column but the primary key and the state
    field placed exactly once, each section with `help:` saying what that part of the form is

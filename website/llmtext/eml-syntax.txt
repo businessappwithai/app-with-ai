@@ -1176,7 +1176,7 @@ Three mechanical rules that cause most saga failures:
      matches that foreign key against the row the saga is running for;
    - **the triggering record itself — then drop `entity` entirely.** A step that
      names no entity writes the row the saga was started for, which is what
-     `%%step E UpdateEntity field: matched_amount source: total` means in a saga
+     `%%step E UpdateEntity field: matched_reference source: supplier_reference` means in a saga
      bound to `Invoice`. Adding `entity: Invoice` to that line does not clarify it; it
      turns it into `EML265`.
 
