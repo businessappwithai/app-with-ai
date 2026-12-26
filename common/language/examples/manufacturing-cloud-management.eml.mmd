@@ -2083,48 +2083,51 @@ Product ||--o{ OrderLine : "product_id"
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on TelemetryActionDefinition.read
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on TelemetryActionDefinition.create
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on TelemetryActionDefinition.update
-%%entity ActionableEventOrchestration help: A governed mapping from a telemetry condition to service, notification, or remote-action orchestration.
+%%entity ActionableEventOrchestration help: A governed mapping from a telemetry condition to service, notification, or remote-action orchestration. Decide here what the business does when a signal crosses a condition: open a service case, send a command to the device, or both. Keep each policy small and switch it off while it is being revised.
+%%tab ActionableEventOrchestration help: Choose the signal definition, write the condition precisely, pick the command if the device must act, say whether a case opens and activate the policy only after testing it. Review it after each incident.
 %%entity ActionableEventOrchestration icon: GitBranch
 %%entity ActionableEventOrchestration identifier: telemetry_definition_id, telemetry_action_definition_id
-%%field ActionableEventOrchestration.id help: System identifier for this actionable event orchestration; use the business name or number in searches.
-%%field ActionableEventOrchestration.telemetry_definition_id help: Signal definition whose event can start this orchestration.
-%%field ActionableEventOrchestration.telemetry_action_definition_id help: Remote command definition invoked when the policy requires device action.
-%%field ActionableEventOrchestration.name help: Policy name service administrators use in monitoring and audit.
-%%field ActionableEventOrchestration.condition_expression help: Threshold and context expression that decides whether the orchestration runs.
-%%field ActionableEventOrchestration.create_service_case help: Whether a qualifying event automatically opens a customer service case.
-%%field ActionableEventOrchestration.active help: Whether incoming events may currently invoke this orchestration.
-%%section entity: ActionableEventOrchestration; name: Actionable Event Orchestration; help: Record the business facts employees need to create, review, and act on this actionable event orchestration.; rows: telemetry_definition_id, telemetry_action_definition_id | name, condition_expression | create_service_case, active
+%%field ActionableEventOrchestration.id help: The application assigns this value to identify the Actionable Event Orchestration record and never changes it. Find and quote the record by its business name or number instead.
+%%field ActionableEventOrchestration.telemetry_definition_id help: Signal definition whose event can start this orchestration. Only events of this signal are examined.
+%%field ActionableEventOrchestration.telemetry_action_definition_id help: Remote command definition invoked when the policy requires device action. Leave it empty when no command is sent.
+%%field ActionableEventOrchestration.name help: Policy name service administrators use in monitoring and audit. Say what it reacts to and what it does.
+%%field ActionableEventOrchestration.condition_expression help: Threshold and context expression that decides whether the orchestration runs. Test it with real readings.
+%%field ActionableEventOrchestration.create_service_case help: Whether a qualifying event automatically opens a customer service case. Tick it when a person must follow up.
+%%field ActionableEventOrchestration.active help: Whether incoming events may currently invoke this orchestration. Switch it off while revising the condition.
+%%section entity: ActionableEventOrchestration; name: Actionable Event Orchestration; help: The signal, the condition and what follows from it.; rows: telemetry_definition_id, telemetry_action_definition_id | name, condition_expression | create_service_case, active
 %%index ActionableEventOrchestration(telemetry_definition_id)
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on ActionableEventOrchestration.read
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on ActionableEventOrchestration.create
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on ActionableEventOrchestration.update
-%%entity ManufacturingFeatureSetting help: A tenant-level manufacturing capability flag and dependency record used to control safe feature activation.
+%%entity ManufacturingFeatureSetting help: A tenant-level manufacturing capability flag and dependency record used to control safe feature activation. An administrator turns each capability on or off here, noting the interface version it needs and anything that must be enabled first, so that teams see only what has been set up properly. Changes take effect for everyone.
+%%tab ManufacturingFeatureSetting help: Find the capability, check its dependency is already on, set the minimum interface version, switch it on or off and record yourself and the time as the change owner. Tell affected teams first.
 %%entity ManufacturingFeatureSetting icon: ToggleRight
 %%entity ManufacturingFeatureSetting identifier: feature_name, enabled
-%%field ManufacturingFeatureSetting.id help: System identifier for this manufacturing feature setting; use the business name or number in searches.
-%%field ManufacturingFeatureSetting.feature_name help: Sales agreements, forecasting, targets, programmes, agents, connected assets, or another governed capability.
-%%field ManufacturingFeatureSetting.enabled help: Whether the capability is available to users and integrations.
-%%field ManufacturingFeatureSetting.minimum_api_version help: Earliest API version supporting the capability.
-%%field ManufacturingFeatureSetting.dependency_feature help: Feature that must be enabled first when the capability has a setup dependency.
-%%field ManufacturingFeatureSetting.changed_at help: Time the setting was last changed.
-%%field ManufacturingFeatureSetting.changed_by_id help: Employee who authorised and performed the change.
-%%section entity: ManufacturingFeatureSetting; name: Manufacturing Feature Setting; help: Record the business facts employees need to create, review, and act on this manufacturing feature setting.; rows: feature_name, enabled | minimum_api_version, dependency_feature | changed_at, changed_by_id
+%%field ManufacturingFeatureSetting.id help: The application assigns this value to identify the Manufacturing Feature Setting record and never changes it. Find and quote the record by its business name or number instead.
+%%field ManufacturingFeatureSetting.feature_name help: Sales agreements, forecasting, targets, programmes, agents, connected assets, or another governed capability. Each capability has its own row.
+%%field ManufacturingFeatureSetting.enabled help: Whether the capability is available to users and integrations. Turning it off hides it from users and integrations.
+%%field ManufacturingFeatureSetting.minimum_api_version help: Earliest API version supporting the capability. Integrations below it cannot use the capability.
+%%field ManufacturingFeatureSetting.dependency_feature help: Feature that must be enabled first when the capability has a setup dependency. Leave it empty when it stands alone.
+%%field ManufacturingFeatureSetting.changed_at help: Time the setting was last changed. It shows when behaviour changed for users.
+%%field ManufacturingFeatureSetting.changed_by_id help: Employee who authorised and performed the change. It gives auditors a name.
+%%section entity: ManufacturingFeatureSetting; name: Manufacturing Feature Setting; help: The capability, whether it is on, what it needs and who changed it.; rows: feature_name, enabled | minimum_api_version, dependency_feature | changed_at, changed_by_id
 %%index ManufacturingFeatureSetting(feature_name)
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on ManufacturingFeatureSetting.read
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on ManufacturingFeatureSetting.create
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on ManufacturingFeatureSetting.update
-%%entity ManufacturingAgentTemplate help: An approved agent template defining manufacturing purpose, grounding, actions, audience, and activation state.
+%%entity ManufacturingAgentTemplate help: An approved agent template defining manufacturing purpose, grounding, actions, audience, and activation state. Describe each assistant the business allows: what it is for, the data it may read and the actions it may take, with a named person accountable. Keep it inactive until those limits have been reviewed. Review it whenever the business changes what it wants done.
+%%tab ManufacturingAgentTemplate help: Name the template, state its business purpose, list precisely the data it may use and the actions it may run, decide about external access, assign the accountable person and then activate it.
 %%entity ManufacturingAgentTemplate icon: Bot
 %%entity ManufacturingAgentTemplate identifier: administrator_id, name
-%%field ManufacturingAgentTemplate.id help: System identifier for this manufacturing agent template; use the business name or number in searches.
-%%field ManufacturingAgentTemplate.administrator_id help: Employee accountable for the template, actions, and reviews.
-%%field ManufacturingAgentTemplate.name help: Agent template name shown to administrators and permitted users.
-%%field ManufacturingAgentTemplate.business_purpose help: Commercial, service, partner, forecasting, or operational outcome the agent supports.
-%%field ManufacturingAgentTemplate.grounding_scope help: Data domains and knowledge sources the agent is allowed to use.
-%%field ManufacturingAgentTemplate.allowed_actions help: Approved APIs, flows, and invocable actions the agent may execute.
-%%field ManufacturingAgentTemplate.external_access help: Whether authenticated partners or customers may use the agent.
-%%field ManufacturingAgentTemplate.active help: Whether the template may currently answer or act.
-%%section entity: ManufacturingAgentTemplate; name: Manufacturing Agent Template; help: Record the business facts employees need to create, review, and act on this manufacturing agent template.; rows: administrator_id, name | business_purpose, grounding_scope | allowed_actions, external_access | active
+%%field ManufacturingAgentTemplate.id help: The application assigns this value to identify the Manufacturing Agent Template record and never changes it. Find and quote the record by its business name or number instead.
+%%field ManufacturingAgentTemplate.administrator_id help: Employee accountable for the template, actions, and reviews. That person reviews what it does.
+%%field ManufacturingAgentTemplate.name help: Agent template name shown to administrators and permitted users. Users see it when choosing an assistant.
+%%field ManufacturingAgentTemplate.business_purpose help: Commercial, service, partner, forecasting, or operational outcome the agent supports. Keep it to one outcome.
+%%field ManufacturingAgentTemplate.grounding_scope help: Data domains and knowledge sources the agent is allowed to use. Anything not listed stays out of reach.
+%%field ManufacturingAgentTemplate.allowed_actions help: Approved APIs, flows, and invocable actions the agent may execute. Grant only what the purpose needs.
+%%field ManufacturingAgentTemplate.external_access help: Whether authenticated partners or customers may use the agent. Turn it on only after a security review.
+%%field ManufacturingAgentTemplate.active help: Whether the template may currently answer or act. Switch it off at once if it misbehaves.
+%%section entity: ManufacturingAgentTemplate; name: Manufacturing Agent Template; help: What the agent is for, what it may see and do, and who answers for it.; rows: administrator_id, name | business_purpose, grounding_scope | allowed_actions, external_access | active
 %%index ManufacturingAgentTemplate(administrator_id)
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on ManufacturingAgentTemplate.read
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on ManufacturingAgentTemplate.create
@@ -11676,15 +11679,10 @@ S2 --> S3([Response queued])
 %%translate ar help: Whether service users and automation may request this command. => يبيّن هل يمكن للمستخدمين والأتمتة طلب الأمر.
 %%translate ar help: Withdraw a risky command by switching it off. => اسحب الأمر الخطر بإيقافه.
 %%translate es help: The application assigns this value to identify the Telemetry Action Definition record and never changes it. => La aplicación asigna este valor para identificar el registro de «Definición de acción de telemetría» y no lo cambia nunca.
-%%translate es help: Find and quote the record by its business name or number instead. => Busque y cite el registro por su nombre o número de negocio.
 %%translate fr help: The application assigns this value to identify the Telemetry Action Definition record and never changes it. => L’application attribue cette valeur pour identifier l’enregistrement « Définition d’action de télémétrie » et ne la modifie jamais.
-%%translate fr help: Find and quote the record by its business name or number instead. => Recherchez et citez plutôt l’enregistrement par son nom ou son numéro métier.
 %%translate zh help: The application assigns this value to identify the Telemetry Action Definition record and never changes it. => 应用分配此值用于标识“遥测动作定义”记录，且永不更改。
-%%translate zh help: Find and quote the record by its business name or number instead. => 查找和引用记录时请使用其业务名称或编号。
 %%translate hi help: The application assigns this value to identify the Telemetry Action Definition record and never changes it. => एप्लिकेशन “टेलीमेट्री कार्रवाई परिभाषा” रिकॉर्ड की पहचान के लिए यह मान देता है और इसे कभी नहीं बदलता।
-%%translate hi help: Find and quote the record by its business name or number instead. => रिकॉर्ड को उसके व्यावसायिक नाम या संख्या से खोजें और उद्धृत करें।
 %%translate ar help: The application assigns this value to identify the Telemetry Action Definition record and never changes it. => يعيّن التطبيق هذه القيمة لتعريف سجل «تعريف إجراء القياس عن بُعد» ولا يغيّرها أبداً.
-%%translate ar help: Find and quote the record by its business name or number instead. => ابحث عن السجل واذكره باسمه أو رقمه التجاري.
 %%translate es help: The application assigns this value to identify the Telemetry Definition record and never changes it. => La aplicación asigna este valor para identificar el registro de «Definición de telemetría» y no lo cambia nunca.
 %%translate fr help: The application assigns this value to identify the Telemetry Definition record and never changes it. => L’application attribue cette valeur pour identifier l’enregistrement « Définition de télémétrie » et ne la modifie jamais.
 %%translate zh help: The application assigns this value to identify the Telemetry Definition record and never changes it. => 应用分配此值用于标识“遥测定义”记录，且永不更改。
@@ -11700,3 +11698,303 @@ S2 --> S3([Response queued])
 %%translate zh help: The application assigns this value to identify the Telemetry Event record and never changes it. => 应用分配此值用于标识“遥测事件”记录，且永不更改。
 %%translate hi help: The application assigns this value to identify the Telemetry Event record and never changes it. => एप्लिकेशन “टेलीमेट्री घटना” रिकॉर्ड की पहचान के लिए यह मान देता है और इसे कभी नहीं बदलता।
 %%translate ar help: The application assigns this value to identify the Telemetry Event record and never changes it. => يعيّن التطبيق هذه القيمة لتعريف سجل «حدث قياس عن بُعد» ولا يغيّرها أبداً.
+%%translate es help: A governed mapping from a telemetry condition to service, notification, or remote-action orchestration. => Política que convierte la telemetría en avisos, casos de servicio, flujos o comandos remotos.
+%%translate es help: Decide here what the business does when a signal crosses a condition: open a service case, send a command to the device, or both. => Aquí se decide qué hace la empresa cuando una señal cumple una condición: abrir un caso, enviar un comando al equipo, o ambos.
+%%translate es help: Keep each policy small and switch it off while it is being revised. => Mantenga cada política acotada y desactívela mientras se revisa.
+%%translate fr help: A governed mapping from a telemetry condition to service, notification, or remote-action orchestration. => Règle qui transforme la télémétrie en alertes, dossiers de service, flux ou commandes à distance.
+%%translate fr help: Decide here what the business does when a signal crosses a condition: open a service case, send a command to the device, or both. => On décide ici ce que fait l’entreprise lorsqu’un signal remplit une condition : ouvrir un dossier, commander l’appareil, ou les deux.
+%%translate fr help: Keep each policy small and switch it off while it is being revised. => Gardez chaque règle ciblée et désactivez-la pendant sa révision.
+%%translate zh help: A governed mapping from a telemetry condition to service, notification, or remote-action orchestration. => 将遥测转为提醒、服务个案、流程或远程指令的策略。
+%%translate zh help: Decide here what the business does when a signal crosses a condition: open a service case, send a command to the device, or both. => 在此决定信号达到条件时企业如何应对：开服务个案、向设备下发指令或两者兼有。
+%%translate zh help: Keep each policy small and switch it off while it is being revised. => 每条策略应保持简单，修订期间请停用。
+%%translate hi help: A governed mapping from a telemetry condition to service, notification, or remote-action orchestration. => दूरमापन को अलर्ट, सेवा मामले, कार्यप्रवाह या दूरस्थ आदेश में बदलने वाली नीति।
+%%translate hi help: Decide here what the business does when a signal crosses a condition: open a service case, send a command to the device, or both. => यहाँ तय होता है कि संकेत शर्त पूरी करे तो कंपनी क्या करे: सेवा मामला खोले, उपकरण को आदेश भेजे या दोनों।
+%%translate hi help: Keep each policy small and switch it off while it is being revised. => हर नीति छोटी रखें और संशोधन के दौरान बंद रखें।
+%%translate ar help: A governed mapping from a telemetry condition to service, notification, or remote-action orchestration. => سياسة تحوّل القياس عن بعد إلى تنبيهات أو حالات خدمة أو تدفقات أو أوامر عن بعد.
+%%translate ar help: Decide here what the business does when a signal crosses a condition: open a service case, send a command to the device, or both. => هنا يُقرر ما تفعله المؤسسة حين تستوفي إشارة شرطاً: فتح حالة أو إرسال أمر للجهاز أو كلاهما.
+%%translate ar help: Keep each policy small and switch it off while it is being revised. => أبقِ كل سياسة محددة وأوقفها أثناء مراجعتها.
+%%translate es help: Choose the signal definition, write the condition precisely, pick the command if the device must act, say whether a case opens and activate the policy only after testing it. => Elija la señal, redacte la condición con precisión, seleccione el comando si el equipo debe actuar, indique si se abre un caso y active la política solo tras probarla.
+%%translate es help: Review it after each incident. => Revísela tras cada incidente.
+%%translate fr help: Choose the signal definition, write the condition precisely, pick the command if the device must act, say whether a case opens and activate the policy only after testing it. => Choisissez le signal, rédigez précisément la condition, sélectionnez la commande si l’appareil doit agir, indiquez si un dossier s’ouvre et n’activez la règle qu’après essai.
+%%translate fr help: Review it after each incident. => Revoyez-la après chaque incident.
+%%translate zh help: Choose the signal definition, write the condition precisely, pick the command if the device must act, say whether a case opens and activate the policy only after testing it. => 选择信号定义，准确写出条件，设备需动作时选择指令，说明是否建案，测试通过后再启用。
+%%translate zh help: Review it after each incident. => 每次事件后请复核。
+%%translate hi help: Choose the signal definition, write the condition precisely, pick the command if the device must act, say whether a case opens and activate the policy only after testing it. => संकेत परिभाषा चुनें, शर्त सटीक लिखें, उपकरण को कार्रवाई चाहिए तो आदेश चुनें, बताएँ कि मामला खुलेगा या नहीं और परीक्षण के बाद ही सक्रिय करें।
+%%translate hi help: Review it after each incident. => हर घटना के बाद इसकी समीक्षा करें।
+%%translate ar help: Choose the signal definition, write the condition precisely, pick the command if the device must act, say whether a case opens and activate the policy only after testing it. => اختر تعريف الإشارة، واكتب الشرط بدقة، واختر الأمر إن لزم تصرف الجهاز، وبيّن هل تُفتح حالة، ولا تنشّط السياسة إلا بعد اختبارها.
+%%translate ar help: Review it after each incident. => راجعها بعد كل حادثة.
+%%translate es help: The signal, the condition and what follows from it. => La señal, la condición y lo que se desencadena.
+%%translate fr help: The signal, the condition and what follows from it. => Le signal, la condition et ce qui en découle.
+%%translate zh help: The signal, the condition and what follows from it. => 信号、条件以及随后的动作。
+%%translate hi help: The signal, the condition and what follows from it. => संकेत, शर्त और उसके बाद की कार्रवाई।
+%%translate ar help: The signal, the condition and what follows from it. => الإشارة والشرط وما يترتب عليه.
+%%translate es help: Signal definition whose event can start this orchestration. => Definición de señal cuyo evento puede iniciar la orquestación.
+%%translate es help: Only events of this signal are examined. => Solo se examinan eventos de esa señal.
+%%translate fr help: Signal definition whose event can start this orchestration. => Définition de signal dont l’événement peut déclencher la règle.
+%%translate fr help: Only events of this signal are examined. => Seuls ses événements sont examinés.
+%%translate zh help: Signal definition whose event can start this orchestration. => 其事件可启动此编排的信号定义。
+%%translate zh help: Only events of this signal are examined. => 仅检查该信号的事件。
+%%translate hi help: Signal definition whose event can start this orchestration. => जिस संकेत परिभाषा की घटना यह संचालन शुरू कर सकती है।
+%%translate hi help: Only events of this signal are examined. => केवल उसी संकेत की घटनाएँ जाँची जाती हैं।
+%%translate ar help: Signal definition whose event can start this orchestration. => تعريف الإشارة الذي قد يبدأ حدثه التنسيق.
+%%translate ar help: Only events of this signal are examined. => لا تُفحص إلا أحداث تلك الإشارة.
+%%translate es help: Remote command definition invoked when the policy requires device action. => Comando remoto invocado cuando la política exige actuar sobre el equipo.
+%%translate es help: Leave it empty when no command is sent. => Déjelo vacío si no se envía comando.
+%%translate fr help: Remote command definition invoked when the policy requires device action. => Commande à distance invoquée lorsque la règle exige une action sur l’appareil.
+%%translate fr help: Leave it empty when no command is sent. => Laissez-le vide si aucune commande n’est envoyée.
+%%translate zh help: Remote command definition invoked when the policy requires device action. => 策略要求设备动作时调用的远程指令定义。
+%%translate zh help: Leave it empty when no command is sent. => 不发送指令时请留空。
+%%translate hi help: Remote command definition invoked when the policy requires device action. => नीति को उपकरण कार्रवाई चाहिए तो बुलाया जाने वाला आदेश।
+%%translate hi help: Leave it empty when no command is sent. => कोई आदेश न भेजना हो तो खाली छोड़ें।
+%%translate ar help: Remote command definition invoked when the policy requires device action. => الأمر عن بعد المستدعى عند اقتضاء تصرف الجهاز.
+%%translate ar help: Leave it empty when no command is sent. => اتركه فارغاً إذا لم يُرسل أمر.
+%%translate es help: Policy name service administrators use in monitoring and audit. => Nombre de la política usado en supervisión y auditoría.
+%%translate es help: Say what it reacts to and what it does. => Indique a qué reacciona y qué hace.
+%%translate fr help: Policy name service administrators use in monitoring and audit. => Nom de la règle utilisé en supervision et audit.
+%%translate fr help: Say what it reacts to and what it does. => Dites à quoi elle réagit et ce qu’elle fait.
+%%translate zh help: Policy name service administrators use in monitoring and audit. => 监控和审计中使用的策略名称。
+%%translate zh help: Say what it reacts to and what it does. => 请说明它响应什么、做什么。
+%%translate hi help: Policy name service administrators use in monitoring and audit. => निगरानी और ऑडिट में प्रयुक्त नीति नाम।
+%%translate hi help: Say what it reacts to and what it does. => बताएँ कि यह किस पर प्रतिक्रिया देती है और क्या करती है।
+%%translate ar help: Policy name service administrators use in monitoring and audit. => اسم السياسة المستخدم في المراقبة والتدقيق.
+%%translate ar help: Say what it reacts to and what it does. => اذكر ما تستجيب له وما تفعله.
+%%translate es help: Threshold and context expression that decides whether the orchestration runs. => Expresión de umbral y contexto que decide si se ejecuta.
+%%translate es help: Test it with real readings. => Pruébela con lecturas reales.
+%%translate fr help: Threshold and context expression that decides whether the orchestration runs. => Expression de seuil et de contexte qui décide de l’exécution.
+%%translate fr help: Test it with real readings. => Testez-la avec des relevés réels.
+%%translate zh help: Threshold and context expression that decides whether the orchestration runs. => 决定是否执行编排的阈值和上下文表达式。
+%%translate zh help: Test it with real readings. => 请用真实读数测试。
+%%translate hi help: Threshold and context expression that decides whether the orchestration runs. => सीमा और संदर्भ अभिव्यक्ति जो तय करती है कि संचालन चले।
+%%translate hi help: Test it with real readings. => वास्तविक पठन से इसे जाँचें।
+%%translate ar help: Threshold and context expression that decides whether the orchestration runs. => تعبير العتبة والسياق الذي يقرر التشغيل.
+%%translate ar help: Test it with real readings. => اختبره بقراءات حقيقية.
+%%translate es help: Whether a qualifying event automatically opens a customer service case. => Indica si un evento que cumple abre automáticamente un caso.
+%%translate es help: Tick it when a person must follow up. => Márquelo cuando una persona deba intervenir.
+%%translate fr help: Whether a qualifying event automatically opens a customer service case. => Indique si un événement éligible ouvre automatiquement un dossier.
+%%translate fr help: Tick it when a person must follow up. => Cochez-le lorsqu’une personne doit assurer le suivi.
+%%translate zh help: Whether a qualifying event automatically opens a customer service case. => 符合条件的事件是否自动创建服务个案。
+%%translate zh help: Tick it when a person must follow up. => 需人工跟进时请勾选。
+%%translate hi help: Whether a qualifying event automatically opens a customer service case. => बताता है कि पात्र घटना अपने आप सेवा मामला खोले या नहीं।
+%%translate hi help: Tick it when a person must follow up. => किसी व्यक्ति को देखना हो तो चिह्नित करें।
+%%translate ar help: Whether a qualifying event automatically opens a customer service case. => يبيّن هل يفتح الحدث المستوفي حالة تلقائياً.
+%%translate ar help: Tick it when a person must follow up. => حدده عندما يلزم متابعة من شخص.
+%%translate es help: Whether incoming events may currently invoke this orchestration. => Indica si los eventos entrantes pueden invocar la orquestación.
+%%translate es help: Switch it off while revising the condition. => Desmárquelo mientras revise la condición.
+%%translate fr help: Whether incoming events may currently invoke this orchestration. => Indique si les événements entrants peuvent invoquer la règle.
+%%translate fr help: Switch it off while revising the condition. => Désactivez-la pendant la révision de la condition.
+%%translate zh help: Whether incoming events may currently invoke this orchestration. => 传入事件当前能否调用此编排。
+%%translate zh help: Switch it off while revising the condition. => 修订条件期间请停用。
+%%translate hi help: Whether incoming events may currently invoke this orchestration. => बताता है कि आने वाली घटनाएँ अभी इसे चला सकती हैं या नहीं।
+%%translate hi help: Switch it off while revising the condition. => शर्त बदलते समय इसे बंद रखें।
+%%translate ar help: Whether incoming events may currently invoke this orchestration. => يبيّن هل يمكن للأحداث الواردة استدعاؤه.
+%%translate ar help: Switch it off while revising the condition. => أوقفه أثناء مراجعة الشرط.
+%%translate es help: A tenant-level manufacturing capability flag and dependency record used to control safe feature activation. => Activación administrativa de acuerdos, previsiones, programas, activos conectados, agentes y requisitos previos.
+%%translate es help: An administrator turns each capability on or off here, noting the interface version it needs and anything that must be enabled first, so that teams see only what has been set up properly. => Un administrador activa o desactiva aquí cada capacidad, indicando la versión de interfaz necesaria y lo que debe activarse antes, para que los equipos vean solo lo bien configurado.
+%%translate es help: Changes take effect for everyone. => Los cambios afectan a todos.
+%%translate fr help: A tenant-level manufacturing capability flag and dependency record used to control safe feature activation. => Activation par l’administration des accords, prévisions, programmes, actifs connectés, agents et prérequis.
+%%translate fr help: An administrator turns each capability on or off here, noting the interface version it needs and anything that must be enabled first, so that teams see only what has been set up properly. => Un administrateur active ou désactive ici chaque capacité, en précisant la version d’interface requise et les prérequis, pour que les équipes ne voient que ce qui est correctement configuré.
+%%translate fr help: Changes take effect for everyone. => Les changements s’appliquent à tous.
+%%translate zh help: A tenant-level manufacturing capability flag and dependency record used to control safe feature activation. => 管理员对销售协议、预测、计划、联网资产、智能体及前提功能的启停配置。
+%%translate zh help: An administrator turns each capability on or off here, noting the interface version it needs and anything that must be enabled first, so that teams see only what has been set up properly. => 管理员在此启用或停用各项能力，注明所需接口版本和前置条件，使团队只看到已正确配置的功能。
+%%translate zh help: Changes take effect for everyone. => 更改对所有人生效。
+%%translate hi help: A tenant-level manufacturing capability flag and dependency record used to control safe feature activation. => अनुबंध, पूर्वानुमान, कार्यक्रम, जुड़ी परिसंपत्ति, एजेंट और पूर्व-शर्तों का प्रशासकीय सक्रियण।
+%%translate hi help: An administrator turns each capability on or off here, noting the interface version it needs and anything that must be enabled first, so that teams see only what has been set up properly. => प्रशासक यहाँ हर क्षमता चालू या बंद करता है, ज़रूरी इंटरफ़ेस संस्करण और पहले चालू होने वाली चीज़ें लिखता है, ताकि दलों को केवल ठीक से विन्यस्त सुविधाएँ दिखें।
+%%translate hi help: Changes take effect for everyone. => बदलाव सभी पर लागू होते हैं।
+%%translate ar help: A tenant-level manufacturing capability flag and dependency record used to control safe feature activation. => تمكين إداري للاتفاقيات والتنبؤات والبرامج والأصول المتصلة والوكلاء ومتطلباتها.
+%%translate ar help: An administrator turns each capability on or off here, noting the interface version it needs and anything that must be enabled first, so that teams see only what has been set up properly. => يشغّل المسؤول هنا كل قدرة أو يوقفها مع إصدار الواجهة اللازم وما يجب تمكينه أولاً، فلا يرى الفريق إلا المهيأ جيداً.
+%%translate ar help: Changes take effect for everyone. => تسري التغييرات على الجميع.
+%%translate es help: Find the capability, check its dependency is already on, set the minimum interface version, switch it on or off and record yourself and the time as the change owner. => Busque la capacidad, compruebe que su dependencia esté activa, fije la versión mínima de interfaz, actívela o desactívela y registre quién y cuándo hizo el cambio.
+%%translate es help: Tell affected teams first. => Avise antes a los equipos afectados.
+%%translate fr help: Find the capability, check its dependency is already on, set the minimum interface version, switch it on or off and record yourself and the time as the change owner. => Trouvez la capacité, vérifiez que sa dépendance est active, fixez la version d’interface minimale, activez ou désactivez-la et consignez l’auteur et l’heure du changement.
+%%translate fr help: Tell affected teams first. => Prévenez d’abord les équipes concernées.
+%%translate zh help: Find the capability, check its dependency is already on, set the minimum interface version, switch it on or off and record yourself and the time as the change owner. => 找到该功能，确认依赖项已启用，设定最低接口版本，启停后记录更改人和时间。
+%%translate zh help: Tell affected teams first. => 请先通知受影响团队。
+%%translate hi help: Find the capability, check its dependency is already on, set the minimum interface version, switch it on or off and record yourself and the time as the change owner. => क्षमता खोजें, उसकी निर्भरता चालू है जाँचें, न्यूनतम इंटरफ़ेस संस्करण तय करें, चालू या बंद करें और बदलने वाले व समय को दर्ज करें।
+%%translate hi help: Tell affected teams first. => पहले प्रभावित दलों को बताएँ।
+%%translate ar help: Find the capability, check its dependency is already on, set the minimum interface version, switch it on or off and record yourself and the time as the change owner. => ابحث عن القدرة، وتأكد من تفعيل ما تعتمد عليه، وحدّد الحد الأدنى لإصدار الواجهة، وشغّلها أو أوقفها وسجّل من غيّرها ومتى.
+%%translate ar help: Tell affected teams first. => أبلغ الفرق المتأثرة أولاً.
+%%translate es help: The capability, whether it is on, what it needs and who changed it. => La capacidad, si está activa, lo que necesita y quién la cambió.
+%%translate fr help: The capability, whether it is on, what it needs and who changed it. => La capacité, son état, ses prérequis et l’auteur du changement.
+%%translate zh help: The capability, whether it is on, what it needs and who changed it. => 功能名称、启用状态、前置条件和更改人。
+%%translate hi help: The capability, whether it is on, what it needs and who changed it. => क्षमता, चालू स्थिति, आवश्यकताएँ और बदलने वाला।
+%%translate ar help: The capability, whether it is on, what it needs and who changed it. => القدرة وحالتها ومتطلباتها ومن غيّرها.
+%%translate es help: Sales agreements, forecasting, targets, programmes, agents, connected assets, or another governed capability. => Acuerdos, previsiones, objetivos, programas, agentes, activos u otra capacidad.
+%%translate es help: Each capability has its own row. => Cada capacidad tiene su propia fila.
+%%translate fr help: Sales agreements, forecasting, targets, programmes, agents, connected assets, or another governed capability. => Accords, prévisions, objectifs, programmes, agents, actifs ou autre capacité.
+%%translate fr help: Each capability has its own row. => Chaque capacité a sa propre ligne.
+%%translate zh help: Sales agreements, forecasting, targets, programmes, agents, connected assets, or another governed capability. => 销售协议、预测、目标、计划、智能体、联网资产或其他受控能力。
+%%translate zh help: Each capability has its own row. => 每项能力单独一行。
+%%translate hi help: Sales agreements, forecasting, targets, programmes, agents, connected assets, or another governed capability. => अनुबंध, पूर्वानुमान, लक्ष्य, कार्यक्रम, एजेंट, परिसंपत्ति या अन्य नियंत्रित क्षमता।
+%%translate hi help: Each capability has its own row. => हर क्षमता की अपनी पंक्ति है।
+%%translate ar help: Sales agreements, forecasting, targets, programmes, agents, connected assets, or another governed capability. => الاتفاقيات أو التنبؤات أو الأهداف أو البرامج أو الوكلاء أو الأصول أو غيرها.
+%%translate ar help: Each capability has its own row. => لكل قدرة سطرها.
+%%translate es help: Whether the capability is available to users and integrations. => Indica si usuarios e integraciones disponen de la capacidad.
+%%translate es help: Turning it off hides it from users and integrations. => Desactivarla la oculta a usuarios e integraciones.
+%%translate fr help: Whether the capability is available to users and integrations. => Indique si la capacité est disponible aux utilisateurs et intégrations.
+%%translate fr help: Turning it off hides it from users and integrations. => La désactiver la masque aux utilisateurs et intégrations.
+%%translate zh help: Whether the capability is available to users and integrations. => 该功能是否对用户和集成开放。
+%%translate zh help: Turning it off hides it from users and integrations. => 关闭后对用户和集成均不可见。
+%%translate hi help: Whether the capability is available to users and integrations. => बताता है कि क्षमता उपयोगकर्ताओं और एकीकरण को उपलब्ध है या नहीं।
+%%translate hi help: Turning it off hides it from users and integrations. => बंद करने पर यह उनसे छिप जाती है।
+%%translate ar help: Whether the capability is available to users and integrations. => يبيّن توافر القدرة للمستخدمين والتكاملات.
+%%translate ar help: Turning it off hides it from users and integrations. => إيقافها يخفيها عنهم.
+%%translate es help: Earliest API version supporting the capability. => Primera versión de API que admite la capacidad.
+%%translate es help: Integrations below it cannot use the capability. => Las integraciones anteriores no pueden usarla.
+%%translate fr help: Earliest API version supporting the capability. => Première version d’API prenant en charge la capacité.
+%%translate fr help: Integrations below it cannot use the capability. => Les intégrations antérieures ne peuvent l’utiliser.
+%%translate zh help: Earliest API version supporting the capability. => 支持该功能的最低接口版本。
+%%translate zh help: Integrations below it cannot use the capability. => 低于该版本的集成无法使用。
+%%translate hi help: Earliest API version supporting the capability. => क्षमता का समर्थन करने वाला सबसे पुराना API संस्करण।
+%%translate hi help: Integrations below it cannot use the capability. => इससे पुराने एकीकरण इसका उपयोग नहीं कर सकते।
+%%translate ar help: Earliest API version supporting the capability. => أقدم إصدار لواجهة البرمجة يدعم القدرة.
+%%translate ar help: Integrations below it cannot use the capability. => لا تستطيع التكاملات الأقدم استخدامها.
+%%translate es help: Feature that must be enabled first when the capability has a setup dependency. => Capacidad que debe activarse antes si existe dependencia de configuración.
+%%translate es help: Leave it empty when it stands alone. => Déjelo vacío si no depende de ninguna.
+%%translate fr help: Feature that must be enabled first when the capability has a setup dependency. => Capacité à activer d’abord lorsqu’il existe une dépendance de configuration.
+%%translate fr help: Leave it empty when it stands alone. => Laissez-le vide si elle est autonome.
+%%translate zh help: Feature that must be enabled first when the capability has a setup dependency. => 存在配置依赖时须先启用的功能。
+%%translate zh help: Leave it empty when it stands alone. => 无依赖时请留空。
+%%translate hi help: Feature that must be enabled first when the capability has a setup dependency. => विन्यास निर्भरता हो तो पहले चालू की जाने वाली क्षमता।
+%%translate hi help: Leave it empty when it stands alone. => स्वतंत्र हो तो खाली छोड़ें।
+%%translate ar help: Feature that must be enabled first when the capability has a setup dependency. => القدرة الواجب تفعيلها أولاً عند وجود تبعية.
+%%translate ar help: Leave it empty when it stands alone. => اتركه فارغاً إذا كانت مستقلة.
+%%translate es help: Time the setting was last changed. => Momento del último cambio del ajuste.
+%%translate es help: It shows when behaviour changed for users. => Indica cuándo cambió el comportamiento.
+%%translate fr help: Time the setting was last changed. => Moment de la dernière modification du réglage.
+%%translate fr help: It shows when behaviour changed for users. => Il indique quand le comportement a changé.
+%%translate zh help: Time the setting was last changed. => 设置最后一次修改的时间。
+%%translate zh help: It shows when behaviour changed for users. => 它说明行为何时发生变化。
+%%translate hi help: Time the setting was last changed. => सेटिंग के अंतिम बदलाव का समय।
+%%translate hi help: It shows when behaviour changed for users. => इससे पता चलता है कि व्यवहार कब बदला।
+%%translate ar help: Time the setting was last changed. => وقت آخر تغيير للإعداد.
+%%translate ar help: It shows when behaviour changed for users. => يبيّن متى تغير السلوك.
+%%translate es help: Employee who authorised and performed the change. => Empleado que autorizó y ejecutó el cambio.
+%%translate es help: It gives auditors a name. => Da un nombre a los auditores.
+%%translate fr help: Employee who authorised and performed the change. => Employé qui a autorisé et effectué le changement.
+%%translate fr help: It gives auditors a name. => Il donne un nom aux auditeurs.
+%%translate zh help: Employee who authorised and performed the change. => 授权并执行变更的员工。
+%%translate zh help: It gives auditors a name. => 为审计提供责任人。
+%%translate hi help: Employee who authorised and performed the change. => बदलाव अधिकृत कर करने वाला कर्मचारी।
+%%translate hi help: It gives auditors a name. => लेखा-परीक्षकों को नाम मिलता है।
+%%translate ar help: Employee who authorised and performed the change. => الموظف الذي أذن بالتغيير ونفذه.
+%%translate ar help: It gives auditors a name. => يمنح المدققين اسماً.
+%%translate es help: An approved agent template defining manufacturing purpose, grounding, actions, audience, and activation state. => Configuración gobernada de un agente de fabricación, sus fuentes, acciones, público y controles.
+%%translate es help: Describe each assistant the business allows: what it is for, the data it may read and the actions it may take, with a named person accountable. => Describa cada asistente autorizado: para qué sirve, qué datos puede leer y qué acciones puede ejecutar, con una persona responsable.
+%%translate es help: Keep it inactive until those limits have been reviewed. => Manténgalo inactivo hasta revisar esos límites.
+%%translate es help: Review it whenever the business changes what it wants done. => Revísela cuando cambie lo que se quiere que haga.
+%%translate fr help: An approved agent template defining manufacturing purpose, grounding, actions, audience, and activation state. => Configuration maîtrisée d’un agent industriel, de ses sources, actions, public et garde-fous.
+%%translate fr help: Describe each assistant the business allows: what it is for, the data it may read and the actions it may take, with a named person accountable. => Décrivez chaque assistant autorisé : son but, les données qu’il peut lire et les actions qu’il peut exécuter, avec un responsable nommé.
+%%translate fr help: Keep it inactive until those limits have been reviewed. => Laissez-le inactif tant que ces limites n’ont pas été revues.
+%%translate fr help: Review it whenever the business changes what it wants done. => Revoyez-le dès que l’entreprise change ce qu’elle en attend.
+%%translate zh help: An approved agent template defining manufacturing purpose, grounding, actions, audience, and activation state. => 制造业智能体、其知识来源、操作、受众和护栏的受控配置。
+%%translate zh help: Describe each assistant the business allows: what it is for, the data it may read and the actions it may take, with a named person accountable. => 描述企业允许的每个助手：用途、可读数据和可执行操作，并指定责任人。
+%%translate zh help: Keep it inactive until those limits have been reviewed. => 在这些限制经过审核前保持停用。
+%%translate zh help: Review it whenever the business changes what it wants done. => 业务要求改变时请复核模板。
+%%translate hi help: An approved agent template defining manufacturing purpose, grounding, actions, audience, and activation state. => विनिर्माण एजेंट, उसके आधार, क्रियाएँ, श्रोता और सुरक्षा सीमाओं का नियंत्रित विन्यास।
+%%translate hi help: Describe each assistant the business allows: what it is for, the data it may read and the actions it may take, with a named person accountable. => कंपनी का हर अनुमत सहायक लिखें: उद्देश्य, कौन-सा डेटा पढ़ सकता है और कौन-से कार्य कर सकता है, एक नामित जवाबदेह के साथ।
+%%translate hi help: Keep it inactive until those limits have been reviewed. => इन सीमाओं की समीक्षा तक इसे निष्क्रिय रखें।
+%%translate hi help: Review it whenever the business changes what it wants done. => कंपनी की अपेक्षा बदलने पर इसकी समीक्षा करें।
+%%translate ar help: An approved agent template defining manufacturing purpose, grounding, actions, audience, and activation state. => تهيئة محكومة لوكيل تصنيع ومصادره وإجراءاته وجمهوره وضوابطه.
+%%translate ar help: Describe each assistant the business allows: what it is for, the data it may read and the actions it may take, with a named person accountable. => صف كل مساعد تسمح به المؤسسة: غرضه وبياناته المقروءة وإجراءاته المتاحة مع مسؤول مسمى.
+%%translate ar help: Keep it inactive until those limits have been reviewed. => أبقه غير نشط حتى تُراجع هذه الحدود.
+%%translate ar help: Review it whenever the business changes what it wants done. => راجعها كلما تغيّر ما تريد المؤسسة إنجازه.
+%%translate es help: Name the template, state its business purpose, list precisely the data it may use and the actions it may run, decide about external access, assign the accountable person and then activate it. => Nombre la plantilla, indique su propósito, detalle los datos y acciones permitidos, decida sobre el acceso externo, asigne al responsable y después actívela.
+%%translate fr help: Name the template, state its business purpose, list precisely the data it may use and the actions it may run, decide about external access, assign the accountable person and then activate it. => Nommez le modèle, précisez son but, listez les données et actions autorisées, décidez de l’accès externe, désignez le responsable puis activez-le.
+%%translate zh help: Name the template, state its business purpose, list precisely the data it may use and the actions it may run, decide about external access, assign the accountable person and then activate it. => 为模板命名，说明业务目的，明确列出可用数据和可执行操作，决定是否对外开放，指定责任人后启用。
+%%translate hi help: Name the template, state its business purpose, list precisely the data it may use and the actions it may run, decide about external access, assign the accountable person and then activate it. => टेम्पलेट का नाम और उद्देश्य लिखें, अनुमत डेटा व कार्य स्पष्ट गिनाएँ, बाहरी पहुँच तय करें, जवाबदेह नियुक्त करें और फिर सक्रिय करें।
+%%translate ar help: Name the template, state its business purpose, list precisely the data it may use and the actions it may run, decide about external access, assign the accountable person and then activate it. => سمِّ القالب واذكر غرضه، وحدّد بدقة البيانات والإجراءات المسموحة، وقرر بشأن الوصول الخارجي، وعيّن المسؤول ثم نشّطه.
+%%translate es help: What the agent is for, what it may see and do, and who answers for it. => Para qué sirve el agente, qué puede ver y hacer y quién responde.
+%%translate fr help: What the agent is for, what it may see and do, and who answers for it. => À quoi sert l’agent, ce qu’il peut voir et faire et qui en répond.
+%%translate zh help: What the agent is for, what it may see and do, and who answers for it. => 智能体用途、可见可做范围和责任人。
+%%translate hi help: What the agent is for, what it may see and do, and who answers for it. => एजेंट का उद्देश्य, क्या देख और कर सकता है और कौन जवाबदेह है।
+%%translate ar help: What the agent is for, what it may see and do, and who answers for it. => غرض الوكيل وما يمكنه رؤيته وفعله ومن يسأل عنه.
+%%translate es help: Employee accountable for the template, actions, and reviews. => Empleado responsable de la plantilla, acciones y revisiones.
+%%translate es help: That person reviews what it does. => Esa persona revisa lo que hace.
+%%translate fr help: Employee accountable for the template, actions, and reviews. => Employé responsable du modèle, de ses actions et revues.
+%%translate fr help: That person reviews what it does. => Cette personne examine ce qu’il fait.
+%%translate zh help: Employee accountable for the template, actions, and reviews. => 对模板、操作和复核负责的员工。
+%%translate zh help: That person reviews what it does. => 该人员审查其行为。
+%%translate hi help: Employee accountable for the template, actions, and reviews. => टेम्पलेट, कार्यों और समीक्षा के लिए जवाबदेह कर्मचारी।
+%%translate hi help: That person reviews what it does. => वही इसके कामों की समीक्षा करता है।
+%%translate ar help: Employee accountable for the template, actions, and reviews. => الموظف المسؤول عن القالب وإجراءاته ومراجعاته.
+%%translate ar help: That person reviews what it does. => يراجع ذلك الشخص ما يفعله.
+%%translate es help: Agent template name shown to administrators and permitted users. => Nombre de la plantilla visible a administradores y usuarios permitidos.
+%%translate es help: Users see it when choosing an assistant. => Los usuarios lo ven al elegir asistente.
+%%translate fr help: Agent template name shown to administrators and permitted users. => Nom du modèle visible des administrateurs et utilisateurs autorisés.
+%%translate fr help: Users see it when choosing an assistant. => Les utilisateurs le voient en choisissant un assistant.
+%%translate zh help: Agent template name shown to administrators and permitted users. => 向管理员和获准用户显示的模板名称。
+%%translate zh help: Users see it when choosing an assistant. => 用户选择助手时可见。
+%%translate hi help: Agent template name shown to administrators and permitted users. => प्रशासकों और अनुमत उपयोगकर्ताओं को दिखने वाला नाम।
+%%translate hi help: Users see it when choosing an assistant. => सहायक चुनते समय उपयोगकर्ता इसे देखते हैं।
+%%translate ar help: Agent template name shown to administrators and permitted users. => اسم القالب الظاهر للمسؤولين والمستخدمين المسموحين.
+%%translate ar help: Users see it when choosing an assistant. => يراه المستخدمون عند اختيار المساعد.
+%%translate es help: Commercial, service, partner, forecasting, or operational outcome the agent supports. => Resultado comercial, de servicio u operativo que apoya el agente.
+%%translate es help: Keep it to one outcome. => Limítelo a un solo resultado.
+%%translate fr help: Commercial, service, partner, forecasting, or operational outcome the agent supports. => Résultat commercial, de service ou opérationnel soutenu par l’agent.
+%%translate fr help: Keep it to one outcome. => Limitez-le à un seul résultat.
+%%translate zh help: Commercial, service, partner, forecasting, or operational outcome the agent supports. => 智能体支持的商务、服务、伙伴、预测或运营成果。
+%%translate zh help: Keep it to one outcome. => 请聚焦单一目标。
+%%translate hi help: Commercial, service, partner, forecasting, or operational outcome the agent supports. => एजेंट द्वारा समर्थित व्यावसायिक, सेवा या संचालन परिणाम।
+%%translate hi help: Keep it to one outcome. => इसे एक ही परिणाम तक रखें।
+%%translate ar help: Commercial, service, partner, forecasting, or operational outcome the agent supports. => النتيجة التجارية أو الخدمية أو التشغيلية التي يدعمها الوكيل.
+%%translate ar help: Keep it to one outcome. => اقصره على نتيجة واحدة.
+%%translate es help: Data domains and knowledge sources the agent is allowed to use. => Dominios de datos y fuentes que el agente puede usar.
+%%translate es help: Anything not listed stays out of reach. => Lo no listado queda fuera de su alcance.
+%%translate fr help: Data domains and knowledge sources the agent is allowed to use. => Domaines de données et sources que l’agent peut utiliser.
+%%translate fr help: Anything not listed stays out of reach. => Tout ce qui n’est pas listé reste hors d’atteinte.
+%%translate zh help: Data domains and knowledge sources the agent is allowed to use. => 智能体可使用的数据域和知识来源。
+%%translate zh help: Anything not listed stays out of reach. => 未列出的内容不可访问。
+%%translate hi help: Data domains and knowledge sources the agent is allowed to use. => एजेंट जिन डेटा क्षेत्रों और स्रोतों का उपयोग कर सकता है।
+%%translate hi help: Anything not listed stays out of reach. => जो सूची में नहीं वह उसकी पहुँच से बाहर है।
+%%translate ar help: Data domains and knowledge sources the agent is allowed to use. => مجالات البيانات ومصادر المعرفة المسموح بها.
+%%translate ar help: Anything not listed stays out of reach. => ما لم يُدرج يبقى خارج متناوله.
+%%translate es help: Approved APIs, flows, and invocable actions the agent may execute. => API, flujos y acciones aprobados que puede ejecutar.
+%%translate es help: Grant only what the purpose needs. => Conceda solo lo que exija el propósito.
+%%translate fr help: Approved APIs, flows, and invocable actions the agent may execute. => API, flux et actions approuvés que l’agent peut exécuter.
+%%translate fr help: Grant only what the purpose needs. => N’accordez que ce que le but exige.
+%%translate zh help: Approved APIs, flows, and invocable actions the agent may execute. => 智能体可执行的已批准接口、流程和动作。
+%%translate zh help: Grant only what the purpose needs. => 仅授予目的所需的权限。
+%%translate hi help: Approved APIs, flows, and invocable actions the agent may execute. => एजेंट द्वारा चलाए जा सकने वाले स्वीकृत API, प्रवाह और क्रियाएँ।
+%%translate hi help: Grant only what the purpose needs. => केवल उतनी अनुमति दें जितनी उद्देश्य को चाहिए।
+%%translate ar help: Approved APIs, flows, and invocable actions the agent may execute. => الواجهات والتدفقات والإجراءات المعتمدة القابلة للتنفيذ.
+%%translate ar help: Grant only what the purpose needs. => لا تمنح إلا ما يقتضيه الغرض.
+%%translate es help: Whether authenticated partners or customers may use the agent. => Indica si socios o clientes autenticados pueden usar el agente.
+%%translate es help: Turn it on only after a security review. => Actívelo solo tras una revisión de seguridad.
+%%translate fr help: Whether authenticated partners or customers may use the agent. => Indique si des partenaires ou clients authentifiés peuvent utiliser l’agent.
+%%translate fr help: Turn it on only after a security review. => Ne l’activez qu’après une revue de sécurité.
+%%translate zh help: Whether authenticated partners or customers may use the agent. => 经认证的伙伴或客户能否使用该智能体。
+%%translate zh help: Turn it on only after a security review. => 须经安全审查后开启。
+%%translate hi help: Whether authenticated partners or customers may use the agent. => बताता है कि प्रमाणित भागीदार या ग्राहक एजेंट उपयोग कर सकते हैं या नहीं।
+%%translate hi help: Turn it on only after a security review. => सुरक्षा समीक्षा के बाद ही चालू करें।
+%%translate ar help: Whether authenticated partners or customers may use the agent. => يبيّن هل يمكن لشركاء أو عملاء موثقين استخدام الوكيل.
+%%translate ar help: Turn it on only after a security review. => لا تفعّله إلا بعد مراجعة أمنية.
+%%translate es help: Whether the template may currently answer or act. => Indica si la plantilla puede hoy responder o actuar.
+%%translate es help: Switch it off at once if it misbehaves. => Desactívela de inmediato si falla.
+%%translate fr help: Whether the template may currently answer or act. => Indique si le modèle peut actuellement répondre ou agir.
+%%translate fr help: Switch it off at once if it misbehaves. => Désactivez-le aussitôt en cas de dérive.
+%%translate zh help: Whether the template may currently answer or act. => 模板当前能否应答或执行操作。
+%%translate zh help: Switch it off at once if it misbehaves. => 出现异常应立即停用。
+%%translate hi help: Whether the template may currently answer or act. => बताता है कि टेम्पलेट अभी उत्तर या कार्य कर सकता है या नहीं।
+%%translate hi help: Switch it off at once if it misbehaves. => गड़बड़ी हो तो तुरंत बंद करें।
+%%translate ar help: Whether the template may currently answer or act. => يبيّن هل يمكن للقالب الرد أو التصرف حالياً.
+%%translate ar help: Switch it off at once if it misbehaves. => أوقفه فوراً عند سوء تصرفه.
+%%translate es help: The application assigns this value to identify the Manufacturing Agent Template record and never changes it. => La aplicación asigna este valor para identificar el registro de «Plantilla de agente de fabricación» y no lo cambia nunca.
+%%translate es help: Find and quote the record by its business name or number instead. => Busque y cite el registro por su nombre o número de negocio.
+%%translate fr help: The application assigns this value to identify the Manufacturing Agent Template record and never changes it. => L’application attribue cette valeur pour identifier l’enregistrement « Modèle d’agent de fabrication » et ne la modifie jamais.
+%%translate fr help: Find and quote the record by its business name or number instead. => Recherchez et citez plutôt l’enregistrement par son nom ou son numéro métier.
+%%translate zh help: The application assigns this value to identify the Manufacturing Agent Template record and never changes it. => 应用分配此值用于标识“制造业代理模板”记录，且永不更改。
+%%translate zh help: Find and quote the record by its business name or number instead. => 查找和引用记录时请使用其业务名称或编号。
+%%translate hi help: The application assigns this value to identify the Manufacturing Agent Template record and never changes it. => एप्लिकेशन “विनिर्माण एजेंट टेम्पलेट” रिकॉर्ड की पहचान के लिए यह मान देता है और इसे कभी नहीं बदलता।
+%%translate hi help: Find and quote the record by its business name or number instead. => रिकॉर्ड को उसके व्यावसायिक नाम या संख्या से खोजें और उद्धृत करें।
+%%translate ar help: The application assigns this value to identify the Manufacturing Agent Template record and never changes it. => يعيّن التطبيق هذه القيمة لتعريف سجل «قالب وكيل التصنيع» ولا يغيّرها أبداً.
+%%translate ar help: Find and quote the record by its business name or number instead. => ابحث عن السجل واذكره باسمه أو رقمه التجاري.
+%%translate es help: The application assigns this value to identify the Actionable Event Orchestration record and never changes it. => La aplicación asigna este valor para identificar el registro de «Orquestación de eventos accionables» y no lo cambia nunca.
+%%translate fr help: The application assigns this value to identify the Actionable Event Orchestration record and never changes it. => L’application attribue cette valeur pour identifier l’enregistrement « Orchestration d’événements exploitables » et ne la modifie jamais.
+%%translate zh help: The application assigns this value to identify the Actionable Event Orchestration record and never changes it. => 应用分配此值用于标识“可行动事件编排”记录，且永不更改。
+%%translate hi help: The application assigns this value to identify the Actionable Event Orchestration record and never changes it. => एप्लिकेशन “कार्रवाई योग्य घटना संयोजन” रिकॉर्ड की पहचान के लिए यह मान देता है और इसे कभी नहीं बदलता।
+%%translate ar help: The application assigns this value to identify the Actionable Event Orchestration record and never changes it. => يعيّن التطبيق هذه القيمة لتعريف سجل «تنسيق الأحداث القابلة للإجراء» ولا يغيّرها أبداً.
+%%translate es help: The application assigns this value to identify the Manufacturing Feature Setting record and never changes it. => La aplicación asigna este valor para identificar el registro de «Ajuste de funciones de fabricación» y no lo cambia nunca.
+%%translate fr help: The application assigns this value to identify the Manufacturing Feature Setting record and never changes it. => L’application attribue cette valeur pour identifier l’enregistrement « Paramètre de fonction de fabrication » et ne la modifie jamais.
+%%translate zh help: The application assigns this value to identify the Manufacturing Feature Setting record and never changes it. => 应用分配此值用于标识“制造业功能设置”记录，且永不更改。
+%%translate hi help: The application assigns this value to identify the Manufacturing Feature Setting record and never changes it. => एप्लिकेशन “विनिर्माण सुविधा सेटिंग” रिकॉर्ड की पहचान के लिए यह मान देता है और इसे कभी नहीं बदलता।
+%%translate ar help: The application assigns this value to identify the Manufacturing Feature Setting record and never changes it. => يعيّن التطبيق هذه القيمة لتعريف سجل «إعداد ميزة التصنيع» ولا يغيّرها أبداً.
