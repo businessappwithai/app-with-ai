@@ -4,16 +4,16 @@
  * English one: labels, screen and API messages, direction, no key on screen, and the
  * model's status flows listed. Leaves a screenshot of each screen in each language.
  */
-import { chromium } from "playwright";
+import { chromium, type ConsoleMessage } from "playwright";
 import { mkdirSync, readFileSync } from "node:fs";
-import { neededKeys, parseMessages } from "../../../packages/generator/src/i18n/catalogue.ts";
+import { neededKeys, parseMessages } from "../../../packages/generator/src/i18n/catalogue";
 const [dir, name, shots] = process.argv.slice(2) as [string, string, string];
 if (!dir || !name || !shots)
   throw new Error("usage: bun verify-languages.ts <app-dir> <name> <screenshot-dir>");
 mkdirSync(shots, { recursive: true });
 let failed = false;
 const base = "http://localhost:4000";
-const read = (f) => JSON.parse(readFileSync(`${dir}/i18n/${f}`, "utf8"));
+const read = (f: string) => JSON.parse(readFileSync(`${dir}/i18n/${f}`, "utf8"));
 const browser = await chromium.launch();
 const context = await browser.newContext({ viewport: { width: 1366, height: 850 } });
 const page = await context.newPage();
@@ -62,14 +62,14 @@ for (const locale of ["en", "zh", "hi", "es", "fr", "ar"]) {
   await context.addCookies([{ name: "app_language", value: locale, url: base }]);
   const refusal = (await get("/api/bus/bus_no_such_thing", locale)).body.message;
   const seen: string[] = [];
-  const onConsole = (m) => {
+  const onConsole = (m: ConsoleMessage) => {
     if (
       /label|i18n|translation/i.test(m.text()) &&
       (m.type() === "warning" || m.type() === "error")
     )
       seen.push(m.text().slice(0, 150));
   };
-  const onError = (e) => seen.push(`pageerror ${e.message.slice(0, 150)}`);
+  const onError = (e: Error) => seen.push(`pageerror ${e.message.slice(0, 150)}`);
   page.on("console", onConsole);
   page.on("pageerror", onError);
   for (const path of ["/dashboard", `/${entity}`, `/${entity}?new=1`, "/admin/state-flows"]) {

@@ -50,8 +50,11 @@ describe("application and reporting, together", () => {
     await harness.teardown();
   });
 
-  /** The register report of an entity: `<table>` read, one row per record. */
-  function registerFor(entity: EntityMeta): { reportId: string } | null {
+  /**
+   * The register report of an entity: `<table>` read, one row per record, newest first and
+   * cut at the limit its own query states.
+   */
+  function registerFor(entity: EntityMeta): { reportId: string; limit: number } | null {
     if (!pack) return null;
     const query = pack.queries.find(
       (candidate) => candidate.key.endsWith("__register") && candidate.tables.length === 1 && candidate.tables[0] === entity.tableName
@@ -59,13 +62,18 @@ describe("application and reporting, together", () => {
     if (!query) return null;
     const report = pack.reports.find((candidate) => candidate.queryKey === query.key);
     const row = report ? reports.find((candidate) => candidate.name === report.name) : undefined;
-    return row ? { reportId: row.id } : null;
+    const limit = Number(/\bLIMIT\s+(\d+)\s*$/i.exec(query.sql)?.[1] ?? Number.POSITIVE_INFINITY);
+    return row ? { reportId: row.id, limit } : null;
   }
 
-  async function reportedTotal(reportId: string): Promise<number> {
-    const response = await admin.get<{ totalRows?: number }>(`/reports/${reportId}/data?page=0&pageSize=1`);
+  /** The report's row count, and when its newest record was created. */
+  async function reported(reportId: string): Promise<{ total: number; newest: number }> {
+    const response = await admin.get<{ totalRows?: number; rows?: { created_at?: string }[] }>(
+      `/reports/${reportId}/data?page=0&pageSize=1`
+    );
     expect(response.ok).toBe(true);
-    return Number(response.data?.totalRows ?? 0);
+    const newest = response.data?.rows?.[0]?.created_at;
+    return { total: Number(response.data?.totalRows ?? 0), newest: newest ? Date.parse(newest) : 0 };
   }
 
   /** The application's own count of an entity's rows — the oracle the platform is held to. */
@@ -85,10 +93,10 @@ describe("application and reporting, together", () => {
     for (const entity of entities) {
       const register = registerFor(entity);
       if (!register) continue;
-      const before = await reportedTotal(register.reportId);
+      const before = await reported(register.reportId);
       const appBefore = await appTotal(entity);
       // Both products read one table: they must already agree.
-      expect(before).toBe(appBefore);
+      expect(before.total).toBe(Math.min(appBefore, register.limit));
 
       let written = 0;
       for (let index = 0; index < WRITES; index++) {
@@ -100,9 +108,11 @@ describe("application and reporting, together", () => {
       // A write can add more than it was asked for (a self-referencing parent is created
       // first), so the platform is held to the application's own count, and to having grown.
       const appAfter = await appTotal(entity);
-      const after = await reportedTotal(register.reportId);
+      const after = await reported(register.reportId);
       expect(appAfter).toBeGreaterThanOrEqual(appBefore + written);
-      expect(after).toBe(appAfter);
+      expect(after.total).toBe(Math.min(appAfter, register.limit));
+      // Holds past the limit too, where the count stops growing: the newest row is a new one.
+      expect(after.newest).toBeGreaterThan(before.newest);
       checked++;
       if (checked >= 3) break; // three entities prove the seam; 28 covers every report
     }
