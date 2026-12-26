@@ -92,6 +92,13 @@
   body {
     @apply bg-background text-foreground antialiased;
   }
+
+  /* A screen-reader-only label in a cell is absolutely placed; without a placed cell it
+     escapes the table's scroller and, right to left, widens the whole page. */
+  th,
+  td {
+    position: relative;
+  }
 }
 
 @layer components {

@@ -14,7 +14,8 @@ mkdirSync(shots, { recursive: true });
 let failed = false;
 const base = "http://localhost:4000";
 const read = (f: string) => JSON.parse(readFileSync(`${dir}/i18n/${f}`, "utf8"));
-const browser = await chromium.launch();
+const executablePath = process.env.PLAYWRIGHT_CHROMIUM_PATH;
+const browser = await chromium.launch(executablePath ? { executablePath } : {});
 const context = await browser.newContext({ viewport: { width: 1366, height: 850 } });
 const page = await context.newPage();
 await page.goto(base);
@@ -108,6 +109,28 @@ for (const locale of ["en", "zh", "hi", "es", "fr", "ar"]) {
             : "list";
     await page.screenshot({ path: `${shots}/${name}-${locale}-${shot}.png` });
   }
+  // An empty form is refused in the reader's language, never in the validator's own English.
+  await page.goto(`${base}/${entity}?new=1`);
+  await page
+    .locator(".animate-spin")
+    .first()
+    .waitFor({ state: "detached", timeout: 120000 })
+    .catch(() => undefined);
+  await page.locator('button[type="submit"]').last().click();
+  await page.waitForTimeout(1500);
+  if ((await page.locator("body").innerText()).includes("Invalid input"))
+    bad.push("form errors are not translated");
+  // At a phone's width no table may widen the page; right to left is where it did.
+  await page.setViewportSize({ width: 375, height: 800 });
+  for (const path of ["/admin/users", "/admin/roles", "/admin/access-controls"]) {
+    await page.goto(base + path);
+    await page.waitForLoadState("networkidle");
+    const over = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth
+    );
+    if (over > 4) bad.push(`${path} scrolls sideways by ${over}px at 375px`);
+  }
+  await page.setViewportSize({ width: 1366, height: 850 });
   page.off("console", onConsole);
   page.off("pageerror", onError);
   bad.push(...[...new Set(seen)].slice(0, 3));
