@@ -1945,67 +1945,71 @@ Product ||--o{ OrderLine : "product_id"
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on InventoryCountItem.read
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on InventoryCountItem.create
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on InventoryCountItem.update
-%%entity PurchaseOrder help: A supplier commitment for products or services from approval through release, receipt, and closure.
+%%entity PurchaseOrder help: A supplier commitment for products or services from approval through release, receipt, and closure. Raise one for an approved supplier with the expected date and currency, send it only once approved, and record receipts against it so that what was ordered can be compared with what arrived. Suppliers see the number you give it.
+%%tab PurchaseOrder help: Choose the supplier, give the order number, set the dates, currency and approved total, send it through the approval buttons and add the goods received items as deliveries arrive. Do not change it after it has been sent.
 %%entity PurchaseOrder icon: FileBox
 %%entity PurchaseOrder identifier: supplier_id, purchase_order_number
-%%field PurchaseOrder.id help: System identifier for this purchase order; use the business name or number in searches.
-%%field PurchaseOrder.supplier_id help: Approved supplier receiving the order.
-%%field PurchaseOrder.purchase_order_number help: Unique procurement and supplier-facing reference.
+%%field PurchaseOrder.id help: The application assigns this value to identify the Purchase Order record and never changes it. Find and quote the record by its business name or number instead.
+%%field PurchaseOrder.supplier_id help: Approved supplier receiving the order. Only an approved supplier should be chosen.
+%%field PurchaseOrder.purchase_order_number help: Unique procurement and supplier-facing reference. Quote it on every delivery and invoice.
 %%field PurchaseOrder.status enum: PurchaseOrderStatus
-%%field PurchaseOrder.status help: Lifecycle position controlled by purchase-order action buttons.
-%%field PurchaseOrder.order_date help: Date procurement committed the order.
-%%field PurchaseOrder.expected_date help: Date the supplier is expected to deliver.
-%%field PurchaseOrder.total_amount help: Approved order value in the selected currency.
+%%field PurchaseOrder.status help: Lifecycle position controlled by purchase-order action buttons. The buttons move it from draft to received.
+%%field PurchaseOrder.order_date help: Date procurement committed the order. It is the date the commitment was made.
+%%field PurchaseOrder.expected_date help: Date the supplier is expected to deliver. Late delivery is measured against it.
+%%field PurchaseOrder.total_amount help: Approved order value in the selected currency. It is checked against the approval limit.
 %%field PurchaseOrder.currency enum: Currency
-%%field PurchaseOrder.currency help: Currency used for all purchase values.
-%%section entity: PurchaseOrder; name: Purchase Order; help: Record the business facts employees need to create, review, and act on this purchase order.; rows: supplier_id, purchase_order_number | order_date, expected_date | total_amount, currency
+%%field PurchaseOrder.currency help: Currency used for all purchase values. All values on the order use it.
+%%section entity: PurchaseOrder; name: Purchase Order; help: The supplier, the number, the dates, the value and where it stands.; rows: supplier_id, purchase_order_number | order_date, expected_date | total_amount, currency
 %%index PurchaseOrder(supplier_id)
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on PurchaseOrder.read
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on PurchaseOrder.create
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on PurchaseOrder.update
-%%entity GoodsReceivedItem help: A product quantity accepted, rejected, or quarantined against a supplier purchase order.
+%%entity GoodsReceivedItem help: A product quantity accepted, rejected, or quarantined against a supplier purchase order. The warehouse records each delivery line with its receipt note, what physically arrived and how much passed inspection, so that only accepted quantity becomes usable stock. Rejected goods are reported back to the supplier. Partial deliveries each get their own line, so the order shows what is still outstanding.
+%%tab GoodsReceivedItem help: Open the purchase order, choose the product, enter the receipt note and date, record what arrived, then split it into accepted and rejected quantities after inspection. Record each delivery separately.
 %%entity GoodsReceivedItem icon: PackageCheck
 %%entity GoodsReceivedItem identifier: purchase_order_id, product_id
 %%entity GoodsReceivedItem parent: PurchaseOrder
-%%field GoodsReceivedItem.id help: System identifier for this goods received item; use the business name or number in searches.
-%%field GoodsReceivedItem.purchase_order_id help: Supplier order against which receipt is recorded.
-%%field GoodsReceivedItem.product_id help: Product delivered by the supplier.
-%%field GoodsReceivedItem.receipt_number help: Warehouse receipt or goods-received-note reference.
-%%field GoodsReceivedItem.received_on help: Date warehouse accepted custody.
-%%field GoodsReceivedItem.received_quantity help: Quantity physically received.
-%%field GoodsReceivedItem.accepted_quantity help: Quantity released for use after inspection.
-%%field GoodsReceivedItem.rejected_quantity help: Quantity refused or held for supplier disposition.
-%%section entity: GoodsReceivedItem; name: Goods Received Item; help: Record the business facts employees need to create, review, and act on this goods received item.; rows: purchase_order_id, product_id | receipt_number, received_on | received_quantity, accepted_quantity | rejected_quantity
+%%field GoodsReceivedItem.id help: The application assigns this value to identify the Goods Received Item record and never changes it. Find and quote the record by its business name or number instead.
+%%field GoodsReceivedItem.purchase_order_id help: Supplier order against which receipt is recorded. The receipt is listed on that order.
+%%field GoodsReceivedItem.product_id help: Product delivered by the supplier. It must match what was ordered. Choose the exact variant.
+%%field GoodsReceivedItem.receipt_number help: Warehouse receipt or goods-received-note reference. It is the paper trail to the warehouse record.
+%%field GoodsReceivedItem.received_on help: Date warehouse accepted custody. It starts the inspection period. Enter it the same day.
+%%field GoodsReceivedItem.received_quantity help: Quantity physically received. Count it before unpacking it into stock. Include damaged units.
+%%field GoodsReceivedItem.accepted_quantity help: Quantity released for use after inspection. Only this becomes available stock. Inspect before entering it.
+%%field GoodsReceivedItem.rejected_quantity help: Quantity refused or held for supplier disposition. Raise it with the supplier.
+%%section entity: GoodsReceivedItem; name: Goods Received Item; help: The order, product, receipt, date and the quantities received and accepted.; rows: purchase_order_id, product_id | receipt_number, received_on | received_quantity, accepted_quantity | rejected_quantity
 %%index GoodsReceivedItem(purchase_order_id)
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on GoodsReceivedItem.read
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on GoodsReceivedItem.create
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on GoodsReceivedItem.update
-%%entity StockRotationExecution help: A planned movement or exchange of ageing channel or depot inventory to improve availability and reduce obsolescence.
+%%entity StockRotationExecution help: A planned movement or exchange of ageing channel or depot inventory to improve availability and reduce obsolescence. Ageing or poorly placed stock is moved by one numbered execution that states why, from where and into which balance, with planned and actual dates, so that the exchange can be reconciled at both ends.
+%%tab StockRotationExecution help: Choose the source location and destination balance, number the execution, plan its date, state the reason, add the product lines and record the date the movement completed. Reconcile both ends before closing.
 %%entity StockRotationExecution icon: RefreshCw
 %%entity StockRotationExecution identifier: source_location_id, destination_balance_id
-%%field StockRotationExecution.id help: System identifier for this stock rotation execution; use the business name or number in searches.
-%%field StockRotationExecution.source_location_id help: Location from which ageing or unsuitable stock moves.
-%%field StockRotationExecution.destination_balance_id help: Destination product balance expected to receive and reconcile the stock.
-%%field StockRotationExecution.execution_number help: Unique reference used across approvals, shipment, receipt, and reconciliation.
-%%field StockRotationExecution.planned_on help: Date operations intends the rotation to occur.
-%%field StockRotationExecution.executed_on help: Date the physical exchange or movement completed.
-%%field StockRotationExecution.reason help: Inventory age, demand, campaign, or service need that justifies the rotation.
-%%section entity: StockRotationExecution; name: Stock Rotation Execution; help: Record the business facts employees need to create, review, and act on this stock rotation execution.; rows: source_location_id, destination_balance_id | execution_number, planned_on | executed_on, reason
+%%field StockRotationExecution.id help: The application assigns this value to identify the Stock Rotation Execution record and never changes it. Find and quote the record by its business name or number instead.
+%%field StockRotationExecution.source_location_id help: Location from which ageing or unsuitable stock moves. The stock is taken out of this place.
+%%field StockRotationExecution.destination_balance_id help: Destination product balance expected to receive and reconcile the stock. Its quantity rises when the goods are received.
+%%field StockRotationExecution.execution_number help: Unique reference used across approvals, shipment, receipt, and reconciliation. Use it on every document of the move.
+%%field StockRotationExecution.planned_on help: Date operations intends the rotation to occur. Arrange transport around it. Tell both sites the date.
+%%field StockRotationExecution.executed_on help: Date the physical exchange or movement completed. Leave it empty until the goods have moved.
+%%field StockRotationExecution.reason help: Inventory age, demand, campaign, or service need that justifies the rotation. It is what approvers judge the move by.
+%%section entity: StockRotationExecution; name: Stock Rotation Execution; help: From where, into which balance, when, why and the reference.; rows: source_location_id, destination_balance_id | execution_number, planned_on | executed_on, reason
 %%index StockRotationExecution(source_location_id)
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on StockRotationExecution.read
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on StockRotationExecution.create
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on StockRotationExecution.update
-%%entity StockRotationItem help: A product quantity proposed, shipped, received, and reconciled within a stock rotation execution.
+%%entity StockRotationItem help: A product quantity proposed, shipped, received, and reconciled within a stock rotation execution. One line per product shows how much was planned, how much left the source and how much reached the destination, so that losses or shortages are visible at once. The figures should agree once the move closes.
+%%tab StockRotationItem help: Open the execution, add each product with the planned quantity, record what was shipped when it leaves and what was received when it arrives, then explain any difference. List each product only once.
 %%entity StockRotationItem icon: Repeat2
 %%entity StockRotationItem identifier: stock_rotation_execution_id, product_id
 %%entity StockRotationItem parent: StockRotationExecution
-%%field StockRotationItem.id help: System identifier for this stock rotation item; use the business name or number in searches.
-%%field StockRotationItem.stock_rotation_execution_id help: Stock rotation execution that owns this movement line.
-%%field StockRotationItem.product_id help: Product being rotated between locations.
-%%field StockRotationItem.planned_quantity help: Quantity approved for movement.
-%%field StockRotationItem.shipped_quantity help: Quantity dispatched from the source.
-%%field StockRotationItem.received_quantity help: Quantity accepted at the destination.
-%%section entity: StockRotationItem; name: Stock Rotation Item; help: Record the business facts employees need to create, review, and act on this stock rotation item.; rows: stock_rotation_execution_id, product_id | planned_quantity, shipped_quantity | received_quantity
+%%field StockRotationItem.id help: The application assigns this value to identify the Stock Rotation Item record and never changes it. Find and quote the record by its business name or number instead.
+%%field StockRotationItem.stock_rotation_execution_id help: Stock rotation execution that owns this movement line. The line is listed on that execution.
+%%field StockRotationItem.product_id help: Product being rotated between locations. Choose the exact variant being moved. Scan its label.
+%%field StockRotationItem.planned_quantity help: Quantity approved for movement. It is what was approved to move. Enter whole units.
+%%field StockRotationItem.shipped_quantity help: Quantity dispatched from the source. Record it when the goods leave. Count before loading.
+%%field StockRotationItem.received_quantity help: Quantity accepted at the destination. A shortfall against shipped must be explained.
+%%section entity: StockRotationItem; name: Stock Rotation Item; help: The product and the planned, shipped and received quantities.; rows: stock_rotation_execution_id, product_id | planned_quantity, shipped_quantity | received_quantity
 %%index StockRotationItem(stock_rotation_execution_id)
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on StockRotationItem.read
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on StockRotationItem.create
@@ -9944,19 +9948,14 @@ S2 --> S3([Response queued])
 %%translate ar help: The line is listed on that return. => يُدرج السطر في ذلك الإرجاع.
 %%translate es help: Product expected or received. => Producto esperado o recibido.
 %%translate es help: It identifies what is to be received. => Identifica lo que debe recibirse.
-%%translate es help: Choose the exact variant. => Elija la variante exacta.
 %%translate fr help: Product expected or received. => Produit attendu ou reçu.
 %%translate fr help: It identifies what is to be received. => Il identifie ce qui doit être réceptionné.
-%%translate fr help: Choose the exact variant. => Choisissez la variante exacte.
 %%translate zh help: Product expected or received. => 预计或实收的产品。
 %%translate zh help: It identifies what is to be received. => 用于确定应收何物。
-%%translate zh help: Choose the exact variant. => 请选择确切型号。
 %%translate hi help: Product expected or received. => अपेक्षित या प्राप्त उत्पाद।
 %%translate hi help: It identifies what is to be received. => इससे पता चलता है कि क्या प्राप्त होना है।
-%%translate hi help: Choose the exact variant. => सटीक संस्करण चुनें।
 %%translate ar help: Product expected or received. => المنتج المتوقع أو المستلم.
 %%translate ar help: It identifies what is to be received. => يحدد ما يجب استلامه.
-%%translate ar help: Choose the exact variant. => اختر الطراز بدقة.
 %%translate es help: Serial number when the returned unit is individually tracked. => Número de serie cuando la unidad se sigue individualmente.
 %%translate es help: Leave it empty for goods counted in bulk. => Déjelo vacío en mercancía contada a granel.
 %%translate fr help: Serial number when the returned unit is individually tracked. => Numéro de série lorsque l’unité est suivie individuellement.
@@ -9969,19 +9968,14 @@ S2 --> S3([Response queued])
 %%translate ar help: Leave it empty for goods counted in bulk. => اتركه فارغاً للبضائع المعدودة بالجملة.
 %%translate es help: Quantity authorised for return. => Cantidad autorizada para la devolución.
 %%translate es help: It is what the authorisation allows back. => Es lo que la autorización permite devolver.
-%%translate es help: Enter whole units. => Introduzca unidades enteras.
 %%translate fr help: Quantity authorised for return. => Quantité autorisée au retour.
 %%translate fr help: It is what the authorisation allows back. => C’est ce que l’autorisation permet de renvoyer.
-%%translate fr help: Enter whole units. => Saisissez des unités entières.
 %%translate zh help: Quantity authorised for return. => 授权退回的数量。
 %%translate zh help: It is what the authorisation allows back. => 即授权允许退回的数量。
-%%translate zh help: Enter whole units. => 请填整数。
 %%translate hi help: Quantity authorised for return. => वापसी के लिए स्वीकृत मात्रा।
 %%translate hi help: It is what the authorisation allows back. => प्राधिकरण इतनी वापसी की अनुमति देता है।
-%%translate hi help: Enter whole units. => पूरी इकाइयाँ लिखें।
 %%translate ar help: Quantity authorised for return. => الكمية المصرح بإرجاعها.
 %%translate ar help: It is what the authorisation allows back. => هي ما يسمح التصريح بإعادته.
-%%translate ar help: Enter whole units. => أدخل وحدات كاملة.
 %%translate es help: Quantity accepted by receiving. => Cantidad aceptada por recepción.
 %%translate es help: A difference from expected needs explaining. => Una diferencia con lo esperado debe explicarse.
 %%translate es help: Count on arrival. => Cuente al recibir.
@@ -10799,23 +10793,18 @@ S2 --> S3([Response queued])
 %%translate ar help: The line is listed on that count. => يُدرج السطر في ذلك الجرد.
 %%translate es help: Product being verified. => Producto que se verifica.
 %%translate es help: Choose the exact variant counted. => Elija la variante exacta contada.
-%%translate es help: Scan its label. => Escanee su etiqueta.
 %%translate es help: Count one product per line. => Cuente un producto por línea.
 %%translate fr help: Product being verified. => Produit en cours de vérification.
 %%translate fr help: Choose the exact variant counted. => Choisissez la variante exacte comptée.
-%%translate fr help: Scan its label. => Scannez son étiquette.
 %%translate fr help: Count one product per line. => Comptez un produit par ligne.
 %%translate zh help: Product being verified. => 被核实的产品。
 %%translate zh help: Choose the exact variant counted. => 请选择实际清点的型号。
-%%translate zh help: Scan its label. => 请扫描标签。
 %%translate zh help: Count one product per line. => 每行只盘点一个产品。
 %%translate hi help: Product being verified. => सत्यापित किया जा रहा उत्पाद।
 %%translate hi help: Choose the exact variant counted. => गिना गया सटीक संस्करण चुनें।
-%%translate hi help: Scan its label. => उसका लेबल स्कैन करें।
 %%translate hi help: Count one product per line. => हर पंक्ति में एक ही उत्पाद गिनें।
 %%translate ar help: Product being verified. => المنتج الجاري التحقق منه.
 %%translate ar help: Choose the exact variant counted. => اختر الطراز المعدود بدقة.
-%%translate ar help: Scan its label. => امسح ملصقه.
 %%translate ar help: Count one product per line. => احصِ منتجاً واحداً في كل سطر.
 %%translate es help: System quantity frozen for comparison. => Cantidad del sistema congelada para comparar.
 %%translate es help: It is frozen so that later movements do not disturb the comparison. => Se congela para que los movimientos posteriores no alteren la comparación.
@@ -10848,15 +10837,10 @@ S2 --> S3([Response queued])
 %%translate ar help: Variance approved for inventory posting. => الفرق المعتمد ترحيله إلى المخزون.
 %%translate ar help: Only this figure is posted to stock. => لا يُرحّل للمخزون سوى هذا الرقم.
 %%translate es help: The application assigns this value to identify the Inventory Count Item record and never changes it. => La aplicación asigna este valor para identificar el registro de «Partida de recuento» y no lo cambia nunca.
-%%translate es help: Find and quote the record by its business name or number instead. => Busque y cite el registro por su nombre o número de negocio.
 %%translate fr help: The application assigns this value to identify the Inventory Count Item record and never changes it. => L’application attribue cette valeur pour identifier l’enregistrement « Ligne d’inventaire » et ne la modifie jamais.
-%%translate fr help: Find and quote the record by its business name or number instead. => Recherchez et citez plutôt l’enregistrement par son nom ou son numéro métier.
 %%translate zh help: The application assigns this value to identify the Inventory Count Item record and never changes it. => 应用分配此值用于标识“盘点明细项”记录，且永不更改。
-%%translate zh help: Find and quote the record by its business name or number instead. => 查找和引用记录时请使用其业务名称或编号。
 %%translate hi help: The application assigns this value to identify the Inventory Count Item record and never changes it. => एप्लिकेशन “इन्वेंटरी गणना मद” रिकॉर्ड की पहचान के लिए यह मान देता है और इसे कभी नहीं बदलता।
-%%translate hi help: Find and quote the record by its business name or number instead. => रिकॉर्ड को उसके व्यावसायिक नाम या संख्या से खोजें और उद्धृत करें।
 %%translate ar help: The application assigns this value to identify the Inventory Count Item record and never changes it. => يعيّن التطبيق هذه القيمة لتعريف سجل «بند الجرد» ولا يغيّرها أبداً.
-%%translate ar help: Find and quote the record by its business name or number instead. => ابحث عن السجل واذكره باسمه أو رقمه التجاري.
 %%translate es help: The application assigns this value to identify the Shipment record and never changes it. => La aplicación asigna este valor para identificar el registro de «Envío» y no lo cambia nunca.
 %%translate fr help: The application assigns this value to identify the Shipment record and never changes it. => L’application attribue cette valeur pour identifier l’enregistrement « Expédition » et ne la modifie jamais.
 %%translate zh help: The application assigns this value to identify the Shipment record and never changes it. => 应用分配此值用于标识“货运”记录，且永不更改。
@@ -10877,3 +10861,438 @@ S2 --> S3([Response queued])
 %%translate zh help: The application assigns this value to identify the Product Item Transaction record and never changes it. => 应用分配此值用于标识“单件事务”记录，且永不更改。
 %%translate hi help: The application assigns this value to identify the Product Item Transaction record and never changes it. => एप्लिकेशन “उत्पाद मद लेनदेन” रिकॉर्ड की पहचान के लिए यह मान देता है और इसे कभी नहीं बदलता।
 %%translate ar help: The application assigns this value to identify the Product Item Transaction record and never changes it. => يعيّن التطبيق هذه القيمة لتعريف سجل «حركة وحدة المنتج» ولا يغيّرها أبداً.
+%%translate es help: A supplier commitment for products or services from approval through release, receipt, and closure. => Compromiso aprobado con un proveedor para comprar productos o servicios con fechas, precios y recepción.
+%%translate es help: Raise one for an approved supplier with the expected date and currency, send it only once approved, and record receipts against it so that what was ordered can be compared with what arrived. => Cree uno para un proveedor aprobado con fecha prevista y moneda, envíelo solo una vez aprobado y registre las recepciones para comparar lo pedido con lo llegado.
+%%translate es help: Suppliers see the number you give it. => Los proveedores ven el número que se le asigne.
+%%translate fr help: A supplier commitment for products or services from approval through release, receipt, and closure. => Engagement approuvé auprès d’un fournisseur pour acheter des produits ou services avec dates, prix et réception.
+%%translate fr help: Raise one for an approved supplier with the expected date and currency, send it only once approved, and record receipts against it so that what was ordered can be compared with what arrived. => Créez-en un pour un fournisseur agréé avec date prévue et devise, envoyez-le seulement après approbation et saisissez les réceptions pour comparer le commandé au reçu.
+%%translate fr help: Suppliers see the number you give it. => Les fournisseurs voient le numéro que vous lui donnez.
+%%translate zh help: A supplier commitment for products or services from approval through release, receipt, and closure. => 向供应商购买产品或服务的已批准承诺，含日期、价格和收货。
+%%translate zh help: Raise one for an approved supplier with the expected date and currency, send it only once approved, and record receipts against it so that what was ordered can be compared with what arrived. => 为合格供应商创建订单，写明预计日期和币种，批准后才发出，并登记收货以便对比订购与到货。
+%%translate zh help: Suppliers see the number you give it. => 供应商看到的就是这里填写的订单号。
+%%translate hi help: A supplier commitment for products or services from approval through release, receipt, and closure. => तिथि, मूल्य और प्राप्ति सहित उत्पाद या सेवाएँ खरीदने की आपूर्तिकर्ता के साथ स्वीकृत प्रतिबद्धता।
+%%translate hi help: Raise one for an approved supplier with the expected date and currency, send it only once approved, and record receipts against it so that what was ordered can be compared with what arrived. => स्वीकृत आपूर्तिकर्ता के लिए अपेक्षित तिथि और मुद्रा सहित आदेश बनाएँ, स्वीकृति के बाद ही भेजें और प्राप्तियाँ दर्ज करें ताकि आदेशित व आए माल की तुलना हो।
+%%translate hi help: Suppliers see the number you give it. => आपूर्तिकर्ता वही क्रमांक देखते हैं जो आप देते हैं।
+%%translate ar help: A supplier commitment for products or services from approval through release, receipt, and closure. => التزام معتمد مع مورّد لشراء منتجات أو خدمات بتواريخ وأسعار واستلام.
+%%translate ar help: Raise one for an approved supplier with the expected date and currency, send it only once approved, and record receipts against it so that what was ordered can be compared with what arrived. => أنشئ أمراً لمورّد معتمد بتاريخ متوقع وعملة، وأرسله بعد الاعتماد فقط، وسجّل الاستلامات لمقارنة المطلوب بالواصل.
+%%translate ar help: Suppliers see the number you give it. => يرى المورّدون الرقم الذي تمنحه للأمر.
+%%translate es help: Choose the supplier, give the order number, set the dates, currency and approved total, send it through the approval buttons and add the goods received items as deliveries arrive. => Elija el proveedor, asigne número, fije fechas, moneda y total aprobado, pásela por los botones de aprobación y añada las recepciones según lleguen las entregas.
+%%translate es help: Do not change it after it has been sent. => No lo cambie una vez enviado.
+%%translate fr help: Choose the supplier, give the order number, set the dates, currency and approved total, send it through the approval buttons and add the goods received items as deliveries arrive. => Choisissez le fournisseur, attribuez le numéro, fixez dates, devise et total approuvé, faites-la passer par les boutons d’approbation et ajoutez les réceptions à mesure des livraisons.
+%%translate fr help: Do not change it after it has been sent. => Ne le modifiez plus après envoi.
+%%translate zh help: Choose the supplier, give the order number, set the dates, currency and approved total, send it through the approval buttons and add the goods received items as deliveries arrive. => 选择供应商，填写订单号，设定日期、币种和批准总额，通过审批按钮发出，到货时添加收货明细。
+%%translate zh help: Do not change it after it has been sent. => 发出后请勿修改。
+%%translate hi help: Choose the supplier, give the order number, set the dates, currency and approved total, send it through the approval buttons and add the goods received items as deliveries arrive. => आपूर्तिकर्ता चुनें, आदेश क्रमांक दें, तिथियाँ, मुद्रा और स्वीकृत कुल तय करें, स्वीकृति बटनों से भेजें और आपूर्ति आने पर प्राप्त वस्तुएँ जोड़ें।
+%%translate hi help: Do not change it after it has been sent. => भेजने के बाद इसे न बदलें।
+%%translate ar help: Choose the supplier, give the order number, set the dates, currency and approved total, send it through the approval buttons and add the goods received items as deliveries arrive. => اختر المورّد، وأعطِ رقم الأمر، وحدّد التواريخ والعملة والإجمالي المعتمد، ومرره بأزرار الاعتماد، وأضف المستلمات عند وصول التسليمات.
+%%translate ar help: Do not change it after it has been sent. => لا تعدّله بعد إرساله.
+%%translate es help: The supplier, the number, the dates, the value and where it stands. => El proveedor, el número, las fechas, el valor y su situación.
+%%translate fr help: The supplier, the number, the dates, the value and where it stands. => Le fournisseur, le numéro, les dates, la valeur et l’avancement.
+%%translate zh help: The supplier, the number, the dates, the value and where it stands. => 供应商、编号、日期、金额及当前状态。
+%%translate hi help: The supplier, the number, the dates, the value and where it stands. => आपूर्तिकर्ता, क्रमांक, तिथियाँ, मूल्य और स्थिति।
+%%translate ar help: The supplier, the number, the dates, the value and where it stands. => المورّد والرقم والتواريخ والقيمة والحالة.
+%%translate es help: Approved supplier receiving the order. => Proveedor aprobado que recibe el pedido.
+%%translate es help: Only an approved supplier should be chosen. => Elija solo un proveedor aprobado.
+%%translate fr help: Approved supplier receiving the order. => Fournisseur agréé recevant la commande.
+%%translate fr help: Only an approved supplier should be chosen. => Ne choisissez qu’un fournisseur agréé.
+%%translate zh help: Approved supplier receiving the order. => 接收订单的合格供应商。
+%%translate zh help: Only an approved supplier should be chosen. => 仅可选择已批准的供应商。
+%%translate hi help: Approved supplier receiving the order. => आदेश पाने वाला स्वीकृत आपूर्तिकर्ता।
+%%translate hi help: Only an approved supplier should be chosen. => केवल स्वीकृत आपूर्तिकर्ता ही चुनें।
+%%translate ar help: Approved supplier receiving the order. => المورّد المعتمد المستلم للأمر.
+%%translate ar help: Only an approved supplier should be chosen. => لا تختر إلا مورّداً معتمداً.
+%%translate es help: Unique procurement and supplier-facing reference. => Referencia única de compras de cara al proveedor.
+%%translate es help: Quote it on every delivery and invoice. => Cítela en cada entrega y factura.
+%%translate fr help: Unique procurement and supplier-facing reference. => Référence unique des achats communiquée au fournisseur.
+%%translate fr help: Quote it on every delivery and invoice. => Citez-la sur chaque livraison et facture.
+%%translate zh help: Unique procurement and supplier-facing reference. => 采购和供应商共用的唯一订单编号。
+%%translate zh help: Quote it on every delivery and invoice. => 每次交货和发票均应引用。
+%%translate hi help: Unique procurement and supplier-facing reference. => ख़रीद और आपूर्तिकर्ता हेतु अद्वितीय संदर्भ।
+%%translate hi help: Quote it on every delivery and invoice. => हर आपूर्ति और बीजक पर इसे लिखें।
+%%translate ar help: Unique procurement and supplier-facing reference. => مرجع المشتريات الفريد الموجه للمورّد.
+%%translate ar help: Quote it on every delivery and invoice. => اذكره في كل تسليم وفاتورة.
+%%translate es help: Lifecycle position controlled by purchase-order action buttons. => Posición del ciclo de vida que controlan los botones del pedido.
+%%translate es help: The buttons move it from draft to received. => Los botones lo llevan de borrador a recibido.
+%%translate fr help: Lifecycle position controlled by purchase-order action buttons. => Étape du cycle de vie commandée par les boutons de la commande.
+%%translate fr help: The buttons move it from draft to received. => Les boutons la font passer de brouillon à reçue.
+%%translate zh help: Lifecycle position controlled by purchase-order action buttons. => 由采购订单操作按钮控制的生命周期阶段。
+%%translate zh help: The buttons move it from draft to received. => 按钮将其从草稿推进到收货完成。
+%%translate hi help: Lifecycle position controlled by purchase-order action buttons. => खरीद आदेश के कार्रवाई बटनों से नियंत्रित जीवनचक्र स्थिति।
+%%translate hi help: The buttons move it from draft to received. => बटन इसे मसौदे से प्राप्त तक ले जाते हैं।
+%%translate ar help: Lifecycle position controlled by purchase-order action buttons. => موضع دورة الحياة الذي تتحكم فيه أزرار أمر الشراء.
+%%translate ar help: The buttons move it from draft to received. => تنقله الأزرار من مسودة إلى مستلم.
+%%translate es help: Date procurement committed the order. => Fecha en que compras comprometió el pedido.
+%%translate es help: It is the date the commitment was made. => Es la fecha del compromiso.
+%%translate fr help: Date procurement committed the order. => Date à laquelle les achats ont engagé la commande.
+%%translate fr help: It is the date the commitment was made. => C’est la date de l’engagement.
+%%translate zh help: Date procurement committed the order. => 采购部门确认订单的日期。
+%%translate zh help: It is the date the commitment was made. => 即承诺作出的日期。
+%%translate hi help: Date procurement committed the order. => वह तिथि जब ख़रीद ने आदेश प्रतिबद्ध किया।
+%%translate hi help: It is the date the commitment was made. => यही प्रतिबद्धता की तिथि है।
+%%translate ar help: Date procurement committed the order. => تاريخ التزام المشتريات بالأمر.
+%%translate ar help: It is the date the commitment was made. => هو تاريخ الالتزام.
+%%translate es help: Date the supplier is expected to deliver. => Fecha en que se espera que el proveedor entregue.
+%%translate es help: Late delivery is measured against it. => El retraso se mide contra ella.
+%%translate fr help: Date the supplier is expected to deliver. => Date de livraison attendue du fournisseur.
+%%translate fr help: Late delivery is measured against it. => Le retard se mesure par rapport à elle.
+%%translate zh help: Date the supplier is expected to deliver. => 预计供应商交货的日期。
+%%translate zh help: Late delivery is measured against it. => 逾期交货以此衡量。
+%%translate hi help: Date the supplier is expected to deliver. => आपूर्तिकर्ता से अपेक्षित आपूर्ति तिथि।
+%%translate hi help: Late delivery is measured against it. => देरी इसी से मापी जाती है।
+%%translate ar help: Date the supplier is expected to deliver. => التاريخ المتوقع لتسليم المورّد.
+%%translate ar help: Late delivery is measured against it. => يُقاس التأخر قياساً عليه.
+%%translate es help: Approved order value in the selected currency. => Valor aprobado del pedido en la moneda elegida.
+%%translate es help: It is checked against the approval limit. => Se contrasta con el límite de aprobación.
+%%translate fr help: Approved order value in the selected currency. => Valeur approuvée de la commande dans la devise choisie.
+%%translate fr help: It is checked against the approval limit. => Elle est comparée au seuil d’approbation.
+%%translate zh help: Approved order value in the selected currency. => 以所选币种计的批准订单金额。
+%%translate zh help: It is checked against the approval limit. => 需与审批限额核对。
+%%translate hi help: Approved order value in the selected currency. => चुनी मुद्रा में स्वीकृत आदेश मूल्य।
+%%translate hi help: It is checked against the approval limit. => इसे स्वीकृति सीमा से जाँचा जाता है।
+%%translate ar help: Approved order value in the selected currency. => قيمة الأمر المعتمدة بالعملة المختارة.
+%%translate ar help: It is checked against the approval limit. => تُطابق مع حد الاعتماد.
+%%translate es help: Currency used for all purchase values. => Moneda de todos los importes de la compra.
+%%translate es help: All values on the order use it. => Todas las cifras del pedido la usan.
+%%translate fr help: Currency used for all purchase values. => Devise de tous les montants de l’achat.
+%%translate fr help: All values on the order use it. => Toutes les valeurs de la commande l’utilisent.
+%%translate zh help: Currency used for all purchase values. => 所有采购金额使用的币种。
+%%translate zh help: All values on the order use it. => 订单上的全部金额均用此币种。
+%%translate hi help: Currency used for all purchase values. => सभी ख़रीद मूल्यों में प्रयुक्त मुद्रा।
+%%translate hi help: All values on the order use it. => आदेश की सारी राशियाँ इसी में हैं।
+%%translate ar help: Currency used for all purchase values. => عملة جميع قيم الشراء.
+%%translate ar help: All values on the order use it. => تستخدمها كل قيم الأمر.
+%%translate es help: A product quantity accepted, rejected, or quarantined against a supplier purchase order. => Cantidad de una línea de pedido recibida e inspeccionada físicamente.
+%%translate es help: The warehouse records each delivery line with its receipt note, what physically arrived and how much passed inspection, so that only accepted quantity becomes usable stock. => El almacén registra cada línea de entrega con su albarán, lo llegado y lo que pasó la inspección, para que solo lo aceptado se vuelva stock utilizable.
+%%translate es help: Rejected goods are reported back to the supplier. => Lo rechazado se comunica al proveedor.
+%%translate es help: Partial deliveries each get their own line, so the order shows what is still outstanding. => Cada entrega parcial tiene su línea, de modo que el pedido muestra lo pendiente.
+%%translate fr help: A product quantity accepted, rejected, or quarantined against a supplier purchase order. => Quantité d’une ligne de commande reçue et contrôlée physiquement.
+%%translate fr help: The warehouse records each delivery line with its receipt note, what physically arrived and how much passed inspection, so that only accepted quantity becomes usable stock. => L’entrepôt consigne chaque ligne livrée avec son bon, ce qui est arrivé et ce qui a passé le contrôle, afin que seul l’accepté devienne stock utilisable.
+%%translate fr help: Rejected goods are reported back to the supplier. => Les marchandises refusées sont signalées au fournisseur.
+%%translate fr help: Partial deliveries each get their own line, so the order shows what is still outstanding. => Chaque livraison partielle a sa ligne, de sorte que la commande montre le reste à livrer.
+%%translate zh help: A product quantity accepted, rejected, or quarantined against a supplier purchase order. => 实际收到并检验的采购订单明细数量。
+%%translate zh help: The warehouse records each delivery line with its receipt note, what physically arrived and how much passed inspection, so that only accepted quantity becomes usable stock. => 仓库记录每一交货行的收货单号、实到数量和检验合格数量，只有合格部分才计为可用库存。
+%%translate zh help: Rejected goods are reported back to the supplier. => 拒收货物会反馈给供应商。
+%%translate zh help: Partial deliveries each get their own line, so the order shows what is still outstanding. => 分批交货各记一行，订单即可显示未到货部分。
+%%translate hi help: A product quantity accepted, rejected, or quarantined against a supplier purchase order. => खरीद आदेश पंक्ति की भौतिक रूप से प्राप्त और जाँची गई मात्रा।
+%%translate hi help: The warehouse records each delivery line with its receipt note, what physically arrived and how much passed inspection, so that only accepted quantity becomes usable stock. => गोदाम हर आपूर्ति पंक्ति को प्राप्ति पर्ची, वास्तव में आई और जाँच में पास मात्रा सहित दर्ज करता है, ताकि केवल स्वीकृत मात्रा ही उपयोगी भंडार बने।
+%%translate hi help: Rejected goods are reported back to the supplier. => अस्वीकृत माल की सूचना आपूर्तिकर्ता को दी जाती है।
+%%translate hi help: Partial deliveries each get their own line, so the order shows what is still outstanding. => हर आंशिक आपूर्ति की अपनी पंक्ति होती है, इसलिए आदेश बताता है कि क्या बाकी है।
+%%translate ar help: A product quantity accepted, rejected, or quarantined against a supplier purchase order. => كمية سطر أمر الشراء المستلمة والمفحوصة فعلياً.
+%%translate ar help: The warehouse records each delivery line with its receipt note, what physically arrived and how much passed inspection, so that only accepted quantity becomes usable stock. => يسجل المستودع كل سطر تسليم بإشعار استلامه وما وصل وما اجتاز الفحص، ليصبح المقبول وحده مخزوناً قابلاً للاستخدام.
+%%translate ar help: Rejected goods are reported back to the supplier. => تُبلَّغ البضائع المرفوضة إلى المورّد.
+%%translate ar help: Partial deliveries each get their own line, so the order shows what is still outstanding. => لكل تسليم جزئي سطره، فيبيّن الأمر ما لا يزال معلقاً.
+%%translate es help: Open the purchase order, choose the product, enter the receipt note and date, record what arrived, then split it into accepted and rejected quantities after inspection. => Abra el pedido, elija el producto, introduzca el albarán y la fecha, anote lo llegado y repártalo entre aceptado y rechazado tras inspeccionarlo.
+%%translate es help: Record each delivery separately. => Registre cada entrega por separado.
+%%translate fr help: Open the purchase order, choose the product, enter the receipt note and date, record what arrived, then split it into accepted and rejected quantities after inspection. => Ouvrez la commande, choisissez le produit, saisissez le bon et la date, notez l’arrivé puis répartissez-le entre accepté et refusé après contrôle.
+%%translate fr help: Record each delivery separately. => Saisissez chaque livraison séparément.
+%%translate zh help: Open the purchase order, choose the product, enter the receipt note and date, record what arrived, then split it into accepted and rejected quantities after inspection. => 打开采购订单，选择产品，填写收货单号和日期，记录实到数量，检验后分为合格和拒收数量。
+%%translate zh help: Record each delivery separately. => 每次交货单独记录。
+%%translate hi help: Open the purchase order, choose the product, enter the receipt note and date, record what arrived, then split it into accepted and rejected quantities after inspection. => खरीद आदेश खोलें, उत्पाद चुनें, प्राप्ति पर्ची और तिथि भरें, आई मात्रा दर्ज करें और जाँच के बाद उसे स्वीकृत व अस्वीकृत में बाँटें।
+%%translate hi help: Record each delivery separately. => हर आपूर्ति अलग दर्ज करें।
+%%translate ar help: Open the purchase order, choose the product, enter the receipt note and date, record what arrived, then split it into accepted and rejected quantities after inspection. => افتح أمر الشراء، واختر المنتج، وأدخل إشعار الاستلام وتاريخه، وسجّل الواصل ثم وزّعه بعد الفحص بين مقبول ومرفوض.
+%%translate ar help: Record each delivery separately. => سجّل كل تسليم على حدة.
+%%translate es help: The order, product, receipt, date and the quantities received and accepted. => El pedido, producto, albarán, fecha y cantidades recibidas y aceptadas.
+%%translate fr help: The order, product, receipt, date and the quantities received and accepted. => La commande, le produit, le bon, la date et les quantités reçues et acceptées.
+%%translate zh help: The order, product, receipt, date and the quantities received and accepted. => 订单、产品、收货单、日期以及实到和合格数量。
+%%translate hi help: The order, product, receipt, date and the quantities received and accepted. => आदेश, उत्पाद, पर्ची, तिथि और प्राप्त व स्वीकृत मात्राएँ।
+%%translate ar help: The order, product, receipt, date and the quantities received and accepted. => الأمر والمنتج والإشعار والتاريخ والكميات المستلمة والمقبولة.
+%%translate es help: Supplier order against which receipt is recorded. => Pedido al proveedor contra el que se registra la recepción.
+%%translate es help: The receipt is listed on that order. => La recepción se lista en ese pedido.
+%%translate fr help: Supplier order against which receipt is recorded. => Commande fournisseur sur laquelle la réception est enregistrée.
+%%translate fr help: The receipt is listed on that order. => La réception est listée sur cette commande.
+%%translate zh help: Supplier order against which receipt is recorded. => 据以登记收货的供应商订单。
+%%translate zh help: The receipt is listed on that order. => 收货记录在该订单下。
+%%translate hi help: Supplier order against which receipt is recorded. => जिस आपूर्तिकर्ता आदेश पर प्राप्ति दर्ज है।
+%%translate hi help: The receipt is listed on that order. => प्राप्ति उसी आदेश पर सूचीबद्ध होती है।
+%%translate ar help: Supplier order against which receipt is recorded. => أمر المورّد المسجل عليه الاستلام.
+%%translate ar help: The receipt is listed on that order. => يُدرج الاستلام في ذلك الأمر.
+%%translate es help: Product delivered by the supplier. => Producto entregado por el proveedor.
+%%translate es help: It must match what was ordered. => Debe coincidir con lo pedido.
+%%translate es help: Choose the exact variant. => Elija la variante exacta.
+%%translate fr help: Product delivered by the supplier. => Produit livré par le fournisseur.
+%%translate fr help: It must match what was ordered. => Il doit correspondre à la commande.
+%%translate fr help: Choose the exact variant. => Choisissez la variante exacte.
+%%translate zh help: Product delivered by the supplier. => 供应商交付的产品。
+%%translate zh help: It must match what was ordered. => 须与订购内容一致。
+%%translate zh help: Choose the exact variant. => 请选择确切型号。
+%%translate hi help: Product delivered by the supplier. => आपूर्तिकर्ता द्वारा दिया गया उत्पाद।
+%%translate hi help: It must match what was ordered. => यह आदेश से मेल खाना चाहिए।
+%%translate hi help: Choose the exact variant. => सटीक संस्करण चुनें।
+%%translate ar help: Product delivered by the supplier. => المنتج المسلَّم من المورّد.
+%%translate ar help: It must match what was ordered. => يجب أن يطابق المطلوب.
+%%translate ar help: Choose the exact variant. => اختر الطراز بدقة.
+%%translate es help: Warehouse receipt or goods-received-note reference. => Referencia del albarán o nota de recepción del almacén.
+%%translate es help: It is the paper trail to the warehouse record. => Es la pista documental del almacén.
+%%translate fr help: Warehouse receipt or goods-received-note reference. => Référence du bon de réception de l’entrepôt.
+%%translate fr help: It is the paper trail to the warehouse record. => C’est la piste documentaire de l’entrepôt.
+%%translate zh help: Warehouse receipt or goods-received-note reference. => 仓库收货单或入库单编号。
+%%translate zh help: It is the paper trail to the warehouse record. => 它是仓库记录的书面凭据。
+%%translate hi help: Warehouse receipt or goods-received-note reference. => गोदाम प्राप्ति या आवक पर्ची संदर्भ।
+%%translate hi help: It is the paper trail to the warehouse record. => यह गोदाम अभिलेख का कागज़ी प्रमाण है।
+%%translate ar help: Warehouse receipt or goods-received-note reference. => مرجع إشعار استلام المستودع.
+%%translate ar help: It is the paper trail to the warehouse record. => هو المسار المستندي لسجل المستودع.
+%%translate es help: Date warehouse accepted custody. => Fecha en que el almacén asumió la custodia.
+%%translate es help: It starts the inspection period. => Inicia el plazo de inspección.
+%%translate es help: Enter it the same day. => Regístrela el mismo día.
+%%translate fr help: Date warehouse accepted custody. => Date de prise en charge par l’entrepôt.
+%%translate fr help: It starts the inspection period. => Elle ouvre le délai de contrôle.
+%%translate fr help: Enter it the same day. => Saisissez-la le jour même.
+%%translate zh help: Date warehouse accepted custody. => 仓库接管货物的日期。
+%%translate zh help: It starts the inspection period. => 检验期限从此开始。
+%%translate zh help: Enter it the same day. => 请当天录入。
+%%translate hi help: Date warehouse accepted custody. => वह तिथि जब गोदाम ने माल संभाला।
+%%translate hi help: It starts the inspection period. => जाँच अवधि इसी से शुरू होती है।
+%%translate hi help: Enter it the same day. => उसी दिन दर्ज करें।
+%%translate ar help: Date warehouse accepted custody. => تاريخ تسلّم المستودع للعهدة.
+%%translate ar help: It starts the inspection period. => يبدأ منه أجل الفحص.
+%%translate ar help: Enter it the same day. => أدخله في اليوم نفسه.
+%%translate es help: Quantity physically received. => Cantidad físicamente recibida.
+%%translate es help: Count it before unpacking it into stock. => Cuéntela antes de llevarla al stock.
+%%translate es help: Include damaged units. => Incluya las unidades dañadas.
+%%translate fr help: Quantity physically received. => Quantité physiquement reçue.
+%%translate fr help: Count it before unpacking it into stock. => Comptez-la avant de la ranger en stock.
+%%translate fr help: Include damaged units. => Incluez les unités endommagées.
+%%translate zh help: Quantity physically received. => 实际收到的数量。
+%%translate zh help: Count it before unpacking it into stock. => 入库前请清点。
+%%translate zh help: Include damaged units. => 包括损坏的件数。
+%%translate hi help: Quantity physically received. => भौतिक रूप से प्राप्त मात्रा।
+%%translate hi help: Count it before unpacking it into stock. => भंडार में रखने से पहले गिनें।
+%%translate hi help: Include damaged units. => क्षतिग्रस्त इकाइयाँ भी गिनें।
+%%translate ar help: Quantity physically received. => الكمية المستلمة فعلياً.
+%%translate ar help: Count it before unpacking it into stock. => احصِها قبل إدخالها المخزون.
+%%translate ar help: Include damaged units. => ضمّن الوحدات التالفة.
+%%translate es help: Quantity released for use after inspection. => Cantidad liberada para su uso tras la inspección.
+%%translate es help: Only this becomes available stock. => Solo esta pasa a stock disponible.
+%%translate es help: Inspect before entering it. => Inspeccione antes de introducirla.
+%%translate fr help: Quantity released for use after inspection. => Quantité libérée pour usage après contrôle.
+%%translate fr help: Only this becomes available stock. => Seule cette quantité devient disponible.
+%%translate fr help: Inspect before entering it. => Contrôlez avant de la saisir.
+%%translate zh help: Quantity released for use after inspection. => 检验后放行可用的数量。
+%%translate zh help: Only this becomes available stock. => 只有它计为可用库存。
+%%translate zh help: Inspect before entering it. => 检验后再填写。
+%%translate hi help: Quantity released for use after inspection. => जाँच के बाद उपयोग हेतु मुक्त मात्रा।
+%%translate hi help: Only this becomes available stock. => केवल यही उपलब्ध भंडार बनती है।
+%%translate hi help: Inspect before entering it. => भरने से पहले जाँच करें।
+%%translate ar help: Quantity released for use after inspection. => الكمية المفرج عنها للاستخدام بعد الفحص.
+%%translate ar help: Only this becomes available stock. => هي وحدها المخزون المتاح.
+%%translate ar help: Inspect before entering it. => افحص قبل إدخالها.
+%%translate es help: Quantity refused or held for supplier disposition. => Cantidad rechazada o retenida a disposición del proveedor.
+%%translate es help: Raise it with the supplier. => Comuníquela al proveedor.
+%%translate fr help: Quantity refused or held for supplier disposition. => Quantité refusée ou retenue en attente du fournisseur.
+%%translate fr help: Raise it with the supplier. => Signalez-la au fournisseur.
+%%translate zh help: Quantity refused or held for supplier disposition. => 拒收或留待供应商处置的数量。
+%%translate zh help: Raise it with the supplier. => 请就此与供应商沟通。
+%%translate hi help: Quantity refused or held for supplier disposition. => अस्वीकृत या आपूर्तिकर्ता के निर्णय हेतु रोकी मात्रा।
+%%translate hi help: Raise it with the supplier. => इसे आपूर्तिकर्ता के सामने उठाएँ।
+%%translate ar help: Quantity refused or held for supplier disposition. => الكمية المرفوضة أو المحتجزة لتصرف المورّد.
+%%translate ar help: Raise it with the supplier. => أبلغ المورّد بها.
+%%translate es help: A planned movement or exchange of ageing channel or depot inventory to improve availability and reduce obsolescence. => Intercambio o traslado controlado de stock antiguo o inadecuado con expedición, recepción y conciliación.
+%%translate es help: Ageing or poorly placed stock is moved by one numbered execution that states why, from where and into which balance, with planned and actual dates, so that the exchange can be reconciled at both ends. => El stock envejecido o mal situado se mueve con una ejecución numerada que indica el motivo, el origen y el saldo de destino, con fechas prevista y real, para conciliar ambos extremos.
+%%translate fr help: A planned movement or exchange of ageing channel or depot inventory to improve availability and reduce obsolescence. => Échange ou transfert maîtrisé de stock ancien ou inadapté avec expédition, réception et rapprochement.
+%%translate fr help: Ageing or poorly placed stock is moved by one numbered execution that states why, from where and into which balance, with planned and actual dates, so that the exchange can be reconciled at both ends. => Le stock vieillissant ou mal placé se déplace par une exécution numérotée précisant le motif, l’origine et le solde de destination, avec dates prévue et réelle, pour rapprocher les deux extrémités.
+%%translate zh help: A planned movement or exchange of ageing channel or depot inventory to improve availability and reduce obsolescence. => 对库龄过长或不适用库存的受控调换或转移，含发运、收货和核对。
+%%translate zh help: Ageing or poorly placed stock is moved by one numbered execution that states why, from where and into which balance, with planned and actual dates, so that the exchange can be reconciled at both ends. => 积压或摆放不当的库存通过带编号的执行单调拨，写明原因、来源和目标余额及计划与实际日期，便于两端核对。
+%%translate hi help: A planned movement or exchange of ageing channel or depot inventory to improve availability and reduce obsolescence. => पुराने या अनुपयुक्त भंडार का प्रेषण, प्राप्ति और मिलान सहित नियंत्रित आदान-प्रदान या स्थानांतरण।
+%%translate hi help: Ageing or poorly placed stock is moved by one numbered execution that states why, from where and into which balance, with planned and actual dates, so that the exchange can be reconciled at both ends. => पुराना या गलत जगह रखा भंडार क्रमांकित निष्पादन से हटता है, जिसमें कारण, स्रोत, गंतव्य शेष और नियोजित व वास्तविक तिथियाँ होती हैं, ताकि दोनों सिरों का मिलान हो।
+%%translate ar help: A planned movement or exchange of ageing channel or depot inventory to improve availability and reduce obsolescence. => تبادل أو نقل مضبوط للمخزون القديم أو غير الملائم مع الشحن والاستلام والمطابقة.
+%%translate ar help: Ageing or poorly placed stock is moved by one numbered execution that states why, from where and into which balance, with planned and actual dates, so that the exchange can be reconciled at both ends. => يُنقل المخزون المتقادم أو سيئ التموضع بتنفيذ مرقّم يبيّن السبب والمصدر ورصيد الوجهة وتاريخي التخطيط والتنفيذ لمطابقة الطرفين.
+%%translate es help: Choose the source location and destination balance, number the execution, plan its date, state the reason, add the product lines and record the date the movement completed. => Elija el lugar de origen y el saldo de destino, numere la ejecución, planifique la fecha, indique el motivo, añada las líneas de producto y registre la fecha de finalización.
+%%translate es help: Reconcile both ends before closing. => Concilie ambos extremos antes de cerrar.
+%%translate fr help: Choose the source location and destination balance, number the execution, plan its date, state the reason, add the product lines and record the date the movement completed. => Choisissez le lieu d’origine et le solde de destination, numérotez l’exécution, planifiez la date, indiquez le motif, ajoutez les lignes produit et consignez la date d’achèvement.
+%%translate fr help: Reconcile both ends before closing. => Rapprochez les deux extrémités avant de clore.
+%%translate zh help: Choose the source location and destination balance, number the execution, plan its date, state the reason, add the product lines and record the date the movement completed. => 选择来源地点和目标余额，填写执行编号，安排日期，说明原因，添加产品明细，并记录完成日期。
+%%translate zh help: Reconcile both ends before closing. => 关闭前请核对两端。
+%%translate hi help: Choose the source location and destination balance, number the execution, plan its date, state the reason, add the product lines and record the date the movement completed. => स्रोत स्थान और गंतव्य शेष चुनें, निष्पादन क्रमांक दें, तिथि तय करें, कारण लिखें, उत्पाद पंक्तियाँ जोड़ें और आवाजाही पूरी होने की तिथि दर्ज करें।
+%%translate hi help: Reconcile both ends before closing. => बंद करने से पहले दोनों सिरों का मिलान करें।
+%%translate ar help: Choose the source location and destination balance, number the execution, plan its date, state the reason, add the product lines and record the date the movement completed. => اختر موقع المصدر ورصيد الوجهة، ورقّم التنفيذ، وخطط تاريخه، واذكر السبب، وأضف سطور المنتجات، وسجّل تاريخ الإتمام.
+%%translate ar help: Reconcile both ends before closing. => طابق الطرفين قبل الإغلاق.
+%%translate es help: From where, into which balance, when, why and the reference. => Desde dónde, a qué saldo, cuándo, por qué y la referencia.
+%%translate fr help: From where, into which balance, when, why and the reference. => D’où, vers quel solde, quand, pourquoi et la référence.
+%%translate zh help: From where, into which balance, when, why and the reference. => 来源、目标余额、时间、原因和编号。
+%%translate hi help: From where, into which balance, when, why and the reference. => कहाँ से, किस शेष में, कब, क्यों और संदर्भ।
+%%translate ar help: From where, into which balance, when, why and the reference. => من أين وإلى أي رصيد ومتى ولماذا والمرجع.
+%%translate es help: Location from which ageing or unsuitable stock moves. => Lugar del que sale el stock envejecido o inadecuado.
+%%translate es help: The stock is taken out of this place. => El stock se retira de este sitio.
+%%translate fr help: Location from which ageing or unsuitable stock moves. => Lieu d’où part le stock ancien ou inadapté.
+%%translate fr help: The stock is taken out of this place. => Le stock est retiré de ce site.
+%%translate zh help: Location from which ageing or unsuitable stock moves. => 过期或不适用库存移出的地点。
+%%translate zh help: The stock is taken out of this place. => 库存从该处移出。
+%%translate hi help: Location from which ageing or unsuitable stock moves. => वह स्थान जहाँ से पुराना या अनुपयुक्त भंडार हटता है।
+%%translate hi help: The stock is taken out of this place. => भंडार इसी जगह से निकाला जाता है।
+%%translate ar help: Location from which ageing or unsuitable stock moves. => الموقع الذي يخرج منه المخزون القديم أو غير الملائم.
+%%translate ar help: The stock is taken out of this place. => يُسحب المخزون من هذا المكان.
+%%translate es help: Destination product balance expected to receive and reconcile the stock. => Saldo de destino que debe recibir y conciliar el stock.
+%%translate es help: Its quantity rises when the goods are received. => Su cantidad sube al recibir la mercancía.
+%%translate fr help: Destination product balance expected to receive and reconcile the stock. => Solde de destination attendu pour recevoir et rapprocher le stock.
+%%translate fr help: Its quantity rises when the goods are received. => Sa quantité augmente à la réception.
+%%translate zh help: Destination product balance expected to receive and reconcile the stock. => 预计接收并核对库存的目标余额。
+%%translate zh help: Its quantity rises when the goods are received. => 收货后其数量增加。
+%%translate hi help: Destination product balance expected to receive and reconcile the stock. => भंडार प्राप्त और मिलान करने वाला गंतव्य शेष।
+%%translate hi help: Its quantity rises when the goods are received. => माल पहुँचने पर उसकी मात्रा बढ़ती है।
+%%translate ar help: Destination product balance expected to receive and reconcile the stock. => رصيد الوجهة المنتظر أن يستلم المخزون ويطابقه.
+%%translate ar help: Its quantity rises when the goods are received. => ترتفع كميته عند استلام البضاعة.
+%%translate es help: Unique reference used across approvals, shipment, receipt, and reconciliation. => Referencia única para aprobaciones, envío, recepción y conciliación.
+%%translate es help: Use it on every document of the move. => Úsela en todos los documentos del movimiento.
+%%translate fr help: Unique reference used across approvals, shipment, receipt, and reconciliation. => Référence unique pour approbations, expédition, réception et rapprochement.
+%%translate fr help: Use it on every document of the move. => Reportez-la sur tous les documents du mouvement.
+%%translate zh help: Unique reference used across approvals, shipment, receipt, and reconciliation. => 审批、发运、收货和核对使用的唯一编号。
+%%translate zh help: Use it on every document of the move. => 请在本次调拨的全部单据上标注。
+%%translate hi help: Unique reference used across approvals, shipment, receipt, and reconciliation. => स्वीकृति, प्रेषण, प्राप्ति और मिलान में प्रयुक्त अद्वितीय संदर्भ।
+%%translate hi help: Use it on every document of the move. => इस आवाजाही के हर दस्तावेज़ पर इसे लिखें।
+%%translate ar help: Unique reference used across approvals, shipment, receipt, and reconciliation. => المرجع الفريد للاعتمادات والشحن والاستلام والمطابقة.
+%%translate ar help: Use it on every document of the move. => استخدمه في كل مستندات النقل.
+%%translate es help: Date operations intends the rotation to occur. => Fecha en que operaciones prevé realizar la rotación.
+%%translate es help: Arrange transport around it. => Organice el transporte en función de ella.
+%%translate es help: Tell both sites the date. => Comunique la fecha a ambos sitios.
+%%translate fr help: Date operations intends the rotation to occur. => Date à laquelle les opérations prévoient la rotation.
+%%translate fr help: Arrange transport around it. => Organisez le transport en conséquence.
+%%translate fr help: Tell both sites the date. => Communiquez la date aux deux sites.
+%%translate zh help: Date operations intends the rotation to occur. => 运营计划执行轮换的日期。
+%%translate zh help: Arrange transport around it. => 请据此安排运输。
+%%translate zh help: Tell both sites the date. => 请将日期告知两端站点。
+%%translate hi help: Date operations intends the rotation to occur. => संचालन द्वारा चक्रण की नियोजित तिथि।
+%%translate hi help: Arrange transport around it. => परिवहन इसी के अनुसार तय करें।
+%%translate hi help: Tell both sites the date. => दोनों स्थलों को तिथि बताएँ।
+%%translate ar help: Date operations intends the rotation to occur. => التاريخ المقرر للتدوير.
+%%translate ar help: Arrange transport around it. => رتب النقل وفقه.
+%%translate ar help: Tell both sites the date. => أبلغ الموقعين بالتاريخ.
+%%translate es help: Date the physical exchange or movement completed. => Fecha en que se completó el movimiento físico.
+%%translate es help: Leave it empty until the goods have moved. => Déjela vacía hasta que la mercancía se mueva.
+%%translate fr help: Date the physical exchange or movement completed. => Date d’achèvement du mouvement physique.
+%%translate fr help: Leave it empty until the goods have moved. => Laissez-la vide tant que rien n’a bougé.
+%%translate zh help: Date the physical exchange or movement completed. => 实物调换或移动完成的日期。
+%%translate zh help: Leave it empty until the goods have moved. => 货物实际移动前请留空。
+%%translate hi help: Date the physical exchange or movement completed. => भौतिक आवाजाही पूरी होने की तिथि।
+%%translate hi help: Leave it empty until the goods have moved. => माल हिलने तक इसे खाली छोड़ें।
+%%translate ar help: Date the physical exchange or movement completed. => تاريخ اكتمال الحركة الفعلية.
+%%translate ar help: Leave it empty until the goods have moved. => اتركه فارغاً حتى تتحرك البضاعة.
+%%translate es help: Inventory age, demand, campaign, or service need that justifies the rotation. => Antigüedad, demanda, campaña o necesidad que justifica la rotación.
+%%translate es help: It is what approvers judge the move by. => Los aprobadores juzgan el movimiento por él.
+%%translate fr help: Inventory age, demand, campaign, or service need that justifies the rotation. => Âge du stock, demande, campagne ou besoin de service justifiant la rotation.
+%%translate fr help: It is what approvers judge the move by. => Les approbateurs jugent le mouvement sur ce motif.
+%%translate zh help: Inventory age, demand, campaign, or service need that justifies the rotation. => 库龄、需求、活动或服务需要等调拨理由。
+%%translate zh help: It is what approvers judge the move by. => 审批人据此判断。
+%%translate hi help: Inventory age, demand, campaign, or service need that justifies the rotation. => भंडार आयु, माँग, अभियान या सेवा आवश्यकता जो चक्रण उचित ठहराती है।
+%%translate hi help: It is what approvers judge the move by. => स्वीकर्ता इसी से आवाजाही आँकते हैं।
+%%translate ar help: Inventory age, demand, campaign, or service need that justifies the rotation. => عمر المخزون أو الطلب أو الحملة أو الحاجة المبررة للتدوير.
+%%translate ar help: It is what approvers judge the move by. => يحكم المعتمدون على النقل بموجبه.
+%%translate es help: A product quantity proposed, shipped, received, and reconciled within a stock rotation execution. => Producto y cantidades planificada, enviada y recibida dentro de una rotación de existencias.
+%%translate es help: One line per product shows how much was planned, how much left the source and how much reached the destination, so that losses or shortages are visible at once. => Una línea por producto muestra lo previsto, lo salido del origen y lo llegado al destino, para ver de inmediato pérdidas o faltas.
+%%translate es help: The figures should agree once the move closes. => Las cifras deben coincidir al cerrar el movimiento.
+%%translate fr help: A product quantity proposed, shipped, received, and reconciled within a stock rotation execution. => Produit et quantités prévue, expédiée et reçue au sein d’une rotation de stock.
+%%translate fr help: One line per product shows how much was planned, how much left the source and how much reached the destination, so that losses or shortages are visible at once. => Une ligne par produit montre le prévu, le parti de l’origine et l’arrivé à destination, pour voir aussitôt pertes et manquants.
+%%translate fr help: The figures should agree once the move closes. => Les chiffres doivent concorder à la clôture du mouvement.
+%%translate zh help: A product quantity proposed, shipped, received, and reconciled within a stock rotation execution. => 库存轮换中单个产品的计划、发出和接收数量。
+%%translate zh help: One line per product shows how much was planned, how much left the source and how much reached the destination, so that losses or shortages are visible at once. => 每个产品一行，显示计划量、发出量和到达量，损耗或短缺一目了然。
+%%translate zh help: The figures should agree once the move closes. => 调拨结束时这些数字应当一致。
+%%translate hi help: A product quantity proposed, shipped, received, and reconciled within a stock rotation execution. => भंडार चक्रण में एक उत्पाद की नियोजित, भेजी और प्राप्त मात्रा।
+%%translate hi help: One line per product shows how much was planned, how much left the source and how much reached the destination, so that losses or shortages are visible at once. => हर उत्पाद की एक पंक्ति बताती है कि कितना तय था, स्रोत से कितना निकला और गंतव्य पर कितना पहुँचा, ताकि हानि या कमी तुरंत दिखे।
+%%translate hi help: The figures should agree once the move closes. => आवाजाही बंद होने पर आँकड़े मेल खाने चाहिए।
+%%translate ar help: A product quantity proposed, shipped, received, and reconciled within a stock rotation execution. => منتج وكمياته المخططة والمشحونة والمستلمة ضمن تدوير المخزون.
+%%translate ar help: One line per product shows how much was planned, how much left the source and how much reached the destination, so that losses or shortages are visible at once. => يبيّن سطر لكل منتج المخطط وما غادر المصدر وما وصل الوجهة، لرصد الفقد أو النقص فوراً.
+%%translate ar help: The figures should agree once the move closes. => ينبغي أن تتطابق الأرقام عند إقفال النقل.
+%%translate es help: Open the execution, add each product with the planned quantity, record what was shipped when it leaves and what was received when it arrives, then explain any difference. => Abra la ejecución, añada cada producto con la cantidad prevista, anote lo enviado al salir y lo recibido al llegar, y explique cualquier diferencia.
+%%translate es help: List each product only once. => Liste cada producto una sola vez.
+%%translate fr help: Open the execution, add each product with the planned quantity, record what was shipped when it leaves and what was received when it arrives, then explain any difference. => Ouvrez l’exécution, ajoutez chaque produit avec la quantité prévue, notez l’expédié au départ et le reçu à l’arrivée, puis expliquez tout écart.
+%%translate fr help: List each product only once. => Ne listez chaque produit qu’une fois.
+%%translate zh help: Open the execution, add each product with the planned quantity, record what was shipped when it leaves and what was received when it arrives, then explain any difference. => 打开执行单，逐个添加产品和计划数量，发出时记录发运量，到达时记录接收量，并说明差异。
+%%translate zh help: List each product only once. => 每个产品只列一次。
+%%translate hi help: Open the execution, add each product with the planned quantity, record what was shipped when it leaves and what was received when it arrives, then explain any difference. => निष्पादन खोलें, नियोजित मात्रा सहित हर उत्पाद जोड़ें, निकलने पर भेजी और पहुँचने पर प्राप्त मात्रा दर्ज करें और कोई अंतर हो तो समझाएँ।
+%%translate hi help: List each product only once. => हर उत्पाद केवल एक बार लिखें।
+%%translate ar help: Open the execution, add each product with the planned quantity, record what was shipped when it leaves and what was received when it arrives, then explain any difference. => افتح التنفيذ، وأضف كل منتج بكميته المخططة، وسجّل المشحون عند المغادرة والمستلم عند الوصول، وفسّر أي فرق.
+%%translate ar help: List each product only once. => أدرج كل منتج مرة واحدة فقط.
+%%translate es help: The product and the planned, shipped and received quantities. => El producto y las cantidades prevista, enviada y recibida.
+%%translate fr help: The product and the planned, shipped and received quantities. => Le produit et les quantités prévue, expédiée et reçue.
+%%translate zh help: The product and the planned, shipped and received quantities. => 产品以及计划、发出和接收数量。
+%%translate hi help: The product and the planned, shipped and received quantities. => उत्पाद और नियोजित, भेजी व प्राप्त मात्राएँ।
+%%translate ar help: The product and the planned, shipped and received quantities. => المنتج والكميات المخططة والمشحونة والمستلمة.
+%%translate es help: Stock rotation execution that owns this movement line. => Ejecución de rotación propietaria de la línea.
+%%translate es help: The line is listed on that execution. => La línea se lista en esa ejecución.
+%%translate fr help: Stock rotation execution that owns this movement line. => Exécution de rotation à laquelle appartient la ligne.
+%%translate fr help: The line is listed on that execution. => La ligne est listée sur cette exécution.
+%%translate zh help: Stock rotation execution that owns this movement line. => 拥有该移动行的轮换执行单。
+%%translate zh help: The line is listed on that execution. => 该行列在此执行单下。
+%%translate hi help: Stock rotation execution that owns this movement line. => जिस चक्रण निष्पादन की यह पंक्ति है।
+%%translate hi help: The line is listed on that execution. => पंक्ति उसी निष्पादन पर सूचीबद्ध होती है।
+%%translate ar help: Stock rotation execution that owns this movement line. => تنفيذ التدوير المالك لسطر الحركة.
+%%translate ar help: The line is listed on that execution. => يُدرج السطر في ذلك التنفيذ.
+%%translate es help: Product being rotated between locations. => Producto que rota entre lugares.
+%%translate es help: Choose the exact variant being moved. => Elija la variante exacta que se mueve.
+%%translate es help: Scan its label. => Escanee su etiqueta.
+%%translate fr help: Product being rotated between locations. => Produit en rotation entre les lieux.
+%%translate fr help: Choose the exact variant being moved. => Choisissez la variante exacte déplacée.
+%%translate fr help: Scan its label. => Scannez son étiquette.
+%%translate zh help: Product being rotated between locations. => 在地点间轮换的产品。
+%%translate zh help: Choose the exact variant being moved. => 请选择实际移动的型号。
+%%translate zh help: Scan its label. => 请扫描标签。
+%%translate hi help: Product being rotated between locations. => स्थानों के बीच घूमने वाला उत्पाद।
+%%translate hi help: Choose the exact variant being moved. => हिलाया जा रहा सटीक संस्करण चुनें।
+%%translate hi help: Scan its label. => उसका लेबल स्कैन करें।
+%%translate ar help: Product being rotated between locations. => المنتج المدوَّر بين المواقع.
+%%translate ar help: Choose the exact variant being moved. => اختر الطراز المنقول بدقة.
+%%translate ar help: Scan its label. => امسح ملصقه.
+%%translate es help: Quantity approved for movement. => Cantidad aprobada para el traslado.
+%%translate es help: It is what was approved to move. => Es lo autorizado a moverse.
+%%translate es help: Enter whole units. => Introduzca unidades enteras.
+%%translate fr help: Quantity approved for movement. => Quantité approuvée pour le transfert.
+%%translate fr help: It is what was approved to move. => C’est ce qui est autorisé à bouger.
+%%translate fr help: Enter whole units. => Saisissez des unités entières.
+%%translate zh help: Quantity approved for movement. => 批准调拨的数量。
+%%translate zh help: It is what was approved to move. => 即经批准可移动的数量。
+%%translate zh help: Enter whole units. => 请填整数。
+%%translate hi help: Quantity approved for movement. => आवाजाही के लिए स्वीकृत मात्रा।
+%%translate hi help: It is what was approved to move. => यही हिलाने की अनुमत मात्रा है।
+%%translate hi help: Enter whole units. => पूरी इकाइयाँ लिखें।
+%%translate ar help: Quantity approved for movement. => الكمية المعتمدة للنقل.
+%%translate ar help: It is what was approved to move. => هي المسموح بنقلها.
+%%translate ar help: Enter whole units. => أدخل وحدات كاملة.
+%%translate es help: Quantity dispatched from the source. => Cantidad expedida desde el origen.
+%%translate es help: Record it when the goods leave. => Regístrela cuando salga la mercancía.
+%%translate es help: Count before loading. => Cuente antes de cargar.
+%%translate fr help: Quantity dispatched from the source. => Quantité expédiée depuis l’origine.
+%%translate fr help: Record it when the goods leave. => Saisissez-la au départ de la marchandise.
+%%translate fr help: Count before loading. => Comptez avant le chargement.
+%%translate zh help: Quantity dispatched from the source. => 从来源地发出的数量。
+%%translate zh help: Record it when the goods leave. => 货物发出时记录。
+%%translate zh help: Count before loading. => 装车前请清点。
+%%translate hi help: Quantity dispatched from the source. => स्रोत से भेजी गई मात्रा।
+%%translate hi help: Record it when the goods leave. => माल निकलने पर दर्ज करें।
+%%translate hi help: Count before loading. => लादने से पहले गिनें।
+%%translate ar help: Quantity dispatched from the source. => الكمية المرسلة من المصدر.
+%%translate ar help: Record it when the goods leave. => سجّلها عند خروج البضاعة.
+%%translate ar help: Count before loading. => احصِ قبل التحميل.
+%%translate es help: Quantity accepted at the destination. => Cantidad aceptada en el destino.
+%%translate es help: A shortfall against shipped must be explained. => Una falta frente a lo enviado debe explicarse.
+%%translate fr help: Quantity accepted at the destination. => Quantité acceptée à destination.
+%%translate fr help: A shortfall against shipped must be explained. => Tout manque par rapport à l’expédié doit être expliqué.
+%%translate zh help: Quantity accepted at the destination. => 目的地验收的数量。
+%%translate zh help: A shortfall against shipped must be explained. => 少于发出量须说明原因。
+%%translate hi help: Quantity accepted at the destination. => गंतव्य पर स्वीकृत मात्रा।
+%%translate hi help: A shortfall against shipped must be explained. => भेजी से कम हो तो कारण बताना होगा।
+%%translate ar help: Quantity accepted at the destination. => الكمية المقبولة في الوجهة.
+%%translate ar help: A shortfall against shipped must be explained. => يجب تفسير أي نقص عن المشحون.
+%%translate es help: The application assigns this value to identify the Purchase Order record and never changes it. => La aplicación asigna este valor para identificar el registro de «Pedido de compra» y no lo cambia nunca.
+%%translate es help: Find and quote the record by its business name or number instead. => Busque y cite el registro por su nombre o número de negocio.
+%%translate fr help: The application assigns this value to identify the Purchase Order record and never changes it. => L’application attribue cette valeur pour identifier l’enregistrement « Bon de commande » et ne la modifie jamais.
+%%translate fr help: Find and quote the record by its business name or number instead. => Recherchez et citez plutôt l’enregistrement par son nom ou son numéro métier.
+%%translate zh help: The application assigns this value to identify the Purchase Order record and never changes it. => 应用分配此值用于标识“采购订单”记录，且永不更改。
+%%translate zh help: Find and quote the record by its business name or number instead. => 查找和引用记录时请使用其业务名称或编号。
+%%translate hi help: The application assigns this value to identify the Purchase Order record and never changes it. => एप्लिकेशन “क्रय आदेश” रिकॉर्ड की पहचान के लिए यह मान देता है और इसे कभी नहीं बदलता।
+%%translate hi help: Find and quote the record by its business name or number instead. => रिकॉर्ड को उसके व्यावसायिक नाम या संख्या से खोजें और उद्धृत करें।
+%%translate ar help: The application assigns this value to identify the Purchase Order record and never changes it. => يعيّن التطبيق هذه القيمة لتعريف سجل «أمر الشراء» ولا يغيّرها أبداً.
+%%translate ar help: Find and quote the record by its business name or number instead. => ابحث عن السجل واذكره باسمه أو رقمه التجاري.
+%%translate es help: The application assigns this value to identify the Stock Rotation Execution record and never changes it. => La aplicación asigna este valor para identificar el registro de «Ejecución de rotación de existencias» y no lo cambia nunca.
+%%translate fr help: The application assigns this value to identify the Stock Rotation Execution record and never changes it. => L’application attribue cette valeur pour identifier l’enregistrement « Exécution de rotation des stocks » et ne la modifie jamais.
+%%translate zh help: The application assigns this value to identify the Stock Rotation Execution record and never changes it. => 应用分配此值用于标识“库存轮换执行”记录，且永不更改。
+%%translate hi help: The application assigns this value to identify the Stock Rotation Execution record and never changes it. => एप्लिकेशन “स्टॉक रोटेशन निष्पादन” रिकॉर्ड की पहचान के लिए यह मान देता है और इसे कभी नहीं बदलता।
+%%translate ar help: The application assigns this value to identify the Stock Rotation Execution record and never changes it. => يعيّن التطبيق هذه القيمة لتعريف سجل «تنفيذ تدوير المخزون» ولا يغيّرها أبداً.
+%%translate es help: The application assigns this value to identify the Goods Received Item record and never changes it. => La aplicación asigna este valor para identificar el registro de «Artículo recibido» y no lo cambia nunca.
+%%translate fr help: The application assigns this value to identify the Goods Received Item record and never changes it. => L’application attribue cette valeur pour identifier l’enregistrement « Article réceptionné » et ne la modifie jamais.
+%%translate zh help: The application assigns this value to identify the Goods Received Item record and never changes it. => 应用分配此值用于标识“收货明细项”记录，且永不更改。
+%%translate hi help: The application assigns this value to identify the Goods Received Item record and never changes it. => एप्लिकेशन “प्राप्त माल मद” रिकॉर्ड की पहचान के लिए यह मान देता है और इसे कभी नहीं बदलता।
+%%translate ar help: The application assigns this value to identify the Goods Received Item record and never changes it. => يعيّن التطبيق هذه القيمة لتعريف سجل «صنف مستلم» ولا يغيّرها أبداً.
+%%translate es help: The application assigns this value to identify the Stock Rotation Item record and never changes it. => La aplicación asigna este valor para identificar el registro de «Partida de rotación de existencias» y no lo cambia nunca.
+%%translate fr help: The application assigns this value to identify the Stock Rotation Item record and never changes it. => L’application attribue cette valeur pour identifier l’enregistrement « Article de rotation des stocks » et ne la modifie jamais.
+%%translate zh help: The application assigns this value to identify the Stock Rotation Item record and never changes it. => 应用分配此值用于标识“库存轮换明细项”记录，且永不更改。
+%%translate hi help: The application assigns this value to identify the Stock Rotation Item record and never changes it. => एप्लिकेशन “स्टॉक रोटेशन मद” रिकॉर्ड की पहचान के लिए यह मान देता है और इसे कभी नहीं बदलता।
+%%translate ar help: The application assigns this value to identify the Stock Rotation Item record and never changes it. => يعيّن التطبيق هذه القيمة لتعريف سجل «بند تدوير المخزون» ولا يغيّرها أبداً.
