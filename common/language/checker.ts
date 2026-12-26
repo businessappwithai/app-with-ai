@@ -22,6 +22,7 @@
  *   2  bad invocation / file not found
  */
 
+import { MANAGED_REPORT_COLUMNS, reportOutputs } from "./report-aliases";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import type { EmlAttribute, EmlEntity, EmlModel, EmlRule, EmlWorkflow } from "./cli/src/model";
@@ -3210,6 +3211,39 @@ class CheckEngine {
     }
   }
 
+  /**
+   * EML308: a report names its own columns. A result column carrying the name of
+   * a column of an entity the report reads is that entity's definition shown as
+   * a report, and a change to the entity silently changes the report.
+   */
+  private checkReportAliases(
+    name: string,
+    subject: string | undefined,
+    sql: string,
+    line: number | undefined
+  ): void {
+    const read = this.model.entities.filter(
+      (e) => new RegExp(`\\bbus_${e.tableName}\\b`, "i").test(sql) || e.name === subject
+    );
+    if (read.length === 0) return;
+    const columns = new Set<string>(MANAGED_REPORT_COLUMNS);
+    for (const entity of read) {
+      for (const attribute of entity.attributes) columns.add(attribute.name.toLowerCase());
+    }
+    const reused = reportOutputs(sql)
+      .map((o) => o.name)
+      .filter((o) => o === "*" || columns.has(o));
+    if (reused.length === 0) return;
+    this.warn(
+      "EML308",
+      `%%report "${name}" returns ${reused.map((o) => `"${o}"`).join(", ")} under ${reused.length === 1 ? "an entity's column name" : "entity column names"}.`,
+      {
+        line,
+        hint: 'Give every column of a report its own name: "status AS claim_status". Point x: and y: at those names, and never SELECT *.',
+      }
+    );
+  }
+
   // EML290-EML299: %%report directive checks
   // -------------------------------------------------------------------------
   //
@@ -3531,6 +3565,7 @@ class CheckEngine {
         );
       }
 
+      this.checkReportAliases(report.name, report.entity, report.sql, lineNo);
       this.checkMobileValue("report", report.name, report.mobile, lineNo);
 
       // EML295: an entity that does not exist is almost always a typo, and it

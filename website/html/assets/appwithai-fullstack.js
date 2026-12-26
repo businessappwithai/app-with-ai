@@ -7210,6 +7210,113 @@ var init_dictionary_directives = __esm(() => {
   ENTITY_MOBILE_LINE = /^\s*%%entity\s+([A-Za-z_]\w*)\s+mobile\s*:\s*(.*)$/;
 });
 
+// common/language/report-aliases.ts
+function sqlTokens(sql) {
+  const tokens = [];
+  let depth = 0;
+  for (const match of sql.matchAll(TOKEN)) {
+    const text = match[0];
+    if (/^\s+$/.test(text))
+      continue;
+    if (text === ")")
+      depth--;
+    tokens.push({ text, start: match.index, end: match.index + text.length, depth });
+    if (text === "(")
+      depth++;
+  }
+  return tokens;
+}
+function output(item) {
+  const first = item[0];
+  const last = item[item.length - 1];
+  const span = { start: first.start, end: last.end };
+  const before = item[item.length - 2];
+  if (before && before.text.toLowerCase() === "as" && IDENTIFIER.test(last.text)) {
+    return { ...span, name: bare(last.text), aliasStart: last.start };
+  }
+  if (last.text === "*" && (item.length === 1 || before?.text === ".")) {
+    return { ...span, name: "*" };
+  }
+  let cast = item.length - 1;
+  while (cast >= 0 && !(item[cast]?.text === "::" && item[cast]?.depth === first.depth))
+    cast--;
+  const column = cast > 0 ? item.slice(0, cast) : item;
+  if (column.every((token, i) => i % 2 === 0 ? IDENTIFIER.test(token.text) : token.text === ".")) {
+    return { ...span, name: bare(column[column.length - 1].text) };
+  }
+  if (cast < 0 && before && IDENTIFIER.test(last.text) && !NOT_AN_ALIAS.has(last.text.toLowerCase()) && (before.text === ")" || before.text.toLowerCase() === "end" || /^['\d]/.test(before.text))) {
+    return { ...span, name: bare(last.text), aliasStart: last.start };
+  }
+  return { ...span, name: "" };
+}
+function reportOutputs(sql) {
+  const tokens = sqlTokens(sql);
+  let i = tokens.findIndex((token) => token.depth === 0 && token.text.toLowerCase() === "select");
+  if (i < 0)
+    return [];
+  i++;
+  const word = (at) => tokens[at]?.text.toLowerCase();
+  if (word(i) === "distinct") {
+    i++;
+    if (word(i) === "on") {
+      i += 2;
+      while (i < tokens.length && tokens[i].depth > 0)
+        i++;
+      i++;
+    }
+  } else if (word(i) === "all")
+    i++;
+  const outputs = [];
+  let item = [];
+  const close = () => {
+    if (item.length > 0)
+      outputs.push(output(item));
+    item = [];
+  };
+  for (;i < tokens.length; i++) {
+    const token = tokens[i];
+    if (token.depth === 0) {
+      if (token.text === ",") {
+        close();
+        continue;
+      }
+      const comparison = word(i) === "from" && word(i - 1) === "distinct";
+      if (LIST_ENDS.has(token.text.toLowerCase()) && !comparison)
+        break;
+    }
+    item.push(token);
+  }
+  close();
+  return outputs;
+}
+var MANAGED_REPORT_COLUMNS, TOKEN, IDENTIFIER, NOT_AN_ALIAS, LIST_ENDS, bare = (identifier) => identifier.replace(/^"|"$/g, "").toLowerCase();
+var init_report_aliases = __esm(() => {
+  MANAGED_REPORT_COLUMNS = [
+    "id",
+    "created_at",
+    "updated_at",
+    "version",
+    "doc_status"
+  ];
+  TOKEN = /\s+|'(?:[^']|'')*'|"(?:[^"]|"")*"|[A-Za-z_][A-Za-z0-9_$]*|\d+(?:\.\d+)?|::|<>|!=|<=|>=|\|\||./gs;
+  IDENTIFIER = /^(?:[A-Za-z_][A-Za-z0-9_$]*|"(?:[^"]|"")*")$/;
+  NOT_AN_ALIAS = new Set(["end", "null", "true", "false", "unknown"]);
+  LIST_ENDS = new Set([
+    "from",
+    "where",
+    "group",
+    "order",
+    "having",
+    "limit",
+    "offset",
+    "union",
+    "intersect",
+    "except",
+    "window",
+    ";"
+  ]);
+});
+
 // common/language/cli/src/model.ts
 function emptyModel() {
   return {
@@ -10687,6 +10794,23 @@ class CheckEngine {
       });
     }
   }
+  checkReportAliases(name, subject, sql, line) {
+    const read = this.model.entities.filter((e) => new RegExp(`\\bbus_${e.tableName}\\b`, "i").test(sql) || e.name === subject);
+    if (read.length === 0)
+      return;
+    const columns = new Set(MANAGED_REPORT_COLUMNS);
+    for (const entity of read) {
+      for (const attribute of entity.attributes)
+        columns.add(attribute.name.toLowerCase());
+    }
+    const reused = reportOutputs(sql).map((o) => o.name).filter((o) => o === "*" || columns.has(o));
+    if (reused.length === 0)
+      return;
+    this.warn("EML308", `%%report "${name}" returns ${reused.map((o) => `"${o}"`).join(", ")} under ${reused.length === 1 ? "an entity's column name" : "entity column names"}.`, {
+      line,
+      hint: 'Give every column of a report its own name: "status AS claim_status". Point x: and y: at those names, and never SELECT *.'
+    });
+  }
   checkTabDirectives() {
     const columnsOf = new Map(this.model.entities.map((e) => [
       e.name,
@@ -10904,6 +11028,7 @@ class CheckEngine {
           hint: "A chart needs the two result columns it draws: x: <column> y: <column>. Drop chart: to keep it as a table."
         });
       }
+      this.checkReportAliases(report.name, report.entity, report.sql, lineNo);
       this.checkMobileValue("report", report.name, report.mobile, lineNo);
       if (report.entity && !entityNames.has(report.entity)) {
         this.warn("EML295", `%%report "${report.name}" names entity "${report.entity}", which this model does not declare.`, {
@@ -12270,6 +12395,7 @@ function checkSource(source) {
 }
 var useColor, LIFECYCLE_COLUMN_NAMES, MANAGED_COLUMN_NAMES2, AUTOMATION_WORKFLOW, AUTO_TYPE_DIRECTIVE2, AUTO_PROP_DIRECTIVE2, RESERVED_PAGE_NAMES, PERSON_ROLE_COLUMN_NAMES, SAGA_GUARD_OPERATORS, REPORTS_PER_ROLE = 50, DASHBOARDS_PER_ROLE = 10, DASHBOARD_MIN_REPORTS = 3, AUTO_FIXABLE_CODES;
 var init_checker = __esm(() => {
+  init_report_aliases();
   init_memory_fs();
   init_node_path();
   init_parser();
@@ -13542,6 +13668,7 @@ var appwithai_language_default = {
         EML195: "error - the computed column is also something that needs storage: the key, a foreign key, required, unique, the state field, the identifier, an %%index column, or a column with enum:, default:, min:, max:, sort:, mandatory: or readonly:.",
         EML196: "error - both rollup: and calculated: on one column.",
         EML198: "warning - a total stored on a header whose line items (%%entity parent:) carry the figures, read by no %%rule, %%action or saga step, guard or loop. Declare it rollup: or calculated:.",
+        EML308: "warning - a %%report returns a column under the name of a column of an entity it reads (or SELECT *). Give each result column a name of the report's own, status AS claim_status, and point x:, y: and ORDER BY at it.",
         EML197: "error - something the server evaluates reads the computed column, which it never sees: a %%rule on the entity or its graph, a %%action, a saga's %%step, %%guard or %%loop, a %%tab order: or where:, or a %%report reading its table."
       }
     },
@@ -14859,7 +14986,7 @@ var appwithai_language_default = {
         }
       ],
       signIn: "Two applications, two sign-ins, never merged. The application's account for a role is <role>@<app>.example.com and the reporting account is <role>@<app>.reports.example.com; the administrator is admin@admin.com on both sides, as two different accounts in two different user tables. Neither password works on the other side. A role in the application decides what a user may do to a record; a reporting role decides which tables their queries may read. Only read rules narrow a reporting role.",
-      verification: "The checker holds %%report to its shape (EML290-EML296), %%dashboard to its shape (EML297) and every declared role to the reporting minimums (EML298, EML299), and cannot see whether a column exists. common/scripts/check-reporting-pack.ts in app-and-report-with-ai-tanstack runs every derived and authored query against a schema the generator actually emitted."
+      verification: "The checker holds %%report to its shape (EML290-EML296) and to column names of its own (EML308), %%dashboard to its shape (EML297) and every declared role to the reporting minimums (EML298, EML299), and cannot see whether a column exists. common/scripts/check-reporting-pack.ts in app-and-report-with-ai-tanstack runs every derived and authored query against a schema the generator actually emitted."
     },
     generatedE2E: {
       description: "Every generated application carries an end-to-end suite that is derived from the same model and runs on demand from its docker-compose.yml. Nothing in it is written by hand per application: the generator (packages/generator/src/generators/tests/bun-e2e.generator.ts) renders the tests/ project from the parsed model, and the reporting suites read the same reporting-pack.json the seeder loaded.",

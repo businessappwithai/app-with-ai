@@ -1422,7 +1422,9 @@ The checker holds it to its shape and no further: a query must exist
 key a report is stored under and the platform keeps one report per title (`EML292`), the query must begin `SELECT` or
 `WITH` rather than write, and be one statement (`EML293`), a `chart:` must name both `x:` and `y:`
 (`EML294`), an `entity:` must be one the model declares (`EML295`), and a chart
-type must be one of `bar`, `line`, `pie`, `area` (`EML296`). It cannot tell you
+type must be one of `bar`, `line`, `pie`, `area` (`EML296`). Every column it
+returns has a name of the report's own, never an entity column's
+(`reference AS job_reference`; `EML308`, §7.2.5). It cannot tell you
 a column name is wrong — it has no database.
 
 **`%%dashboard` groups a role's own reports.** It names the declared `%%rbac`
@@ -1468,7 +1470,7 @@ a foreign key as `VARCHAR`; it is not any more, and a cast left in is now what
 breaks the query.
 
 ```
-%%report unassigned-jobs title: Jobs with no engineer help: The dispatcher's first question every morning. sql: SELECT reference, scheduled_for FROM bus_job WHERE engineer_id IS NULL AND status = 'scheduled' AND deleted_at IS NULL ORDER BY scheduled_for
+%%report unassigned-jobs title: Jobs with no engineer help: The dispatcher's first question every morning. sql: SELECT reference AS job_reference, scheduled_for AS job_scheduled_for FROM bus_job WHERE engineer_id IS NULL AND status = 'scheduled' AND deleted_at IS NULL ORDER BY scheduled_for
 ```
 
 **Do not tell a user a directive "will do X" without checking its status.**
