@@ -2,6 +2,9 @@
 %%meta languages: zh, hi, es, fr, ar
 %%meta kind: erd
 %%meta version: 1.2.0
+%%meta help: This application runs the commercial, planning, channel and service work of a manufacturer, from the agreements and forecasts that commit demand to the assets, warranties and repairs that follow each sale.
+%%meta help: Commercial staff agree sales agreements and orders with accounts, planners forecast demand by period and programme, channel managers run rebates, partner inventory and samples, and service teams resolve cases, work orders, returns, depot repairs and warranty claims.
+%%meta help: Agreements, forecasts, claims, service work and shipments move through their stages only by the buttons on each record, and finished records are locked so that what was committed and paid remains as evidence.
 %%enum AccountType: customer, prospect, distributor, supplier
 %%enum PartnerTier: strategic, gold, silver, registered
 %%enum ProductType: finished_good, component, spare_part, service
@@ -867,147 +870,157 @@ SalesAgreement ||--o{ Order : "sales_agreement_id"
 PriceBook ||--o{ Order : "price_book_id"
 Order ||--o{ OrderLine : "order_id"
 Product ||--o{ OrderLine : "product_id"
-%%entity Employee help: An internal user who owns, approves, plans, sells, services, or reviews manufacturing business records.
+%%entity Employee help: An internal user who owns, approves, plans, sells, services, or reviews manufacturing business records. Add one for each person who owns accounts, approves forecasts and claims, carries targets or is assigned service work. Deactivate a leaver rather than deleting them, so approvals and assignments already recorded still name who acted.
+%%tab Employee help: Enter the full name and the work email address, check that the address is not already used, and leave Active switched on only while the person should receive new work.
 %%entity Employee icon: UserCog
 %%entity Employee identifier: full_name, email
-%%field Employee.id help: System identifier for this employee; use the business name or number in searches.
-%%field Employee.full_name help: Name shown in assignments, approvals, and audit history.
-%%field Employee.email help: Unique work address used for sign-in and workflow notifications.
-%%field Employee.active help: Whether this employee may receive new assignments or approvals.
-%%section entity: Employee; name: Employee; help: Record the business facts employees need to create, review, and act on this employee.; rows: full_name, email | active
+%%field Employee.id help: The application assigns this value to identify the Employee record and never changes it. Find and quote the record by its business name or number instead.
+%%field Employee.full_name help: Name shown in assignments, approvals, and audit history. Enter it as colleagues know the person, because it is what every owner lookup lists.
+%%field Employee.email help: Unique work address used for sign-in and workflow notifications. No two employees may share it.
+%%field Employee.active help: Whether this employee may receive new assignments or approvals. Switch it off when the person leaves or changes role.
+%%section entity: Employee; name: Employee; help: Who the person is, how the application reaches them and whether new assignments may be given to them.; rows: full_name, email | active
 %%index Employee(full_name)
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on Employee.read
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on Employee.create
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on Employee.update
-%%entity Account help: A customer, prospect, distributor, or supplier whose commercial and service history is managed as one business relationship.
+%%entity Account help: A customer, prospect, distributor, or supplier whose commercial and service history is managed as one business relationship. Create it before any contact, agreement, order or service record, because all of them point back to it. Search by name and account number first, since a duplicate splits one company's commitments and claims between two records.
+%%tab Account help: Record the trading name, the account number your enterprise system uses, the commercial type, currency and country, and clear Active when no new business may be opened. Search the list by name and account number before saving a new one.
 %%entity Account icon: Building2
 %%entity Account identifier: name, account_number
-%%field Account.id help: System identifier for this account; use the business name or number in searches.
-%%field Account.name help: Trading name used on agreements, forecasts, orders, visits, and service records.
-%%field Account.account_number help: ERP customer or supplier number used to reconcile transactions.
+%%field Account.id help: The application assigns this value to identify the Account record and never changes it. Find and quote the record by its business name or number instead.
+%%field Account.name help: Trading name used on agreements, forecasts, orders, visits, and service records. Use the legal trading name so that documents match the customer's own.
+%%field Account.account_number help: ERP customer or supplier number used to reconcile transactions. It must be unique, and integrations match on it.
 %%field Account.account_type enum: AccountType
-%%field Account.account_type help: Commercial role this organisation plays in the value chain.
+%%field Account.account_type help: Commercial role this organisation plays in the value chain. Choose customer, prospect, distributor or supplier.
 %%field Account.currency enum: Currency
-%%field Account.currency help: Default currency used when planning and settling business with this account.
-%%field Account.country help: Country governing tax, service coverage, and commercial terms.
-%%field Account.active help: Whether new commercial and service activity may be opened for this account.
-%%section entity: Account; name: Account; help: Record the business facts employees need to create, review, and act on this account.; rows: name, account_number | account_type, currency | country, active
+%%field Account.currency help: Default currency used when planning and settling business with this account. Agreement values and prices for them are read in it.
+%%field Account.country help: Country governing tax, service coverage, and commercial terms. Enter the country where the account is billed.
+%%field Account.active help: Whether new commercial and service activity may be opened for this account. Existing records stay readable when it is off.
+%%section entity: Account; name: Account; help: The identity, commercial role, currency and country that agreements, orders and service records take from this account.; rows: name, account_number | account_type, currency | country, active
 %%index Account(name)
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on Account.read
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on Account.create
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on Account.update
-%%entity Contact help: A named person at an account who participates in buying, planning, service, finance, or executive decisions.
+%%entity Contact help: A named person at an account who participates in buying, planning, service, finance, or executive decisions. Add one for each buyer, planner, service, finance or executive person you deal with, always under their account. Visits and sample requests name a contact, so keep addresses current and clear Active when the person leaves the company.
+%%tab Contact help: Choose the account first, search by email before adding, then record the name, address, direct number and role so that the right person receives each communication. Clear Active instead of deleting a person who has left the account.
 %%entity Contact icon: Contact
 %%entity Contact identifier: account_id, full_name
-%%field Contact.id help: System identifier for this contact; use the business name or number in searches.
-%%field Contact.account_id help: Organisation this person represents.
-%%field Contact.full_name help: Name employees use when addressing this person.
-%%field Contact.email help: Primary address for agreement, forecast, visit, or service communication.
-%%field Contact.phone help: Direct number used for time-sensitive coordination.
+%%field Contact.id help: The application assigns this value to identify the Contact record and never changes it. Find and quote the record by its business name or number instead.
+%%field Contact.account_id help: Organisation this person represents. Choose it before anything else, since the contact is listed under it.
+%%field Contact.full_name help: Name employees use when addressing this person. Spell it as they sign their own correspondence.
+%%field Contact.email help: Primary address for agreement, forecast, visit, or service communication. No two contacts may hold the same address.
+%%field Contact.phone help: Direct number used for time-sensitive coordination. Include the country code for people abroad.
 %%field Contact.contact_role enum: ContactRole
-%%field Contact.contact_role help: Business responsibility that determines the conversations and alerts this person receives.
-%%field Contact.active help: Whether this person is still an approved contact for new communication.
-%%section entity: Contact; name: Contact; help: Record the business facts employees need to create, review, and act on this contact.; rows: account_id, full_name | email, phone | contact_role, active
+%%field Contact.contact_role help: Business responsibility that determines the conversations and alerts this person receives. Choose buyer, planner, service, finance or executive.
+%%field Contact.active help: Whether this person is still an approved contact for new communication. Past visits and requests keep their name when it is off.
+%%section entity: Contact; name: Contact; help: Which account the person represents, how to reach them and the responsibility that decides what they are told.; rows: account_id, full_name | email, phone | contact_role, active
 %%index Contact(account_id)
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on Contact.read
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on Contact.create
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on Contact.update
-%%entity ProductCategory help: A managed hierarchy node used to organise products for selling, forecasting, service, and analytics.
+%%entity ProductCategory help: A managed hierarchy node used to organise products for selling, forecasting, service, and analytics. Build the tree from the top down, since a category needs its parent to exist first, and retire a branch by clearing Active so that earlier sales of its products still report under it. Forecasts, qualifications and reports group products by this tree.
+%%tab ProductCategory help: Enter the category name as it should appear in product lookups, choose the higher category unless this is a top level one, and check that no category with the same name already exists under it.
 %%entity ProductCategory icon: Boxes
 %%entity ProductCategory identifier: name, parent_category_id
-%%field ProductCategory.id help: System identifier for this product category; use the business name or number in searches.
-%%field ProductCategory.name help: Category label employees and partners use when navigating the catalogue.
-%%field ProductCategory.parent_category_id help: Higher catalogue category, blank only for a root category.
-%%field ProductCategory.active help: Whether products may still be assigned to this category.
-%%section entity: ProductCategory; name: Product Category; help: Record the business facts employees need to create, review, and act on this product category.; rows: name, parent_category_id | active
+%%field ProductCategory.id help: The application assigns this value to identify the Product Category record and never changes it. Find and quote the record by its business name or number instead.
+%%field ProductCategory.name help: Category label employees and partners use when navigating the catalogue. Keep it short enough to read in a list.
+%%field ProductCategory.parent_category_id help: Higher catalogue category, blank only for a root category. A category must never be placed beneath itself.
+%%field ProductCategory.active help: Whether products may still be assigned to this category. Products already in it keep their category.
+%%section entity: ProductCategory; name: Product Category; help: The label of the category and its place in the catalogue tree.; rows: name, parent_category_id | active
 %%index ProductCategory(name)
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on ProductCategory.read
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on ProductCategory.create
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on ProductCategory.update
-%%entity Product help: A finished good, component, spare part, or service offered across commercial and service processes.
+%%entity Product help: A finished good, component, spare part, or service offered across commercial and service processes. Agreements, forecasts, orders, inventory, assets and claims all refer to it, so create it once with its stock-keeping code and unit, and stop new use by clearing Active rather than deleting it. Maintain its attributes and bundled components on the tabs below.
+%%tab Product help: Choose the category, enter the stock-keeping code exactly as your enterprise system holds it, then the name, product type and unit of measure, and add attributes and components on the tabs below.
 %%entity Product icon: Package
 %%entity Product identifier: category_id, sku
-%%field Product.id help: System identifier for this product; use the business name or number in searches.
-%%field Product.category_id help: Catalogue category controlling navigation and reporting.
-%%field Product.sku help: Stable stock-keeping code shared with ERP and inventory systems.
-%%field Product.name help: Customer-facing product name shown on agreements and orders.
+%%field Product.id help: The application assigns this value to identify the Product record and never changes it. Find and quote the record by its business name or number instead.
+%%field Product.category_id help: Catalogue category controlling navigation and reporting. Move a product to another category only when reporting should follow it.
+%%field Product.sku help: Stable stock-keeping code shared with ERP and inventory systems. No two products may share it, and it should not change once used.
+%%field Product.name help: Customer-facing product name shown on agreements and orders. Use the wording the customer will recognise on a delivery note.
 %%field Product.product_type enum: ProductType
-%%field Product.product_type help: Operational treatment of the item across planning, inventory, and service.
+%%field Product.product_type help: Operational treatment of the item across planning, inventory, and service. Choose finished good, component, spare part or service.
 %%field Product.unit_of_measure enum: UnitOfMeasure
-%%field Product.unit_of_measure help: Unit in which quantities are forecast, sold, stocked, and serviced.
-%%field Product.active help: Whether this product can be added to new transactions.
-%%section entity: Product; name: Product; help: Record the business facts employees need to create, review, and act on this product.; rows: category_id, sku | name, product_type | unit_of_measure, active
+%%field Product.unit_of_measure help: Unit in which quantities are forecast, sold, stocked, and serviced. Keep it unchanged once quantities have been recorded against the product.
+%%field Product.active help: Whether this product can be added to new transactions. History that already names it stays intact.
+%%section entity: Product; name: Product; help: The catalogue identity of the item and how it is planned, stocked and serviced.; rows: category_id, sku | name, product_type | unit_of_measure, active
 %%index Product(category_id)
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on Product.read
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on Product.create
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on Product.update
-%%entity ProductAttribute help: A governed characteristic used to configure, match, and compare products and assets.
+%%entity ProductAttribute help: A governed characteristic used to configure, match, and compare products and assets. Record one line for each characteristic that sales, service or a customer needs to compare, such as a dimension or rating, on the tab of the product it describes. Service and qualification staff read these values when they match an asset or a customer requirement to a product, so keep them approved and current.
+%%tab ProductAttribute help: Open the product first, add one characteristic at a time with its approved value and unit, and check that the same characteristic is not already listed with a different value.
 %%entity ProductAttribute icon: ListFilter
 %%entity ProductAttribute identifier: product_id, name
 %%entity ProductAttribute parent: Product
-%%field ProductAttribute.id help: System identifier for this product attribute; use the business name or number in searches.
-%%field ProductAttribute.product_id help: Product whose configuration this characteristic describes.
-%%field ProductAttribute.name help: Characteristic name understood by sales, service, and customers.
-%%field ProductAttribute.value help: Approved value recorded for this product.
-%%field ProductAttribute.unit help: Unit or scale that makes the value meaningful.
-%%section entity: ProductAttribute; name: Product Attribute; help: Record the business facts employees need to create, review, and act on this product attribute.; rows: product_id, name | value, unit
+%%field ProductAttribute.id help: The application assigns this value to identify the Product Attribute record and never changes it. Find and quote the record by its business name or number instead.
+%%field ProductAttribute.product_id help: Product whose configuration this characteristic describes. The line is kept and shown under that product.
+%%field ProductAttribute.name help: Characteristic name understood by sales, service, and customers. Use the same wording on similar products so that they can be compared.
+%%field ProductAttribute.value help: Approved value recorded for this product. Enter only the figure or choice and put its unit in the Unit field.
+%%field ProductAttribute.unit help: Unit or scale that makes the value meaningful. Leave it empty for a value that has no unit, such as a colour.
+%%section entity: ProductAttribute; name: Product Attribute; help: One named characteristic of the product, with the value and unit approved for it.; rows: product_id, name | value, unit
 %%index ProductAttribute(product_id)
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on ProductAttribute.read
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on ProductAttribute.create
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on ProductAttribute.update
-%%entity ProductBundle help: A sellable relationship between a parent product and an included or recommended component.
+%%entity ProductBundle help: A sellable relationship between a parent product and an included or recommended component. Add one line for each component sold or recommended with a product, so that a quotation proposes the right quantity and nothing required is left out. Review the lines whenever the parent product or a component is withdrawn.
+%%tab ProductBundle help: Open the parent product, enter the component stock-keeping code exactly as it appears on that component, set the default quantity and mark whether the configuration is invalid without it. Review the existing lines so that no component is listed twice.
 %%entity ProductBundle icon: PackagePlus
 %%entity ProductBundle identifier: product_id, component_sku
 %%entity ProductBundle parent: Product
-%%field ProductBundle.id help: System identifier for this product bundle; use the business name or number in searches.
-%%field ProductBundle.product_id help: Main product presented to the buyer.
-%%field ProductBundle.component_sku help: Stock-keeping code of the included or recommended component.
-%%field ProductBundle.quantity help: Default component quantity proposed for one parent product.
-%%field ProductBundle.required help: Whether the component must be included for a valid configuration.
-%%section entity: ProductBundle; name: Product Bundle; help: Record the business facts employees need to create, review, and act on this product bundle.; rows: product_id, component_sku | quantity, required
+%%field ProductBundle.id help: The application assigns this value to identify the Product Bundle record and never changes it. Find and quote the record by its business name or number instead.
+%%field ProductBundle.product_id help: Main product presented to the buyer. The component lines are listed on this product.
+%%field ProductBundle.component_sku help: Stock-keeping code of the included or recommended component. Copy it from the component product so that stock can be matched.
+%%field ProductBundle.quantity help: Default component quantity proposed for one parent product. It is expressed in the unit of measure of the component.
+%%field ProductBundle.required help: Whether the component must be included for a valid configuration. Leave it off for an accessory the buyer may decline.
+%%section entity: ProductBundle; name: Product Bundle; help: The component proposed with the parent product, how many, and whether it is compulsory.; rows: product_id, component_sku | quantity, required
 %%index ProductBundle(product_id)
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on ProductBundle.read
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on ProductBundle.create
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on ProductBundle.update
-%%entity Supplier help: An approved source of products, parts, warranty recovery, or repair services.
+%%entity Supplier help: An approved source of products, parts, warranty recovery, or repair services. Create the account for the company first, then register it here with its procurement code. Only an approved supplier should be given new sourcing or recovery work, and the quality rating informs that decision. The products it provides are listed below it, and recovery claims for defective parts are raised against this record.
+%%tab Supplier help: Choose the supplier's account, enter the procurement code your enterprise system uses, tick Approved only after the sourcing checks are complete, and then list the products it provides below. Search by supplier code first to avoid registering the same source twice.
 %%entity Supplier icon: Factory
 %%entity Supplier identifier: account_id, supplier_code
-%%field Supplier.id help: System identifier for this supplier; use the business name or number in searches.
-%%field Supplier.account_id help: Account record containing the supplier legal and contact identity.
-%%field Supplier.supplier_code help: ERP procurement code used on recovery and service transactions.
-%%field Supplier.approved help: Whether new sourcing and recovery activity may be assigned to this supplier.
-%%field Supplier.quality_rating help: Current supplier quality score used during sourcing and recovery reviews.
-%%section entity: Supplier; name: Supplier; help: Record the business facts employees need to create, review, and act on this supplier.; rows: account_id, supplier_code | approved, quality_rating
+%%field Supplier.id help: The application assigns this value to identify the Supplier record and never changes it. Find and quote the record by its business name or number instead.
+%%field Supplier.account_id help: Account record containing the supplier legal and contact identity. Legal name and contacts are maintained there, not here.
+%%field Supplier.supplier_code help: ERP procurement code used on recovery and service transactions. No two suppliers may share it.
+%%field Supplier.approved help: Whether new sourcing and recovery activity may be assigned to this supplier. Clear it to stop new work while keeping the history.
+%%field Supplier.quality_rating help: Current supplier quality score used during sourcing and recovery reviews. Update it after each supplier review.
+%%section entity: Supplier; name: Supplier; help: The company behind the supplier, its procurement code, approval and quality standing.; rows: account_id, supplier_code | approved, quality_rating
 %%index Supplier(account_id)
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on Supplier.read
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on Supplier.create
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on Supplier.update
-%%entity SupplierProduct help: An approved relationship between a supplier and a product, including sourcing identity, lead time, and recovery responsibility.
+%%entity SupplierProduct help: An approved relationship between a supplier and a product, including sourcing identity, lead time, and recovery responsibility. Add one for each product a supplier provides or stands behind. The lead time feeds purchasing, and the recoverable flag decides whether warranty cost on that product can be claimed back. Review it whenever the supply contract changes.
+%%tab SupplierProduct help: Open the supplier, pick the product, enter the part number exactly as the supplier quotes it, the lead time in calendar days, and confirm from the supply contract whether warranty recovery applies.
 %%entity SupplierProduct icon: PackageCheck
 %%entity SupplierProduct identifier: supplier_id, product_id
 %%entity SupplierProduct parent: Supplier
-%%field SupplierProduct.id help: System identifier for this supplier product; use the business name or number in searches.
-%%field SupplierProduct.supplier_id help: Approved supplier providing or backing the product.
-%%field SupplierProduct.product_id help: Product sourced from or recoverable against the supplier.
-%%field SupplierProduct.supplier_part_number help: Supplier reference used on procurement and recovery documents.
-%%field SupplierProduct.lead_time_days help: Expected calendar days from release to receipt.
-%%field SupplierProduct.warranty_recoverable help: Whether eligible warranty cost may be recovered from this supplier.
-%%section entity: SupplierProduct; name: Supplier Product; help: Record the business facts employees need to create, review, and act on this supplier product.; rows: supplier_id, product_id | supplier_part_number, lead_time_days | warranty_recoverable
+%%field SupplierProduct.id help: The application assigns this value to identify the Supplier Product record and never changes it. Find and quote the record by its business name or number instead.
+%%field SupplierProduct.supplier_id help: Approved supplier providing or backing the product. The relationship is listed on that supplier.
+%%field SupplierProduct.product_id help: Product sourced from or recoverable against the supplier. One supplier may be linked to many products.
+%%field SupplierProduct.supplier_part_number help: Supplier reference used on procurement and recovery documents. It is what the supplier will ask for on any enquiry.
+%%field SupplierProduct.lead_time_days help: Expected calendar days from release to receipt. Purchasing plans release dates from it.
+%%field SupplierProduct.warranty_recoverable help: Whether eligible warranty cost may be recovered from this supplier. Tick it only where the supply agreement provides for recovery.
+%%section entity: SupplierProduct; name: Supplier Product; help: What this supplier calls the product, how long it takes and whether warranty cost can be recovered.; rows: supplier_id, product_id | supplier_part_number, lead_time_days | warranty_recoverable
 %%index SupplierProduct(supplier_id)
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on SupplierProduct.read
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on SupplierProduct.create
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on SupplierProduct.update
-%%entity ChannelPartner help: A distributor, dealer, or reseller that sells, stocks, services, or claims incentives on the manufacturer’s behalf.
+%%entity ChannelPartner help: A distributor, dealer, or reseller that sells, stocks, services, or claims incentives on the manufacturer’s behalf. Register the partner's account here when it is authorised to trade. Its tier sets benefits and approval limits, and its code is what inventory submissions and rebate claims are matched by. Inventory reports, rebate memberships and claims all attach to this record, so review its tier at each partner review.
+%%tab ChannelPartner help: Choose the partner's account, give it a unique partner code, set its tier and the date it was authorised, and clear Active as soon as it may no longer submit orders or claims.
 %%entity ChannelPartner icon: Handshake
 %%entity ChannelPartner identifier: account_id, partner_code
-%%field ChannelPartner.id help: System identifier for this channel partner; use the business name or number in searches.
-%%field ChannelPartner.account_id help: Account record representing the partner organisation.
-%%field ChannelPartner.partner_code help: Unique channel identifier used in inventory and incentive submissions.
+%%field ChannelPartner.id help: The application assigns this value to identify the Channel Partner record and never changes it. Find and quote the record by its business name or number instead.
+%%field ChannelPartner.account_id help: Account record representing the partner organisation. Contacts and addresses are kept on that account.
+%%field ChannelPartner.partner_code help: Unique channel identifier used in inventory and incentive submissions. It must be unique and stay with the partner.
 %%field ChannelPartner.tier enum: PartnerTier
-%%field ChannelPartner.tier help: Relationship tier governing benefits, targets, and approval limits.
-%%field ChannelPartner.onboarded_on help: Date the partner became authorised to transact.
-%%field ChannelPartner.active help: Whether the partner may submit orders, inventory, and claims.
-%%section entity: ChannelPartner; name: Channel Partner; help: Record the business facts employees need to create, review, and act on this channel partner.; rows: account_id, partner_code | tier, onboarded_on | active
+%%field ChannelPartner.tier help: Relationship tier governing benefits, targets, and approval limits. Choose strategic, gold, silver or registered.
+%%field ChannelPartner.onboarded_on help: Date the partner became authorised to transact. Claims for business before this date should be questioned.
+%%field ChannelPartner.active help: Whether the partner may submit orders, inventory, and claims. Past submissions remain on record when it is off.
+%%section entity: ChannelPartner; name: Channel Partner; help: The partner organisation, its channel code, tier and authorisation to trade.; rows: account_id, partner_code | tier, onboarded_on | active
 %%index ChannelPartner(account_id)
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on ChannelPartner.read
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on ChannelPartner.create
@@ -4710,3 +4723,818 @@ S2 --> S3([Response queued])
 %%translate ar: Commercial = تجاري
 %%translate ar: Planning = التخطيط
 %%translate ar: Operations = التشغيل
+%%translate es help: This application runs the commercial, planning, channel and service work of a manufacturer, from the agreements and forecasts that commit demand to the assets, warranties and repairs that follow each sale. => Esta aplicación lleva el trabajo comercial, de planificación, de canal y de servicio de un fabricante, desde los acuerdos y previsiones que comprometen la demanda hasta los activos, garantías y reparaciones que siguen a cada venta.
+%%translate fr help: This application runs the commercial, planning, channel and service work of a manufacturer, from the agreements and forecasts that commit demand to the assets, warranties and repairs that follow each sale. => Cette application porte le travail commercial, de planification, de réseau et de service d’un fabricant, depuis les accords et les prévisions qui engagent la demande jusqu’aux équipements, garanties et réparations qui suivent chaque vente.
+%%translate zh help: This application runs the commercial, planning, channel and service work of a manufacturer, from the agreements and forecasts that commit demand to the assets, warranties and repairs that follow each sale. => 本应用承载制造企业的商务、计划、渠道和服务工作，从锁定需求的协议和预测，到每笔销售之后的资产、质保和维修。
+%%translate hi help: This application runs the commercial, planning, channel and service work of a manufacturer, from the agreements and forecasts that commit demand to the assets, warranties and repairs that follow each sale. => यह एप्लिकेशन एक निर्माता के वाणिज्यिक, नियोजन, चैनल और सेवा कार्य को चलाता है, माँग तय करने वाले समझौतों और पूर्वानुमानों से लेकर हर बिक्री के बाद की परिसंपत्तियों, वारंटी और मरम्मत तक।
+%%translate ar help: This application runs the commercial, planning, channel and service work of a manufacturer, from the agreements and forecasts that commit demand to the assets, warranties and repairs that follow each sale. => يدير هذا التطبيق أعمال المصنّع التجارية والتخطيطية وأعمال قنوات التوزيع والخدمة، من الاتفاقيات والتوقعات التي تلتزم بالطلب إلى الأصول والضمانات والإصلاحات التي تلي كل عملية بيع.
+%%translate es help: Commercial staff agree sales agreements and orders with accounts, planners forecast demand by period and programme, channel managers run rebates, partner inventory and samples, and service teams resolve cases, work orders, returns, depot repairs and warranty claims. => El personal comercial pacta acuerdos de venta y pedidos con las cuentas, los planificadores prevén la demanda por periodo y programa, los responsables de canal gestionan rappels, inventario de socios y muestras, y los equipos de servicio resuelven casos, órdenes de trabajo, devoluciones, reparaciones en taller y reclamaciones de garantía.
+%%translate fr help: Commercial staff agree sales agreements and orders with accounts, planners forecast demand by period and programme, channel managers run rebates, partner inventory and samples, and service teams resolve cases, work orders, returns, depot repairs and warranty claims. => Les commerciaux concluent accords de vente et commandes avec les comptes, les planificateurs prévoient la demande par période et par programme, les responsables du réseau gèrent ristournes, stocks des partenaires et échantillons, et les équipes de service traitent dossiers, ordres de travail, retours, réparations en atelier et demandes de garantie.
+%%translate zh help: Commercial staff agree sales agreements and orders with accounts, planners forecast demand by period and programme, channel managers run rebates, partner inventory and samples, and service teams resolve cases, work orders, returns, depot repairs and warranty claims. => 商务人员与客户商定销售协议和订单，计划人员按期间和项目预测需求，渠道经理管理返利、伙伴库存和样品，服务团队处理个案、工单、退货、维修中心修理和质保索赔。
+%%translate hi help: Commercial staff agree sales agreements and orders with accounts, planners forecast demand by period and programme, channel managers run rebates, partner inventory and samples, and service teams resolve cases, work orders, returns, depot repairs and warranty claims. => वाणिज्यिक कर्मी खातों के साथ बिक्री समझौते और ऑर्डर तय करते हैं, योजनाकार अवधि और कार्यक्रम के अनुसार माँग का पूर्वानुमान लगाते हैं, चैनल प्रबंधक छूट, भागीदार भंडार और नमूने संभालते हैं, और सेवा दल मामले, कार्य आदेश, वापसी, डिपो मरम्मत और वारंटी दावे निपटाते हैं।
+%%translate ar help: Commercial staff agree sales agreements and orders with accounts, planners forecast demand by period and programme, channel managers run rebates, partner inventory and samples, and service teams resolve cases, work orders, returns, depot repairs and warranty claims. => يتفق الموظفون التجاريون على اتفاقيات البيع والطلبات مع الحسابات، ويتوقع المخططون الطلب حسب الفترة والبرنامج، ويدير مسؤولو القنوات الخصومات اللاحقة ومخزون الشركاء والعينات، وتعالج فرق الخدمة الحالات وأوامر العمل والمرتجعات وإصلاحات الورشة ومطالبات الضمان.
+%%translate es help: Agreements, forecasts, claims, service work and shipments move through their stages only by the buttons on each record, and finished records are locked so that what was committed and paid remains as evidence. => Los acuerdos, previsiones, reclamaciones, trabajos de servicio y envíos avanzan por sus etapas solo mediante los botones de cada registro, y los registros terminados quedan bloqueados para que lo comprometido y pagado permanezca como evidencia.
+%%translate fr help: Agreements, forecasts, claims, service work and shipments move through their stages only by the buttons on each record, and finished records are locked so that what was committed and paid remains as evidence. => Accords, prévisions, demandes, interventions et expéditions ne changent d’étape que par les boutons de chaque fiche, et les enregistrements terminés sont verrouillés afin que les engagements et les paiements restent comme preuve.
+%%translate zh help: Agreements, forecasts, claims, service work and shipments move through their stages only by the buttons on each record, and finished records are locked so that what was committed and paid remains as evidence. => 协议、预测、索赔、服务工作和发运只能通过各记录上的按钮推进阶段，已完结的记录会被锁定，使承诺和支付内容作为凭证保留。
+%%translate hi help: Agreements, forecasts, claims, service work and shipments move through their stages only by the buttons on each record, and finished records are locked so that what was committed and paid remains as evidence. => समझौते, पूर्वानुमान, दावे, सेवा कार्य और प्रेषण केवल हर रिकॉर्ड के बटनों से अपने चरणों में आगे बढ़ते हैं, और पूरे हो चुके रिकॉर्ड लॉक हो जाते हैं ताकि जो तय और भुगतान हुआ वह प्रमाण के रूप में बना रहे।
+%%translate ar help: Agreements, forecasts, claims, service work and shipments move through their stages only by the buttons on each record, and finished records are locked so that what was committed and paid remains as evidence. => لا تنتقل الاتفاقيات والتوقعات والمطالبات وأعمال الخدمة والشحنات بين مراحلها إلا بأزرار كل سجل، وتُقفل السجلات المنتهية كي يبقى ما التُزم به ودُفع دليلاً.
+%%translate es help: An internal user who owns, approves, plans, sells, services, or reviews manufacturing business records. => Usuario interno que es propietario, aprueba, planifica, vende, atiende o revisa los registros de negocio de la fabricación.
+%%translate es help: Add one for each person who owns accounts, approves forecasts and claims, carries targets or is assigned service work. => Añada uno por cada persona que lleve cuentas, apruebe previsiones y reclamaciones, tenga objetivos o reciba trabajos de servicio.
+%%translate es help: Deactivate a leaver rather than deleting them, so approvals and assignments already recorded still name who acted. => Desactive a quien se marche en lugar de borrarlo, para que las aprobaciones y asignaciones ya registradas sigan nombrando a quien actuó.
+%%translate fr help: An internal user who owns, approves, plans, sells, services, or reviews manufacturing business records. => Utilisateur interne qui détient, approuve, planifie, vend, assure le service ou contrôle les enregistrements de l’activité industrielle.
+%%translate fr help: Add one for each person who owns accounts, approves forecasts and claims, carries targets or is assigned service work. => Ajoutez-en un pour chaque personne qui suit des comptes, approuve des prévisions et des demandes, porte des objectifs ou reçoit des interventions.
+%%translate fr help: Deactivate a leaver rather than deleting them, so approvals and assignments already recorded still name who acted. => Désactivez une personne partie plutôt que de la supprimer, afin que les approbations et affectations déjà enregistrées nomment toujours son auteur.
+%%translate zh help: An internal user who owns, approves, plans, sells, services, or reviews manufacturing business records. => 负责、审批、计划、销售、服务或复核制造业务记录的内部用户。
+%%translate zh help: Add one for each person who owns accounts, approves forecasts and claims, carries targets or is assigned service work. => 凡负责客户、审批预测和索赔、承担指标或接受服务派工的人员，都应逐一建立。
+%%translate zh help: Deactivate a leaver rather than deleting them, so approvals and assignments already recorded still name who acted. => 人员离职时应停用而非删除，使已记录的审批和指派仍能看出经办人。
+%%translate hi help: An internal user who owns, approves, plans, sells, services, or reviews manufacturing business records. => एक आंतरिक उपयोगकर्ता जो विनिर्माण के व्यावसायिक रिकॉर्ड का स्वामी होता, उन्हें स्वीकृत, नियोजित, बेचता, सेवा देता या समीक्षा करता है।
+%%translate hi help: Add one for each person who owns accounts, approves forecasts and claims, carries targets or is assigned service work. => हर उस व्यक्ति के लिए एक जोड़ें जो खाते संभालता है, पूर्वानुमान और दावे स्वीकृत करता है, लक्ष्य रखता है या जिसे सेवा कार्य सौंपा जाता है।
+%%translate hi help: Deactivate a leaver rather than deleting them, so approvals and assignments already recorded still name who acted. => जाने वाले को हटाने के बजाय निष्क्रिय करें, ताकि दर्ज स्वीकृतियाँ और कार्यभार बताते रहें कि किसने काम किया।
+%%translate ar help: An internal user who owns, approves, plans, sells, services, or reviews manufacturing business records. => مستخدم داخلي يملك سجلات أعمال التصنيع أو يعتمدها أو يخططها أو يبيعها أو يخدمها أو يراجعها.
+%%translate ar help: Add one for each person who owns accounts, approves forecasts and claims, carries targets or is assigned service work. => أضف سجلاً لكل شخص يتولى حسابات أو يعتمد توقعات ومطالبات أو يحمل أهدافاً أو تُسند إليه أعمال خدمة.
+%%translate ar help: Deactivate a leaver rather than deleting them, so approvals and assignments already recorded still name who acted. => عطّل من يغادر بدلاً من حذفه، كي تظل الاعتمادات والتكليفات المسجلة تسمي من قام بها.
+%%translate es help: Enter the full name and the work email address, check that the address is not already used, and leave Active switched on only while the person should receive new work. => Introduzca el nombre completo y el correo de trabajo, compruebe que la dirección no esté ya en uso y deje Activo marcado solo mientras la persona deba recibir trabajo nuevo.
+%%translate fr help: Enter the full name and the work email address, check that the address is not already used, and leave Active switched on only while the person should receive new work. => Saisissez le nom complet et l’adresse professionnelle, vérifiez qu’elle n’est pas déjà utilisée et ne laissez Actif coché que tant que la personne doit recevoir du nouveau travail.
+%%translate zh help: Enter the full name and the work email address, check that the address is not already used, and leave Active switched on only while the person should receive new work. => 填写全名和工作邮箱，确认该地址尚未被使用，仅当此人仍应接收新工作时保持“启用”打开。
+%%translate hi help: Enter the full name and the work email address, check that the address is not already used, and leave Active switched on only while the person should receive new work. => पूरा नाम और कार्य ईमेल भरें, जाँचें कि पता पहले से उपयोग में न हो, और सक्रिय तभी तक चालू रखें जब तक व्यक्ति को नया काम मिलना चाहिए।
+%%translate ar help: Enter the full name and the work email address, check that the address is not already used, and leave Active switched on only while the person should receive new work. => أدخل الاسم الكامل وبريد العمل، وتأكد أن العنوان غير مستخدم، وأبقِ خيار نشط مفعّلاً فقط ما دام الشخص يتلقى عملاً جديداً.
+%%translate es help: Who the person is, how the application reaches them and whether new assignments may be given to them. => Quién es la persona, cómo la localiza la aplicación y si se le pueden dar nuevas asignaciones.
+%%translate fr help: Who the person is, how the application reaches them and whether new assignments may be given to them. => Qui est la personne, comment l’application la joint et si de nouvelles affectations peuvent lui être confiées.
+%%translate zh help: Who the person is, how the application reaches them and whether new assignments may be given to them. => 此人是谁、应用如何联系到他，以及能否向其指派新任务。
+%%translate hi help: Who the person is, how the application reaches them and whether new assignments may be given to them. => व्यक्ति कौन है, एप्लिकेशन उससे कैसे संपर्क करता है और क्या उसे नए कार्य दिए जा सकते हैं।
+%%translate ar help: Who the person is, how the application reaches them and whether new assignments may be given to them. => من هو الشخص، وكيف يصل إليه التطبيق، وهل تُسند إليه تكليفات جديدة.
+%%translate es help: Name shown in assignments, approvals, and audit history. => Nombre que aparece en asignaciones, aprobaciones e historial de auditoría.
+%%translate es help: Enter it as colleagues know the person, because it is what every owner lookup lists. => Escríbalo como los compañeros conocen a la persona, porque es lo que muestra cada búsqueda de responsable.
+%%translate fr help: Name shown in assignments, approvals, and audit history. => Nom affiché dans les affectations, les approbations et l’historique d’audit.
+%%translate fr help: Enter it as colleagues know the person, because it is what every owner lookup lists. => Saisissez-le tel que les collègues connaissent la personne, car c’est ce que liste chaque recherche de responsable.
+%%translate zh help: Name shown in assignments, approvals, and audit history. => 在指派、审批和审计历史中显示的姓名。
+%%translate zh help: Enter it as colleagues know the person, because it is what every owner lookup lists. => 请按同事熟知的写法填写，因为各处负责人选择列表显示的就是它。
+%%translate hi help: Name shown in assignments, approvals, and audit history. => कार्यभार, स्वीकृतियों और ऑडिट इतिहास में दिखने वाला नाम।
+%%translate hi help: Enter it as colleagues know the person, because it is what every owner lookup lists. => इसे वैसे लिखें जैसे सहकर्मी व्यक्ति को जानते हैं, क्योंकि हर स्वामी खोज में यही सूची में आता है।
+%%translate ar help: Name shown in assignments, approvals, and audit history. => الاسم الظاهر في التكليفات والاعتمادات وسجل التدقيق.
+%%translate ar help: Enter it as colleagues know the person, because it is what every owner lookup lists. => أدخله كما يعرف الزملاء صاحبه لأنه ما تعرضه كل قائمة لاختيار المالك.
+%%translate es help: Unique work address used for sign-in and workflow notifications. => Dirección de trabajo única que se usa para iniciar sesión y para los avisos de los procesos.
+%%translate es help: No two employees may share it. => Dos empleados no pueden compartirla.
+%%translate fr help: Unique work address used for sign-in and workflow notifications. => Adresse professionnelle unique servant à la connexion et aux notifications des processus.
+%%translate fr help: No two employees may share it. => Deux employés ne peuvent pas la partager.
+%%translate zh help: Unique work address used for sign-in and workflow notifications. => 用于登录和流程通知的唯一工作邮箱。
+%%translate zh help: No two employees may share it. => 两名员工不能共用同一地址。
+%%translate hi help: Unique work address used for sign-in and workflow notifications. => साइन-इन और प्रक्रिया सूचनाओं के लिए उपयोग होने वाला अनूठा कार्य पता।
+%%translate hi help: No two employees may share it. => दो कर्मचारी इसे साझा नहीं कर सकते।
+%%translate ar help: Unique work address used for sign-in and workflow notifications. => عنوان عمل فريد يُستخدم لتسجيل الدخول وإشعارات سير العمل.
+%%translate ar help: No two employees may share it. => لا يجوز أن يشترك فيه موظفان.
+%%translate es help: Whether this employee may receive new assignments or approvals. => Indica si este empleado puede recibir nuevas asignaciones o aprobaciones.
+%%translate es help: Switch it off when the person leaves or changes role. => Desmárquelo cuando la persona se marche o cambie de función.
+%%translate fr help: Whether this employee may receive new assignments or approvals. => Indique si cet employé peut recevoir de nouvelles affectations ou approbations.
+%%translate fr help: Switch it off when the person leaves or changes role. => Décochez-le quand la personne part ou change de fonction.
+%%translate zh help: Whether this employee may receive new assignments or approvals. => 表示此员工能否接收新的指派或审批。
+%%translate zh help: Switch it off when the person leaves or changes role. => 人员离职或调岗时请关闭。
+%%translate hi help: Whether this employee may receive new assignments or approvals. => बताता है कि इस कर्मचारी को नए कार्य या स्वीकृतियाँ मिल सकती हैं या नहीं।
+%%translate hi help: Switch it off when the person leaves or changes role. => व्यक्ति के जाने या भूमिका बदलने पर इसे बंद करें।
+%%translate ar help: Whether this employee may receive new assignments or approvals. => يبيّن هل يمكن أن يتلقى هذا الموظف تكليفات أو اعتمادات جديدة.
+%%translate ar help: Switch it off when the person leaves or changes role. => أوقفه عند مغادرة الشخص أو تغيّر دوره.
+%%translate es help: A customer, prospect, distributor, or supplier whose commercial and service history is managed as one business relationship. => Cliente, cliente potencial, distribuidor o proveedor cuyo historial comercial y de servicio se gestiona como una sola relación de negocio.
+%%translate es help: Create it before any contact, agreement, order or service record, because all of them point back to it. => Créela antes que cualquier contacto, acuerdo, pedido o registro de servicio, porque todos remiten a ella.
+%%translate es help: Search by name and account number first, since a duplicate splits one company's commitments and claims between two records. => Busque antes por nombre y número de cuenta, pues un duplicado reparte los compromisos y reclamaciones de una empresa en dos registros.
+%%translate fr help: A customer, prospect, distributor, or supplier whose commercial and service history is managed as one business relationship. => Client, prospect, distributeur ou fournisseur dont l’historique commercial et de service est géré comme une seule relation d’affaires.
+%%translate fr help: Create it before any contact, agreement, order or service record, because all of them point back to it. => Créez-le avant tout contact, accord, commande ou dossier de service, car tous s’y rattachent.
+%%translate fr help: Search by name and account number first, since a duplicate splits one company's commitments and claims between two records. => Cherchez d’abord par nom et numéro de compte, car un doublon répartit les engagements et les demandes d’une entreprise entre deux fiches.
+%%translate zh help: A customer, prospect, distributor, or supplier whose commercial and service history is managed as one business relationship. => 客户、潜在客户、经销商或供应商，其商务与服务历史作为一段业务关系统一管理。
+%%translate zh help: Create it before any contact, agreement, order or service record, because all of them point back to it. => 应先建立客户，再建立联系人、协议、订单或服务记录，因为它们都指向它。
+%%translate zh help: Search by name and account number first, since a duplicate splits one company's commitments and claims between two records. => 先按名称和账户编号搜索，重复记录会把同一公司的承诺和索赔拆成两份。
+%%translate hi help: A customer, prospect, distributor, or supplier whose commercial and service history is managed as one business relationship. => एक ग्राहक, संभावित ग्राहक, वितरक या आपूर्तिकर्ता जिसका वाणिज्यिक और सेवा इतिहास एक ही व्यावसायिक संबंध के रूप में रखा जाता है।
+%%translate hi help: Create it before any contact, agreement, order or service record, because all of them point back to it. => किसी भी संपर्क, समझौते, ऑर्डर या सेवा रिकॉर्ड से पहले इसे बनाएँ, क्योंकि वे सभी इसी से जुड़ते हैं।
+%%translate hi help: Search by name and account number first, since a duplicate splits one company's commitments and claims between two records. => पहले नाम और खाता संख्या से खोजें, क्योंकि दोहरा रिकॉर्ड एक कंपनी की प्रतिबद्धताओं और दावों को दो में बाँट देता है।
+%%translate ar help: A customer, prospect, distributor, or supplier whose commercial and service history is managed as one business relationship. => عميل أو عميل محتمل أو موزّع أو مورّد يُدار سجله التجاري والخدمي كعلاقة أعمال واحدة.
+%%translate ar help: Create it before any contact, agreement, order or service record, because all of them point back to it. => أنشئه قبل أي جهة اتصال أو اتفاقية أو طلب أو سجل خدمة لأنها جميعاً ترجع إليه.
+%%translate ar help: Search by name and account number first, since a duplicate splits one company's commitments and claims between two records. => ابحث أولاً بالاسم ورقم الحساب، فالتكرار يقسم التزامات الشركة الواحدة ومطالباتها بين سجلين.
+%%translate es help: Record the trading name, the account number your enterprise system uses, the commercial type, currency and country, and clear Active when no new business may be opened. => Registre el nombre comercial, el número de cuenta que usa su sistema de gestión, el tipo comercial, la moneda y el país, y desmarque Activo cuando no pueda abrirse negocio nuevo.
+%%translate es help: Search the list by name and account number before saving a new one. => Busque en la lista por nombre y número de cuenta antes de guardar una nueva.
+%%translate fr help: Record the trading name, the account number your enterprise system uses, the commercial type, currency and country, and clear Active when no new business may be opened. => Saisissez la raison commerciale, le numéro de compte utilisé par votre progiciel, le type commercial, la devise et le pays, et décochez Actif lorsqu’aucune nouvelle affaire ne doit être ouverte.
+%%translate fr help: Search the list by name and account number before saving a new one. => Cherchez dans la liste par nom et numéro de compte avant d’en enregistrer un nouveau.
+%%translate zh help: Record the trading name, the account number your enterprise system uses, the commercial type, currency and country, and clear Active when no new business may be opened. => 记录商号、企业系统使用的账户编号、商业类型、币种和国家，当不得开展新业务时取消“启用”。
+%%translate zh help: Search the list by name and account number before saving a new one. => 保存新客户前请先按名称和账户编号在列表中搜索。
+%%translate hi help: Record the trading name, the account number your enterprise system uses, the commercial type, currency and country, and clear Active when no new business may be opened. => व्यापारिक नाम, आपकी एंटरप्राइज़ प्रणाली की खाता संख्या, वाणिज्यिक प्रकार, मुद्रा और देश दर्ज करें, और नया कारोबार न खुलने पर सक्रिय हटा दें।
+%%translate hi help: Search the list by name and account number before saving a new one. => नया सहेजने से पहले सूची में नाम और खाता संख्या से खोजें।
+%%translate ar help: Record the trading name, the account number your enterprise system uses, the commercial type, currency and country, and clear Active when no new business may be opened. => سجّل الاسم التجاري ورقم الحساب المستخدم في نظام المؤسسة والنوع التجاري والعملة والدولة، وأزل خيار نشط عند منع فتح أعمال جديدة.
+%%translate ar help: Search the list by name and account number before saving a new one. => ابحث في القائمة بالاسم ورقم الحساب قبل حفظ حساب جديد.
+%%translate es help: The identity, commercial role, currency and country that agreements, orders and service records take from this account. => La identidad, la función comercial, la moneda y el país que los acuerdos, pedidos y registros de servicio toman de esta cuenta.
+%%translate fr help: The identity, commercial role, currency and country that agreements, orders and service records take from this account. => L’identité, le rôle commercial, la devise et le pays que les accords, commandes et dossiers de service reprennent de ce compte.
+%%translate zh help: The identity, commercial role, currency and country that agreements, orders and service records take from this account. => 协议、订单和服务记录从该客户沿用的身份、商业角色、币种和国家。
+%%translate hi help: The identity, commercial role, currency and country that agreements, orders and service records take from this account. => वह पहचान, वाणिज्यिक भूमिका, मुद्रा और देश जिन्हें समझौते, ऑर्डर और सेवा रिकॉर्ड इस खाते से लेते हैं।
+%%translate ar help: The identity, commercial role, currency and country that agreements, orders and service records take from this account. => الهوية والدور التجاري والعملة والدولة التي تأخذها الاتفاقيات والطلبات وسجلات الخدمة من هذا الحساب.
+%%translate es help: Trading name used on agreements, forecasts, orders, visits, and service records. => Nombre comercial usado en acuerdos, previsiones, pedidos, visitas y registros de servicio.
+%%translate es help: Use the legal trading name so that documents match the customer's own. => Use la denominación legal para que los documentos coincidan con los del cliente.
+%%translate fr help: Trading name used on agreements, forecasts, orders, visits, and service records. => Raison commerciale utilisée dans les accords, prévisions, commandes, visites et dossiers de service.
+%%translate fr help: Use the legal trading name so that documents match the customer's own. => Employez la dénomination légale pour que les documents concordent avec ceux du client.
+%%translate zh help: Trading name used on agreements, forecasts, orders, visits, and service records. => 用于协议、预测、订单、拜访和服务记录的商号。
+%%translate zh help: Use the legal trading name so that documents match the customer's own. => 请使用法定商号，使单据与客户自身的一致。
+%%translate hi help: Trading name used on agreements, forecasts, orders, visits, and service records. => समझौतों, पूर्वानुमानों, ऑर्डर, भेंट और सेवा रिकॉर्ड में उपयोग होने वाला व्यापारिक नाम।
+%%translate hi help: Use the legal trading name so that documents match the customer's own. => कानूनी नाम लिखें ताकि दस्तावेज़ ग्राहक के अपने दस्तावेज़ों से मेल खाएँ।
+%%translate ar help: Trading name used on agreements, forecasts, orders, visits, and service records. => الاسم التجاري المستخدم في الاتفاقيات والتوقعات والطلبات والزيارات وسجلات الخدمة.
+%%translate ar help: Use the legal trading name so that documents match the customer's own. => استخدم الاسم القانوني لتطابق المستندات مستندات العميل.
+%%translate es help: ERP customer or supplier number used to reconcile transactions. => Número de cliente o proveedor del ERP con el que se concilian las transacciones.
+%%translate es help: It must be unique, and integrations match on it. => Debe ser único, y las integraciones emparejan por él.
+%%translate fr help: ERP customer or supplier number used to reconcile transactions. => Numéro de client ou de fournisseur dans l’ERP, servant à rapprocher les transactions.
+%%translate fr help: It must be unique, and integrations match on it. => Il doit être unique, et les intégrations s’appuient dessus.
+%%translate zh help: ERP customer or supplier number used to reconcile transactions. => 用于核对交易的企业系统客户或供应商编号。
+%%translate zh help: It must be unique, and integrations match on it. => 它必须唯一，系统集成按此匹配。
+%%translate hi help: ERP customer or supplier number used to reconcile transactions. => लेन-देन मिलान के लिए उपयोग होने वाली ईआरपी ग्राहक या आपूर्तिकर्ता संख्या।
+%%translate hi help: It must be unique, and integrations match on it. => यह अनूठी होनी चाहिए, और एकीकरण इसी से मिलान करते हैं।
+%%translate ar help: ERP customer or supplier number used to reconcile transactions. => رقم العميل أو المورّد في نظام المؤسسة المستخدم لتسوية المعاملات.
+%%translate ar help: It must be unique, and integrations match on it. => يجب أن يكون فريداً، وعليه تعتمد مطابقة الأنظمة المتكاملة.
+%%translate es help: Commercial role this organisation plays in the value chain. => Función comercial que esta organización desempeña en la cadena de valor.
+%%translate es help: Choose customer, prospect, distributor or supplier. => Elija cliente, cliente potencial, distribuidor o proveedor.
+%%translate fr help: Commercial role this organisation plays in the value chain. => Rôle commercial de cette organisation dans la chaîne de valeur.
+%%translate fr help: Choose customer, prospect, distributor or supplier. => Choisissez client, prospect, distributeur ou fournisseur.
+%%translate zh help: Commercial role this organisation plays in the value chain. => 该组织在价值链中扮演的商业角色。
+%%translate zh help: Choose customer, prospect, distributor or supplier. => 请选择客户、潜在客户、经销商或供应商。
+%%translate hi help: Commercial role this organisation plays in the value chain. => मूल्य शृंखला में इस संगठन की वाणिज्यिक भूमिका।
+%%translate hi help: Choose customer, prospect, distributor or supplier. => ग्राहक, संभावित ग्राहक, वितरक या आपूर्तिकर्ता चुनें।
+%%translate ar help: Commercial role this organisation plays in the value chain. => الدور التجاري لهذه المؤسسة في سلسلة القيمة.
+%%translate ar help: Choose customer, prospect, distributor or supplier. => اختر عميلاً أو عميلاً محتملاً أو موزّعاً أو مورّداً.
+%%translate es help: Default currency used when planning and settling business with this account. => Moneda predeterminada con la que se planifica y liquida el negocio con esta cuenta.
+%%translate es help: Agreement values and prices for them are read in it. => Los importes de sus acuerdos y sus precios se leen en ella.
+%%translate fr help: Default currency used when planning and settling business with this account. => Devise par défaut pour planifier et régler les affaires avec ce compte.
+%%translate fr help: Agreement values and prices for them are read in it. => Les montants et les prix de ses accords s’y lisent.
+%%translate zh help: Default currency used when planning and settling business with this account. => 与该客户进行计划和结算时的默认币种。
+%%translate zh help: Agreement values and prices for them are read in it. => 其协议金额和价格均以此币种理解。
+%%translate hi help: Default currency used when planning and settling business with this account. => इस खाते के साथ नियोजन और भुगतान की डिफ़ॉल्ट मुद्रा।
+%%translate hi help: Agreement values and prices for them are read in it. => इसके समझौतों के मान और मूल्य इसी में पढ़े जाते हैं।
+%%translate ar help: Default currency used when planning and settling business with this account. => العملة الافتراضية للتخطيط وتسوية الأعمال مع هذا الحساب.
+%%translate ar help: Agreement values and prices for them are read in it. => تُقرأ بها قيم اتفاقياته وأسعارها.
+%%translate es help: Country governing tax, service coverage, and commercial terms. => País que rige los impuestos, la cobertura de servicio y las condiciones comerciales.
+%%translate es help: Enter the country where the account is billed. => Introduzca el país en el que se factura a la cuenta.
+%%translate fr help: Country governing tax, service coverage, and commercial terms. => Pays qui détermine la fiscalité, la couverture de service et les conditions commerciales.
+%%translate fr help: Enter the country where the account is billed. => Saisissez le pays où le compte est facturé.
+%%translate zh help: Country governing tax, service coverage, and commercial terms. => 决定税务、服务覆盖范围和商务条款的国家。
+%%translate zh help: Enter the country where the account is billed. => 请填写该客户开票所在国家。
+%%translate hi help: Country governing tax, service coverage, and commercial terms. => कर, सेवा कवरेज और वाणिज्यिक शर्तों को तय करने वाला देश।
+%%translate hi help: Enter the country where the account is billed. => वह देश भरें जहाँ खाते का बिल बनता है।
+%%translate ar help: Country governing tax, service coverage, and commercial terms. => الدولة التي تحكم الضريبة ونطاق الخدمة والشروط التجارية.
+%%translate ar help: Enter the country where the account is billed. => أدخل الدولة التي تصدر فيها فواتير الحساب.
+%%translate es help: Whether new commercial and service activity may be opened for this account. => Indica si puede abrirse nueva actividad comercial y de servicio para esta cuenta.
+%%translate es help: Existing records stay readable when it is off. => Los registros existentes siguen siendo legibles cuando está desmarcado.
+%%translate fr help: Whether new commercial and service activity may be opened for this account. => Indique si une nouvelle activité commerciale et de service peut être ouverte pour ce compte.
+%%translate fr help: Existing records stay readable when it is off. => Les enregistrements existants restent lisibles lorsqu’il est décoché.
+%%translate zh help: Whether new commercial and service activity may be opened for this account. => 表示能否为该客户开展新的商务和服务活动。
+%%translate zh help: Existing records stay readable when it is off. => 关闭后已有记录仍可查阅。
+%%translate hi help: Whether new commercial and service activity may be opened for this account. => बताता है कि इस खाते के लिए नई वाणिज्यिक और सेवा गतिविधि खोली जा सकती है या नहीं।
+%%translate hi help: Existing records stay readable when it is off. => बंद होने पर भी मौजूदा रिकॉर्ड पढ़े जा सकते हैं।
+%%translate ar help: Whether new commercial and service activity may be opened for this account. => يبيّن هل يجوز فتح نشاط تجاري وخدمي جديد لهذا الحساب.
+%%translate ar help: Existing records stay readable when it is off. => تبقى السجلات القائمة مقروءة عند إيقافه.
+%%translate es help: A named person at an account who participates in buying, planning, service, finance, or executive decisions. => Persona con nombre en una cuenta que participa en las decisiones de compra, planificación, servicio, finanzas o dirección.
+%%translate es help: Add one for each buyer, planner, service, finance or executive person you deal with, always under their account. => Añada uno por cada comprador, planificador, responsable de servicio, de finanzas o directivo con quien trate, siempre bajo su cuenta.
+%%translate es help: Visits and sample requests name a contact, so keep addresses current and clear Active when the person leaves the company. => Las visitas y las solicitudes de muestras nombran un contacto, así que mantenga al día sus datos y desmarque Activo cuando la persona deje la empresa.
+%%translate fr help: A named person at an account who participates in buying, planning, service, finance, or executive decisions. => Personne identifiée chez un compte qui intervient dans les décisions d’achat, de planification, de service, de finance ou de direction.
+%%translate fr help: Add one for each buyer, planner, service, finance or executive person you deal with, always under their account. => Ajoutez-en une pour chaque acheteur, planificateur, responsable du service, des finances ou dirigeant avec qui vous traitez, toujours sous son compte.
+%%translate fr help: Visits and sample requests name a contact, so keep addresses current and clear Active when the person leaves the company. => Les visites et les demandes d’échantillons désignent un contact : tenez ses coordonnées à jour et décochez Actif lorsqu’il quitte l’entreprise.
+%%translate zh help: A named person at an account who participates in buying, planning, service, finance, or executive decisions. => 客户单位中参与采购、计划、服务、财务或高层决策的具体人员。
+%%translate zh help: Add one for each buyer, planner, service, finance or executive person you deal with, always under their account. => 对每位往来的采购、计划、服务、财务或高层人员逐一建立，并归在其所属客户下。
+%%translate zh help: Visits and sample requests name a contact, so keep addresses current and clear Active when the person leaves the company. => 拜访和样品申请都要指定联系人，请保持联系方式为最新，人员离开该公司时取消“启用”。
+%%translate hi help: A named person at an account who participates in buying, planning, service, finance, or executive decisions. => खाते का एक नामित व्यक्ति जो खरीद, नियोजन, सेवा, वित्त या शीर्ष निर्णयों में भाग लेता है।
+%%translate hi help: Add one for each buyer, planner, service, finance or executive person you deal with, always under their account. => जिस भी खरीदार, योजनाकार, सेवा, वित्त या वरिष्ठ व्यक्ति से व्यवहार हो, उसे हमेशा उसके खाते के अंतर्गत जोड़ें।
+%%translate hi help: Visits and sample requests name a contact, so keep addresses current and clear Active when the person leaves the company. => भेंट और नमूना अनुरोध में संपर्क का नाम होता है, इसलिए पते अद्यतन रखें और व्यक्ति के कंपनी छोड़ने पर सक्रिय हटा दें।
+%%translate ar help: A named person at an account who participates in buying, planning, service, finance, or executive decisions. => شخص مسمّى لدى حساب يشارك في قرارات الشراء أو التخطيط أو الخدمة أو المالية أو الإدارة العليا.
+%%translate ar help: Add one for each buyer, planner, service, finance or executive person you deal with, always under their account. => أضف سجلاً لكل مشترٍ أو مخطط أو مسؤول خدمة أو مالية أو تنفيذي تتعامل معه، دائماً تحت حسابه.
+%%translate ar help: Visits and sample requests name a contact, so keep addresses current and clear Active when the person leaves the company. => تسمّي الزيارات وطلبات العينات جهة اتصال، فحدّث العناوين وأزل خيار نشط عند مغادرة الشخص للشركة.
+%%translate es help: Choose the account first, search by email before adding, then record the name, address, direct number and role so that the right person receives each communication. => Elija primero la cuenta, busque por correo antes de añadir y registre después el nombre, la dirección, el teléfono directo y la función para que cada comunicación llegue a la persona adecuada.
+%%translate es help: Clear Active instead of deleting a person who has left the account. => Desmarque Activo en lugar de borrar a quien haya dejado la cuenta.
+%%translate fr help: Choose the account first, search by email before adding, then record the name, address, direct number and role so that the right person receives each communication. => Choisissez d’abord le compte, recherchez par e-mail avant d’ajouter, puis saisissez le nom, l’adresse, la ligne directe et le rôle afin que chaque message atteigne la bonne personne.
+%%translate fr help: Clear Active instead of deleting a person who has left the account. => Décochez Actif au lieu de supprimer une personne qui a quitté le compte.
+%%translate zh help: Choose the account first, search by email before adding, then record the name, address, direct number and role so that the right person receives each communication. => 先选择客户，添加前按邮箱搜索，然后记录姓名、地址、直线电话和角色，使每次沟通送达正确的人。
+%%translate zh help: Clear Active instead of deleting a person who has left the account. => 对已离开客户单位的人员，请取消“启用”而非删除。
+%%translate hi help: Choose the account first, search by email before adding, then record the name, address, direct number and role so that the right person receives each communication. => पहले खाता चुनें, जोड़ने से पहले ईमेल से खोजें, फिर नाम, पता, सीधा नंबर और भूमिका दर्ज करें ताकि हर संदेश सही व्यक्ति तक पहुँचे।
+%%translate hi help: Clear Active instead of deleting a person who has left the account. => खाता छोड़ चुके व्यक्ति को हटाने के बजाय सक्रिय हटा दें।
+%%translate ar help: Choose the account first, search by email before adding, then record the name, address, direct number and role so that the right person receives each communication. => اختر الحساب أولاً، وابحث بالبريد قبل الإضافة، ثم سجّل الاسم والعنوان والرقم المباشر والدور ليصل كل تواصل إلى الشخص الصحيح.
+%%translate ar help: Clear Active instead of deleting a person who has left the account. => أزل خيار نشط بدلاً من حذف شخص غادر الحساب.
+%%translate es help: Which account the person represents, how to reach them and the responsibility that decides what they are told. => A qué cuenta representa la persona, cómo localizarla y la responsabilidad que decide de qué se le informa.
+%%translate fr help: Which account the person represents, how to reach them and the responsibility that decides what they are told. => Le compte que la personne représente, comment la joindre et la responsabilité qui détermine ce qu’on lui communique.
+%%translate zh help: Which account the person represents, how to reach them and the responsibility that decides what they are told. => 此人代表哪个客户、如何联系，以及决定向其通报内容的职责。
+%%translate hi help: Which account the person represents, how to reach them and the responsibility that decides what they are told. => व्यक्ति किस खाते का प्रतिनिधि है, उससे कैसे संपर्क करें और वह ज़िम्मेदारी जो तय करती है कि उसे क्या बताया जाए।
+%%translate ar help: Which account the person represents, how to reach them and the responsibility that decides what they are told. => الحساب الذي يمثله الشخص، وكيفية الوصول إليه، والمسؤولية التي تحدد ما يُبلَّغ به.
+%%translate es help: Organisation this person represents. => Organización a la que representa esta persona.
+%%translate es help: Choose it before anything else, since the contact is listed under it. => Elíjala antes que nada, ya que el contacto se lista bajo ella.
+%%translate fr help: Organisation this person represents. => Organisation que représente cette personne.
+%%translate fr help: Choose it before anything else, since the contact is listed under it. => Choisissez-la avant tout, puisque le contact est listé sous elle.
+%%translate zh help: Organisation this person represents. => 此人所代表的组织。
+%%translate zh help: Choose it before anything else, since the contact is listed under it. => 请最先选择，因为联系人列于其下。
+%%translate hi help: Organisation this person represents. => वह संगठन जिसका यह व्यक्ति प्रतिनिधित्व करता है।
+%%translate hi help: Choose it before anything else, since the contact is listed under it. => सबसे पहले इसे चुनें, क्योंकि संपर्क इसी के अंतर्गत सूचीबद्ध होता है।
+%%translate ar help: Organisation this person represents. => المؤسسة التي يمثلها هذا الشخص.
+%%translate ar help: Choose it before anything else, since the contact is listed under it. => اخترها قبل أي شيء لأن جهة الاتصال تُدرج تحتها.
+%%translate es help: Name employees use when addressing this person. => Nombre que usan los empleados al dirigirse a esta persona.
+%%translate es help: Spell it as they sign their own correspondence. => Escríbalo como la persona firma su correspondencia.
+%%translate fr help: Name employees use when addressing this person. => Nom que les employés utilisent pour s’adresser à cette personne.
+%%translate fr help: Spell it as they sign their own correspondence. => Écrivez-le comme elle signe son courrier.
+%%translate zh help: Name employees use when addressing this person. => 员工称呼此人时使用的姓名。
+%%translate zh help: Spell it as they sign their own correspondence. => 请按其本人往来函件的署名填写。
+%%translate hi help: Name employees use when addressing this person. => वह नाम जिससे कर्मचारी इस व्यक्ति को संबोधित करते हैं।
+%%translate hi help: Spell it as they sign their own correspondence. => वैसे लिखें जैसे वह अपने पत्राचार पर हस्ताक्षर करता है।
+%%translate ar help: Name employees use when addressing this person. => الاسم الذي يخاطب به الموظفون هذا الشخص.
+%%translate ar help: Spell it as they sign their own correspondence. => اكتبه كما يوقّع به مراسلاته.
+%%translate es help: Primary address for agreement, forecast, visit, or service communication. => Dirección principal para las comunicaciones sobre acuerdos, previsiones, visitas o servicio.
+%%translate es help: No two contacts may hold the same address. => Dos contactos no pueden tener la misma dirección.
+%%translate fr help: Primary address for agreement, forecast, visit, or service communication. => Adresse principale pour les échanges sur les accords, prévisions, visites ou le service.
+%%translate fr help: No two contacts may hold the same address. => Deux contacts ne peuvent pas avoir la même adresse.
+%%translate zh help: Primary address for agreement, forecast, visit, or service communication. => 用于协议、预测、拜访或服务沟通的主要邮箱。
+%%translate zh help: No two contacts may hold the same address. => 两个联系人不能使用相同地址。
+%%translate hi help: Primary address for agreement, forecast, visit, or service communication. => समझौते, पूर्वानुमान, भेंट या सेवा संबंधी संदेशों का मुख्य पता।
+%%translate hi help: No two contacts may hold the same address. => दो संपर्कों का एक ही पता नहीं हो सकता।
+%%translate ar help: Primary address for agreement, forecast, visit, or service communication. => العنوان الرئيسي لمراسلات الاتفاقيات أو التوقعات أو الزيارات أو الخدمة.
+%%translate ar help: No two contacts may hold the same address. => لا يجوز أن يكون لجهتي اتصال العنوان نفسه.
+%%translate es help: Direct number used for time-sensitive coordination. => Número directo para la coordinación urgente.
+%%translate es help: Include the country code for people abroad. => Incluya el prefijo del país para personas en el extranjero.
+%%translate fr help: Direct number used for time-sensitive coordination. => Numéro direct pour les coordinations urgentes.
+%%translate fr help: Include the country code for people abroad. => Ajoutez l’indicatif du pays pour les personnes à l’étranger.
+%%translate zh help: Direct number used for time-sensitive coordination. => 用于紧急协调的直线电话。
+%%translate zh help: Include the country code for people abroad. => 境外人员请带国家区号。
+%%translate hi help: Direct number used for time-sensitive coordination. => समय-संवेदनशील समन्वय के लिए सीधा नंबर।
+%%translate hi help: Include the country code for people abroad. => विदेश के व्यक्तियों के लिए देश कोड जोड़ें।
+%%translate ar help: Direct number used for time-sensitive coordination. => رقم مباشر للتنسيق العاجل.
+%%translate ar help: Include the country code for people abroad. => أضف رمز الدولة للمقيمين خارج البلاد.
+%%translate es help: Business responsibility that determines the conversations and alerts this person receives. => Responsabilidad de negocio que determina las conversaciones y alertas que recibe esta persona.
+%%translate es help: Choose buyer, planner, service, finance or executive. => Elija comprador, planificador, servicio, finanzas o dirección.
+%%translate fr help: Business responsibility that determines the conversations and alerts this person receives. => Responsabilité métier qui détermine les échanges et les alertes que reçoit cette personne.
+%%translate fr help: Choose buyer, planner, service, finance or executive. => Choisissez acheteur, planificateur, service, finance ou direction.
+%%translate zh help: Business responsibility that determines the conversations and alerts this person receives. => 决定此人参与哪些沟通和接收哪些提醒的业务职责。
+%%translate zh help: Choose buyer, planner, service, finance or executive. => 请选择采购、计划、服务、财务或高层。
+%%translate hi help: Business responsibility that determines the conversations and alerts this person receives. => व्यावसायिक ज़िम्मेदारी जो तय करती है कि इस व्यक्ति को कौन-सी बातचीत और अलर्ट मिलें।
+%%translate hi help: Choose buyer, planner, service, finance or executive. => खरीदार, योजनाकार, सेवा, वित्त या वरिष्ठ प्रबंधन चुनें।
+%%translate ar help: Business responsibility that determines the conversations and alerts this person receives. => المسؤولية التي تحدد المحادثات والتنبيهات التي يتلقاها هذا الشخص.
+%%translate ar help: Choose buyer, planner, service, finance or executive. => اختر المشتري أو المخطط أو الخدمة أو المالية أو الإدارة العليا.
+%%translate es help: Whether this person is still an approved contact for new communication. => Indica si esta persona sigue siendo un contacto autorizado para nuevas comunicaciones.
+%%translate es help: Past visits and requests keep their name when it is off. => Las visitas y solicitudes pasadas conservan su nombre cuando está desmarcado.
+%%translate fr help: Whether this person is still an approved contact for new communication. => Indique si cette personne reste un contact autorisé pour de nouveaux échanges.
+%%translate fr help: Past visits and requests keep their name when it is off. => Les visites et demandes passées conservent son nom lorsqu’il est décoché.
+%%translate zh help: Whether this person is still an approved contact for new communication. => 表示此人是否仍是可进行新沟通的认可联系人。
+%%translate zh help: Past visits and requests keep their name when it is off. => 关闭后以往的拜访和申请仍保留其姓名。
+%%translate hi help: Whether this person is still an approved contact for new communication. => बताता है कि यह व्यक्ति नए संचार के लिए अब भी स्वीकृत संपर्क है या नहीं।
+%%translate hi help: Past visits and requests keep their name when it is off. => बंद होने पर पुरानी भेंट और अनुरोध उसका नाम बनाए रखते हैं।
+%%translate ar help: Whether this person is still an approved contact for new communication. => يبيّن هل لا يزال هذا الشخص جهة اتصال معتمدة للتواصل الجديد.
+%%translate ar help: Past visits and requests keep their name when it is off. => تحتفظ الزيارات والطلبات السابقة باسمه عند إيقافه.
+%%translate es help: The application assigns this value to identify the Account record and never changes it. => La aplicación asigna este valor para identificar el registro de «Cuenta» y no lo cambia nunca.
+%%translate fr help: The application assigns this value to identify the Account record and never changes it. => L’application attribue cette valeur pour identifier l’enregistrement « Compte » et ne la modifie jamais.
+%%translate zh help: The application assigns this value to identify the Account record and never changes it. => 应用分配此值用于标识“账户”记录，且永不更改。
+%%translate hi help: The application assigns this value to identify the Account record and never changes it. => एप्लिकेशन “खाता” रिकॉर्ड की पहचान के लिए यह मान देता है और इसे कभी नहीं बदलता।
+%%translate ar help: The application assigns this value to identify the Account record and never changes it. => يعيّن التطبيق هذه القيمة لتعريف سجل «حساب» ولا يغيّرها أبداً.
+%%translate es help: The application assigns this value to identify the Employee record and never changes it. => La aplicación asigna este valor para identificar el registro de «Trabajador» y no lo cambia nunca.
+%%translate fr help: The application assigns this value to identify the Employee record and never changes it. => L’application attribue cette valeur pour identifier l’enregistrement « Employé » et ne la modifie jamais.
+%%translate zh help: The application assigns this value to identify the Employee record and never changes it. => 应用分配此值用于标识“员工”记录，且永不更改。
+%%translate hi help: The application assigns this value to identify the Employee record and never changes it. => एप्लिकेशन “कार्मिक” रिकॉर्ड की पहचान के लिए यह मान देता है और इसे कभी नहीं बदलता।
+%%translate ar help: The application assigns this value to identify the Employee record and never changes it. => يعيّن التطبيق هذه القيمة لتعريف سجل «العامل» ولا يغيّرها أبداً.
+%%translate es help: The application assigns this value to identify the Contact record and never changes it. => La aplicación asigna este valor para identificar el registro de «Contacto» y no lo cambia nunca.
+%%translate fr help: The application assigns this value to identify the Contact record and never changes it. => L’application attribue cette valeur pour identifier l’enregistrement « Contact » et ne la modifie jamais.
+%%translate zh help: The application assigns this value to identify the Contact record and never changes it. => 应用分配此值用于标识“联系人”记录，且永不更改。
+%%translate hi help: The application assigns this value to identify the Contact record and never changes it. => एप्लिकेशन “संपर्क” रिकॉर्ड की पहचान के लिए यह मान देता है और इसे कभी नहीं बदलता।
+%%translate ar help: The application assigns this value to identify the Contact record and never changes it. => يعيّن التطبيق هذه القيمة لتعريف سجل «جهة اتصال» ولا يغيّرها أبداً.
+%%translate es help: A managed hierarchy node used to organise products for selling, forecasting, service, and analytics. => Nodo de una jerarquía gestionada que organiza los productos para vender, prever, dar servicio y analizar.
+%%translate es help: Build the tree from the top down, since a category needs its parent to exist first, and retire a branch by clearing Active so that earlier sales of its products still report under it. => Construya el árbol de arriba abajo, ya que una categoría necesita que exista su superior, y retire una rama desmarcando Activo para que las ventas anteriores de sus productos sigan informándose en ella.
+%%translate es help: Forecasts, qualifications and reports group products by this tree. => Las previsiones, homologaciones e informes agrupan los productos según este árbol.
+%%translate fr help: A managed hierarchy node used to organise products for selling, forecasting, service, and analytics. => Nœud d’une hiérarchie gérée qui organise les produits pour la vente, la prévision, le service et l’analyse.
+%%translate fr help: Build the tree from the top down, since a category needs its parent to exist first, and retire a branch by clearing Active so that earlier sales of its products still report under it. => Construisez l’arbre de haut en bas, car une catégorie exige que sa catégorie parente existe, et retirez une branche en décochant Actif afin que les ventes passées de ses produits y restent rattachées.
+%%translate fr help: Forecasts, qualifications and reports group products by this tree. => Les prévisions, les qualifications et les rapports regroupent les produits selon cette arborescence.
+%%translate zh help: A managed hierarchy node used to organise products for selling, forecasting, service, and analytics. => 用于销售、预测、服务和分析的产品分层结构中的一个节点。
+%%translate zh help: Build the tree from the top down, since a category needs its parent to exist first, and retire a branch by clearing Active so that earlier sales of its products still report under it. => 请自上而下建立层级，因为类别需要其上级先存在；停用某一分支时取消“启用”，使其产品的既往销售仍归在其下。
+%%translate zh help: Forecasts, qualifications and reports group products by this tree. => 预测、资质认定和报表都按此层级对产品分组。
+%%translate hi help: A managed hierarchy node used to organise products for selling, forecasting, service, and analytics. => बिक्री, पूर्वानुमान, सेवा और विश्लेषण के लिए उत्पादों को व्यवस्थित करने वाली प्रबंधित श्रेणी-शृंखला का एक बिंदु।
+%%translate hi help: Build the tree from the top down, since a category needs its parent to exist first, and retire a branch by clearing Active so that earlier sales of its products still report under it. => श्रेणियाँ ऊपर से नीचे बनाएँ, क्योंकि श्रेणी से पहले उसकी मूल श्रेणी होनी चाहिए, और शाखा हटाने के लिए सक्रिय हटाएँ ताकि उसके उत्पादों की पुरानी बिक्री उसी में दिखे।
+%%translate hi help: Forecasts, qualifications and reports group products by this tree. => पूर्वानुमान, योग्यता और रिपोर्ट उत्पादों को इसी वृक्ष के अनुसार समूहित करते हैं।
+%%translate ar help: A managed hierarchy node used to organise products for selling, forecasting, service, and analytics. => عقدة في تسلسل هرمي مُدار يُنظّم المنتجات للبيع والتوقع والخدمة والتحليل.
+%%translate ar help: Build the tree from the top down, since a category needs its parent to exist first, and retire a branch by clearing Active so that earlier sales of its products still report under it. => ابنِ الشجرة من الأعلى إلى الأسفل لأن الفئة تتطلب وجود الفئة الأم أولاً، وأوقف فرعاً بإزالة خيار نشط كي تبقى مبيعات منتجاته السابقة مسجلة ضمنه.
+%%translate ar help: Forecasts, qualifications and reports group products by this tree. => تُجمّع التوقعات والتأهيلات والتقارير المنتجات وفق هذه الشجرة.
+%%translate es help: Enter the category name as it should appear in product lookups, choose the higher category unless this is a top level one, and check that no category with the same name already exists under it. => Introduzca el nombre de la categoría como debe verse al buscar productos, elija la categoría superior salvo que sea de primer nivel y compruebe que no exista ya otra con el mismo nombre bajo ella.
+%%translate fr help: Enter the category name as it should appear in product lookups, choose the higher category unless this is a top level one, and check that no category with the same name already exists under it. => Saisissez le nom de la catégorie tel qu’il doit apparaître dans la recherche de produits, choisissez la catégorie supérieure sauf au premier niveau et vérifiez qu’aucune catégorie de même nom n’existe déjà sous elle.
+%%translate zh help: Enter the category name as it should appear in product lookups, choose the higher category unless this is a top level one, and check that no category with the same name already exists under it. => 按产品查找中应显示的样子填写类别名称，除顶级类别外请选择上级类别，并确认其下没有同名类别。
+%%translate hi help: Enter the category name as it should appear in product lookups, choose the higher category unless this is a top level one, and check that no category with the same name already exists under it. => श्रेणी का नाम वैसे लिखें जैसे उत्पाद खोज में दिखना चाहिए, शीर्ष स्तर न हो तो मूल श्रेणी चुनें, और जाँचें कि उसके नीचे उसी नाम की श्रेणी पहले से न हो।
+%%translate ar help: Enter the category name as it should appear in product lookups, choose the higher category unless this is a top level one, and check that no category with the same name already exists under it. => أدخل اسم الفئة كما ينبغي أن يظهر عند البحث عن المنتجات، واختر الفئة الأعلى ما لم تكن من المستوى الأول، وتأكد من عدم وجود فئة بالاسم نفسه تحتها.
+%%translate es help: The label of the category and its place in the catalogue tree. => La etiqueta de la categoría y su lugar en el árbol del catálogo.
+%%translate fr help: The label of the category and its place in the catalogue tree. => Le libellé de la catégorie et sa place dans l’arborescence du catalogue.
+%%translate zh help: The label of the category and its place in the catalogue tree. => 类别名称及其在目录树中的位置。
+%%translate hi help: The label of the category and its place in the catalogue tree. => श्रेणी का नाम और कैटलॉग वृक्ष में उसका स्थान।
+%%translate ar help: The label of the category and its place in the catalogue tree. => تسمية الفئة وموضعها في شجرة الدليل.
+%%translate es help: Category label employees and partners use when navigating the catalogue. => Etiqueta que empleados y socios usan al recorrer el catálogo.
+%%translate es help: Keep it short enough to read in a list. => Manténgala lo bastante corta para leerse en una lista.
+%%translate fr help: Category label employees and partners use when navigating the catalogue. => Libellé qu’utilisent les employés et les partenaires pour parcourir le catalogue.
+%%translate fr help: Keep it short enough to read in a list. => Gardez-le assez court pour être lu dans une liste.
+%%translate zh help: Category label employees and partners use when navigating the catalogue. => 员工和伙伴浏览目录时使用的类别名称。
+%%translate zh help: Keep it short enough to read in a list. => 请保持简短，便于在列表中阅读。
+%%translate hi help: Category label employees and partners use when navigating the catalogue. => कर्मचारी और भागीदार कैटलॉग देखते समय जिस नाम का उपयोग करते हैं।
+%%translate hi help: Keep it short enough to read in a list. => इसे इतना छोटा रखें कि सूची में पढ़ा जा सके।
+%%translate ar help: Category label employees and partners use when navigating the catalogue. => التسمية التي يستخدمها الموظفون والشركاء عند تصفح الدليل.
+%%translate ar help: Keep it short enough to read in a list. => اجعلها قصيرة بما يكفي لقراءتها في قائمة.
+%%translate es help: Higher catalogue category, blank only for a root category. => Categoría superior del catálogo, vacía solo en una categoría raíz.
+%%translate es help: A category must never be placed beneath itself. => Una categoría nunca debe colocarse bajo sí misma.
+%%translate fr help: Higher catalogue category, blank only for a root category. => Catégorie supérieure du catalogue, vide uniquement pour une catégorie racine.
+%%translate fr help: A category must never be placed beneath itself. => Une catégorie ne doit jamais être placée sous elle-même.
+%%translate zh help: Higher catalogue category, blank only for a root category. => 上级目录类别，仅根类别可留空。
+%%translate zh help: A category must never be placed beneath itself. => 类别绝不能挂在自身之下。
+%%translate hi help: Higher catalogue category, blank only for a root category. => कैटलॉग की ऊपरी श्रेणी, जो केवल मूल श्रेणी में खाली रहती है।
+%%translate hi help: A category must never be placed beneath itself. => किसी श्रेणी को कभी स्वयं के नीचे न रखें।
+%%translate ar help: Higher catalogue category, blank only for a root category. => الفئة الأعلى في الدليل، وتُترك فارغة للفئة الجذرية فقط.
+%%translate ar help: A category must never be placed beneath itself. => لا يجوز وضع فئة تحت نفسها.
+%%translate es help: Whether products may still be assigned to this category. => Indica si aún pueden asignarse productos a esta categoría.
+%%translate es help: Products already in it keep their category. => Los productos que ya están en ella conservan su categoría.
+%%translate fr help: Whether products may still be assigned to this category. => Indique si des produits peuvent encore être rattachés à cette catégorie.
+%%translate fr help: Products already in it keep their category. => Les produits qui s’y trouvent conservent leur catégorie.
+%%translate zh help: Whether products may still be assigned to this category. => 表示是否仍可将产品归入此类别。
+%%translate zh help: Products already in it keep their category. => 已归入的产品保留原类别。
+%%translate hi help: Whether products may still be assigned to this category. => बताता है कि इस श्रेणी में अब भी उत्पाद जोड़े जा सकते हैं या नहीं।
+%%translate hi help: Products already in it keep their category. => पहले से इसमें रखे उत्पाद अपनी श्रेणी बनाए रखते हैं।
+%%translate ar help: Whether products may still be assigned to this category. => يبيّن هل لا يزال يجوز إسناد منتجات إلى هذه الفئة.
+%%translate ar help: Products already in it keep their category. => تحتفظ المنتجات الموجودة فيها بفئتها.
+%%translate es help: A finished good, component, spare part, or service offered across commercial and service processes. => Producto acabado, componente, repuesto o servicio que se ofrece en los procesos comerciales y de servicio.
+%%translate es help: Agreements, forecasts, orders, inventory, assets and claims all refer to it, so create it once with its stock-keeping code and unit, and stop new use by clearing Active rather than deleting it. => Los acuerdos, previsiones, pedidos, existencias, activos y reclamaciones remiten a él, así que créelo una sola vez con su código de almacén y su unidad, e impida su uso nuevo desmarcando Activo en lugar de borrarlo.
+%%translate es help: Maintain its attributes and bundled components on the tabs below. => Mantenga sus atributos y componentes incluidos en las pestañas inferiores.
+%%translate fr help: A finished good, component, spare part, or service offered across commercial and service processes. => Produit fini, composant, pièce de rechange ou service proposé dans les processus commerciaux et de service.
+%%translate fr help: Agreements, forecasts, orders, inventory, assets and claims all refer to it, so create it once with its stock-keeping code and unit, and stop new use by clearing Active rather than deleting it. => Accords, prévisions, commandes, stocks, équipements et demandes s’y réfèrent : créez-le une seule fois avec son code article et son unité, et mettez fin à tout nouvel usage en décochant Actif plutôt qu’en le supprimant.
+%%translate fr help: Maintain its attributes and bundled components on the tabs below. => Tenez à jour ses attributs et ses composants associés dans les onglets du bas.
+%%translate zh help: A finished good, component, spare part, or service offered across commercial and service processes. => 在商务和服务流程中提供的成品、部件、备件或服务。
+%%translate zh help: Agreements, forecasts, orders, inventory, assets and claims all refer to it, so create it once with its stock-keeping code and unit, and stop new use by clearing Active rather than deleting it. => 协议、预测、订单、库存、资产和索赔都引用它，请连同库存编码和计量单位一次建立，停止新用时取消“启用”而非删除。
+%%translate zh help: Maintain its attributes and bundled components on the tabs below. => 在下方页签中维护其属性和配套组件。
+%%translate hi help: A finished good, component, spare part, or service offered across commercial and service processes. => वाणिज्यिक और सेवा प्रक्रियाओं में दिया जाने वाला तैयार माल, घटक, अतिरिक्त पुर्ज़ा या सेवा।
+%%translate hi help: Agreements, forecasts, orders, inventory, assets and claims all refer to it, so create it once with its stock-keeping code and unit, and stop new use by clearing Active rather than deleting it. => समझौते, पूर्वानुमान, ऑर्डर, भंडार, परिसंपत्तियाँ और दावे इसी का संदर्भ देते हैं, इसलिए इसे स्टॉक कोड और इकाई के साथ एक ही बार बनाएँ, और नया उपयोग रोकने के लिए हटाने के बजाय सक्रिय हटाएँ।
+%%translate hi help: Maintain its attributes and bundled components on the tabs below. => इसकी विशेषताएँ और सम्मिलित घटक नीचे के टैब में अद्यतन रखें।
+%%translate ar help: A finished good, component, spare part, or service offered across commercial and service processes. => منتج تام أو مكوّن أو قطعة غيار أو خدمة تُعرض ضمن العمليات التجارية وعمليات الخدمة.
+%%translate ar help: Agreements, forecasts, orders, inventory, assets and claims all refer to it, so create it once with its stock-keeping code and unit, and stop new use by clearing Active rather than deleting it. => ترجع إليه الاتفاقيات والتوقعات والطلبات والمخزون والأصول والمطالبات، فأنشئه مرة واحدة برمز التخزين ووحدته، وأوقف استخدامه الجديد بإزالة خيار نشط بدلاً من حذفه.
+%%translate ar help: Maintain its attributes and bundled components on the tabs below. => حدّث خصائصه ومكوّناته المرفقة في علامات التبويب أدناه.
+%%translate es help: Choose the category, enter the stock-keeping code exactly as your enterprise system holds it, then the name, product type and unit of measure, and add attributes and components on the tabs below. => Elija la categoría, introduzca el código de almacén exactamente como figura en su sistema de gestión, después el nombre, el tipo de producto y la unidad de medida, y añada atributos y componentes en las pestañas inferiores.
+%%translate fr help: Choose the category, enter the stock-keeping code exactly as your enterprise system holds it, then the name, product type and unit of measure, and add attributes and components on the tabs below. => Choisissez la catégorie, saisissez le code article exactement comme dans votre progiciel, puis le nom, le type de produit et l’unité de mesure, et ajoutez les attributs et composants dans les onglets du bas.
+%%translate zh help: Choose the category, enter the stock-keeping code exactly as your enterprise system holds it, then the name, product type and unit of measure, and add attributes and components on the tabs below. => 选择类别，按企业系统中的写法准确填写库存编码，再填写名称、产品类型和计量单位，并在下方页签中添加属性和组件。
+%%translate hi help: Choose the category, enter the stock-keeping code exactly as your enterprise system holds it, then the name, product type and unit of measure, and add attributes and components on the tabs below. => श्रेणी चुनें, स्टॉक कोड ठीक वैसे भरें जैसे आपकी एंटरप्राइज़ प्रणाली में है, फिर नाम, उत्पाद प्रकार और माप इकाई भरें, और नीचे के टैब में विशेषताएँ और घटक जोड़ें।
+%%translate ar help: Choose the category, enter the stock-keeping code exactly as your enterprise system holds it, then the name, product type and unit of measure, and add attributes and components on the tabs below. => اختر الفئة، وأدخل رمز التخزين كما هو في نظام المؤسسة تماماً، ثم الاسم ونوع المنتج ووحدة القياس، وأضف الخصائص والمكوّنات في علامات التبويب أدناه.
+%%translate es help: The catalogue identity of the item and how it is planned, stocked and serviced. => La identidad del artículo en el catálogo y cómo se planifica, almacena y atiende.
+%%translate fr help: The catalogue identity of the item and how it is planned, stocked and serviced. => L’identité de l’article au catalogue et la façon dont il est planifié, stocké et entretenu.
+%%translate zh help: The catalogue identity of the item and how it is planned, stocked and serviced. => 该物料的目录身份，以及其计划、库存和服务方式。
+%%translate hi help: The catalogue identity of the item and how it is planned, stocked and serviced. => वस्तु की कैटलॉग पहचान और उसका नियोजन, भंडारण और सेवा कैसे होती है।
+%%translate ar help: The catalogue identity of the item and how it is planned, stocked and serviced. => هوية الصنف في الدليل وكيفية تخطيطه وتخزينه وخدمته.
+%%translate es help: Catalogue category controlling navigation and reporting. => Categoría del catálogo que controla la navegación y los informes.
+%%translate es help: Move a product to another category only when reporting should follow it. => Cambie un producto de categoría solo cuando los informes deban seguirlo.
+%%translate fr help: Catalogue category controlling navigation and reporting. => Catégorie du catalogue qui commande la navigation et les rapports.
+%%translate fr help: Move a product to another category only when reporting should follow it. => Ne changez un produit de catégorie que si les rapports doivent suivre.
+%%translate zh help: Catalogue category controlling navigation and reporting. => 决定浏览和报表归属的目录类别。
+%%translate zh help: Move a product to another category only when reporting should follow it. => 仅当报表应随之改变时才调整产品类别。
+%%translate hi help: Catalogue category controlling navigation and reporting. => वह कैटलॉग श्रेणी जो नेविगेशन और रिपोर्ट को नियंत्रित करती है।
+%%translate hi help: Move a product to another category only when reporting should follow it. => उत्पाद की श्रेणी तभी बदलें जब रिपोर्ट को भी उसके साथ बदलना हो।
+%%translate ar help: Catalogue category controlling navigation and reporting. => فئة الدليل التي تتحكم في التصفح والتقارير.
+%%translate ar help: Move a product to another category only when reporting should follow it. => انقل منتجاً إلى فئة أخرى فقط عندما يجب أن تتبعه التقارير.
+%%translate es help: Stable stock-keeping code shared with ERP and inventory systems. => Código de almacén estable compartido con el ERP y los sistemas de inventario.
+%%translate es help: No two products may share it, and it should not change once used. => Dos productos no pueden compartirlo y no debe cambiar una vez usado.
+%%translate fr help: Stable stock-keeping code shared with ERP and inventory systems. => Code article stable partagé avec l’ERP et les systèmes de stock.
+%%translate fr help: No two products may share it, and it should not change once used. => Deux produits ne peuvent pas le partager et il ne doit plus changer une fois utilisé.
+%%translate zh help: Stable stock-keeping code shared with ERP and inventory systems. => 与企业系统和库存系统共用的稳定库存编码。
+%%translate zh help: No two products may share it, and it should not change once used. => 两个产品不得共用，且启用后不应更改。
+%%translate hi help: Stable stock-keeping code shared with ERP and inventory systems. => ईआरपी और भंडार प्रणालियों के साथ साझा किया जाने वाला स्थिर स्टॉक कोड।
+%%translate hi help: No two products may share it, and it should not change once used. => दो उत्पादों का एक कोड नहीं हो सकता और उपयोग के बाद इसे न बदलें।
+%%translate ar help: Stable stock-keeping code shared with ERP and inventory systems. => رمز تخزين ثابت مشترك مع نظام المؤسسة وأنظمة المخزون.
+%%translate ar help: No two products may share it, and it should not change once used. => لا يشترك فيه منتجان ولا ينبغي تغييره بعد استخدامه.
+%%translate es help: Customer-facing product name shown on agreements and orders. => Nombre del producto ante el cliente, mostrado en acuerdos y pedidos.
+%%translate es help: Use the wording the customer will recognise on a delivery note. => Use la redacción que el cliente reconocerá en un albarán.
+%%translate fr help: Customer-facing product name shown on agreements and orders. => Nom du produit vu par le client, affiché sur les accords et les commandes.
+%%translate fr help: Use the wording the customer will recognise on a delivery note. => Employez la formulation que le client reconnaîtra sur un bon de livraison.
+%%translate zh help: Customer-facing product name shown on agreements and orders. => 面向客户的产品名称，显示在协议和订单上。
+%%translate zh help: Use the wording the customer will recognise on a delivery note. => 请使用客户在送货单上能认出的叫法。
+%%translate hi help: Customer-facing product name shown on agreements and orders. => ग्राहक को दिखने वाला उत्पाद नाम, जो समझौतों और ऑर्डर पर आता है।
+%%translate hi help: Use the wording the customer will recognise on a delivery note. => वही शब्द लिखें जिसे ग्राहक डिलीवरी नोट पर पहचान सके।
+%%translate ar help: Customer-facing product name shown on agreements and orders. => اسم المنتج كما يراه العميل في الاتفاقيات والطلبات.
+%%translate ar help: Use the wording the customer will recognise on a delivery note. => استخدم الصياغة التي يعرفها العميل في إشعار التسليم.
+%%translate es help: Operational treatment of the item across planning, inventory, and service. => Tratamiento operativo del artículo en planificación, inventario y servicio.
+%%translate es help: Choose finished good, component, spare part or service. => Elija producto acabado, componente, repuesto o servicio.
+%%translate fr help: Operational treatment of the item across planning, inventory, and service. => Traitement opérationnel de l’article en planification, en stock et en service.
+%%translate fr help: Choose finished good, component, spare part or service. => Choisissez produit fini, composant, pièce de rechange ou service.
+%%translate zh help: Operational treatment of the item across planning, inventory, and service. => 该物料在计划、库存和服务中的业务处理方式。
+%%translate zh help: Choose finished good, component, spare part or service. => 请选择成品、部件、备件或服务。
+%%translate hi help: Operational treatment of the item across planning, inventory, and service. => नियोजन, भंडार और सेवा में वस्तु का कार्य-व्यवहार।
+%%translate hi help: Choose finished good, component, spare part or service. => तैयार माल, घटक, अतिरिक्त पुर्ज़ा या सेवा चुनें।
+%%translate ar help: Operational treatment of the item across planning, inventory, and service. => المعالجة التشغيلية للصنف في التخطيط والمخزون والخدمة.
+%%translate ar help: Choose finished good, component, spare part or service. => اختر منتجاً تاماً أو مكوّناً أو قطعة غيار أو خدمة.
+%%translate es help: Unit in which quantities are forecast, sold, stocked, and serviced. => Unidad en la que se prevén, venden, almacenan y atienden las cantidades.
+%%translate es help: Keep it unchanged once quantities have been recorded against the product. => No la cambie una vez registradas cantidades del producto.
+%%translate fr help: Unit in which quantities are forecast, sold, stocked, and serviced. => Unité dans laquelle les quantités sont prévues, vendues, stockées et entretenues.
+%%translate fr help: Keep it unchanged once quantities have been recorded against the product. => Ne la changez plus dès que des quantités ont été saisies pour le produit.
+%%translate zh help: Unit in which quantities are forecast, sold, stocked, and serviced. => 预测、销售、库存和服务数量所用的单位。
+%%translate zh help: Keep it unchanged once quantities have been recorded against the product. => 产品一旦记录过数量就不应再更改。
+%%translate hi help: Unit in which quantities are forecast, sold, stocked, and serviced. => वह इकाई जिसमें मात्राओं का पूर्वानुमान, बिक्री, भंडारण और सेवा होती है।
+%%translate hi help: Keep it unchanged once quantities have been recorded against the product. => उत्पाद की मात्राएँ दर्ज हो जाने पर इसे न बदलें।
+%%translate ar help: Unit in which quantities are forecast, sold, stocked, and serviced. => الوحدة التي تُتوقع وتُباع وتُخزَّن وتُخدم بها الكميات.
+%%translate ar help: Keep it unchanged once quantities have been recorded against the product. => لا تغيّرها بعد تسجيل كميات للمنتج.
+%%translate es help: Whether this product can be added to new transactions. => Indica si este producto puede añadirse a transacciones nuevas.
+%%translate es help: History that already names it stays intact. => El historial que ya lo nombra permanece intacto.
+%%translate fr help: Whether this product can be added to new transactions. => Indique si ce produit peut être ajouté à de nouvelles transactions.
+%%translate fr help: History that already names it stays intact. => L’historique qui le mentionne déjà reste intact.
+%%translate zh help: Whether this product can be added to new transactions. => 表示能否将此产品加入新的业务单据。
+%%translate zh help: History that already names it stays intact. => 已引用它的历史记录保持不变。
+%%translate hi help: Whether this product can be added to new transactions. => बताता है कि इस उत्पाद को नए लेन-देन में जोड़ा जा सकता है या नहीं।
+%%translate hi help: History that already names it stays intact. => जिस इतिहास में यह पहले से है, वह अक्षुण्ण रहता है।
+%%translate ar help: Whether this product can be added to new transactions. => يبيّن هل يجوز إضافة هذا المنتج إلى معاملات جديدة.
+%%translate ar help: History that already names it stays intact. => يبقى السجل الذي يذكره سليماً.
+%%translate es help: A governed characteristic used to configure, match, and compare products and assets. => Característica gobernada que se usa para configurar, casar y comparar productos y activos.
+%%translate es help: Record one line for each characteristic that sales, service or a customer needs to compare, such as a dimension or rating, on the tab of the product it describes. => Registre una línea por cada característica que ventas, servicio o un cliente necesiten comparar, como una dimensión o una potencia, en la pestaña del producto que describe.
+%%translate es help: Service and qualification staff read these values when they match an asset or a customer requirement to a product, so keep them approved and current. => El personal de servicio y homologación lee estos valores al casar un activo o un requisito del cliente con un producto, así que manténgalos aprobados y al día.
+%%translate fr help: A governed characteristic used to configure, match, and compare products and assets. => Caractéristique maîtrisée servant à configurer, apparier et comparer produits et équipements.
+%%translate fr help: Record one line for each characteristic that sales, service or a customer needs to compare, such as a dimension or rating, on the tab of the product it describes. => Saisissez une ligne pour chaque caractéristique que les ventes, le service ou un client doivent comparer, telle qu’une dimension ou une puissance, dans l’onglet du produit qu’elle décrit.
+%%translate fr help: Service and qualification staff read these values when they match an asset or a customer requirement to a product, so keep them approved and current. => Les équipes de service et de qualification lisent ces valeurs pour rapprocher un équipement ou une exigence client d’un produit : gardez-les approuvées et à jour.
+%%translate zh help: A governed characteristic used to configure, match, and compare products and assets. => 用于配置、匹配和比较产品与资产的受控特性。
+%%translate zh help: Record one line for each characteristic that sales, service or a customer needs to compare, such as a dimension or rating, on the tab of the product it describes. => 对销售、服务或客户需要比较的每个特性（如尺寸或额定值）在所描述产品的页签上记录一行。
+%%translate zh help: Service and qualification staff read these values when they match an asset or a customer requirement to a product, so keep them approved and current. => 服务和认证人员在将资产或客户需求匹配到产品时读取这些值，请保持其经批准且为最新。
+%%translate hi help: A governed characteristic used to configure, match, and compare products and assets. => उत्पादों और परिसंपत्तियों को विन्यस्त करने, मिलाने और तुलना करने के लिए प्रयुक्त नियंत्रित विशेषता।
+%%translate hi help: Record one line for each characteristic that sales, service or a customer needs to compare, such as a dimension or rating, on the tab of the product it describes. => बिक्री, सेवा या ग्राहक को तुलना हेतु आवश्यक हर विशेषता, जैसे आकार या क्षमता, की एक पंक्ति संबंधित उत्पाद के टैब पर दर्ज करें।
+%%translate hi help: Service and qualification staff read these values when they match an asset or a customer requirement to a product, so keep them approved and current. => सेवा और योग्यता कर्मी किसी परिसंपत्ति या ग्राहक आवश्यकता को उत्पाद से मिलाते समय ये मान पढ़ते हैं, इसलिए इन्हें स्वीकृत और अद्यतन रखें।
+%%translate ar help: A governed characteristic used to configure, match, and compare products and assets. => خاصية مضبوطة تُستخدم لتهيئة المنتجات والأصول ومطابقتها ومقارنتها.
+%%translate ar help: Record one line for each characteristic that sales, service or a customer needs to compare, such as a dimension or rating, on the tab of the product it describes. => سجّل سطراً لكل خاصية يحتاج المبيعات أو الخدمة أو العميل إلى مقارنتها، كالأبعاد أو القدرة المقننة، في علامة تبويب المنتج الذي تصفه.
+%%translate ar help: Service and qualification staff read these values when they match an asset or a customer requirement to a product, so keep them approved and current. => يقرأ موظفو الخدمة والتأهيل هذه القيم عند مطابقة أصل أو متطلب عميل مع منتج، فأبقها معتمدة ومحدّثة.
+%%translate es help: Open the product first, add one characteristic at a time with its approved value and unit, and check that the same characteristic is not already listed with a different value. => Abra primero el producto, añada las características de una en una con su valor y unidad aprobados y compruebe que la misma característica no figure ya con otro valor.
+%%translate fr help: Open the product first, add one characteristic at a time with its approved value and unit, and check that the same characteristic is not already listed with a different value. => Ouvrez d’abord le produit, ajoutez une caractéristique à la fois avec sa valeur et son unité approuvées, et vérifiez qu’elle ne figure pas déjà avec une autre valeur.
+%%translate zh help: Open the product first, add one characteristic at a time with its approved value and unit, and check that the same characteristic is not already listed with a different value. => 先打开产品，逐项添加特性及其经批准的值和单位，并确认同一特性没有以不同的值重复列出。
+%%translate hi help: Open the product first, add one characteristic at a time with its approved value and unit, and check that the same characteristic is not already listed with a different value. => पहले उत्पाद खोलें, हर विशेषता को उसके स्वीकृत मान और इकाई के साथ एक-एक कर जोड़ें, और जाँचें कि वही विशेषता किसी अन्य मान के साथ पहले से न हो।
+%%translate ar help: Open the product first, add one characteristic at a time with its approved value and unit, and check that the same characteristic is not already listed with a different value. => افتح المنتج أولاً، وأضف خاصية واحدة في كل مرة بقيمتها ووحدتها المعتمدتين، وتأكد من أن الخاصية نفسها غير مدرجة بقيمة مختلفة.
+%%translate es help: One named characteristic of the product, with the value and unit approved for it. => Una característica con nombre del producto, con el valor y la unidad aprobados.
+%%translate fr help: One named characteristic of the product, with the value and unit approved for it. => Une caractéristique nommée du produit, avec la valeur et l’unité approuvées.
+%%translate zh help: One named characteristic of the product, with the value and unit approved for it. => 产品的一项具名特性及其经批准的值和单位。
+%%translate hi help: One named characteristic of the product, with the value and unit approved for it. => उत्पाद की एक नामित विशेषता, उसके स्वीकृत मान और इकाई सहित।
+%%translate ar help: One named characteristic of the product, with the value and unit approved for it. => خاصية مسمّاة للمنتج مع القيمة والوحدة المعتمدتين لها.
+%%translate es help: Product whose configuration this characteristic describes. => Producto cuya configuración describe esta característica.
+%%translate es help: The line is kept and shown under that product. => La línea se guarda y se muestra bajo ese producto.
+%%translate fr help: Product whose configuration this characteristic describes. => Produit dont cette caractéristique décrit la configuration.
+%%translate fr help: The line is kept and shown under that product. => La ligne est conservée et affichée sous ce produit.
+%%translate zh help: Product whose configuration this characteristic describes. => 此特性所描述配置的产品。
+%%translate zh help: The line is kept and shown under that product. => 该行保存并显示在此产品之下。
+%%translate hi help: Product whose configuration this characteristic describes. => वह उत्पाद जिसके विन्यास का यह विशेषता वर्णन करती है।
+%%translate hi help: The line is kept and shown under that product. => पंक्ति उसी उत्पाद के अंतर्गत रखी और दिखाई जाती है।
+%%translate ar help: Product whose configuration this characteristic describes. => المنتج الذي تصف هذه الخاصية تهيئته.
+%%translate ar help: The line is kept and shown under that product. => يُحفظ السطر ويُعرض تحت ذلك المنتج.
+%%translate es help: Characteristic name understood by sales, service, and customers. => Nombre de la característica que entienden ventas, servicio y clientes.
+%%translate es help: Use the same wording on similar products so that they can be compared. => Use la misma redacción en productos similares para poder compararlos.
+%%translate fr help: Characteristic name understood by sales, service, and customers. => Nom de la caractéristique compris par les ventes, le service et les clients.
+%%translate fr help: Use the same wording on similar products so that they can be compared. => Employez la même formulation sur les produits similaires pour permettre la comparaison.
+%%translate zh help: Characteristic name understood by sales, service, and customers. => 销售、服务和客户都能理解的特性名称。
+%%translate zh help: Use the same wording on similar products so that they can be compared. => 同类产品请使用相同叫法，以便比较。
+%%translate hi help: Characteristic name understood by sales, service, and customers. => विशेषता का वह नाम जिसे बिक्री, सेवा और ग्राहक समझते हैं।
+%%translate hi help: Use the same wording on similar products so that they can be compared. => मिलते-जुलते उत्पादों पर एक-से शब्द रखें ताकि तुलना हो सके।
+%%translate ar help: Characteristic name understood by sales, service, and customers. => اسم الخاصية الذي يفهمه المبيعات والخدمة والعملاء.
+%%translate ar help: Use the same wording on similar products so that they can be compared. => استخدم الصياغة نفسها في المنتجات المتشابهة لتمكين المقارنة.
+%%translate es help: Approved value recorded for this product. => Valor aprobado registrado para este producto.
+%%translate es help: Enter only the figure or choice and put its unit in the Unit field. => Introduzca solo la cifra u opción y ponga su unidad en el campo Unidad.
+%%translate fr help: Approved value recorded for this product. => Valeur approuvée enregistrée pour ce produit.
+%%translate fr help: Enter only the figure or choice and put its unit in the Unit field. => Saisissez uniquement le chiffre ou le choix et mettez son unité dans le champ Unité.
+%%translate zh help: Approved value recorded for this product. => 为此产品记录的经批准的值。
+%%translate zh help: Enter only the figure or choice and put its unit in the Unit field. => 只填数值或选项，单位请填在“单位”字段。
+%%translate hi help: Approved value recorded for this product. => इस उत्पाद के लिए दर्ज स्वीकृत मान।
+%%translate hi help: Enter only the figure or choice and put its unit in the Unit field. => केवल संख्या या विकल्प लिखें और उसकी इकाई “इकाई” फ़ील्ड में रखें।
+%%translate ar help: Approved value recorded for this product. => القيمة المعتمدة المسجلة لهذا المنتج.
+%%translate ar help: Enter only the figure or choice and put its unit in the Unit field. => أدخل الرقم أو الخيار فقط وضع وحدته في حقل الوحدة.
+%%translate es help: Unit or scale that makes the value meaningful. => Unidad o escala que da sentido al valor.
+%%translate es help: Leave it empty for a value that has no unit, such as a colour. => Déjela vacía para un valor sin unidad, como un color.
+%%translate fr help: Unit or scale that makes the value meaningful. => Unité ou échelle qui donne son sens à la valeur.
+%%translate fr help: Leave it empty for a value that has no unit, such as a colour. => Laissez-la vide pour une valeur sans unité, comme une couleur.
+%%translate zh help: Unit or scale that makes the value meaningful. => 使该值具有意义的单位或刻度。
+%%translate zh help: Leave it empty for a value that has no unit, such as a colour. => 颜色等无单位的值请留空。
+%%translate hi help: Unit or scale that makes the value meaningful. => वह इकाई या पैमाना जिससे मान का अर्थ बनता है।
+%%translate hi help: Leave it empty for a value that has no unit, such as a colour. => रंग जैसे बिना इकाई वाले मान के लिए इसे खाली छोड़ें।
+%%translate ar help: Unit or scale that makes the value meaningful. => الوحدة أو المقياس الذي يعطي القيمة معناها.
+%%translate ar help: Leave it empty for a value that has no unit, such as a colour. => اتركها فارغة للقيمة التي لا وحدة لها، كاللون.
+%%translate es help: A sellable relationship between a parent product and an included or recommended component. => Relación comercial entre un producto principal y un componente incluido o recomendado.
+%%translate es help: Add one line for each component sold or recommended with a product, so that a quotation proposes the right quantity and nothing required is left out. => Añada una línea por cada componente que se venda o recomiende con un producto, para que un presupuesto proponga la cantidad correcta y no falte nada obligatorio.
+%%translate es help: Review the lines whenever the parent product or a component is withdrawn. => Revise las líneas cada vez que se retire el producto principal o un componente.
+%%translate fr help: A sellable relationship between a parent product and an included or recommended component. => Relation de vente entre un produit principal et un composant inclus ou recommandé.
+%%translate fr help: Add one line for each component sold or recommended with a product, so that a quotation proposes the right quantity and nothing required is left out. => Ajoutez une ligne pour chaque composant vendu ou recommandé avec un produit, afin qu’une offre propose la bonne quantité et n’oublie rien d’obligatoire.
+%%translate fr help: Review the lines whenever the parent product or a component is withdrawn. => Révisez les lignes chaque fois que le produit principal ou un composant est retiré.
+%%translate zh help: A sellable relationship between a parent product and an included or recommended component. => 主产品与其包含或推荐组件之间的销售关系。
+%%translate zh help: Add one line for each component sold or recommended with a product, so that a quotation proposes the right quantity and nothing required is left out. => 对随产品出售或推荐的每个组件添加一行，使报价给出正确数量且不遗漏必配项。
+%%translate zh help: Review the lines whenever the parent product or a component is withdrawn. => 主产品或某个组件停用时，请复核这些行。
+%%translate hi help: A sellable relationship between a parent product and an included or recommended component. => मुख्य उत्पाद और उसमें शामिल या अनुशंसित घटक के बीच का विक्रय संबंध।
+%%translate hi help: Add one line for each component sold or recommended with a product, so that a quotation proposes the right quantity and nothing required is left out. => उत्पाद के साथ बिकने या सुझाए जाने वाले हर घटक की एक पंक्ति जोड़ें, ताकि प्रस्ताव सही मात्रा दे और कोई अनिवार्य वस्तु न छूटे।
+%%translate hi help: Review the lines whenever the parent product or a component is withdrawn. => जब भी मुख्य उत्पाद या कोई घटक हटाया जाए, इन पंक्तियों की समीक्षा करें।
+%%translate ar help: A sellable relationship between a parent product and an included or recommended component. => علاقة بيعية بين منتج رئيسي ومكوّن مشمول أو موصى به.
+%%translate ar help: Add one line for each component sold or recommended with a product, so that a quotation proposes the right quantity and nothing required is left out. => أضف سطراً لكل مكوّن يُباع أو يُوصى به مع المنتج، كي يقترح العرض الكمية الصحيحة ولا يُغفل ما هو إلزامي.
+%%translate ar help: Review the lines whenever the parent product or a component is withdrawn. => راجع السطور كلما سُحب المنتج الرئيسي أو أحد المكوّنات.
+%%translate es help: Open the parent product, enter the component stock-keeping code exactly as it appears on that component, set the default quantity and mark whether the configuration is invalid without it. => Abra el producto principal, introduzca el código de almacén del componente exactamente como figura en él, fije la cantidad predeterminada e indique si la configuración no es válida sin él.
+%%translate es help: Review the existing lines so that no component is listed twice. => Revise las líneas existentes para que ningún componente figure dos veces.
+%%translate fr help: Open the parent product, enter the component stock-keeping code exactly as it appears on that component, set the default quantity and mark whether the configuration is invalid without it. => Ouvrez le produit principal, saisissez le code article du composant exactement tel qu’il y figure, fixez la quantité par défaut et indiquez si la configuration est invalide sans lui.
+%%translate fr help: Review the existing lines so that no component is listed twice. => Relisez les lignes existantes pour qu’aucun composant ne figure deux fois.
+%%translate zh help: Open the parent product, enter the component stock-keeping code exactly as it appears on that component, set the default quantity and mark whether the configuration is invalid without it. => 打开主产品，按组件本身的写法准确填写其库存编码，设定默认数量，并标明缺少它时配置是否无效。
+%%translate zh help: Review the existing lines so that no component is listed twice. => 请检查现有行，避免同一组件重复列出。
+%%translate hi help: Open the parent product, enter the component stock-keeping code exactly as it appears on that component, set the default quantity and mark whether the configuration is invalid without it. => मुख्य उत्पाद खोलें, घटक का स्टॉक कोड ठीक वैसे भरें जैसे उस घटक पर है, डिफ़ॉल्ट मात्रा तय करें और बताएँ कि उसके बिना विन्यास अमान्य है या नहीं।
+%%translate hi help: Review the existing lines so that no component is listed twice. => मौजूदा पंक्तियाँ देखें ताकि कोई घटक दो बार न हो।
+%%translate ar help: Open the parent product, enter the component stock-keeping code exactly as it appears on that component, set the default quantity and mark whether the configuration is invalid without it. => افتح المنتج الرئيسي، وأدخل رمز تخزين المكوّن كما يظهر عليه تماماً، وحدّد الكمية الافتراضية وبيّن هل تكون التهيئة غير صالحة بدونه.
+%%translate ar help: Review the existing lines so that no component is listed twice. => راجع السطور الموجودة كي لا يُدرج مكوّن مرتين.
+%%translate es help: The component proposed with the parent product, how many, and whether it is compulsory. => El componente propuesto con el producto principal, cuántos y si es obligatorio.
+%%translate fr help: The component proposed with the parent product, how many, and whether it is compulsory. => Le composant proposé avec le produit principal, sa quantité et son caractère obligatoire.
+%%translate zh help: The component proposed with the parent product, how many, and whether it is compulsory. => 随主产品推荐的组件、数量以及是否必配。
+%%translate hi help: The component proposed with the parent product, how many, and whether it is compulsory. => मुख्य उत्पाद के साथ प्रस्तावित घटक, उसकी संख्या और वह अनिवार्य है या नहीं।
+%%translate ar help: The component proposed with the parent product, how many, and whether it is compulsory. => المكوّن المقترح مع المنتج الرئيسي وعدده وهل هو إلزامي.
+%%translate es help: Main product presented to the buyer. => Producto principal que se presenta al comprador.
+%%translate es help: The component lines are listed on this product. => Las líneas de componentes se listan en este producto.
+%%translate fr help: Main product presented to the buyer. => Produit principal présenté à l’acheteur.
+%%translate fr help: The component lines are listed on this product. => Les lignes de composants sont listées sur ce produit.
+%%translate zh help: Main product presented to the buyer. => 向买方呈现的主产品。
+%%translate zh help: The component lines are listed on this product. => 组件行列在该产品上。
+%%translate hi help: Main product presented to the buyer. => खरीदार के सामने रखा जाने वाला मुख्य उत्पाद।
+%%translate hi help: The component lines are listed on this product. => घटक पंक्तियाँ इसी उत्पाद पर सूचीबद्ध होती हैं।
+%%translate ar help: Main product presented to the buyer. => المنتج الرئيسي المعروض على المشتري.
+%%translate ar help: The component lines are listed on this product. => تُدرج سطور المكوّنات على هذا المنتج.
+%%translate es help: Stock-keeping code of the included or recommended component. => Código de almacén del componente incluido o recomendado.
+%%translate es help: Copy it from the component product so that stock can be matched. => Cópielo del producto componente para que las existencias puedan casarse.
+%%translate fr help: Stock-keeping code of the included or recommended component. => Code article du composant inclus ou recommandé.
+%%translate fr help: Copy it from the component product so that stock can be matched. => Recopiez-le depuis le produit composant pour que le stock puisse être rapproché.
+%%translate zh help: Stock-keeping code of the included or recommended component. => 所含或推荐组件的库存编码。
+%%translate zh help: Copy it from the component product so that stock can be matched. => 请从组件产品中复制，以便匹配库存。
+%%translate hi help: Stock-keeping code of the included or recommended component. => शामिल या अनुशंसित घटक का स्टॉक कोड।
+%%translate hi help: Copy it from the component product so that stock can be matched. => इसे घटक उत्पाद से कॉपी करें ताकि भंडार का मिलान हो सके।
+%%translate ar help: Stock-keeping code of the included or recommended component. => رمز تخزين المكوّن المشمول أو الموصى به.
+%%translate ar help: Copy it from the component product so that stock can be matched. => انسخه من المنتج المكوّن لتمكين مطابقة المخزون.
+%%translate es help: Default component quantity proposed for one parent product. => Cantidad predeterminada de componente propuesta por cada producto principal.
+%%translate es help: It is expressed in the unit of measure of the component. => Se expresa en la unidad de medida del componente.
+%%translate fr help: Default component quantity proposed for one parent product. => Quantité de composant proposée par défaut pour un produit principal.
+%%translate fr help: It is expressed in the unit of measure of the component. => Elle s’exprime dans l’unité de mesure du composant.
+%%translate zh help: Default component quantity proposed for one parent product. => 每个主产品默认配备的组件数量。
+%%translate zh help: It is expressed in the unit of measure of the component. => 以组件的计量单位表示。
+%%translate hi help: Default component quantity proposed for one parent product. => हर मुख्य उत्पाद के लिए प्रस्तावित घटक की डिफ़ॉल्ट मात्रा।
+%%translate hi help: It is expressed in the unit of measure of the component. => यह घटक की माप इकाई में व्यक्त होती है।
+%%translate ar help: Default component quantity proposed for one parent product. => الكمية الافتراضية من المكوّن المقترحة لكل منتج رئيسي.
+%%translate ar help: It is expressed in the unit of measure of the component. => تُعبَّر بوحدة قياس المكوّن.
+%%translate es help: Whether the component must be included for a valid configuration. => Indica si el componente debe incluirse para que la configuración sea válida.
+%%translate es help: Leave it off for an accessory the buyer may decline. => Déjelo desmarcado para un accesorio que el comprador pueda rechazar.
+%%translate fr help: Whether the component must be included for a valid configuration. => Indique si le composant doit être inclus pour que la configuration soit valide.
+%%translate fr help: Leave it off for an accessory the buyer may decline. => Laissez-le décoché pour un accessoire que l’acheteur peut refuser.
+%%translate zh help: Whether the component must be included for a valid configuration. => 表示配置有效是否必须包含该组件。
+%%translate zh help: Leave it off for an accessory the buyer may decline. => 买方可拒绝的配件请保持关闭。
+%%translate hi help: Whether the component must be included for a valid configuration. => बताता है कि मान्य विन्यास के लिए घटक अनिवार्य है या नहीं।
+%%translate hi help: Leave it off for an accessory the buyer may decline. => जिस सहायक वस्तु को खरीदार मना कर सकता है, उसके लिए इसे बंद रखें।
+%%translate ar help: Whether the component must be included for a valid configuration. => يبيّن هل يجب تضمين المكوّن لتكون التهيئة صالحة.
+%%translate ar help: Leave it off for an accessory the buyer may decline. => اتركه غير مفعّل للملحق الذي يمكن للمشتري رفضه.
+%%translate es help: An approved source of products, parts, warranty recovery, or repair services. => Fuente aprobada de productos, repuestos, recuperación de garantías o servicios de reparación.
+%%translate es help: Create the account for the company first, then register it here with its procurement code. => Cree primero la cuenta de la empresa y regístrela después aquí con su código de compras.
+%%translate es help: Only an approved supplier should be given new sourcing or recovery work, and the quality rating informs that decision. => Solo debe encargarse abastecimiento o recuperación nuevos a un proveedor aprobado, y la puntuación de calidad orienta esa decisión.
+%%translate es help: The products it provides are listed below it, and recovery claims for defective parts are raised against this record. => Debajo figuran los productos que suministra, y contra este registro se presentan las reclamaciones de recuperación por piezas defectuosas.
+%%translate fr help: An approved source of products, parts, warranty recovery, or repair services. => Source approuvée de produits, de pièces, de recours en garantie ou de services de réparation.
+%%translate fr help: Create the account for the company first, then register it here with its procurement code. => Créez d’abord le compte de l’entreprise, puis enregistrez-la ici avec son code achats.
+%%translate fr help: Only an approved supplier should be given new sourcing or recovery work, and the quality rating informs that decision. => Seul un fournisseur approuvé doit recevoir de nouveaux approvisionnements ou recours, et la note de qualité éclaire cette décision.
+%%translate fr help: The products it provides are listed below it, and recovery claims for defective parts are raised against this record. => Les produits fournis sont listés en dessous, et les recours pour pièces défectueuses sont engagés sur cette fiche.
+%%translate zh help: An approved source of products, parts, warranty recovery, or repair services. => 经批准的产品、零件、质保追偿或维修服务来源。
+%%translate zh help: Create the account for the company first, then register it here with its procurement code. => 应先建立该公司的客户账户，再在此登记其采购编码。
+%%translate zh help: Only an approved supplier should be given new sourcing or recovery work, and the quality rating informs that decision. => 只应向已批准的供应商分派新的寻源或追偿工作，质量评分为该决定提供依据。
+%%translate zh help: The products it provides are listed below it, and recovery claims for defective parts are raised against this record. => 其供应的产品列在下方，针对缺陷零件的追偿申请也挂在此记录上。
+%%translate hi help: An approved source of products, parts, warranty recovery, or repair services. => उत्पादों, पुर्ज़ों, वारंटी वसूली या मरम्मत सेवाओं का स्वीकृत स्रोत।
+%%translate hi help: Create the account for the company first, then register it here with its procurement code. => पहले कंपनी का खाता बनाएँ, फिर उसे उसके खरीद कोड के साथ यहाँ पंजीकृत करें।
+%%translate hi help: Only an approved supplier should be given new sourcing or recovery work, and the quality rating informs that decision. => नया सोर्सिंग या वसूली कार्य केवल स्वीकृत आपूर्तिकर्ता को दें, और गुणवत्ता अंक उस निर्णय में मदद करता है।
+%%translate hi help: The products it provides are listed below it, and recovery claims for defective parts are raised against this record. => इसके उत्पाद नीचे सूचीबद्ध होते हैं, और दोषपूर्ण पुर्ज़ों के वसूली दावे इसी रिकॉर्ड पर किए जाते हैं।
+%%translate ar help: An approved source of products, parts, warranty recovery, or repair services. => مصدر معتمد للمنتجات أو القطع أو استرداد تكاليف الضمان أو خدمات الإصلاح.
+%%translate ar help: Create the account for the company first, then register it here with its procurement code. => أنشئ حساب الشركة أولاً ثم سجّلها هنا برمز المشتريات.
+%%translate ar help: Only an approved supplier should be given new sourcing or recovery work, and the quality rating informs that decision. => لا تُسند أعمال توريد أو استرداد جديدة إلا إلى مورّد معتمد، ويسترشد القرار بتقييم الجودة.
+%%translate ar help: The products it provides are listed below it, and recovery claims for defective parts are raised against this record. => تُدرج أدناه المنتجات التي يوفرها، وتُرفع على هذا السجل مطالبات الاسترداد عن القطع المعيبة.
+%%translate es help: Choose the supplier's account, enter the procurement code your enterprise system uses, tick Approved only after the sourcing checks are complete, and then list the products it provides below. => Elija la cuenta del proveedor, introduzca el código de compras que usa su sistema de gestión, marque Aprobado solo tras completar las comprobaciones de abastecimiento y relacione debajo los productos que suministra.
+%%translate es help: Search by supplier code first to avoid registering the same source twice. => Busque antes por código de proveedor para no registrar dos veces la misma fuente.
+%%translate fr help: Choose the supplier's account, enter the procurement code your enterprise system uses, tick Approved only after the sourcing checks are complete, and then list the products it provides below. => Choisissez le compte du fournisseur, saisissez le code achats de votre progiciel, ne cochez Approuvé qu’après les contrôles de référencement, puis listez ci-dessous les produits fournis.
+%%translate fr help: Search by supplier code first to avoid registering the same source twice. => Cherchez d’abord par code fournisseur pour ne pas enregistrer deux fois la même source.
+%%translate zh help: Choose the supplier's account, enter the procurement code your enterprise system uses, tick Approved only after the sourcing checks are complete, and then list the products it provides below. => 选择供应商的客户账户，填写企业系统使用的采购编码，寻源审查完成后才勾选“已批准”，然后在下方列出其供应的产品。
+%%translate zh help: Search by supplier code first to avoid registering the same source twice. => 请先按供应商编码搜索，避免重复登记同一来源。
+%%translate hi help: Choose the supplier's account, enter the procurement code your enterprise system uses, tick Approved only after the sourcing checks are complete, and then list the products it provides below. => आपूर्तिकर्ता का खाता चुनें, आपकी एंटरप्राइज़ प्रणाली का खरीद कोड भरें, सोर्सिंग जाँच पूरी होने पर ही स्वीकृत चुनें, और फिर नीचे उसके उत्पाद सूचीबद्ध करें।
+%%translate hi help: Search by supplier code first to avoid registering the same source twice. => एक ही स्रोत दो बार पंजीकृत न हो, इसलिए पहले आपूर्तिकर्ता कोड से खोजें।
+%%translate ar help: Choose the supplier's account, enter the procurement code your enterprise system uses, tick Approved only after the sourcing checks are complete, and then list the products it provides below. => اختر حساب المورّد، وأدخل رمز المشتريات المستخدم في نظام المؤسسة، ولا تحدد معتمد إلا بعد اكتمال فحوص التوريد، ثم أدرج أدناه المنتجات التي يوفرها.
+%%translate ar help: Search by supplier code first to avoid registering the same source twice. => ابحث أولاً برمز المورّد لتجنب تسجيل المصدر نفسه مرتين.
+%%translate es help: The company behind the supplier, its procurement code, approval and quality standing. => La empresa tras el proveedor, su código de compras, su aprobación y su calidad.
+%%translate fr help: The company behind the supplier, its procurement code, approval and quality standing. => L’entreprise fournisseur, son code achats, son agrément et son niveau de qualité.
+%%translate zh help: The company behind the supplier, its procurement code, approval and quality standing. => 供应商背后的公司、采购编码、批准状态和质量水平。
+%%translate hi help: The company behind the supplier, its procurement code, approval and quality standing. => आपूर्तिकर्ता कंपनी, उसका खरीद कोड, स्वीकृति और गुणवत्ता स्थिति।
+%%translate ar help: The company behind the supplier, its procurement code, approval and quality standing. => الشركة المورّدة ورمز مشترياتها واعتمادها ومستوى جودتها.
+%%translate es help: Account record containing the supplier legal and contact identity. => Registro de cuenta con la identidad legal y de contacto del proveedor.
+%%translate es help: Legal name and contacts are maintained there, not here. => La denominación legal y los contactos se mantienen allí, no aquí.
+%%translate fr help: Account record containing the supplier legal and contact identity. => Fiche compte portant l’identité légale et les contacts du fournisseur.
+%%translate fr help: Legal name and contacts are maintained there, not here. => La dénomination légale et les contacts s’y gèrent, et non ici.
+%%translate zh help: Account record containing the supplier legal and contact identity. => 保存供应商法定身份和联系方式的客户记录。
+%%translate zh help: Legal name and contacts are maintained there, not here. => 法定名称和联系人在那里维护，而非此处。
+%%translate hi help: Account record containing the supplier legal and contact identity. => वह खाता रिकॉर्ड जिसमें आपूर्तिकर्ता की कानूनी पहचान और संपर्क हैं।
+%%translate hi help: Legal name and contacts are maintained there, not here. => कानूनी नाम और संपर्क वहाँ रखे जाते हैं, यहाँ नहीं।
+%%translate ar help: Account record containing the supplier legal and contact identity. => سجل الحساب الذي يحوي الهوية القانونية للمورّد وبيانات الاتصال.
+%%translate ar help: Legal name and contacts are maintained there, not here. => يُدار الاسم القانوني وجهات الاتصال هناك لا هنا.
+%%translate es help: ERP procurement code used on recovery and service transactions. => Código de compras del ERP usado en las transacciones de recuperación y servicio.
+%%translate es help: No two suppliers may share it. => Dos proveedores no pueden compartirlo.
+%%translate fr help: ERP procurement code used on recovery and service transactions. => Code achats de l’ERP utilisé sur les transactions de recours et de service.
+%%translate fr help: No two suppliers may share it. => Deux fournisseurs ne peuvent pas le partager.
+%%translate zh help: ERP procurement code used on recovery and service transactions. => 追偿和服务业务中使用的企业系统采购编码。
+%%translate zh help: No two suppliers may share it. => 两个供应商不得共用。
+%%translate hi help: ERP procurement code used on recovery and service transactions. => वसूली और सेवा लेन-देन में प्रयुक्त ईआरपी खरीद कोड।
+%%translate hi help: No two suppliers may share it. => दो आपूर्तिकर्ताओं का एक कोड नहीं हो सकता।
+%%translate ar help: ERP procurement code used on recovery and service transactions. => رمز مشتريات نظام المؤسسة المستخدم في معاملات الاسترداد والخدمة.
+%%translate ar help: No two suppliers may share it. => لا يشترك فيه مورّدان.
+%%translate es help: Whether new sourcing and recovery activity may be assigned to this supplier. => Indica si pueden asignarse a este proveedor nuevas compras y recuperaciones.
+%%translate es help: Clear it to stop new work while keeping the history. => Desmárquelo para detener trabajo nuevo conservando el historial.
+%%translate fr help: Whether new sourcing and recovery activity may be assigned to this supplier. => Indique si de nouveaux achats et recours peuvent être confiés à ce fournisseur.
+%%translate fr help: Clear it to stop new work while keeping the history. => Décochez-le pour arrêter tout nouveau travail en conservant l’historique.
+%%translate zh help: Whether new sourcing and recovery activity may be assigned to this supplier. => 表示能否向该供应商分派新的寻源和追偿业务。
+%%translate zh help: Clear it to stop new work while keeping the history. => 取消勾选可停止新业务并保留历史。
+%%translate hi help: Whether new sourcing and recovery activity may be assigned to this supplier. => बताता है कि इस आपूर्तिकर्ता को नया सोर्सिंग और वसूली कार्य दिया जा सकता है या नहीं।
+%%translate hi help: Clear it to stop new work while keeping the history. => इतिहास रखते हुए नया काम रोकने के लिए इसे हटाएँ।
+%%translate ar help: Whether new sourcing and recovery activity may be assigned to this supplier. => يبيّن هل يجوز إسناد أعمال توريد واسترداد جديدة إلى هذا المورّد.
+%%translate ar help: Clear it to stop new work while keeping the history. => أزله لإيقاف الأعمال الجديدة مع الاحتفاظ بالسجل.
+%%translate es help: Current supplier quality score used during sourcing and recovery reviews. => Puntuación actual de calidad usada en las revisiones de abastecimiento y recuperación.
+%%translate es help: Update it after each supplier review. => Actualícela tras cada revisión del proveedor.
+%%translate fr help: Current supplier quality score used during sourcing and recovery reviews. => Note de qualité actuelle utilisée lors des revues d’approvisionnement et de recours.
+%%translate fr help: Update it after each supplier review. => Mettez-la à jour après chaque évaluation du fournisseur.
+%%translate zh help: Current supplier quality score used during sourcing and recovery reviews. => 在寻源和追偿评审中使用的当前质量评分。
+%%translate zh help: Update it after each supplier review. => 每次供应商评审后更新。
+%%translate hi help: Current supplier quality score used during sourcing and recovery reviews. => सोर्सिंग और वसूली समीक्षा में प्रयुक्त वर्तमान गुणवत्ता अंक।
+%%translate hi help: Update it after each supplier review. => हर आपूर्तिकर्ता समीक्षा के बाद इसे अद्यतन करें।
+%%translate ar help: Current supplier quality score used during sourcing and recovery reviews. => درجة الجودة الحالية المستخدمة في مراجعات التوريد والاسترداد.
+%%translate ar help: Update it after each supplier review. => حدّثها بعد كل مراجعة للمورّد.
+%%translate es help: An approved relationship between a supplier and a product, including sourcing identity, lead time, and recovery responsibility. => Relación aprobada entre un proveedor y un producto, con su referencia de compra, plazo y responsabilidad de recuperación.
+%%translate es help: Add one for each product a supplier provides or stands behind. => Añada una por cada producto que un proveedor suministre o respalde.
+%%translate es help: The lead time feeds purchasing, and the recoverable flag decides whether warranty cost on that product can be claimed back. => El plazo alimenta las compras, y la marca de recuperable decide si puede reclamarse el coste de garantía de ese producto.
+%%translate es help: Review it whenever the supply contract changes. => Revísela cada vez que cambie el contrato de suministro.
+%%translate fr help: An approved relationship between a supplier and a product, including sourcing identity, lead time, and recovery responsibility. => Relation approuvée entre un fournisseur et un produit, avec sa référence d’achat, son délai et la responsabilité de recours.
+%%translate fr help: Add one for each product a supplier provides or stands behind. => Ajoutez-en une pour chaque produit qu’un fournisseur livre ou garantit.
+%%translate fr help: The lead time feeds purchasing, and the recoverable flag decides whether warranty cost on that product can be claimed back. => Le délai alimente les achats, et l’indicateur de recours décide si le coût de garantie de ce produit peut être réclamé.
+%%translate fr help: Review it whenever the supply contract changes. => Révisez-la à chaque modification du contrat d’approvisionnement.
+%%translate zh help: An approved relationship between a supplier and a product, including sourcing identity, lead time, and recovery responsibility. => 供应商与产品之间经批准的关系，含采购标识、交期和追偿责任。
+%%translate zh help: Add one for each product a supplier provides or stands behind. => 对供应商提供或担保的每个产品逐一建立。
+%%translate zh help: The lead time feeds purchasing, and the recoverable flag decides whether warranty cost on that product can be claimed back. => 交期用于采购，可追偿标记决定该产品的质保费用能否追回。
+%%translate zh help: Review it whenever the supply contract changes. => 供货合同变更时请复核。
+%%translate hi help: An approved relationship between a supplier and a product, including sourcing identity, lead time, and recovery responsibility. => आपूर्तिकर्ता और उत्पाद के बीच स्वीकृत संबंध, जिसमें खरीद पहचान, आपूर्ति समय और वसूली ज़िम्मेदारी है।
+%%translate hi help: Add one for each product a supplier provides or stands behind. => आपूर्तिकर्ता जो भी उत्पाद देता या उसकी गारंटी लेता है, हर एक के लिए एक प्रविष्टि जोड़ें।
+%%translate hi help: The lead time feeds purchasing, and the recoverable flag decides whether warranty cost on that product can be claimed back. => आपूर्ति समय खरीद में काम आता है, और वसूली योग्य चिह्न तय करता है कि उस उत्पाद की वारंटी लागत वापस माँगी जा सकती है या नहीं।
+%%translate hi help: Review it whenever the supply contract changes. => आपूर्ति अनुबंध बदलने पर हर बार इसकी समीक्षा करें।
+%%translate ar help: An approved relationship between a supplier and a product, including sourcing identity, lead time, and recovery responsibility. => علاقة معتمدة بين مورّد ومنتج تشمل مرجع التوريد ومهلة التسليم ومسؤولية الاسترداد.
+%%translate ar help: Add one for each product a supplier provides or stands behind. => أضف واحدة لكل منتج يورّده المورّد أو يضمنه.
+%%translate ar help: The lead time feeds purchasing, and the recoverable flag decides whether warranty cost on that product can be claimed back. => تغذّي مهلة التسليم المشتريات، ويحدد مؤشر الاسترداد هل يمكن المطالبة بتكلفة ضمان ذلك المنتج.
+%%translate ar help: Review it whenever the supply contract changes. => راجعها كلما تغير عقد التوريد.
+%%translate es help: Open the supplier, pick the product, enter the part number exactly as the supplier quotes it, the lead time in calendar days, and confirm from the supply contract whether warranty recovery applies. => Abra el proveedor, elija el producto, introduzca la referencia exactamente como la cita el proveedor, el plazo en días naturales y confirme en el contrato de suministro si procede recuperar garantías.
+%%translate fr help: Open the supplier, pick the product, enter the part number exactly as the supplier quotes it, the lead time in calendar days, and confirm from the supply contract whether warranty recovery applies. => Ouvrez le fournisseur, choisissez le produit, saisissez la référence telle que le fournisseur la cite, le délai en jours calendaires, et vérifiez dans le contrat d’approvisionnement si le recours en garantie s’applique.
+%%translate zh help: Open the supplier, pick the product, enter the part number exactly as the supplier quotes it, the lead time in calendar days, and confirm from the supply contract whether warranty recovery applies. => 打开供应商，选择产品，按供应商的写法准确填写其料号和以自然日计的交期，并根据供货合同确认是否适用质保追偿。
+%%translate hi help: Open the supplier, pick the product, enter the part number exactly as the supplier quotes it, the lead time in calendar days, and confirm from the supply contract whether warranty recovery applies. => आपूर्तिकर्ता खोलें, उत्पाद चुनें, पार्ट संख्या ठीक आपूर्तिकर्ता के अनुसार और आपूर्ति समय कैलेंडर दिनों में भरें, और आपूर्ति अनुबंध से पुष्टि करें कि वारंटी वसूली लागू है या नहीं।
+%%translate ar help: Open the supplier, pick the product, enter the part number exactly as the supplier quotes it, the lead time in calendar days, and confirm from the supply contract whether warranty recovery applies. => افتح المورّد، واختر المنتج، وأدخل رقم القطعة كما يذكره المورّد ومهلة التسليم بالأيام التقويمية، وتأكد من عقد التوريد هل ينطبق استرداد الضمان.
+%%translate es help: What this supplier calls the product, how long it takes and whether warranty cost can be recovered. => Cómo denomina este proveedor el producto, cuánto tarda y si puede recuperarse el coste de garantía.
+%%translate fr help: What this supplier calls the product, how long it takes and whether warranty cost can be recovered. => La référence du fournisseur, son délai et la possibilité de recours en garantie.
+%%translate zh help: What this supplier calls the product, how long it takes and whether warranty cost can be recovered. => 该供应商对产品的称呼、交期以及质保费用能否追回。
+%%translate hi help: What this supplier calls the product, how long it takes and whether warranty cost can be recovered. => यह आपूर्तिकर्ता उत्पाद को क्या कहता है, कितना समय लेता है और वारंटी लागत वसूल हो सकती है या नहीं।
+%%translate ar help: What this supplier calls the product, how long it takes and whether warranty cost can be recovered. => ما يسمّي به هذا المورّد المنتج ومدة توريده وهل يمكن استرداد تكلفة الضمان.
+%%translate es help: Approved supplier providing or backing the product. => Proveedor aprobado que suministra o respalda el producto.
+%%translate es help: The relationship is listed on that supplier. => La relación se lista en ese proveedor.
+%%translate fr help: Approved supplier providing or backing the product. => Fournisseur approuvé qui livre ou garantit le produit.
+%%translate fr help: The relationship is listed on that supplier. => La relation est listée chez ce fournisseur.
+%%translate zh help: Approved supplier providing or backing the product. => 提供或担保该产品的已批准供应商。
+%%translate zh help: The relationship is listed on that supplier. => 此关系列在该供应商下。
+%%translate hi help: Approved supplier providing or backing the product. => उत्पाद देने या उसकी गारंटी लेने वाला स्वीकृत आपूर्तिकर्ता।
+%%translate hi help: The relationship is listed on that supplier. => यह संबंध उसी आपूर्तिकर्ता पर सूचीबद्ध होता है।
+%%translate ar help: Approved supplier providing or backing the product. => المورّد المعتمد الذي يورّد المنتج أو يضمنه.
+%%translate ar help: The relationship is listed on that supplier. => تُدرج العلاقة لدى ذلك المورّد.
+%%translate es help: Product sourced from or recoverable against the supplier. => Producto que se compra al proveedor o cuyo coste puede recuperarse de él.
+%%translate es help: One supplier may be linked to many products. => Un proveedor puede vincularse a muchos productos.
+%%translate fr help: Product sourced from or recoverable against the supplier. => Produit acheté au fournisseur ou pouvant faire l’objet d’un recours contre lui.
+%%translate fr help: One supplier may be linked to many products. => Un fournisseur peut être lié à de nombreux produits.
+%%translate zh help: Product sourced from or recoverable against the supplier. => 向该供应商采购或可向其追偿的产品。
+%%translate zh help: One supplier may be linked to many products. => 一个供应商可关联多个产品。
+%%translate hi help: Product sourced from or recoverable against the supplier. => आपूर्तिकर्ता से लिया जाने वाला या उससे वसूली योग्य उत्पाद।
+%%translate hi help: One supplier may be linked to many products. => एक आपूर्तिकर्ता कई उत्पादों से जुड़ सकता है।
+%%translate ar help: Product sourced from or recoverable against the supplier. => المنتج المورَّد من المورّد أو القابل للاسترداد منه.
+%%translate ar help: One supplier may be linked to many products. => يمكن ربط مورّد واحد بمنتجات كثيرة.
+%%translate es help: Supplier reference used on procurement and recovery documents. => Referencia del proveedor usada en los documentos de compra y recuperación.
+%%translate es help: It is what the supplier will ask for on any enquiry. => Es lo que el proveedor pedirá en cualquier consulta.
+%%translate fr help: Supplier reference used on procurement and recovery documents. => Référence du fournisseur utilisée sur les documents d’achat et de recours.
+%%translate fr help: It is what the supplier will ask for on any enquiry. => C’est ce que le fournisseur demandera pour toute question.
+%%translate zh help: Supplier reference used on procurement and recovery documents. => 采购和追偿单据中使用的供应商料号。
+%%translate zh help: It is what the supplier will ask for on any enquiry. => 任何咨询时供应商都会索要它。
+%%translate hi help: Supplier reference used on procurement and recovery documents. => खरीद और वसूली दस्तावेज़ों में प्रयुक्त आपूर्तिकर्ता संदर्भ।
+%%translate hi help: It is what the supplier will ask for on any enquiry. => किसी भी पूछताछ में आपूर्तिकर्ता यही माँगेगा।
+%%translate ar help: Supplier reference used on procurement and recovery documents. => مرجع المورّد المستخدم في مستندات الشراء والاسترداد.
+%%translate ar help: It is what the supplier will ask for on any enquiry. => هو ما سيطلبه المورّد في أي استفسار.
+%%translate es help: Expected calendar days from release to receipt. => Días naturales previstos desde el lanzamiento hasta la recepción.
+%%translate es help: Purchasing plans release dates from it. => Compras planifica con él las fechas de lanzamiento.
+%%translate fr help: Expected calendar days from release to receipt. => Nombre de jours calendaires attendus entre le lancement et la réception.
+%%translate fr help: Purchasing plans release dates from it. => Les achats s’en servent pour planifier les dates de lancement.
+%%translate zh help: Expected calendar days from release to receipt. => 从下达到收货的预计自然日数。
+%%translate zh help: Purchasing plans release dates from it. => 采购据此安排下达日期。
+%%translate hi help: Expected calendar days from release to receipt. => जारी होने से प्राप्ति तक अपेक्षित कैलेंडर दिन।
+%%translate hi help: Purchasing plans release dates from it. => खरीद विभाग इसी से जारी करने की तिथियाँ तय करता है।
+%%translate ar help: Expected calendar days from release to receipt. => عدد الأيام التقويمية المتوقعة من الإصدار حتى الاستلام.
+%%translate ar help: Purchasing plans release dates from it. => تخطط المشتريات مواعيد الإصدار بناءً عليه.
+%%translate es help: Whether eligible warranty cost may be recovered from this supplier. => Indica si el coste de garantía admisible puede recuperarse de este proveedor.
+%%translate es help: Tick it only where the supply agreement provides for recovery. => Márquelo solo cuando el acuerdo de suministro prevea la recuperación.
+%%translate fr help: Whether eligible warranty cost may be recovered from this supplier. => Indique si le coût de garantie éligible peut être récupéré auprès de ce fournisseur.
+%%translate fr help: Tick it only where the supply agreement provides for recovery. => Ne le cochez que si le contrat d’approvisionnement prévoit le recours.
+%%translate zh help: Whether eligible warranty cost may be recovered from this supplier. => 表示符合条件的质保费用能否向该供应商追回。
+%%translate zh help: Tick it only where the supply agreement provides for recovery. => 仅当供货协议约定追偿时才勾选。
+%%translate hi help: Whether eligible warranty cost may be recovered from this supplier. => बताता है कि पात्र वारंटी लागत इस आपूर्तिकर्ता से वसूल हो सकती है या नहीं।
+%%translate hi help: Tick it only where the supply agreement provides for recovery. => इसे तभी चुनें जब आपूर्ति समझौते में वसूली का प्रावधान हो।
+%%translate ar help: Whether eligible warranty cost may be recovered from this supplier. => يبيّن هل يمكن استرداد تكلفة الضمان المؤهلة من هذا المورّد.
+%%translate ar help: Tick it only where the supply agreement provides for recovery. => حدّده فقط إذا نصت اتفاقية التوريد على الاسترداد.
+%%translate es help: A distributor, dealer, or reseller that sells, stocks, services, or claims incentives on the manufacturer’s behalf. => Distribuidor, concesionario o revendedor que vende, almacena, presta servicio o reclama incentivos en nombre del fabricante.
+%%translate es help: Register the partner's account here when it is authorised to trade. => Registre aquí la cuenta del socio cuando quede autorizado a operar.
+%%translate es help: Its tier sets benefits and approval limits, and its code is what inventory submissions and rebate claims are matched by. => Su categoría fija beneficios y límites de aprobación, y por su código se casan las declaraciones de inventario y las reclamaciones de rappel.
+%%translate es help: Inventory reports, rebate memberships and claims all attach to this record, so review its tier at each partner review. => Las declaraciones de inventario, las adhesiones a rappeles y las reclamaciones se vinculan a este registro, así que revise su categoría en cada evaluación del socio.
+%%translate fr help: A distributor, dealer, or reseller that sells, stocks, services, or claims incentives on the manufacturer’s behalf. => Distributeur, concessionnaire ou revendeur qui vend, stocke, assure le service ou réclame des primes pour le compte du fabricant.
+%%translate fr help: Register the partner's account here when it is authorised to trade. => Enregistrez ici le compte du partenaire lorsqu’il est autorisé à commercer.
+%%translate fr help: Its tier sets benefits and approval limits, and its code is what inventory submissions and rebate claims are matched by. => Son niveau fixe les avantages et les plafonds d’approbation, et son code sert à rapprocher les déclarations de stock et les demandes de ristourne.
+%%translate fr help: Inventory reports, rebate memberships and claims all attach to this record, so review its tier at each partner review. => Les déclarations de stock, les adhésions aux ristournes et les demandes s’attachent à cette fiche : réexaminez son niveau à chaque revue du partenaire.
+%%translate zh help: A distributor, dealer, or reseller that sells, stocks, services, or claims incentives on the manufacturer’s behalf. => 代表制造商销售、备货、提供服务或申领激励的分销商、经销商或转售商。
+%%translate zh help: Register the partner's account here when it is authorised to trade. => 伙伴获准交易时在此登记其客户账户。
+%%translate zh help: Its tier sets benefits and approval limits, and its code is what inventory submissions and rebate claims are matched by. => 其级别决定权益和审批额度，其编码用于匹配库存申报和返利索赔。
+%%translate zh help: Inventory reports, rebate memberships and claims all attach to this record, so review its tier at each partner review. => 库存申报、返利计划成员资格和索赔都关联到此记录，请在每次伙伴评审时复核其级别。
+%%translate hi help: A distributor, dealer, or reseller that sells, stocks, services, or claims incentives on the manufacturer’s behalf. => वितरक, डीलर या पुनर्विक्रेता जो निर्माता की ओर से बेचता, भंडार रखता, सेवा देता या प्रोत्साहन का दावा करता है।
+%%translate hi help: Register the partner's account here when it is authorised to trade. => भागीदार को व्यापार की अनुमति मिलने पर उसका खाता यहाँ पंजीकृत करें।
+%%translate hi help: Its tier sets benefits and approval limits, and its code is what inventory submissions and rebate claims are matched by. => उसका स्तर लाभ और स्वीकृति सीमाएँ तय करता है, और उसके कोड से भंडार विवरण तथा छूट दावे मिलाए जाते हैं।
+%%translate hi help: Inventory reports, rebate memberships and claims all attach to this record, so review its tier at each partner review. => भंडार विवरण, छूट सदस्यता और दावे सभी इसी रिकॉर्ड से जुड़ते हैं, इसलिए हर भागीदार समीक्षा में उसका स्तर जाँचें।
+%%translate ar help: A distributor, dealer, or reseller that sells, stocks, services, or claims incentives on the manufacturer’s behalf. => موزّع أو وكيل أو معيد بيع يبيع المنتجات أو يخزنها أو يخدمها أو يطالب بالحوافز نيابة عن المصنّع.
+%%translate ar help: Register the partner's account here when it is authorised to trade. => سجّل حساب الشريك هنا عند اعتماده للتعامل.
+%%translate ar help: Its tier sets benefits and approval limits, and its code is what inventory submissions and rebate claims are matched by. => تحدد فئته المزايا وحدود الاعتماد، وبرمزه تُطابق تقارير المخزون ومطالبات الخصم.
+%%translate ar help: Inventory reports, rebate memberships and claims all attach to this record, so review its tier at each partner review. => ترتبط بهذا السجل تقارير المخزون وعضويات برامج الخصم والمطالبات، فراجع فئته في كل تقييم للشريك.
+%%translate es help: Choose the partner's account, give it a unique partner code, set its tier and the date it was authorised, and clear Active as soon as it may no longer submit orders or claims. => Elija la cuenta del socio, asígnele un código único, fije su categoría y la fecha de autorización, y desmarque Activo en cuanto ya no pueda presentar pedidos ni reclamaciones.
+%%translate fr help: Choose the partner's account, give it a unique partner code, set its tier and the date it was authorised, and clear Active as soon as it may no longer submit orders or claims. => Choisissez le compte du partenaire, attribuez-lui un code unique, fixez son niveau et sa date d’autorisation, et décochez Actif dès qu’il ne peut plus soumettre de commandes ni de demandes.
+%%translate zh help: Choose the partner's account, give it a unique partner code, set its tier and the date it was authorised, and clear Active as soon as it may no longer submit orders or claims. => 选择伙伴的客户账户，分配唯一的伙伴编码，设定级别和授权日期，一旦其不得再提交订单或索赔就取消“启用”。
+%%translate hi help: Choose the partner's account, give it a unique partner code, set its tier and the date it was authorised, and clear Active as soon as it may no longer submit orders or claims. => भागीदार का खाता चुनें, उसे अनूठा भागीदार कोड दें, स्तर और अनुमति तिथि तय करें, और ऑर्डर या दावे देने का अधिकार समाप्त होते ही सक्रिय हटा दें।
+%%translate ar help: Choose the partner's account, give it a unique partner code, set its tier and the date it was authorised, and clear Active as soon as it may no longer submit orders or claims. => اختر حساب الشريك، وامنحه رمزاً فريداً، وحدّد فئته وتاريخ اعتماده، وأزل خيار نشط فور منعه من تقديم الطلبات أو المطالبات.
+%%translate es help: The partner organisation, its channel code, tier and authorisation to trade. => La organización socia, su código de canal, su categoría y su autorización para operar.
+%%translate fr help: The partner organisation, its channel code, tier and authorisation to trade. => L’organisation partenaire, son code de réseau, son niveau et son autorisation de commercer.
+%%translate zh help: The partner organisation, its channel code, tier and authorisation to trade. => 伙伴组织、渠道编码、级别和交易授权。
+%%translate hi help: The partner organisation, its channel code, tier and authorisation to trade. => भागीदार संगठन, उसका चैनल कोड, स्तर और व्यापार की अनुमति।
+%%translate ar help: The partner organisation, its channel code, tier and authorisation to trade. => مؤسسة الشريك ورمز قناته وفئته وتفويضه بالتعامل.
+%%translate es help: Account record representing the partner organisation. => Registro de cuenta que representa a la organización socia.
+%%translate es help: Contacts and addresses are kept on that account. => Los contactos y direcciones se mantienen en esa cuenta.
+%%translate fr help: Account record representing the partner organisation. => Fiche compte représentant l’organisation partenaire.
+%%translate fr help: Contacts and addresses are kept on that account. => Les contacts et les adresses sont tenus sur ce compte.
+%%translate zh help: Account record representing the partner organisation. => 代表伙伴组织的客户记录。
+%%translate zh help: Contacts and addresses are kept on that account. => 联系人和地址在该客户上维护。
+%%translate hi help: Account record representing the partner organisation. => भागीदार संगठन का प्रतिनिधित्व करने वाला खाता रिकॉर्ड।
+%%translate hi help: Contacts and addresses are kept on that account. => संपर्क और पते उसी खाते पर रखे जाते हैं।
+%%translate ar help: Account record representing the partner organisation. => سجل الحساب الممثل لمؤسسة الشريك.
+%%translate ar help: Contacts and addresses are kept on that account. => تُحفظ جهات الاتصال والعناوين في ذلك الحساب.
+%%translate es help: Unique channel identifier used in inventory and incentive submissions. => Identificador único de canal usado en las declaraciones de inventario e incentivos.
+%%translate es help: It must be unique and stay with the partner. => Debe ser único y permanecer con el socio.
+%%translate fr help: Unique channel identifier used in inventory and incentive submissions. => Identifiant unique de réseau utilisé dans les déclarations de stock et de primes.
+%%translate fr help: It must be unique and stay with the partner. => Il doit être unique et rester attaché au partenaire.
+%%translate zh help: Unique channel identifier used in inventory and incentive submissions. => 库存和激励申报中使用的唯一渠道标识。
+%%translate zh help: It must be unique and stay with the partner. => 必须唯一，并始终归属该伙伴。
+%%translate hi help: Unique channel identifier used in inventory and incentive submissions. => भंडार और प्रोत्साहन विवरणों में प्रयुक्त अनूठा चैनल पहचानकर्ता।
+%%translate hi help: It must be unique and stay with the partner. => यह अनूठा होना चाहिए और भागीदार के साथ बना रहे।
+%%translate ar help: Unique channel identifier used in inventory and incentive submissions. => معرّف قناة فريد يُستخدم في تقارير المخزون والحوافز.
+%%translate ar help: It must be unique and stay with the partner. => يجب أن يكون فريداً ويبقى للشريك.
+%%translate es help: Relationship tier governing benefits, targets, and approval limits. => Nivel de relación que rige beneficios, objetivos y límites de aprobación.
+%%translate es help: Choose strategic, gold, silver or registered. => Elija estratégico, oro, plata o registrado.
+%%translate fr help: Relationship tier governing benefits, targets, and approval limits. => Niveau de relation qui régit les avantages, les objectifs et les plafonds d’approbation.
+%%translate fr help: Choose strategic, gold, silver or registered. => Choisissez stratégique, or, argent ou enregistré.
+%%translate zh help: Relationship tier governing benefits, targets, and approval limits. => 决定权益、指标和审批额度的合作级别。
+%%translate zh help: Choose strategic, gold, silver or registered. => 请选择战略、金级、银级或注册级。
+%%translate hi help: Relationship tier governing benefits, targets, and approval limits. => संबंध का स्तर जो लाभ, लक्ष्य और स्वीकृति सीमाएँ तय करता है।
+%%translate hi help: Choose strategic, gold, silver or registered. => रणनीतिक, स्वर्ण, रजत या पंजीकृत चुनें।
+%%translate ar help: Relationship tier governing benefits, targets, and approval limits. => مستوى العلاقة الذي يحكم المزايا والأهداف وحدود الاعتماد.
+%%translate ar help: Choose strategic, gold, silver or registered. => اختر استراتيجياً أو ذهبياً أو فضياً أو مسجلاً.
+%%translate es help: Date the partner became authorised to transact. => Fecha en que el socio quedó autorizado a operar.
+%%translate es help: Claims for business before this date should be questioned. => Las reclamaciones de negocio anterior a esta fecha deben revisarse.
+%%translate fr help: Date the partner became authorised to transact. => Date à laquelle le partenaire a été autorisé à commercer.
+%%translate fr help: Claims for business before this date should be questioned. => Les demandes portant sur des affaires antérieures à cette date doivent être examinées.
+%%translate zh help: Date the partner became authorised to transact. => 伙伴获准交易的日期。
+%%translate zh help: Claims for business before this date should be questioned. => 早于此日期业务的索赔应予质疑。
+%%translate hi help: Date the partner became authorised to transact. => वह तिथि जिससे भागीदार को व्यापार की अनुमति मिली।
+%%translate hi help: Claims for business before this date should be questioned. => इस तिथि से पहले के कारोबार के दावों की जाँच करें।
+%%translate ar help: Date the partner became authorised to transact. => تاريخ اعتماد الشريك للتعامل.
+%%translate ar help: Claims for business before this date should be questioned. => ينبغي التدقيق في المطالبات عن أعمال سابقة لهذا التاريخ.
+%%translate es help: Whether the partner may submit orders, inventory, and claims. => Indica si el socio puede presentar pedidos, inventario y reclamaciones.
+%%translate es help: Past submissions remain on record when it is off. => Las declaraciones pasadas se conservan cuando está desmarcado.
+%%translate fr help: Whether the partner may submit orders, inventory, and claims. => Indique si le partenaire peut soumettre commandes, stocks et demandes.
+%%translate fr help: Past submissions remain on record when it is off. => Les déclarations passées restent enregistrées lorsqu’il est décoché.
+%%translate zh help: Whether the partner may submit orders, inventory, and claims. => 表示伙伴能否提交订单、库存和索赔。
+%%translate zh help: Past submissions remain on record when it is off. => 关闭后以往的申报仍保留在案。
+%%translate hi help: Whether the partner may submit orders, inventory, and claims. => बताता है कि भागीदार ऑर्डर, भंडार और दावे भेज सकता है या नहीं।
+%%translate hi help: Past submissions remain on record when it is off. => बंद होने पर पुराने विवरण रिकॉर्ड में बने रहते हैं।
+%%translate ar help: Whether the partner may submit orders, inventory, and claims. => يبيّن هل يجوز للشريك تقديم الطلبات والمخزون والمطالبات.
+%%translate ar help: Past submissions remain on record when it is off. => تبقى التقارير السابقة مسجلة عند إيقافه.
+%%translate es help: The application assigns this value to identify the Product Bundle record and never changes it. => La aplicación asigna este valor para identificar el registro de «Paquete de productos» y no lo cambia nunca.
+%%translate es help: Find and quote the record by its business name or number instead. => Busque y cite el registro por su nombre o número de negocio.
+%%translate fr help: The application assigns this value to identify the Product Bundle record and never changes it. => L’application attribue cette valeur pour identifier l’enregistrement « Offre groupée » et ne la modifie jamais.
+%%translate fr help: Find and quote the record by its business name or number instead. => Recherchez et citez plutôt l’enregistrement par son nom ou son numéro métier.
+%%translate zh help: The application assigns this value to identify the Product Bundle record and never changes it. => 应用分配此值用于标识“产品组合包”记录，且永不更改。
+%%translate zh help: Find and quote the record by its business name or number instead. => 查找和引用记录时请使用其业务名称或编号。
+%%translate hi help: The application assigns this value to identify the Product Bundle record and never changes it. => एप्लिकेशन “उत्पाद बंडल” रिकॉर्ड की पहचान के लिए यह मान देता है और इसे कभी नहीं बदलता।
+%%translate hi help: Find and quote the record by its business name or number instead. => रिकॉर्ड को उसके व्यावसायिक नाम या संख्या से खोजें और उद्धृत करें।
+%%translate ar help: The application assigns this value to identify the Product Bundle record and never changes it. => يعيّن التطبيق هذه القيمة لتعريف سجل «حزمة منتجات» ولا يغيّرها أبداً.
+%%translate ar help: Find and quote the record by its business name or number instead. => ابحث عن السجل واذكره باسمه أو رقمه التجاري.
+%%translate es help: The application assigns this value to identify the Channel Partner record and never changes it. => La aplicación asigna este valor para identificar el registro de «Socio de canal» y no lo cambia nunca.
+%%translate fr help: The application assigns this value to identify the Channel Partner record and never changes it. => L’application attribue cette valeur pour identifier l’enregistrement « Partenaire de distribution » et ne la modifie jamais.
+%%translate zh help: The application assigns this value to identify the Channel Partner record and never changes it. => 应用分配此值用于标识“渠道伙伴”记录，且永不更改。
+%%translate hi help: The application assigns this value to identify the Channel Partner record and never changes it. => एप्लिकेशन “चैनल भागीदार” रिकॉर्ड की पहचान के लिए यह मान देता है और इसे कभी नहीं बदलता।
+%%translate ar help: The application assigns this value to identify the Channel Partner record and never changes it. => يعيّن التطبيق هذه القيمة لتعريف سجل «شريك القناة» ولا يغيّرها أبداً.
+%%translate es help: The application assigns this value to identify the Product Category record and never changes it. => La aplicación asigna este valor para identificar el registro de «Categoría de producto» y no lo cambia nunca.
+%%translate fr help: The application assigns this value to identify the Product Category record and never changes it. => L’application attribue cette valeur pour identifier l’enregistrement « Catégorie de produits » et ne la modifie jamais.
+%%translate zh help: The application assigns this value to identify the Product Category record and never changes it. => 应用分配此值用于标识“产品类别”记录，且永不更改。
+%%translate hi help: The application assigns this value to identify the Product Category record and never changes it. => एप्लिकेशन “उत्पाद श्रेणी” रिकॉर्ड की पहचान के लिए यह मान देता है और इसे कभी नहीं बदलता।
+%%translate ar help: The application assigns this value to identify the Product Category record and never changes it. => يعيّن التطبيق هذه القيمة لتعريف سجل «فئة المنتج» ولا يغيّرها أبداً.
+%%translate es help: The application assigns this value to identify the Supplier record and never changes it. => La aplicación asigna este valor para identificar el registro de «Proveedor suministrador» y no lo cambia nunca.
+%%translate fr help: The application assigns this value to identify the Supplier record and never changes it. => L’application attribue cette valeur pour identifier l’enregistrement « Fournisseur » et ne la modifie jamais.
+%%translate zh help: The application assigns this value to identify the Supplier record and never changes it. => 应用分配此值用于标识“供应商”记录，且永不更改。
+%%translate hi help: The application assigns this value to identify the Supplier record and never changes it. => एप्लिकेशन “सप्लायर” रिकॉर्ड की पहचान के लिए यह मान देता है और इसे कभी नहीं बदलता।
+%%translate ar help: The application assigns this value to identify the Supplier record and never changes it. => يعيّن التطبيق هذه القيمة لتعريف سجل «المورّد المجهِّز» ولا يغيّرها أبداً.
+%%translate es help: The application assigns this value to identify the Product record and never changes it. => La aplicación asigna este valor para identificar el registro de «Producto» y no lo cambia nunca.
+%%translate fr help: The application assigns this value to identify the Product record and never changes it. => L’application attribue cette valeur pour identifier l’enregistrement « Produit » et ne la modifie jamais.
+%%translate zh help: The application assigns this value to identify the Product record and never changes it. => 应用分配此值用于标识“产品”记录，且永不更改。
+%%translate hi help: The application assigns this value to identify the Product record and never changes it. => एप्लिकेशन “उत्पाद” रिकॉर्ड की पहचान के लिए यह मान देता है और इसे कभी नहीं बदलता।
+%%translate ar help: The application assigns this value to identify the Product record and never changes it. => يعيّن التطبيق هذه القيمة لتعريف سجل «منتج» ولا يغيّرها أبداً.
+%%translate es help: The application assigns this value to identify the Supplier Product record and never changes it. => La aplicación asigna este valor para identificar el registro de «Producto del proveedor» y no lo cambia nunca.
+%%translate fr help: The application assigns this value to identify the Supplier Product record and never changes it. => L’application attribue cette valeur pour identifier l’enregistrement « Produit fournisseur » et ne la modifie jamais.
+%%translate zh help: The application assigns this value to identify the Supplier Product record and never changes it. => 应用分配此值用于标识“供应商产品”记录，且永不更改。
+%%translate hi help: The application assigns this value to identify the Supplier Product record and never changes it. => एप्लिकेशन “आपूर्तिकर्ता उत्पाद” रिकॉर्ड की पहचान के लिए यह मान देता है और इसे कभी नहीं बदलता।
+%%translate ar help: The application assigns this value to identify the Supplier Product record and never changes it. => يعيّن التطبيق هذه القيمة لتعريف سجل «منتج المورد» ولا يغيّرها أبداً.
+%%translate es help: The application assigns this value to identify the Product Attribute record and never changes it. => La aplicación asigna este valor para identificar el registro de «Atributo de producto» y no lo cambia nunca.
+%%translate fr help: The application assigns this value to identify the Product Attribute record and never changes it. => L’application attribue cette valeur pour identifier l’enregistrement « Attribut de produit » et ne la modifie jamais.
+%%translate zh help: The application assigns this value to identify the Product Attribute record and never changes it. => 应用分配此值用于标识“产品属性”记录，且永不更改。
+%%translate hi help: The application assigns this value to identify the Product Attribute record and never changes it. => एप्लिकेशन “उत्पाद विशेषता” रिकॉर्ड की पहचान के लिए यह मान देता है और इसे कभी नहीं बदलता।
+%%translate ar help: The application assigns this value to identify the Product Attribute record and never changes it. => يعيّن التطبيق هذه القيمة لتعريف سجل «سمة المنتج» ولا يغيّرها أبداً.
