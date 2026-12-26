@@ -1436,7 +1436,7 @@ Product ||--o{ OrderLine : "product_id"
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on ProductClassification.read
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on ProductClassification.create
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on ProductClassification.update
-%%entity AttributeDefinition help: A reusable product characteristic definition with type, unit, requiredness, and allowed-value rules. Define once each characteristic that products in a classification must state, with its type, unit and allowed values, so that the figures can be compared and filtered reliably. Changing a definition affects every product in the classification.
+%%entity AttributeDefinition help: A reusable product characteristic definition with type, unit, requiredness, and allowed-value rules. Define once each characteristic that products in a classification must state, with its type, unit and allowed values, so that the figures can be compared and filtered reliably. Changing a definition affects every product in the classification. Retire a definition only after its values are no longer needed.
 %%tab AttributeDefinition help: Choose the classification, name the characteristic, select how it is stored, give its unit and allowed values where they apply and mark it required only if no product may omit it.
 %%entity AttributeDefinition icon: Settings2
 %%entity AttributeDefinition identifier: product_classification_id, name
@@ -1469,49 +1469,52 @@ Product ||--o{ OrderLine : "product_id"
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on ProductQualification.read
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on ProductQualification.create
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on ProductQualification.update
-%%entity Visit help: A planned customer or partner visit with objectives, location, metrics, tasks, and an auditable outcome.
+%%entity Visit help: A planned customer or partner visit with objectives, location, metrics, tasks, and an auditable outcome. Plan each customer or partner visit with its purpose before travelling, record tasks and measures beneath it, and capture the outcome while it is fresh. The buttons move the visit from planned to completed and keep an auditable record.
+%%tab Visit help: Choose the account and contact, set the time, place and objective, add preparation tasks and the measures to be captured, and after the meeting write the outcome and press the button that completes it.
 %%entity Visit icon: MapPinned
 %%entity Visit identifier: account_id, contact_id
-%%field Visit.id help: System identifier for this visit; use the business name or number in searches.
-%%field Visit.account_id help: Organisation being visited.
-%%field Visit.contact_id help: Primary person hosting or attending the visit.
+%%field Visit.id help: The application assigns this value to identify the Visit record and never changes it. Find and quote the record by its business name or number instead.
+%%field Visit.account_id help: Organisation being visited. The visit history is kept on that account. Choose it first.
+%%field Visit.contact_id help: Primary person hosting or attending the visit. Choose a contact of the account being visited.
 %%field Visit.status enum: VisitStatus
-%%field Visit.status help: Lifecycle position controlled by visit action buttons.
-%%field Visit.scheduled_at help: Local appointment time agreed with the account.
-%%field Visit.location help: Site or address employees must navigate to.
-%%field Visit.objective help: Business outcome the visit is intended to achieve.
-%%field Visit.outcome help: Facts, commitments, and follow-up captured after the visit.
-%%section entity: Visit; name: Visit; help: Record the business facts employees need to create, review, and act on this visit.; rows: account_id, contact_id | scheduled_at, location | objective, outcome
+%%field Visit.status help: Lifecycle position controlled by visit action buttons. Only the buttons change it.
+%%field Visit.scheduled_at help: Local appointment time agreed with the account. Confirm it with the contact beforehand.
+%%field Visit.location help: Site or address employees must navigate to. Include enough detail to find the right entrance.
+%%field Visit.objective help: Business outcome the visit is intended to achieve. State the decision or information you want to leave with.
+%%field Visit.outcome help: Facts, commitments, and follow-up captured after the visit. Record commitments made by either side.
+%%section entity: Visit; name: Visit; help: Who is visited, when and where, what it should achieve and what happened.; rows: account_id, contact_id | scheduled_at, location | objective, outcome
 %%index Visit(account_id)
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on Visit.read
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on Visit.create
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on Visit.update
-%%entity VisitTask help: A specific preparation or follow-up action that must be completed for a visit.
+%%entity VisitTask help: A specific preparation or follow-up action that must be completed for a visit. List the preparation and follow-up actions a visit needs and give each one an owner and a due date, so that nothing agreed with the customer is left without someone to do it. Review open tasks before closing the visit.
+%%tab VisitTask help: Open the visit, describe the action so that the assignee can finish it without asking, choose who does it and by when, and tick completed only once the evidence is recorded.
 %%entity VisitTask icon: ListChecks
 %%entity VisitTask identifier: visit_id, task_name
 %%entity VisitTask parent: Visit
-%%field VisitTask.id help: System identifier for this visit task; use the business name or number in searches.
-%%field VisitTask.visit_id help: Visit that requires this task.
-%%field VisitTask.task_name help: Action the assigned employee can complete and evidence.
-%%field VisitTask.assignee_id help: Employee accountable for completing the action.
-%%field VisitTask.due_date help: Date after which the task is overdue.
-%%field VisitTask.completed help: Whether the required work and evidence have been recorded.
-%%section entity: VisitTask; name: Visit Task; help: Record the business facts employees need to create, review, and act on this visit task.; rows: visit_id, task_name | assignee_id, due_date | completed
+%%field VisitTask.id help: The application assigns this value to identify the Visit Task record and never changes it. Find and quote the record by its business name or number instead.
+%%field VisitTask.visit_id help: Visit that requires this task. The task is listed on that visit.
+%%field VisitTask.task_name help: Action the assigned employee can complete and evidence. Start with a verb so the action is clear.
+%%field VisitTask.assignee_id help: Employee accountable for completing the action. One person is named so responsibility is clear.
+%%field VisitTask.due_date help: Date after which the task is overdue. Preparation tasks fall due before the visit.
+%%field VisitTask.completed help: Whether the required work and evidence have been recorded. Untick it if the work has to be redone.
+%%section entity: VisitTask; name: Visit Task; help: What has to be done, who does it, by when and whether it is finished.; rows: visit_id, task_name | assignee_id, due_date | completed
 %%index VisitTask(visit_id)
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on VisitTask.read
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on VisitTask.create
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on VisitTask.update
-%%entity VisitKPI help: A planned and observed metric captured during a customer or partner visit.
+%%entity VisitKPI help: A planned and observed metric captured during a customer or partner visit. Set the measures a field employee should bring back, such as stock on shelf or units installed, with the expected value, and record the observed value during the visit so the two can be compared. Missing values show what was not checked.
+%%tab VisitKPI help: Open the visit, name each measure with its unit, enter the target before travelling and add the actual value on site so that the difference is visible to the account team.
 %%entity VisitKPI icon: GaugeCircle
 %%entity VisitKPI identifier: visit_id, metric_name
 %%entity VisitKPI parent: Visit
-%%field VisitKPI.id help: System identifier for this visit KPI; use the business name or number in searches.
-%%field VisitKPI.visit_id help: Visit during which the metric is expected and observed.
-%%field VisitKPI.metric_name help: Business measure the field employee must capture.
-%%field VisitKPI.target_value help: Expected value established during visit planning.
-%%field VisitKPI.actual_value help: Observed value captured during execution.
-%%field VisitKPI.unit help: Unit or scale used to interpret target and actual values.
-%%section entity: VisitKPI; name: Visit KPI; help: Record the business facts employees need to create, review, and act on this visit kpi.; rows: visit_id, metric_name | target_value, actual_value | unit
+%%field VisitKPI.id help: The application assigns this value to identify the Visit KPI record and never changes it. Find and quote the record by its business name or number instead.
+%%field VisitKPI.visit_id help: Visit during which the metric is expected and observed. It is listed on that visit.
+%%field VisitKPI.metric_name help: Business measure the field employee must capture. Use the same name across visits to compare them.
+%%field VisitKPI.target_value help: Expected value established during visit planning. Enter it during planning. Leave it empty when there is none.
+%%field VisitKPI.actual_value help: Observed value captured during execution. Leave it empty until it has been observed.
+%%field VisitKPI.unit help: Unit or scale used to interpret target and actual values. Without a unit the numbers cannot be compared.
+%%section entity: VisitKPI; name: Visit KPI; help: The measure, its unit and the expected and observed values.; rows: visit_id, metric_name | target_value, actual_value | unit
 %%index VisitKPI(visit_id)
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on VisitKPI.read
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on VisitKPI.create
@@ -7366,19 +7369,14 @@ S2 --> S3([Response queued])
 %%translate ar help: What was paid to whom, when, for which claim and how to trace it. => ما دُفع ولمن ومتى وعن أي مطالبة وكيف يُتتبع.
 %%translate es help: Programme membership receiving settlement. => Adhesión que recibe la liquidación.
 %%translate es help: It identifies who is settled. => Identifica a quién se liquida.
-%%translate es help: Choose it first. => Elíjala primero.
 %%translate fr help: Programme membership receiving settlement. => Adhésion qui reçoit le règlement.
 %%translate fr help: It identifies who is settled. => Elle identifie le bénéficiaire du règlement.
-%%translate fr help: Choose it first. => Choisissez-la en premier.
 %%translate zh help: Programme membership receiving settlement. => 接收结算的成员资格。
 %%translate zh help: It identifies who is settled. => 它确定结算对象。
-%%translate zh help: Choose it first. => 请先选择它。
 %%translate hi help: Programme membership receiving settlement. => निपटान पाने वाली सदस्यता।
 %%translate hi help: It identifies who is settled. => यह बताती है कि किसका निपटान हो रहा है।
-%%translate hi help: Choose it first. => इसे सबसे पहले चुनें।
 %%translate ar help: Programme membership receiving settlement. => العضوية المستلمة للتسوية.
 %%translate ar help: It identifies who is settled. => تحدد من تُسوى مستحقاته.
-%%translate ar help: Choose it first. => اخترها أولاً.
 %%translate es help: Partner claim reconciled by this payout when claims are used. => Reclamación que concilia este pago cuando se usan reclamaciones.
 %%translate es help: Leave it empty for accrual-based settlements. => Déjela vacía en liquidaciones por devengo.
 %%translate fr help: Partner claim reconciled by this payout when claims are used. => Demande soldée par ce versement lorsque des demandes sont utilisées.
@@ -7914,21 +7912,6 @@ S2 --> S3([Response queued])
 %%translate hi help: Products already classified keep their classification. => पहले से वर्गीकृत उत्पाद अपना वर्गीकरण रखते हैं।
 %%translate ar help: Whether products may still be assigned to this classification. => يبيّن هل لا يزال يمكن إسناد منتجات إلى هذا التصنيف.
 %%translate ar help: Products already classified keep their classification. => تحتفظ المنتجات المصنفة بتصنيفها.
-%%translate es help: A reusable product characteristic definition with type, unit, requiredness, and allowed-value rules. => Definición reutilizable de una característica de producto con tipo, unidad, obligatoriedad y valores admitidos.
-%%translate es help: Define once each characteristic that products in a classification must state, with its type, unit and allowed values, so that the figures can be compared and filtered reliably. => Defina una sola vez cada característica que deban declarar los productos de una clasificación, con su tipo, unidad y valores admitidos, para que las cifras puedan compararse y filtrarse con fiabilidad.
-%%translate es help: Changing a definition affects every product in the classification. => Cambiar una definición afecta a todos los productos de la clasificación.
-%%translate fr help: A reusable product characteristic definition with type, unit, requiredness, and allowed-value rules. => Définition réutilisable d’une caractéristique produit avec type, unité, obligation et valeurs admises.
-%%translate fr help: Define once each characteristic that products in a classification must state, with its type, unit and allowed values, so that the figures can be compared and filtered reliably. => Définissez une fois chaque caractéristique que les produits d’une classification doivent renseigner, avec son type, son unité et ses valeurs admises, pour comparer et filtrer fiablement.
-%%translate fr help: Changing a definition affects every product in the classification. => Modifier une définition touche tous les produits de la classification.
-%%translate zh help: A reusable product characteristic definition with type, unit, requiredness, and allowed-value rules. => 可复用的产品特性定义，含类型、单位、是否必填和允许值规则。
-%%translate zh help: Define once each characteristic that products in a classification must state, with its type, unit and allowed values, so that the figures can be compared and filtered reliably. => 对分类内产品必须填写的每个特性定义一次，写明类型、单位和允许值，使数值能够可靠比较和筛选。
-%%translate zh help: Changing a definition affects every product in the classification. => 修改定义会影响分类内的所有产品。
-%%translate hi help: A reusable product characteristic definition with type, unit, requiredness, and allowed-value rules. => प्रकार, इकाई, अनिवार्यता और अनुमत मान नियमों सहित पुनः उपयोग योग्य उत्पाद विशेषता परिभाषा।
-%%translate hi help: Define once each characteristic that products in a classification must state, with its type, unit and allowed values, so that the figures can be compared and filtered reliably. => वर्गीकरण के उत्पादों को जो विशेषता बतानी है उसे प्रकार, इकाई और अनुमत मान सहित एक बार परिभाषित करें, ताकि आँकड़ों की विश्वसनीय तुलना और छँटाई हो।
-%%translate hi help: Changing a definition affects every product in the classification. => परिभाषा बदलने से वर्गीकरण के सभी उत्पाद प्रभावित होते हैं।
-%%translate ar help: A reusable product characteristic definition with type, unit, requiredness, and allowed-value rules. => تعريف قابل لإعادة الاستخدام لخاصية منتج مع نوعها ووحدتها وإلزاميتها وقيمها المسموحة.
-%%translate ar help: Define once each characteristic that products in a classification must state, with its type, unit and allowed values, so that the figures can be compared and filtered reliably. => عرّف مرة واحدة كل خاصية يجب على منتجات التصنيف ذكرها مع نوعها ووحدتها وقيمها المسموحة، لتُقارن الأرقام وتُصفّى بموثوقية.
-%%translate ar help: Changing a definition affects every product in the classification. => تغيير التعريف يؤثر في كل منتجات التصنيف.
 %%translate es help: Choose the classification, name the characteristic, select how it is stored, give its unit and allowed values where they apply and mark it required only if no product may omit it. => Elija la clasificación, nombre la característica, seleccione cómo se almacena, indique unidad y valores admitidos cuando proceda y márquela obligatoria solo si ningún producto puede omitirla.
 %%translate fr help: Choose the classification, name the characteristic, select how it is stored, give its unit and allowed values where they apply and mark it required only if no product may omit it. => Choisissez la classification, nommez la caractéristique, précisez son mode de stockage, son unité et ses valeurs admises le cas échéant, et ne la rendez obligatoire que si aucun produit ne peut s’en passer.
 %%translate zh help: Choose the classification, name the characteristic, select how it is stored, give its unit and allowed values where they apply and mark it required only if no product may omit it. => 选择分类，为特性命名，选定存储类型，适用时填写单位和允许值，仅当任何产品都不可省略时才设为必填。
@@ -8095,15 +8078,10 @@ S2 --> S3([Response queued])
 %%translate ar help: Last date before renewal is required. => آخر تاريخ قبل لزوم التجديد.
 %%translate ar help: Leave it empty for an approval that does not expire. => اتركه فارغاً للموافقة التي لا تنتهي.
 %%translate es help: The application assigns this value to identify the Product Classification record and never changes it. => La aplicación asigna este valor para identificar el registro de «Clasificación de producto» y no lo cambia nunca.
-%%translate es help: Find and quote the record by its business name or number instead. => Busque y cite el registro por su nombre o número de negocio.
 %%translate fr help: The application assigns this value to identify the Product Classification record and never changes it. => L’application attribue cette valeur pour identifier l’enregistrement « Classement de produit » et ne la modifie jamais.
-%%translate fr help: Find and quote the record by its business name or number instead. => Recherchez et citez plutôt l’enregistrement par son nom ou son numéro métier.
 %%translate zh help: The application assigns this value to identify the Product Classification record and never changes it. => 应用分配此值用于标识“产品分类”记录，且永不更改。
-%%translate zh help: Find and quote the record by its business name or number instead. => 查找和引用记录时请使用其业务名称或编号。
 %%translate hi help: The application assigns this value to identify the Product Classification record and never changes it. => एप्लिकेशन “उत्पाद वर्गीकरण” रिकॉर्ड की पहचान के लिए यह मान देता है और इसे कभी नहीं बदलता।
-%%translate hi help: Find and quote the record by its business name or number instead. => रिकॉर्ड को उसके व्यावसायिक नाम या संख्या से खोजें और उद्धृत करें।
 %%translate ar help: The application assigns this value to identify the Product Classification record and never changes it. => يعيّن التطبيق هذه القيمة لتعريف سجل «تصنيف المنتج» ولا يغيّرها أبداً.
-%%translate ar help: Find and quote the record by its business name or number instead. => ابحث عن السجل واذكره باسمه أو رقمه التجاري.
 %%translate es help: The application assigns this value to identify the Sample Request record and never changes it. => La aplicación asigna este valor para identificar el registro de «Solicitud de muestra» y no lo cambia nunca.
 %%translate fr help: The application assigns this value to identify the Sample Request record and never changes it. => L’application attribue cette valeur pour identifier l’enregistrement « Demande d’échantillon » et ne la modifie jamais.
 %%translate zh help: The application assigns this value to identify the Sample Request record and never changes it. => 应用分配此值用于标识“样品申请”记录，且永不更改。
@@ -8129,3 +8107,298 @@ S2 --> S3([Response queued])
 %%translate zh help: The application assigns this value to identify the Sample Item record and never changes it. => 应用分配此值用于标识“样品条目”记录，且永不更改。
 %%translate hi help: The application assigns this value to identify the Sample Item record and never changes it. => एप्लिकेशन “नमूना मद” रिकॉर्ड की पहचान के लिए यह मान देता है और इसे कभी नहीं बदलता।
 %%translate ar help: The application assigns this value to identify the Sample Item record and never changes it. => يعيّن التطبيق هذه القيمة لتعريف سجل «عنصر العينة» ولا يغيّرها أبداً.
+%%translate es help: A reusable product characteristic definition with type, unit, requiredness, and allowed-value rules. => Definición reutilizable de una característica de producto con tipo, unidad, obligatoriedad y valores admitidos.
+%%translate es help: Define once each characteristic that products in a classification must state, with its type, unit and allowed values, so that the figures can be compared and filtered reliably. => Defina una sola vez cada característica que deban declarar los productos de una clasificación, con su tipo, unidad y valores admitidos, para que las cifras puedan compararse y filtrarse con fiabilidad.
+%%translate es help: Changing a definition affects every product in the classification. => Cambiar una definición afecta a todos los productos de la clasificación.
+%%translate es help: Retire a definition only after its values are no longer needed. => Retire una definición solo cuando ya no se necesiten sus valores.
+%%translate fr help: A reusable product characteristic definition with type, unit, requiredness, and allowed-value rules. => Définition réutilisable d’une caractéristique produit avec type, unité, obligation et valeurs admises.
+%%translate fr help: Define once each characteristic that products in a classification must state, with its type, unit and allowed values, so that the figures can be compared and filtered reliably. => Définissez une fois chaque caractéristique que les produits d’une classification doivent renseigner, avec son type, son unité et ses valeurs admises, pour comparer et filtrer fiablement.
+%%translate fr help: Changing a definition affects every product in the classification. => Modifier une définition touche tous les produits de la classification.
+%%translate fr help: Retire a definition only after its values are no longer needed. => Ne retirez une définition qu’une fois ses valeurs devenues inutiles.
+%%translate zh help: A reusable product characteristic definition with type, unit, requiredness, and allowed-value rules. => 可复用的产品特性定义，含类型、单位、是否必填和允许值规则。
+%%translate zh help: Define once each characteristic that products in a classification must state, with its type, unit and allowed values, so that the figures can be compared and filtered reliably. => 对分类内产品必须填写的每个特性定义一次，写明类型、单位和允许值，使数值能够可靠比较和筛选。
+%%translate zh help: Changing a definition affects every product in the classification. => 修改定义会影响分类内的所有产品。
+%%translate zh help: Retire a definition only after its values are no longer needed. => 仅当取值不再需要时才停用定义。
+%%translate hi help: A reusable product characteristic definition with type, unit, requiredness, and allowed-value rules. => प्रकार, इकाई, अनिवार्यता और अनुमत मान नियमों सहित पुनः उपयोग योग्य उत्पाद विशेषता परिभाषा।
+%%translate hi help: Define once each characteristic that products in a classification must state, with its type, unit and allowed values, so that the figures can be compared and filtered reliably. => वर्गीकरण के उत्पादों को जो विशेषता बतानी है उसे प्रकार, इकाई और अनुमत मान सहित एक बार परिभाषित करें, ताकि आँकड़ों की विश्वसनीय तुलना और छँटाई हो।
+%%translate hi help: Changing a definition affects every product in the classification. => परिभाषा बदलने से वर्गीकरण के सभी उत्पाद प्रभावित होते हैं।
+%%translate hi help: Retire a definition only after its values are no longer needed. => मानों की आवश्यकता न रहने पर ही परिभाषा हटाएँ।
+%%translate ar help: A reusable product characteristic definition with type, unit, requiredness, and allowed-value rules. => تعريف قابل لإعادة الاستخدام لخاصية منتج مع نوعها ووحدتها وإلزاميتها وقيمها المسموحة.
+%%translate ar help: Define once each characteristic that products in a classification must state, with its type, unit and allowed values, so that the figures can be compared and filtered reliably. => عرّف مرة واحدة كل خاصية يجب على منتجات التصنيف ذكرها مع نوعها ووحدتها وقيمها المسموحة، لتُقارن الأرقام وتُصفّى بموثوقية.
+%%translate ar help: Changing a definition affects every product in the classification. => تغيير التعريف يؤثر في كل منتجات التصنيف.
+%%translate ar help: Retire a definition only after its values are no longer needed. => لا توقف التعريف إلا بعد انتفاء الحاجة إلى قيمه.
+%%translate es help: A planned customer or partner visit with objectives, location, metrics, tasks, and an auditable outcome. => Visita planificada a un cliente o socio con objetivos, lugar, indicadores, tareas y un resultado auditable.
+%%translate es help: Plan each customer or partner visit with its purpose before travelling, record tasks and measures beneath it, and capture the outcome while it is fresh. => Planifique cada visita con su propósito antes de viajar, registre debajo tareas e indicadores y anote el resultado mientras esté reciente.
+%%translate es help: The buttons move the visit from planned to completed and keep an auditable record. => Los botones llevan la visita de planificada a completada y conservan un registro auditable.
+%%translate fr help: A planned customer or partner visit with objectives, location, metrics, tasks, and an auditable outcome. => Visite planifiée chez un client ou partenaire avec objectifs, lieu, indicateurs, tâches et un résultat auditable.
+%%translate fr help: Plan each customer or partner visit with its purpose before travelling, record tasks and measures beneath it, and capture the outcome while it is fresh. => Préparez chaque visite avec son but avant de vous déplacer, saisissez dessous les tâches et indicateurs et notez le résultat tant qu’il est frais.
+%%translate fr help: The buttons move the visit from planned to completed and keep an auditable record. => Les boutons font passer la visite de planifiée à réalisée en conservant une trace vérifiable.
+%%translate zh help: A planned customer or partner visit with objectives, location, metrics, tasks, and an auditable outcome. => 对客户或伙伴的计划拜访，含目标、地点、指标、任务和可审计结果。
+%%translate zh help: Plan each customer or partner visit with its purpose before travelling, record tasks and measures beneath it, and capture the outcome while it is fresh. => 出行前写明每次拜访目的，在下方记录任务和指标，趁记忆清晰记录结果。
+%%translate zh help: The buttons move the visit from planned to completed and keep an auditable record. => 通过按钮将拜访从计划推进到完成，并保留可审计记录。
+%%translate hi help: A planned customer or partner visit with objectives, location, metrics, tasks, and an auditable outcome. => उद्देश्य, स्थान, माप, कार्य और ऑडिट योग्य परिणाम सहित ग्राहक या भागीदार की नियोजित भेंट।
+%%translate hi help: Plan each customer or partner visit with its purpose before travelling, record tasks and measures beneath it, and capture the outcome while it is fresh. => यात्रा से पहले हर भेंट का उद्देश्य तय करें, नीचे कार्य और माप दर्ज करें और परिणाम ताज़ा रहते लिखें।
+%%translate hi help: The buttons move the visit from planned to completed and keep an auditable record. => बटन भेंट को नियोजित से पूर्ण तक ले जाते हैं और जाँच योग्य रिकॉर्ड रखते हैं।
+%%translate ar help: A planned customer or partner visit with objectives, location, metrics, tasks, and an auditable outcome. => زيارة مخططة لعميل أو شريك بأهدافها وموقعها ومقاييسها ومهامها ونتيجة قابلة للتدقيق.
+%%translate ar help: Plan each customer or partner visit with its purpose before travelling, record tasks and measures beneath it, and capture the outcome while it is fresh. => خطط لكل زيارة وهدفها قبل السفر، وسجّل تحتها المهام والمقاييس، ودوّن النتيجة وهي حاضرة في الذهن.
+%%translate ar help: The buttons move the visit from planned to completed and keep an auditable record. => تنقل الأزرار الزيارة من مخططة إلى منجزة مع حفظ سجل قابل للتدقيق.
+%%translate es help: Choose the account and contact, set the time, place and objective, add preparation tasks and the measures to be captured, and after the meeting write the outcome and press the button that completes it. => Elija la cuenta y el contacto, fije hora, lugar y objetivo, añada tareas de preparación e indicadores, y tras la reunión redacte el resultado y pulse el botón que la completa.
+%%translate fr help: Choose the account and contact, set the time, place and objective, add preparation tasks and the measures to be captured, and after the meeting write the outcome and press the button that completes it. => Choisissez le compte et le contact, fixez heure, lieu et objectif, ajoutez les tâches préparatoires et les indicateurs, puis après la réunion rédigez le résultat et actionnez le bouton de clôture.
+%%translate zh help: Choose the account and contact, set the time, place and objective, add preparation tasks and the measures to be captured, and after the meeting write the outcome and press the button that completes it. => 选择客户和联系人，设定时间、地点和目标，添加准备任务和要采集的指标，会后记录结果并按完成按钮。
+%%translate hi help: Choose the account and contact, set the time, place and objective, add preparation tasks and the measures to be captured, and after the meeting write the outcome and press the button that completes it. => खाता और संपर्क चुनें, समय, स्थान और उद्देश्य तय करें, तैयारी के कार्य और लिए जाने वाले माप जोड़ें, बैठक के बाद परिणाम लिखें और पूर्ण करने वाला बटन दबाएँ।
+%%translate ar help: Choose the account and contact, set the time, place and objective, add preparation tasks and the measures to be captured, and after the meeting write the outcome and press the button that completes it. => اختر الحساب وجهة الاتصال، وحدّد الوقت والمكان والهدف، وأضف مهام التحضير والمقاييس، وبعد الاجتماع دوّن النتيجة واضغط زر الإتمام.
+%%translate es help: Who is visited, when and where, what it should achieve and what happened. => A quién se visita, cuándo y dónde, qué debe lograrse y qué ocurrió.
+%%translate fr help: Who is visited, when and where, what it should achieve and what happened. => Qui est visité, quand et où, ce qu’il faut obtenir et ce qui s’est passé.
+%%translate zh help: Who is visited, when and where, what it should achieve and what happened. => 拜访对象、时间地点、预期目标和实际情况。
+%%translate hi help: Who is visited, when and where, what it should achieve and what happened. => किससे, कब और कहाँ भेंट, क्या हासिल करना था और क्या हुआ।
+%%translate ar help: Who is visited, when and where, what it should achieve and what happened. => من يُزار ومتى وأين، وما المنشود وما الذي حدث.
+%%translate es help: Organisation being visited. => Organización que se visita.
+%%translate es help: The visit history is kept on that account. => El historial de visitas se guarda en esa cuenta.
+%%translate es help: Choose it first. => Elíjala primero.
+%%translate fr help: Organisation being visited. => Organisation visitée.
+%%translate fr help: The visit history is kept on that account. => L’historique des visites est conservé sur ce compte.
+%%translate fr help: Choose it first. => Choisissez-la en premier.
+%%translate zh help: Organisation being visited. => 被拜访的组织。
+%%translate zh help: The visit history is kept on that account. => 拜访历史保存在该客户下。
+%%translate zh help: Choose it first. => 请先选择它。
+%%translate hi help: Organisation being visited. => जिस संगठन में भेंट है।
+%%translate hi help: The visit history is kept on that account. => भेंट इतिहास उसी खाते पर रखा जाता है।
+%%translate hi help: Choose it first. => इसे सबसे पहले चुनें।
+%%translate ar help: Organisation being visited. => المؤسسة المزارة.
+%%translate ar help: The visit history is kept on that account. => يُحفظ سجل الزيارات في ذلك الحساب.
+%%translate ar help: Choose it first. => اخترها أولاً.
+%%translate es help: Primary person hosting or attending the visit. => Persona principal que recibe o asiste a la visita.
+%%translate es help: Choose a contact of the account being visited. => Elija un contacto de la cuenta visitada.
+%%translate fr help: Primary person hosting or attending the visit. => Personne principale qui accueille ou participe à la visite.
+%%translate fr help: Choose a contact of the account being visited. => Choisissez un contact du compte visité.
+%%translate zh help: Primary person hosting or attending the visit. => 主要接待或参加拜访的人员。
+%%translate zh help: Choose a contact of the account being visited. => 请选择被访客户的联系人。
+%%translate hi help: Primary person hosting or attending the visit. => भेंट का मेज़बान या मुख्य प्रतिभागी।
+%%translate hi help: Choose a contact of the account being visited. => जिस खाते में जा रहे हैं उसका संपर्क चुनें।
+%%translate ar help: Primary person hosting or attending the visit. => الشخص الرئيسي المضيف أو الحاضر للزيارة.
+%%translate ar help: Choose a contact of the account being visited. => اختر جهة اتصال من الحساب المزار.
+%%translate es help: Lifecycle position controlled by visit action buttons. => Posición del ciclo de vida que controlan los botones de la visita.
+%%translate es help: Only the buttons change it. => Solo la cambian los botones.
+%%translate fr help: Lifecycle position controlled by visit action buttons. => Étape du cycle de vie commandée par les boutons de la visite.
+%%translate fr help: Only the buttons change it. => Seuls les boutons la modifient.
+%%translate zh help: Lifecycle position controlled by visit action buttons. => 由拜访操作按钮控制的生命周期阶段。
+%%translate zh help: Only the buttons change it. => 只有按钮能改变它。
+%%translate hi help: Lifecycle position controlled by visit action buttons. => भेंट के कार्रवाई बटनों से नियंत्रित जीवनचक्र स्थिति।
+%%translate hi help: Only the buttons change it. => इसे केवल बटन बदलते हैं।
+%%translate ar help: Lifecycle position controlled by visit action buttons. => موضع دورة الحياة الذي تتحكم فيه أزرار الزيارة.
+%%translate ar help: Only the buttons change it. => لا يغيّرها إلا الأزرار.
+%%translate es help: Local appointment time agreed with the account. => Hora local acordada con la cuenta.
+%%translate es help: Confirm it with the contact beforehand. => Confírmela con el contacto de antemano.
+%%translate fr help: Local appointment time agreed with the account. => Heure locale convenue avec le compte.
+%%translate fr help: Confirm it with the contact beforehand. => Confirmez-la au préalable avec le contact.
+%%translate zh help: Local appointment time agreed with the account. => 与客户约定的当地时间。
+%%translate zh help: Confirm it with the contact beforehand. => 请事先与联系人确认。
+%%translate hi help: Local appointment time agreed with the account. => खाते के साथ तय स्थानीय समय।
+%%translate hi help: Confirm it with the contact beforehand. => पहले से संपर्क से इसकी पुष्टि करें।
+%%translate ar help: Local appointment time agreed with the account. => الموعد بالتوقيت المحلي المتفق عليه مع الحساب.
+%%translate ar help: Confirm it with the contact beforehand. => أكده مع جهة الاتصال مسبقاً.
+%%translate es help: Site or address employees must navigate to. => Sitio o dirección a la que deben dirigirse los empleados.
+%%translate es help: Include enough detail to find the right entrance. => Incluya detalles para encontrar la entrada correcta.
+%%translate fr help: Site or address employees must navigate to. => Site ou adresse où les employés doivent se rendre.
+%%translate fr help: Include enough detail to find the right entrance. => Indiquez assez de détails pour trouver la bonne entrée.
+%%translate zh help: Site or address employees must navigate to. => 员工需前往的场所或地址。
+%%translate zh help: Include enough detail to find the right entrance. => 请写清细节，便于找到正确入口。
+%%translate hi help: Site or address employees must navigate to. => वह स्थल या पता जहाँ कर्मचारियों को पहुँचना है।
+%%translate hi help: Include enough detail to find the right entrance. => सही प्रवेश द्वार मिले इतना विवरण दें।
+%%translate ar help: Site or address employees must navigate to. => الموقع أو العنوان الذي يقصده الموظفون.
+%%translate ar help: Include enough detail to find the right entrance. => أضف تفاصيل كافية لإيجاد المدخل الصحيح.
+%%translate es help: Business outcome the visit is intended to achieve. => Resultado de negocio que la visita pretende lograr.
+%%translate es help: State the decision or information you want to leave with. => Indique la decisión o información que quiere obtener.
+%%translate fr help: Business outcome the visit is intended to achieve. => Résultat commercial que la visite doit atteindre.
+%%translate fr help: State the decision or information you want to leave with. => Indiquez la décision ou l’information que vous voulez obtenir.
+%%translate zh help: Business outcome the visit is intended to achieve. => 拜访期望达成的业务结果。
+%%translate zh help: State the decision or information you want to leave with. => 写明希望带回的决定或信息。
+%%translate hi help: Business outcome the visit is intended to achieve. => भेंट से अपेक्षित व्यावसायिक परिणाम।
+%%translate hi help: State the decision or information you want to leave with. => वह निर्णय या जानकारी लिखें जो आप लेकर लौटना चाहते हैं।
+%%translate ar help: Business outcome the visit is intended to achieve. => النتيجة التجارية المنشودة من الزيارة.
+%%translate ar help: State the decision or information you want to leave with. => اذكر القرار أو المعلومة التي تريد الخروج بها.
+%%translate es help: Facts, commitments, and follow-up captured after the visit. => Hechos, compromisos y seguimiento recogidos tras la visita.
+%%translate es help: Record commitments made by either side. => Anote los compromisos de ambas partes.
+%%translate fr help: Facts, commitments, and follow-up captured after the visit. => Faits, engagements et suites consignés après la visite.
+%%translate fr help: Record commitments made by either side. => Notez les engagements pris de part et d’autre.
+%%translate zh help: Facts, commitments, and follow-up captured after the visit. => 会后记录的事实、承诺和跟进事项。
+%%translate zh help: Record commitments made by either side. => 请记录双方作出的承诺。
+%%translate hi help: Facts, commitments, and follow-up captured after the visit. => भेंट के बाद दर्ज तथ्य, प्रतिबद्धताएँ और अनुवर्ती कार्य।
+%%translate hi help: Record commitments made by either side. => दोनों पक्षों की प्रतिबद्धताएँ लिखें।
+%%translate ar help: Facts, commitments, and follow-up captured after the visit. => الوقائع والالتزامات والمتابعات المسجلة بعد الزيارة.
+%%translate ar help: Record commitments made by either side. => دوّن التزامات الطرفين.
+%%translate es help: A specific preparation or follow-up action that must be completed for a visit. => Acción concreta de preparación o seguimiento que debe completarse para una visita.
+%%translate es help: List the preparation and follow-up actions a visit needs and give each one an owner and a due date, so that nothing agreed with the customer is left without someone to do it. => Relacione las acciones previas y posteriores que requiere una visita y dé a cada una un responsable y una fecha, para que nada acordado con el cliente quede sin quien lo haga.
+%%translate es help: Review open tasks before closing the visit. => Revise las tareas abiertas antes de cerrar la visita.
+%%translate fr help: A specific preparation or follow-up action that must be completed for a visit. => Action précise de préparation ou de suivi à accomplir pour une visite.
+%%translate fr help: List the preparation and follow-up actions a visit needs and give each one an owner and a due date, so that nothing agreed with the customer is left without someone to do it. => Listez les actions de préparation et de suivi d’une visite et attribuez à chacune un responsable et une échéance, afin que rien de convenu avec le client ne reste sans porteur.
+%%translate fr help: Review open tasks before closing the visit. => Vérifiez les tâches ouvertes avant de clore la visite.
+%%translate zh help: A specific preparation or follow-up action that must be completed for a visit. => 拜访所需完成的具体准备或跟进事项。
+%%translate zh help: List the preparation and follow-up actions a visit needs and give each one an owner and a due date, so that nothing agreed with the customer is left without someone to do it. => 列出拜访需要的会前准备和会后跟进，为每项指定负责人和期限，使与客户约定的事项都有人落实。
+%%translate zh help: Review open tasks before closing the visit. => 关闭拜访前请检查未完成任务。
+%%translate hi help: A specific preparation or follow-up action that must be completed for a visit. => भेंट के लिए पूरी की जाने वाली विशिष्ट तैयारी या अनुवर्ती कार्रवाई।
+%%translate hi help: List the preparation and follow-up actions a visit needs and give each one an owner and a due date, so that nothing agreed with the customer is left without someone to do it. => भेंट के लिए आवश्यक तैयारी और अनुवर्ती कार्य सूचीबद्ध करें और हर एक को स्वामी व नियत तिथि दें, ताकि ग्राहक से तय कोई काम बिना कर्ता के न रहे।
+%%translate hi help: Review open tasks before closing the visit. => भेंट बंद करने से पहले खुले कार्य देखें।
+%%translate ar help: A specific preparation or follow-up action that must be completed for a visit. => إجراء تحضيري أو متابعة محدد يجب إنجازه لزيارة.
+%%translate ar help: List the preparation and follow-up actions a visit needs and give each one an owner and a due date, so that nothing agreed with the customer is left without someone to do it. => أدرج إجراءات التحضير والمتابعة التي تحتاجها الزيارة وأسند لكل منها مسؤولاً وموعداً، حتى لا يبقى أي متفق عليه مع العميل بلا منفذ.
+%%translate ar help: Review open tasks before closing the visit. => راجع المهام المفتوحة قبل إغلاق الزيارة.
+%%translate es help: Open the visit, describe the action so that the assignee can finish it without asking, choose who does it and by when, and tick completed only once the evidence is recorded. => Abra la visita, describa la acción para que el responsable la cumpla sin preguntar, elija quién la hace y para cuándo, y márquela completada solo cuando conste la evidencia.
+%%translate fr help: Open the visit, describe the action so that the assignee can finish it without asking, choose who does it and by when, and tick completed only once the evidence is recorded. => Ouvrez la visite, décrivez l’action de façon que le responsable puisse l’accomplir sans demander, choisissez qui et pour quand, et ne cochez terminé qu’une fois la preuve consignée.
+%%translate zh help: Open the visit, describe the action so that the assignee can finish it without asking, choose who does it and by when, and tick completed only once the evidence is recorded. => 打开拜访，描述清楚使执行人无需追问即可完成，选定执行人和期限，仅在留下凭证后勾选完成。
+%%translate hi help: Open the visit, describe the action so that the assignee can finish it without asking, choose who does it and by when, and tick completed only once the evidence is recorded. => भेंट खोलें, कार्य ऐसे लिखें कि ज़िम्मेदार बिना पूछे पूरा कर सके, कौन और कब तक करेगा चुनें, और प्रमाण दर्ज होने पर ही पूर्ण चिह्नित करें।
+%%translate ar help: Open the visit, describe the action so that the assignee can finish it without asking, choose who does it and by when, and tick completed only once the evidence is recorded. => افتح الزيارة، وصف الإجراء بحيث ينجزه المكلف دون استفسار، وحدّد من ومتى، ولا تحدد مكتمل إلا بعد تسجيل الدليل.
+%%translate es help: What has to be done, who does it, by when and whether it is finished. => Qué hay que hacer, quién, para cuándo y si está terminado.
+%%translate fr help: What has to be done, who does it, by when and whether it is finished. => Ce qu’il faut faire, par qui, pour quand et si c’est terminé.
+%%translate zh help: What has to be done, who does it, by when and whether it is finished. => 需要做什么、谁来做、何时完成以及是否完成。
+%%translate hi help: What has to be done, who does it, by when and whether it is finished. => क्या करना है, कौन, कब तक और पूरा हुआ या नहीं।
+%%translate ar help: What has to be done, who does it, by when and whether it is finished. => ما المطلوب ومن ينفذه ومتى وهل اكتمل.
+%%translate es help: Visit that requires this task. => Visita que requiere esta tarea.
+%%translate es help: The task is listed on that visit. => La tarea se lista en esa visita.
+%%translate fr help: Visit that requires this task. => Visite qui nécessite cette tâche.
+%%translate fr help: The task is listed on that visit. => La tâche est listée sur cette visite.
+%%translate zh help: Visit that requires this task. => 需要此任务的拜访。
+%%translate zh help: The task is listed on that visit. => 任务列在该拜访下。
+%%translate hi help: Visit that requires this task. => वह भेंट जिसे यह कार्य चाहिए।
+%%translate hi help: The task is listed on that visit. => कार्य उसी भेंट पर सूचीबद्ध होता है।
+%%translate ar help: Visit that requires this task. => الزيارة التي تتطلب هذه المهمة.
+%%translate ar help: The task is listed on that visit. => تُدرج المهمة في تلك الزيارة.
+%%translate es help: Action the assigned employee can complete and evidence. => Acción que el empleado asignado puede completar y evidenciar.
+%%translate es help: Start with a verb so the action is clear. => Empiece con un verbo para que la acción quede clara.
+%%translate fr help: Action the assigned employee can complete and evidence. => Action que l’employé désigné peut accomplir et justifier.
+%%translate fr help: Start with a verb so the action is clear. => Commencez par un verbe pour que l’action soit claire.
+%%translate zh help: Action the assigned employee can complete and evidence. => 受指派员工可完成并留痕的行动。
+%%translate zh help: Start with a verb so the action is clear. => 请以动词开头，使行动明确。
+%%translate hi help: Action the assigned employee can complete and evidence. => वह कार्य जिसे नियुक्त कर्मचारी पूरा कर प्रमाणित कर सके।
+%%translate hi help: Start with a verb so the action is clear. => क्रिया से शुरू करें ताकि कार्य स्पष्ट हो।
+%%translate ar help: Action the assigned employee can complete and evidence. => الإجراء الذي يمكن للموظف المكلف إنجازه وإثباته.
+%%translate ar help: Start with a verb so the action is clear. => ابدأ بفعل ليكون الإجراء واضحاً.
+%%translate es help: Employee accountable for completing the action. => Empleado responsable de completar la acción.
+%%translate es help: One person is named so responsibility is clear. => Se nombra a una sola persona para que la responsabilidad sea clara.
+%%translate fr help: Employee accountable for completing the action. => Employé responsable de l’accomplissement de l’action.
+%%translate fr help: One person is named so responsibility is clear. => Une seule personne est désignée pour que la responsabilité soit claire.
+%%translate zh help: Employee accountable for completing the action. => 负责完成该行动的员工。
+%%translate zh help: One person is named so responsibility is clear. => 指定一人以明确责任。
+%%translate hi help: Employee accountable for completing the action. => कार्य पूरा करने के लिए जवाबदेह कर्मचारी।
+%%translate hi help: One person is named so responsibility is clear. => ज़िम्मेदारी स्पष्ट रहे इसलिए एक ही व्यक्ति का नाम दें।
+%%translate ar help: Employee accountable for completing the action. => الموظف المسؤول عن إنجاز الإجراء.
+%%translate ar help: One person is named so responsibility is clear. => يُسمى شخص واحد لتكون المسؤولية واضحة.
+%%translate es help: Date after which the task is overdue. => Fecha a partir de la cual la tarea está vencida.
+%%translate es help: Preparation tasks fall due before the visit. => Las tareas de preparación vencen antes de la visita.
+%%translate fr help: Date after which the task is overdue. => Date au-delà de laquelle la tâche est en retard.
+%%translate fr help: Preparation tasks fall due before the visit. => Les tâches de préparation échoient avant la visite.
+%%translate zh help: Date after which the task is overdue. => 超过该日期即视为任务逾期。
+%%translate zh help: Preparation tasks fall due before the visit. => 准备类任务应在拜访前到期。
+%%translate hi help: Date after which the task is overdue. => वह तिथि जिसके बाद कार्य विलंबित माना जाता है।
+%%translate hi help: Preparation tasks fall due before the visit. => तैयारी के कार्य भेंट से पहले देय होते हैं।
+%%translate ar help: Date after which the task is overdue. => التاريخ الذي تعد المهمة بعده متأخرة.
+%%translate ar help: Preparation tasks fall due before the visit. => تستحق مهام التحضير قبل الزيارة.
+%%translate es help: Whether the required work and evidence have been recorded. => Indica si se ha registrado el trabajo requerido y su evidencia.
+%%translate es help: Untick it if the work has to be redone. => Desmárquelo si hay que rehacer el trabajo.
+%%translate fr help: Whether the required work and evidence have been recorded. => Indique si le travail requis et sa preuve ont été consignés.
+%%translate fr help: Untick it if the work has to be redone. => Décochez-le si le travail est à refaire.
+%%translate zh help: Whether the required work and evidence have been recorded. => 表示所需工作和凭证是否已记录。
+%%translate zh help: Untick it if the work has to be redone. => 如需返工请取消勾选。
+%%translate hi help: Whether the required work and evidence have been recorded. => बताता है कि आवश्यक कार्य और प्रमाण दर्ज हुए या नहीं।
+%%translate hi help: Untick it if the work has to be redone. => काम दोबारा करना पड़े तो इसे हटाएँ।
+%%translate ar help: Whether the required work and evidence have been recorded. => يبيّن هل سُجّل العمل المطلوب ودليله.
+%%translate ar help: Untick it if the work has to be redone. => أزل العلامة إذا لزم إعادة العمل.
+%%translate es help: A planned and observed metric captured during a customer or partner visit. => Indicador previsto y observado que se recoge durante una visita a un cliente o socio.
+%%translate es help: Set the measures a field employee should bring back, such as stock on shelf or units installed, with the expected value, and record the observed value during the visit so the two can be compared. => Fije los indicadores que debe traer el empleado, como existencias o unidades instaladas, con su valor esperado, y anote el observado durante la visita para compararlos.
+%%translate es help: Missing values show what was not checked. => Los valores ausentes muestran lo que no se comprobó.
+%%translate fr help: A planned and observed metric captured during a customer or partner visit. => Indicateur prévu et observé relevé lors d’une visite chez un client ou partenaire.
+%%translate fr help: Set the measures a field employee should bring back, such as stock on shelf or units installed, with the expected value, and record the observed value during the visit so the two can be compared. => Définissez les mesures que l’employé doit rapporter, comme le stock ou les unités installées, avec la valeur attendue, et notez la valeur observée pendant la visite pour les comparer.
+%%translate fr help: Missing values show what was not checked. => Les valeurs manquantes montrent ce qui n’a pas été vérifié.
+%%translate zh help: A planned and observed metric captured during a customer or partner visit. => 在客户或伙伴拜访中采集的计划与实测指标。
+%%translate zh help: Set the measures a field employee should bring back, such as stock on shelf or units installed, with the expected value, and record the observed value during the visit so the two can be compared. => 设定现场员工应带回的指标（如货架库存或装机数量）及预期值，拜访时记录实测值以便对比。
+%%translate zh help: Missing values show what was not checked. => 缺失值说明哪些项目未核查。
+%%translate hi help: A planned and observed metric captured during a customer or partner visit. => ग्राहक या भागीदार भेंट में लिया गया नियोजित और देखा गया माप।
+%%translate hi help: Set the measures a field employee should bring back, such as stock on shelf or units installed, with the expected value, and record the observed value during the visit so the two can be compared. => वे माप तय करें जो क्षेत्र कर्मचारी लाए, जैसे भंडार या लगी इकाइयाँ, अपेक्षित मान सहित, और भेंट में देखा गया मान दर्ज करें ताकि तुलना हो।
+%%translate hi help: Missing values show what was not checked. => खाली मान बताते हैं कि क्या नहीं जाँचा गया।
+%%translate ar help: A planned and observed metric captured during a customer or partner visit. => مقياس مخطط ومرصود يُجمع خلال زيارة عميل أو شريك.
+%%translate ar help: Set the measures a field employee should bring back, such as stock on shelf or units installed, with the expected value, and record the observed value during the visit so the two can be compared. => حدّد المقاييس التي ينبغي للموظف الميداني العودة بها، كالمخزون أو الوحدات المركبة، مع القيمة المتوقعة، وسجّل المرصودة خلال الزيارة للمقارنة.
+%%translate ar help: Missing values show what was not checked. => القيم الناقصة تبيّن ما لم يُفحص.
+%%translate es help: Open the visit, name each measure with its unit, enter the target before travelling and add the actual value on site so that the difference is visible to the account team. => Abra la visita, nombre cada indicador con su unidad, introduzca el objetivo antes de viajar y añada el valor real en el sitio para que el equipo de la cuenta vea la diferencia.
+%%translate fr help: Open the visit, name each measure with its unit, enter the target before travelling and add the actual value on site so that the difference is visible to the account team. => Ouvrez la visite, nommez chaque indicateur avec son unité, saisissez l’objectif avant le déplacement et ajoutez la valeur réelle sur place pour que l’équipe voie l’écart.
+%%translate zh help: Open the visit, name each measure with its unit, enter the target before travelling and add the actual value on site so that the difference is visible to the account team. => 打开拜访，为每个指标命名并写明单位，出行前填写目标值，现场补充实际值，使客户团队看到差异。
+%%translate hi help: Open the visit, name each measure with its unit, enter the target before travelling and add the actual value on site so that the difference is visible to the account team. => भेंट खोलें, हर माप का नाम और इकाई लिखें, यात्रा से पहले लक्ष्य भरें और स्थल पर वास्तविक मान जोड़ें ताकि खाता दल को अंतर दिखे।
+%%translate ar help: Open the visit, name each measure with its unit, enter the target before travelling and add the actual value on site so that the difference is visible to the account team. => افتح الزيارة، وسمِّ كل مقياس بوحدته، وأدخل المستهدف قبل السفر وأضف القيمة الفعلية في الموقع ليرى فريق الحساب الفرق.
+%%translate es help: The measure, its unit and the expected and observed values. => El indicador, su unidad y los valores esperado y observado.
+%%translate fr help: The measure, its unit and the expected and observed values. => La mesure, son unité et les valeurs attendue et observée.
+%%translate zh help: The measure, its unit and the expected and observed values. => 指标名称、单位以及预期值和实测值。
+%%translate hi help: The measure, its unit and the expected and observed values. => माप, उसकी इकाई और अपेक्षित व देखे गए मान।
+%%translate ar help: The measure, its unit and the expected and observed values. => المقياس ووحدته والقيمتان المتوقعة والمرصودة.
+%%translate es help: Visit during which the metric is expected and observed. => Visita durante la que se espera y observa el indicador.
+%%translate es help: It is listed on that visit. => Se lista en esa visita.
+%%translate fr help: Visit during which the metric is expected and observed. => Visite pendant laquelle la mesure est attendue et observée.
+%%translate fr help: It is listed on that visit. => Elle est listée sur cette visite.
+%%translate zh help: Visit during which the metric is expected and observed. => 指标预期和实测所在的拜访。
+%%translate zh help: It is listed on that visit. => 它列在该拜访下。
+%%translate hi help: Visit during which the metric is expected and observed. => वह भेंट जिसमें माप अपेक्षित और देखा जाता है।
+%%translate hi help: It is listed on that visit. => यह उसी भेंट पर सूचीबद्ध होता है।
+%%translate ar help: Visit during which the metric is expected and observed. => الزيارة التي يُنتظر فيها المقياس ويُرصد.
+%%translate ar help: It is listed on that visit. => يُدرج في تلك الزيارة.
+%%translate es help: Business measure the field employee must capture. => Medida de negocio que el empleado de campo debe recoger.
+%%translate es help: Use the same name across visits to compare them. => Use el mismo nombre en todas las visitas para compararlas.
+%%translate fr help: Business measure the field employee must capture. => Mesure commerciale que l’employé de terrain doit relever.
+%%translate fr help: Use the same name across visits to compare them. => Utilisez le même nom d’une visite à l’autre pour les comparer.
+%%translate zh help: Business measure the field employee must capture. => 现场员工必须采集的业务指标。
+%%translate zh help: Use the same name across visits to compare them. => 各次拜访使用同一名称便于比较。
+%%translate hi help: Business measure the field employee must capture. => वह व्यावसायिक माप जो क्षेत्र कर्मचारी को लेना है।
+%%translate hi help: Use the same name across visits to compare them. => तुलना हो सके इसलिए सभी भेंटों में एक ही नाम रखें।
+%%translate ar help: Business measure the field employee must capture. => المقياس التجاري الذي يجب على الموظف الميداني جمعه.
+%%translate ar help: Use the same name across visits to compare them. => استخدم الاسم نفسه عبر الزيارات للمقارنة.
+%%translate es help: Expected value established during visit planning. => Valor esperado fijado al planificar la visita.
+%%translate es help: Enter it during planning. => Introdúzcalo durante la planificación.
+%%translate es help: Leave it empty when there is none. => Déjelo vacío cuando no exista.
+%%translate fr help: Expected value established during visit planning. => Valeur attendue fixée lors de la préparation de la visite.
+%%translate fr help: Enter it during planning. => Saisissez-la lors de la préparation.
+%%translate fr help: Leave it empty when there is none. => Laissez-la vide s’il n’y en a pas.
+%%translate zh help: Expected value established during visit planning. => 拜访计划时确定的预期值。
+%%translate zh help: Enter it during planning. => 请在计划阶段填写。
+%%translate zh help: Leave it empty when there is none. => 没有时请留空。
+%%translate hi help: Expected value established during visit planning. => भेंट की योजना के समय तय अपेक्षित मान।
+%%translate hi help: Enter it during planning. => इसे योजना के समय भरें।
+%%translate hi help: Leave it empty when there is none. => न हो तो खाली छोड़ें।
+%%translate ar help: Expected value established during visit planning. => القيمة المتوقعة المحددة عند تخطيط الزيارة.
+%%translate ar help: Enter it during planning. => أدخلها أثناء التخطيط.
+%%translate ar help: Leave it empty when there is none. => اتركها فارغة عند عدم وجودها.
+%%translate es help: Observed value captured during execution. => Valor observado recogido durante la visita.
+%%translate es help: Leave it empty until it has been observed. => Déjelo vacío hasta haberlo observado.
+%%translate fr help: Observed value captured during execution. => Valeur observée relevée pendant la visite.
+%%translate fr help: Leave it empty until it has been observed. => Laissez-la vide tant qu’elle n’est pas observée.
+%%translate zh help: Observed value captured during execution. => 执行拜访时采集的实测值。
+%%translate zh help: Leave it empty until it has been observed. => 实测前请留空。
+%%translate hi help: Observed value captured during execution. => भेंट के दौरान लिया गया देखा गया मान।
+%%translate hi help: Leave it empty until it has been observed. => देखे जाने तक इसे खाली छोड़ें।
+%%translate ar help: Observed value captured during execution. => القيمة المرصودة أثناء الزيارة.
+%%translate ar help: Leave it empty until it has been observed. => اتركه فارغاً حتى تُرصد.
+%%translate es help: Unit or scale used to interpret target and actual values. => Unidad o escala para interpretar objetivo y real.
+%%translate es help: Without a unit the numbers cannot be compared. => Sin unidad los números no pueden compararse.
+%%translate fr help: Unit or scale used to interpret target and actual values. => Unité ou échelle permettant d’interpréter objectif et réel.
+%%translate fr help: Without a unit the numbers cannot be compared. => Sans unité, les nombres ne sont pas comparables.
+%%translate zh help: Unit or scale used to interpret target and actual values. => 解读目标值和实际值所用的单位或刻度。
+%%translate zh help: Without a unit the numbers cannot be compared. => 没有单位则数值无法比较。
+%%translate hi help: Unit or scale used to interpret target and actual values. => लक्ष्य और वास्तविक मान समझने की इकाई या पैमाना।
+%%translate hi help: Without a unit the numbers cannot be compared. => इकाई के बिना संख्याओं की तुलना नहीं हो सकती।
+%%translate ar help: Unit or scale used to interpret target and actual values. => الوحدة أو المقياس لتفسير المستهدف والفعلي.
+%%translate ar help: Without a unit the numbers cannot be compared. => دون وحدة لا يمكن مقارنة الأرقام.
+%%translate es help: The application assigns this value to identify the Visit KPI record and never changes it. => La aplicación asigna este valor para identificar el registro de «KPI de visita» y no lo cambia nunca.
+%%translate es help: Find and quote the record by its business name or number instead. => Busque y cite el registro por su nombre o número de negocio.
+%%translate fr help: The application assigns this value to identify the Visit KPI record and never changes it. => L’application attribue cette valeur pour identifier l’enregistrement « Indicateur de visite » et ne la modifie jamais.
+%%translate fr help: Find and quote the record by its business name or number instead. => Recherchez et citez plutôt l’enregistrement par son nom ou son numéro métier.
+%%translate zh help: The application assigns this value to identify the Visit KPI record and never changes it. => 应用分配此值用于标识“到店 KPI”记录，且永不更改。
+%%translate zh help: Find and quote the record by its business name or number instead. => 查找和引用记录时请使用其业务名称或编号。
+%%translate hi help: The application assigns this value to identify the Visit KPI record and never changes it. => एप्लिकेशन “विज़िट केपीआई” रिकॉर्ड की पहचान के लिए यह मान देता है और इसे कभी नहीं बदलता।
+%%translate hi help: Find and quote the record by its business name or number instead. => रिकॉर्ड को उसके व्यावसायिक नाम या संख्या से खोजें और उद्धृत करें।
+%%translate ar help: The application assigns this value to identify the Visit KPI record and never changes it. => يعيّن التطبيق هذه القيمة لتعريف سجل «مؤشر أداء الزيارة» ولا يغيّرها أبداً.
+%%translate ar help: Find and quote the record by its business name or number instead. => ابحث عن السجل واذكره باسمه أو رقمه التجاري.
+%%translate es help: The application assigns this value to identify the Visit record and never changes it. => La aplicación asigna este valor para identificar el registro de «Visita» y no lo cambia nunca.
+%%translate fr help: The application assigns this value to identify the Visit record and never changes it. => L’application attribue cette valeur pour identifier l’enregistrement « Visite » et ne la modifie jamais.
+%%translate zh help: The application assigns this value to identify the Visit record and never changes it. => 应用分配此值用于标识“到店记录”记录，且永不更改。
+%%translate hi help: The application assigns this value to identify the Visit record and never changes it. => एप्लिकेशन “विज़िट” रिकॉर्ड की पहचान के लिए यह मान देता है और इसे कभी नहीं बदलता।
+%%translate ar help: The application assigns this value to identify the Visit record and never changes it. => يعيّن التطبيق هذه القيمة لتعريف سجل «زيارة» ولا يغيّرها أبداً.
+%%translate es help: The application assigns this value to identify the Visit Task record and never changes it. => La aplicación asigna este valor para identificar el registro de «Tarea de visita» y no lo cambia nunca.
+%%translate fr help: The application assigns this value to identify the Visit Task record and never changes it. => L’application attribue cette valeur pour identifier l’enregistrement « Tâche de visite » et ne la modifie jamais.
+%%translate zh help: The application assigns this value to identify the Visit Task record and never changes it. => 应用分配此值用于标识“到访任务”记录，且永不更改。
+%%translate hi help: The application assigns this value to identify the Visit Task record and never changes it. => एप्लिकेशन “विज़िट टास्क” रिकॉर्ड की पहचान के लिए यह मान देता है और इसे कभी नहीं बदलता।
+%%translate ar help: The application assigns this value to identify the Visit Task record and never changes it. => يعيّن التطبيق هذه القيمة لتعريف سجل «مهمة الزيارة» ولا يغيّرها أبداً.
