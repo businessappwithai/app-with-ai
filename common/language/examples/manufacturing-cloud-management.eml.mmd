@@ -1815,46 +1815,49 @@ Product ||--o{ OrderLine : "product_id"
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on DepotRepair.read
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on DepotRepair.create
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on DepotRepair.update
-%%entity InventoryLocation help: A plant, warehouse, depot, partner, or customer location at which inventory is tracked.
+%%entity InventoryLocation help: A plant, warehouse, depot, partner, or customer location at which inventory is tracked. Record every place where stock is held or moves through, whether owned or a partner's, so that availability is always shown by place. Deactivate a location that closes rather than deleting its history. Orders and reservations draw from these places.
+%%tab InventoryLocation help: Name the location as staff know it, choose its role in the network, link the partner account when someone else runs it and keep it active only while movements may use it.
 %%entity InventoryLocation icon: MapPinHouse
 %%entity InventoryLocation identifier: name, location_type
-%%field InventoryLocation.id help: System identifier for this inventory location; use the business name or number in searches.
-%%field InventoryLocation.name help: Operational location name shown in availability and transfer views.
+%%field InventoryLocation.id help: The application assigns this value to identify the Inventory Location record and never changes it. Find and quote the record by its business name or number instead.
+%%field InventoryLocation.name help: Operational location name shown in availability and transfer views. Choose a name no other place uses.
 %%field InventoryLocation.location_type enum: LocationType
-%%field InventoryLocation.location_type help: Role this place plays in the inventory network.
-%%field InventoryLocation.account_id help: Partner or customer account controlling the location when applicable.
-%%field InventoryLocation.active help: Whether new inventory movements may use this location.
-%%section entity: InventoryLocation; name: Inventory Location; help: Record the business facts employees need to create, review, and act on this inventory location.; rows: name, location_type | account_id, active
+%%field InventoryLocation.location_type help: Role this place plays in the inventory network. It affects what stock there may be used for.
+%%field InventoryLocation.account_id help: Partner or customer account controlling the location when applicable. Leave it empty for the business's own sites.
+%%field InventoryLocation.active help: Whether new inventory movements may use this location. Switch it off when the place closes.
+%%section entity: InventoryLocation; name: Inventory Location; help: The place, its role, who runs it and whether it is in use.; rows: name, location_type | account_id, active
 %%index InventoryLocation(name)
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on InventoryLocation.read
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on InventoryLocation.create
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on InventoryLocation.update
-%%entity InventoryBalance help: Available, reserved, and quarantined quantity for a product at a location.
+%%entity InventoryBalance help: Available, reserved, and quarantined quantity for a product at a location. This is the current quantity of one product at one location, split into what is physically there, what is already promised and what is blocked for quality. Availability is what remains after those two are taken away. Counts correct it when it drifts.
+%%tab InventoryBalance help: Find the location and product, read the three quantities and the last count time, and correct the figures only through an inventory count or an integration, never by editing them freely.
 %%entity InventoryBalance icon: Boxes
 %%entity InventoryBalance identifier: inventory_location_id, product_id
-%%field InventoryBalance.id help: System identifier for this inventory balance; use the business name or number in searches.
-%%field InventoryBalance.inventory_location_id help: Location holding the stock position.
-%%field InventoryBalance.product_id help: Product whose quantity is tracked.
-%%field InventoryBalance.on_hand_quantity help: Physical quantity currently recorded at the location.
-%%field InventoryBalance.reserved_quantity help: Quantity committed to orders, samples, or work orders.
-%%field InventoryBalance.quarantine_quantity help: Quantity blocked pending quality or disposition.
-%%field InventoryBalance.last_counted_at help: Time the balance was last confirmed by count or integration.
-%%section entity: InventoryBalance; name: Inventory Balance; help: Record the business facts employees need to create, review, and act on this inventory balance.; rows: inventory_location_id, product_id | on_hand_quantity, reserved_quantity | quarantine_quantity, last_counted_at
+%%field InventoryBalance.id help: The application assigns this value to identify the Inventory Balance record and never changes it. Find and quote the record by its business name or number instead.
+%%field InventoryBalance.inventory_location_id help: Location holding the stock position. Each location has its own balance. Choose it first.
+%%field InventoryBalance.product_id help: Product whose quantity is tracked. One balance exists per product and place.
+%%field InventoryBalance.on_hand_quantity help: Physical quantity currently recorded at the location. It includes stock that is promised or blocked.
+%%field InventoryBalance.reserved_quantity help: Quantity committed to orders, samples, or work orders. It cannot be promised to anyone else.
+%%field InventoryBalance.quarantine_quantity help: Quantity blocked pending quality or disposition. It waits for a quality decision.
+%%field InventoryBalance.last_counted_at help: Time the balance was last confirmed by count or integration. An old date means the figure needs checking.
+%%section entity: InventoryBalance; name: Inventory Balance; help: Where, which product, how much is there, promised, blocked and last confirmed.; rows: inventory_location_id, product_id | on_hand_quantity, reserved_quantity | quarantine_quantity, last_counted_at
 %%index InventoryBalance(inventory_location_id)
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on InventoryBalance.read
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on InventoryBalance.create
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on InventoryBalance.update
-%%entity InventoryReservation help: A quantity held at a location for an order, sample request, work order, or other authorised demand.
+%%entity InventoryReservation help: A quantity held at a location for an order, sample request, work order, or other authorised demand. A reservation holds quantity for a named order, sample or work order until it is issued or expires, so that two teams never count on the same stock. Release it as soon as the need goes away.
+%%tab InventoryReservation help: Choose the balance, quote the order or work reference, enter the quantity and an expiry where the hold should lapse, and mark it consumed when the stock is actually issued.
 %%entity InventoryReservation icon: PackageCheck
 %%entity InventoryReservation identifier: inventory_balance_id, reservation_reference
-%%field InventoryReservation.id help: System identifier for this inventory reservation; use the business name or number in searches.
-%%field InventoryReservation.inventory_balance_id help: Product and location balance against which quantity is held.
-%%field InventoryReservation.reservation_reference help: Order, sample, or work reference that justifies the hold.
-%%field InventoryReservation.quantity help: Quantity unavailable to other demand while this reservation remains active.
-%%field InventoryReservation.reserved_at help: Time the quantity became unavailable.
-%%field InventoryReservation.expires_at help: Time an unconsumed reservation may be released.
-%%field InventoryReservation.consumed help: Whether fulfilment has converted the hold into an inventory issue.
-%%section entity: InventoryReservation; name: Inventory Reservation; help: Record the business facts employees need to create, review, and act on this inventory reservation.; rows: inventory_balance_id, reservation_reference | quantity, reserved_at | expires_at, consumed
+%%field InventoryReservation.id help: The application assigns this value to identify the Inventory Reservation record and never changes it. Find and quote the record by its business name or number instead.
+%%field InventoryReservation.inventory_balance_id help: Product and location balance against which quantity is held. The held quantity reduces its availability.
+%%field InventoryReservation.reservation_reference help: Order, sample, or work reference that justifies the hold. Without it nobody can tell why it is held.
+%%field InventoryReservation.quantity help: Quantity unavailable to other demand while this reservation remains active. It returns to stock when released.
+%%field InventoryReservation.reserved_at help: Time the quantity became unavailable. It shows how long the stock has been held.
+%%field InventoryReservation.expires_at help: Time an unconsumed reservation may be released. Leave it empty for a hold with no end.
+%%field InventoryReservation.consumed help: Whether fulfilment has converted the hold into an inventory issue. Tick it once the goods have left stock.
+%%section entity: InventoryReservation; name: Inventory Reservation; help: What is held, for which reference, how long and whether it was used.; rows: inventory_balance_id, reservation_reference | quantity, reserved_at | expires_at, consumed
 %%index InventoryReservation(inventory_balance_id)
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on InventoryReservation.read
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on InventoryReservation.create
@@ -8156,19 +8159,14 @@ S2 --> S3([Response queued])
 %%translate ar help: Who is visited, when and where, what it should achieve and what happened. => من يُزار ومتى وأين، وما المنشود وما الذي حدث.
 %%translate es help: Organisation being visited. => Organización que se visita.
 %%translate es help: The visit history is kept on that account. => El historial de visitas se guarda en esa cuenta.
-%%translate es help: Choose it first. => Elíjala primero.
 %%translate fr help: Organisation being visited. => Organisation visitée.
 %%translate fr help: The visit history is kept on that account. => L’historique des visites est conservé sur ce compte.
-%%translate fr help: Choose it first. => Choisissez-la en premier.
 %%translate zh help: Organisation being visited. => 被拜访的组织。
 %%translate zh help: The visit history is kept on that account. => 拜访历史保存在该客户下。
-%%translate zh help: Choose it first. => 请先选择它。
 %%translate hi help: Organisation being visited. => जिस संगठन में भेंट है।
 %%translate hi help: The visit history is kept on that account. => भेंट इतिहास उसी खाते पर रखा जाता है।
-%%translate hi help: Choose it first. => इसे सबसे पहले चुनें।
 %%translate ar help: Organisation being visited. => المؤسسة المزارة.
 %%translate ar help: The visit history is kept on that account. => يُحفظ سجل الزيارات في ذلك الحساب.
-%%translate ar help: Choose it first. => اخترها أولاً.
 %%translate es help: Primary person hosting or attending the visit. => Persona principal que recibe o asiste a la visita.
 %%translate es help: Choose a contact of the account being visited. => Elija un contacto de la cuenta visitada.
 %%translate fr help: Primary person hosting or attending the visit. => Personne principale qui accueille ou participe à la visite.
@@ -10100,15 +10098,10 @@ S2 --> S3([Response queued])
 %%translate ar help: Final labour and parts cost of the depot job. => التكلفة النهائية لأجور العمل والقطع.
 %%translate ar help: It feeds warranty and recovery accounting. => تغذي محاسبة الضمان والاسترداد.
 %%translate es help: The application assigns this value to identify the Depot Repair record and never changes it. => La aplicación asigna este valor para identificar el registro de «Reparación en depósito» y no lo cambia nunca.
-%%translate es help: Find and quote the record by its business name or number instead. => Busque y cite el registro por su nombre o número de negocio.
 %%translate fr help: The application assigns this value to identify the Depot Repair record and never changes it. => L’application attribue cette valeur pour identifier l’enregistrement « Réparation en dépôt » et ne la modifie jamais.
-%%translate fr help: Find and quote the record by its business name or number instead. => Recherchez et citez plutôt l’enregistrement par son nom ou son numéro métier.
 %%translate zh help: The application assigns this value to identify the Depot Repair record and never changes it. => 应用分配此值用于标识“堆场修理”记录，且永不更改。
-%%translate zh help: Find and quote the record by its business name or number instead. => 查找和引用记录时请使用其业务名称或编号。
 %%translate hi help: The application assigns this value to identify the Depot Repair record and never changes it. => एप्लिकेशन “डिपो मरम्मत” रिकॉर्ड की पहचान के लिए यह मान देता है और इसे कभी नहीं बदलता।
-%%translate hi help: Find and quote the record by its business name or number instead. => रिकॉर्ड को उसके व्यावसायिक नाम या संख्या से खोजें और उद्धृत करें।
 %%translate ar help: The application assigns this value to identify the Depot Repair record and never changes it. => يعيّن التطبيق هذه القيمة لتعريف سجل «إصلاح في المستودع» ولا يغيّرها أبداً.
-%%translate ar help: Find and quote the record by its business name or number instead. => ابحث عن السجل واذكره باسمه أو رقمه التجاري.
 %%translate es help: The application assigns this value to identify the Return Order record and never changes it. => La aplicación asigna este valor para identificar el registro de «Pedido de devolución» y no lo cambia nunca.
 %%translate fr help: The application assigns this value to identify the Return Order record and never changes it. => L’application attribue cette valeur pour identifier l’enregistrement « Ordre de retour » et ne la modifie jamais.
 %%translate zh help: The application assigns this value to identify the Return Order record and never changes it. => 应用分配此值用于标识“退货订单”记录，且永不更改。
@@ -10119,3 +10112,273 @@ S2 --> S3([Response queued])
 %%translate zh help: The application assigns this value to identify the Return Order Line record and never changes it. => 应用分配此值用于标识“退货订单行”记录，且永不更改。
 %%translate hi help: The application assigns this value to identify the Return Order Line record and never changes it. => एप्लिकेशन “वापसी आदेश पंक्ति” रिकॉर्ड की पहचान के लिए यह मान देता है और इसे कभी नहीं बदलता।
 %%translate ar help: The application assigns this value to identify the Return Order Line record and never changes it. => يعيّن التطبيق هذه القيمة لتعريف سجل «بند أمر الإرجاع» ولا يغيّرها أبداً.
+%%translate es help: A plant, warehouse, depot, partner, or customer location at which inventory is tracked. => Almacén, depósito, distribuidor, vehículo, centro de servicio o consigna donde se controla existencias.
+%%translate es help: Record every place where stock is held or moves through, whether owned or a partner's, so that availability is always shown by place. => Registre cada lugar donde haya o circulen existencias, propio o de un socio, para mostrar siempre la disponibilidad por sitio.
+%%translate es help: Deactivate a location that closes rather than deleting its history. => Desactive el lugar que cierre en vez de borrar su historial.
+%%translate es help: Orders and reservations draw from these places. => Los pedidos y reservas salen de estos lugares.
+%%translate fr help: A plant, warehouse, depot, partner, or customer location at which inventory is tracked. => Entrepôt, dépôt, distributeur, véhicule, centre de service ou consignation où le stock est suivi.
+%%translate fr help: Record every place where stock is held or moves through, whether owned or a partner's, so that availability is always shown by place. => Enregistrez chaque lieu où du stock est détenu ou transite, propre ou d’un partenaire, pour toujours afficher la disponibilité par site.
+%%translate fr help: Deactivate a location that closes rather than deleting its history. => Désactivez un lieu fermé au lieu d’effacer son historique.
+%%translate fr help: Orders and reservations draw from these places. => Les commandes et réservations puisent dans ces lieux.
+%%translate zh help: A plant, warehouse, depot, partner, or customer location at which inventory is tracked. => 跟踪库存的仓库、维修中心、经销商、车辆、服务中心或寄售点。
+%%translate zh help: Record every place where stock is held or moves through, whether owned or a partner's, so that availability is always shown by place. => 登记所有存放或周转库存的地点，无论自有还是伙伴所有，使可用量始终按地点呈现。
+%%translate zh help: Deactivate a location that closes rather than deleting its history. => 关闭的地点应停用而非删除其历史。
+%%translate zh help: Orders and reservations draw from these places. => 订单和预留从这些地点调用库存。
+%%translate hi help: A plant, warehouse, depot, partner, or customer location at which inventory is tracked. => गोदाम, डिपो, डीलर, वाहन, सेवा केंद्र या कंसाइनमेंट स्थान जहाँ भंडार रखा जाता है।
+%%translate hi help: Record every place where stock is held or moves through, whether owned or a partner's, so that availability is always shown by place. => जहाँ भी भंडार रखा या गुज़रता है, अपना हो या भागीदार का, हर स्थान दर्ज करें ताकि उपलब्धता हमेशा स्थान अनुसार दिखे।
+%%translate hi help: Deactivate a location that closes rather than deleting its history. => बंद होने वाले स्थान का इतिहास हटाने के बजाय उसे निष्क्रिय करें।
+%%translate hi help: Orders and reservations draw from these places. => आदेश और आरक्षण इन्हीं स्थानों से लेते हैं।
+%%translate ar help: A plant, warehouse, depot, partner, or customer location at which inventory is tracked. => مستودع أو مركز إصلاح أو موزّع أو مركبة أو مركز خدمة أو موقع أمانة يُتتبع فيه المخزون.
+%%translate ar help: Record every place where stock is held or moves through, whether owned or a partner's, so that availability is always shown by place. => سجّل كل مكان يُحفظ فيه المخزون أو يمر به، مملوكاً أو لشريك، ليظهر التوافر دائماً حسب الموقع.
+%%translate ar help: Deactivate a location that closes rather than deleting its history. => أوقف الموقع المغلق بدلاً من حذف تاريخه.
+%%translate ar help: Orders and reservations draw from these places. => تسحب الطلبات والحجوزات من هذه الأماكن.
+%%translate es help: Name the location as staff know it, choose its role in the network, link the partner account when someone else runs it and keep it active only while movements may use it. => Nombre el lugar como lo conoce el personal, elija su papel en la red, vincule la cuenta del socio si lo gestiona otro y manténgalo activo solo mientras admita movimientos.
+%%translate fr help: Name the location as staff know it, choose its role in the network, link the partner account when someone else runs it and keep it active only while movements may use it. => Nommez le lieu comme le personnel le connaît, choisissez son rôle dans le réseau, reliez le compte partenaire s’il le gère et gardez-le actif tant qu’il accepte des mouvements.
+%%translate zh help: Name the location as staff know it, choose its role in the network, link the partner account when someone else runs it and keep it active only while movements may use it. => 按员工习惯命名地点，选择其在网络中的角色，由他方运营时关联伙伴账户，仅在可用于移动期间保持启用。
+%%translate hi help: Name the location as staff know it, choose its role in the network, link the partner account when someone else runs it and keep it active only while movements may use it. => स्थान का वही नाम रखें जिससे कर्मचारी जानते हैं, नेटवर्क में उसकी भूमिका चुनें, किसी और के संचालन में हो तो भागीदार खाता जोड़ें और आवाजाही हो सकने तक ही सक्रिय रखें।
+%%translate ar help: Name the location as staff know it, choose its role in the network, link the partner account when someone else runs it and keep it active only while movements may use it. => سمِّ الموقع كما يعرفه الموظفون، واختر دوره في الشبكة، واربط حساب الشريك إن كان غيرك يديره، وأبقه نشطاً ما دام يقبل الحركات.
+%%translate es help: The place, its role, who runs it and whether it is in use. => El lugar, su función, quién lo gestiona y si está en uso.
+%%translate fr help: The place, its role, who runs it and whether it is in use. => Le lieu, son rôle, son gestionnaire et son activité.
+%%translate zh help: The place, its role, who runs it and whether it is in use. => 地点、角色、运营方及是否启用。
+%%translate hi help: The place, its role, who runs it and whether it is in use. => स्थान, भूमिका, संचालक और उपयोग की स्थिति।
+%%translate ar help: The place, its role, who runs it and whether it is in use. => المكان ودوره ومن يديره وهل هو مستخدم.
+%%translate es help: Operational location name shown in availability and transfer views. => Nombre operativo mostrado en disponibilidad y traslados.
+%%translate es help: Choose a name no other place uses. => Elija un nombre que no use otro lugar.
+%%translate fr help: Operational location name shown in availability and transfer views. => Nom opérationnel affiché dans les disponibilités et transferts.
+%%translate fr help: Choose a name no other place uses. => Choisissez un nom qu’aucun autre lieu n’utilise.
+%%translate zh help: Operational location name shown in availability and transfer views. => 可用量和调拨界面显示的运营名称。
+%%translate zh help: Choose a name no other place uses. => 请使用不重复的名称。
+%%translate hi help: Operational location name shown in availability and transfer views. => उपलब्धता और स्थानांतरण में दिखने वाला नाम।
+%%translate hi help: Choose a name no other place uses. => ऐसा नाम रखें जो किसी और स्थान का न हो।
+%%translate ar help: Operational location name shown in availability and transfer views. => الاسم التشغيلي الظاهر في التوافر والنقل.
+%%translate ar help: Choose a name no other place uses. => اختر اسماً لا يستخدمه موقع آخر.
+%%translate es help: Role this place plays in the inventory network. => Papel de este lugar en la red de existencias.
+%%translate es help: It affects what stock there may be used for. => Condiciona para qué puede usarse el stock.
+%%translate fr help: Role this place plays in the inventory network. => Rôle de ce lieu dans le réseau de stock.
+%%translate fr help: It affects what stock there may be used for. => Il conditionne l’usage possible du stock.
+%%translate zh help: Role this place plays in the inventory network. => 该地点在库存网络中的角色。
+%%translate zh help: It affects what stock there may be used for. => 它影响库存可作何用。
+%%translate hi help: Role this place plays in the inventory network. => भंडार नेटवर्क में इस स्थान की भूमिका।
+%%translate hi help: It affects what stock there may be used for. => इससे तय होता है कि वहाँ का भंडार किस काम आ सकता है।
+%%translate ar help: Role this place plays in the inventory network. => دور المكان في شبكة المخزون.
+%%translate ar help: It affects what stock there may be used for. => يؤثر فيما يمكن استخدام مخزونه فيه.
+%%translate es help: Partner or customer account controlling the location when applicable. => Cuenta de socio o cliente que controla el lugar cuando proceda.
+%%translate es help: Leave it empty for the business's own sites. => Déjelo vacío en los sitios propios.
+%%translate fr help: Partner or customer account controlling the location when applicable. => Compte partenaire ou client qui contrôle le lieu le cas échéant.
+%%translate fr help: Leave it empty for the business's own sites. => Laissez-le vide pour les sites propres.
+%%translate zh help: Partner or customer account controlling the location when applicable. => 适用时控制该地点的伙伴或客户账户。
+%%translate zh help: Leave it empty for the business's own sites. => 企业自有地点请留空。
+%%translate hi help: Partner or customer account controlling the location when applicable. => लागू होने पर स्थान का नियंत्रक भागीदार या ग्राहक खाता।
+%%translate hi help: Leave it empty for the business's own sites. => अपने स्थलों के लिए खाली छोड़ें।
+%%translate ar help: Partner or customer account controlling the location when applicable. => حساب الشريك أو العميل المتحكم في الموقع عند الاقتضاء.
+%%translate ar help: Leave it empty for the business's own sites. => اتركه فارغاً لمواقع المؤسسة.
+%%translate es help: Whether new inventory movements may use this location. => Indica si nuevos movimientos pueden usar este lugar.
+%%translate es help: Switch it off when the place closes. => Desmárquelo cuando el lugar cierre.
+%%translate fr help: Whether new inventory movements may use this location. => Indique si de nouveaux mouvements peuvent utiliser ce lieu.
+%%translate fr help: Switch it off when the place closes. => Désactivez-le à la fermeture du lieu.
+%%translate zh help: Whether new inventory movements may use this location. => 表示新的库存移动是否可使用此地点。
+%%translate zh help: Switch it off when the place closes. => 地点关闭时请停用。
+%%translate hi help: Whether new inventory movements may use this location. => बताता है कि नई आवाजाही इस स्थान का उपयोग कर सकती है या नहीं।
+%%translate hi help: Switch it off when the place closes. => स्थान बंद होने पर इसे हटाएँ।
+%%translate ar help: Whether new inventory movements may use this location. => يبيّن هل يمكن للحركات الجديدة استخدام الموقع.
+%%translate ar help: Switch it off when the place closes. => أوقفه عند إغلاق المكان.
+%%translate es help: Available, reserved, and quarantined quantity for a product at a location. => Posición de existencias disponible, física, reservada y en cuarentena de un producto en un lugar.
+%%translate es help: This is the current quantity of one product at one location, split into what is physically there, what is already promised and what is blocked for quality. => Es la cantidad actual de un producto en un sitio, dividida en lo físico, lo ya comprometido y lo bloqueado por calidad.
+%%translate es help: Availability is what remains after those two are taken away. => Lo disponible es lo que queda al restar lo comprometido y lo bloqueado.
+%%translate es help: Counts correct it when it drifts. => Los recuentos lo corrigen cuando se desvía.
+%%translate fr help: Available, reserved, and quarantined quantity for a product at a location. => Position de stock disponible, physique, réservée et en quarantaine d’un produit en un lieu.
+%%translate fr help: This is the current quantity of one product at one location, split into what is physically there, what is already promised and what is blocked for quality. => C’est la quantité actuelle d’un produit sur un site, répartie entre le physique, le déjà promis et le bloqué pour qualité.
+%%translate fr help: Availability is what remains after those two are taken away. => Le disponible est ce qui reste après avoir retiré le promis et le bloqué.
+%%translate fr help: Counts correct it when it drifts. => Les inventaires le corrigent en cas d’écart.
+%%translate zh help: Available, reserved, and quarantined quantity for a product at a location. => 单一地点单一产品的可用、现有、预留和隔离库存状况。
+%%translate zh help: This is the current quantity of one product at one location, split into what is physically there, what is already promised and what is blocked for quality. => 即某产品在某地点的当前数量，分为实物、已承诺和因质量冻结三部分。
+%%translate zh help: Availability is what remains after those two are taken away. => 扣除已承诺和冻结数量后即为可用量。
+%%translate zh help: Counts correct it when it drifts. => 出现偏差时由盘点纠正。
+%%translate hi help: Available, reserved, and quarantined quantity for a product at a location. => एक स्थान पर एक उत्पाद की उपलब्ध, हाथ में, आरक्षित और पृथक भंडार स्थिति।
+%%translate hi help: This is the current quantity of one product at one location, split into what is physically there, what is already promised and what is blocked for quality. => यह किसी स्थान पर उत्पाद की वर्तमान मात्रा है: भौतिक रूप से मौजूद, पहले से वादा की गई और गुणवत्ता के कारण रोकी गई।
+%%translate hi help: Availability is what remains after those two are taken away. => वादा और रोकी मात्रा घटाने पर जो बचे वही उपलब्ध है।
+%%translate hi help: Counts correct it when it drifts. => अंतर आने पर गणना इसे सुधारती है।
+%%translate ar help: Available, reserved, and quarantined quantity for a product at a location. => وضع المخزون المتاح والفعلي والمحجوز والمحتجز لمنتج في موقع.
+%%translate ar help: This is the current quantity of one product at one location, split into what is physically there, what is already promised and what is blocked for quality. => هو الكمية الحالية لمنتج في موقع، مقسمة إلى الموجود فعلياً والمتعهد به والمحتجز للجودة.
+%%translate ar help: Availability is what remains after those two are taken away. => والمتاح هو ما يبقى بعد طرح المتعهد والمحتجز.
+%%translate ar help: Counts correct it when it drifts. => يصححه الجرد عند الانحراف.
+%%translate es help: Find the location and product, read the three quantities and the last count time, and correct the figures only through an inventory count or an integration, never by editing them freely. => Busque lugar y producto, lea las tres cantidades y la fecha del último recuento y corrija las cifras solo mediante un recuento o una integración, nunca a mano libre.
+%%translate fr help: Find the location and product, read the three quantities and the last count time, and correct the figures only through an inventory count or an integration, never by editing them freely. => Trouvez le lieu et le produit, lisez les trois quantités et la date du dernier comptage, et ne corrigez les chiffres que par un inventaire ou une intégration, jamais librement.
+%%translate zh help: Find the location and product, read the three quantities and the last count time, and correct the figures only through an inventory count or an integration, never by editing them freely. => 查找地点和产品，查看三项数量和最近盘点时间，仅通过盘点或系统集成更正数字，不得随意改写。
+%%translate hi help: Find the location and product, read the three quantities and the last count time, and correct the figures only through an inventory count or an integration, never by editing them freely. => स्थान और उत्पाद खोजें, तीनों मात्राएँ और अंतिम गणना समय पढ़ें, और आँकड़े केवल गणना या एकीकरण से ही सुधारें, मनमाने ढंग से कभी नहीं।
+%%translate ar help: Find the location and product, read the three quantities and the last count time, and correct the figures only through an inventory count or an integration, never by editing them freely. => ابحث عن الموقع والمنتج، واقرأ الكميات الثلاث وتاريخ آخر جرد، ولا تصحح الأرقام إلا بجرد أو تكامل، لا بتعديل حر.
+%%translate es help: Where, which product, how much is there, promised, blocked and last confirmed. => Dónde, qué producto, cuánto hay, comprometido, bloqueado y confirmado.
+%%translate fr help: Where, which product, how much is there, promised, blocked and last confirmed. => Où, quel produit, combien est présent, promis, bloqué et confirmé.
+%%translate zh help: Where, which product, how much is there, promised, blocked and last confirmed. => 地点、产品、现有、承诺、冻结数量及最后确认时间。
+%%translate hi help: Where, which product, how much is there, promised, blocked and last confirmed. => कहाँ, कौन-सा उत्पाद, कितना मौजूद, वादा, रोका और आखिरी पुष्टि कब।
+%%translate ar help: Where, which product, how much is there, promised, blocked and last confirmed. => أين وأي منتج وكم الموجود والمتعهد والمحتجز ومتى أُكد.
+%%translate es help: Location holding the stock position. => Lugar que mantiene la posición de existencias.
+%%translate es help: Each location has its own balance. => Cada lugar tiene su propio saldo.
+%%translate es help: Choose it first. => Elíjalo primero.
+%%translate fr help: Location holding the stock position. => Lieu détenant la position de stock.
+%%translate fr help: Each location has its own balance. => Chaque lieu a son propre solde.
+%%translate fr help: Choose it first. => Choisissez-le d’abord.
+%%translate zh help: Location holding the stock position. => 持有该库存状况的地点。
+%%translate zh help: Each location has its own balance. => 每个地点有独立余额。
+%%translate zh help: Choose it first. => 请先选择它。
+%%translate hi help: Location holding the stock position. => भंडार स्थिति रखने वाला स्थान।
+%%translate hi help: Each location has its own balance. => हर स्थान का अपना शेष होता है।
+%%translate hi help: Choose it first. => इसे पहले चुनें।
+%%translate ar help: Location holding the stock position. => الموقع الحامل لوضع المخزون.
+%%translate ar help: Each location has its own balance. => لكل موقع رصيده الخاص.
+%%translate ar help: Choose it first. => اختره أولاً.
+%%translate es help: Product whose quantity is tracked. => Producto cuya cantidad se controla.
+%%translate es help: One balance exists per product and place. => Hay un saldo por producto y lugar.
+%%translate fr help: Product whose quantity is tracked. => Produit dont la quantité est suivie.
+%%translate fr help: One balance exists per product and place. => Il existe un solde par produit et par lieu.
+%%translate zh help: Product whose quantity is tracked. => 跟踪数量的产品。
+%%translate zh help: One balance exists per product and place. => 每个产品与地点组合一条余额。
+%%translate hi help: Product whose quantity is tracked. => जिस उत्पाद की मात्रा देखी जाती है।
+%%translate hi help: One balance exists per product and place. => हर उत्पाद और स्थान पर एक शेष होता है।
+%%translate ar help: Product whose quantity is tracked. => المنتج المتتبعة كميته.
+%%translate ar help: One balance exists per product and place. => يوجد رصيد واحد لكل منتج وموقع.
+%%translate es help: Physical quantity currently recorded at the location. => Cantidad física registrada actualmente en el lugar.
+%%translate es help: It includes stock that is promised or blocked. => Incluye lo comprometido y lo bloqueado.
+%%translate fr help: Physical quantity currently recorded at the location. => Quantité physique actuellement enregistrée sur le lieu.
+%%translate fr help: It includes stock that is promised or blocked. => Elle inclut le stock promis et bloqué.
+%%translate zh help: Physical quantity currently recorded at the location. => 该地点当前记录的实物数量。
+%%translate zh help: It includes stock that is promised or blocked. => 包含已承诺和冻结的部分。
+%%translate hi help: Physical quantity currently recorded at the location. => स्थान पर अभी दर्ज भौतिक मात्रा।
+%%translate hi help: It includes stock that is promised or blocked. => इसमें वादा की गई और रोकी मात्रा भी शामिल है।
+%%translate ar help: Physical quantity currently recorded at the location. => الكمية الفعلية المسجلة حالياً في الموقع.
+%%translate ar help: It includes stock that is promised or blocked. => تشمل المتعهد والمحتجز.
+%%translate es help: Quantity committed to orders, samples, or work orders. => Cantidad comprometida con pedidos, muestras u órdenes.
+%%translate es help: It cannot be promised to anyone else. => No puede prometerse a nadie más.
+%%translate fr help: Quantity committed to orders, samples, or work orders. => Quantité engagée sur commandes, échantillons ou ordres de travail.
+%%translate fr help: It cannot be promised to anyone else. => Elle ne peut être promise à personne d’autre.
+%%translate zh help: Quantity committed to orders, samples, or work orders. => 已承诺给订单、样品或工单的数量。
+%%translate zh help: It cannot be promised to anyone else. => 不可再承诺给他人。
+%%translate hi help: Quantity committed to orders, samples, or work orders. => आदेश, नमूने या कार्य आदेश के लिए बद्ध मात्रा।
+%%translate hi help: It cannot be promised to anyone else. => इसे किसी और को वादा नहीं किया जा सकता।
+%%translate ar help: Quantity committed to orders, samples, or work orders. => الكمية المتعهد بها لطلبات أو عينات أو أوامر عمل.
+%%translate ar help: It cannot be promised to anyone else. => لا يمكن التعهد بها لغيرهم.
+%%translate es help: Quantity blocked pending quality or disposition. => Cantidad bloqueada a la espera de calidad o destino.
+%%translate es help: It waits for a quality decision. => Espera una decisión de calidad.
+%%translate fr help: Quantity blocked pending quality or disposition. => Quantité bloquée en attente de contrôle ou de décision.
+%%translate fr help: It waits for a quality decision. => Elle attend une décision qualité.
+%%translate zh help: Quantity blocked pending quality or disposition. => 因质量或处置待定而冻结的数量。
+%%translate zh help: It waits for a quality decision. => 等待质量决定。
+%%translate hi help: Quantity blocked pending quality or disposition. => गुणवत्ता या निर्णय लंबित होने से रोकी मात्रा।
+%%translate hi help: It waits for a quality decision. => यह गुणवत्ता निर्णय की प्रतीक्षा में है।
+%%translate ar help: Quantity blocked pending quality or disposition. => الكمية المحتجزة بانتظار الجودة أو القرار.
+%%translate ar help: It waits for a quality decision. => تنتظر قرار الجودة.
+%%translate es help: Time the balance was last confirmed by count or integration. => Momento en que el saldo se confirmó por recuento o integración.
+%%translate es help: An old date means the figure needs checking. => Una fecha antigua indica que conviene verificarlo.
+%%translate fr help: Time the balance was last confirmed by count or integration. => Moment de la dernière confirmation par comptage ou intégration.
+%%translate fr help: An old date means the figure needs checking. => Une date ancienne signale un chiffre à vérifier.
+%%translate zh help: Time the balance was last confirmed by count or integration. => 通过盘点或集成最后确认余额的时间。
+%%translate zh help: An old date means the figure needs checking. => 日期过旧表示数字需核实。
+%%translate hi help: Time the balance was last confirmed by count or integration. => गणना या एकीकरण से शेष की अंतिम पुष्टि का समय।
+%%translate hi help: An old date means the figure needs checking. => पुरानी तिथि का अर्थ है कि आँकड़े की जाँच चाहिए।
+%%translate ar help: Time the balance was last confirmed by count or integration. => وقت آخر تأكيد للرصيد بجرد أو تكامل.
+%%translate ar help: An old date means the figure needs checking. => التاريخ القديم يعني وجوب التحقق.
+%%translate es help: A quantity held at a location for an order, sample request, work order, or other authorised demand. => Compromiso temporal de existencias para un pedido, muestra, orden de trabajo u otra demanda autorizada.
+%%translate es help: A reservation holds quantity for a named order, sample or work order until it is issued or expires, so that two teams never count on the same stock. => Retiene cantidad para un pedido, muestra u orden hasta que se entregue o caduque, para que dos equipos no cuenten con el mismo stock.
+%%translate es help: Release it as soon as the need goes away. => Libérela en cuanto desaparezca la necesidad.
+%%translate fr help: A quantity held at a location for an order, sample request, work order, or other authorised demand. => Engagement temporaire de stock pour une commande, un échantillon, un ordre de travail ou une autre demande autorisée.
+%%translate fr help: A reservation holds quantity for a named order, sample or work order until it is issued or expires, so that two teams never count on the same stock. => Elle retient une quantité pour une commande, un échantillon ou un ordre jusqu’à sa sortie ou son expiration, afin que deux équipes ne comptent jamais sur le même stock.
+%%translate fr help: Release it as soon as the need goes away. => Libérez-la dès que le besoin disparaît.
+%%translate zh help: A quantity held at a location for an order, sample request, work order, or other authorised demand. => 为订单、样品、工单或其他授权需求暂时占用库存的承诺。
+%%translate zh help: A reservation holds quantity for a named order, sample or work order until it is issued or expires, so that two teams never count on the same stock. => 在发出或到期前为指定订单、样品或工单保留数量，避免两个团队同时依赖同一批库存。
+%%translate zh help: Release it as soon as the need goes away. => 需求消失应立即释放。
+%%translate hi help: A quantity held at a location for an order, sample request, work order, or other authorised demand. => आदेश, नमूना, कार्य आदेश या अन्य अधिकृत माँग के लिए अस्थायी भंडार प्रतिबद्धता।
+%%translate hi help: A reservation holds quantity for a named order, sample or work order until it is issued or expires, so that two teams never count on the same stock. => यह जारी होने या समाप्त होने तक किसी आदेश, नमूने या कार्य आदेश के लिए मात्रा रोके रखती है, ताकि दो दल एक ही भंडार पर भरोसा न करें।
+%%translate hi help: Release it as soon as the need goes away. => आवश्यकता खत्म होते ही इसे मुक्त करें।
+%%translate ar help: A quantity held at a location for an order, sample request, work order, or other authorised demand. => التزام مؤقت بمخزون لطلب أو عينة أو أمر عمل أو طلب مصرح آخر.
+%%translate ar help: A reservation holds quantity for a named order, sample or work order until it is issued or expires, so that two teams never count on the same stock. => يحجز كمية لطلب أو عينة أو أمر حتى تُصرف أو تنتهي، فلا يعتمد فريقان على المخزون نفسه.
+%%translate ar help: Release it as soon as the need goes away. => حرره فور زوال الحاجة.
+%%translate es help: Choose the balance, quote the order or work reference, enter the quantity and an expiry where the hold should lapse, and mark it consumed when the stock is actually issued. => Elija el saldo, cite la referencia del pedido o trabajo, introduzca la cantidad y una caducidad si la retención debe vencer, y márquela consumida cuando se entregue el stock.
+%%translate fr help: Choose the balance, quote the order or work reference, enter the quantity and an expiry where the hold should lapse, and mark it consumed when the stock is actually issued. => Choisissez le solde, citez la référence de commande ou de travail, saisissez la quantité et une expiration si le blocage doit tomber, et marquez consommé à la sortie réelle.
+%%translate zh help: Choose the balance, quote the order or work reference, enter the quantity and an expiry where the hold should lapse, and mark it consumed when the stock is actually issued. => 选择库存余额，引用订单或作业编号，填写数量和应失效的到期时间，实际发出库存后标记已消耗。
+%%translate hi help: Choose the balance, quote the order or work reference, enter the quantity and an expiry where the hold should lapse, and mark it consumed when the stock is actually issued. => शेष चुनें, आदेश या कार्य संदर्भ लिखें, मात्रा और हटनी हो तो समाप्ति समय भरें, और भंडार वास्तव में जारी होने पर उपभुक्त चिह्नित करें।
+%%translate ar help: Choose the balance, quote the order or work reference, enter the quantity and an expiry where the hold should lapse, and mark it consumed when the stock is actually issued. => اختر الرصيد، واذكر مرجع الطلب أو العمل، وأدخل الكمية وتاريخ انتهاء إن لزم سقوط الحجز، وحدّده مستهلكاً عند صرف المخزون فعلاً.
+%%translate es help: What is held, for which reference, how long and whether it was used. => Qué se retiene, para qué referencia, cuánto tiempo y si se usó.
+%%translate fr help: What is held, for which reference, how long and whether it was used. => Ce qui est retenu, pour quelle référence, combien de temps et s’il a servi.
+%%translate zh help: What is held, for which reference, how long and whether it was used. => 占用内容、依据编号、期限及是否已使用。
+%%translate hi help: What is held, for which reference, how long and whether it was used. => क्या रोका गया, किस संदर्भ के लिए, कब तक और प्रयोग हुआ या नहीं।
+%%translate ar help: What is held, for which reference, how long and whether it was used. => ما المحجوز ولأي مرجع ولكم وهل استُخدم.
+%%translate es help: Product and location balance against which quantity is held. => Saldo de producto y lugar contra el que se retiene.
+%%translate es help: The held quantity reduces its availability. => La cantidad retenida reduce su disponibilidad.
+%%translate fr help: Product and location balance against which quantity is held. => Solde produit-lieu sur lequel la quantité est retenue.
+%%translate fr help: The held quantity reduces its availability. => La quantité retenue diminue sa disponibilité.
+%%translate zh help: Product and location balance against which quantity is held. => 占用数量所对应的产品地点余额。
+%%translate zh help: The held quantity reduces its availability. => 占用量会减少其可用量。
+%%translate hi help: Product and location balance against which quantity is held. => जिस उत्पाद-स्थान शेष पर मात्रा रोकी है।
+%%translate hi help: The held quantity reduces its availability. => रोकी मात्रा उसकी उपलब्धता घटाती है।
+%%translate ar help: Product and location balance against which quantity is held. => رصيد المنتج والموقع الذي تُحجز عليه الكمية.
+%%translate ar help: The held quantity reduces its availability. => تقلل الكمية المحجوزة توافره.
+%%translate es help: Order, sample, or work reference that justifies the hold. => Referencia del pedido, muestra o trabajo que justifica la retención.
+%%translate es help: Without it nobody can tell why it is held. => Sin ella nadie sabe por qué se retiene.
+%%translate fr help: Order, sample, or work reference that justifies the hold. => Référence de commande, d’échantillon ou de travail justifiant le blocage.
+%%translate fr help: Without it nobody can tell why it is held. => Sans elle, personne ne sait pourquoi.
+%%translate zh help: Order, sample, or work reference that justifies the hold. => 证明占用合理的订单、样品或作业编号。
+%%translate zh help: Without it nobody can tell why it is held. => 缺少它无人知道为何占用。
+%%translate hi help: Order, sample, or work reference that justifies the hold. => रोक को उचित ठहराने वाला आदेश, नमूना या कार्य संदर्भ।
+%%translate hi help: Without it nobody can tell why it is held. => इसके बिना पता नहीं चलता कि क्यों रोका है।
+%%translate ar help: Order, sample, or work reference that justifies the hold. => مرجع الطلب أو العينة أو العمل المبرر للحجز.
+%%translate ar help: Without it nobody can tell why it is held. => دونه لا يُعرف سبب الحجز.
+%%translate es help: Quantity unavailable to other demand while this reservation remains active. => Cantidad no disponible para otra demanda mientras esté activa.
+%%translate es help: It returns to stock when released. => Vuelve al stock al liberarse.
+%%translate fr help: Quantity unavailable to other demand while this reservation remains active. => Quantité indisponible pour d’autres besoins tant qu’elle est active.
+%%translate fr help: It returns to stock when released. => Elle revient au stock à la libération.
+%%translate zh help: Quantity unavailable to other demand while this reservation remains active. => 占用期间其他需求不可使用的数量。
+%%translate zh help: It returns to stock when released. => 释放后回到库存。
+%%translate hi help: Quantity unavailable to other demand while this reservation remains active. => आरक्षण सक्रिय रहने तक अन्य माँग को अनुपलब्ध मात्रा।
+%%translate hi help: It returns to stock when released. => मुक्त होने पर यह भंडार में लौटती है।
+%%translate ar help: Quantity unavailable to other demand while this reservation remains active. => الكمية غير المتاحة لطلب آخر ما دام الحجز نشطاً.
+%%translate ar help: It returns to stock when released. => تعود للمخزون عند التحرير.
+%%translate es help: Time the quantity became unavailable. => Momento en que la cantidad dejó de estar disponible.
+%%translate es help: It shows how long the stock has been held. => Muestra cuánto tiempo lleva retenida.
+%%translate fr help: Time the quantity became unavailable. => Moment à partir duquel la quantité est devenue indisponible.
+%%translate fr help: It shows how long the stock has been held. => Il montre depuis quand le stock est retenu.
+%%translate zh help: Time the quantity became unavailable. => 数量开始不可用的时间。
+%%translate zh help: It shows how long the stock has been held. => 它显示库存被占用多久。
+%%translate hi help: Time the quantity became unavailable. => वह समय जब मात्रा अनुपलब्ध हुई।
+%%translate hi help: It shows how long the stock has been held. => इससे पता चलता है कि भंडार कब से रुका है।
+%%translate ar help: Time the quantity became unavailable. => الوقت الذي أصبحت فيه الكمية غير متاحة.
+%%translate ar help: It shows how long the stock has been held. => يبيّن مدة حجز المخزون.
+%%translate es help: Time an unconsumed reservation may be released. => Momento en que una reserva no consumida puede liberarse.
+%%translate es help: Leave it empty for a hold with no end. => Déjelo vacío en retenciones sin fin.
+%%translate fr help: Time an unconsumed reservation may be released. => Moment où une réservation non consommée peut être libérée.
+%%translate fr help: Leave it empty for a hold with no end. => Laissez-le vide pour un blocage sans terme.
+%%translate zh help: Time an unconsumed reservation may be released. => 未消耗的预留可释放的时间。
+%%translate zh help: Leave it empty for a hold with no end. => 无期限占用请留空。
+%%translate hi help: Time an unconsumed reservation may be released. => वह समय जब अप्रयुक्त आरक्षण मुक्त हो सकता है।
+%%translate hi help: Leave it empty for a hold with no end. => बिना अंत वाली रोक में खाली छोड़ें।
+%%translate ar help: Time an unconsumed reservation may be released. => الوقت الذي يجوز فيه تحرير حجز غير مستهلك.
+%%translate ar help: Leave it empty for a hold with no end. => اتركه فارغاً للحجز بلا انتهاء.
+%%translate es help: Whether fulfilment has converted the hold into an inventory issue. => Indica si el cumplimiento convirtió la retención en salida.
+%%translate es help: Tick it once the goods have left stock. => Márquelo cuando la mercancía salga del stock.
+%%translate fr help: Whether fulfilment has converted the hold into an inventory issue. => Indique si l’exécution a transformé le blocage en sortie de stock.
+%%translate fr help: Tick it once the goods have left stock. => Cochez-le une fois la marchandise sortie.
+%%translate zh help: Whether fulfilment has converted the hold into an inventory issue. => 表示履约是否已将占用转为出库。
+%%translate zh help: Tick it once the goods have left stock. => 货物出库后请勾选。
+%%translate hi help: Whether fulfilment has converted the hold into an inventory issue. => बताता है कि पूर्ति से रोक भंडार निर्गम बनी या नहीं।
+%%translate hi help: Tick it once the goods have left stock. => माल भंडार से निकलने पर चिह्नित करें।
+%%translate ar help: Whether fulfilment has converted the hold into an inventory issue. => يبيّن هل حوّل التنفيذ الحجز إلى صرف مخزني.
+%%translate ar help: Tick it once the goods have left stock. => حدده بعد خروج البضاعة من المخزون.
+%%translate es help: The application assigns this value to identify the Inventory Location record and never changes it. => La aplicación asigna este valor para identificar el registro de «Ubicación de inventario» y no lo cambia nunca.
+%%translate es help: Find and quote the record by its business name or number instead. => Busque y cite el registro por su nombre o número de negocio.
+%%translate fr help: The application assigns this value to identify the Inventory Location record and never changes it. => L’application attribue cette valeur pour identifier l’enregistrement « Emplacement de stock » et ne la modifie jamais.
+%%translate fr help: Find and quote the record by its business name or number instead. => Recherchez et citez plutôt l’enregistrement par son nom ou son numéro métier.
+%%translate zh help: The application assigns this value to identify the Inventory Location record and never changes it. => 应用分配此值用于标识“库位”记录，且永不更改。
+%%translate zh help: Find and quote the record by its business name or number instead. => 查找和引用记录时请使用其业务名称或编号。
+%%translate hi help: The application assigns this value to identify the Inventory Location record and never changes it. => एप्लिकेशन “इन्वेंटरी स्थान” रिकॉर्ड की पहचान के लिए यह मान देता है और इसे कभी नहीं बदलता।
+%%translate hi help: Find and quote the record by its business name or number instead. => रिकॉर्ड को उसके व्यावसायिक नाम या संख्या से खोजें और उद्धृत करें।
+%%translate ar help: The application assigns this value to identify the Inventory Location record and never changes it. => يعيّن التطبيق هذه القيمة لتعريف سجل «موقع التخزين» ولا يغيّرها أبداً.
+%%translate ar help: Find and quote the record by its business name or number instead. => ابحث عن السجل واذكره باسمه أو رقمه التجاري.
+%%translate es help: The application assigns this value to identify the Inventory Reservation record and never changes it. => La aplicación asigna este valor para identificar el registro de «Reserva de inventario» y no lo cambia nunca.
+%%translate fr help: The application assigns this value to identify the Inventory Reservation record and never changes it. => L’application attribue cette valeur pour identifier l’enregistrement « Réservation de stock » et ne la modifie jamais.
+%%translate zh help: The application assigns this value to identify the Inventory Reservation record and never changes it. => 应用分配此值用于标识“库存预留”记录，且永不更改。
+%%translate hi help: The application assigns this value to identify the Inventory Reservation record and never changes it. => एप्लिकेशन “इन्वेंटरी आरक्षण” रिकॉर्ड की पहचान के लिए यह मान देता है और इसे कभी नहीं बदलता।
+%%translate ar help: The application assigns this value to identify the Inventory Reservation record and never changes it. => يعيّن التطبيق هذه القيمة لتعريف سجل «حجز المخزون» ولا يغيّرها أبداً.
+%%translate es help: The application assigns this value to identify the Inventory Balance record and never changes it. => La aplicación asigna este valor para identificar el registro de «Saldo de inventario» y no lo cambia nunca.
+%%translate fr help: The application assigns this value to identify the Inventory Balance record and never changes it. => L’application attribue cette valeur pour identifier l’enregistrement « Solde de stock » et ne la modifie jamais.
+%%translate zh help: The application assigns this value to identify the Inventory Balance record and never changes it. => 应用分配此值用于标识“库存余额”记录，且永不更改。
+%%translate hi help: The application assigns this value to identify the Inventory Balance record and never changes it. => एप्लिकेशन “इन्वेंटरी शेष” रिकॉर्ड की पहचान के लिए यह मान देता है और इसे कभी नहीं बदलता।
+%%translate ar help: The application assigns this value to identify the Inventory Balance record and never changes it. => يعيّن التطبيق هذه القيمة لتعريف سجل «رصيد المخزون» ولا يغيّرها أبداً.
