@@ -6340,7 +6340,7 @@ var init_translations = __esm(() => {
     "updated_by",
     "updated_at"
   ]);
-  SHIPPED_LANGUAGES = ["ar", "es", "hi", "zh"];
+  SHIPPED_LANGUAGES = ["ar", "es", "fr", "hi", "zh"];
 });
 
 // common/language/field-properties.ts
@@ -28195,17 +28195,14 @@ class TanStackStartFrontendGenerator extends BaseGenerator {
       "src/lib/localize-dashboard.ts",
       "src/lib/translations.tsx",
       "src/lib/translate.ts",
+      "src/lib/operation-label.ts",
       "src/i18n/ui.en.json",
       "src/components/layout/language-picker.tsx"
     ];
     await mkdir(join(outputDir, "src/i18n"), { recursive: true });
     await mkdir(join(outputDir, "src/components/layout"), { recursive: true });
     for (const file of i18nFiles) {
-      try {
-        await copyFile(join(templateDir, file), join(outputDir, file));
-      } catch (_e) {
-        console.warn(`i18n file not found: ${file}`);
-      }
+      await copyFile(join(templateDir, file), join(outputDir, file));
     }
     const hooksContent = await this.component("src/hooks/use-entities.ts");
     await writeFile(join(outputDir, "src/hooks/use-entities.ts"), hooksContent);
@@ -34245,10 +34242,16 @@ async function writeI18n(outputDir, model, log) {
     ui: await source("frontend/src/i18n/ui.en.json"),
     api: module && module.slice(module.indexOf("{"), module.lastIndexOf("}") + 1)
   };
+  const editors = english.ui && await source("frontend/src/editors/i18n/en.json");
   for (const [name, text] of Object.entries(english)) {
     if (!text)
       continue;
     const words = parseMessages(text);
+    if (name === "ui" && editors) {
+      for (const [key, word] of Object.entries(parseMessages(editors))) {
+        words[`editors.${key}`] = word;
+      }
+    }
     const target = join(outputDir, "i18n", DEFAULT_LOCALE, `${name}.json`);
     const generated = join(outputDir, "model", "i18n", DEFAULT_LOCALE, `${name}.json`);
     const now = mergeMessages(await messagesIn(generated), await messagesIn(target), words);

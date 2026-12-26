@@ -761,7 +761,7 @@ limits: `docs/plans/i18n-resource-files.md`.
 
 The words around those names are in two more files: `i18n/en/ui.json`, the screens', and `i18n/en/api.json`, the API's
 messages and MCP titles. An administrator adds a language and translates in **Admin → Translations**, the header's
-picker chooses one, and a text with no translation is shown in English. Only English is shipped.
+picker chooses one, and a text with no translation is shown in English. English is the default; Chinese, Hindi, Spanish, French and Arabic are shipped (`templates/tanstack-start-nestjs/i18n/`).
 
 | Piece | Where |
 |---|---|
@@ -782,7 +782,7 @@ languages (`--languages` overrides) and the model's word wins over the shipped
 `labels.json`. The checker lists every label with no line (`EML692`), from
 `modelLabels`, which `i18n/__tests__/model-labels.test.ts` holds to what an
 application is really labelled. `llms.txt` M18 asks the user which languages. The
-published models carry zh, hi, es and ar.
+published models carry zh, hi, es, fr and ar.
 
 **Every language but English is in the database**: `sys_translation` and `sys_language` (migration `032`). The
 generator writes `i18n/<language>/` from the model and the shipped words, and seed `99b_i18n_translations` loads it on
@@ -814,7 +814,7 @@ Things to keep true:
   a status's words and a corrected plural, which the dictionary has no place for, are kept from the default one.
 - **No text of its own in a screen, and no message of its own in the API.** Add the key to `ui.en.json` or
   `api.en.json` and call `t` or `say` **while drawing or answering**, never while a module loads: that is before the
-  language is known. `packages/editors`, the reporting platform, the assistant and the phone app keep their own words.
+  language is known. `packages/editors` reads `src/i18n/en.json` (served as `editors.<key>` in `ui.json`); the reporting platform, the assistant and the phone app keep their own words.
 
 **The browser (`--standalone`) stack does the same from tables**, a tab having no files: `sys_i18n` holds the default
 labels and every translation, `sys_language` the languages. `model.json` carries `i18n.labels` and an `i18nKey` on each

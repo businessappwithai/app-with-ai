@@ -453,7 +453,7 @@ var init_translations = __esm(() => {
     "updated_by",
     "updated_at"
   ]);
-  SHIPPED_LANGUAGES = ["ar", "es", "hi", "zh"];
+  SHIPPED_LANGUAGES = ["ar", "es", "fr", "hi", "zh"];
 });
 
 // common/language/dictionary-directives.ts

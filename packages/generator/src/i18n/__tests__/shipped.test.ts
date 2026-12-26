@@ -66,7 +66,7 @@ const WITHOUT_A_NUMBER = /_(zero|one|two)$/;
 
 describe("the shipped languages", () => {
   it("are Arabic, Chinese, Hindi and Spanish", () => {
-    expect(locales).toEqual(["ar", "es", "hi", "zh"]);
+    expect(locales).toEqual(["ar", "es", "fr", "hi", "zh"]);
   });
 
   for (const locale of locales) {

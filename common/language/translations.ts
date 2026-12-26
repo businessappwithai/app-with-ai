@@ -73,7 +73,7 @@ const MANAGED_COLUMNS = new Set([
 ]);
 
 /** The languages the generator ships `labels.json` for. */
-export const SHIPPED_LANGUAGES: readonly string[] = ["ar", "es", "hi", "zh"];
+export const SHIPPED_LANGUAGES: readonly string[] = ["ar", "es", "fr", "hi", "zh"];
 
 /** The parts of a parsed model that become labels. */
 export interface LabelledModel {

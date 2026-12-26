@@ -128,7 +128,7 @@ explicitly did not ask for.
 **Then ask the languages**, in the same message:
 
 > The application is in English. **Which other languages should it be in?**
-> Chinese (`zh`), Hindi (`hi`), Spanish (`es`) and Arabic (`ar`) come with their
+> Chinese (`zh`), Hindi (`hi`), Spanish (`es`), French (`fr`) and Arabic (`ar`) come with their
 > screens translated; for any other I translate every label of your business.
 
 Wait for the answer; never assume one. *Just build it* with nobody to answer:

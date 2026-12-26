@@ -77,7 +77,7 @@ erDiagram
 ### 2.1 Languages — `%%meta languages:` and `%%translate`
 
 A generated application is always in English. `%%meta languages:` names the other
-languages it is delivered in, as tags separated by commas (`es, ar, hi, zh, fr`).
+languages it is delivered in, as tags separated by commas (`es, ar, fr, hi, zh`).
 `%%translate` says what a label of this model is called in one of them:
 
 ```
@@ -95,7 +95,7 @@ languages it is delivered in, as tags separated by commas (`es, ar, hi, zh, fr`)
 - One line serves every place that shows the same word.
 - After `|` comes the plural, for an entity's name, which heads its list.
 - **Every label needs a line in every declared language** (`EML692` lists the ones
-  missing). `zh`, `hi`, `es` and `ar` ship with the words every application shares
+  missing). `zh`, `hi`, `es`, `fr` and `ar` ship with the words every application shares
   (the administrative windows, `Created By`, `General`, `Reopen`), and with the
   screens' and the API's own words. Any other language also needs a line for each
   of those shared words, which `EML692` lists, and its screens stay English until
