@@ -180,3 +180,16 @@
     text-align: center;
   }
 }
+
+/* The narrowest phones have no room for every word in the header: the Product
+   Hunt badge keeps its mark, and the picker its globe. */
+@media (max-width: 480px) {
+  .header .ph-badge__text,
+  .header .lang-compact .lang-code {
+    display: none;
+  }
+  .header .lang-compact summary {
+    min-width: 44px;
+    justify-content: center;
+  }
+}
