@@ -1025,57 +1025,60 @@ Product ||--o{ OrderLine : "product_id"
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on ChannelPartner.read
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on ChannelPartner.create
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on ChannelPartner.update
-%%entity SalesAgreement help: A negotiated long-term customer commitment against which planned and actual product quantities and revenue are tracked.
+%%entity SalesAgreement help: A negotiated long-term customer commitment against which planned and actual product quantities and revenue are tracked. Set it up once terms are negotiated, add a product line for each committed item and period schedules under those lines. Its action buttons take it from draft through approval to active and closed, and actual quantities and revenue are compared against the commitment throughout.
+%%tab SalesAgreement help: Choose the account, enter the agreement number, type, dates, currency and committed value, record the terms reviewers must apply, save, add the product lines and then press the button that submits it.
 %%entity SalesAgreement icon: FileSignature
 %%entity SalesAgreement identifier: account_id, agreement_number
-%%field SalesAgreement.id help: System identifier for this sales agreement; use the business name or number in searches.
-%%field SalesAgreement.account_id help: Customer organisation making the commitment.
-%%field SalesAgreement.agreement_number help: Business reference quoted in releases, reviews, and ERP integration.
+%%field SalesAgreement.id help: The application assigns this value to identify the Sales Agreement record and never changes it. Find and quote the record by its business name or number instead.
+%%field SalesAgreement.account_id help: Customer organisation making the commitment. All releases and performance are attributed to it.
+%%field SalesAgreement.agreement_number help: Business reference quoted in releases, reviews, and ERP integration. It must be unique and appears on the customer's documents.
 %%field SalesAgreement.agreement_type enum: AgreementType
-%%field SalesAgreement.agreement_type help: Whether performance is governed by quantity, value, or both.
+%%field SalesAgreement.agreement_type help: Whether performance is governed by quantity, value, or both. Choose volume, value or mixed, matching what was signed.
 %%field SalesAgreement.status enum: SalesAgreementStatus
-%%field SalesAgreement.status help: Lifecycle position controlled by agreement action buttons.
-%%field SalesAgreement.start_date help: First date on which commitments and actuals count.
-%%field SalesAgreement.end_date help: Last date on which commitments and actuals count.
-%%field SalesAgreement.committed_value help: Total customer commitment in the agreement currency.
+%%field SalesAgreement.status help: Lifecycle position controlled by agreement action buttons. It cannot be typed into; press the buttons on the record.
+%%field SalesAgreement.start_date help: First date on which commitments and actuals count. Business dated earlier does not count toward the commitment.
+%%field SalesAgreement.end_date help: Last date on which commitments and actuals count. It may not be earlier than the start date, and the application refuses such a period.
+%%field SalesAgreement.committed_value help: Total customer commitment in the agreement currency. It cannot be negative. Reviewers compare the actual figures with it.
 %%field SalesAgreement.currency enum: Currency
-%%field SalesAgreement.currency help: Currency used for commitments and performance.
-%%field SalesAgreement.terms help: Commercial obligations, tolerances, and review conditions employees must apply.
-%%section entity: SalesAgreement; name: Sales Agreement; help: Record the business facts employees need to create, review, and act on this sales agreement.; rows: account_id, agreement_number | agreement_type, start_date | end_date, committed_value | currency, terms
+%%field SalesAgreement.currency help: Currency used for commitments and performance. Prices on the schedules are read in it.
+%%field SalesAgreement.terms help: Commercial obligations, tolerances, and review conditions employees must apply. State tolerances and review dates precisely, since reviewers judge shortfalls against them.
+%%section entity: SalesAgreement; name: Sales Agreement; help: The customer, the period, the committed value and the terms against which performance is judged.; rows: account_id, agreement_number | agreement_type, start_date | end_date, committed_value | currency, terms
 %%index SalesAgreement(account_id)
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on SalesAgreement.read
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on SalesAgreement.create
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on SalesAgreement.update
-%%entity SalesAgreementProduct help: A product-level commitment and performance line within a sales agreement.
+%%entity SalesAgreementProduct help: A product-level commitment and performance line within a sales agreement. Add one line for each product the agreement commits, then break it into period schedules. The planned figures record what was agreed and the actual figures show what orders and shipments have delivered, which is where a shortfall first appears.
+%%tab SalesAgreementProduct help: Open the agreement, add the product, enter the planned quantity and revenue from the signed terms and leave the actual figures for fulfilled business to fill, checking that the product is not listed twice.
 %%entity SalesAgreementProduct icon: Rows3
 %%entity SalesAgreementProduct identifier: sales_agreement_id, product_id
 %%entity SalesAgreementProduct parent: SalesAgreement
-%%field SalesAgreementProduct.id help: System identifier for this agreement product; use the business name or number in searches.
-%%field SalesAgreementProduct.sales_agreement_id help: Agreement that owns this commitment line.
-%%field SalesAgreementProduct.product_id help: Product whose planned and actual performance is measured.
-%%field SalesAgreementProduct.planned_quantity help: Quantity the customer committed to take during the line period.
-%%field SalesAgreementProduct.actual_quantity help: Quantity fulfilled from integrated orders and shipments.
-%%field SalesAgreementProduct.planned_revenue help: Revenue expected from the committed quantity.
-%%field SalesAgreementProduct.actual_revenue help: Revenue recognised from fulfilled business.
-%%section entity: SalesAgreementProduct; name: Sales Agreement Product; help: Record the business facts employees need to create, review, and act on this sales agreement product.; rows: sales_agreement_id, product_id | planned_quantity, actual_quantity | planned_revenue, actual_revenue
+%%field SalesAgreementProduct.id help: The application assigns this value to identify the Sales Agreement Product record and never changes it. Find and quote the record by its business name or number instead.
+%%field SalesAgreementProduct.sales_agreement_id help: Agreement that owns this commitment line. The line is kept and reviewed with that agreement.
+%%field SalesAgreementProduct.product_id help: Product whose planned and actual performance is measured. Choose an active product from the catalogue.
+%%field SalesAgreementProduct.planned_quantity help: Quantity the customer committed to take during the line period. State it in the unit of measure of the product.
+%%field SalesAgreementProduct.actual_quantity help: Quantity fulfilled from integrated orders and shipments. Compare it with the planned quantity at each review.
+%%field SalesAgreementProduct.planned_revenue help: Revenue expected from the committed quantity. It is stated in the agreement currency.
+%%field SalesAgreementProduct.actual_revenue help: Revenue recognised from fulfilled business. Differences from plan can come from price as well as quantity.
+%%section entity: SalesAgreementProduct; name: Sales Agreement Product; help: The product committed, with planned and actual quantity and revenue side by side.; rows: sales_agreement_id, product_id | planned_quantity, actual_quantity | planned_revenue, actual_revenue
 %%index SalesAgreementProduct(sales_agreement_id)
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on SalesAgreementProduct.read
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on SalesAgreementProduct.create
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on SalesAgreementProduct.update
-%%entity SalesAgreementSchedule help: A time-phased commitment, forecast, price, and actual-performance bucket within an agreement product.
+%%entity SalesAgreementSchedule help: A time-phased commitment, forecast, price, and actual-performance bucket within an agreement product. Break each committed product into the periods the customer and planners review, with the price for each. The latest forecast sits beside the commitment and the actuals, so a period drifting from plan is visible before the agreement ends.
+%%tab SalesAgreementSchedule help: Choose the agreement product, set the first and last day of the period without overlapping another, enter planned quantity, price and any minimum order quantity, and update the forecast quantity as the customer shares new expectations.
 %%entity SalesAgreementSchedule icon: CalendarRange
 %%entity SalesAgreementSchedule identifier: sales_agreement_product_id, period_start
-%%field SalesAgreementSchedule.id help: System identifier for this agreement schedule; use the business name or number in searches.
-%%field SalesAgreementSchedule.sales_agreement_product_id help: Agreement product whose period values this schedule records.
-%%field SalesAgreementSchedule.period_start help: First date included in the performance bucket.
-%%field SalesAgreementSchedule.period_end help: Last date included in the performance bucket.
-%%field SalesAgreementSchedule.planned_quantity help: Committed quantity for this period.
-%%field SalesAgreementSchedule.forecast_quantity help: Latest collaborative expectation for this period.
-%%field SalesAgreementSchedule.actual_quantity help: Fulfilled quantity loaded from operational systems.
-%%field SalesAgreementSchedule.sales_price help: Agreed unit price for the period.
-%%field SalesAgreementSchedule.actual_amount help: Recognised amount loaded from fulfilled business.
-%%field SalesAgreementSchedule.minimum_quantity help: Minimum order quantity enforced for the period.
-%%section entity: SalesAgreementSchedule; name: Sales Agreement Schedule; help: Record the business facts employees need to create, review, and act on this sales agreement schedule.; rows: sales_agreement_product_id, period_start | period_end, planned_quantity | forecast_quantity, actual_quantity | sales_price, actual_amount | minimum_quantity
+%%field SalesAgreementSchedule.id help: The application assigns this value to identify the Sales Agreement Schedule record and never changes it. Find and quote the record by its business name or number instead.
+%%field SalesAgreementSchedule.sales_agreement_product_id help: Agreement product whose period values this schedule records. The schedule is listed under that line.
+%%field SalesAgreementSchedule.period_start help: First date included in the performance bucket. Periods of one product should not overlap.
+%%field SalesAgreementSchedule.period_end help: Last date included in the performance bucket. Choose a date on or after the start of the same period.
+%%field SalesAgreementSchedule.planned_quantity help: Committed quantity for this period. It stays as agreed even when expectations move.
+%%field SalesAgreementSchedule.forecast_quantity help: Latest collaborative expectation for this period. Planners read it when sizing supply.
+%%field SalesAgreementSchedule.actual_quantity help: Fulfilled quantity loaded from operational systems. It is evidence of performance and is not edited to match the plan.
+%%field SalesAgreementSchedule.sales_price help: Agreed unit price for the period. State it per unit in the agreement currency.
+%%field SalesAgreementSchedule.actual_amount help: Recognised amount loaded from fulfilled business. Compare it with planned quantity multiplied by price.
+%%field SalesAgreementSchedule.minimum_quantity help: Minimum order quantity enforced for the period. Leave it empty when no minimum applies.
+%%section entity: SalesAgreementSchedule; name: Sales Agreement Schedule; help: One period of an agreement product: what was committed, what is now expected and what was delivered.; rows: sales_agreement_product_id, period_start | period_end, planned_quantity | forecast_quantity, actual_quantity | sales_price, actual_amount | minimum_quantity
 %%index SalesAgreementSchedule(sales_agreement_product_id)
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on SalesAgreementSchedule.read
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on SalesAgreementSchedule.create
@@ -5499,15 +5502,10 @@ S2 --> S3([Response queued])
 %%translate ar help: Whether the partner may submit orders, inventory, and claims. => يبيّن هل يجوز للشريك تقديم الطلبات والمخزون والمطالبات.
 %%translate ar help: Past submissions remain on record when it is off. => تبقى التقارير السابقة مسجلة عند إيقافه.
 %%translate es help: The application assigns this value to identify the Product Bundle record and never changes it. => La aplicación asigna este valor para identificar el registro de «Paquete de productos» y no lo cambia nunca.
-%%translate es help: Find and quote the record by its business name or number instead. => Busque y cite el registro por su nombre o número de negocio.
 %%translate fr help: The application assigns this value to identify the Product Bundle record and never changes it. => L’application attribue cette valeur pour identifier l’enregistrement « Offre groupée » et ne la modifie jamais.
-%%translate fr help: Find and quote the record by its business name or number instead. => Recherchez et citez plutôt l’enregistrement par son nom ou son numéro métier.
 %%translate zh help: The application assigns this value to identify the Product Bundle record and never changes it. => 应用分配此值用于标识“产品组合包”记录，且永不更改。
-%%translate zh help: Find and quote the record by its business name or number instead. => 查找和引用记录时请使用其业务名称或编号。
 %%translate hi help: The application assigns this value to identify the Product Bundle record and never changes it. => एप्लिकेशन “उत्पाद बंडल” रिकॉर्ड की पहचान के लिए यह मान देता है और इसे कभी नहीं बदलता।
-%%translate hi help: Find and quote the record by its business name or number instead. => रिकॉर्ड को उसके व्यावसायिक नाम या संख्या से खोजें और उद्धृत करें।
 %%translate ar help: The application assigns this value to identify the Product Bundle record and never changes it. => يعيّن التطبيق هذه القيمة لتعريف سجل «حزمة منتجات» ولا يغيّرها أبداً.
-%%translate ar help: Find and quote the record by its business name or number instead. => ابحث عن السجل واذكره باسمه أو رقمه التجاري.
 %%translate es help: The application assigns this value to identify the Channel Partner record and never changes it. => La aplicación asigna este valor para identificar el registro de «Socio de canal» y no lo cambia nunca.
 %%translate fr help: The application assigns this value to identify the Channel Partner record and never changes it. => L’application attribue cette valeur pour identifier l’enregistrement « Partenaire de distribution » et ne la modifie jamais.
 %%translate zh help: The application assigns this value to identify the Channel Partner record and never changes it. => 应用分配此值用于标识“渠道伙伴”记录，且永不更改。
@@ -5538,3 +5536,343 @@ S2 --> S3([Response queued])
 %%translate zh help: The application assigns this value to identify the Product Attribute record and never changes it. => 应用分配此值用于标识“产品属性”记录，且永不更改。
 %%translate hi help: The application assigns this value to identify the Product Attribute record and never changes it. => एप्लिकेशन “उत्पाद विशेषता” रिकॉर्ड की पहचान के लिए यह मान देता है और इसे कभी नहीं बदलता।
 %%translate ar help: The application assigns this value to identify the Product Attribute record and never changes it. => يعيّن التطبيق هذه القيمة لتعريف سجل «سمة المنتج» ولا يغيّرها أبداً.
+%%translate es help: A negotiated long-term customer commitment against which planned and actual product quantities and revenue are tracked. => Compromiso a largo plazo negociado con un cliente, frente al cual se siguen las cantidades e ingresos previstos y reales por producto.
+%%translate es help: Set it up once terms are negotiated, add a product line for each committed item and period schedules under those lines. => Créelo cuando las condiciones estén negociadas, añada una línea por cada producto comprometido y bajo ellas los calendarios por periodo.
+%%translate es help: Its action buttons take it from draft through approval to active and closed, and actual quantities and revenue are compared against the commitment throughout. => Sus botones de acción lo llevan de borrador a aprobado, activo y cerrado, y las cantidades e ingresos reales se comparan en todo momento con lo comprometido.
+%%translate fr help: A negotiated long-term customer commitment against which planned and actual product quantities and revenue are tracked. => Engagement client de longue durée négocié, au regard duquel sont suivis les quantités et revenus prévus et réels par produit.
+%%translate fr help: Set it up once terms are negotiated, add a product line for each committed item and period schedules under those lines. => Créez-le une fois les conditions négociées, ajoutez une ligne pour chaque produit engagé puis les échéanciers par période sous ces lignes.
+%%translate fr help: Its action buttons take it from draft through approval to active and closed, and actual quantities and revenue are compared against the commitment throughout. => Ses boutons d’action le font passer de brouillon à approuvé, actif puis clôturé, et les quantités et revenus réels sont comparés en permanence à l’engagement.
+%%translate zh help: A negotiated long-term customer commitment against which planned and actual product quantities and revenue are tracked. => 经谈判达成的长期客户承诺，据此按产品跟踪计划与实际的数量和收入。
+%%translate zh help: Set it up once terms are negotiated, add a product line for each committed item and period schedules under those lines. => 条款谈定后建立协议，为每个承诺产品添加明细行，并在行下建立分期计划。
+%%translate zh help: Its action buttons take it from draft through approval to active and closed, and actual quantities and revenue are compared against the commitment throughout. => 通过操作按钮使其从草稿经审批进入生效直至关闭，期间持续将实际数量和收入与承诺对比。
+%%translate hi help: A negotiated long-term customer commitment against which planned and actual product quantities and revenue are tracked. => ग्राहक के साथ तय की गई दीर्घकालिक प्रतिबद्धता, जिसके सापेक्ष उत्पादवार नियोजित और वास्तविक मात्रा व आय देखी जाती है।
+%%translate hi help: Set it up once terms are negotiated, add a product line for each committed item and period schedules under those lines. => शर्तें तय होने पर इसे बनाएँ, हर प्रतिबद्ध उत्पाद की पंक्ति जोड़ें और उन पंक्तियों के नीचे अवधिवार अनुसूचियाँ बनाएँ।
+%%translate hi help: Its action buttons take it from draft through approval to active and closed, and actual quantities and revenue are compared against the commitment throughout. => इसके कार्रवाई बटन इसे मसौदे से स्वीकृति, सक्रिय और बंद तक ले जाते हैं, और वास्तविक मात्रा व आय की तुलना लगातार प्रतिबद्धता से होती है।
+%%translate ar help: A negotiated long-term customer commitment against which planned and actual product quantities and revenue are tracked. => التزام طويل الأمد متفاوَض عليه مع عميل، تُتابَع مقابله الكميات والإيرادات المخططة والفعلية لكل منتج.
+%%translate ar help: Set it up once terms are negotiated, add a product line for each committed item and period schedules under those lines. => أنشئها بعد الاتفاق على الشروط، وأضف سطراً لكل منتج ملتزم به ثم جداول الفترات تحت تلك السطور.
+%%translate ar help: Its action buttons take it from draft through approval to active and closed, and actual quantities and revenue are compared against the commitment throughout. => تنقلها أزرار الإجراءات من مسودة إلى الاعتماد فالنشاط ثم الإغلاق، وتُقارن الكميات والإيرادات الفعلية بالالتزام طوال المدة.
+%%translate es help: Choose the account, enter the agreement number, type, dates, currency and committed value, record the terms reviewers must apply, save, add the product lines and then press the button that submits it. => Elija la cuenta, introduzca el número, el tipo, las fechas, la moneda y el valor comprometido, registre las condiciones que deben aplicar los revisores, guarde, añada las líneas de producto y pulse después el botón que lo presenta.
+%%translate fr help: Choose the account, enter the agreement number, type, dates, currency and committed value, record the terms reviewers must apply, save, add the product lines and then press the button that submits it. => Choisissez le compte, saisissez le numéro, le type, les dates, la devise et la valeur engagée, consignez les conditions à appliquer par les réviseurs, enregistrez, ajoutez les lignes de produits puis appuyez sur le bouton de soumission.
+%%translate zh help: Choose the account, enter the agreement number, type, dates, currency and committed value, record the terms reviewers must apply, save, add the product lines and then press the button that submits it. => 选择客户，填写协议编号、类型、日期、币种和承诺金额，记录评审人须执行的条款，保存并添加产品行，然后按提交按钮。
+%%translate hi help: Choose the account, enter the agreement number, type, dates, currency and committed value, record the terms reviewers must apply, save, add the product lines and then press the button that submits it. => खाता चुनें, समझौता संख्या, प्रकार, तिथियाँ, मुद्रा और प्रतिबद्ध मान भरें, समीक्षकों द्वारा लागू की जाने वाली शर्तें लिखें, सहेजें, उत्पाद पंक्तियाँ जोड़ें और फिर प्रस्तुत करने वाला बटन दबाएँ।
+%%translate ar help: Choose the account, enter the agreement number, type, dates, currency and committed value, record the terms reviewers must apply, save, add the product lines and then press the button that submits it. => اختر الحساب، وأدخل رقم الاتفاقية ونوعها وتواريخها وعملتها وقيمتها الملتزمة، وسجّل الشروط التي يطبقها المراجعون، واحفظ وأضف سطور المنتجات ثم اضغط زر التقديم.
+%%translate es help: The customer, the period, the committed value and the terms against which performance is judged. => El cliente, el periodo, el valor comprometido y las condiciones con las que se juzga el cumplimiento.
+%%translate fr help: The customer, the period, the committed value and the terms against which performance is judged. => Le client, la période, la valeur engagée et les conditions servant à juger l’exécution.
+%%translate zh help: The customer, the period, the committed value and the terms against which performance is judged. => 客户、期间、承诺金额以及据以评判履约情况的条款。
+%%translate hi help: The customer, the period, the committed value and the terms against which performance is judged. => ग्राहक, अवधि, प्रतिबद्ध मान और वे शर्तें जिनसे प्रदर्शन आँका जाता है।
+%%translate ar help: The customer, the period, the committed value and the terms against which performance is judged. => العميل والفترة والقيمة الملتزمة والشروط التي يُقيَّم الأداء على أساسها.
+%%translate es help: Customer organisation making the commitment. => Organización cliente que asume el compromiso.
+%%translate es help: All releases and performance are attributed to it. => Todos los pedidos y el cumplimiento se le atribuyen.
+%%translate fr help: Customer organisation making the commitment. => Organisation cliente qui prend l’engagement.
+%%translate fr help: All releases and performance are attributed to it. => Tous les appels et toute la performance lui sont attribués.
+%%translate zh help: Customer organisation making the commitment. => 作出承诺的客户组织。
+%%translate zh help: All releases and performance are attributed to it. => 所有下达和履约情况均归属于它。
+%%translate hi help: Customer organisation making the commitment. => प्रतिबद्धता करने वाला ग्राहक संगठन।
+%%translate hi help: All releases and performance are attributed to it. => सभी निर्गम और प्रदर्शन इसी के खाते में गिने जाते हैं।
+%%translate ar help: Customer organisation making the commitment. => مؤسسة العميل التي تقدم الالتزام.
+%%translate ar help: All releases and performance are attributed to it. => تُنسب إليها جميع أوامر التوريد والأداء.
+%%translate es help: Business reference quoted in releases, reviews, and ERP integration. => Referencia citada en los pedidos, las revisiones y la integración con el ERP.
+%%translate es help: It must be unique and appears on the customer's documents. => Debe ser única y aparece en los documentos del cliente.
+%%translate fr help: Business reference quoted in releases, reviews, and ERP integration. => Référence citée dans les appels de livraison, les revues et l’intégration ERP.
+%%translate fr help: It must be unique and appears on the customer's documents. => Elle doit être unique et figure sur les documents du client.
+%%translate zh help: Business reference quoted in releases, reviews, and ERP integration. => 在下达、评审和企业系统集成中引用的业务编号。
+%%translate zh help: It must be unique and appears on the customer's documents. => 必须唯一，并出现在客户单据上。
+%%translate hi help: Business reference quoted in releases, reviews, and ERP integration. => निर्गम, समीक्षा और ईआरपी एकीकरण में उद्धृत व्यावसायिक संदर्भ।
+%%translate hi help: It must be unique and appears on the customer's documents. => यह अनूठा होना चाहिए और ग्राहक के दस्तावेज़ों पर आता है।
+%%translate ar help: Business reference quoted in releases, reviews, and ERP integration. => مرجع الأعمال المذكور في أوامر التوريد والمراجعات وتكامل نظام المؤسسة.
+%%translate ar help: It must be unique and appears on the customer's documents. => يجب أن يكون فريداً ويظهر في مستندات العميل.
+%%translate es help: Whether performance is governed by quantity, value, or both. => Indica si el cumplimiento se rige por cantidad, por valor o por ambos.
+%%translate es help: Choose volume, value or mixed, matching what was signed. => Elija volumen, valor o mixto según lo firmado.
+%%translate fr help: Whether performance is governed by quantity, value, or both. => Indique si l’exécution est mesurée en quantité, en valeur ou les deux.
+%%translate fr help: Choose volume, value or mixed, matching what was signed. => Choisissez volume, valeur ou mixte selon ce qui a été signé.
+%%translate zh help: Whether performance is governed by quantity, value, or both. => 说明履约按数量、金额还是两者衡量。
+%%translate zh help: Choose volume, value or mixed, matching what was signed. => 按签署内容选择数量、金额或混合。
+%%translate hi help: Whether performance is governed by quantity, value, or both. => बताता है कि प्रदर्शन मात्रा, मान या दोनों से मापा जाएगा।
+%%translate hi help: Choose volume, value or mixed, matching what was signed. => हस्ताक्षरित शर्तों के अनुसार मात्रा, मान या मिश्रित चुनें।
+%%translate ar help: Whether performance is governed by quantity, value, or both. => يبيّن هل يُقاس الأداء بالكمية أم بالقيمة أم بكليهما.
+%%translate ar help: Choose volume, value or mixed, matching what was signed. => اختر الحجم أو القيمة أو المختلط وفق ما وُقّع.
+%%translate es help: Lifecycle position controlled by agreement action buttons. => Posición del ciclo de vida que controlan los botones de acción del acuerdo.
+%%translate es help: It cannot be typed into; press the buttons on the record. => No se puede escribir; use los botones del registro.
+%%translate fr help: Lifecycle position controlled by agreement action buttons. => Étape du cycle de vie commandée par les boutons d’action de l’accord.
+%%translate fr help: It cannot be typed into; press the buttons on the record. => Il ne se saisit pas ; utilisez les boutons de la fiche.
+%%translate zh help: Lifecycle position controlled by agreement action buttons. => 由协议操作按钮控制的生命周期阶段。
+%%translate zh help: It cannot be typed into; press the buttons on the record. => 不能直接填写，请使用记录上的按钮。
+%%translate hi help: Lifecycle position controlled by agreement action buttons. => समझौते के कार्रवाई बटनों से नियंत्रित जीवनचक्र स्थिति।
+%%translate hi help: It cannot be typed into; press the buttons on the record. => इसे टाइप नहीं किया जा सकता; रिकॉर्ड के बटन दबाएँ।
+%%translate ar help: Lifecycle position controlled by agreement action buttons. => موضع دورة الحياة الذي تتحكم فيه أزرار إجراءات الاتفاقية.
+%%translate ar help: It cannot be typed into; press the buttons on the record. => لا يمكن كتابته، بل استخدم أزرار السجل.
+%%translate es help: First date on which commitments and actuals count. => Primera fecha en la que cuentan los compromisos y los datos reales.
+%%translate es help: Business dated earlier does not count toward the commitment. => Las operaciones anteriores no cuentan para el compromiso.
+%%translate fr help: First date on which commitments and actuals count. => Première date à partir de laquelle engagements et réalisations comptent.
+%%translate fr help: Business dated earlier does not count toward the commitment. => Les affaires antérieures ne comptent pas dans l’engagement.
+%%translate zh help: First date on which commitments and actuals count. => 承诺和实际数据开始计入的首日。
+%%translate zh help: Business dated earlier does not count toward the commitment. => 早于该日期的业务不计入承诺。
+%%translate hi help: First date on which commitments and actuals count. => वह पहली तिथि जिससे प्रतिबद्धता और वास्तविक आँकड़े गिने जाते हैं।
+%%translate hi help: Business dated earlier does not count toward the commitment. => इससे पहले का कारोबार प्रतिबद्धता में नहीं गिना जाता।
+%%translate ar help: First date on which commitments and actuals count. => أول تاريخ تُحتسب فيه الالتزامات والأرقام الفعلية.
+%%translate ar help: Business dated earlier does not count toward the commitment. => لا تُحتسب الأعمال السابقة له ضمن الالتزام.
+%%translate es help: Last date on which commitments and actuals count. => Última fecha en la que cuentan los compromisos y los datos reales.
+%%translate es help: It may not be earlier than the start date, and the application refuses such a period. => No puede ser anterior a la fecha de inicio, y la aplicación rechaza ese periodo.
+%%translate fr help: Last date on which commitments and actuals count. => Dernière date à laquelle engagements et réalisations comptent.
+%%translate fr help: It may not be earlier than the start date, and the application refuses such a period. => Elle ne peut précéder la date de début, et l’application refuse une telle période.
+%%translate zh help: Last date on which commitments and actuals count. => 承诺和实际数据计入的最后一天。
+%%translate zh help: It may not be earlier than the start date, and the application refuses such a period. => 不得早于开始日期，应用会拒绝这样的期间。
+%%translate hi help: Last date on which commitments and actuals count. => वह अंतिम तिथि जब तक प्रतिबद्धता और वास्तविक आँकड़े गिने जाते हैं।
+%%translate hi help: It may not be earlier than the start date, and the application refuses such a period. => यह आरंभ तिथि से पहले नहीं हो सकती, और एप्लिकेशन ऐसी अवधि अस्वीकार करता है।
+%%translate ar help: Last date on which commitments and actuals count. => آخر تاريخ تُحتسب فيه الالتزامات والأرقام الفعلية.
+%%translate ar help: It may not be earlier than the start date, and the application refuses such a period. => لا يجوز أن يسبق تاريخ البدء، ويرفض التطبيق فترة كهذه.
+%%translate es help: Total customer commitment in the agreement currency. => Compromiso total del cliente en la moneda del acuerdo.
+%%translate es help: It cannot be negative. => No puede ser negativo.
+%%translate es help: Reviewers compare the actual figures with it. => Los revisores comparan con él las cifras reales.
+%%translate fr help: Total customer commitment in the agreement currency. => Engagement total du client dans la devise de l’accord.
+%%translate fr help: It cannot be negative. => Il ne peut pas être négatif.
+%%translate fr help: Reviewers compare the actual figures with it. => Les réviseurs y comparent les chiffres réels.
+%%translate zh help: Total customer commitment in the agreement currency. => 以协议币种表示的客户承诺总额。
+%%translate zh help: It cannot be negative. => 不能为负数。
+%%translate zh help: Reviewers compare the actual figures with it. => 评审人员将实际数字与之对比。
+%%translate hi help: Total customer commitment in the agreement currency. => समझौते की मुद्रा में ग्राहक की कुल प्रतिबद्धता।
+%%translate hi help: It cannot be negative. => यह ऋणात्मक नहीं हो सकती।
+%%translate hi help: Reviewers compare the actual figures with it. => समीक्षक वास्तविक आँकड़ों की इससे तुलना करते हैं।
+%%translate ar help: Total customer commitment in the agreement currency. => إجمالي التزام العميل بعملة الاتفاقية.
+%%translate ar help: It cannot be negative. => لا يمكن أن يكون سالباً.
+%%translate ar help: Reviewers compare the actual figures with it. => يقارن المراجعون الأرقام الفعلية به.
+%%translate es help: Currency used for commitments and performance. => Moneda de los compromisos y del cumplimiento.
+%%translate es help: Prices on the schedules are read in it. => Los precios de los calendarios se leen en ella.
+%%translate fr help: Currency used for commitments and performance. => Devise des engagements et de l’exécution.
+%%translate fr help: Prices on the schedules are read in it. => Les prix des échéanciers s’y lisent.
+%%translate zh help: Currency used for commitments and performance. => 承诺与履约所用的币种。
+%%translate zh help: Prices on the schedules are read in it. => 分期计划中的价格均以此币种理解。
+%%translate hi help: Currency used for commitments and performance. => प्रतिबद्धता और प्रदर्शन की मुद्रा।
+%%translate hi help: Prices on the schedules are read in it. => अनुसूचियों के मूल्य इसी में पढ़े जाते हैं।
+%%translate ar help: Currency used for commitments and performance. => العملة المستخدمة للالتزامات والأداء.
+%%translate ar help: Prices on the schedules are read in it. => تُقرأ بها أسعار الجداول.
+%%translate es help: Commercial obligations, tolerances, and review conditions employees must apply. => Obligaciones comerciales, tolerancias y condiciones de revisión que los empleados deben aplicar.
+%%translate es help: State tolerances and review dates precisely, since reviewers judge shortfalls against them. => Indique con precisión las tolerancias y fechas de revisión, ya que los incumplimientos se juzgan con ellas.
+%%translate fr help: Commercial obligations, tolerances, and review conditions employees must apply. => Obligations commerciales, tolérances et conditions de revue que les employés doivent appliquer.
+%%translate fr help: State tolerances and review dates precisely, since reviewers judge shortfalls against them. => Précisez les tolérances et les dates de revue, car les écarts sont jugés d’après elles.
+%%translate zh help: Commercial obligations, tolerances, and review conditions employees must apply. => 员工必须执行的商务义务、容差和评审条件。
+%%translate zh help: State tolerances and review dates precisely, since reviewers judge shortfalls against them. => 请准确写明容差和评审日期，缺口据此评判。
+%%translate hi help: Commercial obligations, tolerances, and review conditions employees must apply. => वाणिज्यिक दायित्व, सहनशीलता और समीक्षा शर्तें जिन्हें कर्मचारियों को लागू करना है।
+%%translate hi help: State tolerances and review dates precisely, since reviewers judge shortfalls against them. => सहनशीलता और समीक्षा तिथियाँ सटीक लिखें, क्योंकि कमी इन्हीं से आँकी जाती है।
+%%translate ar help: Commercial obligations, tolerances, and review conditions employees must apply. => الالتزامات التجارية ونسب السماح وشروط المراجعة التي يجب على الموظفين تطبيقها.
+%%translate ar help: State tolerances and review dates precisely, since reviewers judge shortfalls against them. => اذكر نسب السماح ومواعيد المراجعة بدقة لأن النقص يُقيَّم وفقها.
+%%translate es help: A product-level commitment and performance line within a sales agreement. => Línea de compromiso y cumplimiento de un producto dentro de un acuerdo de venta.
+%%translate es help: Add one line for each product the agreement commits, then break it into period schedules. => Añada una línea por cada producto que comprometa el acuerdo y divídala después en calendarios por periodo.
+%%translate es help: The planned figures record what was agreed and the actual figures show what orders and shipments have delivered, which is where a shortfall first appears. => Las cifras previstas registran lo pactado y las reales muestran lo entregado por pedidos y envíos, que es donde primero se ve un incumplimiento.
+%%translate fr help: A product-level commitment and performance line within a sales agreement. => Ligne d’engagement et de réalisation d’un produit au sein d’un accord de vente.
+%%translate fr help: Add one line for each product the agreement commits, then break it into period schedules. => Ajoutez une ligne pour chaque produit engagé par l’accord, puis ventilez-la en échéanciers par période.
+%%translate fr help: The planned figures record what was agreed and the actual figures show what orders and shipments have delivered, which is where a shortfall first appears. => Les chiffres prévus consignent ce qui a été convenu et les chiffres réels ce que commandes et expéditions ont livré, là où un écart apparaît en premier.
+%%translate zh help: A product-level commitment and performance line within a sales agreement. => 销售协议中某一产品的承诺与履约明细行。
+%%translate zh help: Add one line for each product the agreement commits, then break it into period schedules. => 为协议承诺的每个产品添加一行，再将其分解为分期计划。
+%%translate zh help: The planned figures record what was agreed and the actual figures show what orders and shipments have delivered, which is where a shortfall first appears. => 计划数记录约定内容，实际数反映订单和发运已交付的内容，缺口最先在此显现。
+%%translate hi help: A product-level commitment and performance line within a sales agreement. => बिक्री समझौते के भीतर किसी उत्पाद की प्रतिबद्धता और प्रदर्शन पंक्ति।
+%%translate hi help: Add one line for each product the agreement commits, then break it into period schedules. => समझौते के हर प्रतिबद्ध उत्पाद की एक पंक्ति जोड़ें, फिर उसे अवधिवार अनुसूचियों में बाँटें।
+%%translate hi help: The planned figures record what was agreed and the actual figures show what orders and shipments have delivered, which is where a shortfall first appears. => नियोजित आँकड़े तय बात दर्ज करते हैं और वास्तविक आँकड़े ऑर्डर व प्रेषण से हुई आपूर्ति दिखाते हैं, कमी सबसे पहले यहीं दिखती है।
+%%translate ar help: A product-level commitment and performance line within a sales agreement. => سطر التزام وأداء لمنتج ضمن اتفاقية بيع.
+%%translate ar help: Add one line for each product the agreement commits, then break it into period schedules. => أضف سطراً لكل منتج تلتزم به الاتفاقية ثم قسّمه إلى جداول فترات.
+%%translate ar help: The planned figures record what was agreed and the actual figures show what orders and shipments have delivered, which is where a shortfall first appears. => تسجل الأرقام المخططة ما اتُّفق عليه وتُظهر الفعلية ما سلّمته الطلبات والشحنات، وهناك يظهر النقص أولاً.
+%%translate es help: Open the agreement, add the product, enter the planned quantity and revenue from the signed terms and leave the actual figures for fulfilled business to fill, checking that the product is not listed twice. => Abra el acuerdo, añada el producto, introduzca la cantidad y el ingreso previstos según lo firmado y deje las cifras reales para lo efectivamente cumplido, comprobando que el producto no figure dos veces.
+%%translate fr help: Open the agreement, add the product, enter the planned quantity and revenue from the signed terms and leave the actual figures for fulfilled business to fill, checking that the product is not listed twice. => Ouvrez l’accord, ajoutez le produit, saisissez la quantité et le revenu prévus d’après les conditions signées, laissez les chiffres réels aux affaires exécutées et vérifiez que le produit n’est pas listé deux fois.
+%%translate zh help: Open the agreement, add the product, enter the planned quantity and revenue from the signed terms and leave the actual figures for fulfilled business to fill, checking that the product is not listed twice. => 打开协议，添加产品，按签署条款填写计划数量和收入，实际数字留给已履行的业务，并确认产品没有重复列出。
+%%translate hi help: Open the agreement, add the product, enter the planned quantity and revenue from the signed terms and leave the actual figures for fulfilled business to fill, checking that the product is not listed twice. => समझौता खोलें, उत्पाद जोड़ें, हस्ताक्षरित शर्तों से नियोजित मात्रा और आय भरें, वास्तविक आँकड़े पूरे हुए कारोबार के लिए छोड़ें, और जाँचें कि उत्पाद दो बार न हो।
+%%translate ar help: Open the agreement, add the product, enter the planned quantity and revenue from the signed terms and leave the actual figures for fulfilled business to fill, checking that the product is not listed twice. => افتح الاتفاقية وأضف المنتج وأدخل الكمية والإيراد المخططين من الشروط الموقعة واترك الأرقام الفعلية للأعمال المنفذة، وتأكد من عدم إدراج المنتج مرتين.
+%%translate es help: The product committed, with planned and actual quantity and revenue side by side. => El producto comprometido, con la cantidad y el ingreso previstos y reales uno junto a otro.
+%%translate fr help: The product committed, with planned and actual quantity and revenue side by side. => Le produit engagé, avec quantités et revenus prévus et réels côte à côte.
+%%translate zh help: The product committed, with planned and actual quantity and revenue side by side. => 承诺的产品，计划与实际数量和收入并列显示。
+%%translate hi help: The product committed, with planned and actual quantity and revenue side by side. => प्रतिबद्ध उत्पाद, नियोजित और वास्तविक मात्रा व आय साथ-साथ।
+%%translate ar help: The product committed, with planned and actual quantity and revenue side by side. => المنتج الملتزم به مع الكمية والإيراد المخططين والفعليين جنباً إلى جنب.
+%%translate es help: Agreement that owns this commitment line. => Acuerdo al que pertenece esta línea de compromiso.
+%%translate es help: The line is kept and reviewed with that agreement. => La línea se conserva y revisa con ese acuerdo.
+%%translate fr help: Agreement that owns this commitment line. => Accord auquel appartient cette ligne d’engagement.
+%%translate fr help: The line is kept and reviewed with that agreement. => La ligne est conservée et revue avec cet accord.
+%%translate zh help: Agreement that owns this commitment line. => 此承诺行所属的协议。
+%%translate zh help: The line is kept and reviewed with that agreement. => 该行随该协议一并保存和评审。
+%%translate hi help: Agreement that owns this commitment line. => वह समझौता जिसकी यह प्रतिबद्धता पंक्ति है।
+%%translate hi help: The line is kept and reviewed with that agreement. => पंक्ति उसी समझौते के साथ रखी और समीक्षित होती है।
+%%translate ar help: Agreement that owns this commitment line. => الاتفاقية التي ينتمي إليها سطر الالتزام هذا.
+%%translate ar help: The line is kept and reviewed with that agreement. => يُحفظ السطر ويُراجع مع تلك الاتفاقية.
+%%translate es help: Product whose planned and actual performance is measured. => Producto cuyo cumplimiento previsto y real se mide.
+%%translate es help: Choose an active product from the catalogue. => Elija un producto activo del catálogo.
+%%translate fr help: Product whose planned and actual performance is measured. => Produit dont on mesure la performance prévue et réelle.
+%%translate fr help: Choose an active product from the catalogue. => Choisissez un produit actif du catalogue.
+%%translate zh help: Product whose planned and actual performance is measured. => 衡量其计划与实际履约的产品。
+%%translate zh help: Choose an active product from the catalogue. => 请从目录中选择启用的产品。
+%%translate hi help: Product whose planned and actual performance is measured. => वह उत्पाद जिसका नियोजित और वास्तविक प्रदर्शन मापा जाता है।
+%%translate hi help: Choose an active product from the catalogue. => कैटलॉग से सक्रिय उत्पाद चुनें।
+%%translate ar help: Product whose planned and actual performance is measured. => المنتج الذي يُقاس أداؤه المخطط والفعلي.
+%%translate ar help: Choose an active product from the catalogue. => اختر منتجاً نشطاً من الدليل.
+%%translate es help: Quantity the customer committed to take during the line period. => Cantidad que el cliente se comprometió a retirar durante el periodo de la línea.
+%%translate es help: State it in the unit of measure of the product. => Indíquela en la unidad de medida del producto.
+%%translate fr help: Quantity the customer committed to take during the line period. => Quantité que le client s’est engagé à prendre sur la période de la ligne.
+%%translate fr help: State it in the unit of measure of the product. => Exprimez-la dans l’unité de mesure du produit.
+%%translate zh help: Quantity the customer committed to take during the line period. => 客户承诺在该行期间提取的数量。
+%%translate zh help: State it in the unit of measure of the product. => 请使用产品的计量单位。
+%%translate hi help: Quantity the customer committed to take during the line period. => ग्राहक द्वारा पंक्ति की अवधि में लेने के लिए प्रतिबद्ध मात्रा।
+%%translate hi help: State it in the unit of measure of the product. => इसे उत्पाद की माप इकाई में लिखें।
+%%translate ar help: Quantity the customer committed to take during the line period. => الكمية التي التزم العميل بأخذها خلال فترة السطر.
+%%translate ar help: State it in the unit of measure of the product. => اذكرها بوحدة قياس المنتج.
+%%translate es help: Quantity fulfilled from integrated orders and shipments. => Cantidad servida según los pedidos y envíos integrados.
+%%translate es help: Compare it with the planned quantity at each review. => Compárela con la prevista en cada revisión.
+%%translate fr help: Quantity fulfilled from integrated orders and shipments. => Quantité livrée d’après les commandes et expéditions intégrées.
+%%translate fr help: Compare it with the planned quantity at each review. => Comparez-la à la quantité prévue à chaque revue.
+%%translate zh help: Quantity fulfilled from integrated orders and shipments. => 由集成的订单和发运反映的已交付数量。
+%%translate zh help: Compare it with the planned quantity at each review. => 每次评审时与计划数量对比。
+%%translate hi help: Quantity fulfilled from integrated orders and shipments. => एकीकृत ऑर्डर और प्रेषण से पूरी हुई मात्रा।
+%%translate hi help: Compare it with the planned quantity at each review. => हर समीक्षा में इसकी तुलना नियोजित मात्रा से करें।
+%%translate ar help: Quantity fulfilled from integrated orders and shipments. => الكمية المنفذة وفق الطلبات والشحنات المتكاملة.
+%%translate ar help: Compare it with the planned quantity at each review. => قارنها بالكمية المخططة في كل مراجعة.
+%%translate es help: Revenue expected from the committed quantity. => Ingreso esperado de la cantidad comprometida.
+%%translate es help: It is stated in the agreement currency. => Se expresa en la moneda del acuerdo.
+%%translate fr help: Revenue expected from the committed quantity. => Revenu attendu de la quantité engagée.
+%%translate fr help: It is stated in the agreement currency. => Il est exprimé dans la devise de l’accord.
+%%translate zh help: Revenue expected from the committed quantity. => 承诺数量预期带来的收入。
+%%translate zh help: It is stated in the agreement currency. => 以协议币种表示。
+%%translate hi help: Revenue expected from the committed quantity. => प्रतिबद्ध मात्रा से अपेक्षित आय।
+%%translate hi help: It is stated in the agreement currency. => यह समझौते की मुद्रा में होती है।
+%%translate ar help: Revenue expected from the committed quantity. => الإيراد المتوقع من الكمية الملتزمة.
+%%translate ar help: It is stated in the agreement currency. => يُذكر بعملة الاتفاقية.
+%%translate es help: Revenue recognised from fulfilled business. => Ingreso reconocido por el negocio cumplido.
+%%translate es help: Differences from plan can come from price as well as quantity. => Las diferencias con lo previsto pueden deberse tanto al precio como a la cantidad.
+%%translate fr help: Revenue recognised from fulfilled business. => Revenu reconnu au titre des affaires exécutées.
+%%translate fr help: Differences from plan can come from price as well as quantity. => Les écarts avec le prévu peuvent venir du prix autant que de la quantité.
+%%translate zh help: Revenue recognised from fulfilled business. => 已履行业务确认的收入。
+%%translate zh help: Differences from plan can come from price as well as quantity. => 与计划的差异可能来自价格，也可能来自数量。
+%%translate hi help: Revenue recognised from fulfilled business. => पूरे हुए कारोबार से मान्य आय।
+%%translate hi help: Differences from plan can come from price as well as quantity. => योजना से अंतर मूल्य के कारण भी हो सकता है और मात्रा के कारण भी।
+%%translate ar help: Revenue recognised from fulfilled business. => الإيراد المعترف به من الأعمال المنفذة.
+%%translate ar help: Differences from plan can come from price as well as quantity. => قد تنشأ الفروق عن الخطة من السعر كما من الكمية.
+%%translate es help: A time-phased commitment, forecast, price, and actual-performance bucket within an agreement product. => Tramo temporal de compromiso, previsión, precio y cumplimiento real dentro de un producto del acuerdo.
+%%translate es help: Break each committed product into the periods the customer and planners review, with the price for each. => Divida cada producto comprometido en los periodos que revisan el cliente y los planificadores, con el precio de cada uno.
+%%translate es help: The latest forecast sits beside the commitment and the actuals, so a period drifting from plan is visible before the agreement ends. => La última previsión figura junto al compromiso y los datos reales, de modo que un periodo que se desvía se ve antes de que termine el acuerdo.
+%%translate fr help: A time-phased commitment, forecast, price, and actual-performance bucket within an agreement product. => Tranche temporelle d’engagement, de prévision, de prix et de réalisation au sein d’un produit de l’accord.
+%%translate fr help: Break each committed product into the periods the customer and planners review, with the price for each. => Découpez chaque produit engagé selon les périodes que le client et les planificateurs examinent, avec le prix de chacune.
+%%translate fr help: The latest forecast sits beside the commitment and the actuals, so a period drifting from plan is visible before the agreement ends. => La dernière prévision figure à côté de l’engagement et des réalisations, de sorte qu’une période qui dérive se voit avant la fin de l’accord.
+%%translate zh help: A time-phased commitment, forecast, price, and actual-performance bucket within an agreement product. => 协议产品内按时间分段的承诺、预测、价格和实际履约记录。
+%%translate zh help: Break each committed product into the periods the customer and planners review, with the price for each. => 将每个承诺产品按客户和计划人员评审的期间分解，并写明各期价格。
+%%translate zh help: The latest forecast sits beside the commitment and the actuals, so a period drifting from plan is visible before the agreement ends. => 最新预测与承诺、实际并列，偏离计划的期间在协议结束前即可看出。
+%%translate hi help: A time-phased commitment, forecast, price, and actual-performance bucket within an agreement product. => समझौते के उत्पाद के भीतर समयवार प्रतिबद्धता, पूर्वानुमान, मूल्य और वास्तविक प्रदर्शन का खंड।
+%%translate hi help: Break each committed product into the periods the customer and planners review, with the price for each. => हर प्रतिबद्ध उत्पाद को उन अवधियों में बाँटें जिनकी ग्राहक और योजनाकार समीक्षा करते हैं, हर अवधि के मूल्य सहित।
+%%translate hi help: The latest forecast sits beside the commitment and the actuals, so a period drifting from plan is visible before the agreement ends. => नवीनतम पूर्वानुमान प्रतिबद्धता और वास्तविक के साथ दिखता है, इसलिए भटकती अवधि समझौता समाप्त होने से पहले दिख जाती है।
+%%translate ar help: A time-phased commitment, forecast, price, and actual-performance bucket within an agreement product. => شريحة زمنية للالتزام والتوقع والسعر والأداء الفعلي ضمن منتج في الاتفاقية.
+%%translate ar help: Break each committed product into the periods the customer and planners review, with the price for each. => قسّم كل منتج ملتزم به إلى الفترات التي يراجعها العميل والمخططون مع سعر كل منها.
+%%translate ar help: The latest forecast sits beside the commitment and the actuals, so a period drifting from plan is visible before the agreement ends. => يظهر أحدث توقع بجانب الالتزام والأرقام الفعلية، فتُرى الفترة المنحرفة عن الخطة قبل انتهاء الاتفاقية.
+%%translate es help: Choose the agreement product, set the first and last day of the period without overlapping another, enter planned quantity, price and any minimum order quantity, and update the forecast quantity as the customer shares new expectations. => Elija el producto del acuerdo, fije el primer y el último día del periodo sin solaparse con otro, introduzca la cantidad prevista, el precio y el pedido mínimo, y actualice la cantidad prevista a medida que el cliente comunique nuevas expectativas.
+%%translate fr help: Choose the agreement product, set the first and last day of the period without overlapping another, enter planned quantity, price and any minimum order quantity, and update the forecast quantity as the customer shares new expectations. => Choisissez le produit de l’accord, fixez le premier et le dernier jour de la période sans chevauchement, saisissez quantité prévue, prix et éventuel minimum de commande, et actualisez la quantité prévisionnelle à mesure que le client communique ses attentes.
+%%translate zh help: Choose the agreement product, set the first and last day of the period without overlapping another, enter planned quantity, price and any minimum order quantity, and update the forecast quantity as the customer shares new expectations. => 选择协议产品，设定不与其他期间重叠的起止日期，填写计划数量、价格和最小订购量，并随客户提供的新预期更新预测数量。
+%%translate hi help: Choose the agreement product, set the first and last day of the period without overlapping another, enter planned quantity, price and any minimum order quantity, and update the forecast quantity as the customer shares new expectations. => समझौता उत्पाद चुनें, किसी अन्य अवधि से टकराए बिना पहली और अंतिम तिथि तय करें, नियोजित मात्रा, मूल्य और न्यूनतम ऑर्डर मात्रा भरें, और ग्राहक की नई अपेक्षाओं के साथ पूर्वानुमान मात्रा अद्यतन करें।
+%%translate ar help: Choose the agreement product, set the first and last day of the period without overlapping another, enter planned quantity, price and any minimum order quantity, and update the forecast quantity as the customer shares new expectations. => اختر منتج الاتفاقية، وحدّد أول وآخر يوم للفترة دون تداخل مع غيرها، وأدخل الكمية المخططة والسعر وأي حد أدنى للطلب، وحدّث كمية التوقع كلما شارك العميل توقعات جديدة.
+%%translate es help: One period of an agreement product: what was committed, what is now expected and what was delivered. => Un periodo de un producto del acuerdo: lo comprometido, lo que ahora se espera y lo entregado.
+%%translate fr help: One period of an agreement product: what was committed, what is now expected and what was delivered. => Une période d’un produit de l’accord : l’engagé, l’attendu actuel et le livré.
+%%translate zh help: One period of an agreement product: what was committed, what is now expected and what was delivered. => 协议产品的一个期间：承诺量、当前预期量和已交付量。
+%%translate hi help: One period of an agreement product: what was committed, what is now expected and what was delivered. => समझौता उत्पाद की एक अवधि: क्या तय हुआ, अब क्या अपेक्षित है और क्या दिया गया।
+%%translate ar help: One period of an agreement product: what was committed, what is now expected and what was delivered. => فترة واحدة لمنتج الاتفاقية: ما التُزم به وما يُتوقع الآن وما سُلّم.
+%%translate es help: Agreement product whose period values this schedule records. => Producto del acuerdo cuyos valores por periodo registra este calendario.
+%%translate es help: The schedule is listed under that line. => El calendario se lista bajo esa línea.
+%%translate fr help: Agreement product whose period values this schedule records. => Produit de l’accord dont cet échéancier consigne les valeurs par période.
+%%translate fr help: The schedule is listed under that line. => L’échéancier est listé sous cette ligne.
+%%translate zh help: Agreement product whose period values this schedule records. => 本计划记录其分期数值的协议产品。
+%%translate zh help: The schedule is listed under that line. => 该计划列在此明细行下。
+%%translate hi help: Agreement product whose period values this schedule records. => वह समझौता उत्पाद जिसके अवधिवार मान यह अनुसूची दर्ज करती है।
+%%translate hi help: The schedule is listed under that line. => अनुसूची उसी पंक्ति के नीचे सूचीबद्ध होती है।
+%%translate ar help: Agreement product whose period values this schedule records. => منتج الاتفاقية الذي يسجل هذا الجدول قيم فتراته.
+%%translate ar help: The schedule is listed under that line. => يُدرج الجدول تحت ذلك السطر.
+%%translate es help: First date included in the performance bucket. => Primera fecha incluida en el tramo de cumplimiento.
+%%translate es help: Periods of one product should not overlap. => Los periodos de un producto no deben solaparse.
+%%translate fr help: First date included in the performance bucket. => Première date incluse dans la tranche.
+%%translate fr help: Periods of one product should not overlap. => Les périodes d’un même produit ne doivent pas se chevaucher.
+%%translate zh help: First date included in the performance bucket. => 该履约区间包含的首日。
+%%translate zh help: Periods of one product should not overlap. => 同一产品的期间不应重叠。
+%%translate hi help: First date included in the performance bucket. => प्रदर्शन खंड में शामिल पहली तिथि।
+%%translate hi help: Periods of one product should not overlap. => एक उत्पाद की अवधियाँ आपस में नहीं टकरानी चाहिए।
+%%translate ar help: First date included in the performance bucket. => أول تاريخ مشمول في شريحة الأداء.
+%%translate ar help: Periods of one product should not overlap. => لا ينبغي أن تتداخل فترات المنتج الواحد.
+%%translate es help: Last date included in the performance bucket. => Última fecha incluida en el tramo de cumplimiento.
+%%translate es help: Choose a date on or after the start of the same period. => Elija una fecha igual o posterior al inicio del periodo.
+%%translate fr help: Last date included in the performance bucket. => Dernière date incluse dans la tranche.
+%%translate fr help: Choose a date on or after the start of the same period. => Choisissez une date égale ou postérieure au début de la période.
+%%translate zh help: Last date included in the performance bucket. => 该履约区间包含的末日。
+%%translate zh help: Choose a date on or after the start of the same period. => 请选择不早于本期开始日的日期。
+%%translate hi help: Last date included in the performance bucket. => प्रदर्शन खंड में शामिल अंतिम तिथि।
+%%translate hi help: Choose a date on or after the start of the same period. => उसी अवधि के आरंभ या उसके बाद की तिथि चुनें।
+%%translate ar help: Last date included in the performance bucket. => آخر تاريخ مشمول في شريحة الأداء.
+%%translate ar help: Choose a date on or after the start of the same period. => اختر تاريخاً مساوياً لبداية الفترة أو بعدها.
+%%translate es help: Committed quantity for this period. => Cantidad comprometida para este periodo.
+%%translate es help: It stays as agreed even when expectations move. => Permanece como se pactó aunque cambien las expectativas.
+%%translate fr help: Committed quantity for this period. => Quantité engagée pour cette période.
+%%translate fr help: It stays as agreed even when expectations move. => Elle reste telle que convenue même si les attentes évoluent.
+%%translate zh help: Committed quantity for this period. => 本期承诺数量。
+%%translate zh help: It stays as agreed even when expectations move. => 即使预期变化，该数仍保持约定值。
+%%translate hi help: Committed quantity for this period. => इस अवधि के लिए प्रतिबद्ध मात्रा।
+%%translate hi help: It stays as agreed even when expectations move. => अपेक्षाएँ बदलने पर भी यह तय मान पर रहती है।
+%%translate ar help: Committed quantity for this period. => الكمية الملتزمة لهذه الفترة.
+%%translate ar help: It stays as agreed even when expectations move. => تبقى كما اتُّفق عليه وإن تغيرت التوقعات.
+%%translate es help: Latest collaborative expectation for this period. => Última expectativa conjunta para este periodo.
+%%translate es help: Planners read it when sizing supply. => Los planificadores la leen al dimensionar el suministro.
+%%translate fr help: Latest collaborative expectation for this period. => Dernière attente partagée pour cette période.
+%%translate fr help: Planners read it when sizing supply. => Les planificateurs s’en servent pour dimensionner l’approvisionnement.
+%%translate zh help: Latest collaborative expectation for this period. => 本期最新的协同预期。
+%%translate zh help: Planners read it when sizing supply. => 计划人员据此安排供应规模。
+%%translate hi help: Latest collaborative expectation for this period. => इस अवधि की नवीनतम साझा अपेक्षा।
+%%translate hi help: Planners read it when sizing supply. => योजनाकार आपूर्ति तय करते समय इसे पढ़ते हैं।
+%%translate ar help: Latest collaborative expectation for this period. => أحدث توقع مشترك لهذه الفترة.
+%%translate ar help: Planners read it when sizing supply. => يقرؤه المخططون عند تقدير حجم التوريد.
+%%translate es help: Fulfilled quantity loaded from operational systems. => Cantidad servida cargada desde los sistemas operativos.
+%%translate es help: It is evidence of performance and is not edited to match the plan. => Es prueba del cumplimiento y no se modifica para cuadrar con el plan.
+%%translate fr help: Fulfilled quantity loaded from operational systems. => Quantité livrée chargée depuis les systèmes opérationnels.
+%%translate fr help: It is evidence of performance and is not edited to match the plan. => C’est la preuve de l’exécution et elle n’est pas retouchée pour coller au plan.
+%%translate zh help: Fulfilled quantity loaded from operational systems. => 从业务系统载入的已交付数量。
+%%translate zh help: It is evidence of performance and is not edited to match the plan. => 它是履约凭证，不得为迎合计划而修改。
+%%translate hi help: Fulfilled quantity loaded from operational systems. => संचालन प्रणालियों से लाई गई पूरी हुई मात्रा।
+%%translate hi help: It is evidence of performance and is not edited to match the plan. => यह प्रदर्शन का प्रमाण है और योजना से मिलाने के लिए बदली नहीं जाती।
+%%translate ar help: Fulfilled quantity loaded from operational systems. => الكمية المنفذة المحمّلة من الأنظمة التشغيلية.
+%%translate ar help: It is evidence of performance and is not edited to match the plan. => هي دليل على الأداء ولا تُعدّل لمطابقة الخطة.
+%%translate es help: Agreed unit price for the period. => Precio unitario acordado para el periodo.
+%%translate es help: State it per unit in the agreement currency. => Indíquelo por unidad en la moneda del acuerdo.
+%%translate fr help: Agreed unit price for the period. => Prix unitaire convenu pour la période.
+%%translate fr help: State it per unit in the agreement currency. => Indiquez-le par unité dans la devise de l’accord.
+%%translate zh help: Agreed unit price for the period. => 本期约定单价。
+%%translate zh help: State it per unit in the agreement currency. => 按协议币种填写单位价格。
+%%translate hi help: Agreed unit price for the period. => अवधि के लिए तय इकाई मूल्य।
+%%translate hi help: State it per unit in the agreement currency. => इसे समझौते की मुद्रा में प्रति इकाई लिखें।
+%%translate ar help: Agreed unit price for the period. => سعر الوحدة المتفق عليه للفترة.
+%%translate ar help: State it per unit in the agreement currency. => اذكره للوحدة بعملة الاتفاقية.
+%%translate es help: Recognised amount loaded from fulfilled business. => Importe reconocido cargado desde el negocio cumplido.
+%%translate es help: Compare it with planned quantity multiplied by price. => Compárelo con la cantidad prevista multiplicada por el precio.
+%%translate fr help: Recognised amount loaded from fulfilled business. => Montant reconnu chargé depuis les affaires exécutées.
+%%translate fr help: Compare it with planned quantity multiplied by price. => Comparez-le à la quantité prévue multipliée par le prix.
+%%translate zh help: Recognised amount loaded from fulfilled business. => 从已履行业务载入的确认金额。
+%%translate zh help: Compare it with planned quantity multiplied by price. => 可与计划数量乘以价格进行比较。
+%%translate hi help: Recognised amount loaded from fulfilled business. => पूरे हुए कारोबार से लाई गई मान्य राशि।
+%%translate hi help: Compare it with planned quantity multiplied by price. => इसकी तुलना नियोजित मात्रा गुणा मूल्य से करें।
+%%translate ar help: Recognised amount loaded from fulfilled business. => المبلغ المعترف به المحمّل من الأعمال المنفذة.
+%%translate ar help: Compare it with planned quantity multiplied by price. => قارنه بالكمية المخططة مضروبة في السعر.
+%%translate es help: Minimum order quantity enforced for the period. => Cantidad mínima de pedido exigida en el periodo.
+%%translate es help: Leave it empty when no minimum applies. => Déjela vacía cuando no haya mínimo.
+%%translate fr help: Minimum order quantity enforced for the period. => Quantité minimale de commande exigée pour la période.
+%%translate fr help: Leave it empty when no minimum applies. => Laissez-la vide lorsqu’aucun minimum ne s’applique.
+%%translate zh help: Minimum order quantity enforced for the period. => 本期强制执行的最小订购量。
+%%translate zh help: Leave it empty when no minimum applies. => 无最低要求时请留空。
+%%translate hi help: Minimum order quantity enforced for the period. => अवधि के लिए लागू न्यूनतम ऑर्डर मात्रा।
+%%translate hi help: Leave it empty when no minimum applies. => कोई न्यूनतम न हो तो इसे खाली छोड़ें।
+%%translate ar help: Minimum order quantity enforced for the period. => الحد الأدنى لكمية الطلب المفروض للفترة.
+%%translate ar help: Leave it empty when no minimum applies. => اتركه فارغاً عند عدم وجود حد أدنى.
+%%translate es help: The application assigns this value to identify the Sales Agreement record and never changes it. => La aplicación asigna este valor para identificar el registro de «Acuerdo de ventas» y no lo cambia nunca.
+%%translate es help: Find and quote the record by its business name or number instead. => Busque y cite el registro por su nombre o número de negocio.
+%%translate fr help: The application assigns this value to identify the Sales Agreement record and never changes it. => L’application attribue cette valeur pour identifier l’enregistrement « Accord commercial » et ne la modifie jamais.
+%%translate fr help: Find and quote the record by its business name or number instead. => Recherchez et citez plutôt l’enregistrement par son nom ou son numéro métier.
+%%translate zh help: The application assigns this value to identify the Sales Agreement record and never changes it. => 应用分配此值用于标识“销售协议”记录，且永不更改。
+%%translate zh help: Find and quote the record by its business name or number instead. => 查找和引用记录时请使用其业务名称或编号。
+%%translate hi help: The application assigns this value to identify the Sales Agreement record and never changes it. => एप्लिकेशन “बिक्री अनुबंध” रिकॉर्ड की पहचान के लिए यह मान देता है और इसे कभी नहीं बदलता।
+%%translate hi help: Find and quote the record by its business name or number instead. => रिकॉर्ड को उसके व्यावसायिक नाम या संख्या से खोजें और उद्धृत करें।
+%%translate ar help: The application assigns this value to identify the Sales Agreement record and never changes it. => يعيّن التطبيق هذه القيمة لتعريف سجل «اتفاقية مبيعات» ولا يغيّرها أبداً.
+%%translate ar help: Find and quote the record by its business name or number instead. => ابحث عن السجل واذكره باسمه أو رقمه التجاري.
+%%translate es help: The application assigns this value to identify the Sales Agreement Schedule record and never changes it. => La aplicación asigna este valor para identificar el registro de «Calendario del acuerdo de ventas» y no lo cambia nunca.
+%%translate fr help: The application assigns this value to identify the Sales Agreement Schedule record and never changes it. => L’application attribue cette valeur pour identifier l’enregistrement « Échéancier de l’accord commercial » et ne la modifie jamais.
+%%translate zh help: The application assigns this value to identify the Sales Agreement Schedule record and never changes it. => 应用分配此值用于标识“销售协议执行计划”记录，且永不更改。
+%%translate hi help: The application assigns this value to identify the Sales Agreement Schedule record and never changes it. => एप्लिकेशन “बिक्री अनुबंध अनुसूची” रिकॉर्ड की पहचान के लिए यह मान देता है और इसे कभी नहीं बदलता।
+%%translate ar help: The application assigns this value to identify the Sales Agreement Schedule record and never changes it. => يعيّن التطبيق هذه القيمة لتعريف سجل «جدول اتفاقية المبيعات» ولا يغيّرها أبداً.
+%%translate es help: The application assigns this value to identify the Sales Agreement Product record and never changes it. => La aplicación asigna este valor para identificar el registro de «Producto del acuerdo de ventas» y no lo cambia nunca.
+%%translate fr help: The application assigns this value to identify the Sales Agreement Product record and never changes it. => L’application attribue cette valeur pour identifier l’enregistrement « Produit de l’accord commercial » et ne la modifie jamais.
+%%translate zh help: The application assigns this value to identify the Sales Agreement Product record and never changes it. => 应用分配此值用于标识“销售协议产品”记录，且永不更改。
+%%translate hi help: The application assigns this value to identify the Sales Agreement Product record and never changes it. => एप्लिकेशन “बिक्री अनुबंध उत्पाद” रिकॉर्ड की पहचान के लिए यह मान देता है और इसे कभी नहीं बदलता।
+%%translate ar help: The application assigns this value to identify the Sales Agreement Product record and never changes it. => يعيّن التطبيق هذه القيمة لتعريف سجل «منتج اتفاقية المبيعات» ولا يغيّرها أبداً.
