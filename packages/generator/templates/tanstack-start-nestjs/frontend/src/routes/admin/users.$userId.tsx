@@ -177,8 +177,8 @@ function UserDetailPage() {
       <header className="border-b border-border bg-gradient-to-r from-background to-muted/30">
         <div className="container-swiss pt-2 pb-0">
           <ADBreadcrumb levels={[
-            { label: 'Administration', onClick: () => void navigate({ to: '/admin' }) },
-            { label: 'User Management', onClick: () => void navigate({ to: '/admin/users' }) },
+            { label: t('common.administration'), onClick: () => void navigate({ to: '/admin' }) },
+            { label: t('adminPages.userManagement'), onClick: () => void navigate({ to: '/admin/users' }) },
             { label: user?.name ?? userId },
           ]} />
         </div>

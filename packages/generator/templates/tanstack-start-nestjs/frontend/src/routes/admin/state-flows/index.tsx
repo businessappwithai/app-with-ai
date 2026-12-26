@@ -150,8 +150,8 @@ function StateFlowsListPage() {
         <div className="container-swiss pt-2 pb-0">
           <ADBreadcrumb
             levels={[
-              { label: "Administration", onClick: () => void navigate({ to: "/admin" }) },
-              { label: "State Flows" },
+              { label: t("common.administration"), onClick: () => void navigate({ to: "/admin" }) },
+              { label: t("adminPages.stateFlows") },
             ]}
           />
         </div>

@@ -149,8 +149,8 @@ function WorkflowsListPage() {
         <div className="container-swiss pt-2 pb-0">
           <ADBreadcrumb
             levels={[
-              { label: "Administration", onClick: () => void navigate({ to: "/admin" }) },
-              { label: "Workflows" },
+              { label: t("common.administration"), onClick: () => void navigate({ to: "/admin" }) },
+              { label: t("adminPages.workflows") },
             ]}
           />
         </div>

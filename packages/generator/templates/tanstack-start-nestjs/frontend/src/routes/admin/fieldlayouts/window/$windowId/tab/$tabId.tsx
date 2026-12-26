@@ -146,8 +146,8 @@ function FieldLayoutDetailPage() {
     return (
       <div className="max-w-[1400px] mx-auto px-6 py-6 space-y-6">
         <ADBreadcrumb levels={[
-          { label: "Administration", onClick: nav("/admin") },
-          { label: "Field Layouts", onClick: nav("/admin/fieldlayouts") },
+          { label: t("common.administration"), onClick: nav("/admin") },
+          { label: t("adminPages.fieldLayouts"), onClick: nav("/admin/fieldlayouts") },
           { label: "Loading…" },
         ]} />
         <div className="space-y-3">
@@ -164,8 +164,8 @@ function FieldLayoutDetailPage() {
       {/* Header */}
       <div>
         <ADBreadcrumb levels={[
-          { label: "Administration", onClick: nav("/admin") },
-          { label: "Field Layouts", onClick: nav("/admin/fieldlayouts") },
+          { label: t("common.administration"), onClick: nav("/admin") },
+          { label: t("adminPages.fieldLayouts"), onClick: nav("/admin/fieldlayouts") },
           { label: windowName },
           { label: tabName },
         ]} />

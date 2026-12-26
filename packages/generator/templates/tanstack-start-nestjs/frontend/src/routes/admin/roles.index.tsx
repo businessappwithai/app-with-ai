@@ -51,8 +51,8 @@ function RolesPage() {
       <header className="sticky top-0 z-10 bg-card border-b border-border">
         <div className="container-swiss pt-2 pb-0">
           <ADBreadcrumb levels={[
-            { label: 'Administration', onClick: () => void navigate({ to: '/admin' }) },
-            { label: 'Role Management' },
+            { label: t('common.administration'), onClick: () => void navigate({ to: '/admin' }) },
+            { label: t('adminPages.roleManagement') },
           ]} />
         </div>
         <div className="container-swiss">

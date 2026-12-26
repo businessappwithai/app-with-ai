@@ -187,8 +187,8 @@ function RoleDetailPage() {
       <header className="border-b border-border bg-gradient-to-r from-background to-muted/30">
         <div className="container-swiss pt-2 pb-0">
           <ADBreadcrumb levels={[
-            { label: 'Administration', onClick: () => void navigate({ to: '/admin' }) },
-            { label: 'Role Management', onClick: () => void navigate({ to: '/admin/roles' }) },
+            { label: t('common.administration'), onClick: () => void navigate({ to: '/admin' }) },
+            { label: t('adminPages.roleManagement'), onClick: () => void navigate({ to: '/admin/roles' }) },
             { label: role?.name ?? roleName },
           ]} />
         </div>

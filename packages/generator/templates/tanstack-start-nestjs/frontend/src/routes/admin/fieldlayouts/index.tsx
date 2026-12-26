@@ -122,8 +122,8 @@ function FieldLayoutsListPage() {
       {/* Header */}
       <div>
         <ADBreadcrumb levels={[
-          { label: "Administration", onClick: nav("/admin") },
-          { label: "Field Layouts" },
+          { label: t("common.administration"), onClick: nav("/admin") },
+          { label: t("adminPages.fieldLayouts") },
         ]} />
         <div className="flex items-center justify-between mt-2">
           <div className="flex items-center gap-3">

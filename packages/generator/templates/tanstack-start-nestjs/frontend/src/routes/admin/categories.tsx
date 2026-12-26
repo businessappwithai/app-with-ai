@@ -231,8 +231,8 @@ function CategoriesPage() {
   return (
       <div className="p-6 space-y-6" data-testid="admin-categories">
         <ADBreadcrumb levels={[
-          { label: 'Administration', onClick: () => void navigate({ to: '/admin' }) },
-          { label: 'Entity Categories' },
+          { label: t('common.administration'), onClick: () => void navigate({ to: '/admin' }) },
+          { label: t('adminPages.entityCategories') },
         ]} />
         <div className="flex items-start justify-between gap-4">
           <div className="flex items-center gap-3">

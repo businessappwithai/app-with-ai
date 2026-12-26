@@ -110,8 +110,8 @@ function AccessControlListView({ onSelect }: { onSelect: (id: string) => void })
         <div className="container-swiss pt-2 pb-0">
           <ADBreadcrumb
             levels={[
-              { label: 'Administration', onClick: () => void navigate({ to: '/admin' }) },
-              { label: 'Access Controls' },
+              { label: t('common.administration'), onClick: () => void navigate({ to: '/admin' }) },
+              { label: t('adminPages.accessControls') },
             ]}
           />
         </div>
@@ -473,8 +473,8 @@ function AccessControlDetailView({ accessControlId, onBack }: { accessControlId:
         <div className="container-swiss pt-2 pb-0">
           <ADBreadcrumb
             levels={[
-              { label: 'Administration', onClick: () => void navigate({ to: '/admin' }) },
-              { label: 'Access Controls', onClick: onBack },
+              { label: t('common.administration'), onClick: () => void navigate({ to: '/admin' }) },
+              { label: t('adminPages.accessControls'), onClick: onBack },
               { label: ac?.name ?? 'Loading…' },
             ]}
           />

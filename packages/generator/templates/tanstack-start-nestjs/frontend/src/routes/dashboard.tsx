@@ -388,8 +388,8 @@ function DashboardPage() {
         {/* The way back to the business entities, for an administrator only.
             Everyone else sees them above and needs no control at all. */}
         {isAdministrator && !error && groupedEntityCount > 0 && (
-          <div className="flex items-center justify-between gap-3 swiss-card p-4">
-            <p className="text-sm text-muted-foreground">
+          <div className="flex flex-wrap items-center justify-between gap-3 swiss-card p-4">
+            <p className="flex-1 min-w-[min(16rem,100%)] text-sm text-muted-foreground">
               {showEntitiesAsAdmin
                 ? t('dashboard.showingApplicationsBusinessEntities', { groupedEntityCount })
                 : t('dashboard.applicationBusinessEntitiesTheyHidden', { groupedEntityCount })}
@@ -473,7 +473,7 @@ function DashboardPage() {
 function ManualBanner() {
   return (
     <section className="flex flex-wrap items-center gap-5 rounded-lg border border-border border-s-4 border-s-primary bg-card p-5">
-      <div className="flex-1 min-w-[20rem]">
+      <div className="flex-1 min-w-[min(20rem,100%)]">
         <h2 className="text-sm font-semibold mb-1">{t('dashboard.manual')}</h2>
         <p className="text-sm text-muted-foreground max-w-prose">
           {t('dashboard.everyKindRecordKeepsEvery', { appname: APP_NAME })}
@@ -506,7 +506,7 @@ function AccessControlsBanner() {
       <div className="flex items-center gap-3 flex-shrink-0">
         <ShieldCheck className="w-5 h-5 text-primary" />
       </div>
-      <div className="flex-1 min-w-[20rem]">
+      <div className="flex-1 min-w-[min(20rem,100%)]">
         <h2 className="text-sm font-semibold mb-1">{t('common.accessControls')}</h2>
         <p className="text-sm text-muted-foreground">
           {data
