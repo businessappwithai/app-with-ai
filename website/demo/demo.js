@@ -59,7 +59,7 @@
   }
   function go(n) {
     i = Math.max(0, Math.min(STEPS.length - 1, n));
-    try { history.replaceState(null, '', i === 0 ? location.pathname + location.search : '#step-' + (i + 1)); } catch (e) {}
+    try { history.replaceState(null, '', location.pathname + location.search + (i === 0 ? '' : '#step-' + (i + 1))); } catch (e) {}
     render();
   }
   function advance() { go(i === STEPS.length - 1 ? 0 : i + 1); }

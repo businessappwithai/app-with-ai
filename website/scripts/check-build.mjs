@@ -19,6 +19,7 @@ import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { GOOGLE_TAG, isPage, listPublished } from "../plugins/site-pages.mjs";
+import { TRANSLATED } from "./i18n/languages.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const BUILD = path.join(ROOT, "build");
@@ -41,7 +42,9 @@ console.log("1. Pages");
 for (const { rel, src } of pages) {
   const built = path.join(BUILD, rel);
   const body = readFileSync(path.join(ROOT, src), "utf8").match(/<body[^>]*>([\s\S]*)<\/body>/i)?.[1];
-  held(existsSync(built) && body !== undefined && readFileSync(built, "utf8").includes(body),
+  // The one thing the build adds to a body is the language picker.
+  const served = existsSync(built) ? readFileSync(built, "utf8").replace(/<!--lang-->[\s\S]*?<!--\/lang-->/g, "") : "";
+  held(body !== undefined && served.includes(body),
     `${rel} is served at /${rel === "index.html" ? "" : rel} with its body unchanged`);
 }
 
@@ -96,6 +99,12 @@ for (const [base, chapters] of [
       `${rel} is built, carries the Google tag and has every picture it names`
     );
   }
+}
+
+console.log("\n6. The other languages");
+for (const { code } of TRANSLATED) {
+  const missing = pages.filter(({ rel }) => !existsSync(path.join(BUILD, code, rel)));
+  held(missing.length === 0, `/${code}/ has every page${missing.length ? `: missing ${missing[0].rel}` : ""}`);
 }
 
 console.log(`\n${failed === 0 ? "OK — the build serves the site unchanged." : `${failed} check(s) failed.`}`);

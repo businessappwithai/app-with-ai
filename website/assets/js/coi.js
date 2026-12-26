@@ -36,7 +36,9 @@
   if (reloads >= 2) return;
 
   navigator.serviceWorker
-    .register("coi-sw.js", { scope: "./" })
+    .register(new URL("coi-sw.js", window.location.href), {
+      scope: new URL("./", window.location.href).pathname,
+    })
     .then(function (registration) {
       // Already registered from an earlier visit but not yet controlling this
       // load: one reload puts it in charge.

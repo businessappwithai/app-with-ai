@@ -13,8 +13,10 @@
 // is copied into the build unchanged after Docusaurus has written its own
 // files, so every URL a language model or an old link was given still answers.
 
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { idOf, readDir, TRANSLATED, translator } from "../scripts/i18n/catalog.mjs";
+import { headExtras, translatePage, withSwitcher } from "../scripts/i18n/page.mjs";
 
 // What is build tooling rather than part of the published site. Everything
 // else at the repository root is published.
@@ -29,6 +31,8 @@ export const NOT_PUBLISHED = new Set([
   "node_modules",
   "plugins",
   "src",
+  // The translations: read by the build, which writes the /<lang>/ pages from them.
+  "translations",
   // Docusaurus copies this folder to the root of the build itself.
   "static",
   "bun.lock",
@@ -146,8 +150,13 @@ export function readPage(file) {
   return { head: parseHead(headText.slice(GOOGLE_TAG.length)), body: body[1] };
 }
 
+// The showcase pages, as src/pages/showcase/ names them.
+const showcaseFiles = (root) =>
+  listFiles(path.join(root, "src/pages/showcase")).filter((f) => f.endsWith(".jsx"));
+
 export default function sitePages(context) {
   const root = context.siteDir;
+  const base = context.baseUrl;
 
   return {
     name: "site-pages",
@@ -159,9 +168,28 @@ export default function sitePages(context) {
     },
 
     async loadContent() {
-      return listPublished(root)
+      const english = listPublished(root)
         .filter((f) => isPage(f.rel))
         .map((f) => ({ rel: f.rel, ...readPage(path.join(root, f.src)) }));
+      const pages = new Set([
+        ...english.map((p) => p.rel),
+        ...showcaseFiles(root).map((f) => `showcase/${f.replace(/\.jsx$/, ".html")}`),
+      ]);
+      const translated = TRANSLATED.flatMap((language) => {
+        const t = translator(root, language.code);
+        return english.map((page) => ({
+          rel: `${language.code}/${page.rel}`,
+          ...translatePage(page, { rel: page.rel, language, base, pages, t }),
+        }));
+      });
+      return [
+        ...english.map((p) => ({
+          rel: p.rel,
+          head: [...p.head, ...headExtras(p.rel, base)],
+          body: withSwitcher(p.body, p.rel, "en", base),
+        })),
+        ...translated,
+      ];
     },
 
     async contentLoaded({ content, actions }) {
@@ -177,6 +205,26 @@ export default function sitePages(context) {
             modules: { page: data },
             exact: true,
           });
+        }
+      }
+
+      const source = readDir(path.join(root, "translations/source"));
+      for (const { code: lang, tag, dir } of TRANSLATED) {
+        const t = translator(root, lang);
+        const strings = Object.fromEntries(
+          Object.values(source).flatMap((english) => (t(english) ? [[english, t(english)]] : []))
+        );
+        const words = await actions.createData(`words-${lang}.json`, JSON.stringify({ lang, tag, dir, strings }));
+        for (const file of showcaseFiles(root)) {
+          const name = await actions.createData(`showcase-${lang}-${idOf(file)}.json`, JSON.stringify(file));
+          for (const routePath of routesFor(`${lang}/showcase/${file.replace(/\.jsx$/, ".html")}`)) {
+            actions.addRoute({
+              path: routePath,
+              component: "@site/src/components/LocalizedShowcase.jsx",
+              modules: { words, file: name },
+              exact: true,
+            });
+          }
         }
       }
     },
@@ -199,6 +247,22 @@ export default function sitePages(context) {
         if (existsSync(dest)) throw new Error(`${rel} would overwrite a file Docusaurus wrote`);
         mkdirSync(path.dirname(dest), { recursive: true });
         copyFileSync(path.join(root, src), dest);
+      }
+
+      // What the page scripts write, per language, for assets/js/i18n-runtime.js.
+      const runtime = path.join(root, "translations/source/runtime.json");
+      const inserted = existsSync(runtime) ? JSON.parse(readFileSync(runtime, "utf8")) : [];
+      for (const { code: lang } of TRANSLATED) {
+        const t = translator(root, lang);
+        const dir = path.join(outDir, lang);
+        mkdirSync(path.join(dir, "guide"), { recursive: true });
+        writeFileSync(
+          path.join(dir, "strings.json"),
+          JSON.stringify(Object.fromEntries(inserted.flatMap((s) => (t(s) ? [[s, t(s)]] : []))))
+        );
+        // A service worker controls only what is beside or below it, so the
+        // isolation worker of chapter 10 is needed beside each translation too.
+        copyFileSync(path.join(root, "html/coi-sw.js"), path.join(dir, "guide/coi-sw.js"));
       }
     },
   };

@@ -419,7 +419,7 @@ for (const node of document.querySelectorAll("[data-eml-version]")) {
  * that is actually answering.
  */
 for (const node of document.querySelectorAll("[data-url]")) {
-  node.textContent = new URL(node.dataset.url, window.location.href).href;
+  node.textContent = new URL(node.dataset.url, document.baseURI).href;
 }
 
 await load("crm");

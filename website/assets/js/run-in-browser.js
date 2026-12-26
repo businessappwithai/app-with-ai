@@ -32,9 +32,9 @@ import { checkAndFix } from "../../guide/fixer.js";
 import { generateFromSource } from "./appwithai-wasm.js";
 import { createZip } from "./zip.js";
 
-const BASE = new URL("wasm-app/run/", window.location.href).pathname;
-const SW_URL = new URL("wasm-app/sw.js", window.location.href).pathname;
-const SW_SCOPE = new URL("wasm-app/", window.location.href).pathname;
+const BASE = new URL("wasm-app/run/", document.baseURI).pathname;
+const SW_URL = new URL("wasm-app/sw.js", document.baseURI).pathname;
+const SW_SCOPE = new URL("wasm-app/", document.baseURI).pathname;
 
 const BUILT_IN = {
   crm: { path: "models/crm.eml.mmd", label: "crm.eml.mmd", name: "Acme CRM" },
@@ -1101,7 +1101,7 @@ async function run(fresh) {
     frame.src = url;
 
     $("stage").classList.add("is-shown");
-    $("stage-url").textContent = new URL(url, window.location.href).href;
+    $("stage-url").textContent = new URL(url, document.baseURI).href;
     $("reset").hidden = false;
 
     $("credentials").hidden = false;
@@ -1332,7 +1332,7 @@ const titleCase = (value) => value.replace(/\b\w/g, (character) => character.toU
  */
 async function findVendoredPglite() {
   try {
-    const url = new URL("../assets/vendor/pglite/index.js", window.location.href).href;
+    const url = new URL("../assets/vendor/pglite/index.js", document.baseURI).href;
     const response = await fetch(url, { method: "HEAD" });
     if (response.ok) state.pgliteUrl = url;
   } catch {

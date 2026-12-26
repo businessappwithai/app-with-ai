@@ -1,0 +1,129 @@
+/* The language picker every page carries, and what right-to-left needs. */
+.lang-switch {
+  position: fixed;
+  inset-block-end: 1rem;
+  inset-inline-end: 1rem;
+  z-index: 1000;
+  font: 500 0.875rem/1.4 system-ui, sans-serif;
+}
+.lang-switch summary,
+.lang-switch ul {
+  background: #111827;
+  color: #f9fafb;
+  border: 1px solid #374151;
+  border-radius: 0.6rem;
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.3);
+}
+.lang-switch summary {
+  list-style: none;
+  cursor: pointer;
+  padding: 0.55rem 0.9rem;
+}
+.lang-switch summary::-webkit-details-marker {
+  display: none;
+}
+.lang-switch ul {
+  position: absolute;
+  inset-block-end: calc(100% + 0.4rem);
+  inset-inline-end: 0;
+  min-width: 10rem;
+  margin: 0;
+  padding: 0.3rem;
+  list-style: none;
+}
+.lang-switch li {
+  margin: 0;
+}
+.lang-switch li a {
+  display: block;
+  padding: 0.45rem 0.7rem;
+  border-radius: 0.4rem;
+  color: #f9fafb;
+  text-decoration: none;
+}
+.lang-switch li a:hover,
+.lang-switch li a[aria-current] {
+  background: #374151;
+  color: #fff;
+}
+
+/* Code, commands and addresses read left to right in every language. */
+[dir="rtl"] pre,
+[dir="rtl"] code,
+[dir="rtl"] kbd,
+[dir="rtl"] samp {
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+[dir="rtl"] pre {
+  text-align: left;
+}
+/* Letter spacing breaks Arabic's joined letters and Devanagari's headline. */
+:lang(ar) *:not(code):not(pre),
+:lang(hi) *:not(code):not(pre) {
+  letter-spacing: normal !important;
+}
+
+/* In the header menu the picker is one of the items, not a floating button. */
+.nav-list .lang-item .lang-switch,
+.sc-bar .lang-switch {
+  position: relative;
+  inset: auto;
+}
+.nav-list .lang-item ul,
+.sc-bar .lang-switch ul {
+  display: block;
+  position: absolute;
+  inset-block: calc(100% + 0.4rem) auto;
+  inset-inline: auto 0;
+}
+.nav-list .lang-item li a {
+  white-space: nowrap;
+}
+@media (max-width: 767px) {
+  .nav.mobile-open .lang-item ul {
+    position: static;
+    margin-top: 0.4rem;
+  }
+}
+
+/* The header menu has one item more than it was sized for, and translations run
+   longer than the English: let it wrap rather than push the page sideways. */
+@media (min-width: 768px) {
+  .header .nav {
+    min-width: 0;
+  }
+  .header .nav-list {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    align-items: center;
+    row-gap: 0.4rem;
+  }
+}
+
+.lang-switch .lang-code {
+  display: none;
+}
+/* A narrow desktop: the language's code, and a closer menu, keep one row. */
+@media (min-width: 768px) and (max-width: 1599px) {
+  .nav-list .lang-switch .lang-name {
+    display: none;
+  }
+  .nav-list .lang-switch .lang-code {
+    display: inline;
+  }
+  .header .nav-list {
+    column-gap: 0.65rem;
+  }
+  .header .nav-list .btn {
+    padding-inline: 0.7rem;
+    margin-inline: 0 !important;
+  }
+}
+
+/* The contact form's hidden spam trap is parked off the left edge, which
+   right-to-left can scroll to: park it off the right. */
+[dir="rtl"] input[name="_honey"] {
+  left: auto !important;
+  right: -9999px !important;
+}

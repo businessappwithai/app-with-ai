@@ -87,8 +87,8 @@ document.addEventListener('DOMContentLoaded', function() {
   // Active nav link highlighting
   const currentPage = window.location.pathname.split('/').pop() || 'index.html';
   document.querySelectorAll('.nav-link').forEach(link => {
-    const href = link.getAttribute('href');
-    if (href === currentPage || (currentPage === '' && href === 'index.html')) {
+    const target = link.pathname.split('/').pop() || 'index.html';
+    if (target === currentPage && !link.hash) {
       link.classList.add('active');
     }
   });
@@ -194,7 +194,7 @@ document.addEventListener('DOMContentLoaded', function() {
   // carries data-url with a path relative to the page, and is rewritten here, so
   // what a visitor copies always points at the site they are looking at.
   document.querySelectorAll('[data-url]').forEach(node => {
-    node.textContent = new URL(node.dataset.url, window.location.href).href;
+    node.textContent = new URL(node.dataset.url, document.baseURI).href;
   });
 
   // Copy-to-clipboard for prompt blocks.
