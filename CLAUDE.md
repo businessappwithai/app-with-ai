@@ -718,6 +718,10 @@ table column, and only the browser computes them. So nothing the server evaluate
 reports (`serverColumnReads` in `checker.ts`; a new directive the server evaluates is added there).
 Design and limits: `docs/roll-up-and-calculated.md`.
 
+**A header total is a rollup unless a business rule reads it** (the owner's rule). `EML198` warns on a
+total-named column of an entity with `parent:` line items that carry money and that no rule or workflow
+reads; a report is not a reason to store it (it adds up the child table, under a `rolled_<column>` name).
+
 ### The Field window — every property does something, and there is no X/Y
 
 Admin → Windows, Tabs & Fields → **Field** edits `sys_field`, and every column of it is read

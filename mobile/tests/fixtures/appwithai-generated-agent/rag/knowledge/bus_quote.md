@@ -18,11 +18,11 @@ Opened in the **Quote** window, on the **Quote** tab.
 - **Valid Until**, Date — The day this offer expires.
 
 ### Totals — What the customer is asked to pay — the lines' subtotal, the discount, tax, and the grand total.
-- **Subtotal**, Amount, required — The line items added up, before discount and tax.
+- **Subtotal**, Computed (read only), read only, Computed on screen, not stored: the total of Line Total over its Quote Line Item rows. — The line items added up, before discount and tax.
 - **Discount Percent**, Amount — A discount across the whole quote. Past the approval threshold it needs a manager.
 - **Discount Amount**, Amount — The discount in money, where it was agreed as an amount rather than a percentage.
 - **Tax Amount**, Amount — Tax on the discounted subtotal.
-- **Grand Total**, Amount, required — What the customer will actually pay. Calculated — do not type into it.
+- **Grand Total**, Computed (read only), read only, Computed on screen, not stored: = @subtotal@ - coalesce(@discount_amount@, 0) + coalesce(@tax_amount@, 0) — What the customer will actually pay: the line items, less the discount, plus tax.
 
 ### Approval — Who signed off a discount beyond a rep's authority, when, and on what grounds.
 - **Approved By Id**, Lookup, points at User — The manager who approved this quote's discount. Empty until one does.

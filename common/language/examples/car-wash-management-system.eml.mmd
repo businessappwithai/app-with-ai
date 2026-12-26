@@ -202,10 +202,10 @@ erDiagram
   datetime opened_at
   datetime promised_at OPTIONAL
   datetime completed_at OPTIONAL
-  decimal subtotal
-  decimal discount_total
-  decimal tax_total
-  decimal grand_total
+  decimal subtotal OPTIONAL
+  decimal discount_total OPTIONAL
+  decimal tax_total OPTIONAL
+  decimal grand_total OPTIONAL
   text internal_notes OPTIONAL
     }
     WorkOrderLine {
@@ -217,6 +217,7 @@ erDiagram
   string description
   decimal quantity
   decimal unit_price
+  decimal gross_amount OPTIONAL
   decimal discount_amount
   decimal tax_amount
   decimal line_total
@@ -307,7 +308,7 @@ erDiagram
   string status
   date ordered_on OPTIONAL
   date expected_on OPTIONAL
-  decimal total_amount
+  decimal total_amount OPTIONAL
   text notes OPTIONAL
     }
     PurchaseOrderLine {
@@ -973,9 +974,13 @@ Customer ||--o{ CustomerFeedback : "submits"
 %%field WorkOrder.promised_at help: Customer commitment used to flag delayed work.
 %%field WorkOrder.completed_at help: Time quality approval finished and the vehicle became ready.
 %%field WorkOrder.subtotal help: Value before tax and discounts, recomputed from work-order lines.
+%%field WorkOrder.subtotal rollup: sum(WorkOrderLine.gross_amount)
 %%field WorkOrder.discount_total help: Authorized discounts applied to the order.
+%%field WorkOrder.discount_total rollup: sum(WorkOrderLine.discount_amount)
 %%field WorkOrder.tax_total help: Tax charged according to priced lines and site rules.
+%%field WorkOrder.tax_total rollup: sum(WorkOrderLine.tax_amount)
 %%field WorkOrder.grand_total help: Final customer amount before recorded payments and refunds.
+%%field WorkOrder.grand_total calculated: @subtotal@ - @discount_total@ + @tax_total@
 %%field WorkOrder.internal_notes help: Operational detail not intended for the customer receipt.
 %%section entity: WorkOrder; name: Job identity; help: The location, vehicle, origin, and accountable worker for this service.; rows: work_order_number, site_id | customer_id, vehicle_id | booking_id, queue_ticket_id | employee_id, opened_at
 %%section entity: WorkOrder; name: Commitment; help: When staff promised and actually completed the work.; rows: promised_at,completed_at
@@ -993,11 +998,13 @@ Customer ||--o{ CustomerFeedback : "submits"
 %%field WorkOrderLine.description help: Receipt wording that captures exactly what was agreed.
 %%field WorkOrderLine.quantity help: Units, vehicles, or minutes charged according to the service billing mode.
 %%field WorkOrderLine.unit_price help: Price for one unit at the time of sale.
+%%field WorkOrderLine.gross_amount help: Quantity times unit price, before discount and tax.
+%%field WorkOrderLine.gross_amount calculated: round(@quantity@ * @unit_price@, 2)
 %%field WorkOrderLine.discount_amount help: Discount allocated to this line for margin and promotion analysis.
 %%field WorkOrderLine.tax_amount help: Tax allocated to this line for compliant reporting.
 %%field WorkOrderLine.line_total help: Net amount added to the work-order grand total.
 %%section entity: WorkOrderLine; name: Line scope; help: What was sold or adjusted and why it belongs on this job.; rows: work_order_id,line_type | service_id,promotion_id | description
-%%section entity: WorkOrderLine; name: Line value; help: Quantity and immutable sale-time amounts used for receipts and margin.; rows: quantity,unit_price | discount_amount,tax_amount | line_total
+%%section entity: WorkOrderLine; name: Line value; help: Quantity and immutable sale-time amounts used for receipts and margin.; rows: quantity,unit_price | gross_amount | discount_amount,tax_amount | line_total
 %%entity VehicleInspection help: Pre- and post-service evidence of vehicle condition and safety exceptions. It supports customer authorization, damage review, and quality control.
 %%entity VehicleInspection icon: ScanLine
 %%entity VehicleInspection identifier: work_order_id, employee_id
@@ -1100,6 +1107,7 @@ Customer ||--o{ CustomerFeedback : "submits"
 %%field PurchaseOrder.ordered_on help: Date the approved commitment was sent to the vendor.
 %%field PurchaseOrder.expected_on help: Promised delivery date used to identify late supply.
 %%field PurchaseOrder.total_amount help: Authorized total of all order lines before payment processing.
+%%field PurchaseOrder.total_amount rollup: sum(PurchaseOrderLine.line_total)
 %%field PurchaseOrder.notes help: Delivery, substitution, or commercial instructions for the vendor and receiver.
 %%section entity: PurchaseOrder; name: Purchase; help: Where, from whom, and by whom the commitment is raised.; rows: purchase_order_number, site_id | vendor_id, employee_id | ordered_on, expected_on | total_amount
 %%section entity: PurchaseOrder; name: Instructions; help: Information purchasing and receiving need beyond the line items.; rows: notes
@@ -1875,13 +1883,13 @@ voided --> draft : reopen
 %%rbac role:manager|site_operator on FleetInvoice.settle
 %%rbac role:manager on FleetInvoice.mark_overdue
 %%rbac role:manager on FleetInvoice.reopen
-%%report sales-by-site title: Sales value by site chart: bar x: site y: total help: Management and operating roles use this result to identify the condition, assign action, and verify improvement. sql: SELECT s.name AS site, SUM(w.grand_total) AS total FROM bus_work_order w JOIN bus_site s ON w.site_id = s.id WHERE w.deleted_at IS NULL AND s.deleted_at IS NULL GROUP BY s.name
+%%report sales-by-site title: Sales value by site chart: bar x: site y: total help: Management and operating roles use this result to identify the condition, assign action, and verify improvement. sql: SELECT s.name AS site, SUM(w.rolled_grand_total) AS total FROM (SELECT h.*, (SELECT COALESCE(SUM(ROUND((l.quantity * l.unit_price)::numeric, 2) - COALESCE(l.discount_amount, 0) + COALESCE(l.tax_amount, 0)), 0) FROM bus_work_order_line l WHERE l.work_order_id = h.id AND l.deleted_at IS NULL) AS rolled_grand_total FROM bus_work_order h) w JOIN bus_site s ON w.site_id = s.id WHERE w.deleted_at IS NULL AND s.deleted_at IS NULL GROUP BY s.name
 %%report orders-by-site title: Work orders by site chart: bar x: site y: total help: Management and operating roles use this result to identify the condition, assign action, and verify improvement. sql: SELECT s.name AS site, COUNT(*) AS total FROM bus_work_order w JOIN bus_site s ON w.site_id = s.id WHERE w.deleted_at IS NULL AND s.deleted_at IS NULL GROUP BY s.name
-%%report sales-by-month title: Sales value by month chart: line x: month y: total help: Management and operating roles use this result to identify the condition, assign action, and verify improvement. sql: SELECT DATE_TRUNC('month', w.opened_at) AS month, SUM(w.grand_total) AS total FROM bus_work_order w WHERE w.deleted_at IS NULL GROUP BY DATE_TRUNC('month', w.opened_at)
+%%report sales-by-month title: Sales value by month chart: line x: month y: total help: Management and operating roles use this result to identify the condition, assign action, and verify improvement. sql: SELECT DATE_TRUNC('month', w.opened_at) AS month, SUM(w.rolled_grand_total) AS total FROM (SELECT h.*, (SELECT COALESCE(SUM(ROUND((l.quantity * l.unit_price)::numeric, 2) - COALESCE(l.discount_amount, 0) + COALESCE(l.tax_amount, 0)), 0) FROM bus_work_order_line l WHERE l.work_order_id = h.id AND l.deleted_at IS NULL) AS rolled_grand_total FROM bus_work_order h) w WHERE w.deleted_at IS NULL GROUP BY DATE_TRUNC('month', w.opened_at)
 %%report orders-by-month title: Work orders by month chart: line x: month y: total help: Management and operating roles use this result to identify the condition, assign action, and verify improvement. sql: SELECT DATE_TRUNC('month', w.opened_at) AS month, COUNT(*) AS total FROM bus_work_order w WHERE w.deleted_at IS NULL GROUP BY DATE_TRUNC('month', w.opened_at)
-%%report average-ticket-by-site title: Average ticket by site chart: bar x: site y: average_total help: Management and operating roles use this result to identify the condition, assign action, and verify improvement. sql: SELECT s.name AS site, AVG(w.grand_total) AS average_total FROM bus_work_order w JOIN bus_site s ON w.site_id = s.id WHERE w.deleted_at IS NULL AND s.deleted_at IS NULL GROUP BY s.name
-%%report discount-rate-by-site title: Discount value by site chart: bar x: site y: discount_total help: Management and operating roles use this result to identify the condition, assign action, and verify improvement. sql: SELECT s.name AS site, SUM(w.discount_total) AS discount_total FROM bus_work_order w JOIN bus_site s ON w.site_id = s.id WHERE w.deleted_at IS NULL AND s.deleted_at IS NULL GROUP BY s.name
-%%report tax-collected-by-site title: Tax collected by site chart: bar x: site y: tax_total help: Management and operating roles use this result to identify the condition, assign action, and verify improvement. sql: SELECT s.name AS site, SUM(w.tax_total) AS tax_total FROM bus_work_order w JOIN bus_site s ON w.site_id = s.id WHERE w.deleted_at IS NULL AND s.deleted_at IS NULL GROUP BY s.name
+%%report average-ticket-by-site title: Average ticket by site chart: bar x: site y: average_total help: Management and operating roles use this result to identify the condition, assign action, and verify improvement. sql: SELECT s.name AS site, AVG(w.rolled_grand_total) AS average_total FROM (SELECT h.*, (SELECT COALESCE(SUM(ROUND((l.quantity * l.unit_price)::numeric, 2) - COALESCE(l.discount_amount, 0) + COALESCE(l.tax_amount, 0)), 0) FROM bus_work_order_line l WHERE l.work_order_id = h.id AND l.deleted_at IS NULL) AS rolled_grand_total FROM bus_work_order h) w JOIN bus_site s ON w.site_id = s.id WHERE w.deleted_at IS NULL AND s.deleted_at IS NULL GROUP BY s.name
+%%report discount-rate-by-site title: Discount value by site chart: bar x: site y: rolled_discount_total help: Management and operating roles use this result to identify the condition, assign action, and verify improvement. sql: SELECT s.name AS site, SUM(w.rolled_discount_total) AS rolled_discount_total FROM (SELECT h.*, (SELECT COALESCE(SUM(l.discount_amount), 0) FROM bus_work_order_line l WHERE l.work_order_id = h.id AND l.deleted_at IS NULL) AS rolled_discount_total FROM bus_work_order h) w JOIN bus_site s ON w.site_id = s.id WHERE w.deleted_at IS NULL AND s.deleted_at IS NULL GROUP BY s.name
+%%report tax-collected-by-site title: Tax collected by site chart: bar x: site y: rolled_tax_total help: Management and operating roles use this result to identify the condition, assign action, and verify improvement. sql: SELECT s.name AS site, SUM(w.rolled_tax_total) AS rolled_tax_total FROM (SELECT h.*, (SELECT COALESCE(SUM(l.tax_amount), 0) FROM bus_work_order_line l WHERE l.work_order_id = h.id AND l.deleted_at IS NULL) AS rolled_tax_total FROM bus_work_order h) w JOIN bus_site s ON w.site_id = s.id WHERE w.deleted_at IS NULL AND s.deleted_at IS NULL GROUP BY s.name
 %%report orders-by-status title: Work orders by status chart: bar x: status y: total help: Management and operating roles use this result to identify the condition, assign action, and verify improvement. sql: SELECT w.status AS status, COUNT(*) AS total FROM bus_work_order w WHERE w.deleted_at IS NULL GROUP BY w.status
 %%report delayed-open-orders title: Open orders past promise chart: bar x: site y: total help: Management and operating roles use this result to identify the condition, assign action, and verify improvement. sql: SELECT s.name AS site, COUNT(*) AS total FROM bus_work_order w JOIN bus_site s ON w.site_id = s.id WHERE w.deleted_at IS NULL AND s.deleted_at IS NULL AND w.completed_at IS NULL AND w.promised_at < CURRENT_TIMESTAMP GROUP BY s.name
 %%report completion-minutes-by-site title: Average completion minutes by site chart: bar x: site y: minutes help: Management and operating roles use this result to identify the condition, assign action, and verify improvement. sql: SELECT s.name AS site, AVG(EXTRACT(EPOCH FROM (w.completed_at - w.opened_at))/60) AS minutes FROM bus_work_order w JOIN bus_site s ON w.site_id = s.id WHERE w.deleted_at IS NULL AND s.deleted_at IS NULL AND w.completed_at IS NOT NULL GROUP BY s.name
@@ -1918,7 +1926,7 @@ voided --> draft : reopen
 %%report chemical-consumption-by-site title: Chemical consumption by site chart: bar x: site y: quantity help: Management and operating roles use this result to identify the condition, assign action, and verify improvement. sql: SELECT s.name AS site, SUM(ABS(t.quantity)) AS quantity FROM bus_inventory_transaction t JOIN bus_inventory_stock st ON t.inventory_stock_id = st.id JOIN bus_site s ON st.site_id = s.id JOIN bus_inventory_item i ON st.inventory_item_id = i.id WHERE t.deleted_at IS NULL AND st.deleted_at IS NULL AND s.deleted_at IS NULL AND i.deleted_at IS NULL AND i.category = 'chemical' AND t.movement_type = 'consumption' GROUP BY s.name
 %%report inventory-adjustments-by-site title: Inventory adjustments by site chart: bar x: site y: quantity help: Management and operating roles use this result to identify the condition, assign action, and verify improvement. sql: SELECT s.name AS site, SUM(ABS(t.quantity)) AS quantity FROM bus_inventory_transaction t JOIN bus_inventory_stock st ON t.inventory_stock_id = st.id JOIN bus_site s ON st.site_id = s.id WHERE t.deleted_at IS NULL AND st.deleted_at IS NULL AND s.deleted_at IS NULL AND t.movement_type = 'adjustment' GROUP BY s.name
 %%report purchase-orders-by-status title: Purchase orders by status chart: bar x: status y: total help: Management and operating roles use this result to identify the condition, assign action, and verify improvement. sql: SELECT p.status AS status, COUNT(*) AS total FROM bus_purchase_order p WHERE p.deleted_at IS NULL GROUP BY p.status
-%%report purchase-value-by-vendor title: Purchase value by vendor chart: bar x: vendor y: total help: Management and operating roles use this result to identify the condition, assign action, and verify improvement. sql: SELECT v.name AS vendor, SUM(p.total_amount) AS total FROM bus_purchase_order p JOIN bus_vendor v ON p.vendor_id = v.id WHERE p.deleted_at IS NULL AND v.deleted_at IS NULL GROUP BY v.name
+%%report purchase-value-by-vendor title: Purchase value by vendor chart: bar x: vendor y: total help: Management and operating roles use this result to identify the condition, assign action, and verify improvement. sql: SELECT v.name AS vendor, SUM(p.rolled_total_amount) AS total FROM (SELECT h.*, (SELECT COALESCE(SUM(l.line_total), 0) FROM bus_purchase_order_line l WHERE l.purchase_order_id = h.id AND l.deleted_at IS NULL) AS rolled_total_amount FROM bus_purchase_order h) p JOIN bus_vendor v ON p.vendor_id = v.id WHERE p.deleted_at IS NULL AND v.deleted_at IS NULL GROUP BY v.name
 %%report late-purchase-orders-by-vendor title: Late open purchase orders by vendor chart: bar x: vendor y: total help: Management and operating roles use this result to identify the condition, assign action, and verify improvement. sql: SELECT v.name AS vendor, COUNT(*) AS total FROM bus_purchase_order p JOIN bus_vendor v ON p.vendor_id = v.id WHERE p.deleted_at IS NULL AND v.deleted_at IS NULL AND p.expected_on < CURRENT_DATE AND p.status NOT IN ('received','cancelled') GROUP BY v.name
 %%report purchase-receipt-gap-by-item title: Unreceived quantity by inventory item chart: bar x: item y: quantity help: Management and operating roles use this result to identify the condition, assign action, and verify improvement. sql: SELECT i.name AS item, SUM(l.ordered_quantity - l.received_quantity) AS quantity FROM bus_purchase_order_line l JOIN bus_inventory_item i ON l.inventory_item_id = i.id WHERE l.deleted_at IS NULL AND i.deleted_at IS NULL GROUP BY i.name
 %%report equipment-by-status title: Equipment by operating status chart: bar x: status y: total help: Management and operating roles use this result to identify the condition, assign action, and verify improvement. sql: SELECT e.status AS status, COUNT(*) AS total FROM bus_equipment e WHERE e.deleted_at IS NULL GROUP BY e.status
@@ -1936,7 +1944,7 @@ voided --> draft : reopen
 %%report energy-readings-by-site title: Electricity readings by site chart: bar x: site y: value help: Management and operating roles use this result to identify the condition, assign action, and verify improvement. sql: SELECT s.name AS site, SUM(u.reading_value) AS value FROM bus_utility_reading u JOIN bus_site s ON u.site_id = s.id WHERE u.deleted_at IS NULL AND s.deleted_at IS NULL AND u.meter_type = 'electricity' GROUP BY s.name
 %%report utility-cost-by-site title: Utility period cost by site chart: bar x: site y: cost help: Management and operating roles use this result to identify the condition, assign action, and verify improvement. sql: SELECT s.name AS site, SUM(u.period_cost) AS cost FROM bus_utility_reading u JOIN bus_site s ON u.site_id = s.id WHERE u.deleted_at IS NULL AND s.deleted_at IS NULL GROUP BY s.name
 %%report employee-workload title: Work orders led by employee chart: bar x: employee y: total help: Management and operating roles use this result to identify the condition, assign action, and verify improvement. sql: SELECT e.full_name AS employee, COUNT(*) AS total FROM bus_work_order w JOIN bus_employee e ON w.employee_id = e.id WHERE w.deleted_at IS NULL AND e.deleted_at IS NULL GROUP BY e.full_name
-%%report employee-completion-value title: Completed value by employee chart: bar x: employee y: total help: Management and operating roles use this result to identify the condition, assign action, and verify improvement. sql: SELECT e.full_name AS employee, SUM(w.grand_total) AS total FROM bus_work_order w JOIN bus_employee e ON w.employee_id = e.id WHERE w.deleted_at IS NULL AND e.deleted_at IS NULL AND w.status = 'completed' GROUP BY e.full_name
+%%report employee-completion-value title: Completed value by employee chart: bar x: employee y: total help: Management and operating roles use this result to identify the condition, assign action, and verify improvement. sql: SELECT e.full_name AS employee, SUM(w.rolled_grand_total) AS total FROM (SELECT h.*, (SELECT COALESCE(SUM(ROUND((l.quantity * l.unit_price)::numeric, 2) - COALESCE(l.discount_amount, 0) + COALESCE(l.tax_amount, 0)), 0) FROM bus_work_order_line l WHERE l.work_order_id = h.id AND l.deleted_at IS NULL) AS rolled_grand_total FROM bus_work_order h) w JOIN bus_employee e ON w.employee_id = e.id WHERE w.deleted_at IS NULL AND e.deleted_at IS NULL AND w.status = 'completed' GROUP BY e.full_name
 %%report inspections-by-employee title: Vehicle inspections by employee chart: bar x: employee y: total help: Management and operating roles use this result to identify the condition, assign action, and verify improvement. sql: SELECT e.full_name AS employee, COUNT(*) AS total FROM bus_vehicle_inspection i JOIN bus_employee e ON i.employee_id = e.id WHERE i.deleted_at IS NULL AND e.deleted_at IS NULL GROUP BY e.full_name
 %%report preexisting-damage-by-site title: Pre-existing damage records by site chart: bar x: site y: total help: Management and operating roles use this result to identify the condition, assign action, and verify improvement. sql: SELECT s.name AS site, COUNT(*) AS total FROM bus_vehicle_inspection i JOIN bus_work_order w ON i.work_order_id = w.id JOIN bus_site s ON w.site_id = s.id WHERE i.deleted_at IS NULL AND w.deleted_at IS NULL AND s.deleted_at IS NULL AND i.pre_existing_damage = TRUE GROUP BY s.name
 %%report promotion-discount-by-code title: Discount value by promotion code chart: bar x: promotion y: discount help: Management and operating roles use this result to identify the condition, assign action, and verify improvement. sql: SELECT p.code AS promotion, SUM(l.discount_amount) AS discount FROM bus_work_order_line l JOIN bus_promotion p ON l.promotion_id = p.id WHERE l.deleted_at IS NULL AND p.deleted_at IS NULL GROUP BY p.code

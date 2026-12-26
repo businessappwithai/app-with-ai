@@ -296,7 +296,8 @@ gets no table column, no seed value and no default, the API drops it from every
 write and refuses to filter or sort by it (400 `COMPUTED_FIELD_NOT_QUERYABLE`),
 and the field is read-only on every form. Nothing on the server computes one, so
 no report, rule, action, workflow step, guard, loop or tab clause can read one
-(`EML197`); a rollup is on the form only, never
+(`EML197`). A header total a rule or workflow reads is therefore a stored column, and one that
+none reads is a rollup (`EML198`); a rollup is on the form only, never
 in a list.
 
 - **Rollup** — `<fn>(<Child>[.<column>] [via <link>]) [where <logic>]`, where `fn`
@@ -314,7 +315,7 @@ in a list.
   refused (`EML192`).
 
 `common/language/field-compute.ts` is the one reading of both; the checker codes
-are `EML180`–`EML197`. An administrator can change either definition in the
+are `EML180`–`EML198`. An administrator can change either definition in the
 Column window without regenerating.
 
 ### The manual and what comes from help text vs. the model

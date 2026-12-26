@@ -733,7 +733,7 @@ erDiagram
         string status
         date order_date
         date requested_date
-        decimal total_amount
+        decimal total_amount OPTIONAL
         string currency
     }
     OrderLine {
@@ -2098,6 +2098,7 @@ Product ||--o{ OrderLine : "product_id"
 %%field Order.order_date help: Commercial date on which the buyer submitted the order.
 %%field Order.requested_date help: Date the buyer requests fulfilment.
 %%field Order.total_amount help: Sum of accepted line values in the order currency.
+%%field Order.total_amount rollup: sum(OrderLine.line_amount)
 %%field Order.currency enum: Currency
 %%field Order.currency help: Currency used for all order values.
 %%section entity: Order; name: Order; help: Record the business facts employees need to create, review, and act on this order.; rows: account_id, sales_agreement_id | price_book_id, order_number | order_date, requested_date | total_amount, currency
@@ -2614,7 +2615,7 @@ S2 --> S3([Response queued])
 %%report remote-action-success title: How many remote actions succeed or fail? entity: RemoteAction chart: bar x: successful y: total help: Managers use this view to identify exceptions, prioritise action, and verify performance. sql: SELECT successful, COUNT(*) AS total FROM bus_remote_action WHERE deleted_at IS NULL GROUP BY successful
 %%report telemetry-by-severity title: How many asset events occur at each severity? entity: TelemetryEvent chart: bar x: severity y: total help: Managers use this view to identify exceptions, prioritise action, and verify performance. sql: SELECT severity, COUNT(*) AS total FROM bus_telemetry_event WHERE deleted_at IS NULL GROUP BY severity
 %%report orders-by-status title: Where are customer orders in fulfilment? entity: Order chart: bar x: status y: total help: Managers use this view to identify exceptions, prioritise action, and verify performance. sql: SELECT status, COUNT(*) AS total FROM bus_order WHERE deleted_at IS NULL GROUP BY status
-%%report order-value-by-account title: Which accounts contribute the most order value? entity: Order chart: bar x: account_id y: order_value help: Managers use this view to identify exceptions, prioritise action, and verify performance. sql: SELECT account_id, SUM(total_amount) AS order_value FROM bus_order WHERE deleted_at IS NULL GROUP BY account_id
+%%report order-value-by-account title: Which accounts contribute the most order value? entity: Order chart: bar x: account_id y: order_value help: Managers use this view to identify exceptions, prioritise action, and verify performance. sql: SELECT account_id, SUM(rolled_total_amount) AS order_value FROM (SELECT h.*, (SELECT COALESCE(SUM(l.line_amount), 0) FROM bus_order_line l WHERE l.order_id = h.id AND l.deleted_at IS NULL) AS rolled_total_amount FROM bus_order h) bus_order WHERE deleted_at IS NULL GROUP BY account_id
 %%report order-fulfilment-gap title: Which products have the largest unfulfilled order quantity? entity: OrderLine chart: bar x: product_id y: quantity_gap help: Managers use this view to identify exceptions, prioritise action, and verify performance. sql: SELECT product_id, SUM(quantity - fulfilled_quantity) AS quantity_gap FROM bus_order_line WHERE deleted_at IS NULL GROUP BY product_id
 %%dashboard manufacturing_sales-dashboard-1 title: manufacturing sales dashboard 1 role: manufacturing_sales reports: accounts-by-type, active-accounts-by-country, products-by-type, products-by-category, partners-by-tier help: A focused management view combining related commercial, planning, channel, service, and operational questions for this role.
 %%dashboard manufacturing_sales-dashboard-2 title: manufacturing sales dashboard 2 role: manufacturing_sales reports: supplier-quality, agreements-by-status, agreement-value-by-type, agreement-planned-v-actual-quantity, agreement-planned-v-actual-revenue help: A focused management view combining related commercial, planning, channel, service, and operational questions for this role.
