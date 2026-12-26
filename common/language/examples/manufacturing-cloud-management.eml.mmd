@@ -1519,99 +1519,105 @@ Product ||--o{ OrderLine : "product_id"
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on VisitKPI.read
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on VisitKPI.create
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on VisitKPI.update
-%%entity WarrantyProgram help: Coverage terms defining eligible products, duration, usage limits, parts, labour, and supplier recovery.
+%%entity WarrantyProgram help: Coverage terms defining eligible products, duration, usage limits, parts, labour, and supplier recovery. Define each warranty the business offers once, with how long it runs, how much use it allows and whether parts and labour are reimbursed. Terms and coverage beneath it spell out the conditions that claims are judged by.
+%%tab WarrantyProgram help: Name the programme, choose its source, set the months and usage limit, tick what is reimbursed, save and then add the terms that describe the conditions of entitlement. Deactivate a programme rather than delete it.
 %%entity WarrantyProgram icon: ShieldCheck
 %%entity WarrantyProgram identifier: name, warranty_type
-%%field WarrantyProgram.id help: System identifier for this warranty program; use the business name or number in searches.
-%%field WarrantyProgram.name help: Coverage name visible to service teams, partners, and customers.
+%%field WarrantyProgram.id help: The application assigns this value to identify the Warranty Program record and never changes it. Find and quote the record by its business name or number instead.
+%%field WarrantyProgram.name help: Coverage name visible to service teams, partners, and customers. Customers and partners see it.
 %%field WarrantyProgram.warranty_type enum: WarrantyType
-%%field WarrantyProgram.warranty_type help: Commercial source and treatment of the coverage.
-%%field WarrantyProgram.duration_months help: Maximum months of coverage from the applicable start event.
-%%field WarrantyProgram.usage_limit help: Maximum metered usage allowed before coverage expires.
-%%field WarrantyProgram.parts_covered help: Whether eligible replacement parts are reimbursable.
-%%field WarrantyProgram.labour_covered help: Whether eligible labour is reimbursable.
-%%field WarrantyProgram.active help: Whether new assets can receive this programme.
-%%section entity: WarrantyProgram; name: Warranty Program; help: Record the business facts employees need to create, review, and act on this warranty program.; rows: name, warranty_type | duration_months, usage_limit | parts_covered, labour_covered | active
+%%field WarrantyProgram.warranty_type help: Commercial source and treatment of the coverage. It decides who bears the cost.
+%%field WarrantyProgram.duration_months help: Maximum months of coverage from the applicable start event. Count from the start event of the asset.
+%%field WarrantyProgram.usage_limit help: Maximum metered usage allowed before coverage expires. Coverage ends when it is reached.
+%%field WarrantyProgram.parts_covered help: Whether eligible replacement parts are reimbursable. Coverage lines can narrow it. Untick it for labour-only warranties.
+%%field WarrantyProgram.labour_covered help: Whether eligible labour is reimbursable. Coverage lines can narrow it too. Untick it for parts-only warranties.
+%%field WarrantyProgram.active help: Whether new assets can receive this programme. Assets already covered keep their entitlement.
+%%section entity: WarrantyProgram; name: Warranty Program; help: The kind of warranty, its limits and what it reimburses.; rows: name, warranty_type | duration_months, usage_limit | parts_covered, labour_covered | active
 %%index WarrantyProgram(name)
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on WarrantyProgram.read
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on WarrantyProgram.create
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on WarrantyProgram.update
-%%entity WarrantyTerm help: An effective-dated entitlement condition within a warranty programme, such as duration, usage, or covered event.
+%%entity WarrantyTerm help: An effective-dated entitlement condition within a warranty programme, such as duration, usage, or covered event. Write each condition of a warranty as its own term, with the dates it applies and any numeric limit, so that an assessor can see exactly which conditions were in force when a failure happened.
+%%tab WarrantyTerm help: Open the programme, name the condition in plain language, set the dates it applies and, if measurable, the limit and its unit, then add the coverage lines it governs. End a term with a date instead of overwriting it.
 %%entity WarrantyTerm icon: ShieldCheck
 %%entity WarrantyTerm identifier: warranty_program_id, name
 %%entity WarrantyTerm parent: WarrantyProgram
-%%field WarrantyTerm.id help: System identifier for this warranty term; use the business name or number in searches.
-%%field WarrantyTerm.warranty_program_id help: Warranty programme that owns this entitlement condition.
-%%field WarrantyTerm.name help: Plain-language term shown during entitlement review.
-%%field WarrantyTerm.effective_from help: First date on which the condition applies.
-%%field WarrantyTerm.effective_to help: Last date on which the condition applies.
-%%field WarrantyTerm.limit_value help: Numeric threshold used when the term has a measurable limit.
-%%field WarrantyTerm.limit_unit help: Unit that makes the threshold meaningful.
-%%section entity: WarrantyTerm; name: Warranty Term; help: Record the business facts employees need to create, review, and act on this warranty term.; rows: warranty_program_id, name | effective_from, effective_to | limit_value, limit_unit
+%%field WarrantyTerm.id help: The application assigns this value to identify the Warranty Term record and never changes it. Find and quote the record by its business name or number instead.
+%%field WarrantyTerm.warranty_program_id help: Warranty programme that owns this entitlement condition. The term is listed on that programme.
+%%field WarrantyTerm.name help: Plain-language term shown during entitlement review. Write it so that a customer would understand it.
+%%field WarrantyTerm.effective_from help: First date on which the condition applies. Failures before it are not judged by this term.
+%%field WarrantyTerm.effective_to help: Last date on which the condition applies. Leave it empty while the term is current.
+%%field WarrantyTerm.limit_value help: Numeric threshold used when the term has a measurable limit. Leave it empty for a condition without a number.
+%%field WarrantyTerm.limit_unit help: Unit that makes the threshold meaningful. State it whenever a limit value is given.
+%%section entity: WarrantyTerm; name: Warranty Term; help: The condition, when it applies and its measurable threshold.; rows: warranty_program_id, name | effective_from, effective_to | limit_value, limit_unit
 %%index WarrantyTerm(warranty_program_id)
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on WarrantyTerm.read
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on WarrantyTerm.create
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on WarrantyTerm.update
-%%entity WarrantyCoverage help: A product, component, part, labour, or expense category explicitly included or excluded by a warranty term.
+%%entity WarrantyCoverage help: A product, component, part, labour, or expense category explicitly included or excluded by a warranty term. State line by line what a term pays for and what it excludes, down to a particular part where needed, with the most that can be reimbursed. Claim assessments cite these rows to justify the outcome.
+%%tab WarrantyCoverage help: Open the term, name the coverage category, choose a product only if the rule is about one, say whether it is covered or excluded and set a maximum where the policy limits it.
 %%entity WarrantyCoverage icon: ShieldPlus
 %%entity WarrantyCoverage identifier: warranty_term_id, product_id
-%%field WarrantyCoverage.id help: System identifier for this warranty coverage; use the business name or number in searches.
-%%field WarrantyCoverage.warranty_term_id help: Warranty term whose scope this coverage row defines.
-%%field WarrantyCoverage.product_id help: Specific covered product or part when the scope is product-based.
-%%field WarrantyCoverage.coverage_name help: Coverage category understood by claims assessors and technicians.
-%%field WarrantyCoverage.covered help: Whether the named item is included rather than excluded.
-%%field WarrantyCoverage.maximum_amount help: Maximum reimbursable value under this coverage.
-%%section entity: WarrantyCoverage; name: Warranty Coverage; help: Record the business facts employees need to create, review, and act on this warranty coverage.; rows: warranty_term_id, product_id | coverage_name, covered | maximum_amount
+%%field WarrantyCoverage.id help: The application assigns this value to identify the Warranty Coverage record and never changes it. Find and quote the record by its business name or number instead.
+%%field WarrantyCoverage.warranty_term_id help: Warranty term whose scope this coverage row defines. The row is listed on that term.
+%%field WarrantyCoverage.product_id help: Specific covered product or part when the scope is product-based. Leave it empty when the line concerns a category.
+%%field WarrantyCoverage.coverage_name help: Coverage category understood by claims assessors and technicians. Use the words technicians use.
+%%field WarrantyCoverage.covered help: Whether the named item is included rather than excluded. Unticked means the item is excluded.
+%%field WarrantyCoverage.maximum_amount help: Maximum reimbursable value under this coverage. Leave it empty where there is no cap.
+%%section entity: WarrantyCoverage; name: Warranty Coverage; help: What is included or excluded, and how much can be paid.; rows: warranty_term_id, product_id | coverage_name, covered | maximum_amount
 %%index WarrantyCoverage(warranty_term_id)
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on WarrantyCoverage.read
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on WarrantyCoverage.create
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on WarrantyCoverage.update
-%%entity AssetWarranty help: The effective warranty entitlement attached to a serialized asset, including dates, usage, and originating programme.
+%%entity AssetWarranty help: The effective warranty entitlement attached to a serialized asset, including dates, usage, and originating programme. This is the entitlement one installed unit actually holds: which programme, from when to when, and how much use. Check it first when a failure is reported, because it decides whether the repair is chargeable.
+%%tab AssetWarranty help: Open the asset, choose the programme, set the start and end of coverage, record the meter reading at the start and the usage limit, and deactivate it when entitlement ends.
 %%entity AssetWarranty icon: ShieldUser
 %%entity AssetWarranty identifier: asset_id, warranty_program_id
 %%entity AssetWarranty parent: Asset
-%%field AssetWarranty.id help: System identifier for this asset warranty; use the business name or number in searches.
-%%field AssetWarranty.asset_id help: Serialized installed product receiving the entitlement.
-%%field AssetWarranty.warranty_program_id help: Programme whose terms determine coverage.
-%%field AssetWarranty.coverage_start help: Date entitlement begins.
-%%field AssetWarranty.coverage_end help: Date time-based entitlement ends.
-%%field AssetWarranty.usage_at_start help: Meter reading captured when coverage began.
-%%field AssetWarranty.usage_limit help: Maximum covered usage before entitlement expires.
-%%field AssetWarranty.active help: Whether the entitlement currently covers new failures.
-%%section entity: AssetWarranty; name: Asset Warranty; help: Record the business facts employees need to create, review, and act on this asset warranty.; rows: asset_id, warranty_program_id | coverage_start, coverage_end | usage_at_start, usage_limit | active
+%%field AssetWarranty.id help: The application assigns this value to identify the Asset Warranty record and never changes it. Find and quote the record by its business name or number instead.
+%%field AssetWarranty.asset_id help: Serialized installed product receiving the entitlement. Each unit carries its own entitlement.
+%%field AssetWarranty.warranty_program_id help: Programme whose terms determine coverage. Its terms apply to this unit. Choose the one sold with it.
+%%field AssetWarranty.coverage_start help: Date entitlement begins. It is usually the installation date. Record it exactly.
+%%field AssetWarranty.coverage_end help: Date time-based entitlement ends. Failures after it are chargeable. Extend it only with approval.
+%%field AssetWarranty.usage_at_start help: Meter reading captured when coverage began. Later use is measured from this reading.
+%%field AssetWarranty.usage_limit help: Maximum covered usage before entitlement expires. Whichever of time or use runs out first ends it.
+%%field AssetWarranty.active help: Whether the entitlement currently covers new failures. Switch it off when it ends or is transferred.
+%%section entity: AssetWarranty; name: Asset Warranty; help: The warranty on this unit, its validity and usage limits and whether it is live.; rows: asset_id, warranty_program_id | coverage_start, coverage_end | usage_at_start, usage_limit | active
 %%index AssetWarranty(asset_id)
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on AssetWarranty.read
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on AssetWarranty.create
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on AssetWarranty.update
-%%entity AssetMilestone help: A dated lifecycle event on an asset that starts, changes, or ends entitlement and service obligations.
+%%entity AssetMilestone help: A dated lifecycle event on an asset that starts, changes, or ends entitlement and service obligations. Record each event that changes what a unit is owed, such as installation, commissioning, transfer or retirement, with the time and proof. Coverage disputes are settled from this history. Add events in the order they happen.
+%%tab AssetMilestone help: Open the asset, choose the event type, enter the trusted time and meter reading if there is one, and quote the work order or document that proves it. Never overwrite an earlier event.
 %%entity AssetMilestone icon: FlagTriangleRight
 %%entity AssetMilestone identifier: asset_id, milestone_type
 %%entity AssetMilestone parent: Asset
-%%field AssetMilestone.id help: System identifier for this asset milestone; use the business name or number in searches.
-%%field AssetMilestone.asset_id help: Serialized asset whose history records this event.
-%%field AssetMilestone.milestone_type help: Installation, registration, commissioning, transfer, usage, or retirement event.
-%%field AssetMilestone.occurred_at help: Trusted time at which the event became true.
-%%field AssetMilestone.usage_reading help: Meter reading captured with the milestone when applicable.
-%%field AssetMilestone.source_reference help: System, work order, or document that proves the event.
-%%section entity: AssetMilestone; name: Asset Milestone; help: Record the business facts employees need to create, review, and act on this asset milestone.; rows: asset_id, milestone_type | occurred_at, usage_reading | source_reference
+%%field AssetMilestone.id help: The application assigns this value to identify the Asset Milestone record and never changes it. Find and quote the record by its business name or number instead.
+%%field AssetMilestone.asset_id help: Serialized asset whose history records this event. The event is listed on that unit.
+%%field AssetMilestone.milestone_type help: Installation, registration, commissioning, transfer, usage, or retirement event. Choose the event that actually happened.
+%%field AssetMilestone.occurred_at help: Trusted time at which the event became true. Use the time on the proof, not the entry time.
+%%field AssetMilestone.usage_reading help: Meter reading captured with the milestone when applicable. Leave it empty where no meter applies.
+%%field AssetMilestone.source_reference help: System, work order, or document that proves the event. Without it the event cannot be proven.
+%%section entity: AssetMilestone; name: Asset Milestone; help: What happened to the unit, when, at what reading and on what evidence.; rows: asset_id, milestone_type | occurred_at, usage_reading | source_reference
 %%index AssetMilestone(asset_id)
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on AssetMilestone.read
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on AssetMilestone.create
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on AssetMilestone.update
-%%entity Asset help: A serialized product installed for a customer and tracked for entitlement, telemetry, maintenance, and uptime.
+%%entity Asset help: A serialized product installed for a customer and tracked for entitlement, telemetry, maintenance, and uptime. Each serialised unit sold into service is one record, holding who owns it, where its warranty comes from and how much it matters if it stops. Cases, work orders, claims and telemetry all attach here.
+%%tab Asset help: Choose the customer and product, enter the serial number exactly from the unit, record installation date and criticality, and keep the usage reading current as visits and telemetry report it.
 %%entity Asset icon: Wrench
 %%entity Asset identifier: account_id, product_id
-%%field Asset.id help: System identifier for this asset; use the business name or number in searches.
-%%field Asset.account_id help: Customer that owns or operates the asset.
-%%field Asset.product_id help: Product model represented by this installed unit.
-%%field Asset.warranty_program_id help: Coverage programme currently governing eligible service.
-%%field Asset.serial_number help: Manufacturer serial used to identify the physical unit.
-%%field Asset.installed_on help: Date the asset entered customer service.
+%%field Asset.id help: The application assigns this value to identify the Asset record and never changes it. Find and quote the record by its business name or number instead.
+%%field Asset.account_id help: Customer that owns or operates the asset. The unit is listed on that account.
+%%field Asset.product_id help: Product model represented by this installed unit. It identifies the model for parts and manuals.
+%%field Asset.warranty_program_id help: Coverage programme currently governing eligible service. Leave it empty for a unit out of warranty.
+%%field Asset.serial_number help: Manufacturer serial used to identify the physical unit. No two units share it.
+%%field Asset.installed_on help: Date the asset entered customer service. Warranty usually runs from it. Use the commissioning record.
 %%field Asset.criticality enum: AssetCriticality
-%%field Asset.criticality help: Operational impact if this asset becomes unavailable.
-%%field Asset.usage_reading help: Latest trusted meter or utilisation reading.
-%%field Asset.connected help: Whether current telemetry and remote actions are available.
-%%section entity: Asset; name: Asset; help: Record the business facts employees need to create, review, and act on this asset.; rows: account_id, product_id | warranty_program_id, serial_number | installed_on, criticality | usage_reading, connected
+%%field Asset.criticality help: Operational impact if this asset becomes unavailable. It sets how quickly a fault must be handled.
+%%field Asset.usage_reading help: Latest trusted meter or utilisation reading. Trusted readings decide usage-based entitlement. Update it at each visit.
+%%field Asset.connected help: Whether current telemetry and remote actions are available. Without it, readings must be taken on site.
+%%section entity: Asset; name: Asset; help: The unit, its owner, its warranty and how critical and current it is.; rows: account_id, product_id | warranty_program_id, serial_number | installed_on, criticality | usage_reading, connected
 %%index Asset(account_id)
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on Asset.read
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on Asset.create
@@ -8383,15 +8389,10 @@ S2 --> S3([Response queued])
 %%translate ar help: Unit or scale used to interpret target and actual values. => الوحدة أو المقياس لتفسير المستهدف والفعلي.
 %%translate ar help: Without a unit the numbers cannot be compared. => دون وحدة لا يمكن مقارنة الأرقام.
 %%translate es help: The application assigns this value to identify the Visit KPI record and never changes it. => La aplicación asigna este valor para identificar el registro de «KPI de visita» y no lo cambia nunca.
-%%translate es help: Find and quote the record by its business name or number instead. => Busque y cite el registro por su nombre o número de negocio.
 %%translate fr help: The application assigns this value to identify the Visit KPI record and never changes it. => L’application attribue cette valeur pour identifier l’enregistrement « Indicateur de visite » et ne la modifie jamais.
-%%translate fr help: Find and quote the record by its business name or number instead. => Recherchez et citez plutôt l’enregistrement par son nom ou son numéro métier.
 %%translate zh help: The application assigns this value to identify the Visit KPI record and never changes it. => 应用分配此值用于标识“到店 KPI”记录，且永不更改。
-%%translate zh help: Find and quote the record by its business name or number instead. => 查找和引用记录时请使用其业务名称或编号。
 %%translate hi help: The application assigns this value to identify the Visit KPI record and never changes it. => एप्लिकेशन “विज़िट केपीआई” रिकॉर्ड की पहचान के लिए यह मान देता है और इसे कभी नहीं बदलता।
-%%translate hi help: Find and quote the record by its business name or number instead. => रिकॉर्ड को उसके व्यावसायिक नाम या संख्या से खोजें और उद्धृत करें।
 %%translate ar help: The application assigns this value to identify the Visit KPI record and never changes it. => يعيّن التطبيق هذه القيمة لتعريف سجل «مؤشر أداء الزيارة» ولا يغيّرها أبداً.
-%%translate ar help: Find and quote the record by its business name or number instead. => ابحث عن السجل واذكره باسمه أو رقمه التجاري.
 %%translate es help: The application assigns this value to identify the Visit record and never changes it. => La aplicación asigna este valor para identificar el registro de «Visita» y no lo cambia nunca.
 %%translate fr help: The application assigns this value to identify the Visit record and never changes it. => L’application attribue cette valeur pour identifier l’enregistrement « Visite » et ne la modifie jamais.
 %%translate zh help: The application assigns this value to identify the Visit record and never changes it. => 应用分配此值用于标识“到店记录”记录，且永不更改。
@@ -8402,3 +8403,618 @@ S2 --> S3([Response queued])
 %%translate zh help: The application assigns this value to identify the Visit Task record and never changes it. => 应用分配此值用于标识“到访任务”记录，且永不更改。
 %%translate hi help: The application assigns this value to identify the Visit Task record and never changes it. => एप्लिकेशन “विज़िट टास्क” रिकॉर्ड की पहचान के लिए यह मान देता है और इसे कभी नहीं बदलता।
 %%translate ar help: The application assigns this value to identify the Visit Task record and never changes it. => يعيّن التطبيق هذه القيمة لتعريف سجل «مهمة الزيارة» ولا يغيّرها أبداً.
+%%translate es help: Coverage terms defining eligible products, duration, usage limits, parts, labour, and supplier recovery. => Condiciones de cobertura que definen productos, duración, límites de uso, piezas, mano de obra y recuperación del proveedor.
+%%translate es help: Define each warranty the business offers once, with how long it runs, how much use it allows and whether parts and labour are reimbursed. => Defina una sola vez cada garantía que ofrece la empresa, con su duración, el uso permitido y si se reembolsan piezas y mano de obra.
+%%translate es help: Terms and coverage beneath it spell out the conditions that claims are judged by. => Las condiciones y coberturas inferiores detallan los criterios con los que se juzgan las reclamaciones.
+%%translate fr help: Coverage terms defining eligible products, duration, usage limits, parts, labour, and supplier recovery. => Conditions de couverture définissant produits, durée, limites d’usage, pièces, main-d’œuvre et recours contre le fournisseur.
+%%translate fr help: Define each warranty the business offers once, with how long it runs, how much use it allows and whether parts and labour are reimbursed. => Définissez une seule fois chaque garantie proposée, avec sa durée, l’usage autorisé et le remboursement des pièces et de la main-d’œuvre.
+%%translate fr help: Terms and coverage beneath it spell out the conditions that claims are judged by. => Les conditions et couvertures en dessous précisent les règles selon lesquelles les demandes sont jugées.
+%%translate zh help: Coverage terms defining eligible products, duration, usage limits, parts, labour, and supplier recovery. => 定义适用产品、期限、使用限额、零件、工时和供应商追偿的质保条款。
+%%translate zh help: Define each warranty the business offers once, with how long it runs, how much use it allows and whether parts and labour are reimbursed. => 对公司提供的每种质保定义一次，写明期限、允许用量以及是否报销零件和工时。
+%%translate zh help: Terms and coverage beneath it spell out the conditions that claims are judged by. => 下方的条款和承保范围列明索赔裁定依据。
+%%translate hi help: Coverage terms defining eligible products, duration, usage limits, parts, labour, and supplier recovery. => पात्र उत्पाद, अवधि, उपयोग सीमा, पुर्ज़े, श्रम और आपूर्तिकर्ता वसूली तय करने वाली वारंटी शर्तें।
+%%translate hi help: Define each warranty the business offers once, with how long it runs, how much use it allows and whether parts and labour are reimbursed. => कंपनी की हर वारंटी एक बार परिभाषित करें: कितनी अवधि, कितना उपयोग और पुर्ज़े व श्रम की प्रतिपूर्ति होती है या नहीं।
+%%translate hi help: Terms and coverage beneath it spell out the conditions that claims are judged by. => नीचे की शर्तें और कवरेज वे नियम बताती हैं जिनसे दावे आँके जाते हैं।
+%%translate ar help: Coverage terms defining eligible products, duration, usage limits, parts, labour, and supplier recovery. => شروط تغطية تحدد المنتجات والمدة وحدود الاستخدام وقطع الغيار وأجور العمل واسترداد المورّد.
+%%translate ar help: Define each warranty the business offers once, with how long it runs, how much use it allows and whether parts and labour are reimbursed. => عرّف كل ضمان تقدمه المؤسسة مرة واحدة بمدته والاستخدام المسموح وما إذا كانت القطع وأجور العمل تُعوَّض.
+%%translate ar help: Terms and coverage beneath it spell out the conditions that claims are judged by. => تفصّل الشروط والتغطيات أدناه المعايير التي يُحكم بها على المطالبات.
+%%translate es help: Name the programme, choose its source, set the months and usage limit, tick what is reimbursed, save and then add the terms that describe the conditions of entitlement. => Nombre el programa, elija su origen, fije los meses y el límite de uso, marque lo que se reembolsa, guarde y añada después las condiciones que describen el derecho.
+%%translate es help: Deactivate a programme rather than delete it. => Desactive un programa en lugar de borrarlo.
+%%translate fr help: Name the programme, choose its source, set the months and usage limit, tick what is reimbursed, save and then add the terms that describe the conditions of entitlement. => Nommez le programme, choisissez son origine, fixez la durée et la limite d’usage, cochez ce qui est remboursé, enregistrez puis ajoutez les conditions d’ouverture des droits.
+%%translate fr help: Deactivate a programme rather than delete it. => Désactivez un programme plutôt que de le supprimer.
+%%translate zh help: Name the programme, choose its source, set the months and usage limit, tick what is reimbursed, save and then add the terms that describe the conditions of entitlement. => 为方案命名，选择来源，设定月数和使用限额，勾选可报销项目，保存后添加描述权益条件的条款。
+%%translate zh help: Deactivate a programme rather than delete it. => 请停用方案而不要删除。
+%%translate hi help: Name the programme, choose its source, set the months and usage limit, tick what is reimbursed, save and then add the terms that describe the conditions of entitlement. => योजना का नाम दें, उसका स्रोत चुनें, महीने और उपयोग सीमा तय करें, प्रतिपूर्ति योग्य वस्तुएँ चुनें, सहेजें और फिर पात्रता शर्तें जोड़ें।
+%%translate hi help: Deactivate a programme rather than delete it. => योजना को हटाने के बजाय निष्क्रिय करें।
+%%translate ar help: Name the programme, choose its source, set the months and usage limit, tick what is reimbursed, save and then add the terms that describe the conditions of entitlement. => سمِّ البرنامج، واختر مصدره، وحدّد الأشهر وحد الاستخدام، وحدّد ما يُعوَّض، واحفظ ثم أضف شروط الاستحقاق.
+%%translate ar help: Deactivate a programme rather than delete it. => أوقف البرنامج بدلاً من حذفه.
+%%translate es help: The kind of warranty, its limits and what it reimburses. => El tipo de garantía, sus límites y lo que reembolsa.
+%%translate fr help: The kind of warranty, its limits and what it reimburses. => La nature de la garantie, ses limites et ce qu’elle rembourse.
+%%translate zh help: The kind of warranty, its limits and what it reimburses. => 质保类型、限额和报销范围。
+%%translate hi help: The kind of warranty, its limits and what it reimburses. => वारंटी का प्रकार, सीमाएँ और वह क्या लौटाती है।
+%%translate ar help: The kind of warranty, its limits and what it reimburses. => نوع الضمان وحدوده وما يعوّضه.
+%%translate es help: Coverage name visible to service teams, partners, and customers. => Nombre de cobertura visible para servicio, socios y clientes.
+%%translate es help: Customers and partners see it. => Lo ven clientes y socios.
+%%translate fr help: Coverage name visible to service teams, partners, and customers. => Nom de couverture visible du service, des partenaires et des clients.
+%%translate fr help: Customers and partners see it. => Les clients et les partenaires le voient.
+%%translate zh help: Coverage name visible to service teams, partners, and customers. => 服务团队、伙伴和客户可见的质保名称。
+%%translate zh help: Customers and partners see it. => 客户和伙伴会看到它。
+%%translate hi help: Coverage name visible to service teams, partners, and customers. => सेवा दल, भागीदारों और ग्राहकों को दिखने वाला कवरेज नाम।
+%%translate hi help: Customers and partners see it. => ग्राहक और भागीदार इसे देखते हैं।
+%%translate ar help: Coverage name visible to service teams, partners, and customers. => اسم التغطية الظاهر لفرق الخدمة والشركاء والعملاء.
+%%translate ar help: Customers and partners see it. => يراه العملاء والشركاء.
+%%translate es help: Commercial source and treatment of the coverage. => Origen comercial y tratamiento de la cobertura.
+%%translate es help: It decides who bears the cost. => Determina quién asume el coste.
+%%translate fr help: Commercial source and treatment of the coverage. => Origine commerciale et traitement de la couverture.
+%%translate fr help: It decides who bears the cost. => Elle détermine qui supporte le coût.
+%%translate zh help: Commercial source and treatment of the coverage. => 质保的商业来源和处理方式。
+%%translate zh help: It decides who bears the cost. => 它决定费用由谁承担。
+%%translate hi help: Commercial source and treatment of the coverage. => कवरेज का वाणिज्यिक स्रोत और व्यवहार।
+%%translate hi help: It decides who bears the cost. => इससे तय होता है कि लागत कौन वहन करेगा।
+%%translate ar help: Commercial source and treatment of the coverage. => المصدر التجاري للتغطية ومعالجتها.
+%%translate ar help: It decides who bears the cost. => يحدد من يتحمل التكلفة.
+%%translate es help: Maximum months of coverage from the applicable start event. => Meses máximos de cobertura desde el hecho inicial aplicable.
+%%translate es help: Count from the start event of the asset. => Se cuentan desde el hecho inicial del activo.
+%%translate fr help: Maximum months of coverage from the applicable start event. => Nombre maximal de mois de couverture à partir de l’événement de départ.
+%%translate fr help: Count from the start event of the asset. => Ils se comptent depuis l’événement initial de l’équipement.
+%%translate zh help: Maximum months of coverage from the applicable start event. => 自适用起始事件起的最长质保月数。
+%%translate zh help: Count from the start event of the asset. => 从设备的起始事件起算。
+%%translate hi help: Maximum months of coverage from the applicable start event. => लागू आरंभ घटना से अधिकतम कवरेज महीने।
+%%translate hi help: Count from the start event of the asset. => इन्हें परिसंपत्ति की आरंभ घटना से गिनें।
+%%translate ar help: Maximum months of coverage from the applicable start event. => أقصى عدد أشهر للتغطية من حدث البدء المنطبق.
+%%translate ar help: Count from the start event of the asset. => تُحتسب من حدث بدء الأصل.
+%%translate es help: Maximum metered usage allowed before coverage expires. => Uso medido máximo antes de que expire la cobertura.
+%%translate es help: Coverage ends when it is reached. => La cobertura termina al alcanzarlo.
+%%translate fr help: Maximum metered usage allowed before coverage expires. => Usage mesuré maximal avant expiration de la couverture.
+%%translate fr help: Coverage ends when it is reached. => La couverture prend fin lorsqu’il est atteint.
+%%translate zh help: Maximum metered usage allowed before coverage expires. => 质保失效前允许的最大计量用量。
+%%translate zh help: Coverage ends when it is reached. => 达到后质保即终止。
+%%translate hi help: Maximum metered usage allowed before coverage expires. => कवरेज समाप्त होने से पहले अधिकतम मापा उपयोग।
+%%translate hi help: Coverage ends when it is reached. => इस पर पहुँचते ही कवरेज खत्म होता है।
+%%translate ar help: Maximum metered usage allowed before coverage expires. => أقصى استخدام مقيس قبل انتهاء التغطية.
+%%translate ar help: Coverage ends when it is reached. => تنتهي التغطية عند بلوغه.
+%%translate es help: Whether eligible replacement parts are reimbursable. => Indica si las piezas de sustitución admisibles son reembolsables.
+%%translate es help: Coverage lines can narrow it. => Las líneas de cobertura pueden restringirlo.
+%%translate es help: Untick it for labour-only warranties. => Desmárquelo en garantías solo de mano de obra.
+%%translate fr help: Whether eligible replacement parts are reimbursable. => Indique si les pièces de remplacement éligibles sont remboursables.
+%%translate fr help: Coverage lines can narrow it. => Les lignes de couverture peuvent le restreindre.
+%%translate fr help: Untick it for labour-only warranties. => Décochez-le pour les garanties limitées à la main-d’œuvre.
+%%translate zh help: Whether eligible replacement parts are reimbursable. => 表示符合条件的更换零件是否可报销。
+%%translate zh help: Coverage lines can narrow it. => 承保明细可进一步限定。
+%%translate zh help: Untick it for labour-only warranties. => 仅保工时的质保请取消勾选。
+%%translate hi help: Whether eligible replacement parts are reimbursable. => बताता है कि पात्र बदले जाने वाले पुर्ज़े प्रतिपूर्ति योग्य हैं या नहीं।
+%%translate hi help: Coverage lines can narrow it. => कवरेज पंक्तियाँ इसे सीमित कर सकती हैं।
+%%translate hi help: Untick it for labour-only warranties. => केवल श्रम वाली वारंटी में हटाएँ।
+%%translate ar help: Whether eligible replacement parts are reimbursable. => يبيّن هل قطع الغيار المؤهلة قابلة للتعويض.
+%%translate ar help: Coverage lines can narrow it. => يمكن لسطور التغطية تضييقه.
+%%translate ar help: Untick it for labour-only warranties. => أزل العلامة في ضمانات أجور العمل فقط.
+%%translate es help: Whether eligible labour is reimbursable. => Indica si la mano de obra admisible es reembolsable.
+%%translate es help: Coverage lines can narrow it too. => Las líneas de cobertura también pueden restringirlo.
+%%translate es help: Untick it for parts-only warranties. => Desmárquelo en garantías solo de piezas.
+%%translate fr help: Whether eligible labour is reimbursable. => Indique si la main-d’œuvre éligible est remboursable.
+%%translate fr help: Coverage lines can narrow it too. => Les lignes de couverture peuvent aussi le restreindre.
+%%translate fr help: Untick it for parts-only warranties. => Décochez-le pour les garanties limitées aux pièces.
+%%translate zh help: Whether eligible labour is reimbursable. => 表示符合条件的工时是否可报销。
+%%translate zh help: Coverage lines can narrow it too. => 承保明细同样可进一步限定。
+%%translate zh help: Untick it for parts-only warranties. => 仅保零件的质保请取消勾选。
+%%translate hi help: Whether eligible labour is reimbursable. => बताता है कि पात्र श्रम प्रतिपूर्ति योग्य है या नहीं।
+%%translate hi help: Coverage lines can narrow it too. => कवरेज पंक्तियाँ इसे भी सीमित कर सकती हैं।
+%%translate hi help: Untick it for parts-only warranties. => केवल पुर्ज़ों वाली वारंटी में हटाएँ।
+%%translate ar help: Whether eligible labour is reimbursable. => يبيّن هل أجور العمل المؤهلة قابلة للتعويض.
+%%translate ar help: Coverage lines can narrow it too. => يمكن لسطور التغطية تضييقه أيضاً.
+%%translate ar help: Untick it for parts-only warranties. => أزل العلامة في ضمانات القطع فقط.
+%%translate es help: Whether new assets can receive this programme. => Indica si pueden asignarse nuevos activos a este programa.
+%%translate es help: Assets already covered keep their entitlement. => Los activos ya cubiertos conservan su derecho.
+%%translate fr help: Whether new assets can receive this programme. => Indique si de nouveaux équipements peuvent recevoir ce programme.
+%%translate fr help: Assets already covered keep their entitlement. => Les équipements déjà couverts conservent leurs droits.
+%%translate zh help: Whether new assets can receive this programme. => 表示新资产能否使用此方案。
+%%translate zh help: Assets already covered keep their entitlement. => 已承保资产的权益保持不变。
+%%translate hi help: Whether new assets can receive this programme. => बताता है कि नई परिसंपत्तियों को यह योजना मिल सकती है या नहीं।
+%%translate hi help: Assets already covered keep their entitlement. => पहले से कवर परिसंपत्तियों का हक बना रहता है।
+%%translate ar help: Whether new assets can receive this programme. => يبيّن هل يمكن إسناد أصول جديدة إلى البرنامج.
+%%translate ar help: Assets already covered keep their entitlement. => تحتفظ الأصول المغطاة باستحقاقها.
+%%translate es help: An effective-dated entitlement condition within a warranty programme, such as duration, usage, or covered event. => Condición de derecho con fechas de vigencia dentro de un programa de garantía, como duración, uso o hecho cubierto.
+%%translate es help: Write each condition of a warranty as its own term, with the dates it applies and any numeric limit, so that an assessor can see exactly which conditions were in force when a failure happened. => Redacte cada condición de la garantía como término propio, con sus fechas y cualquier límite numérico, para que el evaluador vea qué condiciones regían al producirse la avería.
+%%translate fr help: An effective-dated entitlement condition within a warranty programme, such as duration, usage, or covered event. => Condition de droit datée au sein d’un programme de garantie, comme la durée, l’usage ou l’événement couvert.
+%%translate fr help: Write each condition of a warranty as its own term, with the dates it applies and any numeric limit, so that an assessor can see exactly which conditions were in force when a failure happened. => Rédigez chaque condition de garantie comme un terme distinct, avec ses dates et toute limite chiffrée, pour que l’expert voie quelles conditions s’appliquaient lors de la panne.
+%%translate zh help: An effective-dated entitlement condition within a warranty programme, such as duration, usage, or covered event. => 质保方案内带生效日期的权益条件，如期限、用量或承保事件。
+%%translate zh help: Write each condition of a warranty as its own term, with the dates it applies and any numeric limit, so that an assessor can see exactly which conditions were in force when a failure happened. => 将每项质保条件单独写成条款，注明适用日期和数值限额，使评审人能看清故障发生时哪些条件有效。
+%%translate hi help: An effective-dated entitlement condition within a warranty programme, such as duration, usage, or covered event. => वारंटी योजना के भीतर प्रभावी तिथियों वाली पात्रता शर्त, जैसे अवधि, उपयोग या कवर घटना।
+%%translate hi help: Write each condition of a warranty as its own term, with the dates it applies and any numeric limit, so that an assessor can see exactly which conditions were in force when a failure happened. => वारंटी की हर शर्त अलग लिखें, लागू तिथियों और संख्यात्मक सीमा सहित, ताकि आकलक देख सके कि खराबी के समय कौन-सी शर्तें लागू थीं।
+%%translate ar help: An effective-dated entitlement condition within a warranty programme, such as duration, usage, or covered event. => شرط استحقاق مؤرخ ضمن برنامج ضمان، كالمدة أو الاستخدام أو الحدث المغطى.
+%%translate ar help: Write each condition of a warranty as its own term, with the dates it applies and any numeric limit, so that an assessor can see exactly which conditions were in force when a failure happened. => اكتب كل شرط من شروط الضمان بنداً مستقلاً بتواريخ سريانه وأي حد رقمي، ليرى المقيّم أي الشروط كانت سارية وقت العطل.
+%%translate es help: Open the programme, name the condition in plain language, set the dates it applies and, if measurable, the limit and its unit, then add the coverage lines it governs. => Abra el programa, nombre la condición en lenguaje claro, fije sus fechas y, si es medible, el límite y su unidad, y añada las líneas de cobertura que rige.
+%%translate es help: End a term with a date instead of overwriting it. => Cierre un término con una fecha en vez de sobrescribirlo.
+%%translate fr help: Open the programme, name the condition in plain language, set the dates it applies and, if measurable, the limit and its unit, then add the coverage lines it governs. => Ouvrez le programme, nommez la condition en langage clair, fixez ses dates et, si elle est mesurable, la limite et son unité, puis ajoutez les lignes de couverture qu’elle régit.
+%%translate fr help: End a term with a date instead of overwriting it. => Clôturez un terme par une date au lieu de l’écraser.
+%%translate zh help: Open the programme, name the condition in plain language, set the dates it applies and, if measurable, the limit and its unit, then add the coverage lines it governs. => 打开方案，用平实语言命名条件，设定适用日期，可量化时填写限额和单位，再添加其约束的承保明细。
+%%translate zh help: End a term with a date instead of overwriting it. => 请用结束日期终止条款，而不要覆盖原内容。
+%%translate hi help: Open the programme, name the condition in plain language, set the dates it applies and, if measurable, the limit and its unit, then add the coverage lines it governs. => योजना खोलें, सरल भाषा में शर्त का नाम दें, लागू तिथियाँ और मापने योग्य हो तो सीमा व इकाई तय करें, फिर उससे नियंत्रित कवरेज पंक्तियाँ जोड़ें।
+%%translate hi help: End a term with a date instead of overwriting it. => शर्त को बदलने के बजाय तिथि देकर समाप्त करें।
+%%translate ar help: Open the programme, name the condition in plain language, set the dates it applies and, if measurable, the limit and its unit, then add the coverage lines it governs. => افتح البرنامج، وسمِّ الشرط بلغة واضحة، وحدّد تواريخه وحده ووحدته إن كان قابلاً للقياس، ثم أضف سطور التغطية التي يحكمها.
+%%translate ar help: End a term with a date instead of overwriting it. => أنهِ البند بتاريخ بدلاً من الكتابة فوقه.
+%%translate es help: The condition, when it applies and its measurable threshold. => La condición, cuándo se aplica y su umbral medible.
+%%translate fr help: The condition, when it applies and its measurable threshold. => La condition, sa période d’application et son seuil mesurable.
+%%translate zh help: The condition, when it applies and its measurable threshold. => 条件内容、适用时间和可量化门槛。
+%%translate hi help: The condition, when it applies and its measurable threshold. => शर्त, उसका लागू समय और मापने योग्य सीमा।
+%%translate ar help: The condition, when it applies and its measurable threshold. => الشرط ومتى يسري وعتبته القابلة للقياس.
+%%translate es help: Warranty programme that owns this entitlement condition. => Programa de garantía al que pertenece esta condición de derecho.
+%%translate es help: The term is listed on that programme. => El término se lista en ese programa.
+%%translate fr help: Warranty programme that owns this entitlement condition. => Programme de garantie auquel appartient cette condition.
+%%translate fr help: The term is listed on that programme. => Le terme est listé sur ce programme.
+%%translate zh help: Warranty programme that owns this entitlement condition. => 拥有此权益条件的质保方案。
+%%translate zh help: The term is listed on that programme. => 条款列在该方案下。
+%%translate hi help: Warranty programme that owns this entitlement condition. => वह वारंटी योजना जिसकी यह पात्रता शर्त है।
+%%translate hi help: The term is listed on that programme. => शर्त उसी योजना पर सूचीबद्ध होती है।
+%%translate ar help: Warranty programme that owns this entitlement condition. => برنامج الضمان المالك لشرط الاستحقاق هذا.
+%%translate ar help: The term is listed on that programme. => يُدرج البند في ذلك البرنامج.
+%%translate es help: Plain-language term shown during entitlement review. => Término en lenguaje claro mostrado al revisar el derecho.
+%%translate es help: Write it so that a customer would understand it. => Redáctelo de modo que un cliente lo entienda.
+%%translate fr help: Plain-language term shown during entitlement review. => Terme en langage clair affiché lors de l’examen des droits.
+%%translate fr help: Write it so that a customer would understand it. => Rédigez-le de façon qu’un client le comprenne.
+%%translate zh help: Plain-language term shown during entitlement review. => 权益审核时展示的通俗条款名称。
+%%translate zh help: Write it so that a customer would understand it. => 请写得让客户能看懂。
+%%translate hi help: Plain-language term shown during entitlement review. => पात्रता समीक्षा में दिखने वाली सरल भाषा की शर्त।
+%%translate hi help: Write it so that a customer would understand it. => ऐसे लिखें कि ग्राहक समझ सके।
+%%translate ar help: Plain-language term shown during entitlement review. => بند بلغة واضحة يُعرض عند مراجعة الاستحقاق.
+%%translate ar help: Write it so that a customer would understand it. => اكتبه بحيث يفهمه العميل.
+%%translate es help: First date on which the condition applies. => Primera fecha en que se aplica la condición.
+%%translate es help: Failures before it are not judged by this term. => Las averías anteriores no se juzgan con este término.
+%%translate fr help: First date on which the condition applies. => Première date d’application de la condition.
+%%translate fr help: Failures before it are not judged by this term. => Les pannes antérieures ne sont pas jugées selon ce terme.
+%%translate zh help: First date on which the condition applies. => 条件开始适用的首日。
+%%translate zh help: Failures before it are not judged by this term. => 此前发生的故障不按本条款裁定。
+%%translate hi help: First date on which the condition applies. => शर्त लागू होने की पहली तिथि।
+%%translate hi help: Failures before it are not judged by this term. => इससे पहले की खराबी इस शर्त से नहीं आँकी जाती।
+%%translate ar help: First date on which the condition applies. => أول تاريخ يسري فيه الشرط.
+%%translate ar help: Failures before it are not judged by this term. => لا تُقيَّم الأعطال السابقة بهذا البند.
+%%translate es help: Last date on which the condition applies. => Última fecha en que se aplica la condición.
+%%translate es help: Leave it empty while the term is current. => Déjela vacía mientras el término esté vigente.
+%%translate fr help: Last date on which the condition applies. => Dernière date d’application de la condition.
+%%translate fr help: Leave it empty while the term is current. => Laissez-la vide tant que le terme est en vigueur.
+%%translate zh help: Last date on which the condition applies. => 条件适用的末日。
+%%translate zh help: Leave it empty while the term is current. => 当前有效时请留空。
+%%translate hi help: Last date on which the condition applies. => शर्त लागू होने की अंतिम तिथि।
+%%translate hi help: Leave it empty while the term is current. => शर्त वर्तमान हो तो खाली छोड़ें।
+%%translate ar help: Last date on which the condition applies. => آخر تاريخ يسري فيه الشرط.
+%%translate ar help: Leave it empty while the term is current. => اتركه فارغاً ما دام البند سارياً.
+%%translate es help: Numeric threshold used when the term has a measurable limit. => Umbral numérico usado cuando el término tiene un límite medible.
+%%translate es help: Leave it empty for a condition without a number. => Déjelo vacío en una condición sin cifra.
+%%translate fr help: Numeric threshold used when the term has a measurable limit. => Seuil chiffré utilisé lorsque le terme comporte une limite mesurable.
+%%translate fr help: Leave it empty for a condition without a number. => Laissez-le vide pour une condition sans valeur chiffrée.
+%%translate zh help: Numeric threshold used when the term has a measurable limit. => 条款有可量化限额时的数值门槛。
+%%translate zh help: Leave it empty for a condition without a number. => 无数值的条件请留空。
+%%translate hi help: Numeric threshold used when the term has a measurable limit. => मापने योग्य सीमा होने पर प्रयुक्त संख्यात्मक मान।
+%%translate hi help: Leave it empty for a condition without a number. => संख्या रहित शर्त में खाली छोड़ें।
+%%translate ar help: Numeric threshold used when the term has a measurable limit. => العتبة الرقمية عند وجود حد قابل للقياس.
+%%translate ar help: Leave it empty for a condition without a number. => اتركها فارغة للشرط بلا رقم.
+%%translate es help: Unit that makes the threshold meaningful. => Unidad que da sentido al umbral.
+%%translate es help: State it whenever a limit value is given. => Indíquela siempre que haya un valor límite.
+%%translate fr help: Unit that makes the threshold meaningful. => Unité qui donne son sens au seuil.
+%%translate fr help: State it whenever a limit value is given. => Indiquez-la dès qu’une valeur limite est donnée.
+%%translate zh help: Unit that makes the threshold meaningful. => 使门槛有意义的单位。
+%%translate zh help: State it whenever a limit value is given. => 只要填了限额就必须写明单位。
+%%translate hi help: Unit that makes the threshold meaningful. => वह इकाई जिससे सीमा का अर्थ बनता है।
+%%translate hi help: State it whenever a limit value is given. => सीमा मान दें तो इकाई अवश्य लिखें।
+%%translate ar help: Unit that makes the threshold meaningful. => الوحدة التي تعطي العتبة معناها.
+%%translate ar help: State it whenever a limit value is given. => اذكرها متى وُجدت قيمة حد.
+%%translate es help: A product, component, part, labour, or expense category explicitly included or excluded by a warranty term. => Categoría de producto, componente, pieza, mano de obra o gasto incluida o excluida expresamente por un término de garantía.
+%%translate es help: State line by line what a term pays for and what it excludes, down to a particular part where needed, with the most that can be reimbursed. => Indique línea a línea qué paga un término y qué excluye, hasta una pieza concreta si hace falta, con el máximo reembolsable.
+%%translate es help: Claim assessments cite these rows to justify the outcome. => Las evaluaciones citan estas líneas para justificar el resultado.
+%%translate fr help: A product, component, part, labour, or expense category explicitly included or excluded by a warranty term. => Catégorie de produit, composant, pièce, main-d’œuvre ou dépense explicitement incluse ou exclue par un terme de garantie.
+%%translate fr help: State line by line what a term pays for and what it excludes, down to a particular part where needed, with the most that can be reimbursed. => Précisez ligne par ligne ce qu’un terme prend en charge et exclut, jusqu’à une pièce précise si nécessaire, avec le plafond remboursable.
+%%translate fr help: Claim assessments cite these rows to justify the outcome. => Les expertises citent ces lignes pour justifier la décision.
+%%translate zh help: A product, component, part, labour, or expense category explicitly included or excluded by a warranty term. => 质保条款明确包含或排除的产品、部件、零件、工时或费用类别。
+%%translate zh help: State line by line what a term pays for and what it excludes, down to a particular part where needed, with the most that can be reimbursed. => 逐行写明条款赔付和排除的内容，必要时细化到具体零件，并注明最高报销额。
+%%translate zh help: Claim assessments cite these rows to justify the outcome. => 索赔评估引用这些行来说明结论。
+%%translate hi help: A product, component, part, labour, or expense category explicitly included or excluded by a warranty term. => वारंटी शर्त द्वारा स्पष्ट रूप से शामिल या बाहर की गई उत्पाद, घटक, पुर्ज़ा, श्रम या व्यय श्रेणी।
+%%translate hi help: State line by line what a term pays for and what it excludes, down to a particular part where needed, with the most that can be reimbursed. => पंक्ति-दर-पंक्ति लिखें कि शर्त क्या चुकाती और क्या छोड़ती है, ज़रूरत हो तो किसी खास पुर्ज़े तक, और अधिकतम प्रतिपूर्ति राशि के साथ।
+%%translate hi help: Claim assessments cite these rows to justify the outcome. => दावा आकलन निर्णय का औचित्य इन्हीं पंक्तियों से देता है।
+%%translate ar help: A product, component, part, labour, or expense category explicitly included or excluded by a warranty term. => فئة منتج أو مكوّن أو قطعة أو أجور أو مصروف يشملها أو يستثنيها بند الضمان صراحة.
+%%translate ar help: State line by line what a term pays for and what it excludes, down to a particular part where needed, with the most that can be reimbursed. => اذكر سطراً سطراً ما يدفعه البند وما يستثنيه، حتى قطعة بعينها عند الحاجة، مع أقصى مبلغ يُعوَّض.
+%%translate ar help: Claim assessments cite these rows to justify the outcome. => تستشهد تقييمات المطالبات بهذه السطور لتبرير النتيجة.
+%%translate es help: Open the term, name the coverage category, choose a product only if the rule is about one, say whether it is covered or excluded and set a maximum where the policy limits it. => Abra el término, nombre la categoría de cobertura, elija un producto solo si la regla lo afecta, indique si se cubre o excluye y fije un máximo cuando la póliza lo limite.
+%%translate fr help: Open the term, name the coverage category, choose a product only if the rule is about one, say whether it is covered or excluded and set a maximum where the policy limits it. => Ouvrez le terme, nommez la catégorie couverte, choisissez un produit seulement si la règle le vise, précisez couvert ou exclu et fixez un plafond si la police le limite.
+%%translate zh help: Open the term, name the coverage category, choose a product only if the rule is about one, say whether it is covered or excluded and set a maximum where the policy limits it. => 打开条款，命名承保类别，仅当规则针对具体产品时选择产品，说明是承保还是排除，并在政策设限时填写最高额。
+%%translate hi help: Open the term, name the coverage category, choose a product only if the rule is about one, say whether it is covered or excluded and set a maximum where the policy limits it. => शर्त खोलें, कवरेज श्रेणी का नाम दें, नियम किसी उत्पाद पर हो तभी उत्पाद चुनें, बताएँ कि शामिल है या बाहर और नीति में सीमा हो तो अधिकतम तय करें।
+%%translate ar help: Open the term, name the coverage category, choose a product only if the rule is about one, say whether it is covered or excluded and set a maximum where the policy limits it. => افتح البند، وسمِّ فئة التغطية، واختر منتجاً فقط إذا كانت القاعدة تخصه، وبيّن أهو مغطى أم مستثنى، وحدّد حداً أقصى عند تقييد السياسة.
+%%translate es help: What is included or excluded, and how much can be paid. => Qué se incluye o excluye y cuánto puede pagarse.
+%%translate fr help: What is included or excluded, and how much can be paid. => Ce qui est inclus ou exclu, et le montant payable.
+%%translate zh help: What is included or excluded, and how much can be paid. => 承保或排除的内容以及可赔付金额。
+%%translate hi help: What is included or excluded, and how much can be paid. => क्या शामिल या बाहर है और कितना भुगतान हो सकता है।
+%%translate ar help: What is included or excluded, and how much can be paid. => ما يُشمل أو يُستثنى وكم يمكن دفعه.
+%%translate es help: Warranty term whose scope this coverage row defines. => Término de garantía cuyo alcance define esta fila.
+%%translate es help: The row is listed on that term. => La fila se lista en ese término.
+%%translate fr help: Warranty term whose scope this coverage row defines. => Terme de garantie dont cette ligne définit la portée.
+%%translate fr help: The row is listed on that term. => La ligne est listée sur ce terme.
+%%translate zh help: Warranty term whose scope this coverage row defines. => 本行界定其范围的质保条款。
+%%translate zh help: The row is listed on that term. => 该行列在此条款下。
+%%translate hi help: Warranty term whose scope this coverage row defines. => वह वारंटी शर्त जिसका दायरा यह पंक्ति तय करती है।
+%%translate hi help: The row is listed on that term. => पंक्ति उसी शर्त पर सूचीबद्ध होती है।
+%%translate ar help: Warranty term whose scope this coverage row defines. => بند الضمان الذي تحدد هذه السطر نطاقه.
+%%translate ar help: The row is listed on that term. => يُدرج الصف في ذلك البند.
+%%translate es help: Specific covered product or part when the scope is product-based. => Producto o pieza concreta cubierta cuando el alcance es por producto.
+%%translate es help: Leave it empty when the line concerns a category. => Déjelo vacío cuando la línea trate de una categoría.
+%%translate fr help: Specific covered product or part when the scope is product-based. => Produit ou pièce précise couverte lorsque la portée est par produit.
+%%translate fr help: Leave it empty when the line concerns a category. => Laissez-le vide lorsque la ligne vise une catégorie.
+%%translate zh help: Specific covered product or part when the scope is product-based. => 按产品界定范围时的具体承保产品或零件。
+%%translate zh help: Leave it empty when the line concerns a category. => 针对类别的行请留空。
+%%translate hi help: Specific covered product or part when the scope is product-based. => उत्पाद आधारित दायरे में कवर विशिष्ट उत्पाद या पुर्ज़ा।
+%%translate hi help: Leave it empty when the line concerns a category. => पंक्ति श्रेणी से जुड़ी हो तो खाली छोड़ें।
+%%translate ar help: Specific covered product or part when the scope is product-based. => المنتج أو القطعة المغطاة تحديداً عند كون النطاق قائماً على المنتج.
+%%translate ar help: Leave it empty when the line concerns a category. => اتركه فارغاً عندما يخص السطر فئة.
+%%translate es help: Coverage category understood by claims assessors and technicians. => Categoría de cobertura que entienden evaluadores y técnicos.
+%%translate es help: Use the words technicians use. => Use las palabras que usan los técnicos.
+%%translate fr help: Coverage category understood by claims assessors and technicians. => Catégorie de couverture comprise des experts et techniciens.
+%%translate fr help: Use the words technicians use. => Employez le vocabulaire des techniciens.
+%%translate zh help: Coverage category understood by claims assessors and technicians. => 索赔评估员和技术员理解的承保类别。
+%%translate zh help: Use the words technicians use. => 请使用技术人员的用语。
+%%translate hi help: Coverage category understood by claims assessors and technicians. => दावा आकलकों और तकनीशियनों द्वारा समझी जाने वाली कवरेज श्रेणी।
+%%translate hi help: Use the words technicians use. => तकनीशियनों के प्रयोग के शब्द ही लिखें।
+%%translate ar help: Coverage category understood by claims assessors and technicians. => فئة التغطية التي يفهمها مقيّمو المطالبات والفنيون.
+%%translate ar help: Use the words technicians use. => استخدم مصطلحات الفنيين.
+%%translate es help: Whether the named item is included rather than excluded. => Indica si el concepto está incluido y no excluido.
+%%translate es help: Unticked means the item is excluded. => Sin marcar significa que queda excluido.
+%%translate fr help: Whether the named item is included rather than excluded. => Indique si l’élément est inclus plutôt qu’exclu.
+%%translate fr help: Unticked means the item is excluded. => Décoché, l’élément est exclu.
+%%translate zh help: Whether the named item is included rather than excluded. => 表示所列项目是承保而非排除。
+%%translate zh help: Unticked means the item is excluded. => 未勾选表示该项目被排除。
+%%translate hi help: Whether the named item is included rather than excluded. => बताता है कि वस्तु शामिल है, बाहर नहीं।
+%%translate hi help: Unticked means the item is excluded. => बिना चिह्न का अर्थ है कि वस्तु बाहर है।
+%%translate ar help: Whether the named item is included rather than excluded. => يبيّن هل البند المسمى مشمول لا مستثنى.
+%%translate ar help: Unticked means the item is excluded. => عدم التحديد يعني الاستثناء.
+%%translate es help: Maximum reimbursable value under this coverage. => Valor máximo reembolsable en esta cobertura.
+%%translate es help: Leave it empty where there is no cap. => Déjelo vacío si no hay tope.
+%%translate fr help: Maximum reimbursable value under this coverage. => Valeur maximale remboursable au titre de cette couverture.
+%%translate fr help: Leave it empty where there is no cap. => Laissez-le vide en l’absence de plafond.
+%%translate zh help: Maximum reimbursable value under this coverage. => 本承保项下最高可报销金额。
+%%translate zh help: Leave it empty where there is no cap. => 无上限时请留空。
+%%translate hi help: Maximum reimbursable value under this coverage. => इस कवरेज के तहत अधिकतम प्रतिपूर्ति योग्य राशि।
+%%translate hi help: Leave it empty where there is no cap. => कोई सीमा न हो तो खाली छोड़ें।
+%%translate ar help: Maximum reimbursable value under this coverage. => أقصى قيمة قابلة للتعويض ضمن هذه التغطية.
+%%translate ar help: Leave it empty where there is no cap. => اتركه فارغاً عند عدم وجود سقف.
+%%translate es help: The effective warranty entitlement attached to a serialized asset, including dates, usage, and originating programme. => Derecho de garantía efectivo vinculado a un activo serializado, con fechas, uso y programa de origen.
+%%translate es help: This is the entitlement one installed unit actually holds: which programme, from when to when, and how much use. => Es el derecho que realmente tiene una unidad instalada: qué programa, desde y hasta cuándo, y cuánto uso.
+%%translate es help: Check it first when a failure is reported, because it decides whether the repair is chargeable. => Compruébelo primero al notificarse una avería, porque decide si la reparación se cobra.
+%%translate fr help: The effective warranty entitlement attached to a serialized asset, including dates, usage, and originating programme. => Droit de garantie effectif attaché à un équipement sérialisé, avec dates, usage et programme d’origine.
+%%translate fr help: This is the entitlement one installed unit actually holds: which programme, from when to when, and how much use. => C’est le droit que détient réellement une unité installée : quel programme, de quand à quand et pour quel usage.
+%%translate fr help: Check it first when a failure is reported, because it decides whether the repair is chargeable. => Vérifiez-le en premier lorsqu’une panne est signalée, car il décide si la réparation est facturable.
+%%translate zh help: The effective warranty entitlement attached to a serialized asset, including dates, usage, and originating programme. => 挂在序列号资产上的实际质保权益，含日期、用量和来源方案。
+%%translate zh help: This is the entitlement one installed unit actually holds: which programme, from when to when, and how much use. => 这是一台已装设备实际享有的权益：哪个方案、起止时间和允许用量。
+%%translate zh help: Check it first when a failure is reported, because it decides whether the repair is chargeable. => 报修时应首先查看，它决定维修是否收费。
+%%translate hi help: The effective warranty entitlement attached to a serialized asset, including dates, usage, and originating programme. => क्रमांकित परिसंपत्ति से जुड़ा प्रभावी वारंटी अधिकार, तिथियों, उपयोग और मूल योजना सहित।
+%%translate hi help: This is the entitlement one installed unit actually holds: which programme, from when to when, and how much use. => यह वह हक है जो किसी लगी इकाई के पास वास्तव में है: कौन-सी योजना, कब से कब तक और कितना उपयोग।
+%%translate hi help: Check it first when a failure is reported, because it decides whether the repair is chargeable. => खराबी की सूचना पर सबसे पहले इसे देखें, क्योंकि यही तय करता है कि मरम्मत का शुल्क लगेगा या नहीं।
+%%translate ar help: The effective warranty entitlement attached to a serialized asset, including dates, usage, and originating programme. => استحقاق الضمان الفعلي المرتبط بأصل مرقّم، مع التواريخ والاستخدام والبرنامج المنشئ.
+%%translate ar help: This is the entitlement one installed unit actually holds: which programme, from when to when, and how much use. => هو الحق الذي تملكه فعلاً وحدة مركبة: أي برنامج ومن متى إلى متى وبأي استخدام.
+%%translate ar help: Check it first when a failure is reported, because it decides whether the repair is chargeable. => تحقق منه أولاً عند الإبلاغ عن عطل لأنه يقرر هل الإصلاح بمقابل.
+%%translate es help: Open the asset, choose the programme, set the start and end of coverage, record the meter reading at the start and the usage limit, and deactivate it when entitlement ends. => Abra el activo, elija el programa, fije el inicio y fin de la cobertura, registre la lectura al inicio y el límite de uso y desactívelo cuando el derecho termine.
+%%translate fr help: Open the asset, choose the programme, set the start and end of coverage, record the meter reading at the start and the usage limit, and deactivate it when entitlement ends. => Ouvrez l’équipement, choisissez le programme, fixez début et fin de couverture, relevez le compteur au départ et la limite d’usage, puis désactivez à l’expiration des droits.
+%%translate zh help: Open the asset, choose the programme, set the start and end of coverage, record the meter reading at the start and the usage limit, and deactivate it when entitlement ends. => 打开资产，选择方案，设定承保起止日期，记录起始读数和用量限额，权益结束时停用。
+%%translate hi help: Open the asset, choose the programme, set the start and end of coverage, record the meter reading at the start and the usage limit, and deactivate it when entitlement ends. => परिसंपत्ति खोलें, योजना चुनें, कवरेज आरंभ और समाप्ति तय करें, आरंभ पर मीटर पठन और उपयोग सीमा दर्ज करें, हक खत्म होने पर निष्क्रिय करें।
+%%translate ar help: Open the asset, choose the programme, set the start and end of coverage, record the meter reading at the start and the usage limit, and deactivate it when entitlement ends. => افتح الأصل، واختر البرنامج، وحدّد بداية التغطية ونهايتها، وسجّل قراءة العدّاد عند البدء وحد الاستخدام، وأوقفه عند انتهاء الاستحقاق.
+%%translate es help: The warranty on this unit, its validity and usage limits and whether it is live. => La garantía de esta unidad, su validez, límites de uso y si está vigente.
+%%translate fr help: The warranty on this unit, its validity and usage limits and whether it is live. => La garantie de cette unité, sa validité, ses limites d’usage et son état actif.
+%%translate zh help: The warranty on this unit, its validity and usage limits and whether it is live. => 本设备的质保、有效期、用量限额及是否生效。
+%%translate hi help: The warranty on this unit, its validity and usage limits and whether it is live. => इस इकाई की वारंटी, वैधता, उपयोग सीमा और वह चालू है या नहीं।
+%%translate ar help: The warranty on this unit, its validity and usage limits and whether it is live. => ضمان هذه الوحدة وصلاحيته وحدود استخدامه وهل هو ساري.
+%%translate es help: Serialized installed product receiving the entitlement. => Producto instalado y serializado que recibe el derecho.
+%%translate es help: Each unit carries its own entitlement. => Cada unidad tiene su propio derecho.
+%%translate fr help: Serialized installed product receiving the entitlement. => Produit installé et sérialisé qui reçoit le droit.
+%%translate fr help: Each unit carries its own entitlement. => Chaque unité détient son propre droit.
+%%translate zh help: Serialized installed product receiving the entitlement. => 获得权益的序列号装机产品。
+%%translate zh help: Each unit carries its own entitlement. => 每台设备有各自的权益。
+%%translate hi help: Serialized installed product receiving the entitlement. => हक पाने वाला क्रमांकित लगा उत्पाद।
+%%translate hi help: Each unit carries its own entitlement. => हर इकाई का अपना अधिकार होता है।
+%%translate ar help: Serialized installed product receiving the entitlement. => المنتج المركب المرقّم المستلم للاستحقاق.
+%%translate ar help: Each unit carries its own entitlement. => لكل وحدة استحقاقها الخاص.
+%%translate es help: Programme whose terms determine coverage. => Programa cuyas condiciones determinan la cobertura.
+%%translate es help: Its terms apply to this unit. => Sus condiciones rigen para esta unidad.
+%%translate es help: Choose the one sold with it. => Elija el que se vendió con ella.
+%%translate fr help: Programme whose terms determine coverage. => Programme dont les conditions déterminent la couverture.
+%%translate fr help: Its terms apply to this unit. => Ses conditions s’appliquent à cette unité.
+%%translate fr help: Choose the one sold with it. => Choisissez celui vendu avec elle.
+%%translate zh help: Programme whose terms determine coverage. => 其条款决定承保范围的方案。
+%%translate zh help: Its terms apply to this unit. => 其条款适用于本设备。
+%%translate zh help: Choose the one sold with it. => 请选择随设备销售的方案。
+%%translate hi help: Programme whose terms determine coverage. => जिस योजना की शर्तें कवरेज तय करती हैं।
+%%translate hi help: Its terms apply to this unit. => उसकी शर्तें इस इकाई पर लागू होती हैं।
+%%translate hi help: Choose the one sold with it. => इकाई के साथ बेची गई योजना चुनें।
+%%translate ar help: Programme whose terms determine coverage. => البرنامج الذي تحدد شروطه التغطية.
+%%translate ar help: Its terms apply to this unit. => تنطبق شروطه على هذه الوحدة.
+%%translate ar help: Choose the one sold with it. => اختر البرنامج المباع معها.
+%%translate es help: Date entitlement begins. => Fecha en que comienza el derecho.
+%%translate es help: It is usually the installation date. => Suele ser la fecha de instalación.
+%%translate es help: Record it exactly. => Regístrela con exactitud.
+%%translate fr help: Date entitlement begins. => Date de début des droits.
+%%translate fr help: It is usually the installation date. => Il s’agit généralement de la date d’installation.
+%%translate fr help: Record it exactly. => Saisissez-la avec exactitude.
+%%translate zh help: Date entitlement begins. => 权益开始日期。
+%%translate zh help: It is usually the installation date. => 通常为安装日期。
+%%translate zh help: Record it exactly. => 请准确记录。
+%%translate hi help: Date entitlement begins. => अधिकार शुरू होने की तिथि।
+%%translate hi help: It is usually the installation date. => यह सामान्यतः स्थापना तिथि होती है।
+%%translate hi help: Record it exactly. => इसे सटीक दर्ज करें।
+%%translate ar help: Date entitlement begins. => تاريخ بدء الاستحقاق.
+%%translate ar help: It is usually the installation date. => غالباً ما يكون تاريخ التركيب.
+%%translate ar help: Record it exactly. => سجّله بدقة.
+%%translate es help: Date time-based entitlement ends. => Fecha en que termina el derecho por tiempo.
+%%translate es help: Failures after it are chargeable. => Las averías posteriores se cobran.
+%%translate es help: Extend it only with approval. => Amplíela solo con aprobación.
+%%translate fr help: Date time-based entitlement ends. => Date de fin des droits liés à la durée.
+%%translate fr help: Failures after it are chargeable. => Les pannes ultérieures sont facturables.
+%%translate fr help: Extend it only with approval. => Ne la prolongez qu’avec approbation.
+%%translate zh help: Date time-based entitlement ends. => 按时间计算的权益结束日期。
+%%translate zh help: Failures after it are chargeable. => 此后发生的故障需收费。
+%%translate zh help: Extend it only with approval. => 仅经批准后方可延长。
+%%translate hi help: Date time-based entitlement ends. => समय आधारित अधिकार समाप्त होने की तिथि।
+%%translate hi help: Failures after it are chargeable. => इसके बाद की खराबी पर शुल्क लगता है।
+%%translate hi help: Extend it only with approval. => स्वीकृति से ही इसे बढ़ाएँ।
+%%translate ar help: Date time-based entitlement ends. => تاريخ انتهاء الاستحقاق الزمني.
+%%translate ar help: Failures after it are chargeable. => تُحتسب أعطال ما بعده بمقابل.
+%%translate ar help: Extend it only with approval. => لا تمدده إلا بموافقة.
+%%translate es help: Meter reading captured when coverage began. => Lectura del contador al comenzar la cobertura.
+%%translate es help: Later use is measured from this reading. => El uso posterior se mide desde esta lectura.
+%%translate fr help: Meter reading captured when coverage began. => Relevé du compteur au début de la couverture.
+%%translate fr help: Later use is measured from this reading. => L’usage ultérieur se mesure à partir de ce relevé.
+%%translate zh help: Meter reading captured when coverage began. => 承保开始时记录的仪表读数。
+%%translate zh help: Later use is measured from this reading. => 此后用量从该读数起算。
+%%translate hi help: Meter reading captured when coverage began. => कवरेज आरंभ पर लिया मीटर पठन।
+%%translate hi help: Later use is measured from this reading. => आगे का उपयोग इसी पठन से मापा जाता है।
+%%translate ar help: Meter reading captured when coverage began. => قراءة العدّاد عند بدء التغطية.
+%%translate ar help: Later use is measured from this reading. => يُقاس الاستخدام اللاحق ابتداءً منها.
+%%translate es help: Maximum covered usage before entitlement expires. => Uso cubierto máximo antes de que expire el derecho.
+%%translate es help: Whichever of time or use runs out first ends it. => Termina con lo que antes se agote, el tiempo o el uso.
+%%translate fr help: Maximum covered usage before entitlement expires. => Usage couvert maximal avant expiration des droits.
+%%translate fr help: Whichever of time or use runs out first ends it. => Le premier des deux, durée ou usage, met fin aux droits.
+%%translate zh help: Maximum covered usage before entitlement expires. => 权益失效前最大承保用量。
+%%translate zh help: Whichever of time or use runs out first ends it. => 时间或用量先到者终止权益。
+%%translate hi help: Maximum covered usage before entitlement expires. => अधिकार समाप्त होने से पहले अधिकतम कवर उपयोग।
+%%translate hi help: Whichever of time or use runs out first ends it. => समय या उपयोग में से जो पहले खत्म हो, वही अधिकार समाप्त करता है।
+%%translate ar help: Maximum covered usage before entitlement expires. => أقصى استخدام مغطى قبل انتهاء الاستحقاق.
+%%translate ar help: Whichever of time or use runs out first ends it. => ينتهي بأول ما ينفد من الزمن أو الاستخدام.
+%%translate es help: Whether the entitlement currently covers new failures. => Indica si el derecho cubre hoy nuevas averías.
+%%translate es help: Switch it off when it ends or is transferred. => Desmárquelo cuando termine o se transfiera.
+%%translate fr help: Whether the entitlement currently covers new failures. => Indique si les droits couvrent actuellement de nouvelles pannes.
+%%translate fr help: Switch it off when it ends or is transferred. => Désactivez-le à leur expiration ou transfert.
+%%translate zh help: Whether the entitlement currently covers new failures. => 表示权益当前是否覆盖新故障。
+%%translate zh help: Switch it off when it ends or is transferred. => 到期或转移时请关闭。
+%%translate hi help: Whether the entitlement currently covers new failures. => बताता है कि अधिकार अभी नई खराबी को कवर करता है या नहीं।
+%%translate hi help: Switch it off when it ends or is transferred. => समाप्त या स्थानांतरित होने पर बंद करें।
+%%translate ar help: Whether the entitlement currently covers new failures. => يبيّن هل يغطي الاستحقاق حالياً أعطالاً جديدة.
+%%translate ar help: Switch it off when it ends or is transferred. => أوقفه عند انتهائه أو نقله.
+%%translate es help: A dated lifecycle event on an asset that starts, changes, or ends entitlement and service obligations. => Hito fechado del ciclo de vida de un activo que inicia, cambia o termina derechos y obligaciones de servicio.
+%%translate es help: Record each event that changes what a unit is owed, such as installation, commissioning, transfer or retirement, with the time and proof. => Registre cada hecho que cambie lo que se debe a una unidad, como instalación, puesta en marcha, cesión o baja, con la hora y la prueba.
+%%translate es help: Coverage disputes are settled from this history. => Las disputas de cobertura se resuelven con este historial.
+%%translate es help: Add events in the order they happen. => Añada los hechos según ocurran.
+%%translate fr help: A dated lifecycle event on an asset that starts, changes, or ends entitlement and service obligations. => Jalon daté du cycle de vie d’un équipement qui ouvre, modifie ou clôt droits et obligations de service.
+%%translate fr help: Record each event that changes what a unit is owed, such as installation, commissioning, transfer or retirement, with the time and proof. => Consignez chaque événement qui change ce qui est dû à une unité, comme installation, mise en service, transfert ou retrait, avec l’heure et la preuve.
+%%translate fr help: Coverage disputes are settled from this history. => Les litiges de couverture se tranchent d’après cet historique.
+%%translate fr help: Add events in the order they happen. => Ajoutez les événements à mesure qu’ils surviennent.
+%%translate zh help: A dated lifecycle event on an asset that starts, changes, or ends entitlement and service obligations. => 资产生命周期中启动、变更或终止权益与服务义务的带日期事件。
+%%translate zh help: Record each event that changes what a unit is owed, such as installation, commissioning, transfer or retirement, with the time and proof. => 记录每个改变设备应享权益的事件，如安装、调试、转移或退役，并注明时间和凭证。
+%%translate zh help: Coverage disputes are settled from this history. => 承保争议依据此历史裁决。
+%%translate zh help: Add events in the order they happen. => 请按发生顺序添加事件。
+%%translate hi help: A dated lifecycle event on an asset that starts, changes, or ends entitlement and service obligations. => परिसंपत्ति जीवनचक्र की तिथिबद्ध घटना जो अधिकार और सेवा दायित्व शुरू, बदलती या समाप्त करती है।
+%%translate hi help: Record each event that changes what a unit is owed, such as installation, commissioning, transfer or retirement, with the time and proof. => इकाई के हक को बदलने वाली हर घटना, जैसे स्थापना, चालू करना, हस्तांतरण या सेवानिवृत्ति, समय और प्रमाण सहित दर्ज करें।
+%%translate hi help: Coverage disputes are settled from this history. => कवरेज विवाद इसी इतिहास से सुलझते हैं।
+%%translate hi help: Add events in the order they happen. => घटनाएँ होते ही क्रम से जोड़ें।
+%%translate ar help: A dated lifecycle event on an asset that starts, changes, or ends entitlement and service obligations. => حدث مؤرخ في دورة حياة أصل يبدأ الاستحقاق والتزامات الخدمة أو يغيّرها أو ينهيها.
+%%translate ar help: Record each event that changes what a unit is owed, such as installation, commissioning, transfer or retirement, with the time and proof. => سجّل كل حدث يغيّر ما تستحقه الوحدة، كالتركيب أو التشغيل أو النقل أو الإخراج من الخدمة، مع الوقت والدليل.
+%%translate ar help: Coverage disputes are settled from this history. => تُحسم نزاعات التغطية من هذا السجل.
+%%translate ar help: Add events in the order they happen. => أضف الأحداث فور وقوعها.
+%%translate es help: Open the asset, choose the event type, enter the trusted time and meter reading if there is one, and quote the work order or document that proves it. => Abra el activo, elija el tipo de hito, introduzca la hora fiable y la lectura si la hay, y cite la orden de trabajo o documento que lo demuestra.
+%%translate es help: Never overwrite an earlier event. => Nunca sobrescriba un hecho anterior.
+%%translate fr help: Open the asset, choose the event type, enter the trusted time and meter reading if there is one, and quote the work order or document that proves it. => Ouvrez l’équipement, choisissez le type de jalon, saisissez l’heure fiable et le relevé éventuel, et citez l’ordre de travail ou le document probant.
+%%translate fr help: Never overwrite an earlier event. => N’écrasez jamais un événement antérieur.
+%%translate zh help: Open the asset, choose the event type, enter the trusted time and meter reading if there is one, and quote the work order or document that proves it. => 打开资产，选择事件类型，填写可信时间和读数（如有），并注明证明它的工单或文件。
+%%translate zh help: Never overwrite an earlier event. => 切勿覆盖较早的事件。
+%%translate hi help: Open the asset, choose the event type, enter the trusted time and meter reading if there is one, and quote the work order or document that proves it. => परिसंपत्ति खोलें, घटना प्रकार चुनें, विश्वसनीय समय और मीटर पठन हो तो भरें, और प्रमाण देने वाले कार्य आदेश या दस्तावेज़ का हवाला दें।
+%%translate hi help: Never overwrite an earlier event. => पहले की घटना को कभी न बदलें।
+%%translate ar help: Open the asset, choose the event type, enter the trusted time and meter reading if there is one, and quote the work order or document that proves it. => افتح الأصل، واختر نوع الحدث، وأدخل الوقت الموثوق وقراءة العدّاد إن وجدت، واذكر أمر العمل أو المستند المثبت.
+%%translate ar help: Never overwrite an earlier event. => لا تكتب فوق حدث سابق.
+%%translate es help: What happened to the unit, when, at what reading and on what evidence. => Qué ocurrió en la unidad, cuándo, con qué lectura y con qué prueba.
+%%translate fr help: What happened to the unit, when, at what reading and on what evidence. => Ce qui est arrivé à l’unité, quand, à quel relevé et avec quelle preuve.
+%%translate zh help: What happened to the unit, when, at what reading and on what evidence. => 设备发生了什么、何时、读数多少及依据。
+%%translate hi help: What happened to the unit, when, at what reading and on what evidence. => इकाई के साथ क्या, कब, किस पठन पर और किस प्रमाण से हुआ।
+%%translate ar help: What happened to the unit, when, at what reading and on what evidence. => ما حدث للوحدة ومتى وبأي قراءة وبأي دليل.
+%%translate es help: Serialized asset whose history records this event. => Activo serializado cuyo historial recoge este hecho.
+%%translate es help: The event is listed on that unit. => El hecho se lista en esa unidad.
+%%translate fr help: Serialized asset whose history records this event. => Équipement sérialisé dont l’historique consigne cet événement.
+%%translate fr help: The event is listed on that unit. => L’événement est listé sur cette unité.
+%%translate zh help: Serialized asset whose history records this event. => 记录本事件的序列号资产。
+%%translate zh help: The event is listed on that unit. => 事件列在该设备下。
+%%translate hi help: Serialized asset whose history records this event. => क्रमांकित परिसंपत्ति जिसके इतिहास में यह घटना है।
+%%translate hi help: The event is listed on that unit. => घटना उसी इकाई पर सूचीबद्ध होती है।
+%%translate ar help: Serialized asset whose history records this event. => الأصل المرقّم الذي يسجل تاريخه هذا الحدث.
+%%translate ar help: The event is listed on that unit. => يُدرج الحدث في تلك الوحدة.
+%%translate es help: Installation, registration, commissioning, transfer, usage, or retirement event. => Instalación, registro, puesta en marcha, cesión, uso o baja.
+%%translate es help: Choose the event that actually happened. => Elija el hecho que realmente ocurrió.
+%%translate fr help: Installation, registration, commissioning, transfer, usage, or retirement event. => Installation, enregistrement, mise en service, transfert, usage ou retrait.
+%%translate fr help: Choose the event that actually happened. => Choisissez l’événement réellement survenu.
+%%translate zh help: Installation, registration, commissioning, transfer, usage, or retirement event. => 安装、登记、调试、转移、使用或退役事件。
+%%translate zh help: Choose the event that actually happened. => 请选择实际发生的事件。
+%%translate hi help: Installation, registration, commissioning, transfer, usage, or retirement event. => स्थापना, पंजीकरण, चालू करना, हस्तांतरण, उपयोग या सेवानिवृत्ति घटना।
+%%translate hi help: Choose the event that actually happened. => वास्तव में हुई घटना चुनें।
+%%translate ar help: Installation, registration, commissioning, transfer, usage, or retirement event. => حدث تركيب أو تسجيل أو تشغيل أو نقل أو استخدام أو إخراج من الخدمة.
+%%translate ar help: Choose the event that actually happened. => اختر الحدث الذي وقع فعلاً.
+%%translate es help: Trusted time at which the event became true. => Momento fiable en que el hecho se produjo.
+%%translate es help: Use the time on the proof, not the entry time. => Use la hora de la prueba, no la de registro.
+%%translate fr help: Trusted time at which the event became true. => Moment fiable où l’événement s’est produit.
+%%translate fr help: Use the time on the proof, not the entry time. => Utilisez l’heure figurant sur la preuve et non celle de la saisie.
+%%translate zh help: Trusted time at which the event became true. => 事件实际发生的可信时间。
+%%translate zh help: Use the time on the proof, not the entry time. => 请用凭证上的时间，而非录入时间。
+%%translate hi help: Trusted time at which the event became true. => वह विश्वसनीय समय जब घटना हुई।
+%%translate hi help: Use the time on the proof, not the entry time. => दर्ज करने का नहीं, प्रमाण पर लिखा समय लें।
+%%translate ar help: Trusted time at which the event became true. => الوقت الموثوق لوقوع الحدث.
+%%translate ar help: Use the time on the proof, not the entry time. => استخدم وقت الدليل لا وقت الإدخال.
+%%translate es help: Meter reading captured with the milestone when applicable. => Lectura del contador recogida con el hito, cuando proceda.
+%%translate es help: Leave it empty where no meter applies. => Déjela vacía si no hay contador.
+%%translate fr help: Meter reading captured with the milestone when applicable. => Relevé du compteur saisi avec le jalon le cas échéant.
+%%translate fr help: Leave it empty where no meter applies. => Laissez-le vide en l’absence de compteur.
+%%translate zh help: Meter reading captured with the milestone when applicable. => 适用时随事件记录的读数。
+%%translate zh help: Leave it empty where no meter applies. => 无仪表时请留空。
+%%translate hi help: Meter reading captured with the milestone when applicable. => लागू होने पर घटना के साथ लिया मीटर पठन।
+%%translate hi help: Leave it empty where no meter applies. => मीटर न हो तो खाली छोड़ें।
+%%translate ar help: Meter reading captured with the milestone when applicable. => قراءة العدّاد المسجلة مع الحدث عند الاقتضاء.
+%%translate ar help: Leave it empty where no meter applies. => اتركها فارغة إذا لم يوجد عدّاد.
+%%translate es help: System, work order, or document that proves the event. => Sistema, orden de trabajo o documento que demuestra el hecho.
+%%translate es help: Without it the event cannot be proven. => Sin ello no puede probarse.
+%%translate fr help: System, work order, or document that proves the event. => Système, ordre de travail ou document prouvant l’événement.
+%%translate fr help: Without it the event cannot be proven. => Sans lui, l’événement ne peut être prouvé.
+%%translate zh help: System, work order, or document that proves the event. => 证明事件的系统、工单或文件。
+%%translate zh help: Without it the event cannot be proven. => 缺少它则无法证明。
+%%translate hi help: System, work order, or document that proves the event. => घटना सिद्ध करने वाली प्रणाली, कार्य आदेश या दस्तावेज़।
+%%translate hi help: Without it the event cannot be proven. => इसके बिना घटना सिद्ध नहीं होती।
+%%translate ar help: System, work order, or document that proves the event. => النظام أو أمر العمل أو المستند المثبت للحدث.
+%%translate ar help: Without it the event cannot be proven. => دونه لا يمكن إثبات الحدث.
+%%translate es help: A serialized product installed for a customer and tracked for entitlement, telemetry, maintenance, and uptime. => Producto serializado instalado en un cliente y seguido para derechos, telemetría, mantenimiento y disponibilidad.
+%%translate es help: Each serialised unit sold into service is one record, holding who owns it, where its warranty comes from and how much it matters if it stops. => Cada unidad serializada en servicio es un registro, con su propietario, el origen de su garantía y la gravedad de una parada.
+%%translate es help: Cases, work orders, claims and telemetry all attach here. => Casos, órdenes de trabajo, reclamaciones y telemetría se vinculan aquí.
+%%translate fr help: A serialized product installed for a customer and tracked for entitlement, telemetry, maintenance, and uptime. => Produit sérialisé installé chez un client et suivi pour les droits, la télémétrie, la maintenance et la disponibilité.
+%%translate fr help: Each serialised unit sold into service is one record, holding who owns it, where its warranty comes from and how much it matters if it stops. => Chaque unité sérialisée en service constitue une fiche, avec son propriétaire, l’origine de sa garantie et l’impact d’un arrêt.
+%%translate fr help: Cases, work orders, claims and telemetry all attach here. => Dossiers, ordres de travail, demandes et télémétrie s’y rattachent.
+%%translate zh help: A serialized product installed for a customer and tracked for entitlement, telemetry, maintenance, and uptime. => 安装于客户处、跟踪权益、遥测、维护和可用性的序列号产品。
+%%translate zh help: Each serialised unit sold into service is one record, holding who owns it, where its warranty comes from and how much it matters if it stops. => 每台投入使用的序列号设备一条记录，记载所属客户、质保来源以及停机影响程度。
+%%translate zh help: Cases, work orders, claims and telemetry all attach here. => 个案、工单、索赔和遥测都关联于此。
+%%translate hi help: A serialized product installed for a customer and tracked for entitlement, telemetry, maintenance, and uptime. => ग्राहक के यहाँ लगा क्रमांकित उत्पाद जिसकी पात्रता, दूरमापन, रखरखाव और उपलब्धता देखी जाती है।
+%%translate hi help: Each serialised unit sold into service is one record, holding who owns it, where its warranty comes from and how much it matters if it stops. => सेवा में लगी हर क्रमांकित इकाई एक रिकॉर्ड है: उसका स्वामी, वारंटी का स्रोत और रुकने का असर कितना है।
+%%translate hi help: Cases, work orders, claims and telemetry all attach here. => मामले, कार्य आदेश, दावे और दूरमापन सब इसी से जुड़ते हैं।
+%%translate ar help: A serialized product installed for a customer and tracked for entitlement, telemetry, maintenance, and uptime. => منتج مرقّم مركب لدى عميل ويُتابع استحقاقه وقياساته عن بعد وصيانته وتوافره.
+%%translate ar help: Each serialised unit sold into service is one record, holding who owns it, where its warranty comes from and how much it matters if it stops. => لكل وحدة مرقّمة في الخدمة سجل يبيّن مالكها ومصدر ضمانها وأثر توقفها.
+%%translate ar help: Cases, work orders, claims and telemetry all attach here. => ترتبط به الحالات وأوامر العمل والمطالبات والقياسات عن بعد.
+%%translate es help: Choose the customer and product, enter the serial number exactly from the unit, record installation date and criticality, and keep the usage reading current as visits and telemetry report it. => Elija cliente y producto, introduzca el número de serie exactamente como figura, registre la fecha de instalación y la criticidad y actualice la lectura de uso según visitas y telemetría.
+%%translate fr help: Choose the customer and product, enter the serial number exactly from the unit, record installation date and criticality, and keep the usage reading current as visits and telemetry report it. => Choisissez le client et le produit, saisissez exactement le numéro de série, la date d’installation et la criticité, et actualisez le relevé d’usage d’après les visites et la télémétrie.
+%%translate zh help: Choose the customer and product, enter the serial number exactly from the unit, record installation date and criticality, and keep the usage reading current as visits and telemetry report it. => 选择客户和产品，按设备铭牌准确填写序列号，记录安装日期和重要程度，并根据拜访和遥测更新用量读数。
+%%translate hi help: Choose the customer and product, enter the serial number exactly from the unit, record installation date and criticality, and keep the usage reading current as visits and telemetry report it. => ग्राहक और उत्पाद चुनें, क्रमांक इकाई से ठीक वैसे भरें, स्थापना तिथि और महत्त्व दर्ज करें, और भेंट व दूरमापन के अनुसार उपयोग पठन अद्यतन रखें।
+%%translate ar help: Choose the customer and product, enter the serial number exactly from the unit, record installation date and criticality, and keep the usage reading current as visits and telemetry report it. => اختر العميل والمنتج، وأدخل الرقم التسلسلي كما على الوحدة، وسجّل تاريخ التركيب والأهمية، وحدّث قراءة الاستخدام حسب الزيارات والقياسات عن بعد.
+%%translate es help: The unit, its owner, its warranty and how critical and current it is. => La unidad, su propietario, su garantía, su criticidad y actualidad.
+%%translate fr help: The unit, its owner, its warranty and how critical and current it is. => L’unité, son propriétaire, sa garantie, sa criticité et son état.
+%%translate zh help: The unit, its owner, its warranty and how critical and current it is. => 设备、所属客户、质保、重要程度和当前状态。
+%%translate hi help: The unit, its owner, its warranty and how critical and current it is. => इकाई, उसका स्वामी, वारंटी, महत्त्व और वर्तमान स्थिति।
+%%translate ar help: The unit, its owner, its warranty and how critical and current it is. => الوحدة ومالكها وضمانها وأهميتها وحالتها.
+%%translate es help: Customer that owns or operates the asset. => Cliente que posee u opera el activo.
+%%translate es help: The unit is listed on that account. => La unidad se lista en esa cuenta.
+%%translate fr help: Customer that owns or operates the asset. => Client qui possède ou exploite l’équipement.
+%%translate fr help: The unit is listed on that account. => L’unité est listée sur ce compte.
+%%translate zh help: Customer that owns or operates the asset. => 拥有或运营该资产的客户。
+%%translate zh help: The unit is listed on that account. => 设备列在该客户下。
+%%translate hi help: Customer that owns or operates the asset. => परिसंपत्ति का स्वामी या संचालक ग्राहक।
+%%translate hi help: The unit is listed on that account. => इकाई उसी खाते पर सूचीबद्ध होती है।
+%%translate ar help: Customer that owns or operates the asset. => العميل المالك أو المشغّل للأصل.
+%%translate ar help: The unit is listed on that account. => تُدرج الوحدة في ذلك الحساب.
+%%translate es help: Product model represented by this installed unit. => Modelo de producto que representa esta unidad instalada.
+%%translate es help: It identifies the model for parts and manuals. => Identifica el modelo para repuestos y manuales.
+%%translate fr help: Product model represented by this installed unit. => Modèle de produit représenté par cette unité installée.
+%%translate fr help: It identifies the model for parts and manuals. => Il identifie le modèle pour les pièces et les manuels.
+%%translate zh help: Product model represented by this installed unit. => 本装机设备对应的产品型号。
+%%translate zh help: It identifies the model for parts and manuals. => 用于确定零件和手册所属型号。
+%%translate hi help: Product model represented by this installed unit. => इस लगी इकाई का उत्पाद मॉडल।
+%%translate hi help: It identifies the model for parts and manuals. => पुर्ज़ों और पुस्तिकाओं के लिए मॉडल यहीं से पहचाना जाता है।
+%%translate ar help: Product model represented by this installed unit. => طراز المنتج الذي تمثله الوحدة المركبة.
+%%translate ar help: It identifies the model for parts and manuals. => يحدد الطراز للقطع والأدلة.
+%%translate es help: Coverage programme currently governing eligible service. => Programa de cobertura que rige hoy el servicio admisible.
+%%translate es help: Leave it empty for a unit out of warranty. => Déjelo vacío en una unidad sin garantía.
+%%translate fr help: Coverage programme currently governing eligible service. => Programme de couverture régissant actuellement le service éligible.
+%%translate fr help: Leave it empty for a unit out of warranty. => Laissez-le vide pour une unité hors garantie.
+%%translate zh help: Coverage programme currently governing eligible service. => 当前适用于合格服务的质保方案。
+%%translate zh help: Leave it empty for a unit out of warranty. => 超出质保的设备请留空。
+%%translate hi help: Coverage programme currently governing eligible service. => पात्र सेवा को अभी नियंत्रित करने वाली कवरेज योजना।
+%%translate hi help: Leave it empty for a unit out of warranty. => वारंटी से बाहर इकाई में खाली छोड़ें।
+%%translate ar help: Coverage programme currently governing eligible service. => برنامج التغطية الحاكم حالياً للخدمة المؤهلة.
+%%translate ar help: Leave it empty for a unit out of warranty. => اتركه فارغاً للوحدة خارج الضمان.
+%%translate es help: Manufacturer serial used to identify the physical unit. => Número de serie del fabricante que identifica la unidad física.
+%%translate es help: No two units share it. => Dos unidades no lo comparten.
+%%translate fr help: Manufacturer serial used to identify the physical unit. => Numéro de série du fabricant identifiant l’unité physique.
+%%translate fr help: No two units share it. => Deux unités ne le partagent pas.
+%%translate zh help: Manufacturer serial used to identify the physical unit. => 用于识别实物设备的制造商序列号。
+%%translate zh help: No two units share it. => 两台设备不得重复。
+%%translate hi help: Manufacturer serial used to identify the physical unit. => भौतिक इकाई पहचानने वाला निर्माता क्रमांक।
+%%translate hi help: No two units share it. => दो इकाइयों का एक क्रमांक नहीं होता।
+%%translate ar help: Manufacturer serial used to identify the physical unit. => الرقم التسلسلي من المصنّع المميّز للوحدة.
+%%translate ar help: No two units share it. => لا تشترك فيه وحدتان.
+%%translate es help: Date the asset entered customer service. => Fecha en que el activo entró en servicio en el cliente.
+%%translate es help: Warranty usually runs from it. => La garantía suele contar desde ella.
+%%translate es help: Use the commissioning record. => Use el acta de puesta en marcha.
+%%translate fr help: Date the asset entered customer service. => Date de mise en service chez le client.
+%%translate fr help: Warranty usually runs from it. => La garantie court généralement à partir de là.
+%%translate fr help: Use the commissioning record. => Reprenez le procès-verbal de mise en service.
+%%translate zh help: Date the asset entered customer service. => 资产在客户处投入使用的日期。
+%%translate zh help: Warranty usually runs from it. => 质保通常自该日起算。
+%%translate zh help: Use the commissioning record. => 请以调试记录为准。
+%%translate hi help: Date the asset entered customer service. => वह तिथि जब परिसंपत्ति ग्राहक सेवा में आई।
+%%translate hi help: Warranty usually runs from it. => वारंटी सामान्यतः इसी से चलती है।
+%%translate hi help: Use the commissioning record. => चालू करने के अभिलेख से लें।
+%%translate ar help: Date the asset entered customer service. => تاريخ دخول الأصل خدمة العميل.
+%%translate ar help: Warranty usually runs from it. => يبدأ الضمان منه عادة.
+%%translate ar help: Use the commissioning record. => استخدم محضر التشغيل.
+%%translate es help: Operational impact if this asset becomes unavailable. => Impacto operativo si el activo deja de estar disponible.
+%%translate es help: It sets how quickly a fault must be handled. => Determina la rapidez con que debe atenderse un fallo.
+%%translate fr help: Operational impact if this asset becomes unavailable. => Impact opérationnel en cas d’indisponibilité de l’équipement.
+%%translate fr help: It sets how quickly a fault must be handled. => Elle fixe la rapidité de prise en charge d’une panne.
+%%translate zh help: Operational impact if this asset becomes unavailable. => 资产停用造成的运营影响。
+%%translate zh help: It sets how quickly a fault must be handled. => 它决定故障处理的时限。
+%%translate hi help: Operational impact if this asset becomes unavailable. => परिसंपत्ति अनुपलब्ध होने का संचालन पर असर।
+%%translate hi help: It sets how quickly a fault must be handled. => इससे तय होता है कि खराबी कितनी जल्दी निपटानी है।
+%%translate ar help: Operational impact if this asset becomes unavailable. => الأثر التشغيلي لعدم توافر الأصل.
+%%translate ar help: It sets how quickly a fault must be handled. => يحدد سرعة معالجة العطل.
+%%translate es help: Latest trusted meter or utilisation reading. => Última lectura fiable de contador o utilización.
+%%translate es help: Trusted readings decide usage-based entitlement. => Las lecturas fiables deciden el derecho por uso.
+%%translate es help: Update it at each visit. => Actualícela en cada visita.
+%%translate fr help: Latest trusted meter or utilisation reading. => Dernier relevé fiable du compteur ou de l’utilisation.
+%%translate fr help: Trusted readings decide usage-based entitlement. => Les relevés fiables déterminent les droits liés à l’usage.
+%%translate fr help: Update it at each visit. => Mettez-le à jour à chaque visite.
+%%translate zh help: Latest trusted meter or utilisation reading. => 最新可信的仪表或使用读数。
+%%translate zh help: Trusted readings decide usage-based entitlement. => 可信读数决定按用量计算的权益。
+%%translate zh help: Update it at each visit. => 每次拜访时更新。
+%%translate hi help: Latest trusted meter or utilisation reading. => नवीनतम विश्वसनीय मीटर या उपयोग पठन।
+%%translate hi help: Trusted readings decide usage-based entitlement. => विश्वसनीय पठन उपयोग आधारित अधिकार तय करते हैं।
+%%translate hi help: Update it at each visit. => हर भेंट पर अद्यतन करें।
+%%translate ar help: Latest trusted meter or utilisation reading. => أحدث قراءة موثوقة للعدّاد أو الاستخدام.
+%%translate ar help: Trusted readings decide usage-based entitlement. => تحدد القراءات الموثوقة الاستحقاق القائم على الاستخدام.
+%%translate ar help: Update it at each visit. => حدّثها في كل زيارة.
+%%translate es help: Whether current telemetry and remote actions are available. => Indica si hay telemetría y acciones remotas disponibles.
+%%translate es help: Without it, readings must be taken on site. => Sin ello las lecturas se toman in situ.
+%%translate fr help: Whether current telemetry and remote actions are available. => Indique si télémétrie et actions à distance sont disponibles.
+%%translate fr help: Without it, readings must be taken on site. => Sans elle, les relevés se font sur site.
+%%translate zh help: Whether current telemetry and remote actions are available. => 表示是否可用遥测和远程操作。
+%%translate zh help: Without it, readings must be taken on site. => 未连接时需现场读取。
+%%translate hi help: Whether current telemetry and remote actions are available. => बताता है कि दूरमापन और दूरस्थ कार्रवाइयाँ उपलब्ध हैं या नहीं।
+%%translate hi help: Without it, readings must be taken on site. => न हो तो पठन स्थल पर लेना पड़ता है।
+%%translate ar help: Whether current telemetry and remote actions are available. => يبيّن توافر القياس عن بعد والإجراءات عن بعد.
+%%translate ar help: Without it, readings must be taken on site. => بدونه تؤخذ القراءات في الموقع.
+%%translate es help: The application assigns this value to identify the Warranty Coverage record and never changes it. => La aplicación asigna este valor para identificar el registro de «Cobertura de garantía» y no lo cambia nunca.
+%%translate es help: Find and quote the record by its business name or number instead. => Busque y cite el registro por su nombre o número de negocio.
+%%translate fr help: The application assigns this value to identify the Warranty Coverage record and never changes it. => L’application attribue cette valeur pour identifier l’enregistrement « Couverture de garantie » et ne la modifie jamais.
+%%translate fr help: Find and quote the record by its business name or number instead. => Recherchez et citez plutôt l’enregistrement par son nom ou son numéro métier.
+%%translate zh help: The application assigns this value to identify the Warranty Coverage record and never changes it. => 应用分配此值用于标识“质保范围”记录，且永不更改。
+%%translate zh help: Find and quote the record by its business name or number instead. => 查找和引用记录时请使用其业务名称或编号。
+%%translate hi help: The application assigns this value to identify the Warranty Coverage record and never changes it. => एप्लिकेशन “वारंटी कवरेज” रिकॉर्ड की पहचान के लिए यह मान देता है और इसे कभी नहीं बदलता।
+%%translate hi help: Find and quote the record by its business name or number instead. => रिकॉर्ड को उसके व्यावसायिक नाम या संख्या से खोजें और उद्धृत करें।
+%%translate ar help: The application assigns this value to identify the Warranty Coverage record and never changes it. => يعيّن التطبيق هذه القيمة لتعريف سجل «تغطية الضمان» ولا يغيّرها أبداً.
+%%translate ar help: Find and quote the record by its business name or number instead. => ابحث عن السجل واذكره باسمه أو رقمه التجاري.
+%%translate es help: The application assigns this value to identify the Asset Milestone record and never changes it. => La aplicación asigna este valor para identificar el registro de «Hito del activo» y no lo cambia nunca.
+%%translate fr help: The application assigns this value to identify the Asset Milestone record and never changes it. => L’application attribue cette valeur pour identifier l’enregistrement « Jalon d’actif » et ne la modifie jamais.
+%%translate zh help: The application assigns this value to identify the Asset Milestone record and never changes it. => 应用分配此值用于标识“资产里程碑”记录，且永不更改。
+%%translate hi help: The application assigns this value to identify the Asset Milestone record and never changes it. => एप्लिकेशन “संपत्ति पड़ाव” रिकॉर्ड की पहचान के लिए यह मान देता है और इसे कभी नहीं बदलता।
+%%translate ar help: The application assigns this value to identify the Asset Milestone record and never changes it. => يعيّن التطبيق هذه القيمة لتعريف سجل «مرحلة رئيسية للأصل» ولا يغيّرها أبداً.
+%%translate es help: The application assigns this value to identify the Asset record and never changes it. => La aplicación asigna este valor para identificar el registro de «Activo» y no lo cambia nunca.
+%%translate fr help: The application assigns this value to identify the Asset record and never changes it. => L’application attribue cette valeur pour identifier l’enregistrement « Actif » et ne la modifie jamais.
+%%translate zh help: The application assigns this value to identify the Asset record and never changes it. => 应用分配此值用于标识“资产”记录，且永不更改。
+%%translate hi help: The application assigns this value to identify the Asset record and never changes it. => एप्लिकेशन “संपत्ति” रिकॉर्ड की पहचान के लिए यह मान देता है और इसे कभी नहीं बदलता।
+%%translate ar help: The application assigns this value to identify the Asset record and never changes it. => يعيّن التطبيق هذه القيمة لتعريف سجل «أصل» ولا يغيّرها أبداً.
+%%translate es help: The application assigns this value to identify the Warranty Term record and never changes it. => La aplicación asigna este valor para identificar el registro de «Condición de garantía» y no lo cambia nunca.
+%%translate fr help: The application assigns this value to identify the Warranty Term record and never changes it. => L’application attribue cette valeur pour identifier l’enregistrement « Clause de garantie » et ne la modifie jamais.
+%%translate zh help: The application assigns this value to identify the Warranty Term record and never changes it. => 应用分配此值用于标识“质保条款”记录，且永不更改。
+%%translate hi help: The application assigns this value to identify the Warranty Term record and never changes it. => एप्लिकेशन “वारंटी शर्त” रिकॉर्ड की पहचान के लिए यह मान देता है और इसे कभी नहीं बदलता।
+%%translate ar help: The application assigns this value to identify the Warranty Term record and never changes it. => يعيّن التطبيق هذه القيمة لتعريف سجل «شرط الضمان» ولا يغيّرها أبداً.
+%%translate es help: The application assigns this value to identify the Asset Warranty record and never changes it. => La aplicación asigna este valor para identificar el registro de «Garantía del activo» y no lo cambia nunca.
+%%translate fr help: The application assigns this value to identify the Asset Warranty record and never changes it. => L’application attribue cette valeur pour identifier l’enregistrement « Garantie d’actif » et ne la modifie jamais.
+%%translate zh help: The application assigns this value to identify the Asset Warranty record and never changes it. => 应用分配此值用于标识“资产保修”记录，且永不更改。
+%%translate hi help: The application assigns this value to identify the Asset Warranty record and never changes it. => एप्लिकेशन “संपत्ति वारंटी” रिकॉर्ड की पहचान के लिए यह मान देता है और इसे कभी नहीं बदलता।
+%%translate ar help: The application assigns this value to identify the Asset Warranty record and never changes it. => يعيّن التطبيق هذه القيمة لتعريف سجل «ضمان الأصل» ولا يغيّرها أبداً.
+%%translate es help: The application assigns this value to identify the Warranty Program record and never changes it. => La aplicación asigna este valor para identificar el registro de «Programa de garantía» y no lo cambia nunca.
+%%translate fr help: The application assigns this value to identify the Warranty Program record and never changes it. => L’application attribue cette valeur pour identifier l’enregistrement « Programme de garantie » et ne la modifie jamais.
+%%translate zh help: The application assigns this value to identify the Warranty Program record and never changes it. => 应用分配此值用于标识“质保计划”记录，且永不更改。
+%%translate hi help: The application assigns this value to identify the Warranty Program record and never changes it. => एप्लिकेशन “वारंटी कार्यक्रम” रिकॉर्ड की पहचान के लिए यह मान देता है और इसे कभी नहीं बदलता।
+%%translate ar help: The application assigns this value to identify the Warranty Program record and never changes it. => يعيّن التطبيق هذه القيمة لتعريف سجل «برنامج الضمان» ولا يغيّرها أبداً.
