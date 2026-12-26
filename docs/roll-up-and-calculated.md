@@ -157,7 +157,7 @@ The backend copy is used **only** to parse (Admin edits) and strip (writes). It 
 | EML193 | warn | formula type does not suit the column (numeric formula into text, `concat` into a number) |
 | EML195 | error | a computed column is also used where storage is required: PK, FK, state field, `identifier:`, `%%index`, `unique`, required, `enum:`, `default:`/`mandatory:`/`readonly:` logic |
 | EML196 | error | both `rollup:` and `calculated:` on one column |
-| EML197 | error | `%%action`/`%%guard`/`%%rule`/`%%step` conditions or `%%report` SQL name a computed column. Those run on the server, which never sees the value |
+| EML197 | error | `%%rule` (flowchart or graph), `%%action`, `%%step`, `%%guard`, `%%loop`, `%%tab` `order:`/`where:` or `%%report` SQL reads a computed column. Those run on the server, which never sees the value |
 
 - None of the codes is auto-fixable.
 - Add range label `"EML180-EML198": "Computed fields (rollup, calculated)."` to

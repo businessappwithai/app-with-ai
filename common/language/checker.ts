@@ -1348,7 +1348,7 @@ class CheckEngine {
         }
       }
       for (const key of otherKeys.get(`${d.entity}.${d.column}`) ?? []) {
-        if (["enum", "default", "mandatory", "readonly", "min", "max"].includes(key))
+        if (["enum", "default", "mandatory", "readonly", "min", "max", "sort"].includes(key))
           reasons.push(`it has ${key}:`);
       }
       if (reasons.length) {
@@ -1396,6 +1396,27 @@ class CheckEngine {
       }
     }
 
+    // EML197: the same for every other thing the server evaluates.
+    const reported = new Set<string>();
+    for (const read of this.serverColumnReads()) {
+      const entity = this.model.entities.find(
+        (e) => e.name.toLowerCase() === read.entity.toLowerCase()
+      );
+      const d = entity && computed.get(`${entity.name}.${read.column}`);
+      if (!d) continue;
+      const id = `${read.line}:${d.entity}.${d.column}`;
+      if (reported.has(id)) continue;
+      reported.add(id);
+      this.error(
+        "EML197",
+        `${read.by} reads ${d.entity}.${d.column}, a computed field the server never sees.`,
+        {
+          line: read.line,
+          hint: "Rules, workflows and tab clauses run in the API or the database, where a computed field has no value. Use the stored columns it is computed from, or make it a stored column.",
+        }
+      );
+    }
+
     // EML192: formulas that read each other in a circle.
     const byEntity = new Map<string, Declared[]>();
     for (const d of computed.values()) {
@@ -1422,6 +1443,138 @@ class CheckEngine {
         );
       }
     }
+  }
+
+  /**
+   * The columns named by what the server evaluates, beyond a rule's flowchart and
+   * a report's SQL: `%%action`, rule graphs, saga steps, guards and loops, and a
+   * `%%tab`'s order and filter. Prose (`message:`, labels, quoted literals) is not
+   * a read.
+   */
+  private serverColumnReads(): Array<{
+    entity: string;
+    column: string;
+    line: number;
+    by: string;
+  }> {
+    const reads: ReturnType<CheckEngine["serverColumnReads"]> = [];
+    const add = (entity: string, text: unknown, line: number, by: string) => {
+      if (typeof text !== "string" || !entity) return;
+      const bare = text.replace(/'[^']*'|"[^"]*"/g, " ");
+      for (const column of bare.match(/\b[A-Za-z_]\w*\b/g) ?? []) {
+        reads.push({ entity, column, line, by });
+      }
+    };
+    /* A graph's names, ids and labels are prose; its fields and cells are not. */
+    const prose = new Set([
+      "id",
+      "name",
+      "type",
+      "description",
+      "title",
+      "message",
+      "position",
+      "sourceId",
+      "targetId",
+      "sourceHandle",
+      "targetHandle",
+      "hitPolicy",
+      "workflowName",
+    ]);
+    const walk = (value: unknown, entity: string, line: number, by: string): void => {
+      if (typeof value === "string") add(entity, value, line, by);
+      else if (value && typeof value === "object") {
+        for (const [key, child] of Object.entries(value)) {
+          if (!prose.has(key)) walk(child, entity, line, by);
+        }
+      }
+    };
+    const json = (text: string): unknown => {
+      try {
+        return JSON.parse(text);
+      } catch {
+        return undefined; // the directive's own check reports it
+      }
+    };
+
+    let ruled = "";
+    for (const { lineNo, text } of this.src.findAll(
+      /^\s*%%(?:rule|meta|workflow|action|jdm-graph|decision-table)\b/
+    )) {
+      const line = text.trim();
+      if (line.startsWith("%%rule")) {
+        ruled = line.match(/^%%rule\s+\S+\s+on\s+(\w+)/)?.[1] ?? "";
+      } else if (line.startsWith("%%action")) {
+        const name = line.split(/\s+/)[1] ?? "";
+        const body = line
+          .replace(/^%%action\s+\S+\s+\S+/, "")
+          .replace(/\bmessage:.*?(?=\s+\w+:\s|$)/, "")
+          .replace(/\bworkflow:\s*\S+/, "")
+          .replace(/\b(?:when|field|value):/g, " ");
+        add(ruled, body, lineNo, `%%action ${name}`);
+      } else if (line.startsWith("%%jdm-graph") || line.startsWith("%%decision-table")) {
+        walk(json(line.slice(line.indexOf(" ") + 1)), ruled, lineNo, "A rule graph");
+      } else {
+        ruled = "";
+      }
+    }
+
+    for (const section of this.sagaSections()) {
+      const steps = this.stepEntries(section.steps);
+      const published = new Set(steps.flatMap((s) => [s.props.target, s.props.as]));
+      for (const { lineNo, nodeId, typeName, props } of steps) {
+        const by = `%%step ${nodeId} (${typeName})`;
+        const own = section.entity;
+        const target = props.entity?.trim() || own;
+        const context = (value: unknown) => {
+          if (typeof value === "string" && !published.has(value)) add(own, value, lineNo, by);
+        };
+        add(target, props.field, lineNo, by);
+        add(target, props.targetField, lineNo, by);
+        context(props.source);
+        context(props.operand);
+        context(props.targetSource);
+        for (const template of [props.url, props.bodyTemplate]) {
+          for (const [, name] of (template ?? "").matchAll(/\{\{\s*(\w+)\s*\}\}/g)) context(name);
+        }
+        const fields = props.fields ? json(props.fields) : undefined;
+        if (fields && typeof fields === "object") {
+          for (const [column, value] of Object.entries(fields)) {
+            add(target, column, lineNo, by);
+            context(value);
+          }
+        }
+        const table = props.decisionTable ? json(props.decisionTable) : undefined;
+        const inputs = (table as { inputs?: Array<{ field?: string }> } | undefined)?.inputs;
+        if (Array.isArray(inputs)) for (const input of inputs) context(input?.field);
+      }
+    }
+
+    let saga = "";
+    for (const { lineNo, text } of this.src.findAll(
+      /^\s*%%(?:workflow|rule|meta|guard|loop|tab)\b/
+    )) {
+      const line = text.trim();
+      if (line.startsWith("%%tab")) {
+        const tab = parseTabLine(text);
+        if (tab && (tab.key === "order" || tab.key === "where")) {
+          for (const clause of splitClauses(tab.raw)) {
+            add(tab.entity, clause.trim().split(/[\s=]/)[0], lineNo, `%%tab ${tab.key}:`);
+          }
+        }
+      } else if (line.startsWith("%%guard")) {
+        const column = line
+          .match(/^%%guard\s+(\S+)/)?.[1]
+          ?.split(".")
+          .pop();
+        add(saga, column, lineNo, "%%guard");
+      } else if (line.startsWith("%%loop")) {
+        add(saga, line.match(/\bwhile:\s*(\w+)/)?.[1], lineNo, "%%loop");
+      } else {
+        saga = line.match(/^%%workflow\s+\S+\s+entity:\s*(\w+)\s+kind:\s*saga\b/)?.[1] ?? "";
+      }
+    }
+    return reads;
   }
 
   private checkFieldDirectives(): void {

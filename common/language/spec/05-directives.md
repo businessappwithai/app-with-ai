@@ -295,8 +295,9 @@ in the `erDiagram` block — its type decides how the value is formatted — but
 gets no table column, no seed value and no default, the API drops it from every
 write and refuses to filter or sort by it (400 `COMPUTED_FIELD_NOT_QUERYABLE`),
 and the field is read-only on every form. Nothing on the server computes one, so
-no report, rule or workflow can read one (`EML197`); a rollup is on the form only,
-never in a list.
+no report, rule, action, workflow step, guard, loop or tab clause can read one
+(`EML197`); a rollup is on the form only, never
+in a list.
 
 - **Rollup** — `<fn>(<Child>[.<column>] [via <link>]) [where <logic>]`, where `fn`
   is `sum`, `avg`, `min`, `max` or `count`. The child is a line item of the
