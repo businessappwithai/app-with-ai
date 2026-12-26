@@ -17,7 +17,7 @@ Opened in the **Quote** window, on the **Quote Line Item** tab.
 - **Quantity**, Amount, required — How many.
 - **Unit Price**, Amount, required — The price for one, before any discount on this line.
 - **Discount Percent**, Amount — The discount applied to this line, as a percentage.
-- **Line Total**, Amount, required — Quantity times unit price, less the discount. Calculated — do not type into it.
+- **Line Total**, Computed (read only), read only, Computed on screen, not stored: = round(@quantity@ * @unit_price@ * (100 - coalesce(@discount_percent@, 0)) / 100, 2) — Quantity times unit price, less the discount. Calculated — do not type into it.
 
 ## Related records
 - Belongs to one Product.
