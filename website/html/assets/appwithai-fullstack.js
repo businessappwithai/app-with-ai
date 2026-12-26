@@ -12711,7 +12711,7 @@ var init_checker = __esm(() => {
   init_move_facts();
   init_state_field();
   useColor = typeof process !== "undefined" && !process.env?.NO_COLOR && Boolean(process.stdout?.isTTY) && !hasFlag("--no-color");
-  HELP_WORDS = { application: 80, window: 50, tab: 30, field: 12 };
+  HELP_WORDS = { application: 150, window: 100, tab: 60, field: 30 };
   LIFECYCLE_COLUMN_NAMES = new Set(["status", "state", "stage"]);
   MANAGED_COLUMN_NAMES2 = new Set([
     "version",
@@ -14053,10 +14053,10 @@ var appwithai_language_default = {
         EML172: "every column but the primary key placed in a %%section row — an unplaced column falls into a trailing Other section",
         EML177: "help: on every %%section that says what the section is for — it is the sentence under the heading",
         EML179: "an icon: lucide has — a name it does not have draws a placeholder",
-        EML645: "%%meta help: of 80 words or more on the application",
-        EML646: "%%entity <Name> help: of 50 words or more",
-        EML647: "%%field <Entity>.<column> help: of 12 words or more",
-        EML648: "%%tab <Name> help: of 30 words or more"
+        EML645: "%%meta help: of 150 words or more on the application",
+        EML646: "%%entity <Name> help: of 100 words or more",
+        EML647: "%%field <Entity>.<column> help: of 30 words or more",
+        EML648: "%%tab <Name> help: of 60 words or more"
       },
       required: "A delivered model carries none of these fifteen. They are warnings by severity and gaps by consequence: audit-model.mjs fails a model carrying any of them, and formatReport's verdict names them apart from the other warnings, which a delivered model does not have either (DICTIONARY_COMPLETENESS in language/browser/checker.entry.ts).",
       planFirst: "Decide every value before writing the document — per entity its help, category and parent; per column its type, modifiers, FK target, enum binding and help; per cross-entity step the row it aims at (targetSource or targetField, else EML265). A value improvised while typing the ERD is the one that comes out as a restatement.",

@@ -179,7 +179,7 @@ function withoutOtherTables(sql: string, table: string, column: string): string 
 }
 
 /** The fewest words a help text is worked from, by what it explains (EML645-EML648). */
-export const HELP_WORDS = { application: 80, window: 50, tab: 30, field: 12 } as const;
+export const HELP_WORDS = { application: 150, window: 100, tab: 60, field: 30 } as const;
 
 class SourceIndex {
   private lines: string[];

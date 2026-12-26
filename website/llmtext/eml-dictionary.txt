@@ -217,10 +217,21 @@ level has its own directive:
 
 | Level | Written as | Shown | Fewest words | Code |
 |---|---|---|---|---|
-| Application | `%%meta help:` | the `?` on the dashboard; opens the manual | 80 | `EML645` |
-| Window | `%%entity <E> help:` | the window's `?`; its chapter of the manual | 50 | `EML646` (`EML152` none) |
-| Tab | `%%tab <E> help:` | the window's `?` under Tabs; "Working on the tab" | 30 | `EML648` |
-| Field | `%%field <E>.<c> help:` | the field's `?` and the line under it; the manual's field reference | 12 | `EML647` (`EML153` none) |
+| Application | `%%meta help:` | the `?` on the dashboard; opens the manual | 150 | `EML645` |
+| Window | `%%entity <E> help:` | the window's `?`; its chapter of the manual | 100 | `EML646` (`EML152` none) |
+| Tab | `%%tab <E> help:` | the window's `?` under Tabs; "Working on the tab" | 60 | `EML648` |
+| Field | `%%field <E>.<c> help:` | the field's `?` and the line under it; the manual's field reference | 30 | `EML647` (`EML153` none) |
+
+**What each level must hold**, in this order, so that the length is earned:
+
+| Level | It says |
+|---|---|
+| Application | what the business does; who works here and in which role; how work moves from the first record to the last; what to get right first |
+| Window | what one record is; who creates it, when and from what; how it moves to its finish and who moves it; what hangs from it and what it is not |
+| Tab | what to do here, step by step; what to check before saving; what happens on saving and which buttons follow |
+| Field | what to enter and in what form or unit; how to choose or obtain it; what reads it or depends on it; what goes wrong when it is wrong or left empty |
+
+A field that the system fills says who or what fills it, when, and what a person uses it for.
 
 **A line is a paragraph.** Each of the four may be written on several lines, in the
 order they are to be read. One sentence is a label, not an explanation.
@@ -428,10 +439,10 @@ specific type alias over the canonical name. All but the last are checked:
 | `EML172` | a field in no section — it lands in a trailing "Other" section |
 | `EML177` | `sys_field_group.description` empty — a heading with nothing under it |
 | `EML179` | an `icon:` lucide does not have — a placeholder where the icon should be |
-| `EML645` | help too slight to work from — wanted: `%%meta help:` of 80 words or more: what the business does, who works in the application and how work moves through it |
-| `EML646` | help too slight to work from — wanted: `%%entity <Name> help:` of 50 words or more: what a record is, who makes it and when, how it is worked and what depends on it |
-| `EML647` | help too slight to work from — wanted: `%%field <Entity>.<column> help:` of 12 words or more: what to enter, why it matters and what reads it |
-| `EML648` | help too slight to work from — wanted: `%%tab <Name> help:` of 30 words or more: what a person does on the tab, in what order, and what to check before saving |
+| `EML645` | help too slight to work from — wanted: `%%meta help:` of 150 words or more: what the business does, who works in the application and how work moves through it |
+| `EML646` | help too slight to work from — wanted: `%%entity <Name> help:` of 100 words or more: what a record is, who makes it and when, how it is worked and what depends on it |
+| `EML647` | help too slight to work from — wanted: `%%field <Entity>.<column> help:` of 30 words or more: what to enter, why it matters and what reads it |
+| `EML648` | help too slight to work from — wanted: `%%tab <Name> help:` of 60 words or more: what a person does on the tab, in what order, and what to check before saving |
 
 They are warnings rather than errors because the generator does not refuse them;
 they are still required. `node audit-model.mjs <file>.mmd` fails while any of
