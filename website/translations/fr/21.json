@@ -1,4 +1,6 @@
 {
+ "ad43d67418": "Cliquez sur « Open in a new tab »",
+ "d58efdfebf": "Connectez-vous en tant qu’administrateur",
  "cf32f1bf8a": "L’écran de connexion liste tous les comptes préchargés. Chaque rôle ne voit que ses propres entités. L’administrateur voit les 17, l’agent de support 5 et le responsable commercial 13. L’accès vient directement du modèle.",
  "04c45ec61d": "Cliquez sur Sign in",
  "106b25f135": "Les 17 entités sont groupées par domaine métier : comptes et contacts, génération de la demande, pipeline commercial, service client, etc. Chacune a déjà 10 enregistrements d’exemple. Ouvrez Lead.",
@@ -272,7 +274,5 @@
  "805e86a8cb": "Erreurs",
  "1430f976c5": "Avertissements",
  "df9161f6d3": "Infos",
- "3af2279f9e": "Diagnostics",
- "979e4cb526": "Réparables",
- "8e10fb9f14": "— « Vérifier et réparer » corrige celui-ci."
+ "3af2279f9e": "Diagnostics"
 }

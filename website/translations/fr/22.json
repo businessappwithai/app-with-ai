@@ -1,5 +1,7 @@
 {
  "3745743915": "Écrit {0}.{1}. Chaque flèche est une transition que l’API générée autorise ; une transition sans flèche est refusée avec un 403, pour tout appelant, administrateur compris.",
+ "979e4cb526": "Réparables",
+ "8e10fb9f14": "— « Vérifier et réparer » corrige celui-ci.",
  "bff84c611e": "Cela ressemble à un document sur un modèle, pas à un modèle.",
  "923e1f4510": "Il n’y a aucun",
  "1758356db2": "ni",

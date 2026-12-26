@@ -43,6 +43,7 @@
  "5b6825d3c6": "Site",
  "90214883b6": "Nous contacter",
  "849db291a4": "Toutes les pages du récit",
+ "ce1a9237df": "Les captures d’écran, les vidéos et les applications générées présentées ici sont en anglais.",
  "80438c8556": "Il y a aussi une application mobile et un assistant conversationnel",
  "01034a2dfa": "Outre les écrans sur ordinateur, le personnel peut utiliser {0} depuis un téléphone, ou simplement demander à un assistant conversationnel ce qu’il lui faut. Pour les voir d’abord, passez les écrans d’ordinateur :",
  "106b2532d5": "Un agent peut-il faire ce qu’il ne devrait pas ?",
@@ -278,6 +279,5 @@
  "95a4972604": "Meera demande le rapport des lits, puis les admissions par service.",
  "506ae5f30b": "Le rapport des lits dans la discussion",
  "8044355dfc": "Un graphique dans la discussion",
- "a72760de54": "Le rapport et le graphique de l’outil de reporting s’ouvrent dans la discussion.",
- "5f438f27ab": "On peut les y actualiser, les rechercher ou les exporter."
+ "a72760de54": "Le rapport et le graphique de l’outil de reporting s’ouvrent dans la discussion."
 }

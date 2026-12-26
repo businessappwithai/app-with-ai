@@ -16,6 +16,7 @@ export default function LanguageSwitch({ path }) {
             <a
               href={`${base}${l.code === "en" ? "" : `${l.code}/`}${path}`}
               lang={l.tag}
+              data-lang={l.code}
               aria-current={l.code === lang ? "true" : undefined}
             >
               {l.name}

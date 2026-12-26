@@ -242,6 +242,7 @@
  "d09cb9955a": "Meera veut savoir ce qui arrête une saisie erronée.",
  "e9627d32a3": "91 règles, toutes actives, chacune portant sur un type d’enregistrement.",
  "82b46ca730": "Les contrôles sont visibles pour l’hôpital, pas enfouis dans un programme.",
+ "e99d2dff00": "Ceci est une traduction. En cas de divergence avec la version anglaise, la version anglaise prévaut.",
  "8e3df45a49": "Copié",
  "c92f5cba77": "Sélectionné — appuyez sur Ctrl/Cmd+C",
  "bc17c1f017": "Vidéo",
@@ -268,7 +269,5 @@
  "a6a4c8bdab": "PostgreSQL tourne dans cet onglet, compilé en WebAssembly. L’exécution crée la base, applique les migrations et précharge le dictionnaire et les enregistrements d’exemple.",
  "2c86e16093": "Cliquez sur « Run the application »",
  "1845fb887c": "Best CRM est en marche",
- "487fa88173": "L’application a démarré dans le cadre. Elle a créé neuf comptes : un par rôle déclaré par le modèle, plus l’administrateur. Ouvrez-la en plein écran pour en voir plus.",
- "ad43d67418": "Cliquez sur « Open in a new tab »",
- "d58efdfebf": "Connectez-vous en tant qu’administrateur"
+ "487fa88173": "L’application a démarré dans le cadre. Elle a créé neuf comptes : un par rôle déclaré par le modèle, plus l’administrateur. Ouvrez-la en plein écran pour en voir plus."
 }

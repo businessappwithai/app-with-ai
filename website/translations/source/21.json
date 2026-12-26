@@ -1,4 +1,6 @@
 {
+ "ad43d67418": "Click “Open in a new tab”",
+ "d58efdfebf": "Sign in as the administrator",
  "cf32f1bf8a": "The sign-in screen lists every seeded account. Each role sees only its own entities. The Administrator sees all 17, the Support Agent 5 and the Sales Manager 13. Access comes straight from the model.",
  "04c45ec61d": "Click Sign in",
  "106b25f135": "The 17 entities are grouped by business area: accounts and contacts, demand generation, sales pipeline, customer service and more. Each already has 10 sample records. Open Lead.",
@@ -272,7 +274,5 @@
  "805e86a8cb": "Errors",
  "1430f976c5": "Warnings",
  "df9161f6d3": "Infos",
- "3af2279f9e": "Diagnostics",
- "979e4cb526": "Repairable",
- "8e10fb9f14": "— “Check and repair” fixes this one."
+ "3af2279f9e": "Diagnostics"
 }

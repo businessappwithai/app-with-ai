@@ -1,4 +1,6 @@
 {
+ "ad43d67418": "Haz clic en «Open in a new tab»",
+ "d58efdfebf": "Inicia sesión como administrador",
  "cf32f1bf8a": "La pantalla de inicio de sesión enumera todas las cuentas precargadas. Cada rol ve solo sus entidades. El administrador ve las 17, el Support Agent 5 y el Sales Manager 13. El acceso viene directamente del modelo.",
  "04c45ec61d": "Haz clic en Sign in",
  "106b25f135": "Las 17 entidades se agrupan por área de negocio: cuentas y contactos, generación de demanda, canal de ventas, atención al cliente y más. Cada una tiene ya 10 registros de ejemplo. Abre Lead.",
@@ -272,7 +274,5 @@
  "805e86a8cb": "Errores",
  "1430f976c5": "Advertencias",
  "df9161f6d3": "Informativos",
- "3af2279f9e": "Diagnósticos",
- "979e4cb526": "Reparables",
- "8e10fb9f14": "— «Comprobar y reparar» arregla este."
+ "3af2279f9e": "Diagnósticos"
 }

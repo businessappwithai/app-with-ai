@@ -66,12 +66,14 @@
 
 /* In the header menu the picker is one of the items, not a floating button. */
 .nav-list .lang-item .lang-switch,
-.sc-bar .lang-switch {
+.sc-bar .lang-switch,
+.dm-bar .lang-switch {
   position: relative;
   inset: auto;
 }
 .nav-list .lang-item ul,
-.sc-bar .lang-switch ul {
+.sc-bar .lang-switch ul,
+.dm-bar .lang-switch ul {
   display: block;
   position: absolute;
   inset-block: calc(100% + 0.4rem) auto;
@@ -126,4 +128,55 @@
 [dir="rtl"] input[name="_honey"] {
   left: auto !important;
   right: -9999px !important;
+}
+
+.i18n-note {
+  margin: 0;
+  padding: 0.45rem 1rem;
+  text-align: center;
+  font-size: 0.8rem;
+  line-height: 1.5;
+  color: #cbd5e1;
+  background: #111827;
+  border-bottom: 1px solid #1f2937;
+}
+
+/* Phones: the picker sits beside the ☰ button, not inside the menu. */
+.header .lang-compact {
+  display: none;
+}
+@media (max-width: 767px) {
+  .header .lang-compact {
+    display: block;
+    position: relative;
+    inset: auto;
+    margin-inline-start: auto;
+  }
+  .header .lang-compact summary {
+    min-height: 44px;
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.4rem 0.6rem;
+  }
+  .header .lang-compact .lang-name {
+    display: none;
+  }
+  .header .lang-compact .lang-code {
+    display: inline;
+  }
+  .header .lang-compact ul {
+    inset-block: calc(100% + 0.4rem) auto;
+  }
+  .header .nav .lang-item {
+    display: none;
+  }
+  /* A translated button's words may need a second line. */
+  .btn {
+    white-space: normal;
+    max-width: 100%;
+    box-sizing: border-box;
+    text-align: center;
+  }
 }

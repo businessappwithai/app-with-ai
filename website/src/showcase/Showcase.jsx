@@ -124,6 +124,7 @@ export default function Showcase({ of = hospital, ...props }) {
         <link rel="stylesheet" href={useBaseUrl("assets/css/style.css")} />
         <link rel="stylesheet" href={useBaseUrl("assets/css/dark-theme.css")} />
         <link rel="stylesheet" href={useBaseUrl("assets/css/i18n.css")} />
+        <script src={useBaseUrl("assets/js/i18n-remember.js")} data-home={useBaseUrl("/")} />
       </Head>
       <header className="sc-bar">
         <A to="index.html" className="logo" aria-label={t("AppWithAI — home")}>
@@ -154,6 +155,11 @@ export default function Showcase({ of = hospital, ...props }) {
           <Contents story={book} page={page} />
         </aside>
         <main className="sc-main">
+          {lang !== "en" && (
+            <p className="i18n-note">
+              {t("Screenshots, videos and the generated applications shown here are in English.")}
+            </p>
+          )}
           <Steps story={book} page={page} />
           {overview ? (
             <>

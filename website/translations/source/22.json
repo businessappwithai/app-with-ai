@@ -1,5 +1,7 @@
 {
  "3745743915": "Writes {0}.{1}. Every arrow is a move the generated API allows; a move with no arrow is refused with a 403, for every caller including the administrator.",
+ "979e4cb526": "Repairable",
+ "8e10fb9f14": "— “Check and repair” fixes this one.",
  "bff84c611e": "This looks like a document about a model, not a model.",
  "923e1f4510": "There is no",
  "1758356db2": "or",

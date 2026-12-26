@@ -242,6 +242,7 @@
  "d09cb9955a": "Meera quiere saber qué impide una entrada errónea.",
  "e9627d32a3": "91 reglas, todas activas, cada una sobre un tipo de registro.",
  "82b46ca730": "Las comprobaciones son visibles para el hospital, no están enterradas en un programa.",
+ "e99d2dff00": "Esta es una traducción. Si difiere de la versión en inglés, prevalece la versión en inglés.",
  "8e3df45a49": "Copiado",
  "c92f5cba77": "Seleccionado — pulsa Ctrl/Cmd+C",
  "bc17c1f017": "Vídeo",
@@ -268,7 +269,5 @@
  "a6a4c8bdab": "PostgreSQL se ejecuta dentro de esta pestaña, compilado a WebAssembly. Al ejecutar se crea la base de datos, se aplican las migraciones y se cargan el diccionario y los registros de ejemplo.",
  "2c86e16093": "Haz clic en «Run the application»",
  "1845fb887c": "Best CRM está en marcha",
- "487fa88173": "La aplicación arrancó en el marco. Precargó nueve cuentas: una por cada rol que declara el modelo, más el administrador. Ábrela a pantalla completa para ver más.",
- "ad43d67418": "Haz clic en «Open in a new tab»",
- "d58efdfebf": "Inicia sesión como administrador"
+ "487fa88173": "La aplicación arrancó en el marco. Precargó nueve cuentas: una por cada rol que declara el modelo, más el administrador. Ábrela a pantalla completa para ver más."
 }

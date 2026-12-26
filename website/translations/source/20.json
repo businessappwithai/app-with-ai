@@ -242,6 +242,7 @@
  "d09cb9955a": "Meera wants to know what stops a wrong entry.",
  "e9627d32a3": "91 rules, all active, each against a kind of record.",
  "82b46ca730": "The checks are visible to the hospital, not buried inside a program.",
+ "e99d2dff00": "This is a translation. If it differs from the English version, the English version applies.",
  "8e3df45a49": "Copied",
  "c92f5cba77": "Selected — press Ctrl/Cmd+C",
  "bc17c1f017": "Video",
@@ -268,7 +269,5 @@
  "a6a4c8bdab": "PostgreSQL runs inside this tab, compiled to WebAssembly. Running creates the database, applies the migrations and seeds the dictionary and sample records.",
  "2c86e16093": "Click “Run the application”",
  "1845fb887c": "Best CRM is running",
- "487fa88173": "The application booted in the frame. It seeded nine accounts: one for each role the model declares, plus the administrator. Open it full screen to see more.",
- "ad43d67418": "Click “Open in a new tab”",
- "d58efdfebf": "Sign in as the administrator"
+ "487fa88173": "The application booted in the frame. It seeded nine accounts: one for each role the model declares, plus the administrator. Open it full screen to see more."
 }

@@ -43,6 +43,7 @@
  "5b6825d3c6": "Sitio",
  "90214883b6": "Habla con nosotros",
  "849db291a4": "Todas las páginas de la historia",
+ "ce1a9237df": "Las capturas de pantalla, los vídeos y las aplicaciones generadas que se muestran aquí están en inglés.",
  "80438c8556": "También hay una aplicación móvil y un asistente de chat",
  "01034a2dfa": "Además de las pantallas de un ordenador, el personal puede usar {0} desde un teléfono o simplemente pedir a un asistente de chat lo que necesite. Para verlos primero, salta las pantallas de ordenador:",
  "106b2532d5": "¿Puede un agente hacer algo que no debería?",
@@ -278,6 +279,5 @@
  "95a4972604": "Meera pide el informe de camas y luego los ingresos por departamento.",
  "506ae5f30b": "El informe de camas en el chat",
  "8044355dfc": "Un gráfico en el chat",
- "a72760de54": "El propio informe y gráfico de la herramienta de informes se abren dentro del chat.",
- "5f438f27ab": "Allí se pueden actualizar, buscar o exportar."
+ "a72760de54": "El propio informe y gráfico de la herramienta de informes se abren dentro del chat."
 }
