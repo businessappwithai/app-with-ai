@@ -1083,81 +1083,86 @@ Product ||--o{ OrderLine : "product_id"
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on SalesAgreementSchedule.read
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on SalesAgreementSchedule.create
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on SalesAgreementSchedule.update
-%%entity ForecastSet help: A governed planning cycle that brings run-rate, new-business, partner, and derived demand into one approved view.
+%%entity ForecastSet help: A governed planning cycle that brings run-rate, new-business, partner, and derived demand into one approved view. Open one set for each planning cycle, collect the account forecasts in it and take it through review by its action buttons. Once published it is the baseline that supply and sales work from, so check the period and coverage before approving.
+%%tab ForecastSet help: Name the cycle so that meetings can refer to it, set the first and last demand dates, save, add the account forecasts and then use the buttons to send the set for review and publication.
 %%entity ForecastSet icon: ChartSpline
 %%entity ForecastSet identifier: name, period_start
-%%field ForecastSet.id help: System identifier for this forecast set; use the business name or number in searches.
-%%field ForecastSet.name help: Planning-cycle name used in review meetings and publications.
+%%field ForecastSet.id help: The application assigns this value to identify the Forecast Set record and never changes it. Find and quote the record by its business name or number instead.
+%%field ForecastSet.name help: Planning-cycle name used in review meetings and publications. Include the period, such as the quarter and year, so that cycles are not confused.
 %%field ForecastSet.status enum: PlanningStatus
-%%field ForecastSet.status help: Lifecycle position controlled by planning action buttons.
-%%field ForecastSet.period_start help: First demand date included in the cycle.
-%%field ForecastSet.period_end help: Last demand date included in the cycle.
-%%field ForecastSet.published_on help: Date the approved forecast became the operational baseline.
-%%section entity: ForecastSet; name: Forecast Set; help: Record the business facts employees need to create, review, and act on this forecast set.; rows: name, period_start | period_end, published_on
+%%field ForecastSet.status help: Lifecycle position controlled by planning action buttons. It changes only when a button on the record is pressed.
+%%field ForecastSet.period_start help: First demand date included in the cycle. Forecast buckets earlier than this belong to another cycle.
+%%field ForecastSet.period_end help: Last demand date included in the cycle. Set it to the horizon the business has agreed to plan.
+%%field ForecastSet.published_on help: Date the approved forecast became the operational baseline. It stays empty until the forecast is published.
+%%section entity: ForecastSet; name: Forecast Set; help: The cycle, the demand dates it covers, its stage and when it was published.; rows: name, period_start | period_end, published_on
 %%index ForecastSet(name)
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on ForecastSet.read
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on ForecastSet.create
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on ForecastSet.update
-%%entity AccountForecast help: A product demand estimate for one account and planning period, including baseline, adjustment, and approved quantities.
+%%entity AccountForecast help: A product demand estimate for one account and planning period, including baseline, adjustment, and approved quantities. Each line is one product, one account and one period. It shows the demand the system derived, what planners changed it to and the revenue that follows, and every manual change is explained by an adjustment record beneath it.
+%%tab AccountForecast help: Open the account, choose the planning cycle and product, check the baseline, record any change as an adjustment with its reason, and confirm that the adjusted quantity reflects what the customer has said.
 %%entity AccountForecast icon: ChartNoAxesCombined
 %%entity AccountForecast identifier: forecast_set_id, account_id
 %%entity AccountForecast parent: Account
-%%field AccountForecast.id help: System identifier for this account forecast; use the business name or number in searches.
-%%field AccountForecast.forecast_set_id help: Planning cycle that owns this forecast.
-%%field AccountForecast.account_id help: Customer or partner whose demand is estimated.
-%%field AccountForecast.product_id help: Product being forecast.
+%%field AccountForecast.id help: The application assigns this value to identify the Account Forecast record and never changes it. Find and quote the record by its business name or number instead.
+%%field AccountForecast.forecast_set_id help: Planning cycle that owns this forecast. All lines of a cycle are reviewed and published together.
+%%field AccountForecast.account_id help: Customer or partner whose demand is estimated. The forecast is listed on that account.
+%%field AccountForecast.product_id help: Product being forecast. Use the finished product the account actually orders. Each product has its own line.
 %%field AccountForecast.forecast_type enum: ForecastType
-%%field AccountForecast.forecast_type help: Demand stream that produced the estimate.
-%%field AccountForecast.period_start help: First date represented by this forecast bucket.
-%%field AccountForecast.baseline_quantity help: System-derived demand before human adjustment.
-%%field AccountForecast.adjusted_quantity help: Planner-reviewed demand after approved overrides.
-%%field AccountForecast.forecast_revenue help: Expected revenue from the adjusted quantity.
-%%section entity: AccountForecast; name: Account Forecast; help: Record the business facts employees need to create, review, and act on this account forecast.; rows: forecast_set_id, account_id | product_id, forecast_type | period_start, baseline_quantity | adjusted_quantity, forecast_revenue
+%%field AccountForecast.forecast_type help: Demand stream that produced the estimate. Choose the stream so that run-rate and new business can be reviewed separately.
+%%field AccountForecast.period_start help: First date represented by this forecast bucket. It should fall within the dates of the planning cycle.
+%%field AccountForecast.baseline_quantity help: System-derived demand before human adjustment. Leave it as derived so that human changes remain visible.
+%%field AccountForecast.adjusted_quantity help: Planner-reviewed demand after approved overrides. It is the figure supply planning uses.
+%%field AccountForecast.forecast_revenue help: Expected revenue from the adjusted quantity. Check that it moves in line with the adjusted quantity.
+%%section entity: AccountForecast; name: Account Forecast; help: The cycle, product and period, with system demand, reviewed demand and expected revenue.; rows: forecast_set_id, account_id | product_id, forecast_type | period_start, baseline_quantity | adjusted_quantity, forecast_revenue
 %%index AccountForecast(forecast_set_id)
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on AccountForecast.read
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on AccountForecast.create
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on AccountForecast.update
-%%entity ForecastAdjustment help: A traceable manual change to an account forecast with reason, amount, and approver.
+%%entity ForecastAdjustment help: A traceable manual change to an account forecast with reason, amount, and approver. Record one for every manual change, with the quantity added or removed, the business evidence and who approved it, so that a later review can tell judgement apart from system output. Adjustments are not rewritten after approval.
+%%tab ForecastAdjustment help: Open the forecast line, enter the quantity to add or remove with its sign, state the evidence for it, name the approving employee and record the approval time once it has been agreed.
 %%entity ForecastAdjustment icon: SlidersHorizontal
 %%entity ForecastAdjustment identifier: account_forecast_id, quantity_delta
-%%field ForecastAdjustment.id help: System identifier for this forecast adjustment; use the business name or number in searches.
-%%field ForecastAdjustment.account_forecast_id help: Forecast bucket being changed.
-%%field ForecastAdjustment.quantity_delta help: Signed quantity added to or removed from the current forecast.
-%%field ForecastAdjustment.reason help: Business evidence explaining why the baseline is insufficient.
-%%field ForecastAdjustment.approver_id help: Employee who authorised the adjustment.
-%%field ForecastAdjustment.approved_at help: Time the adjustment became part of the approved plan.
-%%section entity: ForecastAdjustment; name: Forecast Adjustment; help: Record the business facts employees need to create, review, and act on this forecast adjustment.; rows: account_forecast_id, quantity_delta | reason, approver_id | approved_at
+%%field ForecastAdjustment.id help: The application assigns this value to identify the Forecast Adjustment record and never changes it. Find and quote the record by its business name or number instead.
+%%field ForecastAdjustment.account_forecast_id help: Forecast bucket being changed. The adjustment is listed under that line. Open the forecast line before adding it.
+%%field ForecastAdjustment.quantity_delta help: Signed quantity added to or removed from the current forecast. Enter a negative number to reduce demand.
+%%field ForecastAdjustment.reason help: Business evidence explaining why the baseline is insufficient. Name the source, such as a customer notice or a plant shutdown.
+%%field ForecastAdjustment.approver_id help: Employee who authorised the adjustment. Choose someone with authority for this account, not only the person who made the change.
+%%field ForecastAdjustment.approved_at help: Time the adjustment became part of the approved plan. Leave it empty while the change is still proposed.
+%%section entity: ForecastAdjustment; name: Forecast Adjustment; help: The change in quantity, the reason for it and who authorised it, and when.; rows: account_forecast_id, quantity_delta | reason, approver_id | approved_at
 %%index ForecastAdjustment(account_forecast_id)
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on ForecastAdjustment.read
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on ForecastAdjustment.create
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on ForecastAdjustment.update
-%%entity AdvancedForecastSet help: A configurable advanced-forecast model defining partners, dimensions, measures, periods, and calculation scope.
+%%entity AdvancedForecastSet help: A configurable advanced-forecast model defining partners, dimensions, measures, periods, and calculation scope. Define here which periods and partners a detailed forecast calculation covers. Planners select an active configuration, and the facts it produces are reviewed measure by measure. Retire a configuration once a newer one replaces it.
+%%tab AdvancedForecastSet help: Give the configuration a name, set the dates it is valid for and the number of periods it looks ahead, decide whether partners may contribute and keep only current configurations active.
 %%entity AdvancedForecastSet icon: ChartCandlestick
 %%entity AdvancedForecastSet identifier: name, effective_from
-%%field AdvancedForecastSet.id help: System identifier for this advanced forecast set; use the business name or number in searches.
-%%field AdvancedForecastSet.name help: Configuration name planners use when selecting an advanced forecast model.
-%%field AdvancedForecastSet.effective_from help: First date on which this configuration may calculate forecasts.
-%%field AdvancedForecastSet.effective_to help: Last date for which this configuration remains valid.
-%%field AdvancedForecastSet.horizon_periods help: Number of future planning buckets generated by the model.
-%%field AdvancedForecastSet.partner_collaboration help: Whether channel partners can submit and review their forecast values.
-%%field AdvancedForecastSet.active help: Whether scheduled and manual calculations may use this set.
-%%section entity: AdvancedForecastSet; name: Advanced Forecast Set; help: Record the business facts employees need to create, review, and act on this advanced forecast set.; rows: name, effective_from | effective_to, horizon_periods | partner_collaboration, active
+%%field AdvancedForecastSet.id help: The application assigns this value to identify the Advanced Forecast Set record and never changes it. Find and quote the record by its business name or number instead.
+%%field AdvancedForecastSet.name help: Configuration name planners use when selecting an advanced forecast model. Choose a name that tells planners its scope.
+%%field AdvancedForecastSet.effective_from help: First date on which this configuration may calculate forecasts. Runs before this date do not use it.
+%%field AdvancedForecastSet.effective_to help: Last date for which this configuration remains valid. Leave it empty while there is no planned end.
+%%field AdvancedForecastSet.horizon_periods help: Number of future planning buckets generated by the model. A longer horizon produces more facts to review.
+%%field AdvancedForecastSet.partner_collaboration help: Whether channel partners can submit and review their forecast values. Switch it on only when partners are expected to respond within the cycle.
+%%field AdvancedForecastSet.active help: Whether scheduled and manual calculations may use this set. Switch off superseded configurations rather than deleting them.
+%%section entity: AdvancedForecastSet; name: Advanced Forecast Set; help: When the configuration applies, how far it looks ahead and who may contribute to it.; rows: name, effective_from | effective_to, horizon_periods | partner_collaboration, active
 %%index AdvancedForecastSet(name)
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on AdvancedForecastSet.read
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on AdvancedForecastSet.create
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on AdvancedForecastSet.update
-%%entity AdvancedForecastFact help: A multidimensional calculated forecast fact preserving measure, dimension, period, source, and adjustment values.
+%%entity AdvancedForecastFact help: A multidimensional calculated forecast fact preserving measure, dimension, period, source, and adjustment values. Each row is one measure for one account, product and period. Planners and partners compare the calculated value with the value accepted for publication, so only the approved figure is changed by hand. Measures for the same period are reviewed together.
+%%tab AdvancedForecastFact help: Choose the configuration, account, product and period, check the measure name, compare the system value with your own information and enter the value you are prepared to publish. Leave the system value untouched.
 %%entity AdvancedForecastFact icon: ChartColumnBig
 %%entity AdvancedForecastFact identifier: advanced_forecast_set_id, account_id
-%%field AdvancedForecastFact.id help: System identifier for this advanced forecast fact; use the business name or number in searches.
-%%field AdvancedForecastFact.advanced_forecast_set_id help: Advanced configuration that produced this fact.
-%%field AdvancedForecastFact.account_id help: Account dimension represented by the fact.
-%%field AdvancedForecastFact.product_id help: Product dimension represented by the fact.
-%%field AdvancedForecastFact.period_start help: Planning bucket represented by this fact.
-%%field AdvancedForecastFact.measure_name help: Configured quantity, revenue, margin, or custom measure.
-%%field AdvancedForecastFact.system_value help: Calculated value before human or partner adjustment.
-%%field AdvancedForecastFact.approved_value help: Final value accepted for publication.
-%%section entity: AdvancedForecastFact; name: Advanced Forecast Fact; help: Record the business facts employees need to create, review, and act on this advanced forecast fact.; rows: advanced_forecast_set_id, account_id | product_id, period_start | measure_name, system_value | approved_value
+%%field AdvancedForecastFact.id help: The application assigns this value to identify the Advanced Forecast Fact record and never changes it. Find and quote the record by its business name or number instead.
+%%field AdvancedForecastFact.advanced_forecast_set_id help: Advanced configuration that produced this fact. It explains the rules under which the value was calculated.
+%%field AdvancedForecastFact.account_id help: Account dimension represented by the fact. Totals by account are built from it.
+%%field AdvancedForecastFact.product_id help: Product dimension represented by the fact. Totals by product are built from it.
+%%field AdvancedForecastFact.period_start help: Planning bucket represented by this fact. It lines the figure up with the other measures for the same period.
+%%field AdvancedForecastFact.measure_name help: Configured quantity, revenue, margin, or custom measure. Use the exact name defined for the configuration.
+%%field AdvancedForecastFact.system_value help: Calculated value before human or partner adjustment. It is kept unchanged for comparison.
+%%field AdvancedForecastFact.approved_value help: Final value accepted for publication. This is the figure that gets published.
+%%section entity: AdvancedForecastFact; name: Advanced Forecast Fact; help: The dimensions of the figure, what the system calculated and what was accepted.; rows: advanced_forecast_set_id, account_id | product_id, period_start | measure_name, system_value | approved_value
 %%index AdvancedForecastFact(advanced_forecast_set_id)
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on AdvancedForecastFact.read
 %%rbac role:manufacturing_sales|channel_manager|service_manager|operations_planner on AdvancedForecastFact.create
@@ -5857,15 +5862,10 @@ S2 --> S3([Response queued])
 %%translate ar help: Minimum order quantity enforced for the period. => الحد الأدنى لكمية الطلب المفروض للفترة.
 %%translate ar help: Leave it empty when no minimum applies. => اتركه فارغاً عند عدم وجود حد أدنى.
 %%translate es help: The application assigns this value to identify the Sales Agreement record and never changes it. => La aplicación asigna este valor para identificar el registro de «Acuerdo de ventas» y no lo cambia nunca.
-%%translate es help: Find and quote the record by its business name or number instead. => Busque y cite el registro por su nombre o número de negocio.
 %%translate fr help: The application assigns this value to identify the Sales Agreement record and never changes it. => L’application attribue cette valeur pour identifier l’enregistrement « Accord commercial » et ne la modifie jamais.
-%%translate fr help: Find and quote the record by its business name or number instead. => Recherchez et citez plutôt l’enregistrement par son nom ou son numéro métier.
 %%translate zh help: The application assigns this value to identify the Sales Agreement record and never changes it. => 应用分配此值用于标识“销售协议”记录，且永不更改。
-%%translate zh help: Find and quote the record by its business name or number instead. => 查找和引用记录时请使用其业务名称或编号。
 %%translate hi help: The application assigns this value to identify the Sales Agreement record and never changes it. => एप्लिकेशन “बिक्री अनुबंध” रिकॉर्ड की पहचान के लिए यह मान देता है और इसे कभी नहीं बदलता।
-%%translate hi help: Find and quote the record by its business name or number instead. => रिकॉर्ड को उसके व्यावसायिक नाम या संख्या से खोजें और उद्धृत करें।
 %%translate ar help: The application assigns this value to identify the Sales Agreement record and never changes it. => يعيّن التطبيق هذه القيمة لتعريف سجل «اتفاقية مبيعات» ولا يغيّرها أبداً.
-%%translate ar help: Find and quote the record by its business name or number instead. => ابحث عن السجل واذكره باسمه أو رقمه التجاري.
 %%translate es help: The application assigns this value to identify the Sales Agreement Schedule record and never changes it. => La aplicación asigna este valor para identificar el registro de «Calendario del acuerdo de ventas» y no lo cambia nunca.
 %%translate fr help: The application assigns this value to identify the Sales Agreement Schedule record and never changes it. => L’application attribue cette valeur pour identifier l’enregistrement « Échéancier de l’accord commercial » et ne la modifie jamais.
 %%translate zh help: The application assigns this value to identify the Sales Agreement Schedule record and never changes it. => 应用分配此值用于标识“销售协议执行计划”记录，且永不更改。
@@ -5876,3 +5876,493 @@ S2 --> S3([Response queued])
 %%translate zh help: The application assigns this value to identify the Sales Agreement Product record and never changes it. => 应用分配此值用于标识“销售协议产品”记录，且永不更改。
 %%translate hi help: The application assigns this value to identify the Sales Agreement Product record and never changes it. => एप्लिकेशन “बिक्री अनुबंध उत्पाद” रिकॉर्ड की पहचान के लिए यह मान देता है और इसे कभी नहीं बदलता।
 %%translate ar help: The application assigns this value to identify the Sales Agreement Product record and never changes it. => يعيّن التطبيق هذه القيمة لتعريف سجل «منتج اتفاقية المبيعات» ولا يغيّرها أبداً.
+%%translate es help: A governed planning cycle that brings run-rate, new-business, partner, and derived demand into one approved view. => Ciclo de planificación gobernado que reúne en una sola visión aprobada la demanda recurrente, el negocio nuevo, la de los socios y la derivada.
+%%translate es help: Open one set for each planning cycle, collect the account forecasts in it and take it through review by its action buttons. => Abra un conjunto por cada ciclo, reúna en él las previsiones por cuenta y llévelo por la revisión con sus botones de acción.
+%%translate es help: Once published it is the baseline that supply and sales work from, so check the period and coverage before approving. => Una vez publicado es la base con la que trabajan suministro y ventas, así que compruebe el periodo y la cobertura antes de aprobar.
+%%translate fr help: A governed planning cycle that brings run-rate, new-business, partner, and derived demand into one approved view. => Cycle de planification maîtrisé qui réunit en une vision approuvée la demande récurrente, les affaires nouvelles, la demande des partenaires et la demande dérivée.
+%%translate fr help: Open one set for each planning cycle, collect the account forecasts in it and take it through review by its action buttons. => Ouvrez un jeu par cycle, rassemblez-y les prévisions par compte et faites-le passer en revue avec ses boutons d’action.
+%%translate fr help: Once published it is the baseline that supply and sales work from, so check the period and coverage before approving. => Une fois publié, il devient la référence de l’approvisionnement et des ventes : vérifiez la période et la couverture avant d’approuver.
+%%translate zh help: A governed planning cycle that brings run-rate, new-business, partner, and derived demand into one approved view. => 将常规需求、新业务、伙伴需求和派生需求汇总为一个经批准视图的受控计划周期。
+%%translate zh help: Open one set for each planning cycle, collect the account forecasts in it and take it through review by its action buttons. => 每个计划周期建立一个预测集，把客户预测归集其中，并通过操作按钮完成评审。
+%%translate zh help: Once published it is the baseline that supply and sales work from, so check the period and coverage before approving. => 发布后它是供应和销售工作的基线，批准前请核对期间和覆盖范围。
+%%translate hi help: A governed planning cycle that brings run-rate, new-business, partner, and derived demand into one approved view. => एक नियंत्रित नियोजन चक्र जो नियमित, नए कारोबार, भागीदार और व्युत्पन्न माँग को एक स्वीकृत दृश्य में लाता है।
+%%translate hi help: Open one set for each planning cycle, collect the account forecasts in it and take it through review by its action buttons. => हर नियोजन चक्र के लिए एक समूह खोलें, उसमें खाता पूर्वानुमान जोड़ें और कार्रवाई बटनों से उसे समीक्षा से आगे ले जाएँ।
+%%translate hi help: Once published it is the baseline that supply and sales work from, so check the period and coverage before approving. => प्रकाशित होने पर यही आपूर्ति और बिक्री का आधार होता है, इसलिए स्वीकृति से पहले अवधि और कवरेज जाँचें।
+%%translate ar help: A governed planning cycle that brings run-rate, new-business, partner, and derived demand into one approved view. => دورة تخطيط مضبوطة تجمع الطلب المتكرر وأعمال الجديدة وطلب الشركاء والطلب المشتق في رؤية معتمدة واحدة.
+%%translate ar help: Open one set for each planning cycle, collect the account forecasts in it and take it through review by its action buttons. => افتح مجموعة لكل دورة تخطيط، واجمع فيها توقعات الحسابات، ومرّرها بالمراجعة عبر أزرار الإجراءات.
+%%translate ar help: Once published it is the baseline that supply and sales work from, so check the period and coverage before approving. => بعد نشرها تصبح الأساس الذي يعمل عليه التوريد والمبيعات، فتحقق من الفترة والتغطية قبل الاعتماد.
+%%translate es help: Name the cycle so that meetings can refer to it, set the first and last demand dates, save, add the account forecasts and then use the buttons to send the set for review and publication. => Nombre el ciclo de modo que pueda citarse en las reuniones, fije la primera y la última fecha de demanda, guarde, añada las previsiones por cuenta y use después los botones para enviarlo a revisión y publicación.
+%%translate fr help: Name the cycle so that meetings can refer to it, set the first and last demand dates, save, add the account forecasts and then use the buttons to send the set for review and publication. => Nommez le cycle pour qu’il puisse être cité en réunion, fixez la première et la dernière date de demande, enregistrez, ajoutez les prévisions par compte puis utilisez les boutons pour l’envoyer en revue et le publier.
+%%translate zh help: Name the cycle so that meetings can refer to it, set the first and last demand dates, save, add the account forecasts and then use the buttons to send the set for review and publication. => 为周期命名以便会议引用，设定需求起止日期，保存后添加客户预测，再用按钮提交评审和发布。
+%%translate hi help: Name the cycle so that meetings can refer to it, set the first and last demand dates, save, add the account forecasts and then use the buttons to send the set for review and publication. => चक्र का ऐसा नाम रखें जिसे बैठकों में उद्धृत किया जा सके, माँग की पहली और अंतिम तिथि तय करें, सहेजें, खाता पूर्वानुमान जोड़ें और फिर बटनों से समीक्षा व प्रकाशन के लिए भेजें।
+%%translate ar help: Name the cycle so that meetings can refer to it, set the first and last demand dates, save, add the account forecasts and then use the buttons to send the set for review and publication. => سمِّ الدورة بحيث يمكن الإشارة إليها في الاجتماعات، وحدّد أول وآخر تاريخ للطلب، واحفظ وأضف توقعات الحسابات ثم استخدم الأزرار لإرسالها للمراجعة والنشر.
+%%translate es help: The cycle, the demand dates it covers, its stage and when it was published. => El ciclo, las fechas de demanda que cubre, su etapa y cuándo se publicó.
+%%translate fr help: The cycle, the demand dates it covers, its stage and when it was published. => Le cycle, les dates de demande couvertes, son étape et la date de publication.
+%%translate zh help: The cycle, the demand dates it covers, its stage and when it was published. => 计划周期、覆盖的需求日期、所处阶段和发布时间。
+%%translate hi help: The cycle, the demand dates it covers, its stage and when it was published. => चक्र, उसकी माँग तिथियाँ, चरण और प्रकाशन का समय।
+%%translate ar help: The cycle, the demand dates it covers, its stage and when it was published. => الدورة وتواريخ الطلب التي تغطيها ومرحلتها وتاريخ نشرها.
+%%translate es help: Planning-cycle name used in review meetings and publications. => Nombre del ciclo usado en las reuniones de revisión y en las publicaciones.
+%%translate es help: Include the period, such as the quarter and year, so that cycles are not confused. => Incluya el periodo, como trimestre y año, para no confundir ciclos.
+%%translate fr help: Planning-cycle name used in review meetings and publications. => Nom du cycle utilisé dans les réunions de revue et les publications.
+%%translate fr help: Include the period, such as the quarter and year, so that cycles are not confused. => Indiquez la période, par exemple le trimestre et l’année, pour ne pas confondre les cycles.
+%%translate zh help: Planning-cycle name used in review meetings and publications. => 在评审会议和发布中使用的计划周期名称。
+%%translate zh help: Include the period, such as the quarter and year, so that cycles are not confused. => 请带上期间（如季度和年份），避免周期混淆。
+%%translate hi help: Planning-cycle name used in review meetings and publications. => समीक्षा बैठकों और प्रकाशनों में प्रयुक्त नियोजन चक्र का नाम।
+%%translate hi help: Include the period, such as the quarter and year, so that cycles are not confused. => तिमाही और वर्ष जैसी अवधि जोड़ें ताकि चक्र आपस में न उलझें।
+%%translate ar help: Planning-cycle name used in review meetings and publications. => اسم دورة التخطيط المستخدم في اجتماعات المراجعة والمنشورات.
+%%translate ar help: Include the period, such as the quarter and year, so that cycles are not confused. => ضمّنه الفترة، كالربع والسنة، كي لا تختلط الدورات.
+%%translate es help: Lifecycle position controlled by planning action buttons. => Posición del ciclo de vida que controlan los botones de planificación.
+%%translate es help: It changes only when a button on the record is pressed. => Solo cambia al pulsar un botón del registro.
+%%translate fr help: Lifecycle position controlled by planning action buttons. => Étape du cycle de vie commandée par les boutons de planification.
+%%translate fr help: It changes only when a button on the record is pressed. => Elle ne change que lorsqu’un bouton de la fiche est actionné.
+%%translate zh help: Lifecycle position controlled by planning action buttons. => 由计划操作按钮控制的生命周期阶段。
+%%translate zh help: It changes only when a button on the record is pressed. => 仅在按下记录上的按钮时改变。
+%%translate hi help: Lifecycle position controlled by planning action buttons. => नियोजन कार्रवाई बटनों से नियंत्रित जीवनचक्र स्थिति।
+%%translate hi help: It changes only when a button on the record is pressed. => यह केवल रिकॉर्ड का बटन दबाने पर बदलती है।
+%%translate ar help: Lifecycle position controlled by planning action buttons. => موضع دورة الحياة الذي تتحكم فيه أزرار التخطيط.
+%%translate ar help: It changes only when a button on the record is pressed. => لا يتغير إلا بالضغط على زر في السجل.
+%%translate es help: First demand date included in the cycle. => Primera fecha de demanda incluida en el ciclo.
+%%translate es help: Forecast buckets earlier than this belong to another cycle. => Los tramos anteriores pertenecen a otro ciclo.
+%%translate fr help: First demand date included in the cycle. => Première date de demande incluse dans le cycle.
+%%translate fr help: Forecast buckets earlier than this belong to another cycle. => Les tranches antérieures relèvent d’un autre cycle.
+%%translate zh help: First demand date included in the cycle. => 本周期包含的首个需求日期。
+%%translate zh help: Forecast buckets earlier than this belong to another cycle. => 早于此日期的预测区间属于其他周期。
+%%translate hi help: First demand date included in the cycle. => चक्र में शामिल पहली माँग तिथि।
+%%translate hi help: Forecast buckets earlier than this belong to another cycle. => इससे पहले के खंड किसी अन्य चक्र के हैं।
+%%translate ar help: First demand date included in the cycle. => أول تاريخ طلب مشمول في الدورة.
+%%translate ar help: Forecast buckets earlier than this belong to another cycle. => الشرائح السابقة له تخص دورة أخرى.
+%%translate es help: Last demand date included in the cycle. => Última fecha de demanda incluida en el ciclo.
+%%translate es help: Set it to the horizon the business has agreed to plan. => Fíjela según el horizonte que la empresa ha acordado planificar.
+%%translate fr help: Last demand date included in the cycle. => Dernière date de demande incluse dans le cycle.
+%%translate fr help: Set it to the horizon the business has agreed to plan. => Réglez-la sur l’horizon que l’entreprise a convenu de planifier.
+%%translate zh help: Last demand date included in the cycle. => 本周期包含的末个需求日期。
+%%translate zh help: Set it to the horizon the business has agreed to plan. => 请按公司商定的计划展望期设置。
+%%translate hi help: Last demand date included in the cycle. => चक्र में शामिल अंतिम माँग तिथि।
+%%translate hi help: Set it to the horizon the business has agreed to plan. => इसे कंपनी द्वारा तय नियोजन क्षितिज तक रखें।
+%%translate ar help: Last demand date included in the cycle. => آخر تاريخ طلب مشمول في الدورة.
+%%translate ar help: Set it to the horizon the business has agreed to plan. => اضبطه على أفق التخطيط المتفق عليه في المؤسسة.
+%%translate es help: Date the approved forecast became the operational baseline. => Fecha en que la previsión aprobada pasó a ser la base operativa.
+%%translate es help: It stays empty until the forecast is published. => Permanece vacía hasta que se publica.
+%%translate fr help: Date the approved forecast became the operational baseline. => Date à laquelle la prévision approuvée est devenue la référence opérationnelle.
+%%translate fr help: It stays empty until the forecast is published. => Elle reste vide jusqu’à la publication.
+%%translate zh help: Date the approved forecast became the operational baseline. => 经批准的预测成为运营基线的日期。
+%%translate zh help: It stays empty until the forecast is published. => 发布前保持为空。
+%%translate hi help: Date the approved forecast became the operational baseline. => वह तिथि जब स्वीकृत पूर्वानुमान संचालन आधार बना।
+%%translate hi help: It stays empty until the forecast is published. => प्रकाशन तक यह खाली रहती है।
+%%translate ar help: Date the approved forecast became the operational baseline. => التاريخ الذي أصبح فيه التوقع المعتمد الأساس التشغيلي.
+%%translate ar help: It stays empty until the forecast is published. => يبقى فارغاً حتى النشر.
+%%translate es help: A product demand estimate for one account and planning period, including baseline, adjustment, and approved quantities. => Estimación de demanda de un producto para una cuenta y un periodo, con cantidades base, ajustada y aprobada.
+%%translate es help: Each line is one product, one account and one period. => Cada línea es un producto, una cuenta y un periodo.
+%%translate es help: It shows the demand the system derived, what planners changed it to and the revenue that follows, and every manual change is explained by an adjustment record beneath it. => Muestra la demanda que derivó el sistema, en qué la cambiaron los planificadores y el ingreso resultante, y cada cambio manual queda explicado por un registro de ajuste debajo.
+%%translate fr help: A product demand estimate for one account and planning period, including baseline, adjustment, and approved quantities. => Estimation de la demande d’un produit pour un compte et une période, avec quantités de base, ajustées et approuvées.
+%%translate fr help: Each line is one product, one account and one period. => Chaque ligne correspond à un produit, un compte et une période.
+%%translate fr help: It shows the demand the system derived, what planners changed it to and the revenue that follows, and every manual change is explained by an adjustment record beneath it. => Elle montre la demande calculée par le système, ce que les planificateurs en ont fait et le revenu qui en découle, et chaque modification manuelle est expliquée par un ajustement en dessous.
+%%translate zh help: A product demand estimate for one account and planning period, including baseline, adjustment, and approved quantities. => 某客户某计划期间的产品需求估计，含基线、调整和批准数量。
+%%translate zh help: Each line is one product, one account and one period. => 每行对应一个产品、一个客户和一个期间。
+%%translate zh help: It shows the demand the system derived, what planners changed it to and the revenue that follows, and every manual change is explained by an adjustment record beneath it. => 它显示系统推算的需求、计划人员改成的数值及相应收入，每次手工改动都由下方的调整记录说明。
+%%translate hi help: A product demand estimate for one account and planning period, including baseline, adjustment, and approved quantities. => एक खाते और नियोजन अवधि के लिए उत्पाद माँग का अनुमान, जिसमें आधार, समायोजित और स्वीकृत मात्राएँ हैं।
+%%translate hi help: Each line is one product, one account and one period. => हर पंक्ति एक उत्पाद, एक खाता और एक अवधि की होती है।
+%%translate hi help: It shows the demand the system derived, what planners changed it to and the revenue that follows, and every manual change is explained by an adjustment record beneath it. => यह प्रणाली की निकाली माँग, योजनाकारों का बदलाव और उससे बनने वाली आय दिखाती है, और हर हस्तचालित बदलाव नीचे के समायोजन रिकॉर्ड से स्पष्ट होता है।
+%%translate ar help: A product demand estimate for one account and planning period, including baseline, adjustment, and approved quantities. => تقدير طلب على منتج لحساب وفترة تخطيط، ويشمل الكميات الأساسية والمعدلة والمعتمدة.
+%%translate ar help: Each line is one product, one account and one period. => كل سطر يخص منتجاً واحداً وحساباً واحداً وفترة واحدة.
+%%translate ar help: It shows the demand the system derived, what planners changed it to and the revenue that follows, and every manual change is explained by an adjustment record beneath it. => يعرض الطلب الذي اشتقه النظام وما عدّله إليه المخططون والإيراد الناتج، ويشرح سجل تعديل أسفله كل تغيير يدوي.
+%%translate es help: Open the account, choose the planning cycle and product, check the baseline, record any change as an adjustment with its reason, and confirm that the adjusted quantity reflects what the customer has said. => Abra la cuenta, elija el ciclo y el producto, revise la base, registre cualquier cambio como ajuste con su motivo y confirme que la cantidad ajustada refleja lo que ha dicho el cliente.
+%%translate fr help: Open the account, choose the planning cycle and product, check the baseline, record any change as an adjustment with its reason, and confirm that the adjusted quantity reflects what the customer has said. => Ouvrez le compte, choisissez le cycle et le produit, vérifiez la base, consignez tout changement comme ajustement motivé et confirmez que la quantité ajustée reflète ce que le client a indiqué.
+%%translate zh help: Open the account, choose the planning cycle and product, check the baseline, record any change as an adjustment with its reason, and confirm that the adjusted quantity reflects what the customer has said. => 打开客户，选择计划周期和产品，核对基线，任何改动都以附原因的调整记录登记，并确认调整后数量反映了客户的表态。
+%%translate hi help: Open the account, choose the planning cycle and product, check the baseline, record any change as an adjustment with its reason, and confirm that the adjusted quantity reflects what the customer has said. => खाता खोलें, नियोजन चक्र और उत्पाद चुनें, आधार मात्रा जाँचें, हर बदलाव को कारण सहित समायोजन के रूप में दर्ज करें और पुष्टि करें कि समायोजित मात्रा ग्राहक की कही बात दर्शाती है।
+%%translate ar help: Open the account, choose the planning cycle and product, check the baseline, record any change as an adjustment with its reason, and confirm that the adjusted quantity reflects what the customer has said. => افتح الحساب، واختر دورة التخطيط والمنتج، وتحقق من الأساس، وسجّل أي تغيير كتعديل مع سببه، وتأكد أن الكمية المعدلة تعكس ما أفاد به العميل.
+%%translate es help: The cycle, product and period, with system demand, reviewed demand and expected revenue. => El ciclo, el producto y el periodo, con la demanda del sistema, la revisada y el ingreso esperado.
+%%translate fr help: The cycle, product and period, with system demand, reviewed demand and expected revenue. => Le cycle, le produit et la période, avec la demande système, la demande revue et le revenu attendu.
+%%translate zh help: The cycle, product and period, with system demand, reviewed demand and expected revenue. => 周期、产品和期间，以及系统需求、评审后需求和预期收入。
+%%translate hi help: The cycle, product and period, with system demand, reviewed demand and expected revenue. => चक्र, उत्पाद और अवधि, प्रणाली की माँग, समीक्षित माँग और अपेक्षित आय सहित।
+%%translate ar help: The cycle, product and period, with system demand, reviewed demand and expected revenue. => الدورة والمنتج والفترة مع طلب النظام والطلب المراجع والإيراد المتوقع.
+%%translate es help: Planning cycle that owns this forecast. => Ciclo de planificación al que pertenece esta previsión.
+%%translate es help: All lines of a cycle are reviewed and published together. => Todas las líneas de un ciclo se revisan y publican juntas.
+%%translate fr help: Planning cycle that owns this forecast. => Cycle de planification auquel appartient cette prévision.
+%%translate fr help: All lines of a cycle are reviewed and published together. => Toutes les lignes d’un cycle sont revues et publiées ensemble.
+%%translate zh help: Planning cycle that owns this forecast. => 本预测所属的计划周期。
+%%translate zh help: All lines of a cycle are reviewed and published together. => 同一周期的所有行一起评审和发布。
+%%translate hi help: Planning cycle that owns this forecast. => वह नियोजन चक्र जिसका यह पूर्वानुमान है।
+%%translate hi help: All lines of a cycle are reviewed and published together. => चक्र की सभी पंक्तियाँ साथ समीक्षित और प्रकाशित होती हैं।
+%%translate ar help: Planning cycle that owns this forecast. => دورة التخطيط التي ينتمي إليها هذا التوقع.
+%%translate ar help: All lines of a cycle are reviewed and published together. => تُراجع جميع سطور الدورة وتُنشر معاً.
+%%translate es help: Customer or partner whose demand is estimated. => Cliente o socio cuya demanda se estima.
+%%translate es help: The forecast is listed on that account. => La previsión se lista en esa cuenta.
+%%translate fr help: Customer or partner whose demand is estimated. => Client ou partenaire dont la demande est estimée.
+%%translate fr help: The forecast is listed on that account. => La prévision est listée sur ce compte.
+%%translate zh help: Customer or partner whose demand is estimated. => 估计其需求的客户或伙伴。
+%%translate zh help: The forecast is listed on that account. => 该预测列在此客户下。
+%%translate hi help: Customer or partner whose demand is estimated. => वह ग्राहक या भागीदार जिसकी माँग आँकी जाती है।
+%%translate hi help: The forecast is listed on that account. => पूर्वानुमान उसी खाते पर सूचीबद्ध होता है।
+%%translate ar help: Customer or partner whose demand is estimated. => العميل أو الشريك الذي يُقدَّر طلبه.
+%%translate ar help: The forecast is listed on that account. => يُدرج التوقع في ذلك الحساب.
+%%translate es help: Product being forecast. => Producto objeto de la previsión.
+%%translate es help: Use the finished product the account actually orders. => Use el producto acabado que la cuenta pide realmente.
+%%translate es help: Each product has its own line. => Cada producto tiene su propia línea.
+%%translate fr help: Product being forecast. => Produit objet de la prévision.
+%%translate fr help: Use the finished product the account actually orders. => Utilisez le produit fini que le compte commande réellement.
+%%translate fr help: Each product has its own line. => Chaque produit a sa propre ligne.
+%%translate zh help: Product being forecast. => 被预测的产品。
+%%translate zh help: Use the finished product the account actually orders. => 请选择客户实际订购的成品。
+%%translate zh help: Each product has its own line. => 每个产品单独成行。
+%%translate hi help: Product being forecast. => जिस उत्पाद का पूर्वानुमान है।
+%%translate hi help: Use the finished product the account actually orders. => वही तैयार उत्पाद चुनें जिसे खाता वास्तव में मँगाता है।
+%%translate hi help: Each product has its own line. => हर उत्पाद की अपनी पंक्ति होती है।
+%%translate ar help: Product being forecast. => المنتج محل التوقع.
+%%translate ar help: Use the finished product the account actually orders. => استخدم المنتج التام الذي يطلبه الحساب فعلياً.
+%%translate ar help: Each product has its own line. => لكل منتج سطر خاص به.
+%%translate es help: Demand stream that produced the estimate. => Flujo de demanda que produjo la estimación.
+%%translate es help: Choose the stream so that run-rate and new business can be reviewed separately. => Elija el flujo para revisar por separado la demanda recurrente y el negocio nuevo.
+%%translate fr help: Demand stream that produced the estimate. => Flux de demande à l’origine de l’estimation.
+%%translate fr help: Choose the stream so that run-rate and new business can be reviewed separately. => Choisissez le flux afin de revoir séparément le courant d’affaires et les affaires nouvelles.
+%%translate zh help: Demand stream that produced the estimate. => 产生该估计的需求来源。
+%%translate zh help: Choose the stream so that run-rate and new business can be reviewed separately. => 请选择来源，以便分别评审常规需求和新业务。
+%%translate hi help: Demand stream that produced the estimate. => वह माँग धारा जिससे अनुमान बना।
+%%translate hi help: Choose the stream so that run-rate and new business can be reviewed separately. => धारा चुनें ताकि नियमित और नए कारोबार की अलग समीक्षा हो सके।
+%%translate ar help: Demand stream that produced the estimate. => مسار الطلب الذي أنتج التقدير.
+%%translate ar help: Choose the stream so that run-rate and new business can be reviewed separately. => اختر المسار كي يُراجع الطلب المتكرر والأعمال الجديدة كل على حدة.
+%%translate es help: First date represented by this forecast bucket. => Primera fecha que representa este tramo de la previsión.
+%%translate es help: It should fall within the dates of the planning cycle. => Debe caer dentro de las fechas del ciclo.
+%%translate fr help: First date represented by this forecast bucket. => Première date représentée par cette tranche de prévision.
+%%translate fr help: It should fall within the dates of the planning cycle. => Elle doit tomber dans les dates du cycle.
+%%translate zh help: First date represented by this forecast bucket. => 本预测区间代表的首日。
+%%translate zh help: It should fall within the dates of the planning cycle. => 应落在计划周期的日期范围内。
+%%translate hi help: First date represented by this forecast bucket. => इस पूर्वानुमान खंड की पहली तिथि।
+%%translate hi help: It should fall within the dates of the planning cycle. => यह नियोजन चक्र की तिथियों के भीतर होनी चाहिए।
+%%translate ar help: First date represented by this forecast bucket. => أول تاريخ تمثله شريحة التوقع هذه.
+%%translate ar help: It should fall within the dates of the planning cycle. => ينبغي أن يقع ضمن تواريخ دورة التخطيط.
+%%translate es help: System-derived demand before human adjustment. => Demanda derivada por el sistema antes del ajuste humano.
+%%translate es help: Leave it as derived so that human changes remain visible. => Déjela como se derivó para que los cambios humanos sigan visibles.
+%%translate fr help: System-derived demand before human adjustment. => Demande calculée par le système avant ajustement humain.
+%%translate fr help: Leave it as derived so that human changes remain visible. => Laissez-la telle que calculée pour que les modifications humaines restent visibles.
+%%translate zh help: System-derived demand before human adjustment. => 人工调整前系统推算的需求。
+%%translate zh help: Leave it as derived so that human changes remain visible. => 请保持系统推算值，使人工改动清晰可见。
+%%translate hi help: System-derived demand before human adjustment. => मानवीय समायोजन से पहले प्रणाली की निकाली माँग।
+%%translate hi help: Leave it as derived so that human changes remain visible. => इसे निकाले गए मान पर रहने दें ताकि मानवीय बदलाव दिखते रहें।
+%%translate ar help: System-derived demand before human adjustment. => الطلب الذي اشتقه النظام قبل التعديل البشري.
+%%translate ar help: Leave it as derived so that human changes remain visible. => اتركه كما اشتُق كي تبقى التغييرات البشرية ظاهرة.
+%%translate es help: Planner-reviewed demand after approved overrides. => Demanda revisada por el planificador tras las correcciones aprobadas.
+%%translate es help: It is the figure supply planning uses. => Es la cifra que usa la planificación del suministro.
+%%translate fr help: Planner-reviewed demand after approved overrides. => Demande revue par le planificateur après les corrections approuvées.
+%%translate fr help: It is the figure supply planning uses. => C’est le chiffre utilisé par la planification de l’approvisionnement.
+%%translate zh help: Planner-reviewed demand after approved overrides. => 计划人员在批准改动后评审得出的需求。
+%%translate zh help: It is the figure supply planning uses. => 供应计划使用的就是这个数字。
+%%translate hi help: Planner-reviewed demand after approved overrides. => स्वीकृत संशोधनों के बाद योजनाकार द्वारा समीक्षित माँग।
+%%translate hi help: It is the figure supply planning uses. => आपूर्ति नियोजन इसी आँकड़े का उपयोग करता है।
+%%translate ar help: Planner-reviewed demand after approved overrides. => الطلب الذي راجعه المخطط بعد التعديلات المعتمدة.
+%%translate ar help: It is the figure supply planning uses. => هو الرقم الذي يستخدمه تخطيط التوريد.
+%%translate es help: Expected revenue from the adjusted quantity. => Ingreso esperado de la cantidad ajustada.
+%%translate es help: Check that it moves in line with the adjusted quantity. => Compruebe que varíe en consonancia con la cantidad ajustada.
+%%translate fr help: Expected revenue from the adjusted quantity. => Revenu attendu de la quantité ajustée.
+%%translate fr help: Check that it moves in line with the adjusted quantity. => Vérifiez qu’il évolue en cohérence avec la quantité ajustée.
+%%translate zh help: Expected revenue from the adjusted quantity. => 调整后数量的预期收入。
+%%translate zh help: Check that it moves in line with the adjusted quantity. => 请确认它随调整后数量同步变化。
+%%translate hi help: Expected revenue from the adjusted quantity. => समायोजित मात्रा से अपेक्षित आय।
+%%translate hi help: Check that it moves in line with the adjusted quantity. => जाँचें कि यह समायोजित मात्रा के अनुरूप बदलती है।
+%%translate ar help: Expected revenue from the adjusted quantity. => الإيراد المتوقع من الكمية المعدلة.
+%%translate ar help: Check that it moves in line with the adjusted quantity. => تأكد من تحركه بما يتفق مع الكمية المعدلة.
+%%translate es help: A traceable manual change to an account forecast with reason, amount, and approver. => Cambio manual y trazable de una previsión por cuenta, con motivo, importe y aprobador.
+%%translate es help: Record one for every manual change, with the quantity added or removed, the business evidence and who approved it, so that a later review can tell judgement apart from system output. => Registre uno por cada cambio manual, con la cantidad añadida o retirada, la evidencia de negocio y quién lo aprobó, para que una revisión posterior distinga el criterio humano del resultado del sistema.
+%%translate es help: Adjustments are not rewritten after approval. => Los ajustes no se reescriben una vez aprobados.
+%%translate fr help: A traceable manual change to an account forecast with reason, amount, and approver. => Modification manuelle et traçable d’une prévision par compte, avec motif, montant et approbateur.
+%%translate fr help: Record one for every manual change, with the quantity added or removed, the business evidence and who approved it, so that a later review can tell judgement apart from system output. => Saisissez-en une pour chaque changement manuel, avec la quantité ajoutée ou retirée, les éléments commerciaux et l’approbateur, afin qu’une revue ultérieure distingue le jugement du calcul système.
+%%translate fr help: Adjustments are not rewritten after approval. => Les ajustements ne sont pas réécrits après approbation.
+%%translate zh help: A traceable manual change to an account forecast with reason, amount, and approver. => 对客户预测的可追溯手工改动，附原因、数量和审批人。
+%%translate zh help: Record one for every manual change, with the quantity added or removed, the business evidence and who approved it, so that a later review can tell judgement apart from system output. => 每次手工改动登记一条，写明增减数量、业务依据和批准人，便于事后复核时区分人工判断与系统结果。
+%%translate zh help: Adjustments are not rewritten after approval. => 调整一经批准不再改写。
+%%translate hi help: A traceable manual change to an account forecast with reason, amount, and approver. => खाता पूर्वानुमान में कारण, राशि और स्वीकर्ता सहित पता लगाने योग्य हस्तचालित बदलाव।
+%%translate hi help: Record one for every manual change, with the quantity added or removed, the business evidence and who approved it, so that a later review can tell judgement apart from system output. => हर हस्तचालित बदलाव का एक रिकॉर्ड बनाएँ, जिसमें जोड़ी या घटाई मात्रा, व्यावसायिक प्रमाण और स्वीकर्ता हों, ताकि बाद की समीक्षा निर्णय और प्रणाली के परिणाम को अलग कर सके।
+%%translate hi help: Adjustments are not rewritten after approval. => स्वीकृति के बाद समायोजन दोबारा नहीं लिखे जाते।
+%%translate ar help: A traceable manual change to an account forecast with reason, amount, and approver. => تغيير يدوي قابل للتتبع على توقع حساب مع سببه ومقداره ومعتمده.
+%%translate ar help: Record one for every manual change, with the quantity added or removed, the business evidence and who approved it, so that a later review can tell judgement apart from system output. => سجّل تعديلاً لكل تغيير يدوي مع الكمية المضافة أو المحذوفة والدليل التجاري ومن اعتمده، لتميّز المراجعة اللاحقة بين الاجتهاد ومخرجات النظام.
+%%translate ar help: Adjustments are not rewritten after approval. => لا يُعاد تحرير التعديلات بعد اعتمادها.
+%%translate es help: Open the forecast line, enter the quantity to add or remove with its sign, state the evidence for it, name the approving employee and record the approval time once it has been agreed. => Abra la línea de previsión, introduzca con su signo la cantidad que se añade o retira, indique la evidencia, nombre al empleado que aprueba y registre la hora de aprobación cuando se acuerde.
+%%translate fr help: Open the forecast line, enter the quantity to add or remove with its sign, state the evidence for it, name the approving employee and record the approval time once it has been agreed. => Ouvrez la ligne de prévision, saisissez avec son signe la quantité à ajouter ou retirer, indiquez les éléments justificatifs, désignez l’approbateur et notez l’heure d’approbation une fois l’accord obtenu.
+%%translate zh help: Open the forecast line, enter the quantity to add or remove with its sign, state the evidence for it, name the approving employee and record the approval time once it has been agreed. => 打开预测行，带正负号填写增减数量，说明依据，指定审批员工，并在达成一致后记录批准时间。
+%%translate hi help: Open the forecast line, enter the quantity to add or remove with its sign, state the evidence for it, name the approving employee and record the approval time once it has been agreed. => पूर्वानुमान पंक्ति खोलें, जोड़ने या घटाने की मात्रा चिह्न सहित भरें, उसका प्रमाण लिखें, स्वीकृति देने वाले कर्मचारी का नाम दें और सहमति होने पर स्वीकृति का समय दर्ज करें।
+%%translate ar help: Open the forecast line, enter the quantity to add or remove with its sign, state the evidence for it, name the approving employee and record the approval time once it has been agreed. => افتح سطر التوقع، وأدخل الكمية المضافة أو المحذوفة بإشارتها، واذكر الدليل، وسمِّ الموظف المعتمِد، وسجّل وقت الاعتماد بعد الاتفاق.
+%%translate es help: The change in quantity, the reason for it and who authorised it, and when. => El cambio de cantidad, su motivo y quién lo autorizó y cuándo.
+%%translate fr help: The change in quantity, the reason for it and who authorised it, and when. => La variation de quantité, son motif, qui l’a autorisée et quand.
+%%translate zh help: The change in quantity, the reason for it and who authorised it, and when. => 数量变动、变动原因以及批准人和批准时间。
+%%translate hi help: The change in quantity, the reason for it and who authorised it, and when. => मात्रा में बदलाव, उसका कारण और किसने कब स्वीकृति दी।
+%%translate ar help: The change in quantity, the reason for it and who authorised it, and when. => التغيير في الكمية وسببه ومن أذن به ومتى.
+%%translate es help: Forecast bucket being changed. => Tramo de previsión que se está cambiando.
+%%translate es help: The adjustment is listed under that line. => El ajuste se lista bajo esa línea.
+%%translate es help: Open the forecast line before adding it. => Abra la línea de previsión antes de añadirlo.
+%%translate fr help: Forecast bucket being changed. => Tranche de prévision modifiée.
+%%translate fr help: The adjustment is listed under that line. => L’ajustement est listé sous cette ligne.
+%%translate fr help: Open the forecast line before adding it. => Ouvrez la ligne de prévision avant de l’ajouter.
+%%translate zh help: Forecast bucket being changed. => 被修改的预测区间。
+%%translate zh help: The adjustment is listed under that line. => 该调整列在此行下。
+%%translate zh help: Open the forecast line before adding it. => 请先打开预测行再添加。
+%%translate hi help: Forecast bucket being changed. => बदला जा रहा पूर्वानुमान खंड।
+%%translate hi help: The adjustment is listed under that line. => समायोजन उसी पंक्ति के नीचे सूचीबद्ध होता है।
+%%translate hi help: Open the forecast line before adding it. => इसे जोड़ने से पहले पूर्वानुमान पंक्ति खोलें।
+%%translate ar help: Forecast bucket being changed. => شريحة التوقع الجاري تغييرها.
+%%translate ar help: The adjustment is listed under that line. => يُدرج التعديل تحت ذلك السطر.
+%%translate ar help: Open the forecast line before adding it. => افتح سطر التوقع قبل إضافته.
+%%translate es help: Signed quantity added to or removed from the current forecast. => Cantidad con signo añadida o retirada de la previsión actual.
+%%translate es help: Enter a negative number to reduce demand. => Introduzca un número negativo para reducir la demanda.
+%%translate fr help: Signed quantity added to or removed from the current forecast. => Quantité signée ajoutée à la prévision en cours ou retirée.
+%%translate fr help: Enter a negative number to reduce demand. => Saisissez un nombre négatif pour réduire la demande.
+%%translate zh help: Signed quantity added to or removed from the current forecast. => 向当前预测增加或扣减的带符号数量。
+%%translate zh help: Enter a negative number to reduce demand. => 减少需求时请输入负数。
+%%translate hi help: Signed quantity added to or removed from the current forecast. => वर्तमान पूर्वानुमान में चिह्न सहित जोड़ी या घटाई मात्रा।
+%%translate hi help: Enter a negative number to reduce demand. => माँग घटाने के लिए ऋणात्मक संख्या भरें।
+%%translate ar help: Signed quantity added to or removed from the current forecast. => الكمية ذات الإشارة المضافة إلى التوقع الحالي أو المحذوفة منه.
+%%translate ar help: Enter a negative number to reduce demand. => أدخل عدداً سالباً لخفض الطلب.
+%%translate es help: Business evidence explaining why the baseline is insufficient. => Evidencia de negocio que explica por qué la base no basta.
+%%translate es help: Name the source, such as a customer notice or a plant shutdown. => Cite la fuente, como un aviso del cliente o una parada de planta.
+%%translate fr help: Business evidence explaining why the baseline is insufficient. => Élément commercial expliquant pourquoi la base est insuffisante.
+%%translate fr help: Name the source, such as a customer notice or a plant shutdown. => Citez la source, par exemple un avis du client ou un arrêt d’usine.
+%%translate zh help: Business evidence explaining why the baseline is insufficient. => 说明基线为何不足的业务依据。
+%%translate zh help: Name the source, such as a customer notice or a plant shutdown. => 请写明来源，例如客户通知或停产。
+%%translate hi help: Business evidence explaining why the baseline is insufficient. => व्यावसायिक प्रमाण जो बताता है कि आधार मात्रा क्यों अपर्याप्त है।
+%%translate hi help: Name the source, such as a customer notice or a plant shutdown. => स्रोत लिखें, जैसे ग्राहक की सूचना या संयंत्र बंदी।
+%%translate ar help: Business evidence explaining why the baseline is insufficient. => الدليل التجاري الذي يبيّن سبب قصور الأساس.
+%%translate ar help: Name the source, such as a customer notice or a plant shutdown. => اذكر المصدر، كإشعار من العميل أو توقف مصنع.
+%%translate es help: Employee who authorised the adjustment. => Empleado que autorizó el ajuste.
+%%translate es help: Choose someone with authority for this account, not only the person who made the change. => Elija a alguien con autoridad sobre la cuenta, no solo a quien hizo el cambio.
+%%translate fr help: Employee who authorised the adjustment. => Employé ayant autorisé l’ajustement.
+%%translate fr help: Choose someone with authority for this account, not only the person who made the change. => Choisissez une personne habilitée sur ce compte, et pas seulement l’auteur du changement.
+%%translate zh help: Employee who authorised the adjustment. => 批准此项调整的员工。
+%%translate zh help: Choose someone with authority for this account, not only the person who made the change. => 请选择对该客户有权限的人，而非仅是改动者本人。
+%%translate hi help: Employee who authorised the adjustment. => वह कर्मचारी जिसने समायोजन को स्वीकृति दी।
+%%translate hi help: Choose someone with authority for this account, not only the person who made the change. => इस खाते पर अधिकार रखने वाले को चुनें, केवल बदलाव करने वाले को नहीं।
+%%translate ar help: Employee who authorised the adjustment. => الموظف الذي أذن بالتعديل.
+%%translate ar help: Choose someone with authority for this account, not only the person who made the change. => اختر صاحب صلاحية على هذا الحساب لا من أجرى التغيير فحسب.
+%%translate es help: Time the adjustment became part of the approved plan. => Momento en que el ajuste entró en el plan aprobado.
+%%translate es help: Leave it empty while the change is still proposed. => Déjelo vacío mientras el cambio sea solo una propuesta.
+%%translate fr help: Time the adjustment became part of the approved plan. => Moment où l’ajustement a intégré le plan approuvé.
+%%translate fr help: Leave it empty while the change is still proposed. => Laissez-le vide tant que la modification n’est que proposée.
+%%translate zh help: Time the adjustment became part of the approved plan. => 调整纳入批准计划的时间。
+%%translate zh help: Leave it empty while the change is still proposed. => 改动仍处于建议阶段时请留空。
+%%translate hi help: Time the adjustment became part of the approved plan. => वह समय जब समायोजन स्वीकृत योजना में शामिल हुआ।
+%%translate hi help: Leave it empty while the change is still proposed. => बदलाव केवल प्रस्तावित रहते इसे खाली छोड़ें।
+%%translate ar help: Time the adjustment became part of the approved plan. => وقت دخول التعديل في الخطة المعتمدة.
+%%translate ar help: Leave it empty while the change is still proposed. => اتركه فارغاً ما دام التغيير مقترحاً.
+%%translate es help: A configurable advanced-forecast model defining partners, dimensions, measures, periods, and calculation scope. => Modelo de previsión avanzada configurable que define socios, dimensiones, medidas, periodos y alcance del cálculo.
+%%translate es help: Define here which periods and partners a detailed forecast calculation covers. => Defina aquí qué periodos y socios abarca un cálculo detallado.
+%%translate es help: Planners select an active configuration, and the facts it produces are reviewed measure by measure. => Los planificadores eligen una configuración activa, y los hechos que produce se revisan medida por medida.
+%%translate es help: Retire a configuration once a newer one replaces it. => Retire una configuración cuando otra más reciente la sustituya.
+%%translate fr help: A configurable advanced-forecast model defining partners, dimensions, measures, periods, and calculation scope. => Modèle de prévision avancée configurable définissant partenaires, dimensions, mesures, périodes et périmètre de calcul.
+%%translate fr help: Define here which periods and partners a detailed forecast calculation covers. => Définissez ici les périodes et les partenaires couverts par un calcul détaillé.
+%%translate fr help: Planners select an active configuration, and the facts it produces are reviewed measure by measure. => Les planificateurs choisissent une configuration active, dont les résultats sont revus mesure par mesure.
+%%translate fr help: Retire a configuration once a newer one replaces it. => Retirez une configuration dès qu’une plus récente la remplace.
+%%translate zh help: A configurable advanced-forecast model defining partners, dimensions, measures, periods, and calculation scope. => 定义伙伴、维度、度量、期间和计算范围的可配置高级预测模型。
+%%translate zh help: Define here which periods and partners a detailed forecast calculation covers. => 在此确定详细预测计算覆盖哪些期间和伙伴。
+%%translate zh help: Planners select an active configuration, and the facts it produces are reviewed measure by measure. => 计划人员选用启用中的配置，其产出的数据按度量逐项评审。
+%%translate zh help: Retire a configuration once a newer one replaces it. => 新配置取代旧配置后请停用旧配置。
+%%translate hi help: A configurable advanced-forecast model defining partners, dimensions, measures, periods, and calculation scope. => एक विन्यास योग्य उन्नत पूर्वानुमान मॉडल जो भागीदार, आयाम, माप, अवधि और गणना का दायरा तय करता है।
+%%translate hi help: Define here which periods and partners a detailed forecast calculation covers. => यहाँ तय करें कि विस्तृत पूर्वानुमान गणना किन अवधियों और भागीदारों को शामिल करती है।
+%%translate hi help: Planners select an active configuration, and the facts it produces are reviewed measure by measure. => योजनाकार सक्रिय विन्यास चुनते हैं, और उससे बने आँकड़ों की माप-दर-माप समीक्षा होती है।
+%%translate hi help: Retire a configuration once a newer one replaces it. => नया विन्यास आने पर पुराने को हटा दें।
+%%translate ar help: A configurable advanced-forecast model defining partners, dimensions, measures, periods, and calculation scope. => نموذج توقع متقدم قابل للتهيئة يحدد الشركاء والأبعاد والمقاييس والفترات ونطاق الحساب.
+%%translate ar help: Define here which periods and partners a detailed forecast calculation covers. => حدّد هنا الفترات والشركاء الذين يشملهم حساب التوقع التفصيلي.
+%%translate ar help: Planners select an active configuration, and the facts it produces are reviewed measure by measure. => يختار المخططون تهيئة نشطة، وتُراجع النتائج التي تنتجها مقياساً مقياساً.
+%%translate ar help: Retire a configuration once a newer one replaces it. => أوقف التهيئة حين تحل محلها تهيئة أحدث.
+%%translate es help: Give the configuration a name, set the dates it is valid for and the number of periods it looks ahead, decide whether partners may contribute and keep only current configurations active. => Dé un nombre a la configuración, fije sus fechas de validez y el número de periodos que abarca hacia delante, decida si los socios pueden aportar y deje activas solo las vigentes.
+%%translate fr help: Give the configuration a name, set the dates it is valid for and the number of periods it looks ahead, decide whether partners may contribute and keep only current configurations active. => Nommez la configuration, fixez ses dates de validité et le nombre de périodes anticipées, décidez si les partenaires peuvent contribuer et ne laissez actives que les configurations en vigueur.
+%%translate zh help: Give the configuration a name, set the dates it is valid for and the number of periods it looks ahead, decide whether partners may contribute and keep only current configurations active. => 为配置命名，设定有效日期和向前预测的期数，决定伙伴能否参与，并仅保持现行配置启用。
+%%translate hi help: Give the configuration a name, set the dates it is valid for and the number of periods it looks ahead, decide whether partners may contribute and keep only current configurations active. => विन्यास का नाम दें, उसकी वैधता तिथियाँ और आगे देखी जाने वाली अवधियों की संख्या तय करें, भागीदार योगदान दें या नहीं यह तय करें और केवल वर्तमान विन्यास सक्रिय रखें।
+%%translate ar help: Give the configuration a name, set the dates it is valid for and the number of periods it looks ahead, decide whether partners may contribute and keep only current configurations active. => سمِّ التهيئة، وحدّد تواريخ صلاحيتها وعدد الفترات المستقبلية، وقرّر هل يساهم الشركاء، وأبقِ التهيئات السارية وحدها نشطة.
+%%translate es help: When the configuration applies, how far it looks ahead and who may contribute to it. => Cuándo se aplica la configuración, hasta dónde mira y quién puede aportar.
+%%translate fr help: When the configuration applies, how far it looks ahead and who may contribute to it. => Quand la configuration s’applique, jusqu’où elle anticipe et qui peut y contribuer.
+%%translate zh help: When the configuration applies, how far it looks ahead and who may contribute to it. => 配置的适用时间、预测跨度以及可参与的人员。
+%%translate hi help: When the configuration applies, how far it looks ahead and who may contribute to it. => विन्यास कब लागू है, कितना आगे देखता है और कौन योगदान दे सकता है।
+%%translate ar help: When the configuration applies, how far it looks ahead and who may contribute to it. => متى تسري التهيئة وإلى أي مدى تستشرف ومن يساهم فيها.
+%%translate es help: Configuration name planners use when selecting an advanced forecast model. => Nombre de la configuración que los planificadores usan al elegir un modelo.
+%%translate es help: Choose a name that tells planners its scope. => Elija un nombre que indique su alcance.
+%%translate fr help: Configuration name planners use when selecting an advanced forecast model. => Nom de configuration que les planificateurs utilisent pour choisir un modèle.
+%%translate fr help: Choose a name that tells planners its scope. => Choisissez un nom qui en indique le périmètre.
+%%translate zh help: Configuration name planners use when selecting an advanced forecast model. => 计划人员选择高级预测模型时使用的配置名称。
+%%translate zh help: Choose a name that tells planners its scope. => 名称应能让计划人员看出适用范围。
+%%translate hi help: Configuration name planners use when selecting an advanced forecast model. => वह विन्यास नाम जिससे योजनाकार उन्नत मॉडल चुनते हैं।
+%%translate hi help: Choose a name that tells planners its scope. => ऐसा नाम रखें जिससे दायरा समझ आए।
+%%translate ar help: Configuration name planners use when selecting an advanced forecast model. => اسم التهيئة الذي يستخدمه المخططون عند اختيار نموذج توقع متقدم.
+%%translate ar help: Choose a name that tells planners its scope. => اختر اسماً يبيّن نطاقها للمخططين.
+%%translate es help: First date on which this configuration may calculate forecasts. => Primera fecha en la que esta configuración puede calcular previsiones.
+%%translate es help: Runs before this date do not use it. => Las ejecuciones anteriores no la usan.
+%%translate fr help: First date on which this configuration may calculate forecasts. => Première date à laquelle cette configuration peut calculer des prévisions.
+%%translate fr help: Runs before this date do not use it. => Les calculs antérieurs ne l’utilisent pas.
+%%translate zh help: First date on which this configuration may calculate forecasts. => 该配置可开始计算预测的首日。
+%%translate zh help: Runs before this date do not use it. => 早于该日期的运行不使用它。
+%%translate hi help: First date on which this configuration may calculate forecasts. => वह पहली तिथि जब से यह विन्यास गणना कर सकता है।
+%%translate hi help: Runs before this date do not use it. => इससे पहले के रन इसका उपयोग नहीं करते।
+%%translate ar help: First date on which this configuration may calculate forecasts. => أول تاريخ يجوز فيه لهذه التهيئة حساب التوقعات.
+%%translate ar help: Runs before this date do not use it. => لا تستخدمها عمليات التشغيل السابقة له.
+%%translate es help: Last date for which this configuration remains valid. => Última fecha de validez de la configuración.
+%%translate es help: Leave it empty while there is no planned end. => Déjela vacía mientras no haya un final previsto.
+%%translate fr help: Last date for which this configuration remains valid. => Dernière date de validité de la configuration.
+%%translate fr help: Leave it empty while there is no planned end. => Laissez-la vide tant qu’aucune fin n’est prévue.
+%%translate zh help: Last date for which this configuration remains valid. => 该配置保持有效的最后日期。
+%%translate zh help: Leave it empty while there is no planned end. => 没有计划终止时间时请留空。
+%%translate hi help: Last date for which this configuration remains valid. => वह अंतिम तिथि जब तक विन्यास मान्य है।
+%%translate hi help: Leave it empty while there is no planned end. => समाप्ति तय न हो तो इसे खाली छोड़ें।
+%%translate ar help: Last date for which this configuration remains valid. => آخر تاريخ تبقى فيه هذه التهيئة صالحة.
+%%translate ar help: Leave it empty while there is no planned end. => اتركه فارغاً ما لم يُحدد تاريخ انتهاء.
+%%translate es help: Number of future planning buckets generated by the model. => Número de tramos futuros que genera el modelo.
+%%translate es help: A longer horizon produces more facts to review. => Un horizonte más largo produce más datos que revisar.
+%%translate fr help: Number of future planning buckets generated by the model. => Nombre de tranches futures générées par le modèle.
+%%translate fr help: A longer horizon produces more facts to review. => Un horizon plus long produit davantage de données à revoir.
+%%translate zh help: Number of future planning buckets generated by the model. => 模型生成的未来计划期数。
+%%translate zh help: A longer horizon produces more facts to review. => 展望期越长，需评审的数据越多。
+%%translate hi help: Number of future planning buckets generated by the model. => मॉडल द्वारा बनाए जाने वाले भावी नियोजन खंडों की संख्या।
+%%translate hi help: A longer horizon produces more facts to review. => लंबा क्षितिज समीक्षा के लिए अधिक आँकड़े बनाता है।
+%%translate ar help: Number of future planning buckets generated by the model. => عدد شرائح التخطيط المستقبلية التي ينشئها النموذج.
+%%translate ar help: A longer horizon produces more facts to review. => الأفق الأطول ينتج بيانات أكثر للمراجعة.
+%%translate es help: Whether channel partners can submit and review their forecast values. => Indica si los socios de canal pueden enviar y revisar sus valores de previsión.
+%%translate es help: Switch it on only when partners are expected to respond within the cycle. => Actívelo solo cuando se espere que los socios respondan dentro del ciclo.
+%%translate fr help: Whether channel partners can submit and review their forecast values. => Indique si les partenaires du réseau peuvent soumettre et revoir leurs valeurs de prévision.
+%%translate fr help: Switch it on only when partners are expected to respond within the cycle. => Activez-le seulement si les partenaires doivent répondre pendant le cycle.
+%%translate zh help: Whether channel partners can submit and review their forecast values. => 表示渠道伙伴能否提交并评审其预测值。
+%%translate zh help: Switch it on only when partners are expected to respond within the cycle. => 仅当期望伙伴在周期内回复时才开启。
+%%translate hi help: Whether channel partners can submit and review their forecast values. => बताता है कि चैनल भागीदार अपने पूर्वानुमान मान भेज और समीक्षा कर सकते हैं या नहीं।
+%%translate hi help: Switch it on only when partners are expected to respond within the cycle. => इसे तभी चालू करें जब भागीदारों से चक्र के भीतर उत्तर अपेक्षित हो।
+%%translate ar help: Whether channel partners can submit and review their forecast values. => يبيّن هل يمكن لشركاء القنوات تقديم قيم توقعاتهم ومراجعتها.
+%%translate ar help: Switch it on only when partners are expected to respond within the cycle. => فعّله فقط عند توقع استجابة الشركاء خلال الدورة.
+%%translate es help: Whether scheduled and manual calculations may use this set. => Indica si los cálculos programados y manuales pueden usar este conjunto.
+%%translate es help: Switch off superseded configurations rather than deleting them. => Desactive las configuraciones sustituidas en lugar de borrarlas.
+%%translate fr help: Whether scheduled and manual calculations may use this set. => Indique si les calculs planifiés et manuels peuvent utiliser ce jeu.
+%%translate fr help: Switch off superseded configurations rather than deleting them. => Désactivez les configurations remplacées plutôt que de les supprimer.
+%%translate zh help: Whether scheduled and manual calculations may use this set. => 表示定时和手工计算能否使用此配置。
+%%translate zh help: Switch off superseded configurations rather than deleting them. => 被取代的配置应停用而非删除。
+%%translate hi help: Whether scheduled and manual calculations may use this set. => बताता है कि निर्धारित और हस्तचालित गणनाएँ इस समूह का उपयोग कर सकती हैं या नहीं।
+%%translate hi help: Switch off superseded configurations rather than deleting them. => पुराने विन्यासों को हटाने के बजाय बंद करें।
+%%translate ar help: Whether scheduled and manual calculations may use this set. => يبيّن هل يجوز لعمليات الحساب المجدولة واليدوية استخدام هذه المجموعة.
+%%translate ar help: Switch off superseded configurations rather than deleting them. => أوقف التهيئات المستبدلة بدلاً من حذفها.
+%%translate es help: A multidimensional calculated forecast fact preserving measure, dimension, period, source, and adjustment values. => Hecho de previsión multidimensional calculado que conserva medida, dimensión, periodo, origen y valores de ajuste.
+%%translate es help: Each row is one measure for one account, product and period. => Cada fila es una medida para una cuenta, un producto y un periodo.
+%%translate es help: Planners and partners compare the calculated value with the value accepted for publication, so only the approved figure is changed by hand. => Planificadores y socios comparan el valor calculado con el aceptado para publicar, de modo que a mano solo se cambia la cifra aprobada.
+%%translate es help: Measures for the same period are reviewed together. => Las medidas de un mismo periodo se revisan juntas.
+%%translate fr help: A multidimensional calculated forecast fact preserving measure, dimension, period, source, and adjustment values. => Fait de prévision multidimensionnel calculé, qui conserve mesure, dimension, période, source et valeurs d’ajustement.
+%%translate fr help: Each row is one measure for one account, product and period. => Chaque ligne porte une mesure pour un compte, un produit et une période.
+%%translate fr help: Planners and partners compare the calculated value with the value accepted for publication, so only the approved figure is changed by hand. => Planificateurs et partenaires comparent la valeur calculée à la valeur retenue pour publication : seul le chiffre approuvé est modifié à la main.
+%%translate fr help: Measures for the same period are reviewed together. => Les mesures d’une même période sont revues ensemble.
+%%translate zh help: A multidimensional calculated forecast fact preserving measure, dimension, period, source, and adjustment values. => 保存度量、维度、期间、来源和调整值的多维计算预测数据。
+%%translate zh help: Each row is one measure for one account, product and period. => 每行是某客户、产品和期间的一个度量。
+%%translate zh help: Planners and partners compare the calculated value with the value accepted for publication, so only the approved figure is changed by hand. => 计划人员和伙伴将计算值与用于发布的认可值对比，手工修改的只应是批准值。
+%%translate zh help: Measures for the same period are reviewed together. => 同一期间的各项度量一起评审。
+%%translate hi help: A multidimensional calculated forecast fact preserving measure, dimension, period, source, and adjustment values. => एक बहुआयामी परिकलित पूर्वानुमान आँकड़ा जो माप, आयाम, अवधि, स्रोत और समायोजन मान रखता है।
+%%translate hi help: Each row is one measure for one account, product and period. => हर पंक्ति किसी खाते, उत्पाद और अवधि की एक माप होती है।
+%%translate hi help: Planners and partners compare the calculated value with the value accepted for publication, so only the approved figure is changed by hand. => योजनाकार और भागीदार परिकलित मान की तुलना प्रकाशन हेतु स्वीकृत मान से करते हैं, इसलिए हाथ से केवल स्वीकृत आँकड़ा बदला जाता है।
+%%translate hi help: Measures for the same period are reviewed together. => एक ही अवधि की मापें साथ समीक्षित होती हैं।
+%%translate ar help: A multidimensional calculated forecast fact preserving measure, dimension, period, source, and adjustment values. => بيان توقع محسوب متعدد الأبعاد يحفظ المقياس والبعد والفترة والمصدر وقيم التعديل.
+%%translate ar help: Each row is one measure for one account, product and period. => كل صف هو مقياس واحد لحساب ومنتج وفترة.
+%%translate ar help: Planners and partners compare the calculated value with the value accepted for publication, so only the approved figure is changed by hand. => يقارن المخططون والشركاء القيمة المحسوبة بالقيمة المقبولة للنشر، فلا يُعدّل يدوياً إلا الرقم المعتمد.
+%%translate ar help: Measures for the same period are reviewed together. => تُراجع مقاييس الفترة الواحدة معاً.
+%%translate es help: Choose the configuration, account, product and period, check the measure name, compare the system value with your own information and enter the value you are prepared to publish. => Elija la configuración, la cuenta, el producto y el periodo, compruebe el nombre de la medida, contraste el valor del sistema con su información e introduzca el valor que está dispuesto a publicar.
+%%translate es help: Leave the system value untouched. => No toque el valor del sistema.
+%%translate fr help: Choose the configuration, account, product and period, check the measure name, compare the system value with your own information and enter the value you are prepared to publish. => Choisissez la configuration, le compte, le produit et la période, vérifiez le nom de la mesure, confrontez la valeur système à vos informations et saisissez la valeur que vous acceptez de publier.
+%%translate fr help: Leave the system value untouched. => Ne modifiez pas la valeur système.
+%%translate zh help: Choose the configuration, account, product and period, check the measure name, compare the system value with your own information and enter the value you are prepared to publish. => 选择配置、客户、产品和期间，核对度量名称，将系统值与掌握的信息对照，填写愿意发布的数值。
+%%translate zh help: Leave the system value untouched. => 请勿改动系统值。
+%%translate hi help: Choose the configuration, account, product and period, check the measure name, compare the system value with your own information and enter the value you are prepared to publish. => विन्यास, खाता, उत्पाद और अवधि चुनें, माप का नाम जाँचें, प्रणाली के मान की अपनी जानकारी से तुलना करें और वह मान भरें जिसे प्रकाशित करने को तैयार हैं।
+%%translate hi help: Leave the system value untouched. => प्रणाली का मान न बदलें।
+%%translate ar help: Choose the configuration, account, product and period, check the measure name, compare the system value with your own information and enter the value you are prepared to publish. => اختر التهيئة والحساب والمنتج والفترة، وتحقق من اسم المقياس، وقارن قيمة النظام بمعلوماتك، وأدخل القيمة التي تقبل نشرها.
+%%translate ar help: Leave the system value untouched. => لا تعدّل قيمة النظام.
+%%translate es help: The dimensions of the figure, what the system calculated and what was accepted. => Las dimensiones de la cifra, lo que calculó el sistema y lo que se aceptó.
+%%translate fr help: The dimensions of the figure, what the system calculated and what was accepted. => Les dimensions du chiffre, ce que le système a calculé et ce qui a été retenu.
+%%translate zh help: The dimensions of the figure, what the system calculated and what was accepted. => 该数值的维度、系统计算结果和认可结果。
+%%translate hi help: The dimensions of the figure, what the system calculated and what was accepted. => आँकड़े के आयाम, प्रणाली की गणना और स्वीकृत मान।
+%%translate ar help: The dimensions of the figure, what the system calculated and what was accepted. => أبعاد الرقم وما حسبه النظام وما قُبل.
+%%translate es help: Advanced configuration that produced this fact. => Configuración avanzada que produjo este hecho.
+%%translate es help: It explains the rules under which the value was calculated. => Explica las reglas con las que se calculó el valor.
+%%translate fr help: Advanced configuration that produced this fact. => Configuration avancée qui a produit ce fait.
+%%translate fr help: It explains the rules under which the value was calculated. => Elle indique les règles selon lesquelles la valeur a été calculée.
+%%translate zh help: Advanced configuration that produced this fact. => 产生此数据的高级配置。
+%%translate zh help: It explains the rules under which the value was calculated. => 它说明该值按何种规则计算。
+%%translate hi help: Advanced configuration that produced this fact. => वह उन्नत विन्यास जिसने यह आँकड़ा बनाया।
+%%translate hi help: It explains the rules under which the value was calculated. => इससे पता चलता है कि मान किन नियमों से निकला।
+%%translate ar help: Advanced configuration that produced this fact. => التهيئة المتقدمة التي أنتجت هذا البيان.
+%%translate ar help: It explains the rules under which the value was calculated. => توضّح القواعد التي حُسبت القيمة وفقها.
+%%translate es help: Account dimension represented by the fact. => Dimensión de cuenta que representa el hecho.
+%%translate es help: Totals by account are built from it. => Los totales por cuenta se construyen a partir de ella.
+%%translate fr help: Account dimension represented by the fact. => Dimension compte représentée par le fait.
+%%translate fr help: Totals by account are built from it. => Les totaux par compte en sont issus.
+%%translate zh help: Account dimension represented by the fact. => 该数据代表的客户维度。
+%%translate zh help: Totals by account are built from it. => 按客户汇总由此构成。
+%%translate hi help: Account dimension represented by the fact. => आँकड़े का खाता आयाम।
+%%translate hi help: Totals by account are built from it. => खातावार योग इसी से बनते हैं।
+%%translate ar help: Account dimension represented by the fact. => بعد الحساب الذي يمثله البيان.
+%%translate ar help: Totals by account are built from it. => منه تُبنى الإجماليات حسب الحساب.
+%%translate es help: Product dimension represented by the fact. => Dimensión de producto que representa el hecho.
+%%translate es help: Totals by product are built from it. => Los totales por producto se construyen a partir de ella.
+%%translate fr help: Product dimension represented by the fact. => Dimension produit représentée par le fait.
+%%translate fr help: Totals by product are built from it. => Les totaux par produit en sont issus.
+%%translate zh help: Product dimension represented by the fact. => 该数据代表的产品维度。
+%%translate zh help: Totals by product are built from it. => 按产品汇总由此构成。
+%%translate hi help: Product dimension represented by the fact. => आँकड़े का उत्पाद आयाम।
+%%translate hi help: Totals by product are built from it. => उत्पादवार योग इसी से बनते हैं।
+%%translate ar help: Product dimension represented by the fact. => بعد المنتج الذي يمثله البيان.
+%%translate ar help: Totals by product are built from it. => منه تُبنى الإجماليات حسب المنتج.
+%%translate es help: Planning bucket represented by this fact. => Tramo de planificación que representa este hecho.
+%%translate es help: It lines the figure up with the other measures for the same period. => Alinea la cifra con las demás medidas del mismo periodo.
+%%translate fr help: Planning bucket represented by this fact. => Tranche de planification représentée par ce fait.
+%%translate fr help: It lines the figure up with the other measures for the same period. => Elle aligne le chiffre sur les autres mesures de la même période.
+%%translate zh help: Planning bucket represented by this fact. => 该数据代表的计划期间。
+%%translate zh help: It lines the figure up with the other measures for the same period. => 使该值与同期间的其他度量对齐。
+%%translate hi help: Planning bucket represented by this fact. => यह आँकड़ा जिस नियोजन खंड का है।
+%%translate hi help: It lines the figure up with the other measures for the same period. => यह आँकड़े को उसी अवधि की अन्य मापों से जोड़ता है।
+%%translate ar help: Planning bucket represented by this fact. => شريحة التخطيط التي يمثلها هذا البيان.
+%%translate ar help: It lines the figure up with the other measures for the same period. => يصطف الرقم بها مع المقاييس الأخرى للفترة نفسها.
+%%translate es help: Configured quantity, revenue, margin, or custom measure. => Medida configurada de cantidad, ingreso, margen u otra propia.
+%%translate es help: Use the exact name defined for the configuration. => Use el nombre exacto definido en la configuración.
+%%translate fr help: Configured quantity, revenue, margin, or custom measure. => Mesure configurée de quantité, de revenu, de marge ou personnalisée.
+%%translate fr help: Use the exact name defined for the configuration. => Utilisez le nom exact défini dans la configuration.
+%%translate zh help: Configured quantity, revenue, margin, or custom measure. => 配置的数量、收入、毛利或自定义度量。
+%%translate zh help: Use the exact name defined for the configuration. => 请使用配置中定义的确切名称。
+%%translate hi help: Configured quantity, revenue, margin, or custom measure. => विन्यस्त मात्रा, आय, मार्जिन या विशेष माप।
+%%translate hi help: Use the exact name defined for the configuration. => विन्यास में तय सटीक नाम का उपयोग करें।
+%%translate ar help: Configured quantity, revenue, margin, or custom measure. => مقياس مهيأ للكمية أو الإيراد أو الهامش أو مقياس مخصص.
+%%translate ar help: Use the exact name defined for the configuration. => استخدم الاسم المحدد في التهيئة بدقة.
+%%translate es help: Calculated value before human or partner adjustment. => Valor calculado antes del ajuste humano o del socio.
+%%translate es help: It is kept unchanged for comparison. => Se conserva sin cambios para comparar.
+%%translate fr help: Calculated value before human or partner adjustment. => Valeur calculée avant ajustement humain ou du partenaire.
+%%translate fr help: It is kept unchanged for comparison. => Elle est conservée inchangée à des fins de comparaison.
+%%translate zh help: Calculated value before human or partner adjustment. => 人工或伙伴调整前的计算值。
+%%translate zh help: It is kept unchanged for comparison. => 保持不变，用于对比。
+%%translate hi help: Calculated value before human or partner adjustment. => मानवीय या भागीदार समायोजन से पहले का परिकलित मान।
+%%translate hi help: It is kept unchanged for comparison. => तुलना के लिए इसे अपरिवर्तित रखा जाता है।
+%%translate ar help: Calculated value before human or partner adjustment. => القيمة المحسوبة قبل تعديل بشري أو من الشريك.
+%%translate ar help: It is kept unchanged for comparison. => تُحفظ دون تغيير للمقارنة.
+%%translate es help: Final value accepted for publication. => Valor final aceptado para su publicación.
+%%translate es help: This is the figure that gets published. => Es la cifra que se publica.
+%%translate fr help: Final value accepted for publication. => Valeur finale acceptée pour publication.
+%%translate fr help: This is the figure that gets published. => C’est le chiffre qui est publié.
+%%translate zh help: Final value accepted for publication. => 认可用于发布的最终值。
+%%translate zh help: This is the figure that gets published. => 发布的就是这个数字。
+%%translate hi help: Final value accepted for publication. => प्रकाशन हेतु स्वीकृत अंतिम मान।
+%%translate hi help: This is the figure that gets published. => यही आँकड़ा प्रकाशित होता है।
+%%translate ar help: Final value accepted for publication. => القيمة النهائية المقبولة للنشر.
+%%translate ar help: This is the figure that gets published. => هذا هو الرقم الذي يُنشر.
+%%translate es help: The application assigns this value to identify the Account Forecast record and never changes it. => La aplicación asigna este valor para identificar el registro de «Previsión de cuenta» y no lo cambia nunca.
+%%translate es help: Find and quote the record by its business name or number instead. => Busque y cite el registro por su nombre o número de negocio.
+%%translate fr help: The application assigns this value to identify the Account Forecast record and never changes it. => L’application attribue cette valeur pour identifier l’enregistrement « Prévision par compte » et ne la modifie jamais.
+%%translate fr help: Find and quote the record by its business name or number instead. => Recherchez et citez plutôt l’enregistrement par son nom ou son numéro métier.
+%%translate zh help: The application assigns this value to identify the Account Forecast record and never changes it. => 应用分配此值用于标识“账户预测”记录，且永不更改。
+%%translate zh help: Find and quote the record by its business name or number instead. => 查找和引用记录时请使用其业务名称或编号。
+%%translate hi help: The application assigns this value to identify the Account Forecast record and never changes it. => एप्लिकेशन “खाता पूर्वानुमान” रिकॉर्ड की पहचान के लिए यह मान देता है और इसे कभी नहीं बदलता।
+%%translate hi help: Find and quote the record by its business name or number instead. => रिकॉर्ड को उसके व्यावसायिक नाम या संख्या से खोजें और उद्धृत करें।
+%%translate ar help: The application assigns this value to identify the Account Forecast record and never changes it. => يعيّن التطبيق هذه القيمة لتعريف سجل «توقعات الحساب» ولا يغيّرها أبداً.
+%%translate ar help: Find and quote the record by its business name or number instead. => ابحث عن السجل واذكره باسمه أو رقمه التجاري.
+%%translate es help: The application assigns this value to identify the Forecast Set record and never changes it. => La aplicación asigna este valor para identificar el registro de «Conjunto de previsión» y no lo cambia nunca.
+%%translate fr help: The application assigns this value to identify the Forecast Set record and never changes it. => L’application attribue cette valeur pour identifier l’enregistrement « Jeu de prévisions » et ne la modifie jamais.
+%%translate zh help: The application assigns this value to identify the Forecast Set record and never changes it. => 应用分配此值用于标识“预测集”记录，且永不更改。
+%%translate hi help: The application assigns this value to identify the Forecast Set record and never changes it. => एप्लिकेशन “पूर्वानुमान सेट” रिकॉर्ड की पहचान के लिए यह मान देता है और इसे कभी नहीं बदलता।
+%%translate ar help: The application assigns this value to identify the Forecast Set record and never changes it. => يعيّن التطبيق هذه القيمة لتعريف سجل «مجموعة التوقعات» ولا يغيّرها أبداً.
+%%translate es help: The application assigns this value to identify the Advanced Forecast Fact record and never changes it. => La aplicación asigna este valor para identificar el registro de «Dato de previsión avanzada» y no lo cambia nunca.
+%%translate fr help: The application assigns this value to identify the Advanced Forecast Fact record and never changes it. => L’application attribue cette valeur pour identifier l’enregistrement « Fait de prévision avancée » et ne la modifie jamais.
+%%translate zh help: The application assigns this value to identify the Advanced Forecast Fact record and never changes it. => 应用分配此值用于标识“高级预测事实”记录，且永不更改。
+%%translate hi help: The application assigns this value to identify the Advanced Forecast Fact record and never changes it. => एप्लिकेशन “उन्नत पूर्वानुमान तथ्य” रिकॉर्ड की पहचान के लिए यह मान देता है और इसे कभी नहीं बदलता।
+%%translate ar help: The application assigns this value to identify the Advanced Forecast Fact record and never changes it. => يعيّن التطبيق هذه القيمة لتعريف سجل «بيان توقعات متقدم» ولا يغيّرها أبداً.
+%%translate es help: The application assigns this value to identify the Forecast Adjustment record and never changes it. => La aplicación asigna este valor para identificar el registro de «Ajuste de previsión» y no lo cambia nunca.
+%%translate fr help: The application assigns this value to identify the Forecast Adjustment record and never changes it. => L’application attribue cette valeur pour identifier l’enregistrement « Ajustement de prévision » et ne la modifie jamais.
+%%translate zh help: The application assigns this value to identify the Forecast Adjustment record and never changes it. => 应用分配此值用于标识“预测调整”记录，且永不更改。
+%%translate hi help: The application assigns this value to identify the Forecast Adjustment record and never changes it. => एप्लिकेशन “पूर्वानुमान समायोजन” रिकॉर्ड की पहचान के लिए यह मान देता है और इसे कभी नहीं बदलता।
+%%translate ar help: The application assigns this value to identify the Forecast Adjustment record and never changes it. => يعيّن التطبيق هذه القيمة لتعريف سجل «تعديل التوقع» ولا يغيّرها أبداً.
+%%translate es help: The application assigns this value to identify the Advanced Forecast Set record and never changes it. => La aplicación asigna este valor para identificar el registro de «Conjunto de previsión avanzada» y no lo cambia nunca.
+%%translate fr help: The application assigns this value to identify the Advanced Forecast Set record and never changes it. => L’application attribue cette valeur pour identifier l’enregistrement « Jeu de prévisions avancées » et ne la modifie jamais.
+%%translate zh help: The application assigns this value to identify the Advanced Forecast Set record and never changes it. => 应用分配此值用于标识“高级预测集”记录，且永不更改。
+%%translate hi help: The application assigns this value to identify the Advanced Forecast Set record and never changes it. => एप्लिकेशन “उन्नत पूर्वानुमान सेट” रिकॉर्ड की पहचान के लिए यह मान देता है और इसे कभी नहीं बदलता।
+%%translate ar help: The application assigns this value to identify the Advanced Forecast Set record and never changes it. => يعيّن التطبيق هذه القيمة لتعريف سجل «مجموعة توقعات متقدمة» ولا يغيّرها أبداً.
